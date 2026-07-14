@@ -1,0 +1,28 @@
+# External reference/oracle source trees (fetched locally, never committed)
+/refs/
+
+# User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).
+/dumps/
+*.prx
+*.bin
+*.iso
+*.cso
+*.pbp
+EBOOT.*
+flash0*/
+*.key
+*.keys
+idstorage*
+pspbtcnf*
+
+# Generated recompiler output
+/generated/
+/build/
+/build-*/
+cache/
+
+# Editor / OS noise
+*.o
+*.obj
+*.exe
+.DS_Store
