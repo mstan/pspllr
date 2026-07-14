@@ -38,6 +38,9 @@ option(PSPRECOMP_BUILD_RUNTIME
   "Build the required psp-runtime target"
   ${_psprecomp_component_default})
 option(PSPRECOMP_BUILD_CRUCIBLE "Build the P0 cache-coherency crucible" ON)
+option(PSPRECOMP_BUILD_M0_SPEC
+  "Build the game-agnostic M0 executable-specification components"
+  ON)
 
 if(NOT PSPRECOMP_FOUNDATION_ONLY)
   if(NOT PSPRECOMP_BUILD_RECOMPILER OR NOT PSPRECOMP_BUILD_RUNTIME)
@@ -58,6 +61,21 @@ psprecomp_register_target(psprecomp_warnings ROLE SHIPPING)
 
 set(_psprecomp_recompiler_status "NOT_PRESENT")
 set(_psprecomp_runtime_status "NOT_PRESENT")
+set(_psprecomp_m0_status "NOT_PRESENT")
+
+if(PSPRECOMP_BUILD_M0_SPEC)
+  foreach(_component IN ITEMS
+      runtime/src/machine
+      recompiler/isa
+      tools/baremetal)
+    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")
+      message(FATAL_ERROR
+        "M0 executable specification requested, but ${_component}/CMakeLists.txt is absent")
+    endif()
+    add_subdirectory("${_component}")
+  endforeach()
+  set(_psprecomp_m0_status "PRESENT")
+endif()
 
 if(PSPRECOMP_BUILD_RECOMPILER AND NOT PSPRECOMP_FOUNDATION_ONLY)
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/recompiler/CMakeLists.txt")
@@ -98,4 +116,4 @@ psprecomp_finalize_target_policy()
 message(STATUS
   "psprecomp ${PROJECT_VERSION}: foundation_only=${PSPRECOMP_FOUNDATION_ONLY}, "
   "recompiler=${_psprecomp_recompiler_status}, runtime=${_psprecomp_runtime_status}, "
-  "crucible_requested=${PSPRECOMP_BUILD_CRUCIBLE}")
+  "m0_spec=${_psprecomp_m0_status}, crucible_requested=${PSPRECOMP_BUILD_CRUCIBLE}")

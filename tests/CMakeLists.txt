@@ -22,3 +22,7 @@ add_test(
           "${CMAKE_CURRENT_SOURCE_DIR}/test_cmake_configuration.py"
           "${CMAKE_COMMAND}"
           "${PROJECT_SOURCE_DIR}")
+
+if(PSPRECOMP_BUILD_M0_SPEC)
+  add_subdirectory(m0)
+endif()

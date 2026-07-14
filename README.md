@@ -21,10 +21,17 @@ first failing command, and treats an empty CTest inventory as an error. Override
 the CMake executable with `-CMakePath` or `PSPRECOMP_CMAKE` only when all three
 native tools live together.
 
-The current scaffold defaults to `PSPRECOMP_FOUNDATION_ONLY=ON`: runtime and
-recompiler report `NOT_PRESENT` honestly while policy, documentation, tests,
-and P0 build. Once the required targets exist, `.\build.ps1 -Full` requires
+The current scaffold defaults to `PSPRECOMP_FOUNDATION_ONLY=ON`: the complete
+runtime and recompiler report `NOT_PRESENT` honestly while policy,
+documentation, P0, and the partial M0 executable-specification components
+build. Set `PSPRECOMP_BUILD_M0_SPEC=OFF` only for a deliberately reduced policy
+or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 `psprecomp-fw`, `psprecomp-game`, and `psp-runtime` and fails if any is absent.
+
+The M0 components currently include the locked profile and address map, a
+partial declarative Allegrex table whose uncovered selectors are marked
+`incomplete`, and a pre-kernel PRX/corpus input boundary. They do not execute
+guest instructions, and their presence does not satisfy the M0 exit gate.
 
 Every build runs the unfinished-code lint and clean-room purity audit.
 First-party targets link `psprecomp::warnings`; vendored code does not inherit

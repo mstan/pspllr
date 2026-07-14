@@ -1,0 +1,198 @@
+"""Clean-room declarative Allegrex ISA metadata.
+
+Encodings were independently described here and audited against architecture
+manuals and clean-room evidence.  This file is not generated from or linked to
+third-party implementations.
+"""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Operand:
+    name: str
+    shift: int
+    width: int
+    signed: bool = False
+
+    @property
+    def mask(self):
+        return ((1 << self.width) - 1) << self.shift
+
+
+@dataclass(frozen=True)
+class Row:
+    name: str
+    match: int
+    operands: tuple
+    profiles: tuple = ("main", "me")
+    readiness: str = "metadata_only"
+    semantics_binding: object = None
+    control: str = "linear"
+    vectors: tuple = ()  # (raw word, expected canonical encoding)
+    mask_override: object = None
+
+    @property
+    def mask(self):
+        if self.mask_override is not None:
+            return self.mask_override
+        operand_bits = 0
+        for operand in self.operands:
+            operand_bits |= operand.mask
+        return (~operand_bits) & 0xFFFFFFFF
+
+
+RS = Operand("rs", 21, 5)
+RT = Operand("rt", 16, 5)
+RD = Operand("rd", 11, 5)
+SA = Operand("sa", 6, 5)
+IMM = Operand("imm16", 0, 16, True)
+UIMM = Operand("uimm16", 0, 16)
+TARGET = Operand("target26", 0, 26)
+CODE20 = Operand("code20", 6, 20)
+MSB = Operand("msb", 11, 5)
+EXT_SIZE_MINUS_ONE = Operand("ext_size_minus_one", 11, 5)
+LSB = Operand("lsb", 6, 5)
+CACHE_OP = Operand("cache_op", 16, 5)
+VME_INDEX = Operand("vme_index", 0, 16)
+
+
+def v(word):
+    return ((word, word),)
+
+
+def r(name, funct, operands=(RS, RT, RD), **kw):
+    return Row(name, funct, operands, vectors=v(funct), **kw)
+
+
+def i(name, opcode, operands=(RS, RT, IMM), **kw):
+    word = opcode << 26
+    return Row(name, word, operands, vectors=v(word), **kw)
+
+
+ROWS = [
+    # Integer shifts, control and arithmetic.
+    r("sll", 0x00, (RT, RD, SA)), r("srl", 0x02, (RT, RD, SA)),
+    Row("rotr", 0x00200002, (RT, RD, SA), vectors=v(0x00200002)),
+    r("sra", 0x03, (RT, RD, SA)), r("sllv", 0x04),
+    r("srlv", 0x06), Row("rotrv", 0x00000046, (RS, RT, RD), vectors=v(0x46)),
+    r("srav", 0x07),
+    r("jr", 0x08, (RS,), control="jump_register"),
+    r("jalr", 0x09, (RS, RD), control="call_register"),
+    r("movz", 0x0A), r("movn", 0x0B),
+    Row("syscall", 0x0C, (CODE20,), control="exception", vectors=v(0x0C)),
+    Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D)),
+    # Allegrex defines only the exact zero-stype form of SYNC.
+    Row("sync", 0x0F, (), vectors=v(0x0F)),
+    r("mfhi", 0x10, (RD,)), r("mthi", 0x11, (RS,)),
+    r("mflo", 0x12, (RD,)), r("mtlo", 0x13, (RS,)),
+    r("clz", 0x16, (RS, RD)), r("clo", 0x17, (RS, RD)),
+    r("mult", 0x18, (RS, RT)), r("multu", 0x19, (RS, RT)),
+    r("div", 0x1A, (RS, RT)), r("divu", 0x1B, (RS, RT)),
+    r("madd", 0x1C, (RS, RT)), r("maddu", 0x1D, (RS, RT)),
+    r("add", 0x20), r("addu", 0x21), r("sub", 0x22), r("subu", 0x23),
+    r("and", 0x24), r("or", 0x25), r("xor", 0x26), r("nor", 0x27),
+    r("slt", 0x2A), r("sltu", 0x2B), r("max", 0x2C), r("min", 0x2D),
+    r("msub", 0x2E, (RS, RT)), r("msubu", 0x2F, (RS, RT)),
+
+    Row("bltz", 0x04000000, (RS, IMM), control="branch", vectors=v(0x04000000)),
+    Row("bgez", 0x04010000, (RS, IMM), control="branch", vectors=v(0x04010000)),
+    Row("bltzl", 0x04020000, (RS, IMM), control="branch_likely", vectors=v(0x04020000)),
+    Row("bgezl", 0x04030000, (RS, IMM), control="branch_likely", vectors=v(0x04030000)),
+    Row("bltzal", 0x04100000, (RS, IMM), control="call", vectors=v(0x04100000)),
+    Row("bgezal", 0x04110000, (RS, IMM), control="call", vectors=v(0x04110000)),
+    Row("bltzall", 0x04120000, (RS, IMM), control="call_likely", vectors=v(0x04120000)),
+    Row("bgezall", 0x04130000, (RS, IMM), control="call_likely", vectors=v(0x04130000)),
+    i("j", 0x02, (TARGET,), control="jump"), i("jal", 0x03, (TARGET,), control="call"),
+    i("beq", 0x04, control="branch"), i("bne", 0x05, control="branch"),
+    i("blez", 0x06, (RS, IMM), control="branch"), i("bgtz", 0x07, (RS, IMM), control="branch"),
+    i("addi", 0x08), i("addiu", 0x09), i("slti", 0x0A), i("sltiu", 0x0B),
+    i("andi", 0x0C, (RS, RT, UIMM)), i("ori", 0x0D, (RS, RT, UIMM)),
+    i("xori", 0x0E, (RS, RT, UIMM)), i("lui", 0x0F, (RT, UIMM)),
+    i("beql", 0x14, control="branch_likely"), i("bnel", 0x15, control="branch_likely"),
+    i("blezl", 0x16, (RS, IMM), control="branch_likely"),
+    i("bgtzl", 0x17, (RS, IMM), control="branch_likely"),
+
+    # COP0 control used by the firmware path.
+    # Allegrex addresses EBase as CP0 data register 25 and fixes bits 10..0;
+    # unlike generic MIPS32r2, these moves have no three-bit select operand.
+    Row("mfc0", 0x40000000, (RT, RD),
+        vectors=((0x40000000, 0x40000000), (0x4008C800, 0x4008C800))),
+    Row("mtc0", 0x40800000, (RT, RD),
+        vectors=((0x40800000, 0x40800000), (0x4089C800, 0x4089C800))),
+    Row("eret", 0x42000018, (), control="exception_return", vectors=v(0x42000018)),
+
+    # Loads/stores and cache visibility operations. No memory ABI is implied.
+    *[i(name, op) for name, op in (
+        ("lb", 0x20), ("lh", 0x21), ("lwl", 0x22), ("lw", 0x23),
+        ("lbu", 0x24), ("lhu", 0x25), ("lwr", 0x26),
+        ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),
+        ("swr", 0x2E), ("ll", 0x30), ("sc", 0x38))],
+    i("cache", 0x2F, (RS, CACHE_OP, IMM)),
+
+    # Allegrex SPECIAL3 extensions.
+    Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB), vectors=v(0x7C000000)),
+    Row("ins", 0x7C000004, (RS, RT, MSB, LSB), vectors=v(0x7C000004)),
+    Row("seb", 0x7C000421, (RT, RD), vectors=v(0x7C000421)),
+    Row("seh", 0x7C000620, (RT, RD), vectors=v(0x7C000620)),
+    Row("bitrev", 0x7C000520, (RT, RD), vectors=v(0x7C000520)),
+    Row("wsbh", 0x7C0000A0, (RT, RD), vectors=v(0x7C0000A0)),
+    Row("wsbw", 0x7C0000E0, (RT, RD), vectors=v(0x7C0000E0)),
+
+    # ME-only encodings. These are recognized but deliberately cannot pass the
+    # execution gate until their semantics and hardware vectors land.
+    Row("mfvme", 0x68E00000, (RT, VME_INDEX), ("me",), "recognized_unimplemented",
+        vectors=v(0x68E00000)),
+    Row("mtvme", 0xB0E00000, (RT, VME_INDEX), ("me",), "recognized_unimplemented",
+        vectors=v(0xB0E00000)),
+    Row("dbreak", 0x7000003F, (), ("me",), "recognized_unimplemented",
+        control="exception", vectors=v(0x7000003F)),
+]
+
+
+def selector_table(parent_mask, parent_match, shift, width):
+    used = {(row.match >> shift) & ((1 << width) - 1) for row in ROWS
+            if (row.match & parent_mask) == parent_match}
+    return {
+        "parent_mask": parent_mask,
+        "parent_match": parent_match,
+        "shift": shift,
+        "width": width,
+        "values": {index: ("rows" if index in used else "incomplete")
+                   for index in range(1 << width)},
+    }
+
+
+# Every traversed selector is explicit, but this seed is not a complete ISA
+# inventory. ``incomplete`` means that a slot has not yet been independently
+# classified as an instruction or architecturally reserved. It must not be
+# used to claim the M0 selector/decoder gate is complete.
+SELECTOR_TABLES = {
+    "primary": selector_table(0x00000000, 0x00000000, 26, 6),
+    "special_funct": selector_table(0xFC000000, 0x00000000, 0, 6),
+    "regimm_rt": selector_table(0xFC000000, 0x04000000, 16, 5),
+    "cop0_rs": selector_table(0xFC000000, 0x40000000, 21, 5),
+    "special2_funct": selector_table(0xFC000000, 0x70000000, 0, 6),
+    "special3_funct": selector_table(0xFC000000, 0x7C000000, 0, 6),
+}
+# This is a fixed contract, deliberately independent of SELECTOR_TABLES. A
+# missing table must remain detectable instead of disappearing when the table
+# dictionary is accidentally shortened and this tuple is regenerated.
+REQUIRED_SELECTOR_TABLES = (
+    "primary",
+    "special_funct",
+    "regimm_rt",
+    "cop0_rs",
+    "special2_funct",
+    "special3_funct",
+)
+
+PROFILES = ("main", "me")
+READINESS = ("metadata_only", "recognized_unimplemented", "executable")
+# A row may become executable only after the generator has a corresponding
+# concrete semantics binding. The initial metadata slice intentionally has
+# none; adding a name here alone is not sufficient to implement semantics.
+SEMANTICS_BINDINGS = ()
+CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
+           "jump", "jump_register", "call_register", "exception",
+           "exception_return")

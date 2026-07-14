@@ -25,7 +25,7 @@ TOP_LEVEL_FILES = {
     "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
 }
 TOP_LEVEL_DIRECTORIES = {
-    "cmake", "docs", "generated", "recompiler", "runtime", "tests", "tools",
+    "cmake", "docs", "generated", "profiles", "recompiler", "runtime", "tests", "tools",
 }
 RESERVED_COMPONENTS = {
     ".git", ".idea", ".vscode", "__pycache__", "build", "cache", "dumps",

@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Black-box rejection probes for the Allegrex generator."""
+
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+
+GENERATOR = pathlib.Path(sys.argv[1]).resolve()
+BASE_SPEC = pathlib.Path(sys.argv[2]).resolve()
+
+
+def invoke(spec, output):
+    return subprocess.run([sys.executable, str(GENERATOR), str(output), "--spec", str(spec)],
+                          text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False)
+
+
+def mutation_source(statement):
+    return "exec(compile(open(%r, encoding='utf-8').read(), %r, 'exec'))\n%s\n" % (
+        str(BASE_SPEC), str(BASE_SPEC), statement)
+
+
+cases = {
+    "mask/match overlap":
+        "import dataclasses\nROWS.append(dataclasses.replace(ROWS[0], name='overlap_sll'))",
+    "operand bits overlap fixed mask":
+        "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], mask_override=ROWS[0].mask | RT.mask)",
+    "missing canonical vectors":
+        "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], vectors=())",
+    "re-encode mismatch":
+        "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], vectors=((ROWS[0].match, ROWS[0].match | (1 << 6)),))",
+    "selector gap": "SELECTOR_TABLES['special_funct']['values'].pop(63)",
+    "missing required": "SELECTOR_TABLES.pop('special3_funct')",
+    "required selector contract":
+        "SELECTOR_TABLES.pop('special3_funct')\nREQUIRED_SELECTOR_TABLES = tuple(SELECTOR_TABLES)",
+    "geometry was redefined":
+        "SELECTOR_TABLES['special3_funct'] = SELECTOR_TABLES['special_funct']",
+    "executable readiness requires a semantics binding":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable')",
+    "no implemented semantics binding":
+        "import dataclasses\nSEMANTICS_BINDINGS = ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
+    "too many operands":
+        "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
+    "profile violation":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfvme')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
+}
+
+
+with tempfile.TemporaryDirectory(prefix="psp-isa-negative-") as temp:
+    root = pathlib.Path(temp)
+    baseline_a = root / "baseline-a"
+    baseline_b = root / "baseline-b"
+    first = invoke(BASE_SPEC, baseline_a)
+    second = invoke(BASE_SPEC, baseline_b)
+    if first.returncode != 0 or second.returncode != 0:
+        print("FAIL: baseline generation failed", first.stderr, second.stderr)
+        raise SystemExit(1)
+    outputs_a = {path.name: path.read_bytes() for path in baseline_a.iterdir()}
+    outputs_b = {path.name: path.read_bytes() for path in baseline_b.iterdir()}
+    if outputs_a != outputs_b:
+        print("FAIL: generated output is not deterministic")
+        raise SystemExit(1)
+
+    for index, (needle, statement) in enumerate(cases.items()):
+        spec = root / ("broken-%d.py" % index)
+        spec.write_text(mutation_source(statement), encoding="utf-8")
+        result = invoke(spec, root / ("out-%d" % index))
+        combined = result.stdout + result.stderr
+        if result.returncode == 0 or needle not in combined:
+            print("FAIL: %s probe: rc=%d output=%s" % (needle, result.returncode, combined))
+            raise SystemExit(1)
+        print("PASS:", needle)
+
+print("ALL PASS")

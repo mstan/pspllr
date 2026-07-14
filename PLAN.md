@@ -5,7 +5,11 @@ following the proven family architecture. psxrecomp is the reference core;
 ndsrecomp, gcnrecomp, segagenesisrecomp, snesrecomp, n64lle, and cdirecomp
 each contribute a proven subsystem design.
 
-**Status: PLANNING — frozen plan of record, no code exists yet.**
+**Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
+The strict/candidate cache models, locked machine-profile identity, initial
+physical map, partial declarative ISA, and pre-kernel PRX/corpus input boundary
+exist. P0 still requires the emitted inline-accessor/ABI experiment; M0 still
+requires the CPU/event executor and execution of the authoritative corpus.
 Reviewed 2026-07-13: full family-repo exploration, then a two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced
 against uOFW, JPCSP, PPSSPP, pspautotests, PSP loader docs). The review's

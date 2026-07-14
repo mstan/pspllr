@@ -86,6 +86,15 @@ def main() -> int:
             result = run(audit, mode, clean)
             require(result.returncode == 0, "clean repository failed " + mode, result)
 
+        profile_topology = repository(parent, "profile-topology")
+        (profile_topology / "profiles").mkdir()
+        (profile_topology / "profiles" / "locked.json").write_text(
+            '{"schema":"example"}\n', encoding="utf-8"
+        )
+        for mode in ("stubs", "purity"):
+            result = run(audit, mode, profile_topology)
+            require(result.returncode == 0, "declared profiles topology failed " + mode, result)
+
         nested_root = clean / "runtime"
         expect_reject(audit, "purity", nested_root, "nested repository root")
 

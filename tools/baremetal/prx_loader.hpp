@@ -1,0 +1,109 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace psprecomp::baremetal {
+
+constexpr std::uint16_t kPspPrxType = 0xffa0U;
+constexpr std::uint32_t kPspRelSectionType = 0x700000a0U;
+
+enum class MipsRelocation : std::uint8_t {
+  none = 0,
+  r16 = 1,
+  r32 = 2,
+  rel32 = 3,
+  r26 = 4,
+  hi16 = 5,
+  lo16 = 6,
+  gprel16 = 7,
+};
+
+class FormatError final : public std::runtime_error {
+ public:
+  explicit FormatError(const std::string& message);
+};
+
+struct ProgramSegment {
+  std::size_t program_header_index{};
+  std::uint32_t file_offset{};
+  std::uint32_t virtual_address{};
+  std::uint32_t file_size{};
+  std::uint32_t memory_size{};
+  std::uint32_t flags{};
+  std::uint32_t alignment{};
+};
+
+struct Section {
+  std::string name;
+  std::uint32_t type{};
+  std::uint32_t flags{};
+  std::uint32_t virtual_address{};
+  std::uint32_t file_offset{};
+  std::uint32_t size{};
+  std::uint32_t link{};
+  std::uint32_t info{};
+  std::uint32_t alignment{};
+  std::uint32_t entry_size{};
+};
+
+struct Relocation {
+  std::size_t section_index{};
+  std::uint32_t offset{};
+  MipsRelocation type{};
+  // PSP relocation indices address the original ELF program-header table,
+  // including any non-PT_LOAD entries. They are not compact PT_LOAD indices.
+  std::uint8_t offset_segment{};
+  std::uint8_t address_segment{};
+};
+
+struct ImportLibrary {
+  std::string name;
+  std::uint16_t version{};
+  std::uint16_t attributes{};
+  std::vector<std::uint32_t> function_nids;
+  std::vector<std::uint32_t> variable_nids;
+  std::uint32_t function_stubs{};
+  std::uint32_t variable_stubs{};
+};
+
+struct LoadedSegment {
+  std::uint32_t runtime_address{};
+  std::vector<std::uint8_t> bytes;
+};
+
+struct LoadedPrx {
+  std::uint32_t entry{};
+  std::vector<LoadedSegment> segments;
+  std::vector<ImportLibrary> imports;
+};
+
+class PrxImage final {
+ public:
+  static PrxImage parse(std::vector<std::uint8_t> bytes);
+  static PrxImage from_file(const std::string& path);
+
+  [[nodiscard]] std::uint16_t type() const noexcept;
+  [[nodiscard]] std::uint32_t entry() const noexcept;
+  [[nodiscard]] const std::vector<ProgramSegment>& segments() const noexcept;
+  [[nodiscard]] const std::vector<Section>& sections() const noexcept;
+  [[nodiscard]] const std::vector<Relocation>& relocations() const noexcept;
+
+  // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL relocations, and
+  // inventories imports. It deliberately does not execute guest code or bind
+  // imports to host services.
+  [[nodiscard]] LoadedPrx load(std::uint32_t load_address) const;
+
+ private:
+  std::vector<std::uint8_t> file_bytes_;
+  std::uint16_t type_{};
+  std::uint32_t entry_{};
+  std::vector<ProgramSegment> segments_;
+  std::vector<Section> sections_;
+  std::vector<Relocation> relocations_;
+};
+
+}  // namespace psprecomp::baremetal

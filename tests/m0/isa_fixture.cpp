@@ -1,0 +1,161 @@
+#include "allegrex_isa.generated.h"
+
+#include <cstdint>
+#include <iostream>
+#include <string_view>
+
+using namespace psprecomp::allegrex;
+
+namespace {
+int failures = 0;
+
+void check(bool condition, std::string_view message) {
+  if (!condition) {
+    std::cerr << "FAIL: " << message << '\n';
+    ++failures;
+  }
+}
+}  // namespace
+
+int main() {
+  const InstructionInfo* table = instruction_table();
+  check(instruction_count() >= 80, "initial table unexpectedly small");
+
+  // Every declared canonical vector (the match encoding) decodes and round
+  // trips. Then vary every operand at once to prove fields are extracted and
+  // re-encoded rather than merely accepting the canonical word.
+  for (std::size_t index = 0; index < instruction_count(); ++index) {
+    const auto& info = table[index];
+    const CpuProfile profile = (info.profile_bits & 1u) != 0 ? CpuProfile::kMain
+                                                             : CpuProfile::kMediaEngine;
+    auto canonical = decode(info.match, profile);
+    check(canonical.status == DecodeStatus::kDecoded, "canonical vector did not decode");
+    check(canonical.instruction == &info, "canonical vector selected wrong row");
+    check(canonical_encoding(canonical) == info.match, "canonical vector did not round trip");
+
+    std::uint32_t varied_word = info.match;
+    for (std::uint8_t operand = 0; operand < canonical.operand_count; ++operand) {
+      const auto kind = canonical.operands[operand].kind;
+      (void)kind;
+      // Use the descriptor-independent public round-trip surface: assigning a
+      // width-safe low value is enough to perturb all nonzero-width fields.
+      canonical.operands[operand].raw = 1u;
+    }
+    varied_word = canonical_encoding(canonical);
+    auto varied = decode(varied_word, profile);
+    check(varied.status == DecodeStatus::kDecoded && varied.instruction == &info,
+          "operand variation changed decode row");
+    check(canonical_encoding(varied) == varied_word, "operand variation did not round trip");
+  }
+
+  struct PinnedVector { std::uint32_t word; std::string_view name; };
+  constexpr PinnedVector vectors[] = {
+      {0x00221902u, "rotr"}, {0x00853046u, "rotrv"},
+      {0x7C223900u, "ext"}, {0x7C223904u, "ins"},
+      {0x7C021C21u, "seb"}, {0x7C021E20u, "seh"},
+      {0x7C021D20u, "bitrev"}, {0x7C0218A0u, "wsbh"},
+      {0x0085302Cu, "max"}, {0x0085302Du, "min"},
+      {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
+      {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
+      {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
+  };
+  for (const auto& vector : vectors) {
+    const auto decoded = decode_main(vector.word);
+    check(decoded.status == DecodeStatus::kDecoded, "pinned raw vector did not decode");
+    check(decoded.instruction != nullptr && decoded.instruction->mnemonic == vector.name,
+          "pinned raw vector selected wrong mnemonic");
+    check(canonical_encoding(decoded) == vector.word, "pinned raw vector did not round trip");
+    if (vector.word == 0x8C85FFF0u) {
+      check(decoded.operands[2].signed_value == -16, "signed memory offset extraction failed");
+    }
+    if (vector.word == 0x7C223900u) {
+      check(decoded.operands[2].kind == OperandKind::kExtSizeMinusOne &&
+                decoded.operands[2].raw == 7u && decoded.operands[3].kind == OperandKind::kLsb &&
+                decoded.operands[3].raw == 4u,
+            "ext size-minus-one/lsb fields were mislabeled or misdecoded");
+    }
+  }
+
+  DecodeContext context;
+  context.pc = 0x88001234u;
+  context.module = "loadcore.prx";
+  context.segment = ".text";
+  context.edge_provenance = "authoritative export";
+  context.post_relocation_digest = "sha256:test";
+  context.last_executable_writer = "loader";
+  context.instruction_visibility_epoch = 17;
+  auto wrong_profile = decode_main(0x68E20001u, context);
+  check(wrong_profile.status == DecodeStatus::kProfileViolation, "ME opcode accepted on main CPU");
+  check(wrong_profile.instruction != nullptr && wrong_profile.instruction->mnemonic == "mfvme",
+        "profile violation lost recognized instruction identity");
+  check(wrong_profile.diagnostic.pc == context.pc && wrong_profile.diagnostic.module == context.module &&
+            wrong_profile.diagnostic.raw_word == 0x68E20001u &&
+            wrong_profile.diagnostic.profile == CpuProfile::kMain &&
+            wrong_profile.diagnostic.segment == context.segment &&
+            wrong_profile.diagnostic.edge_provenance == context.edge_provenance &&
+            wrong_profile.diagnostic.post_relocation_digest == context.post_relocation_digest &&
+            wrong_profile.diagnostic.last_executable_writer == context.last_executable_writer &&
+            wrong_profile.diagnostic.instruction_visibility_epoch == 17,
+        "profile diagnostic lost execution provenance");
+  check(decode_media_engine(0x68020001u).status == DecodeStatus::kUnknown,
+        "mfvme accepted without its mandatory rs=7 selector");
+
+  auto mfvme = decode_media_engine(0x68E20001u, context);
+  check(mfvme.status == DecodeStatus::kDecoded, "mfvme rejected on ME");
+  check(mfvme.instruction != nullptr &&
+            mfvme.instruction->readiness == ExecutionReadiness::kRecognizedUnimplemented,
+        "mfvme lost recognized-but-unimplemented metadata");
+  Diagnostic gate_diagnostic;
+  check(!execution_gate(mfvme, gate_diagnostic), "unimplemented ME opcode passed execution gate");
+  check(gate_diagnostic.message.find("no executable semantics") != std::string::npos,
+        "execution rejection was not loud");
+
+  auto dbreak = decode_media_engine(0x7000003Fu, context);
+  check(dbreak.status == DecodeStatus::kDecoded && dbreak.instruction != nullptr &&
+            dbreak.instruction->mnemonic == "dbreak",
+        "ME dbreak vector did not decode");
+  check(!execution_gate(dbreak, gate_diagnostic), "dbreak passed execution gate");
+  InstructionInfo forged_dbreak = *dbreak.instruction;
+  forged_dbreak.readiness = ExecutionReadiness::kExecutable;
+  auto forged_decode = dbreak;
+  forged_decode.instruction = &forged_dbreak;
+  check(!execution_gate(forged_decode, gate_diagnostic),
+        "execution gate trusted forged readiness without a semantics binding");
+  check(gate_diagnostic.message.find("no executable semantics") != std::string::npos,
+        "forged-readiness rejection was not loud");
+  check(decode_main(0x7000003Fu).status == DecodeStatus::kProfileViolation,
+        "dbreak accepted on main CPU");
+  check(decode_media_engine(0x7000007Fu).status == DecodeStatus::kUnknown,
+        "noncanonical dbreak encoding was accepted");
+  check(decode_main(0x4008C801u).status == DecodeStatus::kUnknown &&
+            decode_main(0x4089C804u).status == DecodeStatus::kUnknown,
+        "Allegrex COP0 move accepted nonzero fixed low bits");
+  check(decode_main(0x0000004Fu).status == DecodeStatus::kUnknown,
+        "Allegrex SYNC accepted a nonzero generic-MIPS stype");
+
+  auto mtvme = decode_media_engine(0xB0E31234u, context);
+  check(mtvme.status == DecodeStatus::kDecoded && mtvme.instruction != nullptr &&
+            mtvme.instruction->mnemonic == "mtvme",
+        "mtvme vector did not decode on ME");
+  check(decode_main(0xB0E31234u).status == DecodeStatus::kProfileViolation,
+        "mtvme accepted on main CPU");
+
+  auto ordinary_me = decode_media_engine(0x8C85FFF0u, context);
+  check(ordinary_me.status == DecodeStatus::kDecoded && ordinary_me.instruction != nullptr &&
+            ordinary_me.instruction->mnemonic == "lw",
+        "shared integer opcode was not exposed to the ME profile");
+  check(!execution_gate(ordinary_me, gate_diagnostic),
+        "metadata-only integer opcode passed execution gate");
+  check(gate_diagnostic.raw_word == 0x8C85FFF0u && gate_diagnostic.pc == context.pc,
+        "metadata-only execution rejection lost word/provenance");
+
+  auto unknown = decode_main(0xFFFFFFFFu, context);
+  check(unknown.status == DecodeStatus::kUnknown, "reserved encoding was not unknown");
+  check(unknown.diagnostic.raw_word == 0xFFFFFFFFu && unknown.diagnostic.segment == ".text",
+        "unknown diagnostic lost raw/provenance fields");
+
+  if (failures != 0) return 1;
+  std::cout << "PASS: " << instruction_count()
+            << " rows, canonical/operand/profile/diagnostic gates\n";
+  return 0;
+}

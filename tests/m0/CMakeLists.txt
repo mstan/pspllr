@@ -1,0 +1,71 @@
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+  cmake_minimum_required(VERSION 3.24)
+  project(psprecomp_m0_spec_tests LANGUAGES CXX)
+  enable_testing()
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/machine"
+                   "${CMAKE_CURRENT_BINARY_DIR}/machine")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/isa"
+                   "${CMAKE_CURRENT_BINARY_DIR}/isa")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
+                   "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
+endif()
+
+function(psprecomp_m0_test_warnings target)
+  if(TARGET psprecomp::warnings)
+    target_link_libraries("${target}" PRIVATE psprecomp::warnings)
+  elseif(MSVC)
+    target_compile_options("${target}" PRIVATE /W4 /WX /permissive-)
+  else()
+    target_compile_options("${target}" PRIVATE
+      -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror)
+  endif()
+endfunction()
+
+add_executable(psprecomp-address-map-test address_map_test.cpp)
+target_link_libraries(psprecomp-address-map-test PRIVATE psprecomp::machine-profile)
+target_compile_features(psprecomp-address-map-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-address-map-test)
+
+add_executable(psprecomp-isa-fixture isa_fixture.cpp)
+target_link_libraries(psprecomp-isa-fixture PRIVATE psprecomp::allegrex_isa)
+target_compile_features(psprecomp-isa-fixture PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-isa-fixture)
+
+add_executable(psprecomp-prx-loader-test prx_loader_test.cpp)
+target_link_libraries(psprecomp-prx-loader-test PRIVATE psprecomp::prx-loader)
+target_compile_definitions(psprecomp-prx-loader-test PRIVATE
+  PSP_ICACHE_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.prx"
+  PSP_ICACHE_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.expected"
+  PSP_CPU_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu")
+target_compile_features(psprecomp-prx-loader-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-prx-loader-test)
+
+if(COMMAND psprecomp_register_target)
+  foreach(_target IN ITEMS
+      psprecomp-address-map-test
+      psprecomp-isa-fixture
+      psprecomp-prx-loader-test)
+    psprecomp_register_target("${_target}" ROLE SHIPPING)
+  endforeach()
+endif()
+
+add_test(NAME psprecomp-address-map COMMAND psprecomp-address-map-test)
+add_test(NAME psprecomp-isa-fixture COMMAND psprecomp-isa-fixture)
+add_test(
+  NAME psprecomp-isa-generator-negative
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/isa_generator_negative.py"
+          "${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/isa/gen_allegrex_isa.py"
+          "${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/isa/allegrex_isa.py")
+add_test(
+  NAME psprecomp-profile-tool
+  COMMAND "${Python3_EXECUTABLE}" -m unittest discover
+          -s "${CMAKE_CURRENT_SOURCE_DIR}"
+          -p "profile_*.py")
+add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
+add_test(
+  NAME psprecomp-corpus-discovery
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/corpus_discovery_test.py")
