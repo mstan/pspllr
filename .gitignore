@@ -15,14 +15,22 @@ flash0*/
 idstorage*
 pspbtcnf*
 
-# Generated recompiler output
-/generated/
+# Generated recompiler output. Keep only the policy README in source control.
+/generated/*
+!/generated/README.md
 /build/
 /build-*/
 cache/
+
+# Runtime diagnostics and local debug configuration
+dispatch_misses.log
+last_run_report.json
+debug.ini
 
 # Editor / OS noise
 *.o
 *.obj
 *.exe
+__pycache__/
+*.py[cod]
 .DS_Store

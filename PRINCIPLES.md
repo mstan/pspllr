@@ -1,0 +1,141 @@
+# PSPrecomp principles
+
+These principles specialize the recomp-family rules for PSP. `PLAN.md` records
+the frozen architecture and milestone gates; this document governs how the
+implementation is judged.
+
+## Ground truth and evidence
+
+The user's exact firmware and game bytes are the program being represented.
+PSP hardware-derived tests and PSPLink observations are behavioral ground
+truth. PPSSPP and JPCSP are independently authored, developer-only instruments
+with documented blind spots. uOFW, SDK headers, NID databases, disassemblers,
+and generated C are evidence, not execution authority.
+
+Every tool is untrusted on first use. Cross-check its first useful output
+against a known case or an independent source. Record input identity, machine
+profile, CPU profile, and visibility epoch with evidence that can otherwise be
+misattributed.
+
+## One machine before breadth
+
+The baseline is PSP-1000 (`01g`), firmware 6.61, and 32 MiB RAM. Machine
+profile identity includes the flash manifest and explicit idstorage selection;
+the optional pre-IPL digest participates when present. Cache keys, traces,
+oracle records, and generated artifacts carry the profile digest. Multi-model
+or multi-firmware claims wait until M5 passes.
+
+## LLE is the baseline
+
+The real recompiled kernel owns guest kernel state. Guest syscalls enter the
+architected exception machinery and the guest dispatcher. PRX relocation,
+import binding, thread creation, and module lifecycle are guest operations over
+real guest memory.
+
+The default clean-room boot handoff may synthesize only documented pre-kernel
+state from the user's own inputs. It must converge with the full boot path at
+the M1.5 checkpoint. It may not contain a post-decryption snapshot or results
+lifted from a later boot phase.
+
+A future HLE subsystem replacement is permissible only after a faithful LLE
+baseline exists, when it is general, operates on real guest state, transcribes
+the documented mechanism, and is continuously checked against an independent
+oracle. Returning a convenient answer to reach a milestone is never allowed.
+
+## Cache visibility is value semantics
+
+Physical RAM, main CPU caches, ME caches, and bus masters are distinct
+visibility agents. Cached and uncached aliases may correctly disagree. Dirty
+D-cache lines do not reach DMA, GE, KIRK, or the other CPU until writeback;
+device writes do not replace a valid cached line until invalidate; executable
+data is not instruction-visible until the required D-side and I-side sequence.
+
+Line data, tags, validity, dirtiness, and natural eviction determine values.
+Epochs and range summaries accelerate invalidation and provenance but never
+decide an individual cached load. The strict model remains the correctness
+oracle even after an optimized path passes P0.
+
+Generic memory accessors remain faithful and boring. They do not repair stale
+reads, suppress MMIO, rewrite addresses, or hide control-flow errors.
+
+## One ISA description, two CPU profiles
+
+The decoder is shared by discovery, interpreter, validator, and recompiler.
+Main Allegrex and Media Engine are distinct profiles: the main CPU owns VFPU;
+ME owns VME state and ME-specific operations. Each CPU has its own exception
+state, reset path, memory view, cache state, and call-return tracking.
+
+Unknown statically inventoried words may be classified as data only with
+evidence. Authoritative and high-confidence reachable control flow has no
+decode holes. An unknown executed word is fatal and reports the complete
+provenance required by `PLAN.md` D6.
+
+## Preserve control flow and time
+
+Delay-slot ownership, branch-likely annulment, exception EPC/Cause.BD, HI/LO,
+LL/SC reservation, COP0/COP1/VFPU/VME state, pending exceptions, cycle count,
+event deadline, and cache state survive every engine boundary. A call cannot be
+represented as a bare PC assignment.
+
+Both CPUs and all devices advance on one guest-cycle ruler. Interpreter and
+compiled tiers use the same instruction-cost source. Resynchronize at every
+cross-CPU boundary; never use frame alignment or debugger stepping as a clock.
+Runtime shard completion affects host readiness, not guest-visible promotion
+time.
+
+## Discovery is evidence, not wishful coverage
+
+All entry evidence passes through one classifier. Module metadata and observed
+vectors are authoritative; direct calls and relocation-backed pointers are
+high-confidence; pattern matches remain speculative. Interior addresses are
+legal block roots and overlapping aliases, never automatic function-walk roots.
+
+Dispatch misses and interpreter-harvested edges are leads. Promote only
+independently validated blocks, authorize targets through the classifier, and
+investigate ambiguous execution. Unknown dispatch paths fail loudly rather
+than returning normally.
+
+## Dynamic code is content-identified
+
+Runtime code capture uses bytes visible to that CPU's instruction fetch at
+dispatch, after relocation and binding visibility. Identity includes content,
+relative entry, segment layout, CPU profile, relocation and binding state,
+emitter/compiler/runtime ABI, and machine profile. Address alone is never
+identity. Persist manifests and recompile; do not trust saved native blobs.
+
+## Observability is part of correctness
+
+Always-on bounded rings begin at boot. They cover frames, syscalls and module
+events, MMIO, IRQ raises, main/ME handoffs, cache operations and visibility,
+dispatch misses, and watched-word writers. The TCP server queries history; it
+does not arm observation. A crash-safe `last_run_report.json` preserves the
+terminal window.
+
+If the structured surface cannot answer the next debugging question, extend
+the surface and test it before continuing. Do not substitute console output or
+an unstructured log. Capture and inspect a screenshot before any claim about
+pixels.
+
+## Independent oracles and clean-room separation
+
+Interpreter/compiled cosimulation proves engine agreement, not PSP accuracy.
+Separately authored emulator processes and hardware-derived corpora catch
+shared-model errors. Compare only surfaces each oracle can authoritatively
+represent, and document undefined masks.
+
+GPL emulator code never links into shipping targets. Firmware, game content,
+keys, idstorage, boot configuration, post-decryption snapshots, and derived
+native objects never enter version control or release artifacts. The repository
+ships transforms and clean-room framework code.
+
+## Fix the class and close the loop
+
+Find the first divergence. Decide whether a value is wrong or behavior is
+missing. For a wrong value, trace the first writer and its visibility path. For
+missing behavior, trace why the producer or dispatch edge never ran. Classify
+the fault as discovery/codegen, CPU semantics, memory/cache, scheduler/timing,
+device, bootstrap, loader, oracle, or genuine target metadata.
+
+Prefer a class-level correction and mechanically audit siblings. A change is
+complete only when the full consumer-visible result matches its independent
+reference and the deterministic regression test passes.

@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Fail-closed Git topology, unfinished-code, and clean-room policy audit."""
+
+from __future__ import annotations
+
+import argparse
+from dataclasses import dataclass
+import os
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+import sys
+from typing import Iterable
+
+
+SOURCE_SUFFIXES = {
+    ".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx", ".inl",
+    ".py", ".cmake", ".ps1",
+}
+SOURCE_NAMES = {"CMakeLists.txt"}
+
+TOP_LEVEL_FILES = {
+    ".gitignore", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md", "PLAN.md",
+    "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
+}
+TOP_LEVEL_DIRECTORIES = {
+    "cmake", "docs", "generated", "recompiler", "runtime", "tests", "tools",
+}
+RESERVED_COMPONENTS = {
+    ".git", ".idea", ".vscode", "__pycache__", "build", "cache", "dumps",
+    "refs",
+}
+SELF_RELATIVE = PurePosixPath("cmake/audits/source_policy.py")
+CUSTOM_TARGET_IMPLEMENTATIONS = {
+    PurePosixPath("cmake/psprecomp_policy_gates.cmake"),
+    PurePosixPath("cmake/psprecomp_target_roles.cmake"),
+}
+
+UNFINISHED_PATTERNS = (
+    ("unfinished marker", re.compile(r"\b(?:TO" + r"DO|FIX" + r"ME|X" + r"XX)\b")),
+    ("unimplemented exception", re.compile(r"\bNotImplemented" + r"Error\b")),
+    ("empty Python implementation", re.compile(r"^\s*pass\s*(?:#.*)?$", re.MULTILINE)),
+    (
+        "unfinished implementation label",
+        re.compile(
+            r"\b(?:st" + r"ub|place" + r"holder|dummy)\s+"
+            r"(?:implementation|function|body|return|value)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+EMPTY_CPP_BODY = re.compile(
+    r"(?ms)^[ \t]*(?!if\b|for\b|while\b|switch\b|catch\b|explicit\b)"
+    r"(?:(?:static|inline|constexpr|virtual)\s+)*"
+    r"(?:[A-Za-z_]\w*(?:::\w+)*(?:[ \t]*<[^;{}()]+>)?[\s*&]+)+"
+    r"[A-Za-z_]\w*\s*\([^;{}]*\)\s*"
+    r"(?:const\s*)?(?:noexcept(?:\s*\([^)]*\))?\s*)?"
+    r"(?:override\s*)?(?:final\s*)?"
+    r"\{(?:\s|//[^\n]*(?:\n|$)|/\*.*?\*/)*\}",
+)
+
+FAKE_SUCCESS_BODY = re.compile(
+    r"(?ms)^[ \t]*(?:(?:static|inline|constexpr|virtual)[ \t]+)*"
+    r"(?:[A-Za-z_]\w*(?:[ \t:*&<>]+))+"
+    r"(?P<name>(?:st" + r"ub|fake|dummy|unimplemented|unsupported|not_implemented)\w*)"
+    r"\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{\s*"
+    r"return\s+(?:0|1|true|false|nullptr|NULL|SCE_OK)\s*;\s*\}",
+    re.IGNORECASE,
+)
+
+COMMENTED_FAKE_SUCCESS = re.compile(
+    r"return\s+(?:0|1|true|false|nullptr|NULL|SCE_OK)\s*;"
+    r"\s*(?://|/\*)[^\n]*(?:success|ignore|temporary|fake)",
+    re.IGNORECASE,
+)
+
+RESTRICTED_SUFFIXES = {
+    ".prx", ".bin", ".iso", ".cso", ".pbp", ".sfo", ".elf",
+    ".exe", ".dll", ".so", ".dylib", ".a", ".lib", ".o", ".obj",
+    ".key", ".keys",
+}
+RESTRICTED_NAMES = (
+    re.compile(r"^PARAM\.SFO$", re.IGNORECASE),
+    re.compile(r"^EBOOT(?:\.|$)", re.IGNORECASE),
+    re.compile(r"^flash0", re.IGNORECASE),
+    re.compile(r"^idstorage", re.IGNORECASE),
+    re.compile(r"^pspbtcnf", re.IGNORECASE),
+)
+ORACLE_REFERENCE = re.compile(r"(?:ppsspp|jpcsp|libretro)", re.IGNORECASE)
+DEV_ORACLE_CMAKE_ROOT = PurePosixPath("tools/pspref")
+
+
+class AuditConfigurationError(RuntimeError):
+    """The requested audit cannot establish a trustworthy repository view."""
+
+
+@dataclass(frozen=True)
+class FileRecord:
+    path: PurePosixPath
+    index_mode: str | None
+    index_blob: bytes | None
+    worktree_path: Path | None
+
+
+def _git(root: Path, *args: str, text: bool = False) -> subprocess.CompletedProcess:
+    result = subprocess.run(
+        ["git", "-C", str(root), *args],
+        check=False,
+        capture_output=True,
+        text=text,
+    )
+    if result.returncode != 0:
+        stderr = result.stderr if text else result.stderr.decode("utf-8", "replace")
+        raise AuditConfigurationError(f"git {' '.join(args)} failed: {stderr.strip()}")
+    return result
+
+
+def validate_root(candidate: Path) -> Path:
+    root = candidate.resolve()
+    if not root.exists():
+        raise AuditConfigurationError(f"audit root does not exist: {root}")
+    if not root.is_dir():
+        raise AuditConfigurationError(f"audit root is not a directory: {root}")
+
+    inside = _git(root, "rev-parse", "--is-inside-work-tree", text=True).stdout.strip()
+    prefix = _git(root, "rev-parse", "--show-prefix", text=True).stdout.strip()
+    if inside != "true" or prefix:
+        raise AuditConfigurationError(
+            f"audit root must be the repository top level: root={root}, git-prefix={prefix!r}"
+        )
+    return root
+
+
+def _parse_index(root: Path) -> dict[PurePosixPath, tuple[str, bytes]]:
+    output = _git(root, "ls-files", "--stage", "-z").stdout
+    records: dict[PurePosixPath, tuple[str, bytes]] = {}
+    for raw in output.split(b"\0"):
+        if not raw:
+            continue
+        metadata, raw_path = raw.split(b"\t", 1)
+        mode, object_id, stage = metadata.decode("ascii").split()
+        if stage != "0":
+            raise AuditConfigurationError(
+                f"unmerged index entry is not auditable: {raw_path.decode('utf-8', 'replace')}"
+            )
+        decoded = raw_path.decode("utf-8", "surrogateescape")
+        path = PurePosixPath(decoded)
+        blob = _git(root, "cat-file", "blob", object_id).stdout
+        records[path] = (mode, blob)
+    return records
+
+
+def _parse_untracked(root: Path) -> set[PurePosixPath]:
+    output = _git(root, "ls-files", "--others", "--exclude-standard", "-z").stdout
+    return {
+        PurePosixPath(raw.decode("utf-8", "surrogateescape"))
+        for raw in output.split(b"\0") if raw
+    }
+
+
+def collect_files(root: Path) -> list[FileRecord]:
+    indexed = _parse_index(root)
+    paths = set(indexed) | _parse_untracked(root)
+    records: list[FileRecord] = []
+    for path in sorted(paths, key=lambda item: str(item).casefold()):
+        native = root.joinpath(*path.parts)
+        worktree_path = native if native.exists() or native.is_symlink() else None
+        mode, blob = indexed.get(path, (None, None))
+        records.append(FileRecord(path, mode, blob, worktree_path))
+    return records
+
+
+def _path_failures(record: FileRecord) -> list[str]:
+    failures: list[str] = []
+    path = record.path
+    rendered = str(path)
+    if path.is_absolute() or not path.parts or any(part in {"", ".", ".."} for part in path.parts):
+        return [f"{rendered}: unsafe repository path"]
+    if any("\\" in part for part in path.parts):
+        failures.append(f"{rendered}: backslash path separator is forbidden")
+    if any(ord(character) < 32 or ord(character) == 127 for character in rendered):
+        failures.append(f"{rendered!r}: control characters in repository path")
+
+    top = path.parts[0]
+    if len(path.parts) == 1:
+        if top not in TOP_LEVEL_FILES:
+            failures.append(f"{rendered}: undeclared top-level file")
+    elif top not in TOP_LEVEL_DIRECTORIES:
+        failures.append(f"{rendered}: undeclared or case-mismatched top-level directory")
+
+    for part in path.parts:
+        lowered = part.casefold()
+        if lowered in RESERVED_COMPONENTS or lowered.startswith("build-"):
+            failures.append(f"{rendered}: reserved/excluded path component {part!r}")
+            break
+
+    if top.casefold() == "generated":
+        if top != "generated" or path != PurePosixPath("generated/README.md"):
+            failures.append(f"{rendered}: only generated/README.md may be trackable")
+    return failures
+
+
+def _is_reparse(path: Path) -> bool:
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        return True
+    attributes = getattr(info, "st_file_attributes", 0)
+    reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(attributes & reparse_flag)
+
+
+def _reparse_component(root: Path, path: PurePosixPath) -> str | None:
+    current = root
+    for index, part in enumerate(path.parts):
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            return None
+        attributes = getattr(info, "st_file_attributes", 0)
+        reparse_flag = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        if stat.S_ISLNK(info.st_mode) or attributes & reparse_flag:
+            return str(PurePosixPath(*path.parts[: index + 1]))
+        if index < len(path.parts) - 1 and not stat.S_ISDIR(info.st_mode):
+            return str(PurePosixPath(*path.parts[: index + 1]))
+        if index == len(path.parts) - 1 and not stat.S_ISREG(info.st_mode):
+            return str(path)
+    return None
+
+
+def topology_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
+    failures: list[str] = []
+    seen_casefold: dict[str, str] = {}
+    for record in records:
+        rendered = str(record.path)
+        failures.extend(_path_failures(record))
+        folded = rendered.casefold()
+        previous = seen_casefold.get(folded)
+        if previous is not None and previous != rendered:
+            failures.append(f"{rendered}: case-collides with {previous}")
+        seen_casefold[folded] = rendered
+
+        if record.index_mode == "120000":
+            failures.append(f"{rendered}: tracked symbolic links are not authorized")
+        if record.worktree_path is not None:
+            try:
+                component = _reparse_component(root, record.path)
+                if component is not None:
+                    failures.append(
+                        f"{rendered}: symbolic link, reparse point, or non-file at {component}"
+                    )
+            except OSError as error:
+                failures.append(f"{rendered}: cannot inspect filesystem entry: {error}")
+    return failures
+
+
+def _content_variants(root: Path, record: FileRecord) -> Iterable[tuple[str, bytes]]:
+    if record.index_blob is not None:
+        yield "index", record.index_blob
+    if (
+        record.worktree_path is not None
+        and _reparse_component(root, record.path) is None
+        and not _is_reparse(record.worktree_path)
+    ):
+        try:
+            worktree = record.worktree_path.read_bytes()
+        except OSError:
+            return
+        if record.index_blob is None or worktree != record.index_blob:
+            yield "worktree", worktree
+
+
+def _signature_label(data: bytes) -> str | None:
+    signatures = (
+        (b"\x00PBP", "PBP container"),
+        (b"CISO", "CSO container"),
+        (b"\x00PSF", "PARAM.SFO/PSF container"),
+        (b"\x7fELF", "ELF/PRX/native binary"),
+        (b"MZ", "PE native binary"),
+        (b"!<arch>\n", "static-library archive"),
+    )
+    for signature, label in signatures:
+        if data.startswith(signature):
+            return label
+    if data[:4] in {
+        b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf",
+        b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe",
+    }:
+        return "Mach-O native binary"
+    if len(data) > 0x8006 and data[0x8001:0x8006] == b"CD001":
+        return "ISO9660 image"
+    if b"\0" in data:
+        return "binary/NUL content"
+    return None
+
+
+def purity_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
+    failures: list[str] = []
+    for record in records:
+        path = record.path
+        rendered = str(path)
+        if Path(path.name).suffix.casefold() in RESTRICTED_SUFFIXES or any(
+            pattern.search(path.name) for pattern in RESTRICTED_NAMES
+        ):
+            failures.append(f"{rendered}: restricted firmware, game, key, or binary artifact")
+
+        for source, data in _content_variants(root, record):
+            signature = _signature_label(data)
+            if signature:
+                failures.append(f"{rendered} ({source}): forbidden {signature}")
+
+            is_cmake = path.name == "CMakeLists.txt" or path.suffix.casefold() == ".cmake"
+            in_dev_oracle_cmake = path == DEV_ORACLE_CMAKE_ROOT or DEV_ORACLE_CMAKE_ROOT in path.parents
+            in_shipping_source = bool(path.parts) and path.parts[0] in {"runtime", "recompiler"}
+            if (is_cmake and not in_dev_oracle_cmake) or in_shipping_source:
+                text = data.decode("utf-8", "replace")
+                match = ORACLE_REFERENCE.search(text)
+                if match:
+                    line = text.count("\n", 0, match.start()) + 1
+                    failures.append(
+                        f"{rendered}:{line} ({source}): external oracle identifier in shipping/all-CMake surface"
+                    )
+    return failures
+
+
+def _production_source(record: FileRecord) -> bool:
+    path = record.path
+    if path == SELF_RELATIVE or not path.parts:
+        return False
+    if path.parts[0] in {"tests", "docs", "generated"}:
+        return False
+    return path.name in SOURCE_NAMES or path.suffix.casefold() in SOURCE_SUFFIXES
+
+
+def stub_failures(root: Path, records: Iterable[FileRecord]) -> list[str]:
+    failures: list[str] = []
+    for record in records:
+        if not _production_source(record):
+            continue
+        for source, data in _content_variants(root, record):
+            text = data.decode("utf-8", "replace")
+            for label, pattern in UNFINISHED_PATTERNS:
+                match = pattern.search(text)
+                if match:
+                    line = text.count("\n", 0, match.start()) + 1
+                    failures.append(f"{record.path}:{line} ({source}): {label}")
+            if (
+                (record.path.name == "CMakeLists.txt" or record.path.suffix.casefold() == ".cmake")
+                and record.path not in CUSTOM_TARGET_IMPLEMENTATIONS
+            ):
+                direct_custom = re.search(r"\badd_custom_target\s*\(", text, re.IGNORECASE)
+                if direct_custom:
+                    line = text.count("\n", 0, direct_custom.start()) + 1
+                    failures.append(
+                        f"{record.path}:{line} ({source}): direct custom target bypasses "
+                        "psprecomp_add_generated_target"
+                    )
+            if record.path.suffix.casefold() in {".c", ".cc", ".cpp", ".cxx", ".h", ".hh", ".hpp", ".hxx"}:
+                for label, pattern in (
+                    ("empty C/C++ function body", EMPTY_CPP_BODY),
+                    ("named unconditional fake-success body", FAKE_SUCCESS_BODY),
+                    ("commented unconditional fake-success return", COMMENTED_FAKE_SUCCESS),
+                ):
+                    match = pattern.search(text)
+                    if match:
+                        line = text.count("\n", 0, match.start()) + 1
+                        failures.append(f"{record.path}:{line} ({source}): {label}")
+    return failures
+
+
+def run_audit(mode: str, root_argument: Path) -> list[str]:
+    root = validate_root(root_argument)
+    records = collect_files(root)
+    failures = topology_failures(root, records)
+    failures.extend(purity_failures(root, records))
+    if mode == "stubs":
+        failures.extend(stub_failures(root, records))
+    return failures
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=("stubs", "purity"))
+    parser.add_argument("--root", type=Path, required=True)
+    args = parser.parse_args(argv)
+    try:
+        failures = run_audit(args.mode, args.root)
+    except (AuditConfigurationError, OSError, UnicodeError, TypeError, ValueError) as error:
+        print(f"{args.mode} policy could not establish authority: {error}", file=sys.stderr)
+        return 2
+
+    if failures:
+        unique_failures = list(dict.fromkeys(failures))
+        print(f"{args.mode} policy failed with {len(unique_failures)} violation(s):", file=sys.stderr)
+        for failure in unique_failures:
+            print(f"  {failure}", file=sys.stderr)
+        return 1
+
+    print(f"{args.mode} policy passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

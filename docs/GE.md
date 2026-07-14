@@ -1,0 +1,23 @@
+# Graphics Engine contract
+
+The GE is a bus master over physical RAM/VRAM. It never reads a CPU's private
+dirty D-cache line. Display-list commands and textures become visible through
+the same cache contract as DMA and KIRK.
+
+The control plane owns list fetch, BASE/OFFSET address formation,
+JUMP/CALL/RET, SIGNAL/FINISH/END, stall addresses, interrupts, transfers, and
+clears. The display controller independently owns scanout and vblank/hblank
+timing. VRAM mirror behavior is part of the physical map rather than a host
+renderer convenience.
+
+Conformance is staged: CPU framebuffer scanout, list/control behavior,
+untextured primitive state, then complete software rasterization. Exact
+framebuffer hashes from hardware microtests gate defined stages. Native GPU
+acceleration is a later optimization and remains checked against the software
+path.
+
+GE dump replay is a permanent interface. One captured command stream and its
+defined input buffers can run against the PSPrecomp software GE, an independent
+software renderer, and hardware-derived expected buffers. Ring records include
+fetch address, command, list state, physical generation, cycle, and interrupt
+effects.

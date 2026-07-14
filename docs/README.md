@@ -1,0 +1,17 @@
+# Architecture documents
+
+These files turn the decisions in `PLAN.md` into implementation contracts:
+
+- `EXECUTION_MODEL.md`: CPU state, dispatch tiers, and call boundaries.
+- `CACHE_VISIBILITY.md`: authoritative memory/cache value semantics.
+- `DYNAMIC-CODE.md`: PRX templates, instances, mutation, and native shards.
+- `TIMING.md`: shared cycle ruler, scheduling, and deterministic promotion.
+- `COSIM_ORACLE.md`: engine lockstep and independent oracle roles.
+- `VFPU.md`: architected prefix/FCSR state and validation posture.
+- `ME.md`: the distinct Media Engine profile and cross-CPU rules.
+- `GE.md`: display-list visibility, control plane, and conformance stages.
+- `BOOT_HANDOFF.md`: clean-room synthetic handoff and full-boot convergence.
+
+They describe binding rules even where implementation belongs to a later
+milestone. A behavioral change is incomplete until the affected contract and
+its test change together.

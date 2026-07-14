@@ -1,0 +1,50 @@
+# PSPrecomp
+
+PSPrecomp is a game-agnostic PSP static recompilation framework: Allegrex guest
+code is decoded and emitted as C, then linked to a faithful low-level PSP
+runtime. The baseline runs the user's real PSP 6.61 firmware for the PSP-1000;
+it does not replace the kernel with per-service host calls.
+
+The current implementation begins with P0, the cache-coherency crucible, and
+the M0 executable machine specification. `PLAN.md` is the plan of record.
+`CLAUDE.md`, `PRINCIPLES.md`, and `DEBUG.md` define repository and investigation
+rules.
+
+## Build and verify on Windows
+
+```powershell
+.\build.ps1
+```
+
+The script selects one native MinGW CMake/CTest/Ninja installation, stops on the
+first failing command, and treats an empty CTest inventory as an error. Override
+the CMake executable with `-CMakePath` or `PSPRECOMP_CMAKE` only when all three
+native tools live together.
+
+The current scaffold defaults to `PSPRECOMP_FOUNDATION_ONLY=ON`: runtime and
+recompiler report `NOT_PRESENT` honestly while policy, documentation, tests,
+and P0 build. Once the required targets exist, `.\build.ps1 -Full` requires
+`psprecomp-fw`, `psprecomp-game`, and `psp-runtime` and fails if any is absent.
+
+Every build runs the unfinished-code lint and clean-room purity audit.
+First-party targets link `psprecomp::warnings`; vendored code does not inherit
+that warning contract.
+
+The script deliberately does not use the devkitPro MSYS CMake earlier on
+`PATH`; that executable rewrites source paths for its POSIX environment and
+cannot drive the native MinGW/Ninja pair correctly.
+
+## Repository boundaries
+
+- `recompiler/`: `psprecomp-fw` and `psprecomp-game`, shared decoder, discovery,
+  PRX templates, and C emission.
+- `runtime/`: `psp-runtime`, machine state, CPU engines, scheduler, memory,
+  devices, dispatch, and observability.
+- `tools/`: deterministic developer tools, P0 crucible, regeneration,
+  cosimulation coordinator, and external oracle frontends.
+- `docs/`: stable architecture contracts.
+- `tests/`: CTest integration and policy/conformance tests.
+- `generated/`: ignored products of the user's local firmware/game inputs.
+
+Firmware, games, keys, emulator source trees, and other restricted inputs stay
+outside this Git repository as described by `PLAN.md` D14.

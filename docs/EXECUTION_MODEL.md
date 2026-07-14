@@ -1,0 +1,42 @@
+# Execution model
+
+PSPrecomp executes Allegrex code as PC-keyed basic blocks. Static and runtime
+native code are optimizations over the interpreter floor, not alternate machine
+definitions. Decoder, interpreter, validator, and C emitter consume one decoded
+instruction representation selected by main or ME CPU profile.
+
+## Dispatch order
+
+At each deterministic dispatch boundary the runtime considers:
+
+1. a profile- and layout-specialized static block;
+2. a validated native shard produced by the isolated compiler worker;
+3. the interpreter floor over the CPU's instruction-visible bytes.
+
+Content and activation guards decide whether a candidate is callable. Address
+registration alone never does. Worker completion is observed only at a defined
+dispatch boundary, so host scheduling cannot affect guest time.
+
+## Call contract
+
+Every engine crossing preserves PC/next-PC and delay-slot state, GPRs, HI/LO,
+LL/SC reservation, COP0 exception/syscall state, COP1/FCSR, main VFPU or ME VME
+state, pending exception, retired cycles, next event deadline, and cache-state
+handle. Direct call, tail transfer, exception entry, callback, return, and
+fallthrough retain their distinct guest semantics. A bare assignment of a call
+target to PC is not a call interface.
+
+Exceptions are deliverable at every instruction boundary in every tier.
+Syscall executes through COP0, including delay-slot Cause.BD/EPC behavior and
+the real guest syscall table.
+
+## Discovery and misses
+
+One classifier accepts authoritative, high-confidence, or speculative entry
+evidence. Speculative entries do not become walk roots. Interior entries are
+overlapping aliases and valid block roots. Indirect jump tables keep a loud
+`call_by_address` fallback.
+
+The interpreter records exact blocks and outgoing edges for a dispatch miss.
+Only independently validated blocks can be promoted. Ambiguous runs remain in
+the investigation stream rather than becoming trusted AOT coverage.
