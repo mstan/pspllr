@@ -1,11 +1,14 @@
 # P0 cache-coherency crucible
 
 This standalone C++17 harness implements the value semantics required by
-`PLAN.md` D3 and section 5. It differentially compares two independent models:
+`PLAN.md` D3 and section 5. It compares three implementations against the
+independent strict oracle:
 
 - `StrictModel`: explicit set/way lookup and byte-wise accesses.
 - `CandidateModel`: contiguous cache storage with scalar same-line and hot-line
   fast paths.
+- `EmittedModel`: a C-compatible typed load/store ABI with emitter-owned site
+  state, per-set generation guards, inline hits, and slow replay/deoptimization.
 
 ## Geometry and policy status
 
@@ -26,7 +29,7 @@ is not claimed to be the PSP hardware replacement algorithm. Additional policy
 implementations and hardware evidence are required before replacement behavior
 can be considered authoritative.
 
-RAM sizes must be an exact multiple of every configured cache line size. Both
+RAM sizes must be an exact multiple of every configured cache line size. All
 models reject unsupported tail-line configurations rather than silently
 performing an out-of-bounds fill or writeback.
 
@@ -47,13 +50,32 @@ Delay-slot/interrupt ordering is not modeled here. A no-op marker cannot prove
 that contract, so that coverage is explicitly deferred to the M0 CPU/event
 executor and is excluded from the P0 pass claim.
 
-The benchmark has seven workload shapes: memcpy, memset, context save/restore,
-relocation, GE list construction/fetch, audio rings, and main/ME mailboxes. Each
-workload passes a differential precheck before timing. Timing alternates model
-order and reports the median of multiple fresh-model samples. These virtual
-harness measurements cannot freeze the emitted load/store ABI. P0 still needs
-an actual compiled inline-accessor prototype, including block-local hoisting,
-generation guards, line-crossing exits, and realistic emitted-code workloads.
+The contextual virtual-model benchmark has seven workload shapes: memcpy,
+memset, context save/restore, relocation, GE list construction/fetch, audio
+rings, and main/ME mailboxes. Each workload passes a differential precheck
+before timing. Those measurements remain useful for comparing model data
+structures, but cannot select an emitted load/store ABI.
+
+The separate exploratory emitted benchmark compiles real C workload functions
+for load-fed memcpy, memset, context save/restore, and relocation. It compares
+a direct-memory floor, a noinline helper ABI, and the typed inline site cache.
+It performs correctness/control prechecks, then reports 21 interleaved samples
+calibrated to at least 100 ms with median, MAD, p10/p90, counters, and compiler
+flags. The inline variant retains the last resolved line per emitted access
+site, but deliberately still runs the complete guard at every access. It is
+not block-level guard hoisting, and its output is provisional rather than an
+ABI decision.
+
+The emitted semantic suite differentially checks 100,000 randomized actions
+across randomized block partitions and directed generation, ownership, LRU,
+cross-line, CPU/cache independence, and fail-closed probes. A separate C99
+target proves that the public inline header compiles and executes as C.
+
+P0 remains open. Before an ABI can be frozen it still needs once-per-block
+guard hoisting, specialized scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME
+emitted workloads, hot/miss/reject/deopt timing splits, confidence intervals,
+code-size/register-pressure review, LTO and non-LTO measurements, the shipping
+tcc path, and an independent compiler/toolchain run.
 
 Build and run:
 
@@ -62,8 +84,9 @@ cmake -S tools/crucible -B build/crucible -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build/crucible
 ctest --test-dir build/crucible --output-on-failure
 build/crucible/psp-cache-crucible-bench
+build/crucible/psp-cache-emitted-bench
 ```
 
-Standalone and integrated builds compile all three targets with warnings as
+Standalone and integrated builds compile all targets with warnings as
 errors. In the root build the targets also register as first-party shipping
 targets with the repository policy gate.

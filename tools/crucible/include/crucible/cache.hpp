@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "crucible/emitted.h"
+
 namespace psp::crucible {
 
 constexpr std::size_t kPspLineSize = 64;
@@ -111,10 +113,31 @@ class MemoryModel {
   virtual std::string name() const = 0;
 };
 
+struct EmittedStats {
+  std::uint64_t fast_hits{};
+  std::uint64_t guard_misses{};
+  std::uint64_t generation_rejects{};
+  std::uint64_t slow_replays{};
+  std::uint64_t line_crossing_deopts{};
+  std::uint64_t generation_bumps{};
+  std::uint64_t blocks{};
+};
+
+class EmittedMemoryModel : public MemoryModel {
+ public:
+  virtual void begin_emitted_block() = 0;
+  virtual psp_emitted_context* emitted_context() = 0;
+  virtual psp_emitted_site make_emitted_site(Cpu cpu, CacheKind kind) = 0;
+  virtual EmittedStats emitted_stats() const = 0;
+};
+
 std::unique_ptr<MemoryModel> make_strict_model(
     std::size_t ram_size = kDefaultRamSize,
     CacheProfile profile = default_cache_profile());
 std::unique_ptr<MemoryModel> make_candidate_model(
+    std::size_t ram_size = kDefaultRamSize,
+    CacheProfile profile = default_cache_profile());
+std::unique_ptr<EmittedMemoryModel> make_emitted_model(
     std::size_t ram_size = kDefaultRamSize,
     CacheProfile profile = default_cache_profile());
 
