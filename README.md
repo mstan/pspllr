@@ -31,8 +31,9 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Fifty-one non-trapping scalar,
-control-flow, and word-memory rows have explicit generated execution bindings;
+shared-decoder interpreter/event scheduler. Sixty-three non-trapping scalar,
+HI/LO multiply/divide, control-flow, and word-memory rows have explicit
+generated execution bindings;
 every other row still fails closed at the execution gate. The runtime Main-RAM
 path now
 uses AddressMap translation, cached/uncached aliases, physical device access,
@@ -48,6 +49,10 @@ hardware oracle. A separate direct test-main slice retires 11
 instructions and stops at `UtilsForKernel:C2DF770E` with the exact
 `sceKernelIcacheInvalidateRange(0x0881e384, 0x1000)` arguments; it deliberately
 bypasses the unresolved thread services and does not dispatch the cache import.
+An executable dynamic-code probe separately proves that I-cache invalidation
+alone cannot expose a Main-CPU dirty D-cache write, while D-cache
+writeback/invalidate followed by I-cache invalidation executes the replacement
+instruction.
 Scratchpad/VRAM/MMIO/boot-ROM behavior, the evidence-pinned ME memory profile,
 remaining ISA/COP state, devices, and full expected-output execution are still
 absent, so the M0 exit gate remains open.

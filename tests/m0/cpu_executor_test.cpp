@@ -285,7 +285,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 51U &&
+  check(executable == 63U &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -504,6 +504,157 @@ void test_nontrapping_integer_alu_family() {
             execute(i_word(0x0eU, 8U, 10U, 0xffffU), 0xffff0000U, 0U) ==
                 0xffffffffU,
         "immediate ALU sign/zero extension diverged");
+}
+
+void test_multiply_divide_unit_family() {
+  constexpr std::uint32_t base = 0x3e00U;
+  SparseMemory memory;
+  memory.map_zero(base, 4U);
+  pcpu::Interpreter interpreter;
+  struct MduResult final {
+    std::uint32_t hi;
+    std::uint32_t lo;
+    std::uint32_t destination;
+  };
+  const auto execute = [&](const std::uint32_t word,
+                           const std::uint32_t left,
+                           const std::uint32_t right,
+                           const std::uint32_t initial_hi = 0U,
+                           const std::uint32_t initial_lo = 0U) {
+    memory.put_word(base, word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, left);
+    state.write_gpr(9U, right);
+    state.write_gpr(10U, 0xfeedfaceU);
+    state.hi = initial_hi;
+    state.lo = initial_lo;
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "multiply/divide unit instruction faulted");
+    return MduResult{state.hi, state.lo, state.read_gpr(10U)};
+  };
+
+  const auto mfhi = execute(r_word(0x10U, 0U, 0U, 10U), 0U, 0U,
+                            0x12345678U, 0x9abcdef0U);
+  const auto mthi = execute(r_word(0x11U, 8U, 0U, 0U), 0x0badc0deU, 0U,
+                            0x12345678U, 0x9abcdef0U);
+  const auto mflo = execute(r_word(0x12U, 0U, 0U, 10U), 0U, 0U,
+                            0x12345678U, 0x9abcdef0U);
+  const auto mtlo = execute(r_word(0x13U, 8U, 0U, 0U), 0x0badc0deU, 0U,
+                            0x12345678U, 0x9abcdef0U);
+  check(mfhi.destination == 0x12345678U &&
+            mfhi.lo == 0x9abcdef0U &&
+            mthi.hi == 0x0badc0deU && mthi.lo == 0x9abcdef0U &&
+            mflo.destination == 0x9abcdef0U &&
+            mflo.hi == 0x12345678U &&
+            mtlo.hi == 0x12345678U && mtlo.lo == 0x0badc0deU,
+        "HI/LO transfer instructions changed the wrong half or register");
+
+  const auto mult = execute(r_word(0x18U, 8U, 9U, 0U), 0xfffffffeU, 3U);
+  const auto multu = execute(r_word(0x19U, 8U, 9U, 0U), 0xfffffffeU, 3U);
+  check(mult.hi == 0xffffffffU && mult.lo == 0xfffffffaU &&
+            multu.hi == 2U && multu.lo == 0xfffffffaU,
+        "signed/unsigned 32x32 multiplication diverged");
+
+  struct AccumulateVector final {
+    std::uint32_t initial_lo;
+    std::uint32_t initial_hi;
+    std::uint32_t left;
+    std::uint32_t right;
+    std::uint64_t madd;
+    std::uint64_t maddu;
+    std::uint64_t msub;
+    std::uint64_t msubu;
+  };
+  // All seven defined rows in the hardware-derived cpu_alu accumulator table.
+  // Its source mistakenly loops over an eighth out-of-bounds row, so that
+  // non-authoritative output is deliberately excluded.
+  constexpr AccumulateVector accumulate_vectors[] = {
+      {1U, 2U, 3U, 4U, 8589934605ULL, 8589934605ULL, 8589934581ULL,
+       8589934581ULL},
+      {0xffffffffU, 0xfffffffeU, 0xfffffffdU, 0xfffffffcU,
+       18446744069414584331ULL, 18446744039349813259ULL,
+       18446744069414584307ULL, 25769803763ULL},
+      {0x80000000U, 0x8fffffffU, 0x10000000U, 0x42385722U,
+       10674522264860360704ULL, 10674522264860360704ULL,
+       10078064813767917568ULL, 10078064813767917568ULL},
+      {0x10000000U, 0x1fffffffU, 0x70000000U, 0x72233411U,
+       5904050639243051008ULL, 5904050639243051008ULL,
+       17154379444840824832ULL, 17154379444840824832ULL},
+      {0x12345678U, 0x8fffffffU, 0x00033333U, 0xffffffffU,
+       10376293537471865669ULL, 10377194256538346309ULL,
+       10376293537472285099ULL, 10375392818405804459ULL},
+      {0xffffffffU, 0x00fffff0U, 0x80000000U, 0xffffffffU,
+       72057531760902143ULL, 9295429564320710655ULL, 72057527465934847ULL,
+       9295429568615677951ULL},
+      {0U, 0U, 0U, 1U, 0ULL, 0ULL, 0ULL, 0ULL},
+  };
+  const auto combined = [](const MduResult& result) {
+    return (static_cast<std::uint64_t>(result.hi) << 32U) | result.lo;
+  };
+  for (const auto& vector : accumulate_vectors) {
+    const auto madd = execute(r_word(0x1cU, 8U, 9U, 0U), vector.left,
+                              vector.right, vector.initial_hi,
+                              vector.initial_lo);
+    const auto maddu = execute(r_word(0x1dU, 8U, 9U, 0U), vector.left,
+                               vector.right, vector.initial_hi,
+                               vector.initial_lo);
+    const auto msub = execute(r_word(0x2eU, 8U, 9U, 0U), vector.left,
+                              vector.right, vector.initial_hi,
+                              vector.initial_lo);
+    const auto msubu = execute(r_word(0x2fU, 8U, 9U, 0U), vector.left,
+                               vector.right, vector.initial_hi,
+                               vector.initial_lo);
+    check(combined(madd) == vector.madd && combined(maddu) == vector.maddu &&
+              combined(msub) == vector.msub &&
+              combined(msubu) == vector.msubu,
+          "hardware-derived HI/LO accumulator vector diverged");
+  }
+
+  const auto div_negative =
+      execute(r_word(0x1aU, 8U, 9U, 0U), 0xffffff9cU, 3U);
+  const auto div_corpus_conflict =
+      execute(r_word(0x1aU, 8U, 9U, 0U), 1U, 0xffffffffU);
+  const auto div_remainder =
+      execute(r_word(0x1aU, 8U, 9U, 0U), 100U, 3U);
+  const auto divu =
+      execute(r_word(0x1bU, 8U, 9U, 0U), 0x80000000U, 0xffffffffU);
+  check(div_negative.hi == 0xffffffffU &&
+            div_negative.lo == 0xffffffdfU &&
+            div_corpus_conflict.hi == 0U &&
+            div_corpus_conflict.lo == 0xffffffffU &&
+            div_remainder.hi == 1U && div_remainder.lo == 33U &&
+            divu.hi == 0x80000000U && divu.lo == 0U,
+        "normal or hardware-derived division vectors diverged");
+
+  // cpu_alu.expected reports HI=0xffffffff for DIV(1,-1), while ordinary
+  // signed remainder and both independent emulators report HI=0. Preserve the
+  // explicit compatibility choice above until a focused hardware probe
+  // resolves that corpus conflict.
+
+  // PPSSPP-compatible provisional policy for architecturally exceptional
+  // inputs. Keep them out of host / and % so neither signed overflow nor
+  // division by zero is possible; the missing hardware oracle stays explicit.
+  const auto div_zero_positive =
+      execute(r_word(0x1aU, 8U, 9U, 0U), 0x1234U, 0U);
+  const auto div_zero_negative =
+      execute(r_word(0x1aU, 8U, 9U, 0U), 0xfffffff0U, 0U);
+  const auto divu_zero_small =
+      execute(r_word(0x1bU, 8U, 9U, 0U), 0xffffU, 0U);
+  const auto divu_zero_large =
+      execute(r_word(0x1bU, 8U, 9U, 0U), 0x10000U, 0U);
+  const auto div_overflow = execute(r_word(0x1aU, 8U, 9U, 0U),
+                                    0x80000000U, 0xffffffffU);
+  check(div_zero_positive.hi == 0x1234U &&
+            div_zero_positive.lo == 0xffffffffU &&
+            div_zero_negative.hi == 0xfffffff0U &&
+            div_zero_negative.lo == 1U &&
+            divu_zero_small.hi == 0xffffU &&
+            divu_zero_small.lo == 0xffffU &&
+            divu_zero_large.hi == 0x10000U &&
+            divu_zero_large.lo == 0xffffffffU &&
+            div_overflow.hi == 0xffffffffU &&
+            div_overflow.lo == 0x80000000U,
+        "provisional exceptional division policy diverged");
 }
 
 void test_jump_and_link_ordering() {
@@ -919,6 +1070,65 @@ void test_prebuilt_icache_main_to_cache_import_boundary() {
         "cache import boundary modified or executed the raw guest stub");
 }
 
+void test_hardware_ordered_dynamic_code_visibility() {
+  constexpr std::uint32_t code = 0x08002000U;
+  constexpr std::uint32_t return_pc = 0x08003000U;
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  psprecomp::memory::MachineMemory memory(profile);
+  pcpu::MemoryFault fault;
+  check(memory.device_write(code, addiu(2U, 0U, 1), 4U, fault) &&
+            memory.device_write(code + 4U, jr(31U), 4U, fault) &&
+            memory.device_write(code + 8U, 0U, 4U, fault),
+        "failed to place hardware-ordered dynamic-code fixture");
+  pcpu::CpuState state(pcpu::CoreId::Main, code);
+  state.write_gpr(31U, return_pc);
+  pcpu::Interpreter interpreter;
+  const auto reset = [&]() {
+    state.pc = code;
+    state.next_pc = code + 4U;
+    state.in_delay_slot = false;
+    state.delay_slot_owner_pc = 0U;
+    state.write_gpr(2U, 0U);
+  };
+  const auto execute = [&]() {
+    for (std::size_t index = 0; index < 3U; ++index) {
+      check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+            "dynamic-code fixture faulted");
+    }
+    check(state.pc == return_pc && !state.in_delay_slot,
+          "dynamic-code fixture did not retire through its return delay slot");
+    return state.read_gpr(2U);
+  };
+
+  check(execute() == 1U, "initial instruction-visible program diverged");
+  check(memory.cpu_write(state, code, addiu(2U, 0U, 42), 4U, fault),
+        "failed to write replacement code through D-cache");
+  check(memory.cache_operation(
+            state, psprecomp::memory::CacheOperation::InstructionInvalidate,
+            code, 4U, fault),
+        "failed to invalidate replacement code's I-cache line");
+  reset();
+  check(execute() == 1U,
+        "I invalidate incorrectly exposed dirty D-cache replacement bytes");
+
+  check(memory.cache_operation(
+            state,
+            psprecomp::memory::CacheOperation::DataWritebackInvalidate, code,
+            4U, fault),
+        "dynamic-code D-cache writeback/invalidate failed");
+  reset();
+  check(execute() == 1U,
+        "D writeback incorrectly bypassed the stale I-cache line");
+
+  check(memory.cache_operation(
+            state, psprecomp::memory::CacheOperation::InstructionInvalidate,
+            code, 4U, fault),
+        "dynamic-code I-cache invalidate failed");
+  reset();
+  check(execute() == 42U,
+        "D writeback/invalidate then I invalidate did not expose new code");
+}
+
 }  // namespace
 
 int main() {
@@ -928,6 +1138,7 @@ int main() {
     test_executable_inventory_and_address_exceptions();
     test_branch_and_likely_family();
     test_nontrapping_integer_alu_family();
+    test_multiply_divide_unit_family();
     test_jump_and_link_ordering();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
@@ -938,6 +1149,7 @@ int main() {
     test_zero_budget_pumps_due_events();
     test_prebuilt_icache_entry_to_import_boundary();
     test_prebuilt_icache_main_to_cache_import_boundary();
+    test_hardware_ordered_dynamic_code_visibility();
     std::cout << "CPU executor tests passed\n";
     return 0;
   } catch (const std::exception& error) {

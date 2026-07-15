@@ -8,8 +8,8 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 51
-non-trapping scalar/control/word-memory instructions, models the tested
+and an initial shared-decoder CPU/event executor exist. The executor binds 63
+non-trapping scalar/HI-LO/control/word-memory instructions, models the tested
 delay-slot and COP0 address/bus-error paths, maintains independent Main/ME
 timelines, and
 now executes through an AddressMap-backed 32 MiB Main-RAM path with functional
@@ -22,7 +22,9 @@ arguments asserted. A separate direct test-main slice reaches the exact
 `sceKernelIcacheInvalidateRange` boundary in 11 instructions; it does not
 bypass the missing thread services or dispatch that cache import. The
 pspautotests inventory marks this test as not working on real PSP hardware, so
-it is not used as a cache-hardware oracle. P0 now has C-compiled per-access
+it is not used as a cache-hardware oracle. A separate executable hardware-order
+probe preserves dirty D-cache isolation until D writeback/invalidate and then I
+invalidate expose replacement code. P0 now has C-compiled per-access
 inline sites
 plus a provisional
 cooperative block lease that performs one generation authorization for

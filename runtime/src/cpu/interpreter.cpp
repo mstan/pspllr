@@ -41,6 +41,21 @@ std::int64_t signed_gpr(const std::uint32_t value) noexcept {
              : static_cast<std::int64_t>(value) - 0x100000000LL;
 }
 
+std::uint64_t hilo_value(const CpuState& state) noexcept {
+  return (static_cast<std::uint64_t>(state.hi) << 32U) | state.lo;
+}
+
+void write_hilo(CpuState& state, const std::uint64_t value) noexcept {
+  state.hi = static_cast<std::uint32_t>(value >> 32U);
+  state.lo = static_cast<std::uint32_t>(value);
+}
+
+std::uint64_t signed_product(const std::uint32_t left,
+                             const std::uint32_t right) noexcept {
+  const auto product = signed_gpr(left) * signed_gpr(right);
+  return static_cast<std::uint64_t>(product);
+}
+
 std::uint32_t shift_right_arithmetic(const std::uint32_t value,
                                      const std::uint32_t amount) noexcept {
   const auto shift = amount & 31U;
@@ -137,6 +152,18 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovn:
     case allegrex::InstructionId::kClz:
     case allegrex::InstructionId::kClo:
+    case allegrex::InstructionId::kMfhi:
+    case allegrex::InstructionId::kMthi:
+    case allegrex::InstructionId::kMflo:
+    case allegrex::InstructionId::kMtlo:
+    case allegrex::InstructionId::kMult:
+    case allegrex::InstructionId::kMultu:
+    case allegrex::InstructionId::kDiv:
+    case allegrex::InstructionId::kDivu:
+    case allegrex::InstructionId::kMadd:
+    case allegrex::InstructionId::kMaddu:
+    case allegrex::InstructionId::kMsub:
+    case allegrex::InstructionId::kMsubu:
     case allegrex::InstructionId::kAddu:
     case allegrex::InstructionId::kSubu:
     case allegrex::InstructionId::kAnd:
@@ -293,6 +320,93 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       state.write_gpr(
           static_cast<std::uint8_t>(decoded.operands[1].raw),
           leading_bits(value, id == allegrex::InstructionId::kClo));
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMfhi:
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw),
+                      state.hi);
+      linear_advance(state, old_next_pc);
+      break;
+    case allegrex::InstructionId::kMthi:
+      state.hi = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      linear_advance(state, old_next_pc);
+      break;
+    case allegrex::InstructionId::kMflo:
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw),
+                      state.lo);
+      linear_advance(state, old_next_pc);
+      break;
+    case allegrex::InstructionId::kMtlo:
+      state.lo = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      linear_advance(state, old_next_pc);
+      break;
+    case allegrex::InstructionId::kMult:
+    case allegrex::InstructionId::kMultu: {
+      const auto left = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto right = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      const auto product = id == allegrex::InstructionId::kMult
+                               ? signed_product(left, right)
+                               : static_cast<std::uint64_t>(left) * right;
+      write_hilo(state, product);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMadd:
+    case allegrex::InstructionId::kMaddu:
+    case allegrex::InstructionId::kMsub:
+    case allegrex::InstructionId::kMsubu: {
+      const auto left = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto right = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      const bool signed_operation =
+          id == allegrex::InstructionId::kMadd ||
+          id == allegrex::InstructionId::kMsub;
+      const auto product = signed_operation
+                               ? signed_product(left, right)
+                               : static_cast<std::uint64_t>(left) * right;
+      const bool subtract = id == allegrex::InstructionId::kMsub ||
+                            id == allegrex::InstructionId::kMsubu;
+      write_hilo(state, subtract ? hilo_value(state) - product
+                                 : hilo_value(state) + product);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kDiv:
+    case allegrex::InstructionId::kDivu: {
+      const auto numerator = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto denominator = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      if (id == allegrex::InstructionId::kDivu) {
+        state.hi = denominator == 0U ? numerator : numerator % denominator;
+        state.lo = denominator == 0U
+                       ? (numerator <= 0xffffU ? 0xffffU : 0xffffffffU)
+                       : numerator / denominator;
+      } else {
+        const auto signed_numerator = signed_gpr(numerator);
+        const auto signed_denominator = signed_gpr(denominator);
+        if (denominator == 0U) {
+          state.hi = numerator;
+          state.lo = signed_numerator < 0 ? 1U : 0xffffffffU;
+        } else if (numerator == 0x80000000U &&
+                   denominator == 0xffffffffU) {
+          // The host division would overflow. Preserve the provisional guest
+          // compatibility policy without invoking host UB.
+          state.hi = 0xffffffffU;
+          state.lo = 0x80000000U;
+        } else {
+          state.hi = static_cast<std::uint32_t>(signed_numerator %
+                                                signed_denominator);
+          state.lo = static_cast<std::uint32_t>(signed_numerator /
+                                                signed_denominator);
+        }
+      }
       linear_advance(state, old_next_pc);
       break;
     }

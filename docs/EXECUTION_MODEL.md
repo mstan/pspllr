@@ -32,11 +32,19 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 51 instructions to the shared decoded
+The M0 executable slice currently binds 63 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
-immediates, word loads/stores, and direct/register control flow including the
-regular and likely integer branch families. It models delay-slot/link and
+immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
+word loads/stores, and direct/register control flow including the regular and
+likely integer branch families. The multiply/divide unit uses explicit
+modulo-2^64 arithmetic. Its divide-by-zero and signed-overflow bit patterns are
+a provisional PPSSPP-compatible policy, implemented without host undefined
+behavior; hardware evidence for those exceptional inputs remains open. The
+same provisional boundary is recorded for signed `DIV(1,-1)`: ordinary
+remainder semantics and both independent emulators produce `HI=0`, while the
+current `cpu_alu.expected` corpus records `HI=0xffffffff`. A focused hardware
+probe must resolve that conflict. It models delay-slot/link and
 branch-likely annul ordering and AdEL/AdES/IBE/DBE entry, including EXL, BEV,
 EBase, EPC, and Cause.BD behavior covered by the slice. An annulled likely
 delay slot is neither fetched nor exposed to a same-boundary scheduler event.
