@@ -12,3 +12,10 @@ ruler and synchronize at every cross-CPU boundary.
 
 Shipping dependency graphs exclude developer oracle implementations. Every
 first-party compiled target links `psprecomp::warnings`.
+
+The currently buildable M0 CPU library is deliberately narrower than the
+future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 13
+generated execution bindings, and a deterministic two-timeline scheduled-event
+loop. Tests use sparse memory and one narrow cache-lease event hook. Physical
+AddressMap/cache integration, devices, complete CPU state/ISA, dispatch, and
+all other resynchronization barriers are still outstanding.

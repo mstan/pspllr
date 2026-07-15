@@ -32,6 +32,23 @@ void require_generated_label(
     }
 }
 
+void require_generated_value(
+    const std::uint32_t actual,
+    const std::uint32_t expected,
+    const char* const field) {
+    if (actual != expected) {
+        throw std::logic_error(std::string("generated locked-profile ") + field + " is invalid");
+    }
+}
+
+void require_generated_nonzero(
+    const std::uint32_t actual,
+    const char* const field) {
+    if (actual == 0U) {
+        throw std::logic_error(std::string("generated locked-profile ") + field + " is empty");
+    }
+}
+
 }  // namespace
 
 Sha256Digest::Sha256Digest(std::array<std::uint8_t, 32> bytes) noexcept
@@ -91,12 +108,9 @@ MachineProfile MachineProfile::locked_01g_661(const std::uint32_t boot_rom_size_
         locked::kIdstorageRecipe,
         "psprecomp.synthetic-idstorage.01g.v1",
         "idstorage recipe");
-    if (locked::kRamSizeBytes != 32U * 1024U * 1024U) {
-        throw std::logic_error("generated locked-profile RAM extent is invalid");
-    }
-    if (locked::kFlash0FileCount == 0U) {
-        throw std::logic_error("generated locked-profile Flash0 inventory is empty");
-    }
+    require_generated_value(
+        locked::kRamSizeBytes, 32U * 1024U * 1024U, "RAM extent");
+    require_generated_nonzero(locked::kFlash0FileCount, "Flash0 inventory");
 
     MachineProfileIdentity identity{
         MachineProfileSchema::V1,

@@ -17,8 +17,10 @@ part of the real-loader lifecycle gate.
 
 `.lib.stub` records are parsed after relocation into library, NID, and guest
 table-address metadata. This layer has no service resolver and never modifies
-an import call site. It also does not execute guest instructions or link the
-runtime.
+an import call site. The loader itself does not execute guest instructions or
+link the runtime. The M0 CPU test maps its relocated output into sparse test
+memory and executes only a nine-instruction `icache.prx` entry smoke slice; it
+does not run the corpus to its `.expected` result.
 
 `corpus_manifest.py` recursively selects only prebuilt files that have both
 `name.prx` and `name.expected`. It does not inspect or invoke Makefiles. Output

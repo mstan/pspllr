@@ -67,6 +67,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
   foreach(_component IN ITEMS
       runtime/src/machine
       recompiler/isa
+      runtime/src/cpu
       tools/baremetal)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")
       message(FATAL_ERROR

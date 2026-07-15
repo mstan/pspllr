@@ -85,8 +85,10 @@ across randomized block partitions and directed generation, ownership, LRU,
 cross-line, CPU/cache independence, and fail-closed probes. A separate C99
 target proves that the public inline header compiles and executes as C.
 
-P0 remains open. Before an ABI can be frozen the provisional block lease still
-needs dispatcher/scheduler barrier integration, specialized
+P0 remains open. Scheduled-event delivery now has a narrow integration test
+that revokes an active lease before the event hook. Before an ABI can be frozen
+the provisional block lease still needs dispatcher/call/cache/mapping and
+other-CPU barrier integration, specialized
 scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME emitted workloads,
 hot/miss/reject/deopt timing splits, confidence intervals,
 code-size/register-pressure review, LTO and non-LTO measurements, and the

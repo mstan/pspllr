@@ -1,0 +1,75 @@
+#pragma once
+
+#include "interpreter.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+namespace psprecomp::cpu {
+
+enum class BarrierReason : std::uint8_t { ScheduledEvent };
+
+struct ScheduledEvent final {
+  std::uint64_t deadline{};
+  std::uint64_t sequence{};
+  CoreId target{CoreId::Main};
+  std::uint32_t kind{};
+  std::uint64_t payload{};
+};
+
+class SchedulerHooks {
+ public:
+  // These are semantic runtime hooks, not optional tracing callbacks. Any
+  // queued event requires an implementation so cache/native leases are
+  // revoked before the event and the event itself cannot disappear. A hook
+  // failure is process-fatal rather than a recoverable partial event.
+  virtual ~SchedulerHooks() = default;
+  virtual void before_barrier(BarrierReason reason, CoreId from, CoreId to,
+                              std::uint64_t cycle) noexcept = 0;
+  virtual void deliver_event(const ScheduledEvent& event, CpuState& main,
+                             CpuState& media_engine) noexcept = 0;
+};
+
+class InstructionTiming final {
+ public:
+  [[nodiscard]] std::uint32_t cost(
+      const allegrex::InstructionInfo* instruction) const noexcept;
+};
+
+enum class StopReason : std::uint8_t {
+  InstructionBudget,
+  NoRunnableCpu,
+  CpuFault,
+};
+
+struct RunSummary final {
+  StopReason reason{StopReason::InstructionBudget};
+  std::size_t instructions{};
+  std::size_t events{};
+  std::uint64_t cycle{};
+  CoreId faulted_core{CoreId::Main};
+};
+
+class CooperativeScheduler final {
+ public:
+  void schedule(std::uint64_t deadline, CoreId target, std::uint32_t kind,
+                std::uint64_t payload = 0U);
+  [[nodiscard]] std::uint64_t cycle() const noexcept;
+  [[nodiscard]] RunSummary run(CpuState& main, CpuState& media_engine,
+                               Memory& memory, const Interpreter& interpreter,
+                               std::size_t instruction_budget,
+                               const InstructionTiming& timing,
+                               SchedulerHooks* hooks = nullptr);
+
+ private:
+  void publish_deadline(CpuState& main, CpuState& media_engine) const;
+  std::vector<ScheduledEvent> events_;
+  std::array<std::uint64_t, 2> core_horizons_{};
+  std::uint64_t cycle_{};
+  std::uint64_t next_sequence_{};
+};
+
+}  // namespace psprecomp::cpu

@@ -7,8 +7,13 @@ each contribute a proven subsystem design.
 
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
-physical map, partial declarative ISA, and pre-kernel PRX/corpus input boundary
-exist. P0 now has C-compiled per-access inline sites plus a provisional
+physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
+and an initial shared-decoder CPU/event executor exist. The executor binds 13
+integer/control/word-memory instructions, models the tested delay-slot and
+COP0 address/bus-error paths, maintains independent Main/ME timelines, and
+reaches the first unresolved call boundary in a nine-instruction smoke slice
+of the real prebuilt `icache.prx`. P0 now has C-compiled per-access inline sites
+plus a provisional
 cooperative block lease that performs one generation authorization for
 lexically dominated same-line accesses and terminally deoptimizes before
 effects. A narrow fixed-symbol benchmark demonstrates the expected crossover,
@@ -19,9 +24,13 @@ reverses the one-access timing while preserving the longer-block lease wins, so
 the policy is not portable evidence for an ABI freeze. P0 still requires
 dispatcher/scheduler integration, region paths, realistic emitted workloads, a
 code-size budget, the remaining compiler/LTO/tcc matrix, and a
-measurement-backed ABI choice. M0 still requires the CPU/event executor and
-execution of the authoritative corpus.
-Reviewed 2026-07-13: full family-repo exploration, then a two-round external
+measurement-backed ABI choice. Its scheduled-event path now revokes active
+leases before event delivery, but the other required barriers remain open. M0
+still requires production cache-backed memory, complete CPU/COP state and ISA,
+devices, the remaining scheduler boundaries, and execution of the
+authoritative corpus to expected output. No P0 or M0 gate is claimed.
+Reviewed 2026-07-15: implementation checkpoint after the 2026-07-13 full
+family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced
 against uOFW, JPCSP, PPSSPP, pspautotests, PSP loader docs). The review's
 verdict: LLE-first direction sound; plan rewritten around five corrections —

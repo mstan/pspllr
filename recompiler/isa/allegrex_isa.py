@@ -70,15 +70,18 @@ def i(name, opcode, operands=(RS, RT, IMM), **kw):
     return Row(name, word, operands, vectors=v(word), **kw)
 
 
+EXEC = {"readiness": "executable", "semantics_binding": "integer_core_v1"}
+
+
 ROWS = [
     # Integer shifts, control and arithmetic.
-    r("sll", 0x00, (RT, RD, SA)), r("srl", 0x02, (RT, RD, SA)),
+    r("sll", 0x00, (RT, RD, SA), **EXEC), r("srl", 0x02, (RT, RD, SA)),
     Row("rotr", 0x00200002, (RT, RD, SA), vectors=v(0x00200002)),
     r("sra", 0x03, (RT, RD, SA)), r("sllv", 0x04),
     r("srlv", 0x06), Row("rotrv", 0x00000046, (RS, RT, RD), vectors=v(0x46)),
     r("srav", 0x07),
-    r("jr", 0x08, (RS,), control="jump_register"),
-    r("jalr", 0x09, (RS, RD), control="call_register"),
+    r("jr", 0x08, (RS,), control="jump_register", **EXEC),
+    r("jalr", 0x09, (RS, RD), control="call_register", **EXEC),
     r("movz", 0x0A), r("movn", 0x0B),
     Row("syscall", 0x0C, (CODE20,), control="exception", vectors=v(0x0C)),
     Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D)),
@@ -90,7 +93,7 @@ ROWS = [
     r("mult", 0x18, (RS, RT)), r("multu", 0x19, (RS, RT)),
     r("div", 0x1A, (RS, RT)), r("divu", 0x1B, (RS, RT)),
     r("madd", 0x1C, (RS, RT)), r("maddu", 0x1D, (RS, RT)),
-    r("add", 0x20), r("addu", 0x21), r("sub", 0x22), r("subu", 0x23),
+    r("add", 0x20), r("addu", 0x21, **EXEC), r("sub", 0x22), r("subu", 0x23, **EXEC),
     r("and", 0x24), r("or", 0x25), r("xor", 0x26), r("nor", 0x27),
     r("slt", 0x2A), r("sltu", 0x2B), r("max", 0x2C), r("min", 0x2D),
     r("msub", 0x2E, (RS, RT)), r("msubu", 0x2F, (RS, RT)),
@@ -103,12 +106,14 @@ ROWS = [
     Row("bgezal", 0x04110000, (RS, IMM), control="call", vectors=v(0x04110000)),
     Row("bltzall", 0x04120000, (RS, IMM), control="call_likely", vectors=v(0x04120000)),
     Row("bgezall", 0x04130000, (RS, IMM), control="call_likely", vectors=v(0x04130000)),
-    i("j", 0x02, (TARGET,), control="jump"), i("jal", 0x03, (TARGET,), control="call"),
-    i("beq", 0x04, control="branch"), i("bne", 0x05, control="branch"),
+    i("j", 0x02, (TARGET,), control="jump", **EXEC),
+    i("jal", 0x03, (TARGET,), control="call", **EXEC),
+    i("beq", 0x04, control="branch", **EXEC),
+    i("bne", 0x05, control="branch", **EXEC),
     i("blez", 0x06, (RS, IMM), control="branch"), i("bgtz", 0x07, (RS, IMM), control="branch"),
-    i("addi", 0x08), i("addiu", 0x09), i("slti", 0x0A), i("sltiu", 0x0B),
+    i("addi", 0x08), i("addiu", 0x09, **EXEC), i("slti", 0x0A), i("sltiu", 0x0B),
     i("andi", 0x0C, (RS, RT, UIMM)), i("ori", 0x0D, (RS, RT, UIMM)),
-    i("xori", 0x0E, (RS, RT, UIMM)), i("lui", 0x0F, (RT, UIMM)),
+    i("xori", 0x0E, (RS, RT, UIMM)), i("lui", 0x0F, (RT, UIMM), **EXEC),
     i("beql", 0x14, control="branch_likely"), i("bnel", 0x15, control="branch_likely"),
     i("blezl", 0x16, (RS, IMM), control="branch_likely"),
     i("bgtzl", 0x17, (RS, IMM), control="branch_likely"),
@@ -123,7 +128,7 @@ ROWS = [
     Row("eret", 0x42000018, (), control="exception_return", vectors=v(0x42000018)),
 
     # Loads/stores and cache visibility operations. No memory ABI is implied.
-    *[i(name, op) for name, op in (
+    *[i(name, op, **(EXEC if name in ("lw", "sw") else {})) for name, op in (
         ("lb", 0x20), ("lh", 0x21), ("lwl", 0x22), ("lw", 0x23),
         ("lbu", 0x24), ("lhu", 0x25), ("lwr", 0x26),
         ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),
@@ -190,9 +195,9 @@ REQUIRED_SELECTOR_TABLES = (
 PROFILES = ("main", "me")
 READINESS = ("metadata_only", "recognized_unimplemented", "executable")
 # A row may become executable only after the generator has a corresponding
-# concrete semantics binding. The initial metadata slice intentionally has
-# none; adding a name here alone is not sufficient to implement semantics.
-SEMANTICS_BINDINGS = ()
+# concrete semantics binding. Adding a name here alone is not sufficient to
+# implement semantics; the generator also owns the implemented-binding set.
+SEMANTICS_BINDINGS = ("integer_core_v1",)
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",
            "exception_return")

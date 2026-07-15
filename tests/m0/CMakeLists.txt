@@ -8,6 +8,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/machine")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/isa"
                    "${CMAKE_CURRENT_BINARY_DIR}/isa")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cpu"
+                   "${CMAKE_CURRENT_BINARY_DIR}/cpu")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
 endif()
@@ -42,11 +44,21 @@ target_compile_definitions(psprecomp-prx-loader-test PRIVATE
 target_compile_features(psprecomp-prx-loader-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-prx-loader-test)
 
+add_executable(psprecomp-cpu-executor-test cpu_executor_test.cpp)
+target_link_libraries(psprecomp-cpu-executor-test PRIVATE
+  psprecomp::cpu-executor
+  psprecomp::prx-loader)
+target_compile_definitions(psprecomp-cpu-executor-test PRIVATE
+  PSP_ICACHE_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.prx")
+target_compile_features(psprecomp-cpu-executor-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-cpu-executor-test)
+
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-isa-fixture
-      psprecomp-prx-loader-test)
+      psprecomp-prx-loader-test
+      psprecomp-cpu-executor-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
 endif()
@@ -65,6 +77,7 @@ add_test(
           -s "${CMAKE_CURRENT_SOURCE_DIR}"
           -p "profile_*.py")
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
+add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"

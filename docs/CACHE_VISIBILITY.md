@@ -45,5 +45,7 @@ event check, cache or mapping operation, device action, and other-CPU action is
 a barrier that must end the active lease before effects. A failed authorization
 or access terminally exits the generated block; the dispatcher synchronizes
 complete guest CPU state and replays the faulting instruction exactly once.
-This experiment does not yet prove virtual-alias classification, scheduler
-integration, region handling, or the final ABI.
+A narrow integration test now proves that scheduled-event delivery revokes an
+active lease before the event hook observes state. This experiment does not
+yet prove virtual-alias classification, dispatcher/call/cache/mapping and
+other-CPU barriers, region handling, or the final ABI.

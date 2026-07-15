@@ -79,6 +79,18 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     PSP_BLOCK_STACK_USAGE_ARTIFACT=1)
 endif()
 
+if(TARGET psp-cpu-executor)
+  add_executable(psp-cache-scheduler-barrier-test
+    src/scheduler_barrier_test.cpp)
+  target_link_libraries(psp-cache-scheduler-barrier-test PRIVATE
+    psp-cache-crucible
+    psp-cpu-executor
+    psprecomp::warnings)
+  target_compile_features(psp-cache-scheduler-barrier-test PRIVATE cxx_std_17)
+  add_test(NAME psp-cache-scheduler-barrier
+    COMMAND psp-cache-scheduler-barrier-test)
+endif()
+
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-crucible ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-tests ROLE SHIPPING)
@@ -87,6 +99,9 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-crucible-bench ROLE SHIPPING)
   psprecomp_register_target(psp-cache-emitted-bench ROLE SHIPPING)
   psprecomp_register_target(psp-cache-block-lease-bench ROLE SHIPPING)
+  if(TARGET psp-cache-scheduler-barrier-test)
+    psprecomp_register_target(psp-cache-scheduler-barrier-test ROLE SHIPPING)
+  endif()
 endif()
 
 include(CTest)

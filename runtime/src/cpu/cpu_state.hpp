@@ -1,0 +1,84 @@
+#pragma once
+
+#include "allegrex_isa.generated.h"
+
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <string>
+
+namespace psprecomp::cpu {
+
+enum class CoreId : std::uint8_t { Main, MediaEngine };
+
+enum class FaultKind : std::uint8_t {
+  None,
+  InstructionFetch,
+  DataLoad,
+  DataStore,
+  UnknownInstruction,
+  ProfileViolation,
+  UnimplementedInstruction,
+  ControlTransferInDelaySlot,
+};
+
+enum class ExceptionCode : std::uint8_t {
+  AddressErrorLoad = 4,
+  AddressErrorStore = 5,
+  InstructionBusError = 6,
+  DataBusError = 7,
+};
+
+struct Cop0State final {
+  std::uint32_t status{};
+  std::uint32_t cause{};
+  std::uint32_t epc{};
+  std::uint32_t bad_virtual_address{};
+  std::uint32_t exception_base{0x80000000U};
+};
+
+struct CpuFault final {
+  FaultKind kind{FaultKind::None};
+  std::uint32_t pc{};
+  std::uint32_t address{};
+  std::uint32_t raw_word{};
+  allegrex::Diagnostic decode;
+  std::string message;
+};
+
+struct ExecutionProvenance final {
+  std::string module;
+  std::string segment;
+  std::string edge;
+  std::string post_relocation_digest;
+  std::string last_executable_writer;
+  std::uint64_t instruction_visibility_epoch{};
+};
+
+struct CpuState final {
+  explicit CpuState(CoreId core_id, std::uint32_t entry = 0U);
+
+  [[nodiscard]] allegrex::CpuProfile profile() const noexcept;
+  [[nodiscard]] std::uint32_t read_gpr(std::uint8_t index) const noexcept;
+  void write_gpr(std::uint8_t index, std::uint32_t value) noexcept;
+
+  CoreId core;
+  std::array<std::uint32_t, 32> gpr{};
+  std::uint32_t hi{};
+  std::uint32_t lo{};
+  std::uint32_t pc{};
+  std::uint32_t next_pc{};
+  bool in_delay_slot{};
+  std::uint32_t delay_slot_owner_pc{};
+  bool ll_valid{};
+  std::uint32_t ll_address{};
+  Cop0State cop0;
+  bool pending_exception{};
+  std::uint64_t retired_cycles{};
+  std::uint64_t next_event_deadline{std::numeric_limits<std::uint64_t>::max()};
+  bool runnable{true};
+  CpuFault fault;
+  ExecutionProvenance provenance;
+};
+
+}  // namespace psprecomp::cpu

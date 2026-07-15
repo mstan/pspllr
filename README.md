@@ -30,8 +30,15 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
-`incomplete`, and a pre-kernel PRX/corpus input boundary. They do not execute
-guest instructions, and their presence does not satisfy the M0 exit gate.
+`incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
+shared-decoder interpreter/event scheduler. Thirteen integer, control-flow,
+and word-memory rows have explicit generated execution bindings; every other
+row still fails closed at the execution gate. A smoke test executes nine real
+instructions from the prebuilt `cpu/icache/icache.prx` entry and stops at its
+first unresolved call boundary. This is not an authoritative-corpus pass:
+production AddressMap/cache-backed memory, the remaining ISA/COP state,
+devices, and full expected-output execution are still absent, so the M0 exit
+gate remains open.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
@@ -43,9 +50,11 @@ show a crossover: the lease loses for one access and wins for four and sixteen,
 while growing the measured fixed symbols by about 1.6x in aggregate. This
 now drives a provisional compile-time hybrid: one access retains its site;
 four and sixteen proven same-line, barrier-free accesses use the lease. The
-hybrid has separate fixed C symbols and strict/fail-closed controls, but is not
-an ABI selection: region paths, scheduler integration, real emitted workloads,
-code-size budgeting, and the compiler/toolchain matrix remain open.
+hybrid has separate fixed C symbols and strict/fail-closed controls. Scheduled
+event delivery now has a tested lease-revocation barrier, but that narrow path
+is not an ABI selection: dispatcher/call/cache/mapping/other-CPU barriers,
+region paths, real emitted workloads, code-size budgeting, and the
+compiler/toolchain matrix remain open.
 
 The independent MSVC Release run passes the same controls but reverses the
 one-access timing: its lease is modestly faster there as well as at four and

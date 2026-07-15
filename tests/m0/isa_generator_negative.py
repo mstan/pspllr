@@ -39,7 +39,7 @@ cases = {
     "executable readiness requires a semantics binding":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable')",
     "no implemented semantics binding":
-        "import dataclasses\nSEMANTICS_BINDINGS = ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
+        "import dataclasses\nSEMANTICS_BINDINGS = SEMANTICS_BINDINGS + ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
     "too many operands":
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
     "profile violation":

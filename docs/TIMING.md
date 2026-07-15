@@ -20,3 +20,17 @@ Runtime native shards enter service only at deterministic dispatch boundaries.
 Two runs with different host compile latency therefore expose identical guest
 promotion sequence and timing. Always-on scheduler and handoff rings carry the
 cycle ruler used for comparisons.
+
+## Current implementation boundary
+
+The initial cooperative scheduler keeps independent retired timelines for
+Main and ME and chooses the least-advanced runnable core, with Main winning
+ties. Scheduled events are ordered by deadline and insertion sequence,
+delivered at instruction boundaries, and may wake halted cores. A causal
+horizon rejects events scheduled before any already-retired CPU timeline, and
+event delivery requires a semantic hook so it cannot silently disappear.
+The current instruction-cost source charges one cycle for each of the 13 bound
+instructions; it is deterministic scaffolding, not a PSP performance or device
+timing claim. Shared-memory handoffs, backward-branch yields, device deadlines,
+clock changes, and the complete cross-CPU resynchronization policy above remain
+open.
