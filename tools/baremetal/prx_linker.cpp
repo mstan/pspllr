@@ -19,6 +19,20 @@ void require(bool condition, const std::string& message) {
   }
 }
 
+class ActiveFlag final {
+ public:
+  explicit ActiveFlag(bool& active) noexcept : active_(active) {
+    active_ = true;
+  }
+  ~ActiveFlag() { active_ = false; }
+
+  ActiveFlag(const ActiveFlag&) = delete;
+  ActiveFlag& operator=(const ActiveFlag&) = delete;
+
+ private:
+  bool& active_;
+};
+
 std::uint32_t checked_stub_address(std::uint32_t base, std::size_t index) {
   require(index <= std::numeric_limits<std::uint32_t>::max() / 8U,
           "function stub index overflows 32-bit address space");
@@ -457,13 +471,45 @@ GuestSyscallTable::GuestSyscallTable(std::uint32_t logical_seed,
           "guest syscall seed exceeds the 20-bit syscall code space");
 }
 
+GuestSyscallTable::GuestSyscallTable(
+    const LoadCoreBootSeedInputs boot_inputs,
+    const std::uint32_t undefined_target,
+    const std::uint32_t poison_target)
+    : GuestSyscallTable(loadcore_syscall_seed(boot_inputs), undefined_target,
+                        poison_target) {}
+
 std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate(
     const std::vector<std::uint32_t>& function_targets,
-    std::uint32_t padding_count_sample,
-    std::uint32_t rotation_count_sample) {
+    const std::uint32_t padding_count_sample,
+    const std::uint32_t rotation_count_sample) {
+  require(!allocation_active_, "guest syscall allocator was reentered");
+  const ActiveFlag active(allocation_active_);
+  return allocate_impl(function_targets, padding_count_sample,
+                       rotation_count_sample, nullptr);
+}
+
+std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate(
+    const std::vector<std::uint32_t>& function_targets,
+    LoadCoreCountSource& count_source) {
+  require(!allocation_active_, "guest syscall allocator was reentered");
+  const ActiveFlag active(allocation_active_);
+  require(function_targets.size() <=
+              std::numeric_limits<std::uint32_t>::max() - 4U,
+          "guest syscall function count exceeds its 32-bit extent");
+  const auto padding_count_sample = count_source.read_count();
+  return allocate_impl(function_targets, padding_count_sample, 0U,
+                       &count_source);
+}
+
+std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate_impl(
+    const std::vector<std::uint32_t>& function_targets,
+    const std::uint32_t padding_count_sample,
+    const std::uint32_t rotation_count_sample,
+    LoadCoreCountSource* const live_count_source) {
   const auto extra = (padding_count_sample & 3U) + 1U;
-  require(function_targets.size() <= kGuestSyscallTableEntries - extra,
-          "guest syscall reservation exceeds the 4096-entry table");
+  require(function_targets.size() <=
+              std::numeric_limits<std::uint32_t>::max() - extra,
+          "guest syscall reservation exceeds its 32-bit extent");
   const auto reserved =
       static_cast<std::uint32_t>(function_targets.size()) + extra;
 
@@ -471,6 +517,9 @@ std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate(
                             [reserved](const Range& range) {
                               return !range.in_use && range.count >= reserved;
                             });
+  const auto rotation_sample = live_count_source != nullptr
+                                   ? live_count_source->read_count()
+                                   : rotation_count_sample;
   if (found == ranges_.end()) {
     return std::nullopt;
   }
@@ -488,7 +537,7 @@ std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate(
   allocation.extra_entries_ = extra;
   allocation.rotation_ = function_targets.empty()
                              ? 0U
-                             : rotation_count_sample %
+                             : rotation_sample %
                                    static_cast<std::uint32_t>(
                                        function_targets.size());
   allocation.owner_ = this;
@@ -585,6 +634,8 @@ std::uint32_t GuestSyscallTable::target(std::uint32_t logical_index) const {
 void GuestSyscallTable::unmask_function(
     const GuestSyscallAllocation& allocation,
     std::size_t function_position) {
+  require(!allocation_active_,
+          "guest syscall table mutation reentered live Count sampling");
   require(function_position < allocation.masked_function_targets_.size() &&
               owns_function(
                   allocation, function_position,
@@ -599,6 +650,8 @@ void GuestSyscallTable::unmask_function(
 
 bool GuestSyscallTable::release(
     const GuestSyscallAllocation& allocation) {
+  require(!allocation_active_,
+          "guest syscall table mutation reentered live Count sampling");
   if (!owns(allocation)) {
     return false;
   }

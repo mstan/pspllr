@@ -57,6 +57,15 @@ and the raw byte used separately by cache callbacks. Registry migration,
 release, and explicit unlink intentionally retain LoadCore's observed variable
 delta asymmetries rather than normalizing them.
 
+The guest syscall allocator has a provenance-preserving boot constructor:
+callers supply reboot entry `a3` and that entry's COP0 Count sample, from which
+the wrapped boot random and `0x2000..0x21ff` logical seed are derived. A live
+Count-source overload samples padding before first-fit and rotation after it,
+including zero-function and no-fit requests. The resident registry owns this
+source for runtime orchestration but retains explicit seed/sample APIs for
+isolated and restored-state tooling. No Count clock or cold-boot value is
+invented in baremetal code.
+
 `LoadedPrx` supports an optional authoritative guest-memory owner. Offline
 loader/linker tests continue to use segment vectors. Runtime attachment records
 stable segment extents, relinquishes those vectors, and makes every linker

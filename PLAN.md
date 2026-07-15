@@ -29,10 +29,13 @@ libraries with 26,590 functions and 526 variables. A guest-only function
 linker now enforces LoadCore's
 name/version/NOLINK/privilege rules and writes direct, syscall, missing-NID,
 and weak-unresolved stub shapes without a host NID service table. Its stateful
-4096-slot guest syscall table uses an explicit logical seed and two
-caller-supplied COP0 Count samples to reproduce first-fit allocation, one to
-four padding entries, rotated target placement, link-time target unmasking, and
-release coalescing without clearing stale slots. Live allocations are bound to
+4096-slot guest syscall table derives its seed from explicit reboot `a3` and
+reboot-entry COP0 Count inputs, while retaining an explicit seed for restored
+or isolated state. A registry-owned live Count source is read at the two exact
+allocation points; deterministic tooling may instead supply both samples.
+This reproduces first-fit allocation, one to four padding entries, rotated
+target placement, link-time target unmasking, and release coalescing without
+clearing stale slots. Live allocations are bound to
 their exact ordered export targets so malformed, cross-table, or released
 handles reject before guest mutation. A stateful resident registry deep-copies
 normalized export records, reproduces LoadCore's signed-byte 128-bucket hash,
@@ -66,9 +69,10 @@ cache decisions, migration accumulation, explicit-unlink leak, and
 unconditional weak-release subtraction. A sealed pre-execution runtime adapter
 now moves loaded images into authoritative `MachineMemory`, routes linker writes
 through the main CPU D-cache, and lowers static/dynamic LoadCore callbacks.
-Boot-derived seed/Count plumbing remains open: the seed formula and reboot
-producer are recovered, but cold-boot IPL `a3` and architectural Count clock
-semantics are not yet present.
+The evidence-backed boot seed and live-Count consumption boundary are now
+modeled and locked to reboot/LoadCore instructions. Cold-boot IPL `a3` and an
+architectural Count clock/reset source are not yet present, so the runtime does
+not fabricate either value from zero, wall time, or retired instructions.
 The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional

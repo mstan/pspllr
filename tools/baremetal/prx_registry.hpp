@@ -117,16 +117,20 @@ struct FunctionClientRegistrationResult {
 // ownership plus immutable import-metadata snapshots, exact guest entry-table
 // identity, intrusive resident/weak-queue chains, and generation-tagged
 // handles. Cache callback invocations are synchronous and the optional sink is
-// owned by the registry. Variable mutations use preflighted LoadCore programs
+// owned by the registry. An optional owned Count source is sampled only after
+// syscall admission; explicit samples remain an offline/restored-state
+// override. Variable mutations use preflighted LoadCore programs
 // and target the importer's authoritative LoadedPrx memory, whether offline
 // vectors or an attached runtime MachineMemory adapter.
 class ResidentRegistry {
  public:
   explicit ResidentRegistry(
       GuestSyscallTable* syscall_table = nullptr,
-      std::shared_ptr<LoadCoreCacheUpdateSink> cache_updates = {})
+      std::shared_ptr<LoadCoreCacheUpdateSink> cache_updates = {},
+      std::shared_ptr<LoadCoreCountSource> count_source = {})
       : syscall_table_(syscall_table),
-        cache_updates_(std::move(cache_updates)) {}
+        cache_updates_(std::move(cache_updates)),
+        count_source_(std::move(count_source)) {}
   ~ResidentRegistry();
 
   ResidentRegistry(const ResidentRegistry&) = delete;
@@ -215,12 +219,13 @@ class ResidentRegistry {
   void queue_client(Client& client) noexcept;
   void emit_cache_update(const ImportLibrary& imports,
                          LoadCoreCacheUpdateKind kind) const noexcept;
-  void reject_cache_reentry() const;
+  void reject_callback_reentry() const;
   [[nodiscard]] std::vector<ResidentLibrary> lookup_bucket(
       std::string_view name) const;
 
   GuestSyscallTable* syscall_table_{};
   std::shared_ptr<LoadCoreCacheUpdateSink> cache_updates_;
+  std::shared_ptr<LoadCoreCountSource> count_source_;
   std::array<Entry*, kResidentLibraryHashBuckets> buckets_{};
   std::list<Entry> entries_;
   std::list<Client> clients_;
@@ -228,6 +233,7 @@ class ResidentRegistry {
   std::uint64_t next_resident_token_{1U};
   std::uint64_t next_client_token_{1U};
   mutable bool cache_update_active_{};
+  mutable bool count_read_active_{};
 };
 
 }  // namespace psprecomp::baremetal

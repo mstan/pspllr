@@ -28,9 +28,11 @@ using psprecomp::baremetal::FunctionLinkStatus;
 using psprecomp::baremetal::FunctionClientRegistrationStatus;
 using psprecomp::baremetal::GuestSyscallTable;
 using psprecomp::baremetal::LibraryPrivilege;
+using psprecomp::baremetal::LoadCoreBootSeedInputs;
 using psprecomp::baremetal::LoadCoreCacheUpdate;
 using psprecomp::baremetal::LoadCoreCacheUpdateKind;
 using psprecomp::baremetal::LoadCoreCacheUpdateSink;
+using psprecomp::baremetal::LoadCoreCountSource;
 using psprecomp::baremetal::LoadedPrx;
 using psprecomp::baremetal::LoadedSegment;
 using psprecomp::baremetal::PrxImage;
@@ -46,6 +48,8 @@ using psprecomp::baremetal::apply_prepared_variable_relocations;
 using psprecomp::baremetal::encode_direct_jump;
 using psprecomp::baremetal::encode_syscall;
 using psprecomp::baremetal::link_function_imports;
+using psprecomp::baremetal::loadcore_boot_random;
+using psprecomp::baremetal::loadcore_syscall_seed;
 using psprecomp::baremetal::prepare_variable_relocations;
 using psprecomp::baremetal::resident_library_hash;
 
@@ -59,6 +63,61 @@ void check(bool condition, const std::string& message) {
     throw std::runtime_error(message);
   }
 }
+
+class ScriptedCountSource final : public LoadCoreCountSource {
+ public:
+  explicit ScriptedCountSource(std::vector<std::uint32_t> samples)
+      : samples_(std::move(samples)) {}
+
+  [[nodiscard]] std::uint32_t read_count() noexcept override {
+    if (reads_ == samples_.size()) {
+      overread_ = true;
+      return 0U;
+    }
+    return samples_[reads_++];
+  }
+
+  [[nodiscard]] std::size_t reads() const noexcept { return reads_; }
+  [[nodiscard]] bool overread() const noexcept { return overread_; }
+
+ private:
+  std::vector<std::uint32_t> samples_;
+  std::size_t reads_{};
+  bool overread_{};
+};
+
+class CatchingReentrantCountSource final : public LoadCoreCountSource {
+ public:
+  void set_operation(std::function<void()> operation) {
+    operation_ = std::move(operation);
+  }
+
+  [[nodiscard]] std::uint32_t read_count() noexcept override {
+    ++reads_;
+    if (reads_ == 2U && operation_) {
+      try {
+        operation_();
+      } catch (const FormatError&) {
+        rejected_ = true;
+      } catch (...) {
+        unexpected_failure_ = true;
+      }
+    }
+    return reads_ == 1U ? 2U : 5U;
+  }
+
+  [[nodiscard]] std::size_t reads() const noexcept { return reads_; }
+  [[nodiscard]] bool rejected() const noexcept { return rejected_; }
+  [[nodiscard]] bool unexpected_failure() const noexcept {
+    return unexpected_failure_;
+  }
+
+ private:
+  std::function<void()> operation_;
+  std::size_t reads_{};
+  bool rejected_{};
+  bool unexpected_failure_{};
+};
 
 void put16(std::vector<std::uint8_t>& bytes, std::size_t offset,
            std::uint16_t value) {
@@ -422,6 +481,22 @@ void expect_format_error(const std::function<void()>& operation,
   throw std::runtime_error("expected FormatError for " + description);
 }
 
+#ifdef PSP_FIRMWARE_REBOOT_01G
+void test_reboot_boot_random_oracle() {
+  std::ifstream stream(PSP_FIRMWARE_REBOOT_01G, std::ios::binary);
+  check(stream.good(), "could not open locked reboot_01g oracle");
+  const std::vector<std::uint8_t> bytes(
+      std::istreambuf_iterator<char>(stream), {});
+  check(!stream.bad() && bytes.size() > 0x51a3U,
+        "locked reboot_01g oracle is truncated");
+  check(get32(bytes, 0x2ae4U) == 0x40154800U &&
+            get32(bytes, 0x2ae8U) == 0x02952821U &&
+            get32(bytes, 0x5150U) == 0xae150064U &&
+            get32(bytes, 0x51a0U) == 0xae550030U,
+        "reboot a3/Count producer or SysMem handoff instructions changed");
+}
+#endif
+
 #if defined(PSP_FIRMWARE_THREADMAN) || defined(PSP_FIRMWARE_FLASH0)
 std::uint32_t rotate_right(std::uint32_t value, unsigned int count) {
   return (value >> count) | (value << (32U - count));
@@ -649,6 +724,13 @@ void test_reboot_rel2_firmware_oracles() {
             loadcore.segments[0].bytes.size() == 0x8098U &&
             loadcore.segments[1].bytes.size() == 0x22acU,
         "reboot module segment layout changed");
+  check(get_runtime32(loadcore, 0x88020b60U) == 0x8e490030U &&
+            get_runtime32(loadcore, 0x88020b6cU) == 0x312801ffU &&
+            get_runtime32(loadcore, 0x88020b70U) == 0x25072000U &&
+            get_runtime32(loadcore, 0x88022a30U) == 0x40074800U &&
+            get_runtime32(loadcore, 0x88022a5cU) == 0x40024800U &&
+            get_runtime32(loadcore, 0x88022a84U) == 0x062000aaU,
+        "LoadCore syscall seed or Count-read instruction sequence changed");
   check(sysmem.module_info.has_value() &&
             sysmem.module_info->runtime_address == 0x88011f4cU &&
             sysmem.module_info->name == "sceSystemMemoryManager" &&
@@ -1013,6 +1095,81 @@ void test_guest_syscall_table() {
   constexpr std::uint32_t kSeed = 0x2042U;
   constexpr std::uint32_t kUndefined = 0x88001000U;
   constexpr std::uint32_t kPoison = 0x88002000U;
+  constexpr LoadCoreBootSeedInputs kBootInputs{0x12345000U, 0x242U};
+  constexpr LoadCoreBootSeedInputs kWrappedBootInputs{0xffffffffU, 1U};
+  static_assert(loadcore_boot_random(kBootInputs) == 0x12345242U);
+  static_assert(loadcore_syscall_seed(kBootInputs) == kSeed);
+  static_assert(loadcore_boot_random(kWrappedBootInputs) == 0U);
+  static_assert(loadcore_syscall_seed(kWrappedBootInputs) == 0x2000U);
+  GuestSyscallTable boot_table(kBootInputs, kUndefined, kPoison);
+  check(boot_table.logical_seed() == kSeed,
+        "boot-derived syscall-table seed changed");
+
+  {
+    GuestSyscallTable live_table(kBootInputs, kUndefined, kPoison);
+    ScriptedCountSource live_count({2U, 5U});
+    const auto allocation = live_table.allocate(
+        {0x88010000U, 0x88020000U, 0x88030000U}, live_count);
+    check(allocation.has_value() && live_count.reads() == 2U &&
+              !live_count.overread() && allocation->extra_entries() == 3U &&
+              allocation->rotation() == 2U,
+          "live Count allocation did not consume and apply two samples");
+  }
+  {
+    GuestSyscallTable live_table(kBootInputs, kUndefined, kPoison);
+    ScriptedCountSource live_count({3U, 0xffffffffU});
+    const auto padding_only = live_table.allocate({}, live_count);
+    check(padding_only.has_value() && live_count.reads() == 2U &&
+              !live_count.overread() &&
+              padding_only->reserved_entries() == 4U &&
+              padding_only->rotation() == 0U,
+          "zero-function allocation did not consume both Count reads");
+  }
+  {
+    GuestSyscallTable live_table(kBootInputs, kUndefined, kPoison);
+    std::vector<std::uint32_t> full_targets(4092U, 0x88040000U);
+    ScriptedCountSource live_count({3U, 4091U, 0U, 0xabcdef01U});
+    const auto full = live_table.allocate(full_targets, live_count);
+    check(full.has_value() && live_count.reads() == 2U,
+          "live Count full-table fixture failed");
+    const auto preserved_target = live_table.target(kSeed);
+    const auto no_fit = live_table.allocate({}, live_count);
+    check(!no_fit.has_value() && live_count.reads() == 4U &&
+              !live_count.overread() &&
+              live_table.target(kSeed) == preserved_target &&
+              live_table.owns(*full),
+          "no-fit allocation skipped Count #2 or mutated the live table");
+  }
+  {
+    GuestSyscallTable live_table(kBootInputs, kUndefined, kPoison);
+    std::vector<std::uint32_t> oversized(4096U, 0x88050000U);
+    ScriptedCountSource live_count({0U, 7U});
+    check(!live_table.allocate(oversized, live_count).has_value() &&
+              live_count.reads() == 2U && !live_count.overread(),
+          "capacity no-fit did not consume exactly two live Count reads");
+    check(!live_table.allocate(oversized, 0U, 7U).has_value(),
+          "explicit capacity no-fit did not return allocation failure");
+    const auto after_no_fit =
+        live_table.allocate({0x88060000U}, 0U, 0U);
+    check(after_no_fit.has_value() &&
+              after_no_fit->relative_start() == 0U,
+          "capacity no-fit mutated allocator metadata");
+  }
+  {
+    GuestSyscallTable live_table(kBootInputs, kUndefined, kPoison);
+    CatchingReentrantCountSource reentrant_count;
+    reentrant_count.set_operation([&] {
+      static_cast<void>(live_table.allocate({0x88070000U}, 0U, 0U));
+    });
+    const auto allocation =
+        live_table.allocate({0x88080000U}, reentrant_count);
+    check(allocation.has_value() && reentrant_count.reads() == 2U &&
+              reentrant_count.rejected() &&
+              !reentrant_count.unexpected_failure() &&
+              allocation->relative_start() == 0U,
+          "live Count source reentered and corrupted the syscall allocator");
+  }
+
   GuestSyscallTable table(kSeed, kUndefined, kPoison);
   check(table.logical_seed() == kSeed && table.byte_seed() == kSeed * 4U &&
             table.target(kSeed) == kUndefined &&
@@ -1118,17 +1275,143 @@ void test_guest_syscall_table() {
         static_cast<void>(invalid_seed);
       },
       "syscall seed outside 20-bit code space");
-  expect_format_error(
-      [&] {
-        static_cast<void>(table.allocate(
-            std::vector<std::uint32_t>(4096U, 0x88000000U), 0U, 0U));
-      },
-      "oversized syscall allocation");
   expect_format_error([&] { static_cast<void>(table.target(kSeed - 1U)); },
                       "syscall index below seed");
   expect_format_error(
       [&] { static_cast<void>(table.target(kSeed + 4096U)); },
       "syscall index beyond table");
+}
+
+void test_live_count_registry() {
+  constexpr LoadCoreBootSeedInputs kBootInputs{0x12345000U, 0x242U};
+  constexpr std::uint32_t kUndefined = 0x88001000U;
+  constexpr std::uint32_t kPoison = 0x88002000U;
+  auto count_source =
+      std::make_shared<ScriptedCountSource>(std::vector<std::uint32_t>{2U, 5U});
+  GuestSyscallTable table(kBootInputs, kUndefined, kPoison);
+  ResidentRegistry registry(&table, {}, count_source);
+
+  psprecomp::baremetal::ExportLibrary direct;
+  direct.name = "LiveCountDirect";
+  direct.version = 0x0100U;
+  direct.function_nids = {0x10101010U};
+  direct.function_addresses = {0x88010100U};
+  const auto direct_result =
+      registry.register_library(direct, LibraryPrivilege::kernel);
+  check(direct_result.status == ResidentRegistrationStatus::registered &&
+            count_source->reads() == 0U,
+        "direct registration consumed the live Count source");
+
+  psprecomp::baremetal::ExportLibrary syscall = direct;
+  syscall.name = "LiveCountSyscall";
+  syscall.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  const auto illegal =
+      registry.register_library(syscall, LibraryPrivilege::user);
+  check(illegal.status == ResidentRegistrationStatus::illegal_permission &&
+            count_source->reads() == 0U,
+        "illegal user syscall registration consumed Count");
+
+  ResidentRegistry missing_table(nullptr, {}, count_source);
+  expect_format_error(
+      [&] {
+        static_cast<void>(missing_table.register_library(
+            syscall, LibraryPrivilege::kernel));
+      },
+      "live Count registry without syscall table");
+  GuestSyscallTable source_less_table(kBootInputs, kUndefined, kPoison);
+  ResidentRegistry missing_source(&source_less_table);
+  expect_format_error(
+      [&] {
+        static_cast<void>(missing_source.register_library(
+            syscall, LibraryPrivilege::kernel));
+      },
+      "syscall registry without Count source or samples");
+  check(count_source->reads() == 0U,
+        "missing runtime prerequisites consumed Count");
+
+  auto weak_v2 = syscall;
+  weak_v2.name = "LiveCountWeakVersion";
+  weak_v2.version = 0x0200U;
+  weak_v2.attributes = static_cast<std::uint16_t>(
+      psprecomp::baremetal::kLibrarySyscallExport |
+      psprecomp::baremetal::kLibraryWeakExport);
+  const auto weak_result = registry.register_library(
+      weak_v2, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+  auto weak_v1 = weak_v2;
+  weak_v1.version = 0x0100U;
+  const auto not_needed =
+      registry.register_library(weak_v1, LibraryPrivilege::kernel);
+  check(weak_result.status == ResidentRegistrationStatus::registered &&
+            not_needed.status == ResidentRegistrationStatus::not_needed &&
+            count_source->reads() == 0U,
+        "explicit or not-needed registration consumed live Count");
+
+  const auto live =
+      registry.register_library(syscall, LibraryPrivilege::kernel);
+  check(live.status == ResidentRegistrationStatus::registered &&
+            live.registration.has_value() && count_source->reads() == 2U,
+        "accepted live-source registration did not consume two reads");
+  const auto duplicate =
+      registry.register_library(syscall, LibraryPrivilege::kernel);
+  check(duplicate.status == ResidentRegistrationStatus::already_exists &&
+            count_source->reads() == 2U,
+        "duplicate registration consumed live Count");
+
+  auto explicit_syscall = syscall;
+  explicit_syscall.name = "ExplicitCountOverride";
+  const auto explicit_result = registry.register_library(
+      explicit_syscall, LibraryPrivilege::kernel,
+      SyscallCountSamples{3U, 7U});
+  check(explicit_result.status == ResidentRegistrationStatus::registered &&
+            count_source->reads() == 2U && !count_source->overread(),
+        "explicit Count samples did not override the live source");
+
+  GuestSyscallTable full_table(kBootInputs, kUndefined, kPoison);
+  std::vector<std::uint32_t> full_targets(4092U, 0x88050000U);
+  const auto full = full_table.allocate(full_targets, 3U, 0U);
+  check(full.has_value(), "live registry full-table fixture failed");
+  auto full_source = std::make_shared<ScriptedCountSource>(
+      std::vector<std::uint32_t>{2U, 5U, 0U, 7U});
+  ResidentRegistry full_registry(&full_table, {}, full_source);
+  auto full_syscall = syscall;
+  full_syscall.name = "LiveCountFull";
+  const auto exhausted =
+      full_registry.register_library(full_syscall, LibraryPrivilege::kernel);
+  check(exhausted.status == ResidentRegistrationStatus::syscall_table_full &&
+            full_source->reads() == 2U && full_table.owns(*full),
+        "full registry did not consume two Count reads without mutation");
+  check(full_table.release(*full),
+        "live registry full-table fixture did not release");
+  const auto retry =
+      full_registry.register_library(full_syscall, LibraryPrivilege::kernel);
+  check(retry.status == ResidentRegistrationStatus::registered &&
+            retry.registration.has_value() && full_source->reads() == 4U &&
+            !full_source->overread(),
+        "live registry retry did not consume the next two Count reads");
+  const auto full_duplicate =
+      full_registry.register_library(full_syscall, LibraryPrivilege::kernel);
+  check(full_duplicate.status == ResidentRegistrationStatus::already_exists &&
+            full_source->reads() == 4U && !full_source->overread(),
+        "post-success duplicate consumed live Count");
+
+  GuestSyscallTable reentrant_table(kBootInputs, kUndefined, kPoison);
+  auto reentrant_source = std::make_shared<CatchingReentrantCountSource>();
+  ResidentRegistry reentrant_registry(&reentrant_table, {},
+                                      reentrant_source);
+  auto reentrant_syscall = syscall;
+  reentrant_syscall.name = "ReentrantCountSource";
+  reentrant_source->set_operation([&] {
+    static_cast<void>(reentrant_registry.register_library(
+        direct, LibraryPrivilege::kernel));
+  });
+  const auto reentrant_result = reentrant_registry.register_library(
+      reentrant_syscall, LibraryPrivilege::kernel);
+  check(reentrant_result.status == ResidentRegistrationStatus::registered &&
+            reentrant_source->reads() == 2U &&
+            reentrant_source->rejected() &&
+            !reentrant_source->unexpected_failure() &&
+            reentrant_registry.size() == 1U,
+        "live Count source reentered and corrupted registry admission");
 }
 
 void test_resident_registry() {
@@ -3604,6 +3887,9 @@ void test_negative_mutations() {
 int main() {
   try {
     test_icache_fixture();
+#ifdef PSP_FIRMWARE_REBOOT_01G
+    test_reboot_boot_random_oracle();
+#endif
 #ifdef PSP_FIRMWARE_THREADMAN
     test_threadman_rel2_oracle();
 #endif
@@ -3613,6 +3899,7 @@ int main() {
     test_firmware_rel2_corpus();
 #endif
     test_guest_syscall_table();
+    test_live_count_registry();
     test_resident_registry();
     test_resident_client_lifecycle();
     test_resident_cache_updates();

@@ -47,7 +47,7 @@ ResidentRegistry::~ResidentRegistry() {
 ResidentRegistrationResult ResidentRegistry::register_library(
     const ExportLibrary& library, LibraryPrivilege privilege,
     std::optional<SyscallCountSamples> count_samples) {
-  reject_cache_reentry();
+  reject_callback_reentry();
   validate_library(library);
   const bool syscall = (library.attributes & kLibrarySyscallExport) != 0U;
   if (privilege == LibraryPrivilege::user && syscall) {
@@ -86,8 +86,8 @@ ResidentRegistrationResult ResidentRegistry::register_library(
     }
   }
 
-  require(!syscall || count_samples.has_value(),
-          "syscall resident registration lacks two Count samples");
+  require(!syscall || count_samples.has_value() || count_source_ != nullptr,
+          "syscall resident registration lacks a Count source or two samples");
   require(!syscall || syscall_table_ != nullptr,
           "syscall resident registration lacks a guest syscall table");
   require(next_resident_token_ != 0U,
@@ -100,9 +100,19 @@ ResidentRegistrationResult ResidentRegistry::register_library(
 
   std::optional<GuestSyscallAllocation> syscall_allocation;
   if (syscall) {
-    syscall_allocation = syscall_table_->allocate(
-        library.function_addresses, count_samples->padding,
-        count_samples->rotation);
+    if (count_samples.has_value()) {
+      syscall_allocation = syscall_table_->allocate(
+          library.function_addresses, count_samples->padding,
+          count_samples->rotation);
+    } else {
+      count_read_active_ = true;
+      struct ResetCountRead final {
+        bool& active;
+        ~ResetCountRead() { active = false; }
+      } reset{count_read_active_};
+      syscall_allocation = syscall_table_->allocate(
+          library.function_addresses, *count_source_);
+    }
     if (!syscall_allocation.has_value()) {
       return {ResidentRegistrationStatus::syscall_table_full, std::nullopt};
     }
@@ -337,9 +347,11 @@ void ResidentRegistry::emit_cache_update(
   cache_update_active_ = false;
 }
 
-void ResidentRegistry::reject_cache_reentry() const {
+void ResidentRegistry::reject_callback_reentry() const {
   require(!cache_update_active_,
           "cache update sink reentered the resident registry");
+  require(!count_read_active_,
+          "Count source reentered the resident registry");
 }
 
 bool ResidentRegistry::can_release(
@@ -359,7 +371,7 @@ bool ResidentRegistry::can_release(
 
 ResidentReleaseStatus ResidentRegistry::release(
     const ResidentRegistration& registration) {
-  reject_cache_reentry();
+  reject_callback_reentry();
   auto* entry = find_live(registration);
   if (entry == nullptr) {
     return ResidentReleaseStatus::not_found;
@@ -424,14 +436,14 @@ ResidentReleaseStatus ResidentRegistry::release(
 
 bool ResidentRegistry::unregister(
     const ResidentRegistration& registration) {
-  reject_cache_reentry();
+  reject_callback_reentry();
   return release(registration) == ResidentReleaseStatus::released;
 }
 
 FunctionClientRegistrationResult ResidentRegistry::link_client(
     std::shared_ptr<LoadedPrx> importer, std::size_t import_index,
     LibraryPrivilege importer_privilege) {
-  reject_cache_reentry();
+  reject_callback_reentry();
   require(importer != nullptr, "durable function client importer is null");
   validate_memory_binding(*importer);
   require(import_index < importer->imports.size(),
@@ -558,7 +570,7 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
 
 bool ResidentRegistry::unlink_client(
     const FunctionClientRegistration& registration) {
-  reject_cache_reentry();
+  reject_callback_reentry();
   auto* client = find_live(registration);
   if (client == nullptr) {
     return false;
@@ -591,7 +603,7 @@ std::vector<ResidentLibrary> ResidentRegistry::lookup_bucket(
 FunctionLinkReport ResidentRegistry::link_imports(
     LoadedPrx& importer, std::size_t import_index,
     LibraryPrivilege importer_privilege) const {
-  reject_cache_reentry();
+  reject_callback_reentry();
   require(import_index < importer.imports.size(),
           "import library index is out of range");
   validate_memory_binding(importer);

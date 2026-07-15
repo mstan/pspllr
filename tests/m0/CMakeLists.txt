@@ -59,6 +59,13 @@ if(IS_DIRECTORY "${PSPRECOMP_FIRMWARE_FLASH0}")
   target_compile_definitions(psprecomp-prx-loader-test PRIVATE
     PSP_FIRMWARE_FLASH0="${PSPRECOMP_FIRMWARE_FLASH0}")
 endif()
+set(PSPRECOMP_FIRMWARE_REBOOT_01G
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../dumps/firmware661/out/PSARDUMPER/reboot_01g.bin"
+  CACHE FILEPATH "Optional decrypted reboot_01g.bin used only as a loader test oracle")
+if(EXISTS "${PSPRECOMP_FIRMWARE_REBOOT_01G}")
+  target_compile_definitions(psprecomp-prx-loader-test PRIVATE
+    PSP_FIRMWARE_REBOOT_01G="${PSPRECOMP_FIRMWARE_REBOOT_01G}")
+endif()
 target_compile_features(psprecomp-prx-loader-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-prx-loader-test)
 

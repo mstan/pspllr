@@ -20,6 +20,33 @@ constexpr std::uint32_t kJumpRegisterReturnAddress = 0x03e00008U;
 constexpr std::uint32_t kSyscallNotLinked = 0x0000054cU;
 constexpr std::size_t kGuestSyscallTableEntries = 4096U;
 
+struct LoadCoreBootSeedInputs {
+  std::uint32_t reboot_a3{};
+  std::uint32_t reboot_count{};
+};
+
+// Locked reboot preserves its entry a3, adds one live COP0 Count sample with
+// 32-bit wrap, and passes the result to LoadCore through SysMemThreadConfig.
+// The caller must supply both upstream values; this helper does not invent a
+// cold-boot IPL value or a Count clock.
+[[nodiscard]] constexpr std::uint32_t loadcore_boot_random(
+    const LoadCoreBootSeedInputs inputs) noexcept {
+  return inputs.reboot_a3 + inputs.reboot_count;
+}
+
+[[nodiscard]] constexpr std::uint32_t loadcore_syscall_seed(
+    const LoadCoreBootSeedInputs inputs) noexcept {
+  return 0x2000U + (loadcore_boot_random(inputs) & 0x01ffU);
+}
+
+class LoadCoreCountSource {
+ public:
+  virtual ~LoadCoreCountSource() = default;
+  // Architectural Count reads cannot fail. Implementations must not reenter
+  // the consuming table or registry; both reject such mutation defensively.
+  [[nodiscard]] virtual std::uint32_t read_count() noexcept = 0;
+};
+
 enum class LibraryPrivilege : std::uint8_t {
   kernel,
   user,
@@ -60,13 +87,19 @@ class GuestSyscallAllocation {
   std::uint64_t token_{};
 };
 
-// Stateful model of LoadCore's 4096-entry guest syscall table. Callers supply
-// the two live COP0 Count samples: the first chooses 1..4 padding slots and the
-// second rotates function placement. Allocation is first-fit and release
-// coalesces adjacent free ranges without clearing their old table contents.
+// Stateful model of LoadCore's 4096-entry guest syscall table. Runtime callers
+// provide one live Count source; deterministic tooling may provide the two
+// samples explicitly. The first read chooses 1..4 padding slots and the second
+// rotates function placement. Allocation is first-fit and release coalesces
+// adjacent free ranges without clearing their old table contents.
 class GuestSyscallTable {
  public:
+  // Explicit seeds are for restored state and isolated executable specs.
   GuestSyscallTable(std::uint32_t logical_seed,
+                    std::uint32_t undefined_target,
+                    std::uint32_t poison_target);
+  // Boot orchestration must preserve both upstream seed producers.
+  GuestSyscallTable(LoadCoreBootSeedInputs boot_inputs,
                     std::uint32_t undefined_target,
                     std::uint32_t poison_target);
 
@@ -79,6 +112,9 @@ class GuestSyscallTable {
       const std::vector<std::uint32_t>& function_targets,
       std::uint32_t padding_count_sample,
       std::uint32_t rotation_count_sample);
+  [[nodiscard]] std::optional<GuestSyscallAllocation> allocate(
+      const std::vector<std::uint32_t>& function_targets,
+      LoadCoreCountSource& count_source);
   [[nodiscard]] bool release(const GuestSyscallAllocation& allocation);
 
   [[nodiscard]] std::uint32_t logical_seed() const noexcept {
@@ -107,12 +143,18 @@ class GuestSyscallTable {
 
   [[nodiscard]] const Range* find_live(
       const GuestSyscallAllocation& allocation) const noexcept;
+  [[nodiscard]] std::optional<GuestSyscallAllocation> allocate_impl(
+      const std::vector<std::uint32_t>& function_targets,
+      std::uint32_t padding_count_sample,
+      std::uint32_t rotation_count_sample,
+      LoadCoreCountSource* live_count_source);
 
   std::uint32_t logical_seed_{};
   std::uint32_t poison_target_{};
   std::vector<std::uint32_t> slots_;
   std::vector<Range> ranges_;
   std::uint64_t next_token_{1U};
+  bool allocation_active_{};
 };
 
 // A syscall-export resident library references a live reservation in the

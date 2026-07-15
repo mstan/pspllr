@@ -47,9 +47,12 @@ stub's `J` word and preserves its existing delay slot, matching LoadCore's
 actual write. A missing function NID or accepted weak-unresolved library becomes
 `syscall 0x15; NOP`; fatal selection failures leave the image unchanged.
 Syscall links consume a live allocation from a stateful 4096-slot guest
-LoadCore table and write `JR RA; SYSCALL`. The table takes an explicit logical
-seed plus the two live COP0 Count samples, reserves the first fitting range with
-one to four poison-padding entries, rotates functions by
+LoadCore table and write `JR RA; SYSCALL`. Boot-facing construction takes the
+explicit reboot `a3` and reboot-entry Count producers, derives their wrapped
+sum and the LoadCore seed, then a registry-owned Count source performs the two
+later allocation reads. Restored/isolated tests may still pass an explicit
+seed and two samples. The table reserves the first fitting range with one to
+four poison-padding entries, rotates functions by
 `Count % function_count`, stores function targets with bit 31 clear, and
 restores that bit only for a matched link. Release coalesces adjacent ranges but
 leaves stale slot contents until reuse, matching firmware. Generation/table
@@ -129,10 +132,12 @@ InterruptMan image at a distinct load base. Exact syscall assignments still
 require boot orchestration. Locked reboot now pins
 `boot_random = reboot_a3 + CP0_Count` (u32 wrap), stores it in both SysMem and
 LoadCore handoff structures, and LoadCore derives
-`0x2000 + (boot_random & 0x1ff)`. Cold-boot IPL `a3` and shared CP0 Count
-clock/reset semantics remain missing; allocation and mutation semantics are
-otherwise pinned. Variable R32/HI16/LO16 programs and grouped-HI carry behavior
-are implemented against synthetic and locked firmware oracles.
+`0x2000 + (boot_random & 0x1ff)`. Those producer instructions and both later
+Count-read sites are locked by optional 6.61 binary probes. The model consumes
+the later reads after admission and on allocation failure without selecting a
+clock. Cold-boot IPL `a3` and shared CP0 Count clock/reset semantics remain
+missing. Variable R32/HI16/LO16 programs and grouped-HI carry behavior are
+implemented against synthetic and locked firmware oracles.
 
 ## Mutation epochs
 

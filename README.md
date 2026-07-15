@@ -56,9 +56,12 @@ LoadCore-compatible name/version/NOLINK/privilege selection and direct,
 syscall, missing-NID, and weak-unresolved stub shapes without a host NID
 service table. A stateful 4096-slot guest table now reproduces LoadCore's
 Count-derived padding and rotation, first-fit allocation, target masking and
-link-time unmasking, and non-clearing coalesced release. Allocation handles are
-generation-safe and bound to the exact ordered resident targets before any
-guest mutation. The resident registry now owns stable normalized export copies,
+link-time unmasking, and non-clearing coalesced release. Typed reboot `a3` and
+Count inputs derive the exact boot seed with 32-bit wrap; a live Count-source
+path performs both later reads in firmware order, including on zero-function
+and no-fit requests. Allocation handles are generation-safe and bound to the
+exact ordered resident targets before any guest mutation. The resident registry
+now owns stable normalized export copies,
 uses LoadCore's exact signed-byte 128-bucket hash and head insertion, applies
 existing-WEAK version rules, and releases registry-owned syscall reservations
 through generation-tagged handles. Durable function clients now retain exact
