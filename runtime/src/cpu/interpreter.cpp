@@ -61,6 +61,15 @@ std::uint32_t low_byte_mask(const std::uint32_t byte_count) noexcept {
                           : (1U << (byte_count * 8U)) - 1U;
 }
 
+std::uint32_t reverse_bits(std::uint32_t value) noexcept {
+  std::uint32_t result = 0U;
+  for (std::uint32_t index = 0U; index < 32U; ++index) {
+    result = (result << 1U) | (value & 1U);
+    value >>= 1U;
+  }
+  return result;
+}
+
 std::uint32_t shift_right_arithmetic(const std::uint32_t value,
                                      const std::uint32_t amount) noexcept {
   const auto shift = amount & 31U;
@@ -216,6 +225,13 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kSwl:
     case allegrex::InstructionId::kSw:
     case allegrex::InstructionId::kSwr:
+    case allegrex::InstructionId::kExt:
+    case allegrex::InstructionId::kIns:
+    case allegrex::InstructionId::kSeb:
+    case allegrex::InstructionId::kSeh:
+    case allegrex::InstructionId::kBitrev:
+    case allegrex::InstructionId::kWsbh:
+    case allegrex::InstructionId::kWsbw:
       return true;
     default:
       return false;
@@ -527,6 +543,74 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                       decoded.operands[1].raw << 16U);
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kExt: {
+      const std::uint32_t size = decoded.operands[2].raw + 1U;
+      const std::uint32_t lsb = decoded.operands[3].raw;
+      if (lsb + size > 32U) {
+        return fault(state, FaultKind::UnpredictableInstruction, word, state.pc,
+                     "fail-closed EXT UNPREDICTABLE bitfield range",
+                     decoded.diagnostic);
+      }
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const std::uint32_t bit_mask =
+          size == 32U ? 0xffffffffU : (1U << size) - 1U;
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
+                      (source >> lsb) & bit_mask);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kIns: {
+      const std::uint32_t msb = decoded.operands[2].raw;
+      const std::uint32_t lsb = decoded.operands[3].raw;
+      if (msb < lsb) {
+        return fault(state, FaultKind::UnpredictableInstruction, word, state.pc,
+                     "fail-closed INS UNPREDICTABLE bitfield range",
+                     decoded.diagnostic);
+      }
+      const std::uint32_t size = msb - lsb + 1U;
+      const std::uint32_t low_mask =
+          size == 32U ? 0xffffffffU : (1U << size) - 1U;
+      const std::uint32_t mask = low_mask << lsb;
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      state.write_gpr(destination, (state.read_gpr(destination) & ~mask) |
+                                       ((source << lsb) & mask));
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kSeb:
+    case allegrex::InstructionId::kSeh:
+    case allegrex::InstructionId::kBitrev:
+    case allegrex::InstructionId::kWsbh:
+    case allegrex::InstructionId::kWsbw: {
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      std::uint32_t result = 0U;
+      if (id == allegrex::InstructionId::kSeb) {
+        result = (source & 0x80U) != 0U ? source | 0xffffff00U
+                                       : source & 0xffU;
+      } else if (id == allegrex::InstructionId::kSeh) {
+        result = (source & 0x8000U) != 0U ? source | 0xffff0000U
+                                         : source & 0xffffU;
+      } else if (id == allegrex::InstructionId::kBitrev) {
+        result = reverse_bits(source);
+      } else if (id == allegrex::InstructionId::kWsbh) {
+        result = ((source & 0xff00ff00U) >> 8U) |
+                 ((source & 0x00ff00ffU) << 8U);
+      } else {
+        result = ((source & 0x000000ffU) << 24U) |
+                 ((source & 0x0000ff00U) << 8U) |
+                 ((source & 0x00ff0000U) >> 8U) |
+                 ((source & 0xff000000U) >> 24U);
+      }
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
+                      result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kLb:
     case allegrex::InstructionId::kLh:
     case allegrex::InstructionId::kLw:

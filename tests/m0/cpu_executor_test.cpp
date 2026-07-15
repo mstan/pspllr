@@ -192,6 +192,17 @@ constexpr std::uint32_t i_word(const std::uint8_t opcode,
          (static_cast<std::uint32_t>(rt) << 16U) | immediate;
 }
 
+constexpr std::uint32_t special3_word(const std::uint32_t match,
+                                      const std::uint8_t rs,
+                                      const std::uint8_t rt,
+                                      const std::uint8_t field_11,
+                                      const std::uint8_t lsb) {
+  return match | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(field_11) << 11U) |
+         (static_cast<std::uint32_t>(lsb) << 6U);
+}
+
 constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
                            const std::int16_t immediate) {
   return 0x8c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -296,7 +307,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 73U &&
+  check(executable == 80U &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -695,6 +706,94 @@ void test_multiply_divide_unit_family() {
             div_overflow.hi == 0xffffffffU &&
             div_overflow.lo == 0x80000000U,
         "provisional exceptional division policy diverged");
+}
+
+void test_special3_scalar_family() {
+  constexpr std::uint32_t base = 0x3e80U;
+  SparseMemory memory;
+  memory.map_zero(base, 4U);
+  pcpu::Interpreter interpreter;
+  const auto execute = [&](const std::uint32_t word,
+                           const std::uint32_t source,
+                           const std::uint32_t destination) {
+    memory.put_word(base, word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, source);
+    state.write_gpr(10U, destination);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "SPECIAL3 scalar instruction faulted");
+    return state.read_gpr(10U);
+  };
+
+  const auto ext = special3_word(0x7c000000U, 8U, 10U, 16U, 6U);
+  check(execute(ext, 0U, 0xffffffffU) == 0U &&
+            execute(ext, 0xfedcba98U, 0x12345678U) == 0x000172eaU &&
+            execute(ext, 0xffffffffU, 0U) == 0x0001ffffU,
+        "hardware-derived EXT vectors diverged");
+
+  const auto ins = special3_word(0x7c000004U, 8U, 10U, 16U, 4U);
+  check(execute(ins, 0U, 0xffffffffU) == 0xfffe000fU &&
+            execute(ins, 0xfedcba98U, 0x12345678U) == 0x1235a988U &&
+            execute(ins, 0xffffffffU, 0U) == 0x0001fff0U,
+        "hardware-derived INS vectors diverged");
+
+  const auto unary = [](const std::uint32_t match) {
+    return match | (8U << 16U) | (10U << 11U);
+  };
+  constexpr std::uint32_t unary_inputs[] = {
+      0x00000000U, 0x00000001U, 0x00000002U, 0x00000081U,
+      0x0000007fU, 0x00008123U, 0x00007fffU, 0x7fffffffU,
+      0xffffffffU, 0xfffffffeU, 0x80000000U};
+  constexpr std::uint32_t seb_expected[] = {
+      0x00000000U, 0x00000001U, 0x00000002U, 0xffffff81U,
+      0x0000007fU, 0x00000023U, 0xffffffffU, 0xffffffffU,
+      0xffffffffU, 0xfffffffeU, 0x00000000U};
+  constexpr std::uint32_t seh_expected[] = {
+      0x00000000U, 0x00000001U, 0x00000002U, 0x00000081U,
+      0x0000007fU, 0xffff8123U, 0x00007fffU, 0xffffffffU,
+      0xffffffffU, 0xfffffffeU, 0x00000000U};
+  constexpr std::uint32_t bitrev_expected[] = {
+      0x00000000U, 0x80000000U, 0x40000000U, 0x81000000U,
+      0xfe000000U, 0xc4810000U, 0xfffe0000U, 0xfffffffeU,
+      0xffffffffU, 0x7fffffffU, 0x00000001U};
+  constexpr std::uint32_t wsbh_expected[] = {
+      0x00000000U, 0x00000100U, 0x00000200U, 0x00008100U,
+      0x00007f00U, 0x00002381U, 0x0000ff7fU, 0xff7fffffU,
+      0xffffffffU, 0xfffffeffU, 0x00800000U};
+  constexpr std::uint32_t wsbw_expected[] = {
+      0x00000000U, 0x01000000U, 0x02000000U, 0x81000000U,
+      0x7f000000U, 0x23810000U, 0xff7f0000U, 0xffffff7fU,
+      0xffffffffU, 0xfeffffffU, 0x00000080U};
+  for (std::size_t index = 0;
+       index < sizeof(unary_inputs) / sizeof(unary_inputs[0]); ++index) {
+    check(execute(unary(0x7c000421U), unary_inputs[index], 0U) ==
+                  seb_expected[index] &&
+              execute(unary(0x7c000620U), unary_inputs[index], 0U) ==
+                  seh_expected[index] &&
+              execute(unary(0x7c000520U), unary_inputs[index], 0U) ==
+                  bitrev_expected[index] &&
+              execute(unary(0x7c0000a0U), unary_inputs[index], 0U) ==
+                  wsbh_expected[index] &&
+              execute(unary(0x7c0000e0U), unary_inputs[index], 0U) ==
+                  wsbw_expected[index],
+          "hardware-derived SPECIAL3 unary vector diverged");
+  }
+
+  const auto check_unpredictable = [&](const std::uint32_t word,
+                                       const char* message) {
+    memory.put_word(base, word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, 0xffffffffU);
+    state.write_gpr(10U, 0x12345678U);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnpredictableInstruction &&
+              state.pc == base && state.read_gpr(10U) == 0x12345678U,
+          message);
+  };
+  check_unpredictable(special3_word(0x7c000000U, 8U, 10U, 1U, 31U),
+                      "UNPREDICTABLE EXT range did not fail before effects");
+  check_unpredictable(special3_word(0x7c000004U, 8U, 10U, 3U, 4U),
+                      "UNPREDICTABLE INS range did not fail before effects");
 }
 
 void test_scalar_byte_halfword_memory_family() {
@@ -1393,6 +1492,7 @@ int main() {
     test_branch_and_likely_family();
     test_nontrapping_integer_alu_family();
     test_multiply_divide_unit_family();
+    test_special3_scalar_family();
     test_scalar_byte_halfword_memory_family();
     test_unaligned_word_merge_family();
     test_jump_and_link_ordering();

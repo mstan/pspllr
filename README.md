@@ -31,16 +31,18 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Seventy-three non-trapping scalar,
+shared-decoder interpreter/event scheduler. Eighty non-trapping scalar,
 HI/LO multiply/divide, control-flow, and scalar-memory rows have explicit
-generated execution bindings;
-every other row still fails closed at the execution gate. The runtime Main-RAM
-corpus census now classifies 347,440 of 352,896 words as executable; the six
+generated execution bindings; every other row still fails closed at the
+execution gate. The runtime Main-RAM corpus census now classifies 348,217 of
+352,896 words as executable; the six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88,
-without changing the 3,702 unknown words. The runtime Main-RAM
-path now
-uses AddressMap translation, cached/uncached aliases, physical device access,
+without changing the 3,702 unknown words. The SPECIAL3 bitfield and
+scalar-transform bindings moved the remaining 777 non-exception metadata words,
+leaving only 977 `BREAK` instances metadata-only.
+The runtime Main-RAM path now uses AddressMap translation, cached/uncached
+aliases, physical device access,
 and independent functional I/D cache state. It matches the independent P0
 strict oracle over 100,000 randomized actions. The real prebuilt
 `cpu/icache/icache.prx` smoke test executes 31 instructions through this path,

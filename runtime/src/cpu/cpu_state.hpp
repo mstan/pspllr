@@ -18,6 +18,7 @@ enum class FaultKind : std::uint8_t {
   DataLoad,
   DataStore,
   UnknownInstruction,
+  UnpredictableInstruction,
   ProfileViolation,
   UnimplementedInstruction,
   ControlTransferInDelaySlot,

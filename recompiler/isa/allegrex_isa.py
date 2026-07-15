@@ -146,13 +146,14 @@ ROWS = [
     i("cache", 0x2F, (RS, CACHE_OP, IMM)),
 
     # Allegrex SPECIAL3 extensions.
-    Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB), vectors=v(0x7C000000)),
-    Row("ins", 0x7C000004, (RS, RT, MSB, LSB), vectors=v(0x7C000004)),
-    Row("seb", 0x7C000421, (RT, RD), vectors=v(0x7C000421)),
-    Row("seh", 0x7C000620, (RT, RD), vectors=v(0x7C000620)),
-    Row("bitrev", 0x7C000520, (RT, RD), vectors=v(0x7C000520)),
-    Row("wsbh", 0x7C0000A0, (RT, RD), vectors=v(0x7C0000A0)),
-    Row("wsbw", 0x7C0000E0, (RT, RD), vectors=v(0x7C0000E0)),
+    Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
+        vectors=v(0x7C000000), **EXEC),
+    Row("ins", 0x7C000004, (RS, RT, MSB, LSB), vectors=v(0x7C000004), **EXEC),
+    Row("seb", 0x7C000421, (RT, RD), vectors=v(0x7C000421), **EXEC),
+    Row("seh", 0x7C000620, (RT, RD), vectors=v(0x7C000620), **EXEC),
+    Row("bitrev", 0x7C000520, (RT, RD), vectors=v(0x7C000520), **EXEC),
+    Row("wsbh", 0x7C0000A0, (RT, RD), vectors=v(0x7C0000A0), **EXEC),
+    Row("wsbw", 0x7C0000E0, (RT, RD), vectors=v(0x7C0000E0), **EXEC),
 
     # ME-only encodings. These are recognized but deliberately cannot pass the
     # execution gate until their semantics and hardware vectors land.
