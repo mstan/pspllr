@@ -94,6 +94,9 @@ struct ImportLibrary {
   std::vector<std::uint32_t> variable_relocation_addresses;
   std::uint32_t function_stubs{};
   std::uint32_t variable_stubs{};
+  // Exact guest address of the SceStubLibraryEntryTable record. LoadCore uses
+  // this identity to deduplicate durable linked/unlinked clients.
+  std::uint32_t runtime_address{};
 };
 
 struct ExportLibrary {

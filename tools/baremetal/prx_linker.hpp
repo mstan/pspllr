@@ -149,6 +149,33 @@ struct FunctionLinkReport {
 [[nodiscard]] std::uint32_t encode_direct_jump(std::uint32_t target) noexcept;
 [[nodiscard]] std::uint32_t encode_syscall(std::uint32_t index) noexcept;
 
+// Firmware-internal client lifecycle primitives. Registration retry and weak
+// version migration select a resident first and then bind without repeating
+// normal name/version/NOLINK/privilege selection. Call preflight for every
+// client in a multi-client transaction before invoking a mutating primitive.
+void preflight_function_imports(LoadedPrx& importer, std::size_t import_index,
+                                const ResidentLibrary& resident);
+[[nodiscard]] FunctionLinkReport bind_function_imports_to_resident(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident);
+// Requires a successful preflight for this exact importer/import/resident and
+// no intervening mutation. Used to make multi-client registration commits
+// non-throwing after every rejection has been checked.
+[[nodiscard]] FunctionLinkReport
+bind_preflighted_function_imports_to_resident(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident) noexcept;
+void mark_function_imports_unresolved(LoadedPrx& importer,
+                                      std::size_t import_index);
+void unlink_function_imports(LoadedPrx& importer, std::size_t import_index);
+
+// Performs LoadCore's normal resident selection without touching guest stubs.
+// The returned resident index is therefore suitable for exact resident-local
+// duplicate-client checks before a durable client is allocated.
+[[nodiscard]] FunctionLinkReport select_function_resident(
+    const ImportLibrary& imports, LibraryPrivilege importer_privilege,
+    const std::vector<ResidentLibrary>& registered_residents);
+
 // Mirrors LoadCore's internally consistent resident-library selection and
 // function-stub writes for one import table. Residents are supplied in exact
 // LoadCore lookup order: newest hash-bucket head first, not chronological

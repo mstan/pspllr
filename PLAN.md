@@ -38,15 +38,25 @@ handles reject before guest mutation. A stateful resident registry deep-copies
 normalized export records, reproduces LoadCore's signed-byte 128-bucket hash,
 newest-head-first collision order, existing-WEAK version admission, stable
 generation-tagged unregister, and registry-owned syscall reservation lifetime.
+Durable function clients are keyed by the guest import-table address, retain
+their importer image, attach to resident-local intrusive chains, and preserve
+LoadCore's global weak-unlinked queue. Registration retries queued clients and
+migrates ordinary clients from older weak providers through the selected new
+resident without reapplying normal version, NOLINK, or privilege gates.
+Explicit unlink writes `JR RA; NOP`; release detaches and queues weak clients
+before reporting an attached strong client in use, and does not fall back to an
+older provider. The allocation-failure path also preserves firmware's observed
+machine order: migrated clients can become orphaned after detachment and before
+the new resident is installed.
 The locked
 firmware potential-provider graph partitions all 26,590 imports into 14,817
 unique direct, 3,835 unique syscall, 7,546 multi-provider direct, 366
 multi-provider syscall, and
 26 weak-unresolved routes with no strong unresolved functions. The real
 ThreadMan-to-InterruptManager pair mutates
-16 direct stubs at distinct load bases. Durable stub-client attachment, the
-weak-unlinked retry queue and partial release behavior, boot-derived seed/Count
-plumbing, and variable relocation programs remain open. The executor
+16 direct stubs at distinct load bases. Function-client cache callbacks,
+variable-client mutation, boot-derived seed/Count plumbing, and variable
+relocation programs remain open. The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0

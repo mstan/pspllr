@@ -117,6 +117,40 @@ void mark_unresolved(LoadedPrx& importer, const ImportLibrary& imports,
   }
 }
 
+void bind_selected(LoadedPrx& importer, const ImportLibrary& imports,
+                   const ResidentLibrary& resident,
+                   FunctionLinkReport& report) {
+  const auto& exports = *resident.library;
+  const bool syscall = (exports.attributes & kLibrarySyscallExport) != 0U;
+  for (std::size_t i = 0; i < imports.function_nids.size(); ++i) {
+    const auto found = std::find(exports.function_nids.begin(),
+                                 exports.function_nids.end(),
+                                 imports.function_nids[i]);
+    const auto stub = checked_stub_address(imports.function_stubs, i);
+    if (found == exports.function_nids.end()) {
+      write_u32(importer, stub, kSyscallNotLinked);
+      write_u32(importer, stub + 4U, kNop);
+      ++report.unresolved_stubs;
+      continue;
+    }
+    const auto position =
+        static_cast<std::size_t>(std::distance(exports.function_nids.begin(), found));
+    if (!syscall) {
+      write_u32(importer, stub,
+                encode_direct_jump(exports.function_addresses[position]));
+      ++report.direct_stubs;
+      continue;
+    }
+    resident.syscall_table->unmask_function(*resident.syscall_allocation,
+                                             position);
+    write_u32(importer, stub, kJumpRegisterReturnAddress);
+    write_u32(importer, stub + 4U,
+              encode_syscall(
+                  resident.syscall_allocation->function_indices()[position]));
+    ++report.syscall_stubs;
+  }
+}
+
 }  // namespace
 
 std::uint32_t encode_direct_jump(std::uint32_t target) noexcept {
@@ -125,6 +159,55 @@ std::uint32_t encode_direct_jump(std::uint32_t target) noexcept {
 
 std::uint32_t encode_syscall(std::uint32_t index) noexcept {
   return ((index << 6U) | 0x0000000cU) & 0x03ffffffU;
+}
+
+void preflight_function_imports(LoadedPrx& importer, std::size_t import_index,
+                                const ResidentLibrary& resident) {
+  require(import_index < importer.imports.size(),
+          "import library index is out of range");
+  preflight_stubs(importer, importer.imports[import_index]);
+  validate_resident(resident);
+}
+
+FunctionLinkReport bind_function_imports_to_resident(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident) {
+  preflight_function_imports(importer, import_index, resident);
+  return bind_preflighted_function_imports_to_resident(
+      importer, import_index, resident);
+}
+
+FunctionLinkReport bind_preflighted_function_imports_to_resident(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident) noexcept {
+  FunctionLinkReport report;
+  report.status = FunctionLinkStatus::linked;
+  report.pending_variable_stubs =
+      importer.imports[import_index].variable_nids.size();
+  bind_selected(importer, importer.imports[import_index], resident, report);
+  return report;
+}
+
+void mark_function_imports_unresolved(LoadedPrx& importer,
+                                      std::size_t import_index) {
+  require(import_index < importer.imports.size(),
+          "import library index is out of range");
+  const auto& imports = importer.imports[import_index];
+  preflight_stubs(importer, imports);
+  FunctionLinkReport report;
+  mark_unresolved(importer, imports, report);
+}
+
+void unlink_function_imports(LoadedPrx& importer, std::size_t import_index) {
+  require(import_index < importer.imports.size(),
+          "import library index is out of range");
+  const auto& imports = importer.imports[import_index];
+  preflight_stubs(importer, imports);
+  for (std::size_t i = 0; i < imports.function_nids.size(); ++i) {
+    const auto stub = checked_stub_address(imports.function_stubs, i);
+    write_u32(importer, stub, kJumpRegisterReturnAddress);
+    write_u32(importer, stub + 4U, kNop);
+  }
 }
 
 GuestSyscallTable::GuestSyscallTable(std::uint32_t logical_seed,
@@ -308,15 +391,10 @@ bool GuestSyscallTable::release(
   return true;
 }
 
-FunctionLinkReport link_function_imports(
-    LoadedPrx& importer, std::size_t import_index,
+FunctionLinkReport select_function_resident(
+    const ImportLibrary& imports,
     LibraryPrivilege importer_privilege,
     const std::vector<ResidentLibrary>& registered_residents) {
-  require(import_index < importer.imports.size(),
-          "import library index is out of range");
-  const auto& imports = importer.imports[import_index];
-  preflight_stubs(importer, imports);
-
   FunctionLinkReport report;
   report.pending_variable_stubs = imports.variable_nids.size();
   for (const auto& resident : registered_residents) {
@@ -342,42 +420,36 @@ FunctionLinkReport link_function_imports(
       continue;
     }
 
-    const bool syscall = (exports.attributes & kLibrarySyscallExport) != 0U;
-    for (std::size_t i = 0; i < imports.function_nids.size(); ++i) {
-      const auto found = std::find(exports.function_nids.begin(),
-                                   exports.function_nids.end(),
-                                   imports.function_nids[i]);
-      const auto stub = checked_stub_address(imports.function_stubs, i);
-      if (found == exports.function_nids.end()) {
-        write_u32(importer, stub, kSyscallNotLinked);
-        write_u32(importer, stub + 4U, kNop);
-        ++report.unresolved_stubs;
-        continue;
-      }
-      const auto position =
-          static_cast<std::size_t>(std::distance(exports.function_nids.begin(), found));
-      if (!syscall) {
-        write_u32(importer, stub,
-                  encode_direct_jump(exports.function_addresses[position]));
-        ++report.direct_stubs;
-        continue;
-      }
-      resident.syscall_table->unmask_function(
-          *resident.syscall_allocation, position);
-      write_u32(importer, stub, kJumpRegisterReturnAddress);
-      write_u32(importer, stub + 4U,
-                encode_syscall(
-                    resident.syscall_allocation->function_indices()[position]));
-      ++report.syscall_stubs;
-    }
     report.resident_index = resident_index;
     return report;
   }
 
   if ((imports.attributes & kLibraryWeakImport) != 0U &&
       report.status != FunctionLinkStatus::export_cannot_be_linked) {
-    mark_unresolved(importer, imports, report);
     report.status = FunctionLinkStatus::weak_unresolved;
+  }
+  return report;
+}
+
+FunctionLinkReport link_function_imports(
+    LoadedPrx& importer, std::size_t import_index,
+    LibraryPrivilege importer_privilege,
+    const std::vector<ResidentLibrary>& registered_residents) {
+  require(import_index < importer.imports.size(),
+          "import library index is out of range");
+  const auto& imports = importer.imports[import_index];
+  preflight_stubs(importer, imports);
+
+  auto report = select_function_resident(imports, importer_privilege,
+                                         registered_residents);
+  if (report.status == FunctionLinkStatus::linked) {
+    require(report.resident_index.has_value() &&
+                *report.resident_index < registered_residents.size(),
+            "linked import selection lacks a resident");
+    bind_selected(importer, imports,
+                  registered_residents[*report.resident_index], report);
+  } else if (report.status == FunctionLinkStatus::weak_unresolved) {
+    mark_unresolved(importer, imports, report);
   }
   return report;
 }

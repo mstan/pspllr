@@ -61,8 +61,14 @@ generation-safe and bound to the exact ordered resident targets before any
 guest mutation. The resident registry now owns stable normalized export copies,
 uses LoadCore's exact signed-byte 128-bucket hash and head insertion, applies
 existing-WEAK version rules, and releases registry-owned syscall reservations
-through generation-tagged handles. Durable linked-client and weak-retry state
-remain open. The complete potential-provider graph has no strong unresolved
+through generation-tagged handles. Durable function clients now retain exact
+guest import-table identities and importer ownership, attach to resident-local
+chains, queue accepted weak misses, retry on matching registration, migrate
+from upgraded weak providers, explicitly unlink to `JR RA; NOP`, and reproduce
+weak-first partial release without older-provider fallback. The modeled
+upgrade failure order can intentionally leave detached clients orphaned, as in
+LoadCore. Function-client cache callbacks and variable clients remain open.
+The complete potential-provider graph has no strong unresolved
 function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,

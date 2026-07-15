@@ -12,10 +12,12 @@
 #include <iostream>
 #include <iomanip>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -23,6 +25,7 @@ namespace {
 
 using psprecomp::baremetal::FormatError;
 using psprecomp::baremetal::FunctionLinkStatus;
+using psprecomp::baremetal::FunctionClientRegistrationStatus;
 using psprecomp::baremetal::GuestSyscallTable;
 using psprecomp::baremetal::LibraryPrivilege;
 using psprecomp::baremetal::LoadedPrx;
@@ -31,12 +34,18 @@ using psprecomp::baremetal::PrxImage;
 using psprecomp::baremetal::RelocationDialect;
 using psprecomp::baremetal::ResidentLibrary;
 using psprecomp::baremetal::ResidentRegistrationStatus;
+using psprecomp::baremetal::ResidentReleaseStatus;
 using psprecomp::baremetal::ResidentRegistry;
 using psprecomp::baremetal::SyscallCountSamples;
 using psprecomp::baremetal::encode_direct_jump;
 using psprecomp::baremetal::encode_syscall;
 using psprecomp::baremetal::link_function_imports;
 using psprecomp::baremetal::resident_library_hash;
+
+static_assert(!std::is_copy_constructible_v<ResidentRegistry>);
+static_assert(!std::is_copy_assignable_v<ResidentRegistry>);
+static_assert(!std::is_move_constructible_v<ResidentRegistry>);
+static_assert(!std::is_move_assignable_v<ResidentRegistry>);
 
 void check(bool condition, const std::string& message) {
   if (!condition) {
@@ -1326,6 +1335,504 @@ void test_resident_registry() {
         "registry cleanup failed");
 }
 
+std::shared_ptr<LoadedPrx> make_durable_importer(
+    const std::string& name, std::uint32_t base,
+    std::uint32_t entry_identity, bool weak) {
+  auto importer = std::make_shared<LoadedPrx>();
+  importer->segments.push_back(
+      LoadedSegment{base, std::vector<std::uint8_t>(0x100U, 0xaaU)});
+  psprecomp::baremetal::ImportLibrary imports;
+  imports.name = name;
+  imports.version = 0x0100U;
+  imports.attributes = weak ? psprecomp::baremetal::kLibraryWeakImport : 0U;
+  imports.function_nids = {0x10101010U};
+  imports.function_stubs = base;
+  imports.runtime_address = entry_identity;
+  importer->imports.push_back(imports);
+  return importer;
+}
+
+psprecomp::baremetal::ExportLibrary make_durable_export(
+    const std::string& name, std::uint16_t version,
+    std::uint16_t attributes, std::uint32_t target) {
+  psprecomp::baremetal::ExportLibrary library;
+  library.name = name;
+  library.version = version;
+  library.attributes = attributes;
+  library.function_nids = {0x10101010U};
+  library.function_addresses = {target};
+  return library;
+}
+
+void test_resident_client_lifecycle() {
+  GuestSyscallTable syscall_table(0x2100U, 0x88001000U, 0x88002000U);
+  ResidentRegistry registry(&syscall_table);
+
+  auto late = make_durable_importer(
+      "LateResident", 0x08810000U, 0x08810080U, true);
+  const auto late_queued = registry.link_client(
+      late, 0U, LibraryPrivilege::user);
+  check(late_queued.status ==
+            FunctionClientRegistrationStatus::weak_queued &&
+            late_queued.registration.has_value() &&
+            late_queued.report.status == FunctionLinkStatus::weak_unresolved &&
+            registry.client_count() == 1U &&
+            registry.queued_client_count() == 1U &&
+            get_runtime32(*late, 0x08810000U) == 0x0000054cU &&
+            get_runtime32(*late, 0x08810004U) == 0U,
+        "weak unresolved client was not queued with NOT_LINKED stubs");
+  const auto late_duplicate = registry.link_client(
+      late, 0U, LibraryPrivilege::kernel);
+  check(late_duplicate.status ==
+            FunctionClientRegistrationStatus::already_tracked &&
+            late_duplicate.registration.has_value() &&
+            registry.client_count() == 1U,
+        "durable client identity was registered twice");
+
+  auto late_export = make_durable_export(
+      "LateResident", 0x0001U,
+      psprecomp::baremetal::kLibraryNoLinkExport, 0x08820100U);
+  const auto late_resident = registry.register_library(
+      late_export, LibraryPrivilege::user);
+  check(late_resident.status == ResidentRegistrationStatus::registered &&
+            registry.queued_client_count() == 0U &&
+            get_runtime32(*late, 0x08810000U) ==
+                encode_direct_jump(0x08820100U),
+        "registration retry re-applied NOLINK/version selection");
+  check(registry.unlink_client(*late_duplicate.registration) &&
+            !registry.unlink_client(*late_queued.registration) &&
+            get_runtime32(*late, 0x08810000U) == 0x03e00008U &&
+            get_runtime32(*late, 0x08810004U) == 0U &&
+            registry.unregister(*late_resident.registration),
+        "explicit durable unlink did not write JR RA/NOP or deduplicate handles");
+
+  auto user_waiter = make_durable_importer(
+      "UserRetry", 0x08811000U, 0x08811080U, true);
+  auto kernel_waiter = make_durable_importer(
+      "UserRetry", 0x88012000U, 0x88012080U, true);
+  const auto user_waiter_result = registry.link_client(
+      user_waiter, 0U, LibraryPrivilege::user);
+  const auto kernel_waiter_result = registry.link_client(
+      kernel_waiter, 0U, LibraryPrivilege::kernel);
+  auto user_retry_export = make_durable_export(
+      "UserRetry", 0x0100U, 0U, 0x08822000U);
+  const auto user_retry_resident = registry.register_library(
+      user_retry_export, LibraryPrivilege::user);
+  check(user_retry_resident.status == ResidentRegistrationStatus::registered &&
+            registry.queued_client_count() == 1U &&
+            get_runtime32(*user_waiter, 0x08811000U) ==
+                encode_direct_jump(0x08822000U) &&
+            get_runtime32(*kernel_waiter, 0x88012000U) == 0x0000054cU,
+        "user resident consumed a queued kernel client");
+  check(registry.unlink_client(*user_waiter_result.registration) &&
+            registry.unlink_client(*kernel_waiter_result.registration) &&
+            registry.unregister(*user_retry_resident.registration),
+        "user retry fixtures did not clean up");
+
+  {
+    GuestSyscallTable bypass_table(0x2180U, 0x88001000U, 0x88002000U);
+    ResidentRegistry bypass_registry(&bypass_table);
+    auto user_direct_waiter = make_durable_importer(
+        "RetryKernelDirect", 0x08813000U, 0x08813080U, true);
+    const auto user_direct_result = bypass_registry.link_client(
+        user_direct_waiter, 0U, LibraryPrivilege::user);
+    auto kernel_direct = make_durable_export(
+        "RetryKernelDirect", 0x0001U,
+        psprecomp::baremetal::kLibraryNoLinkExport, 0x88013100U);
+    const auto kernel_direct_result = bypass_registry.register_library(
+        kernel_direct, LibraryPrivilege::kernel);
+    check(get_runtime32(*user_direct_waiter, 0x08813000U) ==
+              encode_direct_jump(0x88013100U),
+          "queued user retry reapplied the kernel-direct privilege gate");
+
+    auto kernel_syscall_waiter = make_durable_importer(
+        "RetryKernelSyscall", 0x88014000U, 0x88014080U, true);
+    const auto kernel_syscall_client = bypass_registry.link_client(
+        kernel_syscall_waiter, 0U, LibraryPrivilege::kernel);
+    auto kernel_syscall = make_durable_export(
+        "RetryKernelSyscall", 0x0001U,
+        psprecomp::baremetal::kLibrarySyscallExport |
+            psprecomp::baremetal::kLibraryNoLinkExport,
+        0x88014100U);
+    const auto kernel_syscall_result = bypass_registry.register_library(
+        kernel_syscall, LibraryPrivilege::kernel,
+        SyscallCountSamples{0U, 0U});
+    check(get_runtime32(*kernel_syscall_waiter, 0x88014000U) ==
+              0x03e00008U &&
+              get_runtime32(*kernel_syscall_waiter, 0x88014004U) ==
+                  encode_syscall(0x2180U),
+          "queued kernel retry reapplied the kernel-syscall privilege gate");
+    check(bypass_registry.unlink_client(*user_direct_result.registration) &&
+              bypass_registry.unlink_client(*kernel_syscall_client.registration) &&
+              bypass_registry.unregister(*kernel_syscall_result.registration) &&
+              bypass_registry.unregister(*kernel_direct_result.registration),
+          "retry privilege-bypass fixtures did not clean up");
+  }
+
+  auto upgrade_v1 = make_durable_export(
+      "UpgradeResident", 0x0100U,
+      psprecomp::baremetal::kLibraryWeakExport, 0x88030100U);
+  const auto upgrade_v1_result = registry.register_library(
+      upgrade_v1, LibraryPrivilege::kernel);
+  auto movable = make_durable_importer(
+      "UpgradeResident", 0x88031000U, 0x88031080U, false);
+  auto second_movable = make_durable_importer(
+      "UpgradeResident", 0x88032000U, 0x88032080U, false);
+  const auto movable_result = registry.link_client(
+      movable, 0U, LibraryPrivilege::kernel);
+  const auto second_movable_result = registry.link_client(
+      second_movable, 0U, LibraryPrivilege::kernel);
+  check(movable_result.status == FunctionClientRegistrationStatus::linked &&
+            second_movable_result.status ==
+                FunctionClientRegistrationStatus::linked,
+        "upgrade client fixtures did not attach to v1");
+
+  auto upgrade_v2 = make_durable_export(
+      "UpgradeResident", 0x0101U,
+      psprecomp::baremetal::kLibrarySyscallExport, 0x88030200U);
+  const auto upgrade_v2_result = registry.register_library(
+      upgrade_v2, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+  check(upgrade_v2_result.status == ResidentRegistrationStatus::registered &&
+            get_runtime32(*movable, 0x88031000U) == 0x03e00008U &&
+            get_runtime32(*movable, 0x88031004U) ==
+                encode_syscall(0x2100U) &&
+            get_runtime32(*second_movable, 0x88032000U) == 0x03e00008U &&
+            get_runtime32(*second_movable, 0x88032004U) ==
+                encode_syscall(0x2100U),
+        "weak-version upgrade did not migrate ordinary clients");
+  check(registry.release(*upgrade_v2_result.registration) ==
+            ResidentReleaseStatus::in_use &&
+            registry.unlink_client(*movable_result.registration) &&
+            registry.unlink_client(*second_movable_result.registration) &&
+            registry.release(*upgrade_v2_result.registration) ==
+                ResidentReleaseStatus::released &&
+            registry.release(*upgrade_v1_result.registration) ==
+                ResidentReleaseStatus::released,
+        "upgrade migration ownership or strong-client release changed");
+
+  auto partial_export = make_durable_export(
+      "PartialRelease", 0x0100U, 0U, 0x88040100U);
+  const auto partial_resident = registry.register_library(
+      partial_export, LibraryPrivilege::kernel);
+  auto partial_strong = make_durable_importer(
+      "PartialRelease", 0x88041000U, 0x88041080U, false);
+  auto partial_weak = make_durable_importer(
+      "PartialRelease", 0x88042000U, 0x88042080U, true);
+  const auto partial_strong_result = registry.link_client(
+      partial_strong, 0U, LibraryPrivilege::kernel);
+  const auto partial_weak_result = registry.link_client(
+      partial_weak, 0U, LibraryPrivilege::kernel);
+  check(!registry.can_release(*partial_resident.registration) &&
+            registry.release(*partial_resident.registration) ==
+                ResidentReleaseStatus::in_use &&
+            registry.queued_client_count() == 1U &&
+            get_runtime32(*partial_weak, 0x88042000U) == 0x0000054cU &&
+            get_runtime32(*partial_weak, 0x88042004U) == 0U &&
+            get_runtime32(*partial_strong, 0x88041000U) ==
+                encode_direct_jump(0x88040100U),
+        "failed release did not detach weak clients before reporting in-use");
+  check(registry.unlink_client(*partial_strong_result.registration) &&
+            registry.release(*partial_resident.registration) ==
+                ResidentReleaseStatus::released &&
+            registry.queued_client_count() == 1U,
+        "released resident consumed queued weak clients or stayed registered");
+
+  partial_export.attributes = psprecomp::baremetal::kLibraryNoLinkExport;
+  partial_export.function_addresses[0] = 0x88040200U;
+  const auto partial_retry = registry.register_library(
+      partial_export, LibraryPrivilege::kernel);
+  check(partial_retry.status == ResidentRegistrationStatus::registered &&
+            registry.queued_client_count() == 0U &&
+            get_runtime32(*partial_weak, 0x88042000U) ==
+                encode_direct_jump(0x88040200U),
+        "queued weak client did not retry directly on later registration");
+  check(registry.unlink_client(*partial_weak_result.registration) &&
+            registry.unregister(*partial_retry.registration),
+        "partial-release retry fixtures did not clean up");
+
+  auto fatal_export = make_durable_export(
+      "FatalNoLink", 0x0100U,
+      psprecomp::baremetal::kLibraryNoLinkExport, 0x88050100U);
+  const auto fatal_resident = registry.register_library(
+      fatal_export, LibraryPrivilege::kernel);
+  auto fatal_weak = make_durable_importer(
+      "FatalNoLink", 0x88051000U, 0x88051080U, true);
+  const auto fatal_before = fatal_weak->segments[0].bytes;
+  const auto fatal_result = registry.link_client(
+      fatal_weak, 0U, LibraryPrivilege::kernel);
+  check(fatal_result.status == FunctionClientRegistrationStatus::rejected &&
+            fatal_result.report.status ==
+                FunctionLinkStatus::export_cannot_be_linked &&
+            !fatal_result.registration.has_value() &&
+            fatal_weak->segments[0].bytes == fatal_before,
+        "weak client treated NOLINK as a queueable lookup failure");
+  check(registry.unregister(*fatal_resident.registration),
+        "fatal NOLINK fixture did not clean up");
+
+  {
+    ResidentRegistry local_registry;
+    auto local_export = make_durable_export(
+        "ResidentLocalDuplicate", 0x0100U, 0U, 0x88051100U);
+    const auto local_resident = local_registry.register_library(
+        local_export, LibraryPrivilege::kernel);
+    auto same_entry = make_durable_importer(
+        "ResidentLocalDuplicate", 0x88051200U, 0x88051280U, true);
+    const auto kernel_link = local_registry.link_client(
+        same_entry, 0U, LibraryPrivilege::kernel);
+    const auto user_queue = local_registry.link_client(
+        same_entry, 0U, LibraryPrivilege::user);
+    const auto queued_duplicate = local_registry.link_client(
+        same_entry, 0U, LibraryPrivilege::user);
+    check(kernel_link.status == FunctionClientRegistrationStatus::linked &&
+              user_queue.status ==
+                  FunctionClientRegistrationStatus::weak_queued &&
+              queued_duplicate.status ==
+                  FunctionClientRegistrationStatus::already_tracked &&
+              local_registry.client_count() == 2U &&
+              local_registry.queued_client_count() == 1U &&
+              get_runtime32(*same_entry, 0x88051200U) == 0x0000054cU,
+          "linked client identity was deduplicated outside the normally selected resident");
+    check(local_registry.unlink_client(*queued_duplicate.registration) &&
+              !local_registry.unlink_client(*user_queue.registration) &&
+              local_registry.unlink_client(*kernel_link.registration) &&
+              local_registry.unregister(*local_resident.registration),
+          "resident-local duplicate fixtures did not clean up");
+  }
+
+  {
+    ResidentRegistry fallback_registry;
+    auto fallback_v1 = make_durable_export(
+        "NoReleaseFallback", 0x0100U,
+        psprecomp::baremetal::kLibraryWeakExport, 0x88051300U);
+    const auto fallback_v1_result = fallback_registry.register_library(
+        fallback_v1, LibraryPrivilege::kernel);
+    auto fallback_client = make_durable_importer(
+        "NoReleaseFallback", 0x88051400U, 0x88051480U, true);
+    const auto fallback_client_result = fallback_registry.link_client(
+        fallback_client, 0U, LibraryPrivilege::kernel);
+    auto fallback_v2 = fallback_v1;
+    fallback_v2.version = 0x0101U;
+    fallback_v2.function_addresses[0] = 0x88051310U;
+    const auto fallback_v2_result = fallback_registry.register_library(
+        fallback_v2, LibraryPrivilege::kernel);
+    check(fallback_registry.release(*fallback_v2_result.registration) ==
+              ResidentReleaseStatus::released &&
+              fallback_registry.queued_client_count() == 1U &&
+              get_runtime32(*fallback_client, 0x88051400U) == 0x0000054cU,
+          "resident release fell back to an older compatible provider");
+    auto fallback_v3 = fallback_v1;
+    fallback_v3.version = 0x0102U;
+    fallback_v3.function_addresses[0] = 0x88051320U;
+    const auto fallback_v3_result = fallback_registry.register_library(
+        fallback_v3, LibraryPrivilege::kernel);
+    check(fallback_registry.queued_client_count() == 0U &&
+              get_runtime32(*fallback_client, 0x88051400U) ==
+                  encode_direct_jump(0x88051320U),
+          "later registration did not retry a release-queued client");
+    check(fallback_registry.unlink_client(*fallback_client_result.registration) &&
+              fallback_registry.unregister(*fallback_v3_result.registration) &&
+              fallback_registry.unregister(*fallback_v1_result.registration),
+          "release no-fallback fixtures did not clean up");
+  }
+
+  auto shared_stubs = make_durable_importer(
+      "SharedStubIdentity", 0x88052000U, 0x88052080U, true);
+  auto second_record = shared_stubs->imports[0];
+  second_record.runtime_address = 0x88052094U;
+  shared_stubs->imports.push_back(second_record);
+  const auto shared_first = registry.link_client(
+      shared_stubs, 0U, LibraryPrivilege::kernel);
+  const auto shared_second = registry.link_client(
+      shared_stubs, 1U, LibraryPrivilege::kernel);
+  check(shared_first.status ==
+            FunctionClientRegistrationStatus::weak_queued &&
+            shared_second.status ==
+                FunctionClientRegistrationStatus::weak_queued &&
+            registry.client_count() == 2U,
+        "client dedup used the shared function-stub address instead of entry identity");
+  check(registry.unlink_client(*shared_first.registration) &&
+            registry.unlink_client(*shared_second.registration),
+        "shared-stub identity fixtures did not unlink independently");
+
+  std::weak_ptr<LoadedPrx> retained_importer;
+  psprecomp::baremetal::FunctionClientRegistration retained_handle;
+  {
+    auto caller_importer = make_durable_importer(
+        "RetainedImporter", 0x88053000U, 0x88053080U, true);
+    retained_importer = caller_importer;
+    const auto retained_result = registry.link_client(
+        caller_importer, 0U, LibraryPrivilege::kernel);
+    check(retained_result.registration.has_value(),
+          "retained importer client did not queue");
+    retained_handle = *retained_result.registration;
+  }
+  check(!retained_importer.expired(),
+        "registry did not retain durable importer ownership");
+  auto retained_export = make_durable_export(
+      "RetainedImporter", 0x0100U, 0U, 0x88053100U);
+  const auto retained_resident = registry.register_library(
+      retained_export, LibraryPrivilege::kernel);
+  {
+    const auto retained = retained_importer.lock();
+    check(retained != nullptr &&
+              get_runtime32(*retained, 0x88053000U) ==
+                  encode_direct_jump(0x88053100U),
+          "late registration could not bind a registry-owned importer");
+  }
+  check(registry.unlink_client(retained_handle) &&
+            registry.unregister(*retained_resident.registration) &&
+            retained_importer.expired(),
+        "durable importer ownership survived client removal");
+
+  {
+    GuestSyscallTable atomic_table(0x2200U, 0x88001000U, 0x88002000U);
+    ResidentRegistry atomic_registry(&atomic_table);
+    auto atomic_v1 = make_durable_export(
+        "AtomicUpgrade", 0x0100U,
+        psprecomp::baremetal::kLibraryWeakExport, 0x88060100U);
+    const auto atomic_v1_result = atomic_registry.register_library(
+        atomic_v1, LibraryPrivilege::kernel);
+    auto atomic_first = make_durable_importer(
+        "AtomicUpgrade", 0x88061000U, 0x88061080U, false);
+    auto atomic_second = make_durable_importer(
+        "AtomicUpgrade", 0x88062000U, 0x88062080U, false);
+    const auto atomic_first_result = atomic_registry.link_client(
+        atomic_first, 0U, LibraryPrivilege::kernel);
+    const auto atomic_second_result = atomic_registry.link_client(
+        atomic_second, 0U, LibraryPrivilege::kernel);
+    const auto first_before = atomic_first->segments[0].bytes;
+    atomic_second->segments[0].bytes.resize(4U);
+    auto atomic_v2 = make_durable_export(
+        "AtomicUpgrade", 0x0101U,
+        psprecomp::baremetal::kLibrarySyscallExport, 0x88060200U);
+    expect_format_error(
+        [&] {
+          static_cast<void>(atomic_registry.register_library(
+              atomic_v2, LibraryPrivilege::kernel,
+              SyscallCountSamples{0U, 0U}));
+        },
+        "upgrade with a later invalid durable client");
+    const auto allocation_probe =
+        atomic_table.allocate({0x88060300U}, 0U, 0U);
+    check(atomic_registry.size() == 1U &&
+              atomic_registry.orphaned_client_count() == 2U &&
+              atomic_first->segments[0].bytes == first_before &&
+              allocation_probe.has_value() &&
+              allocation_probe->relative_start() == 0U,
+          "failed upgrade did not preserve machine-order orphaning and range release");
+    check(atomic_table.release(*allocation_probe),
+          "atomic upgrade allocation probe did not release");
+    atomic_second->segments[0].bytes.resize(0x100U, 0U);
+    const auto atomic_v2_result = atomic_registry.register_library(
+        atomic_v2, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+    check(atomic_v2_result.status == ResidentRegistrationStatus::registered &&
+              get_runtime32(*atomic_first, 0x88061000U) ==
+                  encode_direct_jump(0x88060100U) &&
+              get_runtime32(*atomic_second, 0x88062000U) ==
+                  encode_direct_jump(0x88060100U),
+          "allocation-failed upgrade unexpectedly restored orphaned clients");
+    const auto retried_first = atomic_registry.link_client(
+        atomic_first, 0U, LibraryPrivilege::kernel);
+    const auto retried_second = atomic_registry.link_client(
+        atomic_second, 0U, LibraryPrivilege::kernel);
+    check(retried_first.status == FunctionClientRegistrationStatus::linked &&
+              retried_second.status == FunctionClientRegistrationStatus::linked &&
+              get_runtime32(*atomic_first, 0x88061000U) ==
+                  encode_direct_jump(0x88060100U) &&
+              get_runtime32(*atomic_second, 0x88062000U) ==
+                  encode_direct_jump(0x88060100U),
+          "explicit relink did not select the older kernel-compatible provider");
+    check(atomic_registry.unlink_client(*retried_first.registration) &&
+              atomic_registry.unlink_client(*retried_second.registration) &&
+              atomic_registry.unlink_client(*atomic_first_result.registration) &&
+              atomic_registry.unlink_client(*atomic_second_result.registration) &&
+              atomic_registry.unregister(*atomic_v2_result.registration) &&
+              atomic_registry.unregister(*atomic_v1_result.registration),
+          "atomic upgrade fixtures did not clean up");
+  }
+
+  {
+    GuestSyscallTable release_table(0x2300U, 0x88001000U, 0x88002000U);
+    ResidentRegistry release_registry(&release_table);
+    auto syscall_release = make_durable_export(
+        "SyscallPartialRelease", 0x0100U,
+        psprecomp::baremetal::kLibrarySyscallExport, 0x88070100U);
+    const auto syscall_release_result = release_registry.register_library(
+        syscall_release, LibraryPrivilege::kernel,
+        SyscallCountSamples{0U, 0U});
+    auto syscall_strong = make_durable_importer(
+        "SyscallPartialRelease", 0x08871000U, 0x08871080U, false);
+    auto syscall_weak = make_durable_importer(
+        "SyscallPartialRelease", 0x08872000U, 0x08872080U, true);
+    const auto syscall_strong_result = release_registry.link_client(
+        syscall_strong, 0U, LibraryPrivilege::user);
+    const auto syscall_weak_result = release_registry.link_client(
+        syscall_weak, 0U, LibraryPrivilege::user);
+    check(release_registry.release(*syscall_release_result.registration) ==
+              ResidentReleaseStatus::in_use,
+          "syscall partial release did not report strong client in-use");
+    const auto retained_range =
+        release_table.allocate({0x88070200U}, 0U, 0U);
+    check(retained_range.has_value() &&
+              retained_range->relative_start() == 2U,
+          "failed partial release freed the resident syscall reservation");
+    check(release_table.release(*retained_range) &&
+              release_registry.unlink_client(*syscall_strong_result.registration) &&
+              release_registry.release(*syscall_release_result.registration) ==
+                  ResidentReleaseStatus::released &&
+              release_registry.unlink_client(*syscall_weak_result.registration),
+          "syscall partial-release fixtures did not clean up");
+  }
+
+  {
+    GuestSyscallTable full_table(0x2400U, 0x88001000U, 0x88002000U);
+    ResidentRegistry full_registry(&full_table);
+    const auto table_filler = full_table.allocate(
+        std::vector<std::uint32_t>(4095U, 0x88080100U), 0U, 0U);
+    check(table_filler.has_value() &&
+              table_filler->reserved_entries() == 4096U,
+          "syscall-table-full upgrade fixture did not fill the table");
+    auto full_v1 = make_durable_export(
+        "TableFullUpgrade", 0x0100U,
+        psprecomp::baremetal::kLibraryWeakExport, 0x88081100U);
+    const auto full_v1_result = full_registry.register_library(
+        full_v1, LibraryPrivilege::kernel);
+    auto full_client = make_durable_importer(
+        "TableFullUpgrade", 0x88082000U, 0x88082080U, false);
+    const auto full_client_result = full_registry.link_client(
+        full_client, 0U, LibraryPrivilege::kernel);
+    const auto linked_before = full_client->segments[0].bytes;
+    auto full_v2 = make_durable_export(
+        "TableFullUpgrade", 0x0101U,
+        psprecomp::baremetal::kLibrarySyscallExport, 0x88081200U);
+    const auto full_v2_result = full_registry.register_library(
+        full_v2, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+    check(full_v2_result.status ==
+              ResidentRegistrationStatus::syscall_table_full &&
+              !full_v2_result.registration.has_value() &&
+              full_registry.size() == 1U &&
+              full_registry.orphaned_client_count() == 1U &&
+              full_client->segments[0].bytes == linked_before,
+          "full syscall table did not orphan migrated clients in firmware order");
+    check(full_table.release(*table_filler) &&
+              full_registry.unlink_client(*full_client_result.registration) &&
+              full_registry.unregister(*full_v1_result.registration),
+          "syscall-table-full upgrade fixtures did not clean up");
+  }
+
+  auto invalid_identity = make_durable_importer(
+      "Identity", 0x88061000U, 0U, true);
+  expect_format_error(
+      [&] {
+        static_cast<void>(registry.link_client(
+            invalid_identity, 0U, LibraryPrivilege::kernel));
+      },
+      "durable client without entry-table identity");
+  check(registry.client_count() == 0U &&
+            registry.queued_client_count() == 0U,
+        "durable lifecycle fixtures leaked client state");
+}
+
 void test_function_linker() {
   constexpr std::uint32_t kBase = 0x88000000U;
   constexpr std::uint32_t kStub = kBase + 0x20U;
@@ -1711,6 +2218,8 @@ void test_sectionless_module_info_inventory() {
         "named len-5 export inventory mismatch");
   check(loaded.imports.size() == 1U &&
             loaded.imports[0].name == "SyntheticImport" &&
+            loaded.imports[0].runtime_address ==
+                loaded.module_info->import_top &&
             loaded.imports[0].function_nids ==
                 std::vector<std::uint32_t>{0x44444444U} &&
             loaded.imports[0].variable_nids ==
@@ -2174,6 +2683,7 @@ int main() {
 #endif
     test_guest_syscall_table();
     test_resident_registry();
+    test_resident_client_lifecycle();
     test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();

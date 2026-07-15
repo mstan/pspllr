@@ -382,6 +382,7 @@ std::vector<ImportLibrary> inventory_import_range(
         length_words >= 6U ? read_u32(containing.bytes, local + 20U) : 0U;
 
     ImportLibrary library;
+    library.runtime_address = cursor;
     require(name_pointer != 0U, "import library has a null name pointer");
     library.name = read_runtime_string(
         loaded, name_pointer, "import library name");

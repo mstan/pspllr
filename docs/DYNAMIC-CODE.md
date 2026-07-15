@@ -65,11 +65,26 @@ same-name provider is `WEAK_EXPORT`; equal or older attempts are successful
 no-ops. A strong provider or privilege mismatch rejects registration before
 syscall allocation. Synchronous registry linking traverses the physical bucket
 chain, including unrelated collisions, so callers cannot retain a stale pointer
-view across registration or unregister. Generation-tagged handles remove the
-exact owned record and release its syscall range. This is currently the
-no-client removal path: durable client attachment, weak-unlinked retry, upgrade
-migration, and firmware's weak-first partial mutation on a failed strong-client
-release remain open.
+view across registration or release. Generation-tagged handles identify exact
+owned residents and durable function clients. A client retains its importer and
+an immutable copy of its import metadata, while the guest import-table address
+is its firmware identity. Linked duplicates are checked only in the resident
+normal selection chooses; weak-unlinked duplicates are checked on the global
+queue. Registration retries same-name queued clients (a user resident refuses
+kernel clients), and weak-provider upgrades migrate every ordinary attached
+client. Both internal paths bind directly to the new resident, bypassing the
+normal version, NOLINK, and direct-versus-syscall privilege gates. Real 6.61
+has no ordinary producer for the preserved exclusive-client bit.
+
+Explicit client unlink writes `JR RA; NOP` and does not queue. Resident release
+walks clients in chain order, converts each weak client to
+`syscall 0x15; NOP`, and queues it before a remaining strong client reports
+in-use. A successful weak-only release likewise queues clients and does not
+fall back to an older compatible provider; only later registration retries
+them. Upgrade follows firmware's observed failure order: old weak-provider
+clients detach before syscall allocation and can remain orphaned if allocation
+or later validation fails. Function-client cache callbacks and variable-client
+mutation are not modeled yet.
 
 The complete locked 6.61 potential-provider graph has 14,817 unique direct,
 3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,
