@@ -40,9 +40,13 @@ using psprecomp::baremetal::ResidentRegistrationStatus;
 using psprecomp::baremetal::ResidentReleaseStatus;
 using psprecomp::baremetal::ResidentRegistry;
 using psprecomp::baremetal::SyscallCountSamples;
+using psprecomp::baremetal::VariableRelocationMode;
+using psprecomp::baremetal::VariableRelocationStatus;
+using psprecomp::baremetal::apply_prepared_variable_relocations;
 using psprecomp::baremetal::encode_direct_jump;
 using psprecomp::baremetal::encode_syscall;
 using psprecomp::baremetal::link_function_imports;
+using psprecomp::baremetal::prepare_variable_relocations;
 using psprecomp::baremetal::resident_library_hash;
 
 static_assert(!std::is_copy_constructible_v<ResidentRegistry>);
@@ -803,6 +807,31 @@ void test_real_firmware_function_link() {
               get_runtime32(importer, stub + 4U) == 0U,
           "real direct-link stub mutation diverged from LoadCore");
   }
+
+  const ResidentLibrary resident{&*exports, LibraryPrivilege::kernel,
+                                 nullptr, nullptr};
+  const auto variable_link = prepare_variable_relocations(
+      importer, import_index, resident, LibraryPrivilege::kernel,
+      VariableRelocationMode::link);
+  check(variable_link.status() == VariableRelocationStatus::applied &&
+            variable_link.report().variable_stubs == 1U &&
+            variable_link.report().target_writes == 3U,
+        "real variable-link preparation report changed");
+  static_cast<void>(
+      apply_prepared_variable_relocations(importer, variable_link));
+  check(get_runtime32(importer, 0x880129fcU) == 0x3c108820U &&
+            get_runtime32(importer, 0x88012b04U) == 0x3c108820U &&
+            get_runtime32(importer, 0x88012a00U) == 0x8e0358b4U,
+        "real grouped-HI variable link diverged from locked 6.61 oracle");
+  const auto variable_unlink = prepare_variable_relocations(
+      importer, import_index, resident, LibraryPrivilege::kernel,
+      VariableRelocationMode::unlink);
+  static_cast<void>(
+      apply_prepared_variable_relocations(importer, variable_unlink));
+  check(get_runtime32(importer, 0x880129fcU) == 0x3c100000U &&
+            get_runtime32(importer, 0x88012b04U) == 0x3c100000U &&
+            get_runtime32(importer, 0x88012a00U) == 0x8e030000U,
+        "real grouped-HI variable unlink failed to restore originals");
 }
 
 void test_firmware_rel2_corpus() {
@@ -1966,12 +1995,16 @@ void test_resident_cache_updates() {
       "CacheVariables", 0x88093000U, 0x88093080U, true);
   variable_client->imports[0].variable_nids = {0x20202020U};
   variable_client->imports[0].variable_relocation_addresses = {0x88093040U};
+  put32(variable_client->segments[0].bytes, 0x40U, 0U);
   updates->clear();
   const auto variable_result = registry.link_client(
       variable_client, 0U, LibraryPrivilege::kernel);
-  check(updates->events.size() == 1U,
+  check(updates->events.size() == 2U,
         "variable-bearing normal link callback count changed");
-  check_cache_update(updates->events[0],
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::all,
+                     0U, 0U,
+                     "direct variable link omitted its internal all update");
+  check_cache_update(updates->events[1],
                      LoadCoreCacheUpdateKind::data_all, 0U, 0U,
                      "variable-bearing normal link did not use data-all");
   updates->clear();
@@ -1988,16 +2021,125 @@ void test_resident_cache_updates() {
   updates->clear();
   const auto variable_retry_resident = registry.register_library(
       variable_export, LibraryPrivilege::kernel);
-  check(updates->events.size() == 1U,
+  check(updates->events.size() == 2U,
         "variable-bearing registration retry callback count changed");
   check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::all,
                      0U, 0U,
-                     "variable-bearing registration retry did not use all-cache");
+                     "direct retry omitted its internal all update");
+  check_cache_update(updates->events[1], LoadCoreCacheUpdateKind::all,
+                     0U, 0U,
+                     "variable-bearing registration retry did not use outer all-cache");
   updates->clear();
   check(registry.unlink_client(*variable_result.registration) &&
             updates->events.empty() &&
             registry.unregister(*variable_retry_resident.registration),
         "queued explicit unlink emitted a cache callback");
+
+  auto extended_export = make_durable_export(
+      "CacheExtendedVariables", 0x0100U, 0U, 0x88093500U);
+  extended_export.variable_nids = {0x30303030U};
+  extended_export.variable_addresses = {0x88093600U};
+  const auto extended_resident = registry.register_library(
+      extended_export, LibraryPrivilege::kernel);
+  auto extended_client = make_durable_importer(
+      "CacheExtendedVariables", 0x88093400U, 0x88093480U, true);
+  extended_client->imports[0].entry_length_words = 7U;
+  extended_client->imports[0].alternate_variable_count_word = 1U;
+  extended_client->imports[0].variable_nids = {0x30303030U};
+  extended_client->imports[0].variable_relocation_addresses = {0x88093440U};
+  extended_client->imports[0].variable_stubs = 0x88093450U;
+  put32(extended_client->segments[0].bytes, 0x40U, 0U);
+  updates->clear();
+  const auto extended_result = registry.link_client(
+      extended_client, 0U, LibraryPrivilege::kernel);
+  check(extended_result.variable_report.status ==
+            VariableRelocationStatus::applied &&
+            updates->events.size() == 1U,
+        "extended-only variables changed the normal callback count");
+  check_cache_update(updates->events[0],
+                     LoadCoreCacheUpdateKind::data_range,
+                     0x88093400U, 8U,
+                     "extended-only variables incorrectly selected data-all");
+  updates->clear();
+  check(registry.release(*extended_resident.registration) ==
+            ResidentReleaseStatus::released &&
+            updates->events.size() == 1U,
+        "extended-only weak release changed the callback count");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88093400U, 8U,
+                     "extended-only weak release incorrectly selected all");
+  updates->clear();
+  const auto extended_retry = registry.register_library(
+      extended_export, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "extended-only registration retry changed the callback count");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88093400U, 8U,
+                     "extended-only registration retry incorrectly selected all");
+  updates->clear();
+  check(registry.unlink_client(*extended_result.registration) &&
+            registry.unregister(*extended_retry.registration),
+        "extended-only cache fixtures did not clean up");
+
+  auto soft_variable_export = make_durable_export(
+      "CacheSoftVariables", 0x0100U, 0U, 0x88093700U);
+  const auto soft_variable_resident = registry.register_library(
+      soft_variable_export, LibraryPrivilege::kernel);
+  auto soft_variable_client = make_durable_importer(
+      "CacheSoftVariables", 0x88093800U, 0x88093880U, false);
+  soft_variable_client->imports[0].variable_nids = {0x40404040U};
+  soft_variable_client->imports[0].variable_relocation_addresses = {
+      0x88093840U};
+  put32(soft_variable_client->segments[0].bytes, 0x40U, 0U);
+  updates->clear();
+  const auto soft_variable_result = registry.link_client(
+      soft_variable_client, 0U, LibraryPrivilege::kernel);
+  check(soft_variable_result.variable_report.status ==
+            VariableRelocationStatus::insufficient_resident_variables &&
+            updates->events.size() == 2U &&
+            updates->events[0].kind == LoadCoreCacheUpdateKind::all &&
+            updates->events[1].kind == LoadCoreCacheUpdateKind::data_all,
+        "direct variable soft failure suppressed raw-count cache callbacks");
+  updates->clear();
+  check(registry.unlink_client(*soft_variable_result.registration) &&
+            registry.unregister(*soft_variable_resident.registration),
+        "variable soft-failure cache fixtures did not clean up");
+
+  auto syscall_variable_export = make_durable_export(
+      "CacheSyscallVariables", 0x0100U,
+      static_cast<std::uint16_t>(
+          psprecomp::baremetal::kLibraryWeakExport |
+          psprecomp::baremetal::kLibrarySyscallExport),
+      0x88093900U);
+  syscall_variable_export.variable_nids = {0x50505050U};
+  syscall_variable_export.variable_addresses = {0x88093980U};
+  const auto syscall_variable_resident = registry.register_library(
+      syscall_variable_export, LibraryPrivilege::kernel,
+      SyscallCountSamples{0U, 0U});
+  auto syscall_variable_client = make_durable_importer(
+      "CacheSyscallVariables", 0x08893000U, 0x08893080U, true);
+  syscall_variable_client->imports[0].variable_nids = {0x50505050U};
+  syscall_variable_client->imports[0].variable_relocation_addresses = {
+      0x08893040U};
+  put32(syscall_variable_client->segments[0].bytes, 0x40U, 0U);
+  updates->clear();
+  const auto syscall_variable_result = registry.link_client(
+      syscall_variable_client, 0U, LibraryPrivilege::user);
+  check(syscall_variable_result.variable_report.status ==
+            VariableRelocationStatus::skipped_syscall_export &&
+            updates->events.size() == 1U &&
+            updates->events[0].kind == LoadCoreCacheUpdateKind::data_all,
+        "syscall variable link emitted an internal all-cache callback");
+  updates->clear();
+  check(registry.release(*syscall_variable_resident.registration) ==
+            ResidentReleaseStatus::released &&
+            updates->events.size() == 2U &&
+            updates->events[0].kind == LoadCoreCacheUpdateKind::range &&
+            updates->events[1].kind == LoadCoreCacheUpdateKind::all,
+        "syscall variable release callback sequence changed");
+  updates->clear();
+  check(registry.unlink_client(*syscall_variable_result.registration),
+        "syscall variable cache fixtures leaked their queued client");
 
   auto migration_v1 = make_durable_export(
       "CacheMigration", 0x0100U,
@@ -2181,6 +2323,381 @@ void test_resident_cache_updates() {
   check(registry.unlink_client(*zero_result.registration) &&
             updates->events.empty() && registry.client_count() == 0U,
         "cache callback fixtures leaked client state");
+}
+
+void test_variable_relocations() {
+  constexpr std::uint32_t kBase = 0x08800000U;
+  constexpr std::uint32_t kStream = kBase + 0x200U;
+  constexpr std::uint32_t kExported = 0x00018020U;
+  const auto descriptor = [](std::uint32_t type, std::uint32_t target) {
+    return (type << 26U) | ((target & 0x0fffffffU) >> 2U);
+  };
+
+  LoadedPrx importer;
+  importer.segments.push_back(
+      LoadedSegment{kBase, std::vector<std::uint8_t>(0x300U)});
+  put32(importer.segments[0].bytes, 0x40U, 0xfffffff0U);
+  put32(importer.segments[0].bytes, 0x44U, 0x3c010001U);
+  put32(importer.segments[0].bytes, 0x48U, 0x3c020777U);
+  put32(importer.segments[0].bytes, 0x4cU, 0x2421fff0U);
+  put32(importer.segments[0].bytes, 0x50U, 0x24428000U);
+  put32(importer.segments[0].bytes, 0x200U,
+        descriptor(2U, kBase + 0x40U));
+  put32(importer.segments[0].bytes, 0x204U,
+        descriptor(5U, kBase + 0x44U));
+  put32(importer.segments[0].bytes, 0x208U,
+        descriptor(5U, kBase + 0x48U));
+  put32(importer.segments[0].bytes, 0x20cU,
+        descriptor(6U, kBase + 0x4cU));
+  put32(importer.segments[0].bytes, 0x210U,
+        descriptor(6U, kBase + 0x50U));
+  put32(importer.segments[0].bytes, 0x214U,
+        descriptor(17U, kBase + 0x2f0U));
+  put32(importer.segments[0].bytes, 0x218U, 0U);
+
+  psprecomp::baremetal::ImportLibrary imports;
+  imports.name = "VariableGolden";
+  imports.variable_nids = {0x11111111U};
+  imports.variable_relocation_addresses = {kStream};
+  importer.imports.push_back(imports);
+
+  psprecomp::baremetal::ExportLibrary exports;
+  exports.name = "VariableGolden";
+  exports.variable_nids = {0x11111111U};
+  exports.variable_addresses = {kExported};
+  const ResidentLibrary resident{&exports, LibraryPrivilege::user, nullptr,
+                                 nullptr};
+
+  const auto link_plan = prepare_variable_relocations(
+      importer, 0U, resident, LibraryPrivilege::user,
+      VariableRelocationMode::link);
+  check(link_plan.status() == VariableRelocationStatus::applied &&
+            link_plan.report().variable_stubs == 1U &&
+            link_plan.report().target_writes == 5U,
+        "variable relocation preparation report changed");
+  const auto link_report =
+      apply_prepared_variable_relocations(importer, link_plan);
+  check(link_report.status == VariableRelocationStatus::applied &&
+            get_runtime32(importer, kBase + 0x40U) == 0x00018010U &&
+            get_runtime32(importer, kBase + 0x44U) == 0x3c010003U &&
+            get_runtime32(importer, kBase + 0x48U) == 0x3c020003U &&
+            get_runtime32(importer, kBase + 0x4cU) == 0x24218010U &&
+            get_runtime32(importer, kBase + 0x50U) == 0x24420020U,
+        "R32/HI16/LO16 variable link diverged from LoadCore");
+
+  const auto unlink_plan = prepare_variable_relocations(
+      importer, 0U, resident, LibraryPrivilege::user,
+      VariableRelocationMode::unlink);
+  static_cast<void>(apply_prepared_variable_relocations(importer, unlink_plan));
+  check(get_runtime32(importer, kBase + 0x40U) == 0xfffffff0U &&
+            get_runtime32(importer, kBase + 0x44U) == 0x3c010001U &&
+            get_runtime32(importer, kBase + 0x48U) == 0x3c020001U &&
+            get_runtime32(importer, kBase + 0x4cU) == 0x2421fff0U &&
+            get_runtime32(importer, kBase + 0x50U) == 0x24428000U,
+        "grouped-HI unlink no longer preserves LoadCore's first-HI behavior");
+
+  auto soft = importer;
+  soft.imports[0].variable_nids.push_back(0x22222222U);
+  soft.imports[0].variable_relocation_addresses.push_back(kStream);
+  auto soft_exports = exports;
+  soft_exports.variable_nids.push_back(0x33333333U);
+  soft_exports.variable_addresses.push_back(0x12345678U);
+  const auto soft_plan = prepare_variable_relocations(
+      soft, 0U,
+      ResidentLibrary{&soft_exports, LibraryPrivilege::user, nullptr, nullptr},
+      LibraryPrivilege::user, VariableRelocationMode::link);
+  check(soft_plan.status() == VariableRelocationStatus::missing_variable_nid,
+        "missing variable NID stopped being a batch soft failure");
+
+  auto short_exports = exports;
+  auto short_importer = soft;
+  const auto short_plan = prepare_variable_relocations(
+      short_importer, 0U,
+      ResidentLibrary{&short_exports, LibraryPrivilege::user, nullptr,
+                      nullptr},
+      LibraryPrivilege::user, VariableRelocationMode::link);
+  check(short_plan.status() ==
+            VariableRelocationStatus::insufficient_resident_variables,
+        "insufficient resident variable count stopped soft-failing");
+
+  auto null_table = importer;
+  null_table.imports[0].entry_length_words = 6U;
+  null_table.imports[0].variable_stub_count = 1U;
+  null_table.imports[0].variable_stubs = 0U;
+  const auto null_plan = prepare_variable_relocations(
+      null_table, 0U, resident, LibraryPrivilege::user,
+      VariableRelocationMode::link);
+  check(null_plan.status() == VariableRelocationStatus::null_variable_table,
+        "null parsed variable table stopped soft-failing");
+
+  auto illegal = importer;
+  illegal.imports[0].variable_relocation_addresses[0] = 0x88001000U;
+  const auto illegal_plan = prepare_variable_relocations(
+      illegal, 0U, resident, LibraryPrivilege::user,
+      VariableRelocationMode::link);
+  check(illegal_plan.status() ==
+            VariableRelocationStatus::illegal_user_relocation_stream,
+        "kernel relocation stream stopped soft-failing for a user client");
+
+  auto malformed = importer;
+  put32(malformed.segments[0].bytes, 0x200U,
+        descriptor(2U, kBase + 0x1000U));
+  put32(malformed.segments[0].bytes, 0x204U, 0U);
+  const auto before = get_runtime32(malformed, kBase + 0x40U);
+  expect_format_error(
+      [&] {
+        static_cast<void>(prepare_variable_relocations(
+            malformed, 0U, resident, LibraryPrivilege::user,
+            VariableRelocationMode::link));
+      },
+      "out-of-image variable relocation target");
+  check(get_runtime32(malformed, kBase + 0x40U) == before,
+        "variable structural preflight modified a target");
+
+  auto multi_stream = importer;
+  multi_stream.imports[0].variable_nids.push_back(0x22222222U);
+  multi_stream.imports[0].variable_relocation_addresses.push_back(
+      kBase + 0x220U);
+  put32(multi_stream.segments[0].bytes, 0x220U,
+        descriptor(2U, kBase + 0x1000U));
+  put32(multi_stream.segments[0].bytes, 0x224U, 0U);
+  auto multi_exports = exports;
+  multi_exports.variable_nids.push_back(0x22222222U);
+  multi_exports.variable_addresses.push_back(0x200U);
+  const auto multi_before = get_runtime32(multi_stream, kBase + 0x40U);
+  expect_format_error(
+      [&] {
+        static_cast<void>(prepare_variable_relocations(
+            multi_stream, 0U,
+            ResidentLibrary{&multi_exports, LibraryPrivilege::user, nullptr,
+                            nullptr},
+            LibraryPrivilege::user, VariableRelocationMode::link));
+      },
+      "later malformed variable stream");
+  check(get_runtime32(multi_stream, kBase + 0x40U) == multi_before,
+        "later malformed stream allowed an earlier variable write");
+
+  auto terminal_hi = importer;
+  put32(terminal_hi.segments[0].bytes, 0x200U,
+        descriptor(5U, kBase + 0x44U));
+  put32(terminal_hi.segments[0].bytes, 0x204U, 0U);
+  expect_format_error(
+      [&] {
+        static_cast<void>(prepare_variable_relocations(
+            terminal_hi, 0U, resident, LibraryPrivilege::user,
+            VariableRelocationMode::link));
+      },
+      "terminal HI16 region-base read");
+
+  GuestSyscallTable syscall_table(0x2a00U, 0x88001000U, 0x88002000U);
+  auto syscall_exports = exports;
+  syscall_exports.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  const auto allocation = syscall_table.allocate({}, 0U, 0U);
+  check(allocation.has_value(), "variable syscall fixture allocation failed");
+  const ResidentLibrary syscall_resident{&syscall_exports,
+                                         LibraryPrivilege::kernel,
+                                         &syscall_table, &*allocation};
+  const auto skipped = prepare_variable_relocations(
+      importer, 0U, syscall_resident, LibraryPrivilege::user,
+      VariableRelocationMode::link);
+  check(skipped.status() ==
+            VariableRelocationStatus::skipped_syscall_export,
+        "syscall variable link was not skipped");
+  const auto syscall_unlink = prepare_variable_relocations(
+      importer, 0U, syscall_resident, LibraryPrivilege::user,
+      VariableRelocationMode::unlink);
+  check(syscall_unlink.status() == VariableRelocationStatus::applied,
+        "syscall variable unlink was incorrectly skipped");
+
+  LoadedPrx transitions;
+  transitions.segments.push_back(
+      LoadedSegment{kBase, std::vector<std::uint8_t>(0x100U)});
+  put32(transitions.segments[0].bytes, 0x20U, 0x10U);
+  put32(transitions.segments[0].bytes, 0x40U,
+        descriptor(2U, kBase + 0x20U));
+  put32(transitions.segments[0].bytes, 0x44U, 0U);
+  auto transition_import = imports;
+  transition_import.variable_relocation_addresses = {kBase + 0x40U};
+  transitions.imports.push_back(transition_import);
+  auto direct_transition_exports = exports;
+  direct_transition_exports.variable_addresses = {0x100U};
+  const ResidentLibrary direct_transition{
+      &direct_transition_exports, LibraryPrivilege::user, nullptr, nullptr};
+  const auto apply_transition = [&](const ResidentLibrary& provider,
+                                    VariableRelocationMode mode) {
+    const auto plan = prepare_variable_relocations(
+        transitions, 0U, provider, LibraryPrivilege::user, mode);
+    static_cast<void>(
+        apply_prepared_variable_relocations(transitions, plan));
+  };
+  apply_transition(direct_transition, VariableRelocationMode::link);
+  apply_transition(syscall_resident, VariableRelocationMode::link);
+  apply_transition(syscall_resident, VariableRelocationMode::unlink);
+  check(get_runtime32(transitions, kBase + 0x20U) == 0xfffe80f0U,
+        "direct-to-syscall release stopped retaining the old delta");
+  put32(transitions.segments[0].bytes, 0x20U, 0x10U);
+  apply_transition(syscall_resident, VariableRelocationMode::link);
+  apply_transition(direct_transition, VariableRelocationMode::link);
+  apply_transition(direct_transition, VariableRelocationMode::unlink);
+  check(get_runtime32(transitions, kBase + 0x20U) == 0x10U,
+        "syscall-to-direct release did not restore the original word");
+  apply_transition(syscall_resident, VariableRelocationMode::link);
+  apply_transition(syscall_resident, VariableRelocationMode::unlink);
+  check(get_runtime32(transitions, kBase + 0x20U) == 0xfffe7ff0U,
+        "syscall-to-syscall release stopped subtracting an unapplied value");
+  check(syscall_table.release(*allocation),
+        "variable syscall fixture allocation leaked");
+}
+
+void test_variable_client_lifecycle() {
+  constexpr std::uint32_t kBase = 0x880a0000U;
+  constexpr std::uint32_t kTarget = kBase + 0x40U;
+  constexpr std::uint32_t kStream = kBase + 0x60U;
+  const auto descriptor = [](std::uint32_t type, std::uint32_t target) {
+    return (type << 26U) | ((target & 0x0fffffffU) >> 2U);
+  };
+  const auto make_client = [&] (const std::string& name,
+                                bool weak) {
+    auto client = make_durable_importer(name, kBase, kBase + 0x80U, weak);
+    client->imports[0].variable_nids = {0x20202020U};
+    client->imports[0].variable_relocation_addresses = {kStream};
+    put32(client->segments[0].bytes, 0x40U, 0x10U);
+    put32(client->segments[0].bytes, 0x60U, descriptor(2U, kTarget));
+    put32(client->segments[0].bytes, 0x64U, 0U);
+    return client;
+  };
+  const auto make_export = [](const std::string& name, std::uint16_t version,
+                              std::uint16_t attributes,
+                              std::uint32_t value) {
+    auto library = make_durable_export(name, version, attributes,
+                                       0x880b0000U + version);
+    library.variable_nids = {0x20202020U};
+    library.variable_addresses = {value};
+    return library;
+  };
+
+  {
+    ResidentRegistry registry;
+    auto v1 = make_export("VariableMigration", 0x0100U,
+                          psprecomp::baremetal::kLibraryWeakExport, 0x100U);
+    const auto v1_result = registry.register_library(
+        v1, LibraryPrivilege::kernel);
+    auto client = make_client("VariableMigration", true);
+    const auto client_result = registry.link_client(
+        client, 0U, LibraryPrivilege::kernel);
+    check(client_result.variable_report.status ==
+              VariableRelocationStatus::applied &&
+              get_runtime32(*client, kTarget) == 0x110U,
+          "initial durable variable link did not add the provider value");
+    auto v2 = make_export("VariableMigration", 0x0101U,
+                          psprecomp::baremetal::kLibraryWeakExport, 0x200U);
+    const auto v2_result = registry.register_library(
+        v2, LibraryPrivilege::kernel);
+    check(v2_result.status == ResidentRegistrationStatus::registered &&
+              get_runtime32(*client, kTarget) == 0x310U,
+          "direct migration subtracted the old variable provider");
+    check(registry.release(*v2_result.registration) ==
+              ResidentReleaseStatus::released &&
+              get_runtime32(*client, kTarget) == 0x110U,
+          "weak release did not subtract only the current provider");
+    check(registry.unlink_client(*client_result.registration) &&
+              get_runtime32(*client, kTarget) == 0x110U &&
+              registry.unregister(*v1_result.registration),
+          "queued explicit unlink cleaned a preserved variable delta");
+  }
+
+  {
+    ResidentRegistry registry;
+    auto direct = make_export("VariableExplicit", 0x0100U, 0U, 0x100U);
+    const auto resident = registry.register_library(
+        direct, LibraryPrivilege::kernel);
+    auto client = make_client("VariableExplicit", false);
+    const auto linked = registry.link_client(
+        client, 0U, LibraryPrivilege::kernel);
+    check(get_runtime32(*client, kTarget) == 0x110U &&
+              registry.unlink_client(*linked.registration) &&
+              get_runtime32(*client, kTarget) == 0x110U &&
+              registry.unregister(*resident.registration),
+          "explicit unlink reversed variable relocations");
+  }
+
+  {
+    GuestSyscallTable table(0x2b00U, 0x88001000U, 0x88002000U);
+    ResidentRegistry registry(&table);
+    auto syscall = make_export(
+        "VariableSyscallRelease", 0x0100U,
+        static_cast<std::uint16_t>(
+            psprecomp::baremetal::kLibraryWeakExport |
+            psprecomp::baremetal::kLibrarySyscallExport),
+        0x200U);
+    const auto resident = registry.register_library(
+        syscall, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+    constexpr std::uint32_t kUserBase = 0x088a0000U;
+    constexpr std::uint32_t kUserTarget = kUserBase + 0x40U;
+    constexpr std::uint32_t kUserStream = kUserBase + 0x60U;
+    auto client = make_durable_importer(
+        "VariableSyscallRelease", kUserBase, kUserBase + 0x80U, true);
+    client->imports[0].variable_nids = {0x20202020U};
+    client->imports[0].variable_relocation_addresses = {kUserStream};
+    put32(client->segments[0].bytes, 0x40U, 0x10U);
+    put32(client->segments[0].bytes, 0x60U,
+          descriptor(2U, kUserTarget));
+    put32(client->segments[0].bytes, 0x64U, 0U);
+    const auto linked = registry.link_client(
+        client, 0U, LibraryPrivilege::user);
+    check(linked.variable_report.status ==
+              VariableRelocationStatus::skipped_syscall_export &&
+              get_runtime32(*client, kUserTarget) == 0x10U,
+          "syscall client unexpectedly linked variables");
+    check(registry.release(*resident.registration) ==
+              ResidentReleaseStatus::released &&
+              get_runtime32(*client, kUserTarget) == 0xfffffe10U,
+          "syscall weak release did not subtract an unapplied variable");
+    check(registry.unlink_client(*linked.registration),
+          "syscall weak-release fixture leaked its queued client");
+  }
+
+  {
+    ResidentRegistry registry;
+    auto direct = make_export("VariablePreflight", 0x0100U, 0U, 0x100U);
+    const auto resident = registry.register_library(
+        direct, LibraryPrivilege::kernel);
+    auto malformed = make_client("VariablePreflight", false);
+    put32(malformed->segments[0].bytes, 0x60U,
+          descriptor(2U, kBase + 0x1000U));
+    const auto original_stub = get_runtime32(*malformed, kBase);
+    expect_format_error(
+        [&] {
+          static_cast<void>(registry.link_client(
+              malformed, 0U, LibraryPrivilege::kernel));
+        },
+        "durable variable preflight before function mutation");
+    check(get_runtime32(*malformed, kBase) == original_stub &&
+              get_runtime32(*malformed, kTarget) == 0x10U &&
+              registry.client_count() == 0U &&
+              registry.unregister(*resident.registration),
+          "malformed durable variable stream left partial client mutation");
+  }
+
+  {
+    ResidentRegistry registry;
+    auto parsed_user = make_durable_importer(
+        "InvalidUserImportPointers", 0x088c0000U, 0x088c0080U, true);
+    parsed_user->imports[0].entry_length_words = 6U;
+    parsed_user->imports[0].name_address = 0x88001000U;
+    parsed_user->imports[0].nid_table_address = 0x088c0040U;
+    parsed_user->imports[0].variable_stubs = 0U;
+    const auto original_stub = get_runtime32(*parsed_user, 0x088c0000U);
+    expect_format_error(
+        [&] {
+          static_cast<void>(registry.link_client(
+              parsed_user, 0U, LibraryPrivilege::user));
+        },
+        "parsed user import with kernel metadata pointer");
+    check(get_runtime32(*parsed_user, 0x088c0000U) == original_stub &&
+              registry.client_count() == 0U,
+          "illegal user import pointer allocated or mutated a client");
+  }
 }
 
 void test_function_linker() {
@@ -2579,6 +3096,70 @@ void test_sectionless_module_info_inventory() {
             loaded.imports[0].function_stubs == kBase + 0x1b0U &&
             loaded.imports[0].variable_stubs == kBase + 0x1c0U,
         "sectionless import inventory mismatch");
+
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 48U, kBase + 0x9cU);
+    bytes[0x100U + 0x88U] = 7U;
+    put32(bytes, 0x100U + 0x98U, 0xabcd0002U);
+    put32(bytes, 0x100U + 0x1c8U, kBase + 0x234U);
+    put32(bytes, 0x100U + 0x1ccU, 0x77777777U);
+    const auto extended = PrxImage::parse(
+                              bytes, RelocationDialect::loadcore)
+                              .load(kBase);
+    check(extended.imports[0].entry_length_words == 7U &&
+              extended.imports[0].variable_stub_count == 1U &&
+              extended.imports[0].alternate_variable_count_word ==
+                  0xabcd0002U &&
+              extended.imports[0].variable_nids ==
+                  std::vector<std::uint32_t>{0x55555555U, 0x77777777U},
+          "len-7 import did not use the low-half alternate maximum");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 48U, kBase + 0x9cU);
+    bytes[0x100U + 0x88U] = 7U;
+    bytes[0x100U + 0x89U] = 2U;
+    put32(bytes, 0x100U + 0x98U, 0x12340001U);
+    put32(bytes, 0x100U + 0x1c8U, kBase + 0x234U);
+    put32(bytes, 0x100U + 0x1ccU, 0x77777777U);
+    const auto extended = PrxImage::parse(
+                              bytes, RelocationDialect::loadcore)
+                              .load(kBase);
+    check(extended.imports[0].variable_stub_count == 2U &&
+              extended.imports[0].alternate_variable_count_word ==
+                  0x12340001U &&
+              extended.imports[0].variable_nids.size() == 2U,
+          "len-7 import stopped preferring the larger raw byte count");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 48U, kBase + 0xa0U);
+    bytes[0x100U + 0x88U] = 8U;
+    put32(bytes, 0x100U + 0x98U, 2U);
+    put32(bytes, 0x100U + 0x9cU, 0xfeedfaceU);
+    put32(bytes, 0x100U + 0x1c8U, kBase + 0x234U);
+    put32(bytes, 0x100U + 0x1ccU, 0x77777777U);
+    const auto extended = PrxImage::parse(
+                              bytes, RelocationDialect::loadcore)
+                              .load(kBase);
+    check(extended.imports[0].entry_length_words == 8U &&
+              extended.imports[0].variable_nids.size() == 2U,
+          "len-8 import did not use the len>=7 variable-count path");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 48U, kBase + 0x94U);
+    bytes[0x100U + 0x88U] = 5U;
+    bytes[0x100U + 0x89U] = 7U;
+    const auto short_record = PrxImage::parse(
+                                  bytes, RelocationDialect::loadcore)
+                                  .load(kBase);
+    check(short_record.imports[0].entry_length_words == 5U &&
+              short_record.imports[0].variable_stub_count == 7U &&
+              short_record.imports[0].variable_nids.empty(),
+          "len-5 import did not ignore its raw variable-count byte");
+  }
 
   {
     auto bytes = make_module_info_rel2_prx();
@@ -3035,6 +3616,8 @@ int main() {
     test_resident_registry();
     test_resident_client_lifecycle();
     test_resident_cache_updates();
+    test_variable_relocations();
+    test_variable_client_lifecycle();
     test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();

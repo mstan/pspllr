@@ -357,7 +357,7 @@ std::vector<ImportLibrary> inventory_import_range(
     const auto prefix_offset =
         static_cast<std::size_t>(cursor - prefix.runtime_address);
     const std::uint8_t length_words = prefix.bytes[prefix_offset + 8U];
-    require(length_words == 5U || length_words == 6U,
+    require(length_words >= 5U,
             "import record length is unsupported");
     const std::uint32_t record_size =
         static_cast<std::uint32_t>(length_words) * 4U;
@@ -369,25 +369,37 @@ std::vector<ImportLibrary> inventory_import_range(
         static_cast<std::size_t>(cursor - containing.runtime_address);
 
     const std::uint32_t name_pointer = read_u32(containing.bytes, local);
-    const std::uint8_t variable_count = containing.bytes[local + 9U];
+    const std::uint8_t raw_variable_count = containing.bytes[local + 9U];
+    const std::uint32_t alternate_variable_count_word =
+        length_words >= 7U ? read_u32(containing.bytes, local + 24U) : 0U;
+    const auto alternate_variable_count = static_cast<std::uint16_t>(
+        alternate_variable_count_word & 0xffffU);
+    const std::uint16_t variable_count =
+        length_words < 6U
+            ? 0U
+            : std::max<std::uint16_t>(raw_variable_count,
+                                      alternate_variable_count);
     const std::uint16_t function_count =
         read_u16(containing.bytes, local + 10U);
     const std::uint32_t nid_pointer =
         read_u32(containing.bytes, local + 12U);
     const std::uint32_t function_stubs =
         read_u32(containing.bytes, local + 16U);
-    require(variable_count == 0U || length_words >= 6U,
-            "variable imports require a six-word record");
     const std::uint32_t variable_stubs =
         length_words >= 6U ? read_u32(containing.bytes, local + 20U) : 0U;
 
     ImportLibrary library;
     library.runtime_address = cursor;
+    library.entry_length_words = length_words;
+    library.variable_stub_count = raw_variable_count;
+    library.alternate_variable_count_word = alternate_variable_count_word;
     require(name_pointer != 0U, "import library has a null name pointer");
+    library.name_address = name_pointer;
     library.name = read_runtime_string(
         loaded, name_pointer, "import library name");
     library.version = read_u16(containing.bytes, local + 4U);
     library.attributes = read_u16(containing.bytes, local + 6U);
+    library.nid_table_address = nid_pointer;
     library.function_stubs = function_stubs;
     library.variable_stubs = variable_stubs;
     if (function_count != 0U) {

@@ -121,11 +121,16 @@ ResidentRegistrationResult ResidentRegistry::register_library(
       &normalized_library, privilege,
       syscall_allocation.has_value() ? syscall_table_ : nullptr,
       syscall_allocation.has_value() ? &*syscall_allocation : nullptr};
+  std::vector<PreparedVariableRelocations> variable_plans;
+  variable_plans.reserve(clients_to_bind.size());
   try {
-    for (const auto* client : clients_to_bind) {
+    for (auto* client : clients_to_bind) {
       validate_client(*client);
       preflight_function_imports(*client->importer, client->import_index,
                                  pending_resident);
+      variable_plans.push_back(prepare_variable_relocations(
+          *client->importer, client->import_index, pending_resident,
+          client->privilege, VariableRelocationMode::link));
     }
   } catch (...) {
     if (syscall_allocation.has_value()) {
@@ -152,15 +157,24 @@ ResidentRegistrationResult ResidentRegistry::register_library(
       new_entry.syscall_allocation.has_value()
           ? &*new_entry.syscall_allocation
           : nullptr};
-  for (auto* client : clients_to_bind) {
+  for (std::size_t i = 0; i < clients_to_bind.size(); ++i) {
+    auto* client = clients_to_bind[i];
     detach_client(*client);
     client->last_report = bind_preflighted_function_imports_to_resident(
         *client->importer, client->import_index, new_resident);
+    client->last_variable_report = apply_prepared_variable_relocations(
+        *client->importer, variable_plans[i]);
+    const bool raw_variables =
+        client->import_snapshot.has_raw_variable_stubs();
+    if (raw_variables &&
+        (new_entry.library.attributes & kLibrarySyscallExport) == 0U) {
+      emit_cache_update(client->import_snapshot,
+                        LoadCoreCacheUpdateKind::all);
+    }
     emit_cache_update(
         client->import_snapshot,
-        client->import_snapshot.variable_nids.empty()
-            ? LoadCoreCacheUpdateKind::range
-            : LoadCoreCacheUpdateKind::all);
+        raw_variables ? LoadCoreCacheUpdateKind::all
+                      : LoadCoreCacheUpdateKind::range);
     attach_client(*client, new_entry);
   }
   buckets_[bucket] = &new_entry;
@@ -253,12 +267,18 @@ void ResidentRegistry::validate_client(const Client& client) const {
               current.name == expected.name &&
               current.version == expected.version &&
               current.attributes == expected.attributes &&
+              current.entry_length_words == expected.entry_length_words &&
+              current.variable_stub_count == expected.variable_stub_count &&
+              current.alternate_variable_count_word ==
+                  expected.alternate_variable_count_word &&
               current.function_nids == expected.function_nids &&
               current.variable_nids == expected.variable_nids &&
               current.variable_relocation_addresses ==
                   expected.variable_relocation_addresses &&
               current.function_stubs == expected.function_stubs &&
-              current.variable_stubs == expected.variable_stubs,
+              current.variable_stubs == expected.variable_stubs &&
+              current.name_address == expected.name_address &&
+              current.nid_table_address == expected.nid_table_address,
           "durable client import metadata changed");
 }
 
@@ -341,11 +361,22 @@ ResidentReleaseStatus ResidentRegistry::release(
     auto* client = *client_slot;
     if (client->weak) {
       validate_client(*client);
+      const ResidentLibrary resident{
+          &entry->library, entry->privilege,
+          entry->syscall_allocation.has_value() ? syscall_table_ : nullptr,
+          entry->syscall_allocation.has_value()
+              ? &*entry->syscall_allocation
+              : nullptr};
+      const auto variable_plan = prepare_variable_relocations(
+          *client->importer, client->import_index, resident,
+          client->privilege, VariableRelocationMode::unlink);
       mark_function_imports_unresolved(*client->importer,
                                        client->import_index);
       emit_cache_update(client->import_snapshot,
                         LoadCoreCacheUpdateKind::range);
-      if (!client->import_snapshot.variable_nids.empty()) {
+      client->last_variable_report = apply_prepared_variable_relocations(
+          *client->importer, variable_plan);
+      if (client->import_snapshot.has_raw_variable_stubs()) {
         emit_cache_update(client->import_snapshot,
                           LoadCoreCacheUpdateKind::all);
       }
@@ -396,6 +427,7 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
   require(import_index < importer->imports.size(),
           "import library index is out of range");
   const auto& imports = importer->imports[import_index];
+  validate_import_record_privilege(imports, importer_privilege);
   require(imports.runtime_address != 0U,
           "durable function client lacks a guest entry-table identity");
   const auto entry_identity = imports.runtime_address;
@@ -413,7 +445,8 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
     registration.owner_ = this;
     registration.token_ = queued_duplicate->token;
     return {FunctionClientRegistrationStatus::already_tracked,
-            queued_duplicate->last_report, registration};
+            queued_duplicate->last_report, registration,
+            queued_duplicate->last_variable_report};
   }
 
   std::vector<Entry*> candidates;
@@ -434,7 +467,7 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
     require(selection.resident_index.has_value() &&
                 *selection.resident_index < candidates.size(),
             "linked client selection lacks a registry resident");
-    const auto* selected = candidates[*selection.resident_index];
+    auto* selected = candidates[*selection.resident_index];
     for (auto* duplicate = selected->clients_head; duplicate != nullptr;
          duplicate = duplicate->next) {
       if (duplicate->entry_identity == entry_identity) {
@@ -442,18 +475,27 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
         registration.owner_ = this;
         registration.token_ = duplicate->token;
         return {FunctionClientRegistrationStatus::already_tracked,
-                duplicate->last_report, registration};
+                duplicate->last_report, registration,
+                duplicate->last_variable_report};
       }
     }
   }
   require(next_client_token_ != 0U,
           "function client registration token space exhausted");
 
+  PreparedVariableRelocations variable_plan;
+  if (selection.status == FunctionLinkStatus::linked) {
+    variable_plan = prepare_variable_relocations(
+        *importer, import_index,
+        residents[*selection.resident_index], importer_privilege,
+        VariableRelocationMode::link);
+  }
+
   const auto token = next_client_token_;
   clients_.push_front(Client{
       std::move(importer), import_index, entry_identity, import_snapshot,
       importer_privilege, name, weak, false, nullptr, false, nullptr, token,
-      FunctionLinkReport{}});
+      FunctionLinkReport{}, VariableRelocationReport{}});
   auto& client = clients_.front();
   try {
     client.last_report = link_function_imports(
@@ -462,18 +504,27 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
       require(client.last_report.resident_index.has_value() &&
                   *client.last_report.resident_index < candidates.size(),
               "linked client lacks a registry resident");
+      auto* selected = candidates[*client.last_report.resident_index];
+      client.last_variable_report = apply_prepared_variable_relocations(
+          *client.importer, variable_plan);
+      const bool raw_variables =
+          client.import_snapshot.has_raw_variable_stubs();
+      if (raw_variables &&
+          (selected->library.attributes & kLibrarySyscallExport) == 0U) {
+        emit_cache_update(client.import_snapshot,
+                          LoadCoreCacheUpdateKind::all);
+      }
       emit_cache_update(
           client.import_snapshot,
-          client.import_snapshot.variable_nids.empty()
-              ? LoadCoreCacheUpdateKind::data_range
-              : LoadCoreCacheUpdateKind::data_all);
-      attach_client(client, *candidates[*client.last_report.resident_index]);
+          raw_variables ? LoadCoreCacheUpdateKind::data_all
+                        : LoadCoreCacheUpdateKind::data_range);
+      attach_client(client, *selected);
     } else if (client.last_report.status !=
                FunctionLinkStatus::weak_unresolved) {
       const auto report = client.last_report;
       clients_.pop_front();
       return {FunctionClientRegistrationStatus::rejected, report,
-              std::nullopt};
+              std::nullopt, VariableRelocationReport{}};
     } else {
       queue_client(client);
       emit_cache_update(client.import_snapshot,
@@ -491,7 +542,8 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
   const auto status = client.resident != nullptr
                           ? FunctionClientRegistrationStatus::linked
                           : FunctionClientRegistrationStatus::weak_queued;
-  return {status, client.last_report, registration};
+  return {status, client.last_report, registration,
+          client.last_variable_report};
 }
 
 bool ResidentRegistry::unlink_client(
@@ -532,14 +584,35 @@ FunctionLinkReport ResidentRegistry::link_imports(
   reject_cache_reentry();
   require(import_index < importer.imports.size(),
           "import library index is out of range");
-  auto report = link_function_imports(
-      importer, import_index, importer_privilege,
-      lookup_bucket(importer.imports[import_index].name));
+  validate_import_record_privilege(importer.imports[import_index],
+                                   importer_privilege);
+  const auto residents = lookup_bucket(importer.imports[import_index].name);
+  const auto selection = select_function_resident(
+      importer.imports[import_index], importer_privilege, residents);
+  PreparedVariableRelocations variable_plan;
+  if (selection.status == FunctionLinkStatus::linked) {
+    variable_plan = prepare_variable_relocations(
+        importer, import_index, residents[*selection.resident_index],
+        importer_privilege, VariableRelocationMode::link);
+  }
+  auto report = link_function_imports(importer, import_index,
+                                      importer_privilege, residents);
   const auto& imports = importer.imports[import_index];
   if (report.status == FunctionLinkStatus::linked) {
-    emit_cache_update(imports, imports.variable_nids.empty()
-                                   ? LoadCoreCacheUpdateKind::data_range
-                                   : LoadCoreCacheUpdateKind::data_all);
+    require(report.resident_index.has_value() &&
+                *report.resident_index < residents.size(),
+            "linked import cache update lacks a resident");
+    static_cast<void>(
+        apply_prepared_variable_relocations(importer, variable_plan));
+    const bool raw_variables = imports.has_raw_variable_stubs();
+    if (raw_variables &&
+        (residents[*report.resident_index].library->attributes &
+         kLibrarySyscallExport) == 0U) {
+      emit_cache_update(imports, LoadCoreCacheUpdateKind::all);
+    }
+    emit_cache_update(imports,
+                      raw_variables ? LoadCoreCacheUpdateKind::data_all
+                                    : LoadCoreCacheUpdateKind::data_range);
   } else if (report.status == FunctionLinkStatus::weak_unresolved) {
     emit_cache_update(imports, LoadCoreCacheUpdateKind::range);
   }

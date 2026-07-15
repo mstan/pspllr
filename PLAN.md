@@ -59,10 +59,13 @@ firmware potential-provider graph partitions all 26,590 imports into 14,817
 unique direct, 3,835 unique syscall, 7,546 multi-provider direct, 366
 multi-provider syscall, and
 26 weak-unresolved routes with no strong unresolved functions. The real
-ThreadMan-to-InterruptManager pair mutates
-16 direct stubs at distinct load bases. A runtime adapter for the cache callback
-slots, unified loader/runtime guest backing, variable-client mutation,
-boot-derived seed/Count plumbing, and variable relocation programs remain open.
+ThreadMan-to-InterruptManager pair mutates 16 direct stubs and its grouped-HI/LO
+variable program at distinct load bases. The variable linker now models 6.61's
+type-2/5/6 programs, len>=7 effective count, soft-failure attachment, raw-count
+cache decisions, migration accumulation, explicit-unlink leak, and
+unconditional weak-release subtraction. A runtime adapter for the cache
+callback slots, unified loader/runtime guest backing, and boot-derived
+seed/Count plumbing remain open.
 The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional

@@ -42,16 +42,20 @@ variable-stub pair. The optional locked 6.61 gate pins 741 export libraries
 raises the inventory to 753 export libraries (15,072 functions, 866 variables)
 and 2,868 import libraries (26,590 functions, 526 variables).
 
-`prx_linker` provides the next guest-only function mutation boundary. It takes
+`prx_linker` provides the guest-only import mutation boundary. It takes
 resident libraries in LoadCore lookup order (newest hash-bucket head first),
 applies LoadCore-compatible name/version/NOLINK/privilege selection, and writes
 direct `J`, syscall,
 missing-NID, or accepted weak-unresolved stubs. Direct links preserve the
 existing delay-slot word. Syscall links require indices allocated by guest
 state; there is no host NID service resolver. Fatal selection failures do not
-mutate the importer. Variable relocation programs, resident registration and
-release state, and syscall-table allocation remain separate unfinished
-boundaries rather than guessed behavior.
+mutate the importer. Its variable path preflights zero-terminated 6.61
+type-2/5/6 programs and then applies direct-provider add or release-time
+subtract operations. It preserves grouped-HI first-word semantics, soft
+count/NID/user-stream failures, syscall-link skipping, len>=7 effective counts,
+and the raw byte used separately by cache callbacks. Registry migration,
+release, and explicit unlink intentionally retain LoadCore's observed variable
+delta asymmetries rather than normalizing them.
 
 The locked firmware gate pins 144 kernel and 144 user modules and the complete
 potential-provider graph: 14,817 unique direct, 3,835 unique syscall, 7,546

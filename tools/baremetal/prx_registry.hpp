@@ -100,6 +100,7 @@ struct FunctionClientRegistrationResult {
       FunctionClientRegistrationStatus::rejected};
   FunctionLinkReport report;
   std::optional<FunctionClientRegistration> registration;
+  VariableRelocationReport variable_report;
 };
 
 // LoadCore-compatible resident hash buckets. The registry owns syscall
@@ -111,7 +112,8 @@ struct FunctionClientRegistrationResult {
 // ownership plus immutable import-metadata snapshots, exact guest entry-table
 // identity, intrusive resident/weak-queue chains, and generation-tagged
 // handles. Cache callback invocations are synchronous and the optional sink is
-// owned by the registry. Variable-client mutation remains separate.
+// owned by the registry. Variable mutations use preflighted LoadCore programs
+// but still target LoadedPrx storage rather than runtime MachineMemory.
 class ResidentRegistry {
  public:
   explicit ResidentRegistry(
@@ -188,6 +190,7 @@ class ResidentRegistry {
     Client* next{};
     std::uint64_t token{};
     FunctionLinkReport last_report;
+    VariableRelocationReport last_variable_report;
   };
 
   [[nodiscard]] Entry* find_live(

@@ -146,8 +146,67 @@ struct FunctionLinkReport {
   std::size_t pending_variable_stubs{};
 };
 
+enum class VariableRelocationMode : std::uint8_t {
+  link,
+  unlink,
+};
+
+enum class VariableRelocationStatus : std::uint8_t {
+  no_variables,
+  skipped_syscall_export,
+  applied,
+  insufficient_resident_variables,
+  null_variable_table,
+  missing_variable_nid,
+  illegal_user_relocation_stream,
+};
+
+struct VariableRelocationReport {
+  VariableRelocationStatus status{VariableRelocationStatus::no_variables};
+  std::size_t variable_stubs{};
+  std::size_t target_writes{};
+};
+
+class PreparedVariableRelocations {
+ public:
+  [[nodiscard]] VariableRelocationStatus status() const noexcept {
+    return report_.status;
+  }
+  [[nodiscard]] const VariableRelocationReport& report() const noexcept {
+    return report_;
+  }
+
+ private:
+  friend PreparedVariableRelocations prepare_variable_relocations(
+      LoadedPrx&, std::size_t, const ResidentLibrary&, LibraryPrivilege,
+      VariableRelocationMode);
+  friend VariableRelocationReport apply_prepared_variable_relocations(
+      LoadedPrx&, const PreparedVariableRelocations&);
+
+  enum class OperationKind : std::uint8_t {
+    word32,
+    low16,
+    high16_group,
+  };
+  struct Operation {
+    OperationKind kind{OperationKind::word32};
+    std::vector<std::uint32_t> targets;
+    std::uint32_t following_target{};
+    std::uint32_t exported_value{};
+  };
+
+  VariableRelocationMode mode_{VariableRelocationMode::link};
+  VariableRelocationReport report_;
+  std::vector<Operation> operations_;
+};
+
 [[nodiscard]] std::uint32_t encode_direct_jump(std::uint32_t target) noexcept;
 [[nodiscard]] std::uint32_t encode_syscall(std::uint32_t index) noexcept;
+
+// CopyLibStub rejects parsed user import records whose durable table pointers
+// enter the signed kernel half before it allocates or mutates a client.
+void validate_import_record_privilege(const ImportLibrary& imports,
+                                      LibraryPrivilege importer_privilege);
 
 // Firmware-internal client lifecycle primitives. Registration retry and weak
 // version migration select a resident first and then bind without repeating
@@ -168,6 +227,19 @@ bind_preflighted_function_imports_to_resident(
 void mark_function_imports_unresolved(LoadedPrx& importer,
                                       std::size_t import_index);
 void unlink_function_imports(LoadedPrx& importer, std::size_t import_index);
+
+// LoadCore variable relocation is a soft sub-operation of function-client
+// binding: count/NID/user-stream failures attach the client without variable
+// writes. Structural host-image failures throw during preparation before any
+// mutation. Applying an exact prepared plan performs no allocations; callers
+// must keep the preflighted LoadedPrx segment topology stable through commit.
+[[nodiscard]] PreparedVariableRelocations prepare_variable_relocations(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident, LibraryPrivilege importer_privilege,
+    VariableRelocationMode mode);
+[[nodiscard]] VariableRelocationReport apply_prepared_variable_relocations(
+    LoadedPrx& importer,
+    const PreparedVariableRelocations& prepared);
 
 // Performs LoadCore's normal resident selection without touching guest stubs.
 // The returned resident index is therefore suitable for exact resident-local

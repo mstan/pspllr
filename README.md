@@ -71,7 +71,14 @@ LoadCore. An owned nonthrowing sink now emits LoadCore's exact all, data-all,
 range, and data-range callback families for each function-client lifecycle
 path, including no callback on explicit unlink. Connecting those semantic calls
 to runtime cache/translation state and unifying loader/runtime guest memory are
-still open, as are variable clients.
+still open. Variable clients now implement 6.61's zero-terminated type-2,
+type-5, and type-6 relocation programs, including extended import records,
+the distinct raw/effective variable counts, grouped-HI behavior, two-pass soft
+failures, and the real ThreadMan/InterruptManager golden. Lifecycle integration
+preserves the firmware's asymmetric behavior: migration adds without removing
+the prior provider, explicit unlink leaves variable deltas intact, and weak
+release subtracts the current provider even when a syscall link skipped the
+corresponding add.
 The complete potential-provider graph has no strong unresolved
 function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached

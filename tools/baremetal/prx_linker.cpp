@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include <string>
+#include <utility>
 
 namespace psprecomp::baremetal {
 namespace {
@@ -42,6 +43,33 @@ LoadedSegment& find_segment(LoadedPrx& image, std::uint32_t address,
     }
   }
   fail("function stub write is outside the importer image");
+}
+
+const LoadedSegment& find_segment(const LoadedPrx& image,
+                                  std::uint32_t address,
+                                  std::size_t size) {
+  for (const auto& segment : image.segments) {
+    if (address < segment.runtime_address) {
+      continue;
+    }
+    const auto offset =
+        static_cast<std::uint64_t>(address - segment.runtime_address);
+    if (offset <= segment.bytes.size() &&
+        size <= segment.bytes.size() - offset) {
+      return segment;
+    }
+  }
+  fail("variable relocation access is outside the importer image");
+}
+
+std::uint32_t read_u32(const LoadedPrx& image, std::uint32_t address) {
+  const auto& segment = find_segment(image, address, 4U);
+  const auto offset =
+      static_cast<std::size_t>(address - segment.runtime_address);
+  return static_cast<std::uint32_t>(segment.bytes[offset]) |
+         (static_cast<std::uint32_t>(segment.bytes[offset + 1U]) << 8U) |
+         (static_cast<std::uint32_t>(segment.bytes[offset + 2U]) << 16U) |
+         (static_cast<std::uint32_t>(segment.bytes[offset + 3U]) << 24U);
 }
 
 void write_u32(LoadedPrx& image, std::uint32_t address, std::uint32_t value) {
@@ -161,6 +189,23 @@ std::uint32_t encode_syscall(std::uint32_t index) noexcept {
   return ((index << 6U) | 0x0000000cU) & 0x03ffffffU;
 }
 
+void validate_import_record_privilege(
+    const ImportLibrary& imports, LibraryPrivilege importer_privilege) {
+  if (importer_privilege != LibraryPrivilege::user ||
+      imports.entry_length_words == 0U) {
+    return;
+  }
+  const auto user_address = [](std::uint32_t address) {
+    return static_cast<std::int32_t>(address) >= 0;
+  };
+  require(user_address(imports.runtime_address) &&
+              user_address(imports.name_address) &&
+              user_address(imports.nid_table_address) &&
+              user_address(imports.function_stubs) &&
+              user_address(imports.variable_stubs),
+          "user import record contains a kernel table pointer");
+}
+
 void preflight_function_imports(LoadedPrx& importer, std::size_t import_index,
                                 const ResidentLibrary& resident) {
   require(import_index < importer.imports.size(),
@@ -208,6 +253,187 @@ void unlink_function_imports(LoadedPrx& importer, std::size_t import_index) {
     write_u32(importer, stub, kJumpRegisterReturnAddress);
     write_u32(importer, stub + 4U, kNop);
   }
+}
+
+PreparedVariableRelocations prepare_variable_relocations(
+    LoadedPrx& importer, std::size_t import_index,
+    const ResidentLibrary& resident, LibraryPrivilege importer_privilege,
+    VariableRelocationMode mode) {
+  require(import_index < importer.imports.size(),
+          "import library index is out of range");
+  validate_resident(resident);
+  const auto& imports = importer.imports[import_index];
+  require(imports.variable_nids.size() ==
+              imports.variable_relocation_addresses.size(),
+          "variable import NID and relocation-stream counts differ");
+
+  PreparedVariableRelocations prepared;
+  prepared.mode_ = mode;
+  prepared.report_.variable_stubs = imports.variable_nids.size();
+  if (imports.variable_nids.empty()) {
+    return prepared;
+  }
+
+  const bool syscall =
+      (resident.library->attributes & kLibrarySyscallExport) != 0U;
+  if (mode == VariableRelocationMode::link && syscall) {
+    prepared.report_.status =
+        VariableRelocationStatus::skipped_syscall_export;
+    return prepared;
+  }
+
+  const auto& exports = *resident.library;
+  if (exports.variable_nids.size() < imports.variable_nids.size()) {
+    prepared.report_.status =
+        VariableRelocationStatus::insufficient_resident_variables;
+    return prepared;
+  }
+  if (imports.entry_length_words != 0U && imports.variable_stubs == 0U) {
+    prepared.report_.status = VariableRelocationStatus::null_variable_table;
+    return prepared;
+  }
+
+  std::vector<std::uint32_t> exported_values;
+  exported_values.reserve(imports.variable_nids.size());
+  for (std::size_t i = 0; i < imports.variable_nids.size(); ++i) {
+    const auto found = std::find(exports.variable_nids.begin(),
+                                 exports.variable_nids.end(),
+                                 imports.variable_nids[i]);
+    if (found == exports.variable_nids.end()) {
+      prepared.report_.status = VariableRelocationStatus::missing_variable_nid;
+      return prepared;
+    }
+    if (importer_privilege == LibraryPrivilege::user &&
+        static_cast<std::int32_t>(
+            imports.variable_relocation_addresses[i]) < 0) {
+      prepared.report_.status =
+          VariableRelocationStatus::illegal_user_relocation_stream;
+      return prepared;
+    }
+    const auto position = static_cast<std::size_t>(
+        std::distance(exports.variable_nids.begin(), found));
+    exported_values.push_back(exports.variable_addresses[position]);
+  }
+
+  constexpr std::uint32_t kTypeShift = 26U;
+  constexpr std::uint32_t kOffsetMask = 0x03ffffffU;
+  constexpr std::uint32_t kRegionMask = 0xf0000000U;
+  constexpr std::uint32_t kRel32 = 2U;
+  constexpr std::uint32_t kRelHi16 = 5U;
+  constexpr std::uint32_t kRelLo16 = 6U;
+
+  for (std::size_t variable = 0; variable < imports.variable_nids.size();
+       ++variable) {
+    const auto stream = imports.variable_relocation_addresses[variable];
+    std::vector<std::uint32_t> descriptors;
+    for (std::size_t index = 0;; ++index) {
+      require(index <= std::numeric_limits<std::uint32_t>::max() / 4U,
+              "variable relocation stream address overflows");
+      const auto offset = static_cast<std::uint32_t>(index * 4U);
+      require(offset <= std::numeric_limits<std::uint32_t>::max() - stream,
+              "variable relocation stream extent wraps");
+      const auto descriptor = read_u32(importer, stream + offset);
+      descriptors.push_back(descriptor);
+      if (descriptor == 0U) {
+        break;
+      }
+    }
+
+    const auto target_of = [stream](std::uint32_t descriptor) {
+      return (stream & kRegionMask) |
+             ((descriptor & kOffsetMask) << 2U);
+    };
+    for (std::size_t index = 0; descriptors[index] != 0U;) {
+      const auto descriptor = descriptors[index];
+      const auto type = descriptor >> kTypeShift;
+      if (type == kRel32 || type == kRelLo16) {
+        const auto target = target_of(descriptor);
+        static_cast<void>(find_segment(importer, target, 4U));
+        PreparedVariableRelocations::Operation operation;
+        operation.kind =
+            type == kRel32
+                ? PreparedVariableRelocations::OperationKind::word32
+                : PreparedVariableRelocations::OperationKind::low16;
+        operation.targets.push_back(target);
+        operation.exported_value = exported_values[variable];
+        prepared.operations_.push_back(std::move(operation));
+        ++prepared.report_.target_writes;
+        ++index;
+        continue;
+      }
+      if (type == kRelHi16) {
+        std::size_t count = 1U;
+        while (descriptors[index + count] != 0U &&
+               (descriptors[index + count] >> kTypeShift) == kRelHi16) {
+          ++count;
+        }
+        PreparedVariableRelocations::Operation operation;
+        operation.kind =
+            PreparedVariableRelocations::OperationKind::high16_group;
+        operation.exported_value = exported_values[variable];
+        operation.targets.reserve(count);
+        for (std::size_t member = 0; member < count; ++member) {
+          const auto target = target_of(descriptors[index + member]);
+          static_cast<void>(find_segment(importer, target, 4U));
+          operation.targets.push_back(target);
+        }
+        operation.following_target = target_of(descriptors[index + count]);
+        static_cast<void>(
+            find_segment(importer, operation.following_target, 4U));
+        prepared.report_.target_writes += count;
+        prepared.operations_.push_back(std::move(operation));
+        index += count;
+        continue;
+      }
+      ++index;
+    }
+  }
+  prepared.report_.status = VariableRelocationStatus::applied;
+  return prepared;
+}
+
+VariableRelocationReport apply_prepared_variable_relocations(
+    LoadedPrx& importer,
+    const PreparedVariableRelocations& prepared) {
+  if (prepared.report_.status != VariableRelocationStatus::applied) {
+    return prepared.report_;
+  }
+  const bool link = prepared.mode_ == VariableRelocationMode::link;
+  for (const auto& operation : prepared.operations_) {
+    if (operation.kind ==
+        PreparedVariableRelocations::OperationKind::word32) {
+      const auto old = read_u32(importer, operation.targets.front());
+      write_u32(importer, operation.targets.front(),
+                link ? old + operation.exported_value
+                     : old - operation.exported_value);
+      continue;
+    }
+    if (operation.kind ==
+        PreparedVariableRelocations::OperationKind::low16) {
+      const auto old = read_u32(importer, operation.targets.front());
+      const auto low = static_cast<std::uint32_t>(static_cast<std::int32_t>(
+          static_cast<std::int16_t>(old & 0xffffU)));
+      const auto value = link ? low + operation.exported_value
+                              : low - operation.exported_value;
+      write_u32(importer, operation.targets.front(),
+                (old & 0xffff0000U) | (value & 0xffffU));
+      continue;
+    }
+
+    const auto first = read_u32(importer, operation.targets.front());
+    const auto following = read_u32(importer, operation.following_target);
+    const auto low = static_cast<std::uint32_t>(static_cast<std::int32_t>(
+        static_cast<std::int16_t>(following & 0xffffU)));
+    const auto addend = (first << 16U) + low;
+    const auto value = link ? addend + operation.exported_value
+                            : addend - operation.exported_value;
+    const auto high = (((value >> 15U) + 1U) >> 1U) & 0xffffU;
+    for (const auto target : operation.targets) {
+      const auto old = read_u32(importer, target);
+      write_u32(importer, target, (old & 0xffff0000U) | high);
+    }
+  }
+  return prepared.report_;
 }
 
 GuestSyscallTable::GuestSyscallTable(std::uint32_t logical_seed,
@@ -438,6 +664,7 @@ FunctionLinkReport link_function_imports(
   require(import_index < importer.imports.size(),
           "import library index is out of range");
   const auto& imports = importer.imports[import_index];
+  validate_import_record_privilege(imports, importer_privilege);
   preflight_stubs(importer, imports);
 
   auto report = select_function_resident(imports, importer_privilege,

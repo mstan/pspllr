@@ -89,14 +89,28 @@ struct ImportLibrary {
   std::string name;
   std::uint16_t version{};
   std::uint16_t attributes{};
+  std::uint8_t entry_length_words{};
+  std::uint8_t variable_stub_count{};
+  std::uint32_t alternate_variable_count_word{};
   std::vector<std::uint32_t> function_nids;
   std::vector<std::uint32_t> variable_nids;
   std::vector<std::uint32_t> variable_relocation_addresses;
+  std::uint32_t name_address{};
+  std::uint32_t nid_table_address{};
   std::uint32_t function_stubs{};
   std::uint32_t variable_stubs{};
   // Exact guest address of the SceStubLibraryEntryTable record. LoadCore uses
   // this identity to deduplicate durable linked/unlinked clients.
   std::uint32_t runtime_address{};
+
+  // CopyLibStub keeps the raw byte count for cache decisions, while the
+  // variable linker uses max(raw, low16(alternate word)) for records of seven
+  // or more words. Manually assembled specifications with no record length
+  // retain vector-based legacy behavior.
+  [[nodiscard]] bool has_raw_variable_stubs() const noexcept {
+    return entry_length_words == 0U ? !variable_nids.empty()
+                                    : variable_stub_count != 0U;
+  }
 };
 
 struct ExportLibrary {
