@@ -56,6 +56,11 @@ std::uint64_t signed_product(const std::uint32_t left,
   return static_cast<std::uint64_t>(product);
 }
 
+std::uint32_t low_byte_mask(const std::uint32_t byte_count) noexcept {
+  return byte_count == 4U ? 0xffffffffU
+                          : (1U << (byte_count * 8U)) - 1U;
+}
+
 std::uint32_t shift_right_arithmetic(const std::uint32_t value,
                                      const std::uint32_t amount) noexcept {
   const auto shift = amount & 31U;
@@ -201,12 +206,16 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kLui:
     case allegrex::InstructionId::kLb:
     case allegrex::InstructionId::kLh:
+    case allegrex::InstructionId::kLwl:
     case allegrex::InstructionId::kLw:
     case allegrex::InstructionId::kLbu:
     case allegrex::InstructionId::kLhu:
+    case allegrex::InstructionId::kLwr:
     case allegrex::InstructionId::kSb:
     case allegrex::InstructionId::kSh:
+    case allegrex::InstructionId::kSwl:
     case allegrex::InstructionId::kSw:
+    case allegrex::InstructionId::kSwr:
       return true;
     default:
       return false;
@@ -553,6 +562,33 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       linear_advance(state, old_next_pc);
       break;
     }
+    case allegrex::InstructionId::kLwl:
+    case allegrex::InstructionId::kLwr: {
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      const std::uint32_t byte_offset = address & 3U;
+      const bool left = id == allegrex::InstructionId::kLwl;
+      const std::uint32_t size = left ? byte_offset + 1U : 4U - byte_offset;
+      const std::uint32_t access_address = left ? address & ~3U : address;
+      std::uint32_t loaded = 0U;
+      if (!memory.load(state, access_address, size, loaded, memory_fault)) {
+        const auto code = memory_fault.kind == MemoryFaultKind::BusError
+                              ? ExceptionCode::DataBusError
+                              : ExceptionCode::AddressErrorLoad;
+        return address_exception(state, code, word, address,
+                                 decoded.instruction);
+      }
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto old_value = state.read_gpr(destination);
+      const std::uint32_t shift = left ? (3U - byte_offset) * 8U : 0U;
+      const std::uint32_t mask = low_byte_mask(size) << shift;
+      state.write_gpr(destination,
+                      (old_value & ~mask) | ((loaded << shift) & mask));
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kSb:
     case allegrex::InstructionId::kSh:
     case allegrex::InstructionId::kSw: {
@@ -571,6 +607,29 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
               state.read_gpr(
                   static_cast<std::uint8_t>(decoded.operands[1].raw)),
               size, memory_fault)) {
+        const auto code = memory_fault.kind == MemoryFaultKind::BusError
+                              ? ExceptionCode::DataBusError
+                              : ExceptionCode::AddressErrorStore;
+        return address_exception(state, code, word, address,
+                                 decoded.instruction);
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kSwl:
+    case allegrex::InstructionId::kSwr: {
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      const std::uint32_t byte_offset = address & 3U;
+      const bool left = id == allegrex::InstructionId::kSwl;
+      const std::uint32_t size = left ? byte_offset + 1U : 4U - byte_offset;
+      const std::uint32_t access_address = left ? address & ~3U : address;
+      const std::uint32_t shift = left ? (3U - byte_offset) * 8U : 0U;
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      if (!memory.store(state, access_address, source >> shift, size,
+                        memory_fault)) {
         const auto code = memory_fault.kind == MemoryFaultKind::BusError
                               ? ExceptionCode::DataBusError
                               : ExceptionCode::AddressErrorStore;

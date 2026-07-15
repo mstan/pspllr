@@ -136,8 +136,9 @@ ROWS = [
     Row("eret", 0x42000018, (), control="exception_return", vectors=v(0x42000018)),
 
     # Loads/stores and cache visibility operations. No memory ABI is implied.
-    *[i(name, op, **(EXEC if name in ("lb", "lh", "lw", "lbu", "lhu",
-                                      "sb", "sh", "sw") else {})) for name, op in (
+    *[i(name, op, **(EXEC if name in ("lb", "lh", "lwl", "lw", "lbu",
+                                      "lhu", "lwr", "sb", "sh", "swl",
+                                      "sw", "swr") else {})) for name, op in (
         ("lb", 0x20), ("lh", 0x21), ("lwl", 0x22), ("lw", 0x23),
         ("lbu", 0x24), ("lhu", 0x25), ("lwr", 0x26),
         ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),

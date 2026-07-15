@@ -296,7 +296,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 69U &&
+  check(executable == 73U &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -751,6 +751,122 @@ void test_scalar_byte_halfword_memory_family() {
             ((partial_store.cop0.cause >> 2U) & 0x1fU) == 5U &&
             memory.byte(data + 4U) == 0U,
         "failed halfword store was not atomic before AdES");
+}
+
+void test_unaligned_word_merge_family() {
+  constexpr std::uint32_t base = 0x4000U;
+  constexpr std::uint32_t data = 0x0240U;
+  constexpr std::uint32_t old_register = 0x0f0e0d0cU;
+  constexpr std::uint32_t store_source = 0x12345678U;
+  constexpr std::uint32_t initial_words[] = {
+      0x44332211U, 0x88776655U, 0xccbbaa99U, 0x00ffeeddU};
+  constexpr std::uint32_t lwr_expected[] = {
+      0x44332211U, 0x0f443322U, 0x0f0e4433U, 0x0f0e0d44U};
+  constexpr std::uint32_t lwl_expected[] = {
+      0x110e0d0cU, 0x22110d0cU, 0x3322110cU, 0x44332211U};
+  constexpr std::uint32_t swr_expected[] = {
+      0x12345678U, 0x34567811U, 0x56782211U, 0x78332211U};
+  constexpr std::uint32_t swl_expected[] = {
+      0x44332212U, 0x44331234U, 0x44123456U, 0x12345678U};
+  constexpr std::uint32_t lwr_base7_expected[] = {
+      0x0f0e0d88U, 0xccbbaa99U, 0x0fccbbaaU, 0x0f0eccbbU};
+  constexpr std::uint32_t lwl_base7_expected[] = {
+      0x88776655U, 0x990e0d0cU, 0xaa990d0cU, 0xbbaa990cU};
+  constexpr std::uint32_t lwr_negative_expected[] = {
+      0x0f887766U, 0x88776655U, 0x0f0e0d44U, 0x0f0e4433U};
+  constexpr std::uint32_t lwl_negative_expected[] = {
+      0x66550d0cU, 0x550e0d0cU, 0x44332211U, 0x3322110cU};
+  SparseMemory memory;
+  memory.map_zero(base, 4U);
+  memory.map_zero(data, 16U);
+  pcpu::Interpreter interpreter;
+  const auto reset_data = [&]() {
+    for (std::size_t index = 0;
+         index < sizeof(initial_words) / sizeof(initial_words[0]); ++index) {
+      memory.put_word(data + static_cast<std::uint32_t>(index * 4U),
+                      initial_words[index]);
+    }
+  };
+  const auto execute_load = [&](const std::uint8_t opcode,
+                                const std::uint32_t base_offset,
+                                const std::int16_t immediate) {
+    memory.put_word(
+        base, i_word(opcode, 8U, 9U,
+                     static_cast<std::uint16_t>(immediate)));
+    reset_data();
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, data + base_offset);
+    state.write_gpr(9U, old_register);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "unaligned merge load faulted");
+    return state.read_gpr(9U);
+  };
+  const auto execute_store = [&](const std::uint8_t opcode,
+                                 const std::uint32_t base_offset,
+                                 const std::int16_t immediate) {
+    memory.put_word(
+        base, i_word(opcode, 8U, 9U,
+                     static_cast<std::uint16_t>(immediate)));
+    reset_data();
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, data + base_offset);
+    state.write_gpr(9U, store_source);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "unaligned merge store faulted");
+  };
+  for (std::uint32_t offset = 0U; offset < 4U; ++offset) {
+    const auto immediate = static_cast<std::int16_t>(offset);
+    check(execute_load(0x26U, 0U, immediate) == lwr_expected[offset] &&
+              execute_load(0x22U, 0U, immediate) == lwl_expected[offset],
+          "hardware-derived unaligned word merge vector diverged");
+    execute_store(0x2eU, 0U, immediate);
+    check(memory.word(data) == swr_expected[offset] &&
+              memory.word(data + 4U) == initial_words[1] &&
+              memory.word(data + 8U) == initial_words[2] &&
+              memory.word(data + 12U) == initial_words[3],
+          "hardware-derived aligned-base SWR vector diverged");
+    execute_store(0x2aU, 0U, immediate);
+    check(memory.word(data) == swl_expected[offset] &&
+              memory.word(data + 4U) == initial_words[1] &&
+              memory.word(data + 8U) == initial_words[2] &&
+              memory.word(data + 12U) == initial_words[3],
+          "hardware-derived aligned-base SWL vector diverged");
+
+    check(execute_load(0x26U, 7U, immediate) ==
+                  lwr_base7_expected[offset] &&
+              execute_load(0x22U, 7U, immediate) ==
+                  lwl_base7_expected[offset],
+          "hardware-derived adjacent-word merge load vector diverged");
+    execute_store(0x2eU, 7U, immediate);
+    const auto swr_word1 = offset == 0U ? 0x78776655U : initial_words[1];
+    const std::uint32_t swr_word2[] = {
+        initial_words[2], 0x12345678U, 0x34567899U, 0x5678aa99U};
+    check(memory.word(data) == initial_words[0] &&
+              memory.word(data + 4U) == swr_word1 &&
+              memory.word(data + 8U) == swr_word2[offset] &&
+              memory.word(data + 12U) == initial_words[3],
+          "hardware-derived adjacent-word SWR vector diverged");
+    execute_store(0x2aU, 7U, immediate);
+    const std::uint32_t swl_word1[] = {
+        0x12345678U, initial_words[1], initial_words[1], initial_words[1]};
+    const std::uint32_t swl_word2[] = {
+        initial_words[2], 0xccbbaa12U, 0xccbb1234U, 0xcc123456U};
+    check(memory.word(data) == initial_words[0] &&
+              memory.word(data + 4U) == swl_word1[offset] &&
+              memory.word(data + 8U) == swl_word2[offset] &&
+              memory.word(data + 12U) == initial_words[3],
+          "hardware-derived adjacent-word SWL vector diverged");
+
+    const auto negative = static_cast<std::int16_t>(
+        -static_cast<std::int32_t>(offset));
+    check(execute_load(0x26U, 5U, negative) ==
+                  lwr_negative_expected[offset] &&
+              execute_load(0x22U, 5U, negative) ==
+                  lwl_negative_expected[offset],
+          "hardware-derived negative-offset merge load vector diverged");
+  }
+  // The corpus's negative-offset "store" macros accidentally invoke LWR/LWL;
+  // their unchanged-memory output is not treated as an SWR/SWL oracle.
 }
 
 void test_jump_and_link_ordering() {
@@ -1278,6 +1394,7 @@ int main() {
     test_nontrapping_integer_alu_family();
     test_multiply_divide_unit_family();
     test_scalar_byte_halfword_memory_family();
+    test_unaligned_word_merge_family();
     test_jump_and_link_ordering();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
