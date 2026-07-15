@@ -23,7 +23,10 @@ totals unchanged. The loader now handles
 canonical sectionless firmware ELFs and loadcore-dialect `PT_PRX_RELOC2`; the
 locked-dump gate relocates 286 ordinary 6.61 PRXs and explicitly rejects the
 two reboot-dialect modules pending a distinct exact oracle. Program-header
-module-info linking remains open. The executor now runs through an
+module-info discovery now inventories 741 export libraries with 14,694
+functions and 862 variables, and 2,862 import libraries with 26,538 functions
+and 526 variables. Linking and guest-stub patching remain open. The executor
+now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
 strict model for 100,000 randomized actions. A 31-instruction smoke slice of

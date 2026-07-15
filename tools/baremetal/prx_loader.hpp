@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@ struct ProgramSegment {
   std::size_t program_header_index{};
   std::uint32_t file_offset{};
   std::uint32_t virtual_address{};
+  std::uint32_t physical_address{};
   std::uint32_t file_size{};
   std::uint32_t memory_size{};
   std::uint32_t flags{};
@@ -89,8 +91,32 @@ struct ImportLibrary {
   std::uint16_t attributes{};
   std::vector<std::uint32_t> function_nids;
   std::vector<std::uint32_t> variable_nids;
+  std::vector<std::uint32_t> variable_relocation_addresses;
   std::uint32_t function_stubs{};
   std::uint32_t variable_stubs{};
+};
+
+struct ExportLibrary {
+  // Anonymous tables (notably the module's syslib table) carry a null name.
+  std::optional<std::string> name;
+  std::uint16_t version{};
+  std::uint16_t attributes{};
+  std::vector<std::uint32_t> function_nids;
+  std::vector<std::uint32_t> variable_nids;
+  std::vector<std::uint32_t> function_addresses;
+  std::vector<std::uint32_t> variable_addresses;
+};
+
+struct ModuleInfo {
+  std::uint32_t runtime_address{};
+  std::uint16_t attributes{};
+  std::uint16_t version{};
+  std::string name;
+  std::uint32_t global_pointer{};
+  std::uint32_t export_top{};
+  std::uint32_t export_end{};
+  std::uint32_t import_top{};
+  std::uint32_t import_end{};
 };
 
 struct LoadedSegment {
@@ -101,6 +127,8 @@ struct LoadedSegment {
 struct LoadedPrx {
   std::uint32_t entry{};
   std::vector<LoadedSegment> segments;
+  std::optional<ModuleInfo> module_info;
+  std::vector<ExportLibrary> exports;
   std::vector<ImportLibrary> imports;
 };
 
@@ -122,9 +150,9 @@ class PrxImage final {
   compressed_relocations() const noexcept;
 
   // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL or loadcore-dialect
-  // PT_PRX_RELOC2 relocations, and inventories imports when section metadata is
-  // present. It deliberately does not execute guest code or bind imports to
-  // host services.
+  // PT_PRX_RELOC2 relocations, then inventories section-backed imports or the
+  // sectionless module-info export/import ranges. It deliberately does not
+  // execute guest code, bind imports, or patch guest stubs.
   [[nodiscard]] LoadedPrx load(std::uint32_t load_address) const;
 
  private:
@@ -135,6 +163,7 @@ class PrxImage final {
   std::vector<Section> sections_;
   std::vector<Relocation> relocations_;
   std::vector<CompressedRelocation> compressed_relocations_;
+  std::optional<std::uint32_t> module_info_file_offset_;
 };
 
 }  // namespace psprecomp::baremetal

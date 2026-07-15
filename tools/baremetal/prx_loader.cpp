@@ -7,6 +7,7 @@
 #include <limits>
 #include <map>
 #include <sstream>
+#include <string_view>
 #include <utility>
 
 namespace psprecomp::baremetal {
@@ -280,7 +281,8 @@ std::vector<CompressedRelocation> decode_rel2(
 
 const LoadedSegment& find_runtime_segment(const LoadedPrx& loaded,
                                           std::uint32_t address,
-                                          std::size_t size) {
+                                          std::size_t size,
+                                          std::string_view description) {
   for (const auto& segment : loaded.segments) {
     if (address >= segment.runtime_address) {
       const std::uint64_t offset =
@@ -290,91 +292,258 @@ const LoadedSegment& find_runtime_segment(const LoadedPrx& loaded,
       }
     }
   }
-  fail("import pointer does not reference loaded memory");
+  fail(std::string(description) + " does not reference one loaded segment");
 }
 
-std::uint32_t read_runtime_u32(const LoadedPrx& loaded, std::uint32_t address) {
-  const auto& segment = find_runtime_segment(loaded, address, 4U);
+void require_runtime_boundary(const LoadedPrx& loaded, std::uint32_t address,
+                              const std::string& description) {
+  for (const auto& segment : loaded.segments) {
+    const std::uint64_t end =
+        static_cast<std::uint64_t>(segment.runtime_address) +
+        segment.bytes.size();
+    if (address >= segment.runtime_address &&
+        static_cast<std::uint64_t>(address) <= end) {
+      return;
+    }
+  }
+  fail(description + " is not a loaded address or one-past boundary");
+}
+
+std::uint32_t read_runtime_u32(const LoadedPrx& loaded, std::uint32_t address,
+                               const std::string& description) {
+  const auto& segment = find_runtime_segment(loaded, address, 4U, description);
   const auto offset = static_cast<std::size_t>(address - segment.runtime_address);
   return read_u32(segment.bytes, offset);
 }
 
-std::string read_runtime_string(const LoadedPrx& loaded, std::uint32_t address) {
-  const auto& segment = find_runtime_segment(loaded, address, 1U);
+std::string read_runtime_string(const LoadedPrx& loaded, std::uint32_t address,
+                                const std::string& description) {
+  const auto& segment = find_runtime_segment(loaded, address, 1U, description);
   const auto begin = static_cast<std::size_t>(address - segment.runtime_address);
   const auto max_end = std::min(segment.bytes.size(), begin + 256U);
   const auto nul = std::find(segment.bytes.begin() + static_cast<std::ptrdiff_t>(begin),
                              segment.bytes.begin() + static_cast<std::ptrdiff_t>(max_end), 0U);
   require(nul != segment.bytes.begin() + static_cast<std::ptrdiff_t>(max_end),
-          "import library name is not terminated within 256 bytes");
+          description + " is not terminated within 256 bytes");
   return std::string(segment.bytes.begin() + static_cast<std::ptrdiff_t>(begin), nul);
 }
 
-std::vector<ImportLibrary> inventory_imports(const std::vector<Section>& sections,
-                                             LoadedPrx& loaded,
-                                             std::uint32_t load_address) {
+std::size_t checked_table_size(std::uint32_t count, std::size_t stride,
+                               const std::string& description) {
+  require(count <= std::numeric_limits<std::size_t>::max() / stride,
+          description + " size overflows");
+  return static_cast<std::size_t>(count) * stride;
+}
+
+std::vector<ImportLibrary> inventory_import_range(
+    const LoadedPrx& loaded, std::uint32_t begin, std::uint32_t end,
+    const std::string& description) {
+  require(begin <= end, description + " range is reversed");
+  require_runtime_boundary(loaded, begin, description + " start");
+  require_runtime_boundary(loaded, end, description + " end");
+  std::vector<ImportLibrary> result;
+  std::uint32_t cursor = begin;
+  while (cursor < end) {
+    const auto& prefix = find_runtime_segment(
+        loaded, cursor, 12U, description + " record header");
+    const auto prefix_offset =
+        static_cast<std::size_t>(cursor - prefix.runtime_address);
+    const std::uint8_t length_words = prefix.bytes[prefix_offset + 8U];
+    require(length_words == 5U || length_words == 6U,
+            "import record length is unsupported");
+    const std::uint32_t record_size =
+        static_cast<std::uint32_t>(length_words) * 4U;
+    require(record_size <= end - cursor,
+            "import record exceeds " + description);
+    const auto& containing = find_runtime_segment(
+        loaded, cursor, record_size, description + " record");
+    const auto local =
+        static_cast<std::size_t>(cursor - containing.runtime_address);
+
+    const std::uint32_t name_pointer = read_u32(containing.bytes, local);
+    const std::uint8_t variable_count = containing.bytes[local + 9U];
+    const std::uint16_t function_count =
+        read_u16(containing.bytes, local + 10U);
+    const std::uint32_t nid_pointer =
+        read_u32(containing.bytes, local + 12U);
+    const std::uint32_t function_stubs =
+        read_u32(containing.bytes, local + 16U);
+    require(variable_count == 0U || length_words >= 6U,
+            "variable imports require a six-word record");
+    const std::uint32_t variable_stubs =
+        length_words >= 6U ? read_u32(containing.bytes, local + 20U) : 0U;
+
+    ImportLibrary library;
+    require(name_pointer != 0U, "import library has a null name pointer");
+    library.name = read_runtime_string(
+        loaded, name_pointer, "import library name");
+    library.version = read_u16(containing.bytes, local + 4U);
+    library.attributes = read_u16(containing.bytes, local + 6U);
+    library.function_stubs = function_stubs;
+    library.variable_stubs = variable_stubs;
+    if (function_count != 0U) {
+      const auto nid_bytes =
+          checked_table_size(function_count, 4U, "import function NID table");
+      static_cast<void>(find_runtime_segment(
+          loaded, nid_pointer, nid_bytes, "import function NID table"));
+      static_cast<void>(find_runtime_segment(
+          loaded, function_stubs,
+          checked_table_size(function_count, 8U, "import function stub table"),
+          "import function stub table"));
+      for (std::uint32_t i = 0; i < function_count; ++i) {
+        const auto address = checked_add32(
+            nid_pointer, i * 4U, "import function NID address");
+        library.function_nids.push_back(read_runtime_u32(
+            loaded, address, "import function NID"));
+      }
+    }
+    if (variable_count != 0U) {
+      require(variable_stubs != 0U,
+              "variable imports lack a variable stub table");
+      static_cast<void>(find_runtime_segment(
+          loaded, variable_stubs,
+          checked_table_size(variable_count, 8U, "import variable stub table"),
+          "import variable stub table"));
+      for (std::uint32_t i = 0; i < variable_count; ++i) {
+        const auto entry = checked_add32(
+            variable_stubs, i * 8U, "import variable stub address");
+        const auto target = read_runtime_u32(
+            loaded, entry, "import variable stub target");
+        library.variable_relocation_addresses.push_back(target);
+        library.variable_nids.push_back(read_runtime_u32(
+            loaded, checked_add32(entry, 4U, "import variable NID address"),
+            "import variable NID"));
+      }
+    }
+    result.push_back(std::move(library));
+    cursor += record_size;
+  }
+  require(cursor == end, "import records do not exactly cover " + description);
+  return result;
+}
+
+std::vector<ImportLibrary> inventory_section_imports(
+    const std::vector<Section>& sections, const LoadedPrx& loaded,
+    std::uint32_t load_address) {
   std::vector<ImportLibrary> result;
   for (const auto& section : sections) {
     if (section.name != ".lib.stub") {
       continue;
     }
-    std::uint32_t cursor = checked_add32(load_address, section.virtual_address,
-                                         "import section address");
-    const std::uint32_t end = checked_add32(cursor, section.size,
-                                            "import section extent");
-    while (cursor < end) {
-      const auto& containing = find_runtime_segment(loaded, cursor, 20U);
-      const auto local = static_cast<std::size_t>(cursor - containing.runtime_address);
-      const std::uint8_t length_words = containing.bytes[local + 8U];
-      require(length_words >= 5U, "import record is shorter than its fixed fields");
-      const std::uint32_t record_size = static_cast<std::uint32_t>(length_words) * 4U;
-      require(record_size <= end - cursor, "import record exceeds .lib.stub section");
-
-      const std::uint32_t name_pointer = read_u32(containing.bytes, local);
-      const std::uint8_t variable_count = containing.bytes[local + 9U];
-      const std::uint16_t function_count = read_u16(containing.bytes, local + 10U);
-      const std::uint32_t nid_pointer = read_u32(containing.bytes, local + 12U);
-      const std::uint32_t function_stubs = read_u32(containing.bytes, local + 16U);
-      const std::uint32_t variable_stubs =
-          record_size >= 24U ? read_u32(containing.bytes, local + 20U) : 0U;
-
-      ImportLibrary library;
-      library.name = read_runtime_string(loaded, name_pointer);
-      library.version = read_u16(containing.bytes, local + 4U);
-      library.attributes = read_u16(containing.bytes, local + 6U);
-      library.function_stubs = function_stubs;
-      library.variable_stubs = variable_stubs;
-      require(static_cast<std::uint64_t>(function_count) + variable_count <=
-                  std::numeric_limits<std::uint32_t>::max() / 4U,
-              "import NID count overflows");
-      const std::uint32_t nid_count = function_count + variable_count;
-      if (nid_count != 0U) {
-        static_cast<void>(find_runtime_segment(loaded, nid_pointer,
-                                               static_cast<std::size_t>(nid_count) * 4U));
-      }
-      for (std::uint32_t i = 0; i < nid_count; ++i) {
-        const std::uint32_t nid = read_runtime_u32(loaded, nid_pointer + i * 4U);
-        if (i < function_count) {
-          library.function_nids.push_back(nid);
-        } else {
-          library.variable_nids.push_back(nid);
-        }
-      }
-      if (function_count != 0U) {
-        static_cast<void>(find_runtime_segment(loaded, function_stubs,
-                                               static_cast<std::size_t>(function_count) * 8U));
-      }
-      if (variable_count != 0U) {
-        require(variable_stubs != 0U, "variable imports lack a variable stub table");
-        static_cast<void>(find_runtime_segment(loaded, variable_stubs,
-                                               static_cast<std::size_t>(variable_count) * 8U));
-      }
-      result.push_back(std::move(library));
-      cursor += record_size;
-    }
-    require(cursor == end, "import records do not exactly cover .lib.stub");
+    const auto begin = checked_add32(load_address, section.virtual_address,
+                                     "import section address");
+    const auto end = checked_add32(begin, section.size,
+                                   "import section extent");
+    auto libraries = inventory_import_range(loaded, begin, end,
+                                             ".lib.stub section");
+    result.insert(result.end(), std::make_move_iterator(libraries.begin()),
+                  std::make_move_iterator(libraries.end()));
   }
   return result;
+}
+
+std::vector<ExportLibrary> inventory_export_range(
+    const LoadedPrx& loaded, std::uint32_t begin, std::uint32_t end) {
+  require(begin <= end, "module export range is reversed");
+  require_runtime_boundary(loaded, begin, "module export range start");
+  require_runtime_boundary(loaded, end, "module export range end");
+  std::vector<ExportLibrary> result;
+  std::uint32_t cursor = begin;
+  while (cursor < end) {
+    const auto& prefix = find_runtime_segment(
+        loaded, cursor, 12U, "export record header");
+    const auto prefix_offset =
+        static_cast<std::size_t>(cursor - prefix.runtime_address);
+    const std::uint8_t length_words = prefix.bytes[prefix_offset + 8U];
+    require(length_words == 4U || length_words == 5U,
+            "export record length is unsupported");
+    const std::uint32_t record_size =
+        static_cast<std::uint32_t>(length_words) * 4U;
+    require(record_size <= end - cursor,
+            "export record exceeds module export range");
+    const auto& containing = find_runtime_segment(
+        loaded, cursor, record_size, "export record");
+    const auto local =
+        static_cast<std::size_t>(cursor - containing.runtime_address);
+    const std::uint32_t name_pointer = read_u32(containing.bytes, local);
+    std::uint16_t variable_count = containing.bytes[local + 9U];
+    const std::uint16_t function_count =
+        read_u16(containing.bytes, local + 10U);
+    const std::uint32_t entry_pointer =
+        read_u32(containing.bytes, local + 12U);
+    if (length_words == 5U) {
+      variable_count = std::max(
+          variable_count, read_u16(containing.bytes, local + 16U));
+    }
+    const std::uint32_t entry_count =
+        static_cast<std::uint32_t>(function_count) + variable_count;
+
+    ExportLibrary library;
+    if (name_pointer != 0U) {
+      library.name = read_runtime_string(
+          loaded, name_pointer, "export library name");
+    }
+    library.version = read_u16(containing.bytes, local + 4U);
+    library.attributes = read_u16(containing.bytes, local + 6U);
+    if (entry_count != 0U) {
+      static_cast<void>(find_runtime_segment(
+          loaded, entry_pointer,
+          checked_table_size(entry_count, 8U, "export entry table"),
+          "export entry table"));
+    }
+    for (std::uint32_t i = 0; i < entry_count; ++i) {
+      const auto nid_address = checked_add32(
+          entry_pointer, i * 4U, "export NID address");
+      const auto target_address = checked_add32(
+          entry_pointer, (entry_count + i) * 4U,
+          "export target-table address");
+      const auto nid = read_runtime_u32(loaded, nid_address, "export NID");
+      const auto target =
+          read_runtime_u32(loaded, target_address, "export target");
+      if (i < function_count) {
+        library.function_nids.push_back(nid);
+        library.function_addresses.push_back(target);
+      } else {
+        library.variable_nids.push_back(nid);
+        library.variable_addresses.push_back(target);
+      }
+    }
+    result.push_back(std::move(library));
+    cursor += record_size;
+  }
+  require(cursor == end,
+          "export records do not exactly cover module export range");
+  require(std::count_if(result.begin(), result.end(),
+                        [](const ExportLibrary& library) {
+                          return !library.name.has_value();
+                        }) == 1,
+          "module export range must contain exactly one anonymous table");
+  return result;
+}
+
+ModuleInfo read_module_info(const LoadedPrx& loaded,
+                            std::uint32_t runtime_address) {
+  const auto& segment = find_runtime_segment(
+      loaded, runtime_address, 52U, "SceModuleInfo");
+  const auto local =
+      static_cast<std::size_t>(runtime_address - segment.runtime_address);
+  const auto name_begin = segment.bytes.begin() +
+                          static_cast<std::ptrdiff_t>(local + 4U);
+  const auto name_end = name_begin + 28;
+  const auto nul = std::find(name_begin, name_end, 0U);
+  require(nul != name_end, "SceModuleInfo name is not terminated");
+
+  ModuleInfo info;
+  info.runtime_address = runtime_address;
+  info.attributes = read_u16(segment.bytes, local);
+  info.version = read_u16(segment.bytes, local + 2U);
+  info.name = std::string(name_begin, nul);
+  info.global_pointer = read_u32(segment.bytes, local + 32U);
+  info.export_top = read_u32(segment.bytes, local + 36U);
+  info.export_end = read_u32(segment.bytes, local + 40U);
+  info.import_top = read_u32(segment.bytes, local + 44U);
+  info.import_end = read_u32(segment.bytes, local + 48U);
+  return info;
 }
 
 }  // namespace
@@ -444,6 +613,7 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
     segment.program_header_index = i;
     segment.file_offset = read_u32(image.file_bytes_, at + 4U);
     segment.virtual_address = read_u32(image.file_bytes_, at + 8U);
+    segment.physical_address = read_u32(image.file_bytes_, at + 12U);
     segment.file_size = read_u32(image.file_bytes_, at + 16U);
     segment.memory_size = read_u32(image.file_bytes_, at + 20U);
     segment.flags = read_u32(image.file_bytes_, at + 24U);
@@ -496,6 +666,19 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
     const std::uint32_t file_size = read_u32(image.file_bytes_, at + 16U);
     image.compressed_relocations_ =
         decode_rel2(image.file_bytes_, file_offset, file_size, image.segments_, dialect);
+  }
+  if (!has_sections && rel2_segments == 1U &&
+      dialect == RelocationDialect::loadcore) {
+    const auto& first = image.segments_.front();
+    if (first.physical_address != first.virtual_address) {
+      const std::uint32_t raw_offset =
+          first.physical_address & 0x1fffffffU;
+      require(raw_offset >= first.file_offset &&
+                  raw_offset - first.file_offset <= first.file_size &&
+                  first.file_size - (raw_offset - first.file_offset) >= 52U,
+              "SceModuleInfo does not lie in the first PT_LOAD file payload");
+      image.module_info_file_offset_ = raw_offset;
+    }
   }
 
   std::vector<std::uint32_t> name_offsets;
@@ -746,7 +929,23 @@ LoadedPrx PrxImage::load(std::uint32_t load_address) const {
         fail("PT_PRX_RELOC2 relocation type escaped parse validation");
     }
   }
-  loaded.imports = inventory_imports(sections_, loaded, load_address);
+  loaded.imports = inventory_section_imports(sections_, loaded, load_address);
+  if (module_info_file_offset_.has_value()) {
+    const auto& source = segments_.front();
+    const auto segment_runtime = checked_add32(
+        load_address, source.virtual_address,
+        "SceModuleInfo segment runtime address");
+    const auto module_runtime = checked_add32(
+        segment_runtime, *module_info_file_offset_ - source.file_offset,
+        "SceModuleInfo runtime address");
+    loaded.module_info = read_module_info(loaded, module_runtime);
+    loaded.exports = inventory_export_range(
+        loaded, loaded.module_info->export_top,
+        loaded.module_info->export_end);
+    loaded.imports = inventory_import_range(
+        loaded, loaded.module_info->import_top,
+        loaded.module_info->import_end, "module import range");
+  }
   return loaded;
 }
 

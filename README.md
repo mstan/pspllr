@@ -48,7 +48,11 @@ loadcore-dialect `PT_PRX_RELOC2`, including signed compressed offsets and
 unaligned destinations. Its optional locked-dump gate relocates all 286
 ordinary 6.61 firmware PRXs, preserves the 44 no-entry sentinels, and rejects
 the two distinct reboot-dialect modules until that path has its own exact
-oracle. Sectionless module-info import/export discovery remains open.
+oracle. For those 286 ordinary images it now discovers relocated
+`SceModuleInfo` from the first `PT_LOAD` program header and inventories 741
+export libraries (14,694 functions and 862 variables) plus 2,862 import
+libraries (26,538 functions and 526 variables). Linking and guest-stub patching
+remain open.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,
 and independent functional I/D cache state. It matches the independent P0

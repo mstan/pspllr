@@ -10,6 +10,7 @@
 #include <iostream>
 #include <iomanip>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <sstream>
 #include <string>
@@ -205,6 +206,105 @@ std::vector<std::uint8_t> make_rel2_prx(
   return bytes;
 }
 
+std::vector<std::uint8_t> make_module_info_rel2_prx() {
+  constexpr std::uint32_t kBase = 0x08804000U;
+  constexpr std::size_t kData = 0x100U;
+  constexpr std::size_t kRel2 = 0x480U;
+  const auto rel2 = rel2_prefix();
+  std::vector<std::uint8_t> bytes(kRel2 + rel2.size(), 0U);
+  bytes[0] = 0x7fU;
+  bytes[1] = 'E';
+  bytes[2] = 'L';
+  bytes[3] = 'F';
+  bytes[4] = 1U;
+  bytes[5] = 1U;
+  bytes[6] = 1U;
+  put16(bytes, 16U, 0xffa0U);
+  put16(bytes, 18U, 8U);
+  put32(bytes, 20U, 1U);
+  put32(bytes, 28U, 52U);
+  put16(bytes, 40U, 52U);
+  put16(bytes, 42U, 32U);
+  put16(bytes, 44U, 2U);
+
+  put32(bytes, 52U, 1U);
+  put32(bytes, 56U, static_cast<std::uint32_t>(kData));
+  put32(bytes, 60U, 0U);
+  put32(bytes, 64U, 0x80000100U);
+  put32(bytes, 68U, 0x300U);
+  put32(bytes, 72U, 0x300U);
+  put32(bytes, 76U, 7U);
+  put32(bytes, 80U, 0x10U);
+  put32(bytes, 84U, 0x700000a1U);
+  put32(bytes, 88U, static_cast<std::uint32_t>(kRel2));
+  put32(bytes, 100U, static_cast<std::uint32_t>(rel2.size()));
+  put32(bytes, 112U, 0x10U);
+  std::copy(rel2.begin(), rel2.end(),
+            bytes.begin() + static_cast<std::ptrdiff_t>(kRel2));
+
+  put16(bytes, kData, 0x1007U);
+  bytes[kData + 2U] = 8U;
+  bytes[kData + 3U] = 1U;
+  const std::string module_name = "synthetic_module";
+  std::copy(module_name.begin(), module_name.end(),
+            bytes.begin() + static_cast<std::ptrdiff_t>(kData + 4U));
+  put32(bytes, kData + 32U, kBase + 0x200U);
+  put32(bytes, kData + 36U, kBase + 0x40U);
+  put32(bytes, kData + 40U, kBase + 0x64U);
+  put32(bytes, kData + 44U, kBase + 0x80U);
+  put32(bytes, kData + 48U, kBase + 0x98U);
+
+  // Anonymous len-4 syslib export: one function and one variable.
+  put16(bytes, kData + 0x46U, 0x8000U);
+  bytes[kData + 0x48U] = 4U;
+  bytes[kData + 0x49U] = 1U;
+  put16(bytes, kData + 0x4aU, 1U);
+  put32(bytes, kData + 0x4cU, kBase + 0x100U);
+  // Named len-5 export: one function and an alternate-count variable.
+  put32(bytes, kData + 0x50U, kBase + 0x180U);
+  put16(bytes, kData + 0x54U, 0x11U);
+  put16(bytes, kData + 0x56U, 1U);
+  bytes[kData + 0x58U] = 5U;
+  put16(bytes, kData + 0x5aU, 1U);
+  put32(bytes, kData + 0x5cU, kBase + 0x110U);
+  put16(bytes, kData + 0x60U, 1U);
+
+  // One len-6 import with one function and one variable.
+  put32(bytes, kData + 0x80U, kBase + 0x190U);
+  put16(bytes, kData + 0x84U, 0x11U);
+  put16(bytes, kData + 0x86U, 1U);
+  bytes[kData + 0x88U] = 6U;
+  bytes[kData + 0x89U] = 1U;
+  put16(bytes, kData + 0x8aU, 1U);
+  put32(bytes, kData + 0x8cU, kBase + 0x1a0U);
+  put32(bytes, kData + 0x90U, kBase + 0x1b0U);
+  put32(bytes, kData + 0x94U, kBase + 0x1c0U);
+
+  put32(bytes, kData + 0x100U, 0x11111111U);
+  put32(bytes, kData + 0x104U, 0x22222222U);
+  put32(bytes, kData + 0x108U, kBase + 0x220U);
+  put32(bytes, kData + 0x10cU, kBase + 0x224U);
+  put32(bytes, kData + 0x110U, 0x33333333U);
+  put32(bytes, kData + 0x114U, 0x66666666U);
+  put32(bytes, kData + 0x118U, kBase + 0x228U);
+  put32(bytes, kData + 0x11cU, kBase + 0x22cU);
+  const std::string export_name = "SyntheticExport";
+  std::copy(export_name.begin(), export_name.end(),
+            bytes.begin() + static_cast<std::ptrdiff_t>(kData + 0x180U));
+  const std::string import_name = "SyntheticImport";
+  std::copy(import_name.begin(), import_name.end(),
+            bytes.begin() + static_cast<std::ptrdiff_t>(kData + 0x190U));
+  put32(bytes, kData + 0x1a0U, 0x44444444U);
+  // This adjacent word is deliberately not the variable NID. Variable NIDs
+  // live in the SceVariableStub table, not after the function NID table.
+  put32(bytes, kData + 0x1a4U, 0xaaaaaaaaU);
+  put32(bytes, kData + 0x1b0U, 0x03e00008U);
+  put32(bytes, kData + 0x1b4U, 0U);
+  put32(bytes, kData + 0x1c0U, kBase + 0x230U);
+  put32(bytes, kData + 0x1c4U, 0x55555555U);
+  return bytes;
+}
+
 void expect_format_error(const std::function<void()>& operation,
                          const std::string& description) {
   try {
@@ -358,6 +458,24 @@ void test_threadman_rel2_oracle() {
         "threadman REL2 relocation count changed");
   const auto loaded = image.load(0x88000000U);
   check(loaded.entry == 0x88011f68U, "threadman relocated entry changed");
+  check(loaded.module_info.has_value() &&
+            loaded.module_info->runtime_address == 0x8801891cU &&
+            loaded.module_info->attributes == 0x1007U &&
+            loaded.module_info->version == 0x0108U &&
+            loaded.module_info->name == "sceThreadManager" &&
+            loaded.exports.size() == 3U && loaded.imports.size() == 7U,
+        "threadman relocated module-info inventory changed");
+  const auto interrupt = std::find_if(
+      loaded.imports.begin(), loaded.imports.end(),
+      [](const psprecomp::baremetal::ImportLibrary& library) {
+        return library.name == "InterruptManagerForKernel";
+      });
+  check(interrupt != loaded.imports.end() &&
+            interrupt->function_nids.size() == 16U &&
+            interrupt->variable_nids ==
+                std::vector<std::uint32_t>{0x201a1a19U} &&
+            interrupt->variable_stubs == 0x8801958cU,
+        "threadman variable import did not use SceVariableStub NID layout");
   check(sha256(loaded.segments[0].bytes) ==
             "f661870ad84428a1e8903f16ec93823519cdf76503d568211e109dbb5a4dc95b",
         "threadman relocated segment 0 differs from the independent oracle");
@@ -393,6 +511,13 @@ void test_firmware_rel2_corpus() {
   std::size_t no_entry = 0U;
   std::size_t relocation_count = 0U;
   std::size_t loaded_bytes = 0U;
+  std::size_t export_libraries = 0U;
+  std::size_t export_functions = 0U;
+  std::size_t export_variables = 0U;
+  std::size_t anonymous_exports = 0U;
+  std::size_t import_libraries = 0U;
+  std::size_t import_functions = 0U;
+  std::size_t import_variables = 0U;
   std::vector<std::uint8_t> aggregate;
   for (const auto& program : programs) {
     const auto relative = std::filesystem::relative(program, root).generic_string();
@@ -415,6 +540,19 @@ void test_firmware_rel2_corpus() {
     const auto loaded = image.load(0x88000000U);
     check(!loaded.segments.empty(),
           "ordinary 6.61 firmware PRX did not load: " + relative);
+    check(loaded.module_info.has_value(),
+          "ordinary 6.61 firmware PRX lacks module info: " + relative);
+    export_libraries += loaded.exports.size();
+    import_libraries += loaded.imports.size();
+    for (const auto& library : loaded.exports) {
+      export_functions += library.function_nids.size();
+      export_variables += library.variable_nids.size();
+      anonymous_exports += !library.name.has_value();
+    }
+    for (const auto& library : loaded.imports) {
+      import_functions += library.function_nids.size();
+      import_variables += library.variable_nids.size();
+    }
     aggregate.insert(aggregate.end(), relative.begin(), relative.end());
     aggregate.push_back(0U);
     relocation_count += image.compressed_relocations().size();
@@ -434,6 +572,12 @@ void test_firmware_rel2_corpus() {
         "firmware REL2 dialect partition changed");
   check(relocation_count == 1036610U && loaded_bytes == 62571672U,
         "firmware REL2 or loaded-byte aggregate count changed");
+  check(export_libraries == 741U && export_functions == 14694U &&
+            export_variables == 862U && anonymous_exports == 286U,
+        "firmware export inventory aggregate changed");
+  check(import_libraries == 2862U && import_functions == 26538U &&
+            import_variables == 526U,
+        "firmware import inventory aggregate changed");
   check(sha256(aggregate) ==
             "5dd6bf4a2c15ba157d9dec92463c295daf62da79292df3e0e090f674393f35a1",
         "firmware relocated aggregate differs from the independent oracle");
@@ -536,6 +680,154 @@ void test_sectionless_rel2() {
   check(get32(data, 24U) == 0x0a201404U, "REL2 forced J26 failed");
   check(get32(data, 28U) == 0x0e201408U, "REL2 forced JAL26 failed");
   check(loaded.imports.empty(), "sectionless image invented import metadata");
+}
+
+void test_sectionless_module_info_inventory() {
+  constexpr std::uint32_t kBase = 0x08804000U;
+  const auto loaded = PrxImage::parse(
+                          make_module_info_rel2_prx(),
+                          RelocationDialect::loadcore)
+                          .load(kBase);
+  check(loaded.module_info.has_value(),
+        "sectionless p_paddr did not discover SceModuleInfo");
+  check(loaded.module_info->runtime_address == kBase &&
+            loaded.module_info->attributes == 0x1007U &&
+            loaded.module_info->version == 0x0108U &&
+            loaded.module_info->name == "synthetic_module" &&
+            loaded.module_info->global_pointer == kBase + 0x200U &&
+            loaded.module_info->export_top == kBase + 0x40U &&
+            loaded.module_info->import_top == kBase + 0x80U,
+        "SceModuleInfo metadata mismatch");
+  check(loaded.exports.size() == 2U,
+        "sectionless export inventory count mismatch");
+  check(!loaded.exports[0].name.has_value() &&
+            loaded.exports[0].function_nids ==
+                std::vector<std::uint32_t>{0x11111111U} &&
+            loaded.exports[0].variable_nids ==
+                std::vector<std::uint32_t>{0x22222222U} &&
+            loaded.exports[0].function_addresses ==
+                std::vector<std::uint32_t>{kBase + 0x220U} &&
+            loaded.exports[0].variable_addresses ==
+                std::vector<std::uint32_t>{kBase + 0x224U},
+        "anonymous export inventory mismatch");
+  check(loaded.exports[1].name ==
+            std::optional<std::string>("SyntheticExport") &&
+            loaded.exports[1].function_nids ==
+                std::vector<std::uint32_t>{0x33333333U} &&
+            loaded.exports[1].variable_nids ==
+                std::vector<std::uint32_t>{0x66666666U} &&
+            loaded.exports[1].function_addresses ==
+                std::vector<std::uint32_t>{kBase + 0x228U} &&
+            loaded.exports[1].variable_addresses ==
+                std::vector<std::uint32_t>{kBase + 0x22cU},
+        "named len-5 export inventory mismatch");
+  check(loaded.imports.size() == 1U &&
+            loaded.imports[0].name == "SyntheticImport" &&
+            loaded.imports[0].function_nids ==
+                std::vector<std::uint32_t>{0x44444444U} &&
+            loaded.imports[0].variable_nids ==
+                std::vector<std::uint32_t>{0x55555555U} &&
+            loaded.imports[0].variable_relocation_addresses ==
+                std::vector<std::uint32_t>{kBase + 0x230U} &&
+            loaded.imports[0].function_stubs == kBase + 0x1b0U &&
+            loaded.imports[0].variable_stubs == kBase + 0x1c0U,
+        "sectionless import inventory mismatch");
+
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 64U, 0x800003e0U);
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+              bytes, RelocationDialect::loadcore));
+        },
+        "SceModuleInfo outside first PT_LOAD file payload");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 40U, kBase + 0x61U);
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "export record coverage");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 0x50U, kBase + 0x2f0U);
+    std::fill_n(bytes.begin() + 0x100U + 0x2f0U, 16U, 'x');
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "unterminated export name");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    constexpr std::uint32_t kExternalExport = 0x04000000U;
+    constexpr std::uint32_t kExternalVariableRelocations = 0x08400000U;
+    put32(bytes, 0x100U + 0x108U, kExternalExport);
+    put32(bytes, 0x100U + 0x1c0U, kExternalVariableRelocations);
+    const auto external = PrxImage::parse(
+                              bytes, RelocationDialect::loadcore)
+                              .load(kBase);
+    check(external.exports[0].function_addresses ==
+              std::vector<std::uint32_t>{kExternalExport} &&
+              external.imports[0].variable_relocation_addresses ==
+                  std::vector<std::uint32_t>{
+                      kExternalVariableRelocations},
+          "inventory imposed same-module ownership on guest target values");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    bytes[0x100U + 0x48U] = 0U;
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "zero-length export record");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 0x4cU, 0xfffffff8U);
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "unmapped export entry table");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 44U, kBase + 0x98U);
+    put32(bytes, 0x100U + 48U, kBase + 0x80U);
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "reversed import range");
+  }
+  {
+    auto bytes = make_module_info_rel2_prx();
+    put32(bytes, 0x100U + 44U, 0U);
+    put32(bytes, 0x100U + 48U, 0U);
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(PrxImage::parse(
+                                bytes, RelocationDialect::loadcore)
+                                .load(kBase));
+        },
+        "unmapped empty import range endpoint");
+  }
 }
 
 void test_rel2_signed_offsets_and_unaligned_destination() {
@@ -893,6 +1185,7 @@ int main() {
     test_relocations();
     test_relocation_program_header_indices();
     test_sectionless_rel2();
+    test_sectionless_module_info_inventory();
     test_rel2_signed_offsets_and_unaligned_destination();
     test_cpu_corpus_loads();
     test_negative_mutations();

@@ -26,15 +26,24 @@ must select it explicitly, and it is rejected until an independent mapping
 oracle exists. `R_MIPS_REL32`, symbol-based ELF relocations, and segment-backed
 uncompressed `PT_PRX_RELOC` remain outside this M0 input path.
 
-`.lib.stub` records are parsed after relocation into library, NID, and guest
-table-address metadata. This layer has no service resolver and never modifies
-an import call site. The loader itself does not execute guest instructions or
-link the runtime. Sectionless firmware inputs do not carry `.lib.stub` section
-metadata, so their import inventory remains empty until module-info discovery
-from program headers is implemented. `PrxImportBoundary` connects section-backed
-inventory to the cooperative scheduler's pre-instruction stop contract, so an
-unresolved
-function stub fails closed with its library, function index, and NID available
+Section-backed `.lib.stub` records and ordinary sectionless firmware module
+tables are parsed after relocation into library, NID, and guest table-address
+metadata. For sectionless loadcore-dialect inputs whose first `PT_LOAD`
+distinguishes `p_paddr` from `p_vaddr`, the masked physical address locates the
+raw 52-byte `SceModuleInfo` in that segment's file payload. Its translated
+runtime export/import bounds must be monotonic, mapped, and exactly covered by
+supported records. Export NIDs and targets are inventoried; import function
+NIDs come from the NID table, while variable NIDs come from each validated
+variable-stub pair. The optional locked 6.61 gate pins 741 export libraries
+(14,694 functions, 862 variables) and 2,862 import libraries (26,538 functions,
+526 variables) across the 286 ordinary images. The two reboot-dialect images
+remain rejected.
+
+This layer has no service resolver and never modifies an import call site. The
+loader itself does not execute guest instructions or link the runtime.
+`PrxImportBoundary` connects inventory to the cooperative scheduler's
+pre-instruction stop contract, so an unresolved function stub fails closed
+with its library, function index, and NID available
 to the harness. The M0 CPU test places its relocated output in the shipping
 AddressMap/cache-backed Main-RAM model and executes a 31-instruction
 `icache.prx` entry slice through its branch-likely startup path. It stops at

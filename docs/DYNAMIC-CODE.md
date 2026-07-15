@@ -26,8 +26,11 @@ before mutation. Section-backed `SHT_PSPREL` loading and import inventory remain
 available for development PRXs. REL2 inputs currently require
 contiguous `PT_LOAD` headers followed immediately by `PT_PRX_RELOC2`; other
 program-header layouts are rejected because their segment-bit interpretation
-is not yet pinned. Sectionless inputs have no `.lib.stub` inventory; firmware
-linking still needs program-header/module-info import discovery. Early-boot
+is not yet pinned. For ordinary sectionless loadcore-dialect inputs, the first
+`PT_LOAD` `p_paddr` locates the raw 52-byte `SceModuleInfo` within that
+segment's file payload. The loader translates it to a runtime address and,
+after relocation, inventories its bounded export and import record ranges.
+This metadata discovery does not bind libraries or patch guest stubs. Early-boot
 loadcore/sysmem images use a distinct reboot REL2 type dialect; callers must
 select it explicitly, and the loader currently rejects that selection until
 its mapping has an independent oracle.
