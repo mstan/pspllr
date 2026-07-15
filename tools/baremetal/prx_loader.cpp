@@ -155,8 +155,9 @@ std::vector<CompressedRelocation> decode_rel2(
     RelocationDialect dialect) {
   require(dialect != RelocationDialect::unspecified,
           "PT_PRX_RELOC2 requires an explicit relocation dialect");
-  require(dialect == RelocationDialect::loadcore,
-          "reboot REL2 dialect is not implemented");
+  require(dialect == RelocationDialect::loadcore ||
+              dialect == RelocationDialect::reboot,
+          "PT_PRX_RELOC2 dialect is invalid");
   require_range(file_offset, file_size, bytes.size(), "PT_PRX_RELOC2 data");
   require(file_size >= 6U, "PT_PRX_RELOC2 header is truncated");
   const std::size_t end = file_offset + file_size;
@@ -228,7 +229,14 @@ std::vector<CompressedRelocation> decode_rel2(
         (command >> (flag_bits + segment_bits)) & low_mask(type_bits);
     require(type_index != 0U && type_index < type_table_size,
             "PT_PRX_RELOC2 type table index is invalid");
-    const std::uint8_t type = bytes[type_table + type_index];
+    std::uint8_t type = bytes[type_table + type_index];
+    if (dialect == RelocationDialect::reboot) {
+      constexpr std::array<std::uint8_t, 8U> kRebootTypeRemapping{
+          0U, 3U, 6U, 7U, 1U, 2U, 4U, 5U};
+      require(type < kRebootTypeRemapping.size(),
+              "reboot PT_PRX_RELOC2 type is unsupported");
+      type = kRebootTypeRemapping[type];
+    }
     require(type <= 7U, "PT_PRX_RELOC2 relocation type is unsupported");
 
     const unsigned int short_delta_bits =
@@ -667,8 +675,7 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
     image.compressed_relocations_ =
         decode_rel2(image.file_bytes_, file_offset, file_size, image.segments_, dialect);
   }
-  if (!has_sections && rel2_segments == 1U &&
-      dialect == RelocationDialect::loadcore) {
+  if (!has_sections && rel2_segments == 1U) {
     const auto& first = image.segments_.front();
     if (first.physical_address != first.virtual_address) {
       const std::uint32_t raw_offset =

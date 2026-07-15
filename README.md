@@ -43,16 +43,19 @@ scalar-transform bindings moved the remaining 777 non-exception metadata words,
 leaving only 977 `BREAK` instances metadata-only. `SYSCALL` has no words in
 this exact 14-PRX census, so binding its guest COP0 exception entry does not
 change the executable, metadata, or unknown word totals.
-The PRX loader now accepts canonical sectionless firmware ELFs and applies
-loadcore-dialect `PT_PRX_RELOC2`, including signed compressed offsets and
-unaligned destinations. Its optional locked-dump gate relocates all 286
-ordinary 6.61 firmware PRXs, preserves the 44 no-entry sentinels, and rejects
-the two distinct reboot-dialect modules until that path has its own exact
-oracle. For those 286 ordinary images it now discovers relocated
-`SceModuleInfo` from the first `PT_LOAD` program header and inventories 741
-export libraries (14,694 functions and 862 variables) plus 2,862 import
-libraries (26,538 functions and 526 variables). Linking and guest-stub patching
-remain open.
+The PRX loader now accepts canonical sectionless firmware ELFs and explicitly
+selected ordinary-loadcore or early-reboot `PT_PRX_RELOC2`, including signed
+compressed offsets and unaligned destinations. Its optional locked-dump gate
+relocates all 288 6.61 firmware PRXs and preserves the 44 no-entry sentinels.
+Independent decoders pin SysMem's 2,952 and LoadCore's 1,341 reboot
+relocations, exact relocated hashes at caller-selected bases, and module-info
+inventories. Across all images the loader inventories 753 export libraries
+(15,072 functions and 866 variables) plus 2,868 import libraries (26,590
+functions and 526 variables). The guest-only function linker applies
+LoadCore-compatible name/version/NOLINK/privilege selection and direct,
+syscall, missing-NID, and weak-unresolved stub shapes without a host NID
+service table. The complete potential-provider graph has no strong unresolved
+function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,
 and independent functional I/D cache state. It matches the independent P0

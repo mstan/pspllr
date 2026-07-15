@@ -31,9 +31,13 @@ is not yet pinned. For ordinary sectionless loadcore-dialect inputs, the first
 segment's file payload. The loader translates it to a runtime address and,
 after relocation, inventories its bounded export and import record ranges.
 This metadata discovery does not bind libraries or patch guest stubs. Early-boot
-loadcore/sysmem images use a distinct reboot REL2 type dialect; callers must
-select it explicitly, and the loader currently rejects that selection until
-its mapping has an independent oracle.
+loadcore/sysmem images use a distinct reboot REL2 type dialect, selected
+explicitly rather than guessed from overlapping tables. Its raw type mapping
+`{0,3,6,7,1,2,4,5}` is applied before the ordinary relocation engine. Locked
+independent oracles cover 2,952 SysMem and 1,341 LoadCore relocations, exact
+post-relocation hashes at caller-selected bases, entries, segment layouts, and
+module-info inventories. The loader rejects either image when the ordinary
+dialect is selected.
 
 The adjacent function-link specification consumes resident libraries in exact
 LoadCore lookup order (newest hash-bucket head first, not chronological
@@ -45,9 +49,10 @@ actual write. A missing function NID or accepted weak-unresolved library becomes
 Syscall links consume caller-supplied indices already allocated by guest
 LoadCore and write `JR RA; SYSCALL`. They do not allocate a host NID handler.
 
-The locked 6.61 potential-provider graph has 13,429 unique direct, 3,593 unique syscall, 7,523
-multi-provider direct, 366 multi-provider syscall, and 1,627 unresolved
-function imports. It is a corpus compatibility census, not a boot closure.
+The complete locked 6.61 potential-provider graph has 14,817 unique direct,
+3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,
+and 26 weak-unresolved function imports. It is a corpus compatibility census,
+not a boot closure.
 Ambiguous providers are expected across mutually exclusive
 model modules, so the complete runtime must preserve the selected boot set and
 LoadCore bucket order rather than flatten the corpus by name. The current golden

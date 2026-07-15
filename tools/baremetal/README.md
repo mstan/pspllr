@@ -22,8 +22,10 @@ layouts fail closed.
 REL2 inputs require an explicit dialect selection; the default used by
 section-backed development inputs rejects them.
 Early-boot loadcore/sysmem images use a distinct reboot type dialect. Callers
-must select it explicitly, and it is rejected until an independent mapping
-oracle exists. `R_MIPS_REL32`, symbol-based ELF relocations, and segment-backed
+must select it explicitly; its raw-to-canonical operation map is
+`{0,3,6,7,1,2,4,5}`. Independent stream decoders pin 2,952 SysMem and 1,341
+LoadCore relocations plus exact relocated hashes, layouts, entries, and module
+metadata. `R_MIPS_REL32`, symbol-based ELF relocations, and segment-backed
 uncompressed `PT_PRX_RELOC` remain outside this M0 input path.
 
 Section-backed `.lib.stub` records and ordinary sectionless firmware module
@@ -36,8 +38,9 @@ supported records. Export NIDs and targets are inventoried; import function
 NIDs come from the NID table, while variable NIDs come from each validated
 variable-stub pair. The optional locked 6.61 gate pins 741 export libraries
 (14,694 functions, 862 variables) and 2,862 import libraries (26,538 functions,
-526 variables) across the 286 ordinary images. The two reboot-dialect images
-remain rejected.
+526 variables) across the 286 ordinary images. Including the two reboot images
+raises the inventory to 753 export libraries (15,072 functions, 866 variables)
+and 2,868 import libraries (26,590 functions, 526 variables).
 
 `prx_linker` provides the next guest-only function mutation boundary. It takes
 resident libraries in LoadCore lookup order (newest hash-bucket head first),
@@ -50,10 +53,11 @@ mutate the importer. Variable relocation programs, resident registration and
 release state, and syscall-table allocation remain separate unfinished
 boundaries rather than guessed behavior.
 
-The locked firmware gate also pins 142 kernel and 144 user modules and the full
-potential-provider graph: 13,429 unique direct, 3,593 unique syscall, 7,523
-multi-provider direct, 366 multi-provider syscall, and 1,627 unresolved
-imports. Its concrete mutation oracle loads ThreadMan at `0x88000000` and
+The locked firmware gate pins 144 kernel and 144 user modules and the complete
+potential-provider graph: 14,817 unique direct, 3,835 unique syscall, 7,546
+multi-provider direct, 366 multi-provider syscall, and 26 weak-unresolved
+imports; no strong function remains unresolved. Its concrete mutation oracle
+loads ThreadMan at `0x88000000` and
 InterruptMan at `0x88200000`, then validates all 16 direct
 `InterruptManagerForKernel` stubs including the first `J` opcode `0x0a080b01`.
 The loader itself does not execute guest instructions.

@@ -156,6 +156,16 @@ std::vector<std::uint8_t> rel2_prefix() {
   };
 }
 
+std::vector<std::uint8_t> reboot_rel2_prefix() {
+  return {
+      0U, 0U, 3U, 3U,
+      8U, 0U, 1U, 3U, 5U, 9U, 0x11U, 0x13U,
+      // Reboot's raw types 4,5,1,6,7,2,3 map to ordinary operations
+      // R16,R32,R26,HI16,LO16,J26,JAL26 respectively.
+      8U, 4U, 5U, 1U, 6U, 7U, 2U, 3U,
+  };
+}
+
 void append16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
   bytes.push_back(static_cast<std::uint8_t>(value));
   bytes.push_back(static_cast<std::uint8_t>(value >> 8U));
@@ -513,6 +523,158 @@ void test_threadman_rel2_oracle() {
 #endif
 
 #ifdef PSP_FIRMWARE_FLASH0
+std::vector<std::uint8_t> read_binary_file(const std::filesystem::path& path) {
+  std::ifstream stream(path, std::ios::binary);
+  check(stream.good(), "could not open firmware oracle: " + path.string());
+  std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>(stream), {});
+  check(!stream.bad(), "could not read firmware oracle: " + path.string());
+  return bytes;
+}
+
+void test_reboot_rel2_firmware_oracles() {
+  const std::filesystem::path root(PSP_FIRMWARE_FLASH0);
+  const auto sysmem_image = PrxImage::from_file(
+      (root / "kd/sysmem.prx").string(), RelocationDialect::reboot);
+  const auto loadcore_image = PrxImage::from_file(
+      (root / "kd/loadcore.prx").string(), RelocationDialect::reboot);
+  check(sysmem_image.compressed_relocations().size() == 2952U &&
+            loadcore_image.compressed_relocations().size() == 1341U,
+        "reboot REL2 relocation counts changed");
+  std::array<std::size_t, 8U> sysmem_types{};
+  std::array<std::size_t, 8U> loadcore_types{};
+  for (const auto& relocation : sysmem_image.compressed_relocations()) {
+    ++sysmem_types[relocation.type];
+  }
+  for (const auto& relocation : loadcore_image.compressed_relocations()) {
+    ++loadcore_types[relocation.type];
+  }
+  check(sysmem_types == std::array<std::size_t, 8U>{
+                              0U, 0U, 713U, 0U, 443U, 569U, 504U, 723U} &&
+            loadcore_types == std::array<std::size_t, 8U>{
+                                  0U, 0U, 123U, 0U, 270U, 313U, 261U, 374U},
+        "reboot REL2 canonical type partition changed");
+
+  const auto sysmem = sysmem_image.load(0x88000000U);
+  const auto loadcore = loadcore_image.load(0x88020000U);
+  std::vector<std::uint8_t> sysmem_bytes = sysmem.segments[0].bytes;
+  sysmem_bytes.insert(sysmem_bytes.end(), sysmem.segments[1].bytes.begin(),
+                      sysmem.segments[1].bytes.end());
+  std::vector<std::uint8_t> loadcore_bytes = loadcore.segments[0].bytes;
+  loadcore_bytes.insert(loadcore_bytes.end(), loadcore.segments[1].bytes.begin(),
+                        loadcore.segments[1].bytes.end());
+  check(sha256(sysmem_bytes) ==
+            "135a2fc7c745ab6d04b056a75daa156f766d4d67819de06642d56493c2dd8e58" &&
+            sha256(loadcore_bytes) ==
+            "6dc5211aaa0f0b2d20759223c1965405273f840cd9a62529c36546420f6b8fdf",
+        "reboot REL2 relocated bytes differ from independent oracle");
+  check(sysmem.entry == 0x88010a90U && loadcore.entry == 0x88020af8U &&
+            sysmem.segments[0].bytes.size() == 0x13b0cU &&
+            sysmem.segments[1].bytes.size() == 0x0ac4U &&
+            loadcore.segments[0].bytes.size() == 0x8098U &&
+            loadcore.segments[1].bytes.size() == 0x22acU,
+        "reboot module segment layout changed");
+  check(sysmem.module_info.has_value() &&
+            sysmem.module_info->runtime_address == 0x88011f4cU &&
+            sysmem.module_info->name == "sceSystemMemoryManager" &&
+            sysmem.module_info->attributes == 0x1007U &&
+            sysmem.exports.size() == 10U && sysmem.imports.empty(),
+        "SysMem module-info inventory changed");
+  check(loadcore.module_info.has_value() &&
+            loadcore.module_info->runtime_address == 0x88027980U &&
+            loadcore.module_info->name == "sceLoaderCore" &&
+            loadcore.module_info->attributes == 0x3007U &&
+            loadcore.exports.size() == 2U && loadcore.imports.size() == 6U,
+        "LoadCore module-info inventory changed");
+  check(sysmem.exports[1].name ==
+            std::optional<std::string>("SysMemForKernel") &&
+            sysmem.exports[1].function_nids.size() == 105U &&
+            loadcore.exports[1].name ==
+            std::optional<std::string>("LoadCoreForKernel") &&
+            loadcore.exports[1].function_nids.size() == 34U &&
+            loadcore.imports[0].name == "SysMemForKernel" &&
+            loadcore.imports[0].function_nids.size() == 16U,
+        "reboot foundation library inventory changed");
+  std::size_t foundation_export_functions = 0U;
+  std::size_t foundation_export_variables = 0U;
+  std::size_t foundation_import_functions = 0U;
+  for (const auto* module : {&sysmem, &loadcore}) {
+    for (const auto& library : module->exports) {
+      foundation_export_functions += library.function_nids.size();
+      foundation_export_variables += library.variable_nids.size();
+    }
+    for (const auto& library : module->imports) {
+      foundation_import_functions += library.function_nids.size();
+    }
+  }
+  check(foundation_export_functions == 378U &&
+            foundation_export_variables == 4U &&
+            foundation_import_functions == 52U,
+        "reboot foundation aggregate inventory changed");
+
+  const auto sysmem_path = root / "kd/sysmem.prx";
+  for (const auto& program :
+       {sysmem_path, root / "kd/loadcore.prx"}) {
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::from_file(program.string(),
+                                  RelocationDialect::loadcore)
+                  .load(0x88000000U));
+        },
+        "reboot module decoded with ordinary REL2 numbering");
+  }
+  {
+    auto bytes = read_binary_file(sysmem_path);
+    bytes[0x13ca0U] = 1U;
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "reboot REL2 reserved header mutation");
+  }
+  {
+    auto bytes = read_binary_file(sysmem_path);
+    bytes[0x13ca5U] = 6U;
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "reboot REL2 invalid base offset mode");
+  }
+  {
+    auto bytes = read_binary_file(sysmem_path);
+    bytes[0x13cadU] = 8U;
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "reboot REL2 raw type outside remap");
+  }
+  {
+    auto bytes = read_binary_file(sysmem_path);
+    bytes[0x13cb2U] ^= 8U;
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "reboot REL2 base redirected to undersized segment");
+  }
+  {
+    auto bytes = read_binary_file(sysmem_path);
+    put32(bytes, 0x84U, 0x1af3U);
+    expect_format_error(
+        [&] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "reboot REL2 command boundary truncation");
+  }
+}
+
 void test_real_firmware_function_link() {
   constexpr std::uint32_t kImporterBase = 0x88000000U;
   constexpr std::uint32_t kExporterBase = 0x88200000U;
@@ -604,12 +766,6 @@ void test_firmware_rel2_corpus() {
   for (const auto& program : programs) {
     const auto relative = std::filesystem::relative(program, root).generic_string();
     if (relative == "kd/loadcore.prx" || relative == "kd/sysmem.prx") {
-      expect_format_error(
-          [&program] {
-            static_cast<void>(PrxImage::from_file(
-                program.string(), RelocationDialect::reboot));
-          },
-          "explicit reboot-dialect firmware image");
       ++reboot;
       continue;
     }
@@ -671,69 +827,84 @@ void test_firmware_rel2_corpus() {
             "5dd6bf4a2c15ba157d9dec92463c295daf62da79292df3e0e090f674393f35a1",
         "firmware relocated aggregate differs from the independent oracle");
 
-  std::array<std::size_t, 2U> unique_direct{};
-  std::array<std::size_t, 2U> unique_syscall{};
-  std::array<std::size_t, 2U> multi_direct{};
-  std::array<std::size_t, 2U> multi_syscall{};
-  std::array<std::size_t, 2U> unresolved{};
-  for (const auto& importing_module : loaded_modules) {
-    const bool importer_kernel =
-        (importing_module.module_info->attributes & 0x1e00U) == 0x1000U;
-    for (const auto& imports : importing_module.imports) {
-      const std::size_t weak =
-          (imports.attributes & psprecomp::baremetal::kLibraryWeakImport) != 0U
-              ? 1U
-              : 0U;
-      for (const auto nid : imports.function_nids) {
-        std::size_t providers = 0U;
-        std::optional<bool> syscall_kind;
-        for (const auto& exporting_module : loaded_modules) {
-          const bool exporter_kernel =
-              (exporting_module.module_info->attributes & 0x1e00U) == 0x1000U;
-          for (const auto& exports : exporting_module.exports) {
-            if (!exports.name.has_value() || *exports.name != imports.name ||
-                exports.version < imports.version ||
-                (exports.attributes &
-                 psprecomp::baremetal::kLibraryNoLinkExport) != 0U) {
-              continue;
+  const auto graph_census = [](const std::vector<LoadedPrx>& modules) {
+    std::array<std::array<std::size_t, 2U>, 5U> counts{};
+    for (const auto& importing_module : modules) {
+      const bool importer_kernel =
+          (importing_module.module_info->attributes & 0x1e00U) == 0x1000U;
+      for (const auto& imports : importing_module.imports) {
+        const std::size_t weak =
+            (imports.attributes & psprecomp::baremetal::kLibraryWeakImport) != 0U
+                ? 1U
+                : 0U;
+        for (const auto nid : imports.function_nids) {
+          std::size_t providers = 0U;
+          std::optional<bool> syscall_kind;
+          for (const auto& exporting_module : modules) {
+            const bool exporter_kernel =
+                (exporting_module.module_info->attributes & 0x1e00U) ==
+                0x1000U;
+            for (const auto& exports : exporting_module.exports) {
+              if (!exports.name.has_value() || *exports.name != imports.name ||
+                  exports.version < imports.version ||
+                  (exports.attributes &
+                   psprecomp::baremetal::kLibraryNoLinkExport) != 0U) {
+                continue;
+              }
+              const bool syscall =
+                  (exports.attributes &
+                   psprecomp::baremetal::kLibrarySyscallExport) != 0U;
+              const bool privilege_match =
+                  exporter_kernel
+                      ? (importer_kernel ? !syscall : syscall)
+                      : !importer_kernel;
+              if (!privilege_match ||
+                  std::find(exports.function_nids.begin(),
+                            exports.function_nids.end(), nid) ==
+                      exports.function_nids.end()) {
+                continue;
+              }
+              check(!syscall_kind.has_value() || *syscall_kind == syscall,
+                    "eligible providers disagree on direct/syscall technique");
+              syscall_kind = syscall;
+              ++providers;
             }
-            const bool syscall =
-                (exports.attributes &
-                 psprecomp::baremetal::kLibrarySyscallExport) != 0U;
-            const bool privilege_match =
-                exporter_kernel
-                    ? (importer_kernel ? !syscall : syscall)
-                    : !importer_kernel;
-            if (!privilege_match ||
-                std::find(exports.function_nids.begin(),
-                          exports.function_nids.end(), nid) ==
-                    exports.function_nids.end()) {
-              continue;
-            }
-            check(!syscall_kind.has_value() || *syscall_kind == syscall,
-                  "eligible providers disagree on direct/syscall technique");
-            syscall_kind = syscall;
-            ++providers;
           }
-        }
-        if (providers == 0U) {
-          ++unresolved[weak];
-        } else if (providers == 1U) {
-          ++(syscall_kind.value() ? unique_syscall[weak]
-                                  : unique_direct[weak]);
-        } else {
-          ++(syscall_kind.value() ? multi_syscall[weak]
-                                  : multi_direct[weak]);
+          if (providers == 0U) {
+            ++counts[4U][weak];
+          } else if (providers == 1U) {
+            ++counts[syscall_kind.value() ? 1U : 0U][weak];
+          } else {
+            ++counts[syscall_kind.value() ? 3U : 2U][weak];
+          }
         }
       }
     }
-  }
-  check(unique_direct == std::array<std::size_t, 2U>{6044U, 7385U} &&
-            unique_syscall == std::array<std::size_t, 2U>{3344U, 249U} &&
-            multi_direct == std::array<std::size_t, 2U>{7322U, 201U} &&
-            multi_syscall == std::array<std::size_t, 2U>{313U, 53U} &&
-            unresolved == std::array<std::size_t, 2U>{1423U, 204U},
+    return counts;
+  };
+  const auto ordinary_graph = graph_census(loaded_modules);
+  check(ordinary_graph[0U] == std::array<std::size_t, 2U>{6044U, 7385U} &&
+            ordinary_graph[1U] == std::array<std::size_t, 2U>{3344U, 249U} &&
+            ordinary_graph[2U] == std::array<std::size_t, 2U>{7322U, 201U} &&
+            ordinary_graph[3U] == std::array<std::size_t, 2U>{313U, 53U} &&
+            ordinary_graph[4U] == std::array<std::size_t, 2U>{1423U, 204U},
         "firmware function-link graph partition changed");
+
+  loaded_modules.push_back(
+      PrxImage::from_file((root / "kd/sysmem.prx").string(),
+                          RelocationDialect::reboot)
+          .load(0x88000000U));
+  loaded_modules.push_back(
+      PrxImage::from_file((root / "kd/loadcore.prx").string(),
+                          RelocationDialect::reboot)
+          .load(0x88020000U));
+  const auto complete_graph = graph_census(loaded_modules);
+  check(complete_graph[0U] == std::array<std::size_t, 2U>{7244U, 7573U} &&
+            complete_graph[1U] == std::array<std::size_t, 2U>{3586U, 249U} &&
+            complete_graph[2U] == std::array<std::size_t, 2U>{7322U, 224U} &&
+            complete_graph[3U] == std::array<std::size_t, 2U>{313U, 53U} &&
+            complete_graph[4U] == std::array<std::size_t, 2U>{0U, 26U},
+        "complete firmware function-link graph partition changed");
 }
 #endif
 
@@ -1004,6 +1175,48 @@ void test_sectionless_rel2() {
   check(get32(data, 24U) == 0x0a201404U, "REL2 forced J26 failed");
   check(get32(data, 28U) == 0x0e201408U, "REL2 forced JAL26 failed");
   check(loaded.imports.empty(), "sectionless image invented import metadata");
+}
+
+void test_reboot_rel2_mapping() {
+  auto rel2 = reboot_rel2_prefix();
+  append16(rel2, 1U);
+  append16(rel2, rel2_command(2U, 1U, 1U, 0));
+  append16(rel2, rel2_command(2U, 1U, 2U, 4));
+  append16(rel2, rel2_command(2U, 1U, 3U, 4));
+  append16(rel2, rel2_command(6U, 1U, 4U, 4));
+  append16(rel2, 0xfffcU);
+  append16(rel2, rel2_command(5U, 1U, 4U, 4));
+  append16(rel2, rel2_command(2U, 1U, 5U, 4));
+  append16(rel2, rel2_command(2U, 1U, 6U, 4));
+  append16(rel2, rel2_command(2U, 1U, 7U, 4));
+
+  auto bytes = make_rel2_prx(rel2);
+  put32(bytes, 0x100U, 0x24010001U);
+  put32(bytes, 0x104U, 0x20U);
+  // Raw reboot type 1 must preserve this JAL opcode; mapping it to forced-J
+  // would otherwise produce the same result as a J input.
+  put32(bytes, 0x108U, 0x0c000004U);
+  put32(bytes, 0x10cU, 0x3c010000U);
+  put32(bytes, 0x110U, 0x3c020001U);
+  put32(bytes, 0x114U, 0x2421fffcU);
+  put32(bytes, 0x118U, 0x0c000004U);
+  put32(bytes, 0x11cU, 0x08000008U);
+
+  const auto image = PrxImage::parse(
+      std::move(bytes), RelocationDialect::reboot);
+  check(image.compressed_relocations().size() == 8U,
+        "reboot REL2 relocation inventory mismatch");
+  const auto loaded = image.load(0x08804000U);
+  const auto& data = loaded.segments.front().bytes;
+  check(get32(data, 0U) == 0x24015001U &&
+            get32(data, 4U) == 0x08805020U &&
+            get32(data, 8U) == 0x0e201404U &&
+            get32(data, 12U) == 0x3c010880U &&
+            get32(data, 16U) == 0x3c020881U &&
+            get32(data, 20U) == 0x24214ffcU &&
+            get32(data, 24U) == 0x0a201404U &&
+            get32(data, 28U) == 0x0e201408U,
+        "reboot REL2 type remapping diverged");
 }
 
 void test_sectionless_module_info_inventory() {
@@ -1311,10 +1524,10 @@ void test_negative_mutations() {
         "REL2 without an explicit dialect");
     expect_format_error(
         [&bytes] {
-          static_cast<void>(
-              PrxImage::parse(bytes, RelocationDialect::reboot));
+          static_cast<void>(PrxImage::parse(
+              bytes, static_cast<RelocationDialect>(0xffU)));
         },
-        "explicitly unsupported reboot REL2 dialect");
+        "REL2 with an invalid explicit dialect");
   }
   {
     auto bytes = make_rel2_prx(rel2_prefix());
@@ -1504,6 +1717,7 @@ int main() {
     test_threadman_rel2_oracle();
 #endif
 #ifdef PSP_FIRMWARE_FLASH0
+    test_reboot_rel2_firmware_oracles();
     test_real_firmware_function_link();
     test_firmware_rel2_corpus();
 #endif
@@ -1511,6 +1725,7 @@ int main() {
     test_relocations();
     test_relocation_program_header_indices();
     test_sectionless_rel2();
+    test_reboot_rel2_mapping();
     test_sectionless_module_info_inventory();
     test_rel2_signed_offsets_and_unaligned_destination();
     test_cpu_corpus_loads();

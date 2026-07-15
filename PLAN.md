@@ -20,20 +20,23 @@ bitfield/transform tranche moves another 777, leaving `BREAK` as
 the only metadata-only instruction in this census. `SYSCALL` occurs zero times
 in the exact 14-PRX census, so its new executable binding leaves the word
 totals unchanged. The loader now handles
-canonical sectionless firmware ELFs and loadcore-dialect `PT_PRX_RELOC2`; the
-locked-dump gate relocates 286 ordinary 6.61 PRXs and explicitly rejects the
-two reboot-dialect modules pending a distinct exact oracle. Program-header
-module-info discovery now inventories 741 export libraries with 14,694
-functions and 862 variables, and 2,862 import libraries with 26,538 functions
-and 526 variables. A guest-only function linker now enforces LoadCore's
+canonical sectionless firmware ELFs and both ordinary-loadcore and early-reboot
+`PT_PRX_RELOC2` type dialects. The locked-dump gate relocates all 288 6.61
+PRXs, including SysMem's 2,952 and LoadCore's 1,341 reboot relocations against
+independent byte hashes. Program-header module-info discovery now inventories
+753 export libraries with 15,072 functions and 866 variables, and 2,868 import
+libraries with 26,590 functions and 526 variables. A guest-only function
+linker now enforces LoadCore's
 name/version/NOLINK/privilege rules and writes direct, syscall, missing-NID,
 and weak-unresolved stub shapes without a host NID service table. The locked
-firmware potential-provider graph partitions all 26,538 imports into 13,429 unique direct, 3,593
-unique syscall, 7,523 multi-provider direct, 366 multi-provider syscall, and
-1,627 unresolved routes; the real ThreadMan-to-InterruptManager pair mutates
-16 direct stubs at distinct load bases. Resident registry/bucket-order state, exact guest
-syscall allocation/table mutation, retry/release bookkeeping, and variable
-relocation programs remain open. The executor
+firmware potential-provider graph partitions all 26,590 imports into 14,817
+unique direct, 3,835 unique syscall, 7,546 multi-provider direct, 366
+multi-provider syscall, and
+26 weak-unresolved routes with no strong unresolved functions. The real
+ThreadMan-to-InterruptManager pair mutates
+16 direct stubs at distinct load bases. Resident registry/bucket-order state,
+exact guest syscall allocation/table mutation, retry/release bookkeeping, and
+variable relocation programs remain open. The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0

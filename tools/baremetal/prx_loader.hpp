@@ -20,8 +20,8 @@ enum class RelocationDialect : std::uint8_t {
   // The REL2 type numbering consumed by loadcore and ordinary firmware PRXs.
   loadcore,
   // Early-boot loadcore/sysmem images use a different type numbering.  It is
-  // an explicit option so callers cannot accidentally apply loadcore rules;
-  // this loader currently rejects it rather than guessing at boot semantics.
+  // an explicit option so callers cannot accidentally apply ordinary
+  // loadcore rules.
   reboot,
 };
 
@@ -149,10 +149,11 @@ class PrxImage final {
   [[nodiscard]] const std::vector<CompressedRelocation>&
   compressed_relocations() const noexcept;
 
-  // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL or loadcore-dialect
-  // PT_PRX_RELOC2 relocations, then inventories section-backed imports or the
-  // sectionless module-info export/import ranges. It deliberately does not
-  // execute guest code, bind imports, or patch guest stubs.
+  // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL or the explicitly
+  // selected ordinary/reboot PT_PRX_RELOC2 dialect, then inventories
+  // section-backed imports or the sectionless module-info export/import
+  // ranges. It deliberately does not execute guest code, bind imports, or
+  // patch guest stubs.
   [[nodiscard]] LoadedPrx load(std::uint32_t load_address) const;
 
  private:
