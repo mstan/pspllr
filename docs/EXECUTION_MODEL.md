@@ -61,8 +61,10 @@ code 8. It writes the Allegrex SCCODE byte offset as `CODE20 << 2`, leaves
 BadVAddr untouched, and handles ordinary, branch-delay, and already-EXL entry.
 The exact 14-PRX census contains zero `SYSCALL` words, so its 348,217 executable,
 977 metadata-only, and 3,702 unknown totals do not change. Guest CP0 register
-instructions, ERET, the syscall table, and handler execution remain outside
-this slice; this is exception entry rather than a syscall round trip. An
+instructions, ERET, table dispatch, and handler execution remain outside this
+CPU slice; the adjacent loader specification now models LoadCore's guest
+syscall-table allocation and link-time mutation, but this executor still stops
+at exception entry rather than completing a syscall round trip. An
 annulled likely delay slot is neither fetched nor exposed to a same-boundary
 scheduler event.
 Allegrex EBase is treated as the direct handler address; BEV selects the PSP

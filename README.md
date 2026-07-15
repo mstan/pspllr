@@ -54,7 +54,11 @@ inventories. Across all images the loader inventories 753 export libraries
 functions and 526 variables). The guest-only function linker applies
 LoadCore-compatible name/version/NOLINK/privilege selection and direct,
 syscall, missing-NID, and weak-unresolved stub shapes without a host NID
-service table. The complete potential-provider graph has no strong unresolved
+service table. A stateful 4096-slot guest table now reproduces LoadCore's
+Count-derived padding and rotation, first-fit allocation, target masking and
+link-time unmasking, and non-clearing coalesced release. Allocation handles are
+generation-safe and bound to the exact ordered resident targets before any
+guest mutation. The complete potential-provider graph has no strong unresolved
 function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,

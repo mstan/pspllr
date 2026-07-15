@@ -22,6 +22,7 @@ namespace {
 
 using psprecomp::baremetal::FormatError;
 using psprecomp::baremetal::FunctionLinkStatus;
+using psprecomp::baremetal::GuestSyscallTable;
 using psprecomp::baremetal::LibraryPrivilege;
 using psprecomp::baremetal::LoadedPrx;
 using psprecomp::baremetal::LoadedSegment;
@@ -908,6 +909,128 @@ void test_firmware_rel2_corpus() {
 }
 #endif
 
+void test_guest_syscall_table() {
+  constexpr std::uint32_t kSeed = 0x2042U;
+  constexpr std::uint32_t kUndefined = 0x88001000U;
+  constexpr std::uint32_t kPoison = 0x88002000U;
+  GuestSyscallTable table(kSeed, kUndefined, kPoison);
+  check(table.logical_seed() == kSeed && table.byte_seed() == kSeed * 4U &&
+            table.target(kSeed) == kUndefined &&
+            table.target(kSeed + 4095U) == kUndefined,
+        "guest syscall table initialization changed");
+
+  const auto first_result = table.allocate(
+      {0x88010000U, 0x88020000U, 0x08030000U}, 2U, 5U);
+  check(first_result.has_value(), "first syscall reservation failed");
+  const auto first = *first_result;
+  check(first.relative_start() == 0U && first.extra_entries() == 3U &&
+            first.reserved_entries() == 6U && first.rotation() == 2U &&
+            first.function_indices() ==
+                std::vector<std::uint32_t>{kSeed + 2U, kSeed + 3U,
+                                           kSeed + 4U},
+        "Count-derived syscall reservation layout changed");
+  check(table.target(kSeed + 2U) == 0x08010000U &&
+            table.target(kSeed + 3U) == 0x08020000U &&
+            table.target(kSeed + 4U) == 0x08030000U &&
+            table.target(kSeed) == kPoison &&
+            table.target(kSeed + 1U) == kPoison &&
+            table.target(kSeed + 5U) == kPoison,
+        "syscall function masking or poison permutation changed");
+
+  constexpr std::uint32_t kImporterBase = 0x08800000U;
+  LoadedPrx importer;
+  importer.segments.push_back(
+      LoadedSegment{kImporterBase, std::vector<std::uint8_t>(0x20U, 0xaaU)});
+  psprecomp::baremetal::ImportLibrary imports;
+  imports.name = "RotatedSyscalls";
+  imports.function_nids = {0x22222222U, 0x99999999U};
+  imports.function_stubs = kImporterBase;
+  importer.imports.push_back(imports);
+  psprecomp::baremetal::ExportLibrary exports;
+  exports.name = "RotatedSyscalls";
+  exports.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  exports.function_nids = {0x11111111U, 0x22222222U, 0x33333333U};
+  exports.function_addresses = {0x88010000U, 0x88020000U, 0x08030000U};
+  const auto link_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::user,
+      {{&exports, LibraryPrivilege::kernel, &table, &first}});
+  check(link_report.status == FunctionLinkStatus::linked &&
+            link_report.syscall_stubs == 1U &&
+            link_report.unresolved_stubs == 1U &&
+            get_runtime32(importer, kImporterBase) == 0x03e00008U &&
+            get_runtime32(importer, kImporterBase + 4U) ==
+                encode_syscall(kSeed + 3U) &&
+            get_runtime32(importer, kImporterBase + 8U) == 0x0000054cU &&
+            get_runtime32(importer, kImporterBase + 12U) == 0U &&
+            table.target(kSeed + 2U) == 0x08010000U &&
+            table.target(kSeed + 3U) == 0x88020000U &&
+            table.target(kSeed + 4U) == 0x08030000U &&
+            table.target(kSeed) == kPoison,
+        "rotated syscall link unmasked or patched the wrong guest entry");
+
+  const auto second_result = table.allocate({0x88040000U}, 0U, 99U);
+  check(second_result.has_value() && second_result->relative_start() == 6U &&
+            second_result->reserved_entries() == 2U &&
+            second_result->rotation() == 0U,
+        "syscall allocator is not first-fit");
+  const auto second = *second_result;
+  const auto stale_first = first;
+  const auto stale_target = table.target(kSeed + 2U);
+  check(table.release(first) && table.target(kSeed + 2U) == stale_target,
+        "syscall release cleared table contents instead of allocator metadata");
+
+  const auto reused_result = table.allocate({0x88050000U}, 0U, 0U);
+  check(reused_result.has_value() && reused_result->relative_start() == 0U,
+        "released syscall range was not reused by first fit");
+  const auto reused = *reused_result;
+  check(!table.release(stale_first) && table.owns(reused),
+        "stale syscall handle released a newer reservation at the same start");
+
+  GuestSyscallTable other(kSeed, kUndefined, kPoison);
+  check(!other.owns(reused),
+        "syscall allocation was accepted by a different guest table");
+  expect_format_error(
+      [&] { other.unmask_function(reused, 0U); },
+      "cross-table syscall allocation");
+  check(table.release(reused) && table.release(second),
+        "adjacent syscall ranges did not release");
+
+  std::vector<std::uint32_t> full_targets(4092U, 0x88060000U);
+  const auto full_result = table.allocate(full_targets, 3U, 4091U);
+  check(full_result.has_value() && full_result->relative_start() == 0U &&
+            full_result->reserved_entries() == 4096U &&
+            !table.allocate({}, 0U, 0U).has_value(),
+        "coalesced syscall table did not support exact-fit/exhaustion");
+  check(table.release(*full_result), "exact-fit syscall release failed");
+
+  const auto padding_only = table.allocate({}, 3U, 0xffffffffU);
+  check(padding_only.has_value() && padding_only->reserved_entries() == 4U &&
+            padding_only->extra_entries() == 4U &&
+            padding_only->rotation() == 0U &&
+            padding_only->function_indices().empty(),
+        "zero-function syscall reservation changed");
+  check(table.release(*padding_only),
+        "zero-function syscall reservation did not release");
+
+  expect_format_error(
+      [&] {
+        GuestSyscallTable invalid_seed(0x000ff001U, kUndefined, kPoison);
+        static_cast<void>(invalid_seed);
+      },
+      "syscall seed outside 20-bit code space");
+  expect_format_error(
+      [&] {
+        static_cast<void>(table.allocate(
+            std::vector<std::uint32_t>(4096U, 0x88000000U), 0U, 0U));
+      },
+      "oversized syscall allocation");
+  expect_format_error([&] { static_cast<void>(table.target(kSeed - 1U)); },
+                      "syscall index below seed");
+  expect_format_error(
+      [&] { static_cast<void>(table.target(kSeed + 4096U)); },
+      "syscall index beyond table");
+}
+
 void test_function_linker() {
   constexpr std::uint32_t kBase = 0x88000000U;
   constexpr std::uint32_t kStub = kBase + 0x20U;
@@ -944,15 +1067,45 @@ void test_function_linker() {
         "direct function link did not preserve delay slot or reject missing NID");
 
   direct.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  GuestSyscallTable syscall_table(0x2000U, 0x88001000U, 0x88002000U);
+  const auto syscall_allocation_result =
+      syscall_table.allocate(direct.function_addresses, 0U, 0U);
+  check(syscall_allocation_result.has_value(),
+        "linker fixture syscall allocation failed");
+  const auto syscall_allocation = *syscall_allocation_result;
+  const auto syscall_index = syscall_allocation.function_indices().front();
+  const auto mismatched_result =
+      syscall_table.allocate({0x88099998U}, 0U, 0U);
+  check(mismatched_result.has_value(),
+        "mismatched syscall allocation fixture failed");
+  const auto mismatched = *mismatched_result;
   put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
   put32(importer.segments[0].bytes, 0x24U, 0xbbbbbbb2U);
+  const auto mismatched_index = mismatched.function_indices().front();
+  const auto mismatched_before = syscall_table.target(mismatched_index);
+  expect_format_error(
+      [&] {
+        static_cast<void>(link_function_imports(
+            importer, 0U, LibraryPrivilege::user,
+            {{&direct, LibraryPrivilege::kernel, &syscall_table,
+              &mismatched}}));
+      },
+      "syscall allocation bound to a different export target");
+  check(get_runtime32(importer, kStub) == 0xaaaaaaa1U &&
+            get_runtime32(importer, kStub + 4U) == 0xbbbbbbb2U &&
+            syscall_table.target(mismatched_index) == mismatched_before,
+        "mismatched syscall allocation partially mutated guest state");
+
   const auto syscall_report = link_function_imports(
       importer, 0U, LibraryPrivilege::user,
-      {{&direct, LibraryPrivilege::kernel, {0x123U}}});
+      {{&direct, LibraryPrivilege::kernel, &syscall_table,
+        &syscall_allocation}});
   check(syscall_report.status == FunctionLinkStatus::linked &&
             syscall_report.syscall_stubs == 1U &&
             get_runtime32(importer, kStub) == 0x03e00008U &&
-            get_runtime32(importer, kStub + 4U) == encode_syscall(0x123U),
+            get_runtime32(importer, kStub + 4U) ==
+                encode_syscall(syscall_index) &&
+            syscall_table.target(syscall_index) == 0x88012344U,
         "syscall function link did not consume guest allocation");
 
   direct.attributes = 0U;
@@ -1004,7 +1157,8 @@ void test_function_linker() {
   syscall.attributes = psprecomp::baremetal::kLibrarySyscallExport;
   const auto syscall_to_kernel = link_function_imports(
       importer, 0U, LibraryPrivilege::kernel,
-      {{&syscall, LibraryPrivilege::kernel, {0x123U}}});
+      {{&syscall, LibraryPrivilege::kernel, &syscall_table,
+        &syscall_allocation}});
   check(syscall_to_kernel.status ==
             FunctionLinkStatus::kernel_syscall_export_to_kernel &&
             get_runtime32(importer, kStub) == 0xaaaaaaa1U,
@@ -1020,11 +1174,13 @@ void test_function_linker() {
   const auto ordered = link_function_imports(
       importer, 0U, LibraryPrivilege::user,
       {{&direct, LibraryPrivilege::kernel, {}},
-       {&syscall, LibraryPrivilege::kernel, {0x123U}}});
+       {&syscall, LibraryPrivilege::kernel, &syscall_table,
+        &syscall_allocation}});
   check(ordered.status == FunctionLinkStatus::linked &&
             ordered.resident_index == std::optional<std::size_t>(1U) &&
             get_runtime32(importer, kStub) == 0x03e00008U &&
-            get_runtime32(importer, kStub + 4U) == encode_syscall(0x123U),
+            get_runtime32(importer, kStub + 4U) ==
+                encode_syscall(syscall_index),
         "ordered resident selection stopped after an incompatible provider");
 
   auto bucket_head = direct;
@@ -1721,6 +1877,7 @@ int main() {
     test_real_firmware_function_link();
     test_firmware_rel2_corpus();
 #endif
+    test_guest_syscall_table();
     test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();

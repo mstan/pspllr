@@ -46,8 +46,16 @@ and kernel/user direct-versus-syscall rules. A direct match changes only the
 stub's `J` word and preserves its existing delay slot, matching LoadCore's
 actual write. A missing function NID or accepted weak-unresolved library becomes
 `syscall 0x15; NOP`; fatal selection failures leave the image unchanged.
-Syscall links consume caller-supplied indices already allocated by guest
-LoadCore and write `JR RA; SYSCALL`. They do not allocate a host NID handler.
+Syscall links consume a live allocation from a stateful 4096-slot guest
+LoadCore table and write `JR RA; SYSCALL`. The table takes an explicit logical
+seed plus the two live COP0 Count samples, reserves the first fitting range with
+one to four poison-padding entries, rotates functions by
+`Count % function_count`, stores function targets with bit 31 clear, and
+restores that bit only for a matched link. Release coalesces adjacent ranges but
+leaves stale slot contents until reuse, matching firmware. Generation/table
+ownership and exact ordered target binding reject stale, cross-table, or
+mismatched allocations before either stubs or table entries mutate. This
+remains guest state; it does not allocate a host NID handler.
 
 The complete locked 6.61 potential-provider graph has 14,817 unique direct,
 3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,
@@ -58,10 +66,11 @@ model modules, so the complete runtime must preserve the selected boot set and
 LoadCore bucket order rather than flatten the corpus by name. The current golden
 mutation links ThreadMan's 16 `InterruptManagerForKernel` stubs to an
 InterruptMan image at a distinct load base. Exact syscall assignments still
-require the boot seed, live Count samples, and allocator history. Variable
-imports remain inventory-only until their zero-terminated R32/HI16/LO16
-relocation programs, especially grouped HI16 carry behavior, have a disassembly
-or corpus oracle.
+require plumbing the boot-derived seed and live Count samples through resident
+registration; the allocation and mutation semantics themselves are pinned.
+Variable imports remain inventory-only until their zero-terminated
+R32/HI16/LO16 relocation programs, especially grouped HI16 carry behavior,
+have a disassembly or corpus oracle.
 
 ## Mutation epochs
 

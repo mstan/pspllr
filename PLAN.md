@@ -28,15 +28,21 @@ independent byte hashes. Program-header module-info discovery now inventories
 libraries with 26,590 functions and 526 variables. A guest-only function
 linker now enforces LoadCore's
 name/version/NOLINK/privilege rules and writes direct, syscall, missing-NID,
-and weak-unresolved stub shapes without a host NID service table. The locked
+and weak-unresolved stub shapes without a host NID service table. Its stateful
+4096-slot guest syscall table uses an explicit logical seed and two
+caller-supplied COP0 Count samples to reproduce first-fit allocation, one to
+four padding entries, rotated target placement, link-time target unmasking, and
+release coalescing without clearing stale slots. Live allocations are bound to
+their exact ordered export targets so malformed, cross-table, or released
+handles reject before guest mutation. The locked
 firmware potential-provider graph partitions all 26,590 imports into 14,817
 unique direct, 3,835 unique syscall, 7,546 multi-provider direct, 366
 multi-provider syscall, and
 26 weak-unresolved routes with no strong unresolved functions. The real
 ThreadMan-to-InterruptManager pair mutates
 16 direct stubs at distinct load bases. Resident registry/bucket-order state,
-exact guest syscall allocation/table mutation, retry/release bookkeeping, and
-variable relocation programs remain open. The executor
+boot-derived seed/Count plumbing, library registration/retry orchestration,
+and variable relocation programs remain open. The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0

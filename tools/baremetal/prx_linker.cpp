@@ -1,6 +1,7 @@
 #include "prx_linker.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <string>
 
@@ -60,11 +61,25 @@ void validate_resident(const ResidentLibrary& resident) {
   require(library.variable_nids.size() == library.variable_addresses.size(),
           "resident variable NID and address counts differ");
   const bool syscall = (library.attributes & kLibrarySyscallExport) != 0U;
-  require(!syscall ||
-              resident.syscall_indices.size() == library.function_nids.size(),
-          "syscall resident lacks an allocated index for every function");
-  require(syscall || resident.syscall_indices.empty(),
-          "direct resident unexpectedly carries syscall indices");
+  require(!syscall || (resident.syscall_table != nullptr &&
+                       resident.syscall_allocation != nullptr),
+          "syscall resident lacks a guest table allocation");
+  require(syscall || (resident.syscall_table == nullptr &&
+                      resident.syscall_allocation == nullptr),
+          "direct resident unexpectedly carries a syscall allocation");
+  if (syscall) {
+    require(resident.syscall_allocation->function_indices().size() ==
+                library.function_nids.size(),
+            "syscall allocation function count differs from resident exports");
+    require(resident.syscall_table->owns(*resident.syscall_allocation),
+            "syscall resident allocation is not live in its guest table");
+    for (std::size_t i = 0; i < library.function_nids.size(); ++i) {
+      require(resident.syscall_table->owns_function(
+                  *resident.syscall_allocation, i,
+                  library.function_addresses[i]),
+              "syscall allocation is not bound to the resident function target");
+    }
+  }
 }
 
 FunctionLinkStatus privilege_failure(const ResidentLibrary& resident,
@@ -110,6 +125,187 @@ std::uint32_t encode_direct_jump(std::uint32_t target) noexcept {
 
 std::uint32_t encode_syscall(std::uint32_t index) noexcept {
   return ((index << 6U) | 0x0000000cU) & 0x03ffffffU;
+}
+
+GuestSyscallTable::GuestSyscallTable(std::uint32_t logical_seed,
+                                     std::uint32_t undefined_target,
+                                     std::uint32_t poison_target)
+    : logical_seed_(logical_seed),
+      poison_target_(poison_target),
+      slots_(kGuestSyscallTableEntries, undefined_target),
+      ranges_{{0U, static_cast<std::uint32_t>(kGuestSyscallTableEntries),
+               false, 0U}} {
+  constexpr std::uint32_t kLargestSyscallCode = 0x000fffffU;
+  require(logical_seed <=
+              kLargestSyscallCode -
+                  static_cast<std::uint32_t>(kGuestSyscallTableEntries - 1U),
+          "guest syscall seed exceeds the 20-bit syscall code space");
+}
+
+std::optional<GuestSyscallAllocation> GuestSyscallTable::allocate(
+    const std::vector<std::uint32_t>& function_targets,
+    std::uint32_t padding_count_sample,
+    std::uint32_t rotation_count_sample) {
+  const auto extra = (padding_count_sample & 3U) + 1U;
+  require(function_targets.size() <= kGuestSyscallTableEntries - extra,
+          "guest syscall reservation exceeds the 4096-entry table");
+  const auto reserved =
+      static_cast<std::uint32_t>(function_targets.size()) + extra;
+
+  auto found = std::find_if(ranges_.begin(), ranges_.end(),
+                            [reserved](const Range& range) {
+                              return !range.in_use && range.count >= reserved;
+                            });
+  if (found == ranges_.end()) {
+    return std::nullopt;
+  }
+  require(next_token_ != 0U, "guest syscall allocation token space exhausted");
+
+  const auto range_index =
+      static_cast<std::size_t>(std::distance(ranges_.begin(), found));
+  const auto start = found->start;
+  const auto remainder = found->count - reserved;
+  const auto token = next_token_;
+
+  GuestSyscallAllocation allocation;
+  allocation.relative_start_ = start;
+  allocation.reserved_entries_ = reserved;
+  allocation.extra_entries_ = extra;
+  allocation.rotation_ = function_targets.empty()
+                             ? 0U
+                             : rotation_count_sample %
+                                   static_cast<std::uint32_t>(
+                                       function_targets.size());
+  allocation.owner_ = this;
+  allocation.token_ = token;
+  allocation.function_indices_.reserve(function_targets.size());
+  allocation.masked_function_targets_.reserve(function_targets.size());
+
+  // Finish every potentially allocating host operation before changing guest
+  // allocator or table state, so allocation failure cannot leave a split or
+  // partially populated reservation behind.
+  if (remainder != 0U) {
+    ranges_.insert(ranges_.begin() +
+                       static_cast<std::ptrdiff_t>(range_index + 1U),
+                   Range{start + reserved, remainder, false, 0U});
+  }
+  ranges_[range_index].count = reserved;
+  ranges_[range_index].in_use = true;
+  ranges_[range_index].token = token;
+  ++next_token_;
+
+  for (std::uint32_t i = 0; i < reserved; ++i) {
+    const auto relative_slot = (allocation.rotation_ + i) % reserved;
+    const auto slot = start + relative_slot;
+    if (i < function_targets.size()) {
+      slots_[slot] = function_targets[i] & 0x7fffffffU;
+      allocation.function_indices_.push_back(logical_seed_ + slot);
+      allocation.masked_function_targets_.push_back(slots_[slot]);
+    } else {
+      slots_[slot] = poison_target_;
+    }
+  }
+  return allocation;
+}
+
+const GuestSyscallTable::Range* GuestSyscallTable::find_live(
+    const GuestSyscallAllocation& allocation) const noexcept {
+  const auto found = std::find_if(
+      ranges_.begin(), ranges_.end(), [&allocation](const Range& range) {
+        return range.in_use && range.token == allocation.token_ &&
+               range.start == allocation.relative_start_ &&
+               range.count == allocation.reserved_entries_;
+      });
+  return found == ranges_.end() ? nullptr : &*found;
+}
+
+bool GuestSyscallTable::owns(
+    const GuestSyscallAllocation& allocation) const noexcept {
+  if (allocation.owner_ != this || allocation.token_ == 0U ||
+      find_live(allocation) == nullptr ||
+      allocation.extra_entries_ < 1U || allocation.extra_entries_ > 4U ||
+      allocation.function_indices_.size() + allocation.extra_entries_ !=
+          allocation.reserved_entries_ ||
+      allocation.masked_function_targets_.size() !=
+          allocation.function_indices_.size()) {
+    return false;
+  }
+  for (std::size_t i = 0; i < allocation.function_indices_.size(); ++i) {
+    const auto expected =
+        logical_seed_ + allocation.relative_start_ +
+        (allocation.rotation_ + static_cast<std::uint32_t>(i)) %
+            allocation.reserved_entries_;
+    if (allocation.function_indices_[i] != expected) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool GuestSyscallTable::owns_function(
+    const GuestSyscallAllocation& allocation,
+    std::size_t function_position,
+    std::uint32_t expected_target) const noexcept {
+  if (!owns(allocation) ||
+      function_position >= allocation.function_indices_.size() ||
+      allocation.masked_function_targets_[function_position] !=
+          (expected_target & 0x7fffffffU)) {
+    return false;
+  }
+  const auto relative =
+      allocation.function_indices_[function_position] - logical_seed_;
+  return (slots_[relative] & 0x7fffffffU) ==
+         allocation.masked_function_targets_[function_position];
+}
+
+std::uint32_t GuestSyscallTable::target(std::uint32_t logical_index) const {
+  require(logical_index >= logical_seed_,
+          "guest syscall index precedes the table seed");
+  const auto relative = logical_index - logical_seed_;
+  require(relative < slots_.size(),
+          "guest syscall index exceeds the table extent");
+  return slots_[relative];
+}
+
+void GuestSyscallTable::unmask_function(
+    const GuestSyscallAllocation& allocation,
+    std::size_t function_position) {
+  require(function_position < allocation.masked_function_targets_.size() &&
+              owns_function(
+                  allocation, function_position,
+                  allocation.masked_function_targets_[function_position]),
+          "cannot unmask a function outside a live syscall allocation");
+  const auto logical_index = allocation.function_indices_[function_position];
+  const auto relative = logical_index - logical_seed_;
+  if ((slots_[relative] & 0x80000000U) == 0U) {
+    slots_[relative] |= 0x80000000U;
+  }
+}
+
+bool GuestSyscallTable::release(
+    const GuestSyscallAllocation& allocation) {
+  if (!owns(allocation)) {
+    return false;
+  }
+  auto found = std::find_if(ranges_.begin(), ranges_.end(),
+                            [&allocation](const Range& range) {
+                              return range.in_use &&
+                                     range.token == allocation.token_;
+                            });
+  auto index = static_cast<std::size_t>(std::distance(ranges_.begin(), found));
+  found->in_use = false;
+  found->token = 0U;
+
+  if (index != 0U && !ranges_[index - 1U].in_use) {
+    ranges_[index - 1U].count += ranges_[index].count;
+    ranges_.erase(ranges_.begin() + static_cast<std::ptrdiff_t>(index));
+    --index;
+  }
+  if (index + 1U < ranges_.size() && !ranges_[index + 1U].in_use) {
+    ranges_[index].count += ranges_[index + 1U].count;
+    ranges_.erase(ranges_.begin() + static_cast<std::ptrdiff_t>(index + 1U));
+  }
+  return true;
 }
 
 FunctionLinkReport link_function_imports(
@@ -166,9 +362,12 @@ FunctionLinkReport link_function_imports(
         ++report.direct_stubs;
         continue;
       }
+      resident.syscall_table->unmask_function(
+          *resident.syscall_allocation, position);
       write_u32(importer, stub, kJumpRegisterReturnAddress);
       write_u32(importer, stub + 4U,
-                encode_syscall(resident.syscall_indices[position]));
+                encode_syscall(
+                    resident.syscall_allocation->function_indices()[position]));
       ++report.syscall_stubs;
     }
     report.resident_index = resident_index;

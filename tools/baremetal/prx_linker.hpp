@@ -18,19 +18,111 @@ constexpr std::uint16_t kLibrarySystem = 0x8000U;
 
 constexpr std::uint32_t kJumpRegisterReturnAddress = 0x03e00008U;
 constexpr std::uint32_t kSyscallNotLinked = 0x0000054cU;
+constexpr std::size_t kGuestSyscallTableEntries = 4096U;
 
 enum class LibraryPrivilege : std::uint8_t {
   kernel,
   user,
 };
 
-// A syscall-export resident library receives these indices from guest
-// LoadCore's syscall-table allocator. This linker consumes the assignments; it
-// never invents host HLE handlers or a substitute NID table.
+class GuestSyscallTable;
+
+// One live LoadCore reservation. The public layout facts are useful to the
+// resident registry and executable-specification tests; the private token
+// prevents a released or fabricated reservation from authorizing a link.
+class GuestSyscallAllocation {
+ public:
+  [[nodiscard]] std::uint32_t relative_start() const noexcept {
+    return relative_start_;
+  }
+  [[nodiscard]] std::uint32_t reserved_entries() const noexcept {
+    return reserved_entries_;
+  }
+  [[nodiscard]] std::uint32_t extra_entries() const noexcept {
+    return extra_entries_;
+  }
+  [[nodiscard]] std::uint32_t rotation() const noexcept { return rotation_; }
+  [[nodiscard]] const std::vector<std::uint32_t>& function_indices() const
+      noexcept {
+    return function_indices_;
+  }
+
+ private:
+  friend class GuestSyscallTable;
+
+  std::uint32_t relative_start_{};
+  std::uint32_t reserved_entries_{};
+  std::uint32_t extra_entries_{};
+  std::uint32_t rotation_{};
+  std::vector<std::uint32_t> function_indices_;
+  std::vector<std::uint32_t> masked_function_targets_;
+  const GuestSyscallTable* owner_{};
+  std::uint64_t token_{};
+};
+
+// Stateful model of LoadCore's 4096-entry guest syscall table. Callers supply
+// the two live COP0 Count samples: the first chooses 1..4 padding slots and the
+// second rotates function placement. Allocation is first-fit and release
+// coalesces adjacent free ranges without clearing their old table contents.
+class GuestSyscallTable {
+ public:
+  GuestSyscallTable(std::uint32_t logical_seed,
+                    std::uint32_t undefined_target,
+                    std::uint32_t poison_target);
+
+  GuestSyscallTable(const GuestSyscallTable&) = delete;
+  GuestSyscallTable& operator=(const GuestSyscallTable&) = delete;
+  GuestSyscallTable(GuestSyscallTable&&) = delete;
+  GuestSyscallTable& operator=(GuestSyscallTable&&) = delete;
+
+  [[nodiscard]] std::optional<GuestSyscallAllocation> allocate(
+      const std::vector<std::uint32_t>& function_targets,
+      std::uint32_t padding_count_sample,
+      std::uint32_t rotation_count_sample);
+  [[nodiscard]] bool release(const GuestSyscallAllocation& allocation);
+
+  [[nodiscard]] std::uint32_t logical_seed() const noexcept {
+    return logical_seed_;
+  }
+  [[nodiscard]] std::uint32_t byte_seed() const noexcept {
+    return logical_seed_ << 2U;
+  }
+  [[nodiscard]] std::uint32_t target(std::uint32_t logical_index) const;
+  [[nodiscard]] bool owns(const GuestSyscallAllocation& allocation) const
+      noexcept;
+  [[nodiscard]] bool owns_function(
+      const GuestSyscallAllocation& allocation,
+      std::size_t function_position,
+      std::uint32_t expected_target) const noexcept;
+  void unmask_function(const GuestSyscallAllocation& allocation,
+                       std::size_t function_position);
+
+ private:
+  struct Range {
+    std::uint32_t start{};
+    std::uint32_t count{};
+    bool in_use{};
+    std::uint64_t token{};
+  };
+
+  [[nodiscard]] const Range* find_live(
+      const GuestSyscallAllocation& allocation) const noexcept;
+
+  std::uint32_t logical_seed_{};
+  std::uint32_t poison_target_{};
+  std::vector<std::uint32_t> slots_;
+  std::vector<Range> ranges_;
+  std::uint64_t next_token_{1U};
+};
+
+// A syscall-export resident library references a live reservation in the
+// guest table. The linker consumes and unmasks that guest assignment; it never
+// invents host HLE handlers or a substitute NID table.
 struct ResidentLibrary {
   const ExportLibrary* library{};
   LibraryPrivilege privilege{LibraryPrivilege::kernel};
-  std::vector<std::uint32_t> syscall_indices;
+  GuestSyscallTable* syscall_table{};
+  const GuestSyscallAllocation* syscall_allocation{};
 };
 
 enum class FunctionLinkStatus : std::uint8_t {
@@ -67,8 +159,9 @@ struct FunctionLinkReport {
 // imports become SYSCALL_NOT_LINKED/NOP. Direct links preserve
 // the existing delay-slot word, matching firmware rather than its comment.
 //
-// Syscall-export residents must carry one preallocated guest syscall index per
-// exported function. Variable relocation lists are reported but not applied.
+// Syscall-export residents must carry one live guest allocation with one index
+// per exported function. Variable relocation lists are reported but not
+// applied.
 [[nodiscard]] FunctionLinkReport link_function_imports(
     LoadedPrx& importer, std::size_t import_index,
     LibraryPrivilege importer_privilege,
