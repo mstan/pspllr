@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace psprecomp::baremetal {
@@ -42,6 +43,33 @@ enum class ResidentReleaseStatus : std::uint8_t {
   released,
   in_use,
   not_found,
+};
+
+// Exact LoadCore callback slots, before the boot-time static implementations
+// are replaced by their runtime/dynamic implementations. A runtime adapter is
+// responsible for lowering these semantic calls to its cache/translation
+// state; the registry's LoadedPrx bytes are not a MachineMemory backing store.
+enum class LoadCoreCacheUpdateKind : std::uint8_t {
+  all,
+  data_all,
+  range,
+  data_range,
+};
+
+struct LoadCoreCacheUpdate {
+  LoadCoreCacheUpdateKind kind{LoadCoreCacheUpdateKind::all};
+  std::uint32_t address{};
+  std::uint32_t size{};
+};
+
+class LoadCoreCacheUpdateSink {
+ public:
+  virtual ~LoadCoreCacheUpdateSink() = default;
+
+  // Firmware's callback slots return void. Implementations must therefore be
+  // nonthrowing semantic adapters, not fallible observers or diagnostics, and
+  // must not reenter the registry while an update is in progress.
+  virtual void update(LoadCoreCacheUpdate event) noexcept = 0;
 };
 
 class ResidentRegistry;
@@ -82,11 +110,15 @@ struct FunctionClientRegistrationResult {
 // can survive a registry mutation. Durable function clients use shared importer
 // ownership plus immutable import-metadata snapshots, exact guest entry-table
 // identity, intrusive resident/weak-queue chains, and generation-tagged
-// handles. Variable-client mutation and cache callbacks remain separate.
+// handles. Cache callback invocations are synchronous and the optional sink is
+// owned by the registry. Variable-client mutation remains separate.
 class ResidentRegistry {
  public:
-  explicit ResidentRegistry(GuestSyscallTable* syscall_table = nullptr)
-      : syscall_table_(syscall_table) {}
+  explicit ResidentRegistry(
+      GuestSyscallTable* syscall_table = nullptr,
+      std::shared_ptr<LoadCoreCacheUpdateSink> cache_updates = {})
+      : syscall_table_(syscall_table),
+        cache_updates_(std::move(cache_updates)) {}
   ~ResidentRegistry();
 
   ResidentRegistry(const ResidentRegistry&) = delete;
@@ -171,16 +203,21 @@ class ResidentRegistry {
   void detach_client(Client& client) noexcept;
   void attach_client(Client& client, Entry& resident) noexcept;
   void queue_client(Client& client) noexcept;
+  void emit_cache_update(const ImportLibrary& imports,
+                         LoadCoreCacheUpdateKind kind) const noexcept;
+  void reject_cache_reentry() const;
   [[nodiscard]] std::vector<ResidentLibrary> lookup_bucket(
       std::string_view name) const;
 
   GuestSyscallTable* syscall_table_{};
+  std::shared_ptr<LoadCoreCacheUpdateSink> cache_updates_;
   std::array<Entry*, kResidentLibraryHashBuckets> buckets_{};
   std::list<Entry> entries_;
   std::list<Client> clients_;
   Client* unlinked_head_{};
   std::uint64_t next_resident_token_{1U};
   std::uint64_t next_client_token_{1U};
+  mutable bool cache_update_active_{};
 };
 
 }  // namespace psprecomp::baremetal

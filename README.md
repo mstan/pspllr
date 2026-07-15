@@ -67,7 +67,11 @@ chains, queue accepted weak misses, retry on matching registration, migrate
 from upgraded weak providers, explicitly unlink to `JR RA; NOP`, and reproduce
 weak-first partial release without older-provider fallback. The modeled
 upgrade failure order can intentionally leave detached clients orphaned, as in
-LoadCore. Function-client cache callbacks and variable clients remain open.
+LoadCore. An owned nonthrowing sink now emits LoadCore's exact all, data-all,
+range, and data-range callback families for each function-client lifecycle
+path, including no callback on explicit unlink. Connecting those semantic calls
+to runtime cache/translation state and unifying loader/runtime guest memory are
+still open, as are variable clients.
 The complete potential-provider graph has no strong unresolved
 function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached

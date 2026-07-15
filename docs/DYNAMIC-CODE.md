@@ -83,8 +83,26 @@ in-use. A successful weak-only release likewise queues clients and does not
 fall back to an older compatible provider; only later registration retries
 them. Upgrade follows firmware's observed failure order: old weak-provider
 clients detach before syscall allocation and can remain orphaned if allocation
-or later validation fails. Function-client cache callbacks and variable-client
-mutation are not modeled yet.
+or later validation fails.
+
+The registry can own a nonthrowing cache-update sink at the same abstraction as
+LoadCore's four callback slots. A normal selected link emits data-range for a
+function-only import or data-all when variables are present. Initial weak
+queueing emits range; registration retry and weak-provider migration emit range
+or all. Weak release emits range immediately after each function-stub patch and
+then all for a variable-bearing client, even if a later strong client makes the
+release fail. Duplicates, selection rejection, allocation/preflight failure,
+and explicit unlink emit nothing. Range calls retain the exact function-stub
+base and `function_count * 8`, including zero-sized calls. These are semantic
+LoadCore calls, not direct runtime cache operations: static boot implementations
+turn range slots into whole-cache maintenance, while dynamic range maintenance
+invalidates instruction state first and then writes back/invalidates data.
+
+The current loader image and runtime `MachineMemory` are separate backing
+stores, so the sink is not yet an executable integration boundary by itself.
+A later adapter must make the patched guest bytes visible to runtime memory and
+lower the callbacks to cache/translation state. Variable relocation mutation
+and its possible extra internal all-cache call remain unmodeled.
 
 The complete locked 6.61 potential-provider graph has 14,817 unique direct,
 3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,

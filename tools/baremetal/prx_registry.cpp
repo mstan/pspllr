@@ -47,6 +47,7 @@ ResidentRegistry::~ResidentRegistry() {
 ResidentRegistrationResult ResidentRegistry::register_library(
     const ExportLibrary& library, LibraryPrivilege privilege,
     std::optional<SyscallCountSamples> count_samples) {
+  reject_cache_reentry();
   validate_library(library);
   const bool syscall = (library.attributes & kLibrarySyscallExport) != 0U;
   if (privilege == LibraryPrivilege::user && syscall) {
@@ -152,9 +153,14 @@ ResidentRegistrationResult ResidentRegistry::register_library(
           ? &*new_entry.syscall_allocation
           : nullptr};
   for (auto* client : clients_to_bind) {
+    detach_client(*client);
     client->last_report = bind_preflighted_function_imports_to_resident(
         *client->importer, client->import_index, new_resident);
-    detach_client(*client);
+    emit_cache_update(
+        client->import_snapshot,
+        client->import_snapshot.variable_nids.empty()
+            ? LoadCoreCacheUpdateKind::range
+            : LoadCoreCacheUpdateKind::all);
     attach_client(*client, new_entry);
   }
   buckets_[bucket] = &new_entry;
@@ -285,6 +291,28 @@ void ResidentRegistry::queue_client(Client& client) noexcept {
   unlinked_head_ = &client;
 }
 
+void ResidentRegistry::emit_cache_update(
+    const ImportLibrary& imports, LoadCoreCacheUpdateKind kind) const noexcept {
+  if (cache_updates_ == nullptr) {
+    return;
+  }
+  const bool range = kind == LoadCoreCacheUpdateKind::range ||
+                     kind == LoadCoreCacheUpdateKind::data_range;
+  const auto size = range
+                        ? static_cast<std::uint32_t>(
+                              imports.function_nids.size() * 8U)
+                        : 0U;
+  cache_update_active_ = true;
+  cache_updates_->update(
+      LoadCoreCacheUpdate{kind, range ? imports.function_stubs : 0U, size});
+  cache_update_active_ = false;
+}
+
+void ResidentRegistry::reject_cache_reentry() const {
+  require(!cache_update_active_,
+          "cache update sink reentered the resident registry");
+}
+
 bool ResidentRegistry::can_release(
     const ResidentRegistration& registration) const noexcept {
   const auto* entry = find_live(registration);
@@ -302,6 +330,7 @@ bool ResidentRegistry::can_release(
 
 ResidentReleaseStatus ResidentRegistry::release(
     const ResidentRegistration& registration) {
+  reject_cache_reentry();
   auto* entry = find_live(registration);
   if (entry == nullptr) {
     return ResidentReleaseStatus::not_found;
@@ -314,6 +343,12 @@ ResidentReleaseStatus ResidentRegistry::release(
       validate_client(*client);
       mark_function_imports_unresolved(*client->importer,
                                        client->import_index);
+      emit_cache_update(client->import_snapshot,
+                        LoadCoreCacheUpdateKind::range);
+      if (!client->import_snapshot.variable_nids.empty()) {
+        emit_cache_update(client->import_snapshot,
+                          LoadCoreCacheUpdateKind::all);
+      }
       *client_slot = client->next;
       client->last_report = FunctionLinkReport{};
       client->last_report.status = FunctionLinkStatus::weak_unresolved;
@@ -349,12 +384,14 @@ ResidentReleaseStatus ResidentRegistry::release(
 
 bool ResidentRegistry::unregister(
     const ResidentRegistration& registration) {
+  reject_cache_reentry();
   return release(registration) == ResidentReleaseStatus::released;
 }
 
 FunctionClientRegistrationResult ResidentRegistry::link_client(
     std::shared_ptr<LoadedPrx> importer, std::size_t import_index,
     LibraryPrivilege importer_privilege) {
+  reject_cache_reentry();
   require(importer != nullptr, "durable function client importer is null");
   require(import_index < importer->imports.size(),
           "import library index is out of range");
@@ -425,8 +462,12 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
       require(client.last_report.resident_index.has_value() &&
                   *client.last_report.resident_index < candidates.size(),
               "linked client lacks a registry resident");
-      attach_client(client,
-                    *candidates[*client.last_report.resident_index]);
+      emit_cache_update(
+          client.import_snapshot,
+          client.import_snapshot.variable_nids.empty()
+              ? LoadCoreCacheUpdateKind::data_range
+              : LoadCoreCacheUpdateKind::data_all);
+      attach_client(client, *candidates[*client.last_report.resident_index]);
     } else if (client.last_report.status !=
                FunctionLinkStatus::weak_unresolved) {
       const auto report = client.last_report;
@@ -435,6 +476,8 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
               std::nullopt};
     } else {
       queue_client(client);
+      emit_cache_update(client.import_snapshot,
+                        LoadCoreCacheUpdateKind::range);
     }
   } catch (...) {
     clients_.pop_front();
@@ -453,6 +496,7 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
 
 bool ResidentRegistry::unlink_client(
     const FunctionClientRegistration& registration) {
+  reject_cache_reentry();
   auto* client = find_live(registration);
   if (client == nullptr) {
     return false;
@@ -485,11 +529,21 @@ std::vector<ResidentLibrary> ResidentRegistry::lookup_bucket(
 FunctionLinkReport ResidentRegistry::link_imports(
     LoadedPrx& importer, std::size_t import_index,
     LibraryPrivilege importer_privilege) const {
+  reject_cache_reentry();
   require(import_index < importer.imports.size(),
           "import library index is out of range");
-  return link_function_imports(
+  auto report = link_function_imports(
       importer, import_index, importer_privilege,
       lookup_bucket(importer.imports[import_index].name));
+  const auto& imports = importer.imports[import_index];
+  if (report.status == FunctionLinkStatus::linked) {
+    emit_cache_update(imports, imports.variable_nids.empty()
+                                   ? LoadCoreCacheUpdateKind::data_range
+                                   : LoadCoreCacheUpdateKind::data_all);
+  } else if (report.status == FunctionLinkStatus::weak_unresolved) {
+    emit_cache_update(imports, LoadCoreCacheUpdateKind::range);
+  }
+  return report;
 }
 
 }  // namespace psprecomp::baremetal

@@ -28,6 +28,9 @@ using psprecomp::baremetal::FunctionLinkStatus;
 using psprecomp::baremetal::FunctionClientRegistrationStatus;
 using psprecomp::baremetal::GuestSyscallTable;
 using psprecomp::baremetal::LibraryPrivilege;
+using psprecomp::baremetal::LoadCoreCacheUpdate;
+using psprecomp::baremetal::LoadCoreCacheUpdateKind;
+using psprecomp::baremetal::LoadCoreCacheUpdateSink;
 using psprecomp::baremetal::LoadedPrx;
 using psprecomp::baremetal::LoadedSegment;
 using psprecomp::baremetal::PrxImage;
@@ -84,6 +87,60 @@ std::uint32_t get_runtime32(const LoadedPrx& image, std::uint32_t address) {
     }
   }
   throw std::runtime_error("runtime read is outside loaded image");
+}
+
+class RecordingCacheUpdates final : public LoadCoreCacheUpdateSink {
+ public:
+  RecordingCacheUpdates() {
+    events.reserve(64U);
+    observed_words.reserve(64U);
+  }
+
+  void update(LoadCoreCacheUpdate event) noexcept override {
+    events.push_back(event);
+    if (observed_image != nullptr && event.address != 0U && event.size >= 4U) {
+      observed_words.push_back(get_runtime32(*observed_image, event.address));
+    }
+  }
+
+  void clear() noexcept {
+    events.clear();
+    observed_words.clear();
+    observed_image = nullptr;
+  }
+
+  std::vector<LoadCoreCacheUpdate> events;
+  std::vector<std::uint32_t> observed_words;
+  const LoadedPrx* observed_image{};
+};
+
+class ReentrantCacheUpdates final : public LoadCoreCacheUpdateSink {
+ public:
+  void update(LoadCoreCacheUpdate) noexcept override {
+    attempted = true;
+    try {
+      static_cast<void>(registry->register_library(
+          probe, LibraryPrivilege::kernel));
+    } catch (const FormatError&) {
+      rejected = true;
+    } catch (...) {
+      unexpected_error = true;
+    }
+  }
+
+  ResidentRegistry* registry{};
+  psprecomp::baremetal::ExportLibrary probe;
+  bool attempted{};
+  bool rejected{};
+  bool unexpected_error{};
+};
+
+void check_cache_update(const LoadCoreCacheUpdate& event,
+                        LoadCoreCacheUpdateKind kind,
+                        std::uint32_t address, std::uint32_t size,
+                        const std::string& message) {
+  check(event.kind == kind && event.address == address && event.size == size,
+        message);
 }
 
 struct RelocSpec {
@@ -1833,6 +1890,299 @@ void test_resident_client_lifecycle() {
         "durable lifecycle fixtures leaked client state");
 }
 
+void test_resident_cache_updates() {
+  auto updates = std::make_shared<RecordingCacheUpdates>();
+  GuestSyscallTable syscall_table(0x2500U, 0x88001000U, 0x88002000U);
+  ResidentRegistry registry(&syscall_table, updates);
+
+  auto direct_export = make_durable_export(
+      "CacheDirect", 0x0100U, 0U, 0x88090100U);
+  const auto direct_resident = registry.register_library(
+      direct_export, LibraryPrivilege::kernel);
+  auto direct_client = make_durable_importer(
+      "CacheDirect", 0x88091000U, 0x88091080U, false);
+  updates->observed_image = direct_client.get();
+  const auto direct_result = registry.link_client(
+      direct_client, 0U, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U &&
+            updates->observed_words == std::vector<std::uint32_t>{
+                                           encode_direct_jump(0x88090100U)},
+        "normal link callback did not observe already-patched stubs");
+  check_cache_update(updates->events[0],
+                     LoadCoreCacheUpdateKind::data_range,
+                     0x88091000U, 8U,
+                     "normal function-only link cache callback changed");
+  const auto direct_duplicate = registry.link_client(
+      direct_client, 0U, LibraryPrivilege::kernel);
+  check(direct_duplicate.status ==
+            FunctionClientRegistrationStatus::already_tracked &&
+            updates->events.size() == 1U,
+        "linked duplicate emitted a cache callback");
+  updates->clear();
+  check(registry.unlink_client(*direct_result.registration) &&
+            updates->events.empty() &&
+            registry.unregister(*direct_resident.registration),
+        "explicit unlink emitted a cache callback");
+
+  auto retry_client = make_durable_importer(
+      "CacheRetry", 0x88092000U, 0x88092080U, true);
+  const auto retry_result = registry.link_client(
+      retry_client, 0U, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "initial weak miss omitted its cache callback");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88092000U, 8U,
+                     "initial weak miss cache callback changed");
+  const auto queued_duplicate = registry.link_client(
+      retry_client, 0U, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U &&
+            queued_duplicate.status ==
+                FunctionClientRegistrationStatus::already_tracked,
+        "queued duplicate emitted a cache callback");
+  updates->clear();
+  auto retry_export = make_durable_export(
+      "CacheRetry", 0x0001U,
+      psprecomp::baremetal::kLibraryNoLinkExport, 0x88092100U);
+  const auto retry_resident = registry.register_library(
+      retry_export, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "registration retry omitted its cache callback");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88092000U, 8U,
+                     "registration retry cache callback changed");
+  updates->clear();
+  check(registry.unlink_client(*retry_result.registration) &&
+            updates->events.empty() &&
+            registry.unregister(*retry_resident.registration),
+        "registration retry cache fixtures did not clean up");
+
+  auto variable_export = make_durable_export(
+      "CacheVariables", 0x0100U, 0U, 0x88093100U);
+  variable_export.variable_nids = {0x20202020U};
+  variable_export.variable_addresses = {0x88093200U};
+  const auto variable_resident = registry.register_library(
+      variable_export, LibraryPrivilege::kernel);
+  auto variable_client = make_durable_importer(
+      "CacheVariables", 0x88093000U, 0x88093080U, true);
+  variable_client->imports[0].variable_nids = {0x20202020U};
+  variable_client->imports[0].variable_relocation_addresses = {0x88093040U};
+  updates->clear();
+  const auto variable_result = registry.link_client(
+      variable_client, 0U, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "variable-bearing normal link callback count changed");
+  check_cache_update(updates->events[0],
+                     LoadCoreCacheUpdateKind::data_all, 0U, 0U,
+                     "variable-bearing normal link did not use data-all");
+  updates->clear();
+  check(registry.release(*variable_resident.registration) ==
+            ResidentReleaseStatus::released &&
+            updates->events.size() == 2U,
+        "variable-bearing weak release callback count changed");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88093000U, 8U,
+                     "weak release did not flush the function range first");
+  check_cache_update(updates->events[1], LoadCoreCacheUpdateKind::all,
+                     0U, 0U,
+                     "variable-bearing weak release omitted its later all update");
+  updates->clear();
+  const auto variable_retry_resident = registry.register_library(
+      variable_export, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "variable-bearing registration retry callback count changed");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::all,
+                     0U, 0U,
+                     "variable-bearing registration retry did not use all-cache");
+  updates->clear();
+  check(registry.unlink_client(*variable_result.registration) &&
+            updates->events.empty() &&
+            registry.unregister(*variable_retry_resident.registration),
+        "queued explicit unlink emitted a cache callback");
+
+  auto migration_v1 = make_durable_export(
+      "CacheMigration", 0x0100U,
+      psprecomp::baremetal::kLibraryWeakExport, 0x88094100U);
+  const auto migration_v1_result = registry.register_library(
+      migration_v1, LibraryPrivilege::kernel);
+  auto migration_client = make_durable_importer(
+      "CacheMigration", 0x88094000U, 0x88094080U, false);
+  const auto migration_client_result = registry.link_client(
+      migration_client, 0U, LibraryPrivilege::kernel);
+  updates->clear();
+  auto migration_v2 = migration_v1;
+  migration_v2.version = 0x0101U;
+  migration_v2.function_addresses[0] = 0x88094200U;
+  const auto migration_v2_result = registry.register_library(
+      migration_v2, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "weak-provider migration omitted its cache callback");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88094000U, 8U,
+                     "weak-provider migration cache callback changed");
+  updates->clear();
+  check(registry.unlink_client(*migration_client_result.registration) &&
+            updates->events.empty() &&
+            registry.unregister(*migration_v2_result.registration) &&
+            registry.unregister(*migration_v1_result.registration),
+        "migration cache fixtures did not clean up");
+
+  auto partial_export = make_durable_export(
+      "CachePartialRelease", 0x0100U, 0U, 0x88095100U);
+  const auto partial_resident = registry.register_library(
+      partial_export, LibraryPrivilege::kernel);
+  auto partial_strong = make_durable_importer(
+      "CachePartialRelease", 0x88095200U, 0x88095280U, false);
+  auto partial_weak = make_durable_importer(
+      "CachePartialRelease", 0x88095300U, 0x88095380U, true);
+  const auto partial_strong_result = registry.link_client(
+      partial_strong, 0U, LibraryPrivilege::kernel);
+  const auto partial_weak_result = registry.link_client(
+      partial_weak, 0U, LibraryPrivilege::kernel);
+  updates->clear();
+  check(registry.release(*partial_resident.registration) ==
+            ResidentReleaseStatus::in_use &&
+            updates->events.size() == 1U,
+        "failed release did not preserve weak-first cache callbacks");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88095300U, 8U,
+                     "partial-release weak callback range changed");
+  updates->clear();
+  check(registry.unlink_client(*partial_strong_result.registration) &&
+            registry.release(*partial_resident.registration) ==
+                ResidentReleaseStatus::released &&
+            registry.unlink_client(*partial_weak_result.registration) &&
+            updates->events.empty(),
+        "partial-release cache fixtures did not clean up");
+
+  auto fatal_export = make_durable_export(
+      "CacheFatal", 0x0100U,
+      psprecomp::baremetal::kLibraryNoLinkExport, 0x88096100U);
+  const auto fatal_resident = registry.register_library(
+      fatal_export, LibraryPrivilege::kernel);
+  auto fatal_client = make_durable_importer(
+      "CacheFatal", 0x88096000U, 0x88096080U, true);
+  updates->clear();
+  const auto fatal_result = registry.link_client(
+      fatal_client, 0U, LibraryPrivilege::kernel);
+  check(fatal_result.status == FunctionClientRegistrationStatus::rejected &&
+            updates->events.empty() &&
+            registry.unregister(*fatal_resident.registration),
+        "rejected client emitted a cache callback");
+
+  auto synchronous_export = make_durable_export(
+      "CacheSynchronous", 0x0100U, 0U, 0x88097100U);
+  const auto synchronous_resident = registry.register_library(
+      synchronous_export, LibraryPrivilege::kernel);
+  auto synchronous = make_durable_importer(
+      "CacheSynchronous", 0x88097000U, 0x88097080U, false);
+  updates->clear();
+  const auto synchronous_report = registry.link_imports(
+      *synchronous, 0U, LibraryPrivilege::kernel);
+  check(synchronous_report.status == FunctionLinkStatus::linked &&
+            updates->events.size() == 1U,
+        "synchronous registry link bypassed cache callbacks");
+  check_cache_update(updates->events[0],
+                     LoadCoreCacheUpdateKind::data_range,
+                     0x88097000U, 8U,
+                     "synchronous normal link cache callback changed");
+  check(registry.unregister(*synchronous_resident.registration),
+        "synchronous cache fixture did not clean up");
+
+  auto order_first = make_durable_importer(
+      "CacheTraversalOrder", 0x88099000U, 0x88099080U, true);
+  auto order_second = make_durable_importer(
+      "CacheTraversalOrder", 0x8809a000U, 0x8809a080U, true);
+  const auto order_first_result = registry.link_client(
+      order_first, 0U, LibraryPrivilege::kernel);
+  const auto order_second_result = registry.link_client(
+      order_second, 0U, LibraryPrivilege::kernel);
+  updates->clear();
+  auto order_export = make_durable_export(
+      "CacheTraversalOrder", 0x0100U, 0U, 0x88099100U);
+  const auto order_resident = registry.register_library(
+      order_export, LibraryPrivilege::kernel);
+  check(updates->events.size() == 2U,
+        "multi-client registration callback count changed");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88099000U, 8U,
+                     "registration callback traversal order changed at first client");
+  check_cache_update(updates->events[1], LoadCoreCacheUpdateKind::range,
+                     0x8809a000U, 8U,
+                     "registration callback traversal order changed at second client");
+  updates->clear();
+  check(registry.unlink_client(*order_first_result.registration) &&
+            registry.unlink_client(*order_second_result.registration) &&
+            updates->events.empty() &&
+            registry.unregister(*order_resident.registration),
+        "registration callback order fixtures did not clean up");
+
+  {
+    auto failed_updates = std::make_shared<RecordingCacheUpdates>();
+    GuestSyscallTable full_table(0x2600U, 0x88001000U, 0x88002000U);
+    ResidentRegistry full_registry(&full_table, failed_updates);
+    const auto filler = full_table.allocate(
+        std::vector<std::uint32_t>(4095U, 0x8809b100U), 0U, 0U);
+    auto full_v1 = make_durable_export(
+        "CacheFailedUpgrade", 0x0100U,
+        psprecomp::baremetal::kLibraryWeakExport, 0x8809b200U);
+    const auto full_v1_result = full_registry.register_library(
+        full_v1, LibraryPrivilege::kernel);
+    auto full_client = make_durable_importer(
+        "CacheFailedUpgrade", 0x8809c000U, 0x8809c080U, false);
+    const auto full_client_result = full_registry.link_client(
+        full_client, 0U, LibraryPrivilege::kernel);
+    failed_updates->clear();
+    auto full_v2 = make_durable_export(
+        "CacheFailedUpgrade", 0x0101U,
+        psprecomp::baremetal::kLibrarySyscallExport, 0x8809b300U);
+    const auto full_v2_result = full_registry.register_library(
+        full_v2, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+    check(filler.has_value() &&
+              full_v2_result.status ==
+                  ResidentRegistrationStatus::syscall_table_full &&
+              failed_updates->events.empty(),
+          "allocation-failed migration emitted a cache callback");
+    check(full_table.release(*filler) &&
+              full_registry.unlink_client(*full_client_result.registration) &&
+              full_registry.unregister(*full_v1_result.registration),
+          "failed-upgrade cache fixtures did not clean up");
+  }
+
+  {
+    auto reentrant = std::make_shared<ReentrantCacheUpdates>();
+    reentrant->probe.name = "ForbiddenReentry";
+    ResidentRegistry guarded_registry(nullptr, reentrant);
+    reentrant->registry = &guarded_registry;
+    auto guarded_client = make_durable_importer(
+        "GuardedCacheCallback", 0x8809d000U, 0x8809d080U, true);
+    const auto guarded_result = guarded_registry.link_client(
+        guarded_client, 0U, LibraryPrivilege::kernel);
+    check(reentrant->attempted && reentrant->rejected &&
+              !reentrant->unexpected_error &&
+              guarded_registry.size() == 0U &&
+              guarded_registry.client_count() == 1U,
+          "cache callback reentry was not rejected before registry mutation");
+    check(guarded_registry.unlink_client(*guarded_result.registration),
+          "cache callback reentry fixture did not clean up");
+  }
+
+  auto zero_functions = make_durable_importer(
+      "CacheZeroRange", 0x88098000U, 0x88098080U, true);
+  zero_functions->imports[0].function_nids.clear();
+  updates->clear();
+  const auto zero_result = registry.link_client(
+      zero_functions, 0U, LibraryPrivilege::kernel);
+  check(updates->events.size() == 1U,
+        "zero-function weak client omitted its range callback");
+  check_cache_update(updates->events[0], LoadCoreCacheUpdateKind::range,
+                     0x88098000U, 0U,
+                     "zero-function cache callback did not preserve zero size");
+  updates->clear();
+  check(registry.unlink_client(*zero_result.registration) &&
+            updates->events.empty() && registry.client_count() == 0U,
+        "cache callback fixtures leaked client state");
+}
+
 void test_function_linker() {
   constexpr std::uint32_t kBase = 0x88000000U;
   constexpr std::uint32_t kStub = kBase + 0x20U;
@@ -2684,6 +3034,7 @@ int main() {
     test_guest_syscall_table();
     test_resident_registry();
     test_resident_client_lifecycle();
+    test_resident_cache_updates();
     test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();
