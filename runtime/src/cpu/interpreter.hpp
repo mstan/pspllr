@@ -18,11 +18,11 @@ struct MemoryFault final {
 class Memory {
  public:
   virtual ~Memory() = default;
-  virtual bool fetch_u32(CoreId core, std::uint32_t address,
+  virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;
-  virtual bool load_u32(CoreId core, std::uint32_t address,
+  virtual bool load_u32(const CpuState& state, std::uint32_t address,
                         std::uint32_t& value, MemoryFault& fault) = 0;
-  virtual bool store_u32(CoreId core, std::uint32_t address,
+  virtual bool store_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t value, MemoryFault& fault) = 0;
 };
 

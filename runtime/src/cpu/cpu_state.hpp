@@ -10,6 +10,7 @@
 namespace psprecomp::cpu {
 
 enum class CoreId : std::uint8_t { Main, MediaEngine };
+enum class PrivilegeMode : std::uint8_t { Kernel, User };
 
 enum class FaultKind : std::uint8_t {
   None,
@@ -34,7 +35,7 @@ struct Cop0State final {
   std::uint32_t cause{};
   std::uint32_t epc{};
   std::uint32_t bad_virtual_address{};
-  std::uint32_t exception_base{0x80000000U};
+  std::uint32_t exception_base{};
 };
 
 struct CpuFault final {
@@ -63,6 +64,7 @@ struct CpuState final {
   void write_gpr(std::uint8_t index, std::uint32_t value) noexcept;
 
   CoreId core;
+  PrivilegeMode privilege{PrivilegeMode::Kernel};
   std::array<std::uint32_t, 32> gpr{};
   std::uint32_t hi{};
   std::uint32_t lo{};

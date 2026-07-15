@@ -85,6 +85,11 @@ across randomized block partitions and directed generation, ownership, LRU,
 cross-line, CPU/cache independence, and fail-closed probes. A separate C99
 target proves that the public inline header compiles and executes as C.
 
+A tool-side adapter also drives the shipping Main-RAM memory target through
+100,000 randomized strict-model actions, comparing every read/fetch observation
+and the final drained physical RAM. Runtime code has no dependency on this
+developer oracle; the dependency points from this crucible into runtime.
+
 P0 remains open. Scheduled-event delivery now has a narrow integration test
 that revokes an active lease before the event hook. Before an ABI can be frozen
 the provisional block lease still needs dispatcher/call/cache/mapping and

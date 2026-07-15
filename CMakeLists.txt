@@ -68,6 +68,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       runtime/src/machine
       recompiler/isa
       runtime/src/cpu
+      runtime/src/memory
       tools/baremetal)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")
       message(FATAL_ERROR

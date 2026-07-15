@@ -1,5 +1,6 @@
 #include "cpu_state.hpp"
 #include "interpreter.hpp"
+#include "machine_memory.hpp"
 #include "prx_loader.hpp"
 #include "scheduler.hpp"
 
@@ -48,17 +49,17 @@ class SparseMemory final : public pcpu::Memory {
     return value;
   }
 
-  bool fetch_u32(pcpu::CoreId, const std::uint32_t address,
+  bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
                  std::uint32_t& value, pcpu::MemoryFault& fault) override {
     return read_word(address, value, fault, "instruction fetch is unmapped");
   }
 
-  bool load_u32(pcpu::CoreId, const std::uint32_t address,
+  bool load_u32(const pcpu::CpuState&, const std::uint32_t address,
                 std::uint32_t& value, pcpu::MemoryFault& fault) override {
     return read_word(address, value, fault, "word load is unmapped");
   }
 
-  bool store_u32(pcpu::CoreId, const std::uint32_t address,
+  bool store_u32(const pcpu::CpuState&, const std::uint32_t address,
                  const std::uint32_t value,
                  pcpu::MemoryFault& fault) override {
     for (std::uint32_t index = 0; index < 4U; ++index) {
@@ -95,7 +96,7 @@ class BusFaultMemory final : public pcpu::Memory {
   explicit BusFaultMemory(const std::uint32_t instruction)
       : instruction_(instruction) {}
 
-  bool fetch_u32(pcpu::CoreId, const std::uint32_t address,
+  bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
                  std::uint32_t& value, pcpu::MemoryFault& fault) override {
     if (fetch_fault_) {
       fault = {pcpu::MemoryFaultKind::BusError, address,
@@ -106,14 +107,16 @@ class BusFaultMemory final : public pcpu::Memory {
     return true;
   }
 
-  bool load_u32(pcpu::CoreId, const std::uint32_t address, std::uint32_t&,
+  bool load_u32(const pcpu::CpuState&, const std::uint32_t address,
+                std::uint32_t&,
                 pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::BusError, address,
              "synthetic data bus load error"};
     return false;
   }
 
-  bool store_u32(pcpu::CoreId, const std::uint32_t address, std::uint32_t,
+  bool store_u32(const pcpu::CpuState&, const std::uint32_t address,
+                 std::uint32_t,
                  pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::BusError, address,
              "synthetic data bus store error"};
@@ -260,13 +263,16 @@ void test_executable_inventory_and_address_exceptions() {
   memory.put_word(0x3800U, lw(8U, 0U, 3));
   memory.put_word(0x3804U, sw(8U, 0U, 3));
   pcpu::CpuState load_state(pcpu::CoreId::Main, 0x3800U);
+  load_state.privilege = pcpu::PrivilegeMode::User;
+  load_state.cop0.exception_base = 0x81234200U;
   const auto load_result = interpreter.step(load_state, memory);
   check(load_result.status == pcpu::StepStatus::ExceptionEntered &&
             load_state.cop0.epc == 0x3800U &&
             load_state.cop0.bad_virtual_address == 3U &&
             ((load_state.cop0.cause >> 2U) & 0x1fU) == 4U &&
             (load_state.cop0.status & 2U) != 0U &&
-            load_state.pc == 0x80000180U,
+            load_state.privilege == pcpu::PrivilegeMode::Kernel &&
+            load_state.pc == load_state.cop0.exception_base,
         "unaligned load did not enter COP0 AdEL");
 
   pcpu::CpuState store_state(pcpu::CoreId::Main, 0x3804U);
@@ -311,7 +317,7 @@ void test_executable_inventory_and_address_exceptions() {
                 pcpu::StepStatus::ExceptionEntered &&
             nested_exception.cop0.epc == 0xdeadbeefU &&
             (nested_exception.cop0.cause & 0x80000000U) != 0U &&
-            nested_exception.pc == 0xbfc00380U,
+            nested_exception.pc == 0xbfc00200U,
         "EXL/BEV exception entry overwrote EPC/BD or chose the wrong vector");
 }
 
@@ -541,12 +547,15 @@ void test_authoritative_icache_entry_slice() {
   constexpr std::uint32_t load_address = 0x08804000U;
   const auto image = PrxImage::from_file(PSP_ICACHE_PRX);
   const auto loaded = image.load(load_address);
-  SparseMemory memory;
+  psprecomp::memory::MachineMemory memory(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U));
+  pcpu::MemoryFault memory_fault;
   for (const auto& segment : loaded.segments) {
-    memory.map(segment.runtime_address, segment.bytes);
+    check(memory.device_write_bytes(segment.runtime_address, segment.bytes,
+                                    memory_fault),
+          "failed to place relocated corpus segment in physical main RAM");
   }
   constexpr std::uint32_t initial_sp = 0x09fff000U;
-  memory.map_zero(initial_sp - 0x100U, 0x100U);
   pcpu::CpuState main(pcpu::CoreId::Main, loaded.entry);
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
   media_engine.runnable = false;
@@ -575,9 +584,16 @@ void test_authoritative_icache_entry_slice() {
             main.read_gpr(16U) == 0x11112222U &&
             main.read_gpr(17U) == 0x33334444U,
         "icache entry prologue register state diverged");
-  check(memory.word(initial_sp - 4U) == 0x0badf00dU &&
-            memory.word(initial_sp - 8U) == 0U &&
-            memory.word(initial_sp - 12U) == 0U,
+  std::uint32_t saved_ra = 0U;
+  std::uint32_t saved_s1 = 0U;
+  std::uint32_t saved_s0 = 0U;
+  check(memory.cpu_read(main, psprecomp::memory::CpuReadKind::Data,
+                        initial_sp - 4U, 4U, saved_ra, memory_fault) &&
+            memory.cpu_read(main, psprecomp::memory::CpuReadKind::Data,
+                            initial_sp - 8U, 4U, saved_s1, memory_fault) &&
+            memory.cpu_read(main, psprecomp::memory::CpuReadKind::Data,
+                            initial_sp - 12U, 4U, saved_s0, memory_fault) &&
+            saved_ra == 0x0badf00dU && saved_s1 == 0U && saved_s0 == 0U,
         "icache entry prologue stack state diverged");
   check(main.provenance.instruction_visibility_epoch == 1U,
         "corpus execution provenance was not preserved");

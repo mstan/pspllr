@@ -14,7 +14,8 @@ namespace pcpu = psprecomp::cpu;
 
 class NopMemory final : public pcpu::Memory {
  public:
-  bool fetch_u32(pcpu::CoreId, std::uint32_t address, std::uint32_t& value,
+  bool fetch_u32(const pcpu::CpuState&, std::uint32_t address,
+                 std::uint32_t& value,
                  pcpu::MemoryFault& fault) override {
     if (address != 0x1000U) {
       fault = {pcpu::MemoryFaultKind::AddressError, address,
@@ -25,14 +26,14 @@ class NopMemory final : public pcpu::Memory {
     return true;
   }
 
-  bool load_u32(pcpu::CoreId, std::uint32_t address, std::uint32_t&,
+  bool load_u32(const pcpu::CpuState&, std::uint32_t address, std::uint32_t&,
                 pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::AddressError, address,
              "unexpected scheduler barrier load"};
     return false;
   }
 
-  bool store_u32(pcpu::CoreId, std::uint32_t address, std::uint32_t,
+  bool store_u32(const pcpu::CpuState&, std::uint32_t address, std::uint32_t,
                  pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::AddressError, address,
              "unexpected scheduler barrier store"};

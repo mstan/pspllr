@@ -1,0 +1,281 @@
+#include "machine_memory.hpp"
+
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+namespace pcpu = psprecomp::cpu;
+namespace pmem = psprecomp::memory;
+
+void check(const bool condition, const std::string& message) {
+  if (!condition) throw std::runtime_error(message);
+}
+
+pmem::CacheProfile pinned_test_cache_profile() {
+  pmem::CacheProfile profile;
+  profile.media_engine_geometry_pinned = true;
+  return profile;
+}
+
+void write_device(pmem::MachineMemory& memory, const std::uint32_t address,
+                  const std::uint32_t value) {
+  pcpu::MemoryFault fault;
+  check(memory.device_write(address, value, 4U, fault), fault.message);
+}
+
+std::uint32_t read_device(const pmem::MachineMemory& memory,
+                          const std::uint32_t address) {
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0U;
+  check(memory.device_read(address, 4U, value, fault), fault.message);
+  return value;
+}
+
+std::uint32_t read_data(pmem::MachineMemory& memory,
+                        const pcpu::CpuState& state,
+                        const std::uint32_t address) {
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0U;
+  check(memory.cpu_read(state, pmem::CpuReadKind::Data, address, 4U, value,
+                        fault),
+        fault.message);
+  return value;
+}
+
+std::uint32_t fetch(pmem::MachineMemory& memory,
+                    const pcpu::CpuState& state,
+                    const std::uint32_t address) {
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0U;
+  check(memory.fetch_u32(state, address, value, fault), fault.message);
+  return value;
+}
+
+void cache_op(pmem::MachineMemory& memory, const pcpu::CpuState& state,
+              const pmem::CacheOperation operation,
+              const std::uint32_t address) {
+  pcpu::MemoryFault fault;
+  check(memory.cache_operation(state, operation, address, 4U, fault),
+        fault.message);
+}
+
+void test_data_alias_and_core_visibility() {
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  constexpr std::uint32_t physical = pmem::kMainRamPhysicalBase + 0x100U;
+  constexpr std::uint32_t cached = physical;
+  constexpr std::uint32_t uncached = physical | 0x40000000U;
+
+  write_device(memory, physical, 0x11112222U);
+  check(read_data(memory, main, cached) == 0x11112222U,
+        "main D-cache did not fill from physical RAM");
+  write_device(memory, physical, 0x33334444U);
+  check(read_data(memory, main, cached) == 0x11112222U &&
+            read_data(memory, media_engine, cached) == 0x33334444U &&
+            read_data(memory, main, uncached) == 0x33334444U,
+        "cached/uncached or independent-core visibility diverged");
+
+  pcpu::MemoryFault fault;
+  check(memory.cpu_write(main, cached, 0x55556666U, 4U, fault),
+        fault.message);
+  check(read_device(memory, physical) == 0x33334444U &&
+            read_data(memory, main, uncached) == 0x33334444U,
+        "dirty cached store leaked into physical RAM");
+  cache_op(memory, main, pmem::CacheOperation::DataWriteback, cached);
+  check(read_device(memory, physical) == 0x55556666U,
+        "D writeback did not update physical RAM");
+
+  write_device(memory, physical, 0x77778888U);
+  check(read_data(memory, main, cached) == 0x55556666U,
+        "device write incorrectly updated a valid D-cache line");
+  cache_op(memory, main, pmem::CacheOperation::DataInvalidate, cached);
+  check(read_data(memory, main, cached) == 0x77778888U,
+        "D invalidate did not expose the device write");
+
+  check(memory.cpu_write(main, cached, 0x9999aaaaU, 4U, fault),
+        fault.message);
+  cache_op(memory, main, pmem::CacheOperation::DataInvalidate, cached);
+  check(read_device(memory, physical) == 0x77778888U,
+        "D invalidate accidentally wrote back a dirty line");
+  check(memory.cpu_write(main, cached, 0xbbbbccccU, 4U, fault),
+        fault.message);
+  cache_op(memory, main, pmem::CacheOperation::DataWritebackInvalidate,
+           cached);
+  check(read_device(memory, physical) == 0xbbbbccccU,
+        "D writeback-invalidate did not order writeback first");
+}
+
+void test_instruction_visibility_and_faults() {
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t physical = pmem::kMainRamPhysicalBase + 0x400U;
+
+  write_device(memory, physical, 0x24020001U);
+  check(fetch(memory, main, physical) == 0x24020001U,
+        "main I-cache did not fill from physical RAM");
+  write_device(memory, physical, 0x24020002U);
+  check(fetch(memory, main, physical) == 0x24020001U &&
+            fetch(memory, media_engine, physical) == 0x24020002U,
+        "I-cache visibility was coherent across a device write or CPU");
+  cache_op(memory, main, pmem::CacheOperation::InstructionInvalidate,
+           physical);
+  check(fetch(memory, main, physical) == 0x24020002U,
+        "I invalidate did not expose the physical instruction bytes");
+  const auto uncached = physical | 0x40000000U;
+  write_device(memory, physical, 0x24020003U);
+  check(fetch(memory, main, uncached) == 0x24020003U,
+        "uncached instruction fetch did not bypass the I-cache");
+  write_device(memory, physical, 0x24020004U);
+  check(fetch(memory, main, uncached) == 0x24020004U,
+        "uncached instruction fetch retained stale bytes");
+
+  cache_op(memory, main, pmem::CacheOperation::InstructionInvalidate,
+           physical);
+  check(fetch(memory, main, physical) == 0x24020004U,
+        "directed D/I split setup failed");
+  check(memory.cpu_write(main, physical, 0x24020005U, 4U, fault),
+        fault.message);
+  cache_op(memory, main, pmem::CacheOperation::DataWriteback, physical);
+  check(read_device(memory, physical) == 0x24020005U &&
+            fetch(memory, main, physical) == 0x24020004U,
+        "D writeback incorrectly refreshed the instruction cache");
+  cache_op(memory, main, pmem::CacheOperation::InstructionInvalidate,
+           physical);
+  check(fetch(memory, main, physical) == 0x24020005U,
+        "I invalidate did not complete D-to-I visibility");
+
+  std::uint32_t value = 0U;
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.privilege = pcpu::PrivilegeMode::User;
+  check(!memory.load_u32(user, physical | 0x80000000U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError,
+        "user access to K0 did not fail as an address error");
+  check(memory.load_u32(user, physical, value, fault) &&
+            fault.message.empty(),
+        "user access to KU0 main RAM was rejected or retained a stale fault");
+  const auto before_rejected_store = read_device(memory, physical);
+  check(!memory.store_u32(user, physical | 0x80000000U, 0xdeadbeefU,
+                          fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError &&
+            read_device(memory, physical) == before_rejected_store,
+        "privilege fault changed memory before rejection");
+  check(!memory.load_u32(main, 0x04000000U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "unimplemented VRAM was not reported as a bus error");
+  check(!memory.device_read(pmem::kMainRamPhysicalBase - 4U, 4U, value,
+                            fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "device access below main RAM was accepted");
+
+  pmem::MachineMemory unpinned_me(profile);
+  check(!unpinned_me.load_u32(media_engine, physical, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "default runtime silently treated the provisional ME geometry as pinned");
+}
+
+void test_cross_cpu_staleness_and_dirty_eviction() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t shared = pmem::kMainRamPhysicalBase + 0x1000U;
+  write_device(memory, shared, 0x10101010U);
+  check(read_data(memory, media_engine, shared) == 0x10101010U,
+        "ME stale-line setup failed");
+  check(memory.cpu_write(main, shared, 0x20202020U, 4U, fault),
+        fault.message);
+  cache_op(memory, main, pmem::CacheOperation::DataWriteback, shared);
+  check(read_device(memory, shared) == 0x20202020U &&
+            read_data(memory, media_engine, shared) == 0x10101010U,
+        "Main writeback incorrectly refreshed the ME D-cache");
+  cache_op(memory, media_engine, pmem::CacheOperation::DataInvalidate,
+           shared);
+  check(read_data(memory, media_engine, shared) == 0x20202020U,
+        "ME invalidate did not expose Main's writeback");
+
+  constexpr std::uint32_t set_stride = 128U * 64U;
+  constexpr std::uint32_t first = pmem::kMainRamPhysicalBase + 0x4000U;
+  constexpr std::uint32_t second = first + set_stride;
+  constexpr std::uint32_t third = second + set_stride;
+  check(memory.cpu_write(main, first, 0xaaaa0001U, 4U, fault) &&
+            memory.cpu_write(main, second, 0xbbbb0002U, 4U, fault) &&
+            memory.cpu_write(main, third, 0xcccc0003U, 4U, fault),
+        "same-set dirty eviction setup failed");
+  check(read_device(memory, first) == 0xaaaa0001U &&
+            read_device(memory, second) == 0U &&
+            read_device(memory, third) == 0U,
+        "LRU dirty conflict eviction wrote back the wrong cache line");
+}
+
+void test_geometry_rejected_before_allocation() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  const auto rejected = [&](const pmem::CacheGeometry geometry) {
+    pmem::CacheProfile caches;
+    caches.main_cpu = geometry;
+    try {
+      pmem::MachineMemory memory(profile, caches);
+      static_cast<void>(memory);
+      return false;
+    } catch (const std::invalid_argument&) {
+      return true;
+    }
+  };
+  check(rejected({0U, 128U, 2U}) && rejected({48U, 128U, 2U}) &&
+            rejected({64U, 0U, 2U}) &&
+            rejected({64U, 4097U, 1U}) &&
+            rejected({64U, std::numeric_limits<std::size_t>::max(), 2U}) &&
+            rejected({64U, 128U, std::numeric_limits<std::size_t>::max()}),
+        "invalid cache geometry reached allocation or was accepted");
+}
+
+void test_exception_vector_fetch_uses_kernel_mapping() {
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile);
+  constexpr std::uint32_t entry = pmem::kMainRamPhysicalBase + 0x800U;
+  constexpr std::uint32_t mapped_ebase = 0x88000180U;
+  constexpr std::uint32_t vector = mapped_ebase;
+  write_device(memory, entry, 0x8c080003U);  // lw t0,3(zero): AdEL.
+  write_device(memory, pmem::kMainRamPhysicalBase + 0x180U, 0U);  // nop.
+
+  pcpu::CpuState state(pcpu::CoreId::Main, entry);
+  state.privilege = pcpu::PrivilegeMode::User;
+  state.cop0.exception_base = mapped_ebase;
+  pcpu::Interpreter interpreter;
+  check(interpreter.step(state, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            state.pc == vector &&
+            state.privilege == pcpu::PrivilegeMode::Kernel,
+        "exception entry did not select the mapped EBase in kernel mode");
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.pc == vector + 4U,
+        "production AddressMap could not fetch the kernel exception vector");
+}
+
+}  // namespace
+
+int main() {
+  try {
+    test_data_alias_and_core_visibility();
+    test_instruction_visibility_and_faults();
+    test_geometry_rejected_before_allocation();
+    test_cross_cpu_staleness_and_dirty_eviction();
+    test_exception_vector_fetch_uses_kernel_mapping();
+    std::cout << "Machine memory tests passed\n";
+    return 0;
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+  }
+}

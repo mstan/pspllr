@@ -10,6 +10,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/isa")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cpu"
                    "${CMAKE_CURRENT_BINARY_DIR}/cpu")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
+                   "${CMAKE_CURRENT_BINARY_DIR}/memory")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
 endif()
@@ -47,18 +49,26 @@ psprecomp_m0_test_warnings(psprecomp-prx-loader-test)
 add_executable(psprecomp-cpu-executor-test cpu_executor_test.cpp)
 target_link_libraries(psprecomp-cpu-executor-test PRIVATE
   psprecomp::cpu-executor
+  psprecomp::machine-memory
   psprecomp::prx-loader)
 target_compile_definitions(psprecomp-cpu-executor-test PRIVATE
   PSP_ICACHE_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.prx")
 target_compile_features(psprecomp-cpu-executor-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-cpu-executor-test)
 
+add_executable(psprecomp-machine-memory-test machine_memory_test.cpp)
+target_link_libraries(psprecomp-machine-memory-test PRIVATE
+  psprecomp::machine-memory)
+target_compile_features(psprecomp-machine-memory-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-machine-memory-test)
+
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-isa-fixture
       psprecomp-prx-loader-test
-      psprecomp-cpu-executor-test)
+      psprecomp-cpu-executor-test
+      psprecomp-machine-memory-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
 endif()
@@ -78,6 +88,7 @@ add_test(
           -p "profile_*.py")
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
 add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
+add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"

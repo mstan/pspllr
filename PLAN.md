@@ -11,8 +11,11 @@ physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
 and an initial shared-decoder CPU/event executor exist. The executor binds 13
 integer/control/word-memory instructions, models the tested delay-slot and
 COP0 address/bus-error paths, maintains independent Main/ME timelines, and
-reaches the first unresolved call boundary in a nine-instruction smoke slice
-of the real prebuilt `icache.prx`. P0 now has C-compiled per-access inline sites
+now executes through an AddressMap-backed 32 MiB Main-RAM path with functional
+I/D caches and cached/uncached aliases. That path matches the independent P0
+strict model for 100,000 randomized actions and reaches the first unresolved
+call boundary in a nine-instruction smoke slice of the real prebuilt
+`icache.prx`. P0 now has C-compiled per-access inline sites
 plus a provisional
 cooperative block lease that performs one generation authorization for
 lexically dominated same-line accesses and terminally deoptimizes before
@@ -22,13 +25,15 @@ therefore retains the per-access site for one static access and selects a lease
 for four or sixteen proven same-line, barrier-free accesses under GCC. MSVC
 reverses the one-access timing while preserving the longer-block lease wins, so
 the policy is not portable evidence for an ABI freeze. P0 still requires
-dispatcher/scheduler integration, region paths, realistic emitted workloads, a
+the remaining dispatcher/call/cache/mapping/other-CPU barriers, region paths,
+realistic emitted workloads, a
 code-size budget, the remaining compiler/LTO/tcc matrix, and a
 measurement-backed ABI choice. Its scheduled-event path now revokes active
 leases before event delivery, but the other required barriers remain open. M0
-still requires production cache-backed memory, complete CPU/COP state and ISA,
-devices, the remaining scheduler boundaries, and execution of the
-authoritative corpus to expected output. No P0 or M0 gate is claimed.
+still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
+evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
+remaining scheduler boundaries, and execution of the authoritative corpus to
+expected output. No P0 or M0 gate is claimed.
 Reviewed 2026-07-15: implementation checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

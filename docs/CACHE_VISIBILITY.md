@@ -24,6 +24,19 @@ Line geometry and replacement policy are pinned by evidence. Natural eviction
 is part of functional behavior even though cycle-accurate replacement timing is
 outside M0.
 
+## Current runtime slice
+
+The shipping M0 memory target implements this value contract for locked 01g
+Main RAM: one 32 MiB physical backing, AddressMap-selected cached and uncached
+aliases, device bypass, and separate Main/ME I/D cache structures. Directed
+tests cover stale aliases, D writeback/invalidate ordering, D-to-I visibility,
+cross-CPU staleness, and dirty conflict eviction. A tool-side adapter matches
+the independent P0 strict model for 100,000 randomized actions and final
+drained RAM. ME access is disabled by default because its geometry and
+replacement policy remain unpinned; the independence tests explicitly opt into
+a provisional test profile. Scratchpad, VRAM transforms, MMIO, boot ROM, and
+device scheduling remain outside this slice.
+
 ## Acceleration boundary
 
 Physical generations, instruction-visibility epochs, dirty summaries, and

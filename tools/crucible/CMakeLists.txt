@@ -91,6 +91,19 @@ if(TARGET psp-cpu-executor)
     COMMAND psp-cache-scheduler-barrier-test)
 endif()
 
+if(TARGET psp-machine-memory)
+  add_executable(psp-runtime-memory-differential-test
+    src/runtime_memory_differential_test.cpp)
+  target_link_libraries(psp-runtime-memory-differential-test PRIVATE
+    psp-cache-crucible
+    psp-machine-memory
+    psprecomp::warnings)
+  target_compile_features(psp-runtime-memory-differential-test PRIVATE
+    cxx_std_17)
+  add_test(NAME psp-runtime-memory-differential
+    COMMAND psp-runtime-memory-differential-test)
+endif()
+
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-crucible ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-tests ROLE SHIPPING)
@@ -101,6 +114,9 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-block-lease-bench ROLE SHIPPING)
   if(TARGET psp-cache-scheduler-barrier-test)
     psprecomp_register_target(psp-cache-scheduler-barrier-test ROLE SHIPPING)
+  endif()
+  if(TARGET psp-runtime-memory-differential-test)
+    psprecomp_register_target(psp-runtime-memory-differential-test ROLE SHIPPING)
   endif()
 endif()
 

@@ -1,0 +1,533 @@
+#include "machine_memory.hpp"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace psprecomp::memory {
+namespace {
+
+struct CacheLine final {
+  explicit CacheLine(const std::size_t line_size) : bytes(line_size, 0U) {}
+
+  std::vector<std::uint8_t> bytes;
+  std::uint32_t tag{};
+  std::uint64_t age{};
+  bool valid{};
+  bool dirty{};
+};
+
+struct FunctionalCache final {
+  explicit FunctionalCache(const CacheGeometry& cache_geometry)
+      : geometry(cache_geometry) {
+    sets.reserve(geometry.set_count);
+    for (std::size_t set = 0; set < geometry.set_count; ++set) {
+      std::vector<CacheLine> lines;
+      lines.reserve(geometry.way_count);
+      for (std::size_t way = 0; way < geometry.way_count; ++way) {
+        lines.emplace_back(geometry.line_size);
+      }
+      sets.push_back(std::move(lines));
+    }
+  }
+
+  CacheGeometry geometry;
+  std::vector<std::vector<CacheLine>> sets;
+  std::uint64_t clock{};
+};
+
+struct CpuCaches final {
+  explicit CpuCaches(const CacheGeometry& geometry)
+      : data(geometry), instruction(geometry) {}
+
+  FunctionalCache data;
+  FunctionalCache instruction;
+};
+
+bool multiply_overflows(const std::size_t left,
+                        const std::size_t right) noexcept {
+  return right != 0U &&
+         left > std::numeric_limits<std::size_t>::max() / right;
+}
+
+void validate_geometry(const CacheGeometry& geometry,
+                       const std::size_t ram_size) {
+  constexpr std::size_t kMaximumCacheLines = 4096U;
+  if (geometry.line_size < 4U ||
+      (geometry.line_size & (geometry.line_size - 1U)) != 0U ||
+      geometry.set_count == 0U || geometry.way_count == 0U) {
+    throw std::invalid_argument(
+        "cache geometry requires a power-of-two line and nonzero sets/ways");
+  }
+  if (geometry.line_size > ram_size ||
+      ram_size % geometry.line_size != 0U ||
+      kMainRamPhysicalBase % geometry.line_size != 0U ||
+      multiply_overflows(geometry.set_count, geometry.way_count)) {
+    throw std::invalid_argument(
+        "cache geometry is incompatible with locked main RAM");
+  }
+  const auto line_count = geometry.set_count * geometry.way_count;
+  if (multiply_overflows(line_count, geometry.line_size) ||
+      line_count > kMaximumCacheLines ||
+      line_count * geometry.line_size > ram_size) {
+    throw std::invalid_argument("cache capacity exceeds locked main RAM");
+  }
+}
+
+machine::PrivilegeMode machine_privilege(
+    const cpu::PrivilegeMode privilege) noexcept {
+  return privilege == cpu::PrivilegeMode::Kernel
+             ? machine::PrivilegeMode::Kernel
+             : machine::PrivilegeMode::User;
+}
+
+}  // namespace
+
+struct MachineMemory::Impl final {
+  Impl(const machine::MachineProfile& profile,
+       const CacheProfile& cache_profile)
+      : map(profile),
+        ram(profile.identity().ram_size_bytes, 0U),
+        main(cache_profile.main_cpu),
+        media_engine_geometry_pinned(
+            cache_profile.media_engine_geometry_pinned) {
+    if (media_engine_geometry_pinned) {
+      media_engine =
+          std::make_unique<CpuCaches>(cache_profile.media_engine);
+    }
+  }
+
+  machine::AddressMap map;
+  std::vector<std::uint8_t> ram;
+  CpuCaches main;
+  std::unique_ptr<CpuCaches> media_engine;
+  bool media_engine_geometry_pinned{};
+
+  CpuCaches& caches(const cpu::CoreId core) noexcept {
+    return core == cpu::CoreId::Main ? main : *media_engine;
+  }
+
+  bool core_supported(const cpu::CpuState& state,
+                      const std::uint32_t address,
+                      cpu::MemoryFault& fault) const {
+    if (state.core == cpu::CoreId::MediaEngine &&
+        !media_engine_geometry_pinned) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "ME memory access requires an explicitly pinned cache profile"};
+      return false;
+    }
+    return true;
+  }
+
+  bool physical_range(const std::uint32_t address, const std::uint32_t size,
+                      std::size_t& offset, cpu::MemoryFault& fault) const {
+    const auto begin = static_cast<std::uint64_t>(address);
+    const auto ram_begin = static_cast<std::uint64_t>(kMainRamPhysicalBase);
+    const auto ram_end = ram_begin + ram.size();
+    const auto end = begin + size;
+    if (size == 0U || begin < ram_begin || end < begin || end > ram_end) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "physical access is outside implemented main RAM"};
+      return false;
+    }
+    offset = static_cast<std::size_t>(begin - ram_begin);
+    return true;
+  }
+
+  bool translate(const cpu::CpuState& state, const std::uint32_t address,
+                 const std::uint32_t size,
+                 machine::AddressTranslation& translation,
+                 cpu::MemoryFault& fault) const {
+    if (size == 0U || size > 4U) {
+      fault = {cpu::MemoryFaultKind::AddressError, address,
+               "CPU scalar access size is outside one to four bytes"};
+      return false;
+    }
+    const auto last = static_cast<std::uint64_t>(address) + size - 1U;
+    if (last > std::numeric_limits<std::uint32_t>::max()) {
+      fault = {cpu::MemoryFaultKind::AddressError, address,
+               "CPU scalar access wraps the virtual address space"};
+      return false;
+    }
+    try {
+      translation = map.translate(address, machine_privilege(state.privilege));
+      const auto final = map.translate(static_cast<std::uint32_t>(last),
+                                       machine_privilege(state.privilege));
+      if (translation.region != machine::PhysicalRegion::MainRam ||
+          final.region != machine::PhysicalRegion::MainRam ||
+          final.physical_address != translation.physical_address + size - 1U) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "CPU access targets an unimplemented physical region"};
+        return false;
+      }
+    } catch (const machine::AddressError& error) {
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(),
+               error.what()};
+      return false;
+    }
+    return true;
+  }
+
+  std::uint32_t bus_read(const std::uint32_t physical_address,
+                         const std::uint32_t size) const {
+    const auto offset = static_cast<std::size_t>(physical_address -
+                                                 kMainRamPhysicalBase);
+    std::uint32_t value = 0U;
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      value |= static_cast<std::uint32_t>(ram[offset + byte]) << (byte * 8U);
+    }
+    return value;
+  }
+
+  void bus_write(const std::uint32_t physical_address,
+                 const std::uint32_t value, const std::uint32_t size) {
+    const auto offset = static_cast<std::size_t>(physical_address -
+                                                 kMainRamPhysicalBase);
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      ram[offset + byte] =
+          static_cast<std::uint8_t>(value >> (byte * 8U));
+    }
+  }
+
+  void writeback(FunctionalCache& cache, CacheLine& line,
+                 const std::size_t set_index) {
+    if (!line.valid || !line.dirty) return;
+    const auto physical_base =
+        (static_cast<std::size_t>(line.tag) * cache.geometry.set_count +
+         set_index) *
+        cache.geometry.line_size;
+    const auto ram_offset = physical_base - kMainRamPhysicalBase;
+    std::copy(line.bytes.begin(), line.bytes.end(), ram.begin() + ram_offset);
+    line.dirty = false;
+  }
+
+  static std::uint64_t next_age(FunctionalCache& cache) {
+    if (cache.clock == std::numeric_limits<std::uint64_t>::max()) {
+      std::vector<CacheLine*> valid;
+      for (auto& set : cache.sets) {
+        for (auto& line : set) {
+          if (line.valid) valid.push_back(&line);
+        }
+      }
+      std::stable_sort(valid.begin(), valid.end(),
+                       [](const CacheLine* left, const CacheLine* right) {
+                         return left->age < right->age;
+                       });
+      cache.clock = 0U;
+      for (auto* line : valid) line->age = ++cache.clock;
+    }
+    return ++cache.clock;
+  }
+
+  CacheLine& find_or_fill(FunctionalCache& cache,
+                          const std::uint32_t physical_address) {
+    const auto line_number =
+        static_cast<std::size_t>(physical_address) / cache.geometry.line_size;
+    const auto set_index = line_number % cache.geometry.set_count;
+    const auto tag = static_cast<std::uint32_t>(
+        line_number / cache.geometry.set_count);
+    auto& set = cache.sets[set_index];
+    for (auto& line : set) {
+      if (line.valid && line.tag == tag) {
+        line.age = next_age(cache);
+        return line;
+      }
+    }
+    auto victim = std::find_if(set.begin(), set.end(),
+                               [](const CacheLine& line) {
+                                 return !line.valid;
+                               });
+    if (victim == set.end()) {
+      victim = std::min_element(
+          set.begin(), set.end(),
+          [](const CacheLine& left, const CacheLine& right) {
+            return left.age < right.age;
+          });
+      writeback(cache, *victim, set_index);
+    }
+    const auto physical_base = line_number * cache.geometry.line_size;
+    const auto ram_offset = physical_base - kMainRamPhysicalBase;
+    std::copy_n(ram.begin() + ram_offset, cache.geometry.line_size,
+                victim->bytes.begin());
+    victim->tag = tag;
+    victim->age = next_age(cache);
+    victim->valid = true;
+    victim->dirty = false;
+    return *victim;
+  }
+
+  std::uint32_t cached_read(FunctionalCache& cache,
+                            const std::uint32_t physical_address,
+                            const std::uint32_t size) {
+    std::uint32_t value = 0U;
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      auto& line = find_or_fill(cache, physical_address + byte);
+      const auto offset = static_cast<std::size_t>(physical_address + byte) %
+                          cache.geometry.line_size;
+      value |= static_cast<std::uint32_t>(line.bytes[offset]) << (byte * 8U);
+    }
+    return value;
+  }
+
+  void cached_write(FunctionalCache& cache,
+                    const std::uint32_t physical_address,
+                    const std::uint32_t value, const std::uint32_t size) {
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      auto& line = find_or_fill(cache, physical_address + byte);
+      const auto offset = static_cast<std::size_t>(physical_address + byte) %
+                          cache.geometry.line_size;
+      line.bytes[offset] =
+          static_cast<std::uint8_t>(value >> (byte * 8U));
+      line.dirty = true;
+    }
+  }
+
+  void operate(FunctionalCache& cache, const CacheOperation operation,
+               const std::uint32_t physical_address,
+               const std::uint32_t size) {
+    const auto first =
+        static_cast<std::size_t>(physical_address) / cache.geometry.line_size;
+    const auto last = static_cast<std::size_t>(physical_address + size - 1U) /
+                      cache.geometry.line_size;
+    for (auto line_number = first; line_number <= last; ++line_number) {
+      const auto set_index = line_number % cache.geometry.set_count;
+      const auto tag = static_cast<std::uint32_t>(
+          line_number / cache.geometry.set_count);
+      for (auto& line : cache.sets[set_index]) {
+        if (!line.valid || line.tag != tag) continue;
+        if (operation == CacheOperation::DataWriteback ||
+            operation == CacheOperation::DataWritebackInvalidate) {
+          writeback(cache, line, set_index);
+        }
+        if (operation != CacheOperation::DataWriteback) {
+          line.valid = false;
+          line.dirty = false;
+        }
+      }
+    }
+  }
+
+  void drain(FunctionalCache& cache) {
+    for (std::size_t set = 0U; set < cache.sets.size(); ++set) {
+      for (auto& line : cache.sets[set]) writeback(cache, line, set);
+    }
+  }
+
+  static void invalidate(FunctionalCache& cache) {
+    for (auto& set : cache.sets) {
+      for (auto& line : set) {
+        line.valid = false;
+        line.dirty = false;
+      }
+    }
+  }
+};
+
+MachineMemory::MachineMemory(machine::MachineProfile profile,
+                             CacheProfile cache_profile) {
+  const auto ram_size =
+      static_cast<std::size_t>(profile.identity().ram_size_bytes);
+  validate_geometry(cache_profile.main_cpu, ram_size);
+  if (cache_profile.media_engine_geometry_pinned) {
+    validate_geometry(cache_profile.media_engine, ram_size);
+  }
+  impl_ = std::make_unique<Impl>(profile, cache_profile);
+}
+
+MachineMemory::~MachineMemory() = default;
+MachineMemory::MachineMemory(MachineMemory&&) noexcept = default;
+MachineMemory& MachineMemory::operator=(MachineMemory&&) noexcept = default;
+
+bool MachineMemory::fetch_u32(const cpu::CpuState& state,
+                              const std::uint32_t address,
+                              std::uint32_t& value,
+                              cpu::MemoryFault& fault) {
+  return cpu_read(state, CpuReadKind::Instruction, address, 4U, value, fault);
+}
+
+bool MachineMemory::load_u32(const cpu::CpuState& state,
+                             const std::uint32_t address,
+                             std::uint32_t& value,
+                             cpu::MemoryFault& fault) {
+  return cpu_read(state, CpuReadKind::Data, address, 4U, value, fault);
+}
+
+bool MachineMemory::store_u32(const cpu::CpuState& state,
+                              const std::uint32_t address,
+                              const std::uint32_t value,
+                              cpu::MemoryFault& fault) {
+  return cpu_write(state, address, value, 4U, fault);
+}
+
+bool MachineMemory::cpu_read(const cpu::CpuState& state,
+                             const CpuReadKind kind,
+                             const std::uint32_t virtual_address,
+                             const std::uint32_t size, std::uint32_t& value,
+                             cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  machine::AddressTranslation translation{};
+  if (!impl_->translate(state, virtual_address, size, translation, fault)) {
+    return false;
+  }
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    value = impl_->bus_read(translation.physical_address, size);
+    return true;
+  }
+  auto& caches = impl_->caches(state.core);
+  auto& cache = kind == CpuReadKind::Instruction ? caches.instruction
+                                                 : caches.data;
+  value = impl_->cached_read(cache, translation.physical_address, size);
+  return true;
+}
+
+bool MachineMemory::cpu_write(const cpu::CpuState& state,
+                              const std::uint32_t virtual_address,
+                              const std::uint32_t value,
+                              const std::uint32_t size,
+                              cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  machine::AddressTranslation translation{};
+  if (!impl_->translate(state, virtual_address, size, translation, fault)) {
+    return false;
+  }
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    impl_->bus_write(translation.physical_address, value, size);
+    return true;
+  }
+  impl_->cached_write(impl_->caches(state.core).data,
+                      translation.physical_address, value, size);
+  return true;
+}
+
+bool MachineMemory::cache_operation(const cpu::CpuState& state,
+                                    const CacheOperation operation,
+                                    const std::uint32_t virtual_address,
+                                    const std::uint32_t size,
+                                    cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  if (size == 0U) {
+    fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
+             "cache operation has an empty range"};
+    return false;
+  }
+  const auto last = static_cast<std::uint64_t>(virtual_address) + size - 1U;
+  if (last > std::numeric_limits<std::uint32_t>::max()) {
+    fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
+             "cache operation wraps the virtual address space"};
+    return false;
+  }
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto privilege = machine_privilege(state.privilege);
+    first = impl_->map.translate(virtual_address, privilege);
+    final = impl_->map.translate(static_cast<std::uint32_t>(last), privilege);
+  } catch (const machine::AddressError& error) {
+    fault = {cpu::MemoryFaultKind::AddressError, error.address(), error.what()};
+    return false;
+  }
+  if (first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      final.physical_address != first.physical_address + size - 1U) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "cache operation targets an unimplemented physical region"};
+    return false;
+  }
+  auto& caches = impl_->caches(state.core);
+  auto& cache = operation == CacheOperation::InstructionInvalidate
+                    ? caches.instruction
+                    : caches.data;
+  impl_->operate(cache, operation, first.physical_address, size);
+  return true;
+}
+
+bool MachineMemory::device_read(const std::uint32_t physical_address,
+                                const std::uint32_t size,
+                                std::uint32_t& value,
+                                cpu::MemoryFault& fault) const {
+  fault = {};
+  std::size_t offset = 0U;
+  if (!impl_->physical_range(physical_address, size, offset, fault) ||
+      size > 4U) {
+    if (size > 4U) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "device scalar access exceeds four bytes"};
+    }
+    return false;
+  }
+  static_cast<void>(offset);
+  value = impl_->bus_read(physical_address, size);
+  return true;
+}
+
+bool MachineMemory::device_write(const std::uint32_t physical_address,
+                                 const std::uint32_t value,
+                                 const std::uint32_t size,
+                                 cpu::MemoryFault& fault) {
+  fault = {};
+  std::size_t offset = 0U;
+  if (!impl_->physical_range(physical_address, size, offset, fault) ||
+      size > 4U) {
+    if (size > 4U) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "device scalar access exceeds four bytes"};
+    }
+    return false;
+  }
+  static_cast<void>(offset);
+  impl_->bus_write(physical_address, value, size);
+  return true;
+}
+
+bool MachineMemory::device_write_bytes(
+    const std::uint32_t physical_address,
+    const std::vector<std::uint8_t>& bytes, cpu::MemoryFault& fault) {
+  fault = {};
+  if (bytes.empty()) return true;
+  if (bytes.size() > std::numeric_limits<std::uint32_t>::max()) {
+    fault = {cpu::MemoryFaultKind::BusError, physical_address,
+             "device byte write is too large"};
+    return false;
+  }
+  std::size_t offset = 0U;
+  if (!impl_->physical_range(physical_address,
+                             static_cast<std::uint32_t>(bytes.size()), offset,
+                             fault)) {
+    return false;
+  }
+  std::copy(bytes.begin(), bytes.end(), impl_->ram.begin() + offset);
+  return true;
+}
+
+const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
+  return impl_->ram;
+}
+
+std::uint64_t MachineMemory::drain_and_snapshot() {
+  impl_->drain(impl_->main.data);
+  if (impl_->media_engine != nullptr) {
+    impl_->drain(impl_->media_engine->data);
+  }
+  Impl::invalidate(impl_->main.data);
+  Impl::invalidate(impl_->main.instruction);
+  if (impl_->media_engine != nullptr) {
+    Impl::invalidate(impl_->media_engine->data);
+    Impl::invalidate(impl_->media_engine->instruction);
+  }
+  std::uint64_t digest = 1469598103934665603ULL;
+  for (const auto byte : impl_->ram) {
+    digest ^= byte;
+    digest *= 1099511628211ULL;
+  }
+  return digest;
+}
+
+}  // namespace psprecomp::memory

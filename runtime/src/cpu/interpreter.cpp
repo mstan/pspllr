@@ -54,11 +54,14 @@ StepResult address_exception(CpuState& state, const ExceptionCode code,
     if (state.in_delay_slot) state.cop0.cause |= kBranchDelay;
   }
   state.cop0.status |= kExceptionLevel;
+  state.privilege = PrivilegeMode::Kernel;
   state.pending_exception = true;
   constexpr std::uint32_t kBootExceptionVectors = 1U << 22U;
+  // Allegrex EBase is the direct handler address. With BEV set, the PSP
+  // pre-IPL exception vector is 0xBFC00200.
   const auto vector = (state.cop0.status & kBootExceptionVectors) != 0U
-                          ? 0xbfc00380U
-                          : (state.cop0.exception_base & 0xfffff000U) + 0x180U;
+                          ? 0xbfc00200U
+                          : state.cop0.exception_base;
   state.pc = vector;
   state.next_pc = vector + 4U;
   state.in_delay_slot = false;
@@ -107,7 +110,7 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
     return address_exception(state, ExceptionCode::AddressErrorLoad, 0U,
                              state.pc, nullptr);
   }
-  if (!memory.fetch_u32(state.core, state.pc, word, memory_fault)) {
+  if (!memory.fetch_u32(state, state.pc, word, memory_fault)) {
     const auto code = memory_fault.kind == MemoryFaultKind::BusError
                           ? ExceptionCode::InstructionBusError
                           : ExceptionCode::AddressErrorLoad;
@@ -189,7 +192,7 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
         return address_exception(state, ExceptionCode::AddressErrorLoad, word,
                                  address, decoded.instruction);
       }
-      if (!memory.load_u32(state.core, address, value, memory_fault)) {
+      if (!memory.load_u32(state, address, value, memory_fault)) {
         const auto code = memory_fault.kind == MemoryFaultKind::BusError
                               ? ExceptionCode::DataBusError
                               : ExceptionCode::AddressErrorLoad;
@@ -210,7 +213,7 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                                  word, address, decoded.instruction);
       }
       if (!memory.store_u32(
-              state.core, address,
+              state, address,
               state.read_gpr(
                   static_cast<std::uint8_t>(decoded.operands[1].raw)),
               memory_fault)) {

@@ -36,11 +36,13 @@ The M0 executable slice currently binds 13 scalar instructions (`sll`, `jr`,
 `jalr`, `addu`, `subu`, `j`, `jal`, `beq`, `bne`, `addiu`, `lui`, `lw`, and
 `sw`) to the shared decoded operand representation. It models delay-slot/link
 ordering and AdEL/AdES/IBE/DBE entry, including EXL, BEV, EBase, EPC, and
-Cause.BD behavior covered by the slice. Metadata-only, wrong-profile, unknown,
+Cause.BD behavior covered by the slice. Allegrex EBase is treated as the direct
+handler address; BEV selects the PSP pre-IPL vector at `0xBFC00200`.
+Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
 interpreter substrate, not the complete crossing contract above: COP1/FCSR,
-VFPU/VME, LL/SC execution, privilege/interrupt state, and a production
-cache-backed memory interface remain to be implemented.
+VFPU/VME, LL/SC execution, full privilege/interrupt state, non-Main-RAM
+regions, and the evidence-pinned ME memory profile remain to be implemented.
 
 ## Discovery and misses
 

@@ -33,12 +33,15 @@ partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
 shared-decoder interpreter/event scheduler. Thirteen integer, control-flow,
 and word-memory rows have explicit generated execution bindings; every other
-row still fails closed at the execution gate. A smoke test executes nine real
-instructions from the prebuilt `cpu/icache/icache.prx` entry and stops at its
-first unresolved call boundary. This is not an authoritative-corpus pass:
-production AddressMap/cache-backed memory, the remaining ISA/COP state,
-devices, and full expected-output execution are still absent, so the M0 exit
-gate remains open.
+row still fails closed at the execution gate. The runtime Main-RAM path now
+uses AddressMap translation, cached/uncached aliases, physical device access,
+and independent functional I/D cache state. It matches the independent P0
+strict oracle over 100,000 randomized actions. The real prebuilt
+`cpu/icache/icache.prx` smoke test executes nine instructions through this path
+and stops at its first unresolved call boundary. This is not an
+authoritative-corpus pass: scratchpad/VRAM/MMIO/boot-ROM behavior, the
+evidence-pinned ME memory profile, remaining ISA/COP state, devices, and full
+expected-output execution are still absent, so the M0 exit gate remains open.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
