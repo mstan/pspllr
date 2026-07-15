@@ -69,7 +69,8 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       recompiler/isa
       runtime/src/cpu
       runtime/src/memory
-      tools/baremetal)
+      tools/baremetal
+      runtime/src/loadcore)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")
       message(FATAL_ERROR
         "M0 executable specification requested, but ${_component}/CMakeLists.txt is absent")

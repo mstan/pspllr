@@ -70,8 +70,11 @@ upgrade failure order can intentionally leave detached clients orphaned, as in
 LoadCore. An owned nonthrowing sink now emits LoadCore's exact all, data-all,
 range, and data-range callback families for each function-client lifecycle
 path, including no callback on explicit unlink. Connecting those semantic calls
-to runtime cache/translation state and unifying loader/runtime guest memory are
-still open. Variable clients now implement 6.61's zero-terminated type-2,
+to runtime cache/translation state is now implemented by a pre-execution
+installation context: attached PRXs relinquish their segment vectors, linker
+writes enter the main CPU's cached `MachineMemory` view, and static-boot versus
+dynamic callbacks lower to exact whole-cache or range operations. Variable
+clients implement 6.61's zero-terminated type-2,
 type-5, and type-6 relocation programs, including extended import records,
 the distinct raw/effective variable counts, grouped-HI behavior, two-pass soft
 failures, and the real ThreadMan/InterruptManager golden. Lifecycle integration

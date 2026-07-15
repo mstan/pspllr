@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -139,6 +140,23 @@ struct ModuleInfo {
 struct LoadedSegment {
   std::uint32_t runtime_address{};
   std::vector<std::uint8_t> bytes;
+  // Set when ownership moves to attached guest memory and bytes is released.
+  // Unattached/offline images use bytes.size().
+  std::uint32_t attached_size{};
+
+  [[nodiscard]] std::size_t size() const noexcept {
+    return attached_size != 0U ? attached_size : bytes.size();
+  }
+};
+
+// Optional authoritative memory for a loaded image. Offline tooling leaves
+// this null and uses segment byte vectors; runtime integration moves those
+// bytes into one guest memory and routes every later linker read/write here.
+class LoadedPrxMemory {
+ public:
+  virtual ~LoadedPrxMemory() = default;
+  [[nodiscard]] virtual std::uint32_t read_u32(std::uint32_t address) = 0;
+  virtual void write_u32(std::uint32_t address, std::uint32_t value) = 0;
 };
 
 struct LoadedPrx {
@@ -147,6 +165,7 @@ struct LoadedPrx {
   std::optional<ModuleInfo> module_info;
   std::vector<ExportLibrary> exports;
   std::vector<ImportLibrary> imports;
+  std::shared_ptr<LoadedPrxMemory> memory;
 };
 
 class PrxImage final {

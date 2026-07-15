@@ -23,3 +23,11 @@ replacement evidence are not pinned; tests opt into a visibly provisional ME
 profile only to prove structural independence. Scratchpad, VRAM, MMIO, boot
 ROM, devices, complete CPU state/ISA, dispatch, and all other resynchronization
 barriers are still outstanding.
+
+`runtime/src/loadcore` provides the pre-execution bridge from relocated PRX
+images to that memory model. It validates physical aliases across every image,
+transfers segment ownership into `MachineMemory`, seals before execution, and
+routes subsequent LoadCore linker writes through the main CPU's kernel cached
+view. Its cache sink distinguishes static boot slots from dynamic range slots,
+uses direct whole-cache primitives for `all` calls, preserves D-only callback
+semantics, and latches impossible callback faults before later dispatch.

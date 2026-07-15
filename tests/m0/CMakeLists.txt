@@ -14,6 +14,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/loadcore"
+                   "${CMAKE_CURRENT_BINARY_DIR}/loadcore")
 endif()
 
 function(psprecomp_m0_test_warnings target)
@@ -76,13 +78,22 @@ target_link_libraries(psprecomp-machine-memory-test PRIVATE
 target_compile_features(psprecomp-machine-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-machine-memory-test)
 
+add_executable(psprecomp-loadcore-memory-adapter-test
+  loadcore_memory_adapter_test.cpp)
+target_link_libraries(psprecomp-loadcore-memory-adapter-test PRIVATE
+  psprecomp::loadcore-memory-adapter)
+target_compile_features(psprecomp-loadcore-memory-adapter-test PRIVATE
+  cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-loadcore-memory-adapter-test)
+
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-isa-fixture
       psprecomp-prx-loader-test
       psprecomp-cpu-executor-test
-      psprecomp-machine-memory-test)
+      psprecomp-machine-memory-test
+      psprecomp-loadcore-memory-adapter-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
 endif()
@@ -103,6 +114,8 @@ add_test(
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
 add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
+add_test(NAME psprecomp-loadcore-memory-adapter
+  COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"

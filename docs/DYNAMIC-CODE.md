@@ -103,12 +103,19 @@ operations: static boot implementations turn range slots into whole-cache
 maintenance, while dynamic range maintenance invalidates instruction state
 first and then writes back/invalidates data.
 
-The current loader image and runtime `MachineMemory` are separate backing
-stores, so the sink is not yet an executable integration boundary by itself.
-A later adapter must make the patched guest bytes visible to runtime memory and
-lower the callbacks to cache/translation state. Variable relocation mutation
-therefore occurs in the loader image today; it is not yet visible through
-runtime `MachineMemory`.
+The runtime adapter is an executable integration boundary. Before execution it
+validates every image extent and physical alias, copies relocated segments into
+`MachineMemory`, publishes one shared backing, releases the segment vectors,
+and seals against later host-side attachment. Linker function and variable
+writes then enter the main CPU's kernel cached view. Dynamic `range` lowers to
+I-invalidate followed by D-writeback-invalidate for that span, while
+`data_range` affects only D-cache; the static boot slots lower range requests to
+their whole-cache counterparts while ignoring both address and size. Therefore
+zero-sized dynamic ranges have no runtime effect, but zero-sized static ranges
+still perform their unconditional whole-cache operation. Impossible callback
+faults latch the adapter out of a dispatchable state, and explicit unlink still
+deliberately leaves dirty D-cache and stale I/physical views because firmware
+emits no callback.
 
 The complete locked 6.61 potential-provider graph has 14,817 unique direct,
 3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,
@@ -119,11 +126,13 @@ model modules, so the complete runtime must preserve the selected boot set and
 LoadCore bucket order rather than flatten the corpus by name. The current golden
 mutation links ThreadMan's 16 `InterruptManagerForKernel` stubs to an
 InterruptMan image at a distinct load base. Exact syscall assignments still
-require plumbing the boot-derived seed and live Count samples through resident
-registration; the allocation and mutation semantics themselves are pinned.
-Variable imports remain inventory-only until their zero-terminated
-R32/HI16/LO16 relocation programs, especially grouped HI16 carry behavior,
-have a disassembly or corpus oracle.
+require boot orchestration. Locked reboot now pins
+`boot_random = reboot_a3 + CP0_Count` (u32 wrap), stores it in both SysMem and
+LoadCore handoff structures, and LoadCore derives
+`0x2000 + (boot_random & 0x1ff)`. Cold-boot IPL `a3` and shared CP0 Count
+clock/reset semantics remain missing; allocation and mutation semantics are
+otherwise pinned. Variable R32/HI16/LO16 programs and grouped-HI carry behavior
+are implemented against synthetic and locked firmware oracles.
 
 ## Mutation epochs
 

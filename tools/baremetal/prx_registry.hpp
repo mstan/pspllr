@@ -48,7 +48,7 @@ enum class ResidentReleaseStatus : std::uint8_t {
 // Exact LoadCore callback slots, before the boot-time static implementations
 // are replaced by their runtime/dynamic implementations. A runtime adapter is
 // responsible for lowering these semantic calls to its cache/translation
-// state; the registry's LoadedPrx bytes are not a MachineMemory backing store.
+// state; the registry itself neither owns nor separately mirrors guest memory.
 enum class LoadCoreCacheUpdateKind : std::uint8_t {
   all,
   data_all,
@@ -70,6 +70,11 @@ class LoadCoreCacheUpdateSink {
   // nonthrowing semantic adapters, not fallible observers or diagnostics, and
   // must not reenter the registry while an update is in progress.
   virtual void update(LoadCoreCacheUpdate event) noexcept = 0;
+  // Runtime sinks that lower callbacks against an authoritative LoadedPrx
+  // memory expose that exact owner. Offline semantic recorders return null.
+  [[nodiscard]] virtual const LoadedPrxMemory* memory_owner() const noexcept {
+    return nullptr;
+  }
 };
 
 class ResidentRegistry;
@@ -113,7 +118,8 @@ struct FunctionClientRegistrationResult {
 // identity, intrusive resident/weak-queue chains, and generation-tagged
 // handles. Cache callback invocations are synchronous and the optional sink is
 // owned by the registry. Variable mutations use preflighted LoadCore programs
-// but still target LoadedPrx storage rather than runtime MachineMemory.
+// and target the importer's authoritative LoadedPrx memory, whether offline
+// vectors or an attached runtime MachineMemory adapter.
 class ResidentRegistry {
  public:
   explicit ResidentRegistry(
@@ -203,6 +209,7 @@ class ResidentRegistry {
       const FunctionClientRegistration& registration) const noexcept;
   void release_syscall(Entry& entry) noexcept;
   void validate_client(const Client& client) const;
+  void validate_memory_binding(const LoadedPrx& importer) const;
   void detach_client(Client& client) noexcept;
   void attach_client(Client& client, Entry& resident) noexcept;
   void queue_client(Client& client) noexcept;

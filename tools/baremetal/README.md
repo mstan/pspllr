@@ -57,6 +57,13 @@ and the raw byte used separately by cache callbacks. Registry migration,
 release, and explicit unlink intentionally retain LoadCore's observed variable
 delta asymmetries rather than normalizing them.
 
+`LoadedPrx` supports an optional authoritative guest-memory owner. Offline
+loader/linker tests continue to use segment vectors. Runtime attachment records
+stable segment extents, relinquishes those vectors, and makes every linker
+read/write go through the attached owner without fallback; the implementation
+lives in `runtime/src/loadcore` so baremetal tooling retains no runtime
+dependency.
+
 The locked firmware gate pins 144 kernel and 144 user modules and the complete
 potential-provider graph: 14,817 unique direct, 3,835 unique syscall, 7,546
 multi-provider direct, 366 multi-provider syscall, and 26 weak-unresolved

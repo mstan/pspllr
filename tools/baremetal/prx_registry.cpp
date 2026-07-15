@@ -258,6 +258,7 @@ void ResidentRegistry::release_syscall(Entry& entry) noexcept {
 }
 
 void ResidentRegistry::validate_client(const Client& client) const {
+  validate_memory_binding(*client.importer);
   require(client.import_index < client.importer->imports.size(),
           "durable client import index changed");
   const auto& current = client.importer->imports[client.import_index];
@@ -280,6 +281,14 @@ void ResidentRegistry::validate_client(const Client& client) const {
               current.name_address == expected.name_address &&
               current.nid_table_address == expected.nid_table_address,
           "durable client import metadata changed");
+}
+
+void ResidentRegistry::validate_memory_binding(
+    const LoadedPrx& importer) const {
+  const auto* sink_memory =
+      cache_updates_ != nullptr ? cache_updates_->memory_owner() : nullptr;
+  require(importer.memory.get() == sink_memory,
+          "importer memory and cache-update sink have different authorities");
 }
 
 void ResidentRegistry::detach_client(Client& client) noexcept {
@@ -424,6 +433,7 @@ FunctionClientRegistrationResult ResidentRegistry::link_client(
     LibraryPrivilege importer_privilege) {
   reject_cache_reentry();
   require(importer != nullptr, "durable function client importer is null");
+  validate_memory_binding(*importer);
   require(import_index < importer->imports.size(),
           "import library index is out of range");
   const auto& imports = importer->imports[import_index];
@@ -584,6 +594,7 @@ FunctionLinkReport ResidentRegistry::link_imports(
   reject_cache_reentry();
   require(import_index < importer.imports.size(),
           "import library index is out of range");
+  validate_memory_binding(importer);
   validate_import_record_privilege(importer.imports[import_index],
                                    importer_privilege);
   const auto residents = lookup_bucket(importer.imports[import_index].name);

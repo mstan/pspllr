@@ -107,6 +107,20 @@ struct MachineMemory::Impl final {
   CpuCaches main;
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
+  const void* installation_owner{};
+  bool installation_sealed{};
+  bool runtime_accessed{};
+
+  bool begin_runtime_access(const std::uint32_t address,
+                            cpu::MemoryFault& fault) {
+    if (installation_owner != nullptr && !installation_sealed) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "runtime access precedes LoadCore installation seal"};
+      return false;
+    }
+    runtime_accessed = true;
+    return true;
+  }
 
   CpuCaches& caches(const cpu::CoreId core) noexcept {
     return core == cpu::CoreId::Main ? main : *media_engine;
@@ -340,8 +354,6 @@ MachineMemory::MachineMemory(machine::MachineProfile profile,
 }
 
 MachineMemory::~MachineMemory() = default;
-MachineMemory::MachineMemory(MachineMemory&&) noexcept = default;
-MachineMemory& MachineMemory::operator=(MachineMemory&&) noexcept = default;
 
 bool MachineMemory::fetch_u32(const cpu::CpuState& state,
                               const std::uint32_t address,
@@ -371,6 +383,7 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
                              const std::uint32_t size, std::uint32_t& value,
                              cpu::MemoryFault& fault) {
   fault = {};
+  if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
@@ -393,6 +406,7 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
                               const std::uint32_t size,
                               cpu::MemoryFault& fault) {
   fault = {};
+  if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
@@ -413,6 +427,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
                                     const std::uint32_t size,
                                     cpu::MemoryFault& fault) {
   fault = {};
+  if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
   if (size == 0U) {
     fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
@@ -447,6 +462,117 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
                     ? caches.instruction
                     : caches.data;
   impl_->operate(cache, operation, first.physical_address, size);
+  return true;
+}
+
+bool MachineMemory::cache_all(const cpu::CpuState& state,
+                              const CacheOperation operation,
+                              cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->begin_runtime_access(kMainRamPhysicalBase, fault)) return false;
+  if (!impl_->core_supported(state, kMainRamPhysicalBase, fault)) {
+    return false;
+  }
+  auto& caches = impl_->caches(state.core);
+  if (operation == CacheOperation::InstructionInvalidate) {
+    Impl::invalidate(caches.instruction);
+    return true;
+  }
+  if (operation == CacheOperation::DataWriteback ||
+      operation == CacheOperation::DataWritebackInvalidate) {
+    impl_->drain(caches.data);
+  }
+  if (operation != CacheOperation::DataWriteback) {
+    Impl::invalidate(caches.data);
+  }
+  return true;
+}
+
+bool MachineMemory::claim_installation(const void* owner) noexcept {
+  if (owner == nullptr || impl_->runtime_accessed ||
+      impl_->installation_owner != nullptr) {
+    return false;
+  }
+  impl_->installation_owner = owner;
+  impl_->installation_sealed = false;
+  return true;
+}
+
+void MachineMemory::abandon_installation(const void* owner) noexcept {
+  if (owner == impl_->installation_owner && !impl_->installation_sealed) {
+    impl_->installation_owner = nullptr;
+  }
+}
+
+bool MachineMemory::seal_installation(const void* owner) noexcept {
+  if (owner != impl_->installation_owner || impl_->installation_sealed) {
+    return false;
+  }
+  impl_->installation_sealed = true;
+  return true;
+}
+
+bool MachineMemory::install_bytes(
+    const void* owner, const std::uint32_t virtual_address,
+    const std::vector<std::uint8_t>& bytes, cpu::MemoryFault& fault) {
+  fault = {};
+  if (bytes.empty()) return true;
+  std::uint32_t physical_address = 0U;
+  if (!resolve_install_range(owner, virtual_address, bytes.size(),
+                             physical_address, fault)) {
+    return false;
+  }
+  const auto offset = static_cast<std::size_t>(
+      physical_address - kMainRamPhysicalBase);
+  std::copy(bytes.begin(), bytes.end(), impl_->ram.begin() + offset);
+  return true;
+}
+
+bool MachineMemory::resolve_install_range(
+    const void* owner, const std::uint32_t virtual_address,
+    const std::size_t size,
+    std::uint32_t& physical_address, cpu::MemoryFault& fault) const {
+  fault = {};
+  physical_address = 0U;
+  if (owner == nullptr || owner != impl_->installation_owner ||
+      impl_->installation_sealed) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "caller does not own the open installation context"};
+    return false;
+  }
+  if (size == 0U) return true;
+  if (size > std::numeric_limits<std::uint32_t>::max()) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "installed byte range exceeds the guest address space"};
+    return false;
+  }
+  const auto guest_size = static_cast<std::uint32_t>(size);
+  const auto last =
+      static_cast<std::uint64_t>(virtual_address) + guest_size - 1U;
+  if (last > std::numeric_limits<std::uint32_t>::max()) {
+    fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
+             "installed byte range wraps the virtual address space"};
+    return false;
+  }
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    first = impl_->map.translate(virtual_address,
+                                 machine::PrivilegeMode::Kernel);
+    final = impl_->map.translate(static_cast<std::uint32_t>(last),
+                                 machine::PrivilegeMode::Kernel);
+  } catch (const machine::AddressError& error) {
+    fault = {cpu::MemoryFaultKind::AddressError, error.address(), error.what()};
+    return false;
+  }
+  if (first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      final.physical_address != first.physical_address + guest_size - 1U) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "installed byte range is outside contiguous main RAM"};
+    return false;
+  }
+  physical_address = first.physical_address;
   return true;
 }
 
@@ -513,6 +639,11 @@ const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
 }
 
 std::uint64_t MachineMemory::drain_and_snapshot() {
+  if (impl_->installation_owner != nullptr && !impl_->installation_sealed) {
+    throw std::logic_error(
+        "snapshot precedes LoadCore installation seal");
+  }
+  impl_->runtime_accessed = true;
   impl_->drain(impl_->main.data);
   if (impl_->media_engine != nullptr) {
     impl_->drain(impl_->media_engine->data);

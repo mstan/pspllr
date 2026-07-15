@@ -41,8 +41,8 @@ class MachineMemory final : public cpu::Memory {
 
   MachineMemory(const MachineMemory&) = delete;
   MachineMemory& operator=(const MachineMemory&) = delete;
-  MachineMemory(MachineMemory&&) noexcept;
-  MachineMemory& operator=(MachineMemory&&) noexcept;
+  MachineMemory(MachineMemory&&) = delete;
+  MachineMemory& operator=(MachineMemory&&) = delete;
 
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override;
@@ -62,6 +62,22 @@ class MachineMemory final : public cpu::Memory {
   bool cache_operation(const cpu::CpuState& state, CacheOperation operation,
                        std::uint32_t virtual_address, std::uint32_t size,
                        cpu::MemoryFault& fault);
+  bool cache_all(const cpu::CpuState& state, CacheOperation operation,
+                 cpu::MemoryFault& fault);
+
+  // Installs an already-relocated image before it becomes executable. The
+  // address is translated as kernel virtual memory and the copy is atomic with
+  // respect to range validation. Callers must attach before CPU access.
+  bool claim_installation(const void* owner) noexcept;
+  void abandon_installation(const void* owner) noexcept;
+  bool seal_installation(const void* owner) noexcept;
+  bool install_bytes(const void* owner, std::uint32_t virtual_address,
+                     const std::vector<std::uint8_t>& bytes,
+                     cpu::MemoryFault& fault);
+  bool resolve_install_range(const void* owner,
+                             std::uint32_t virtual_address, std::size_t size,
+                             std::uint32_t& physical_address,
+                             cpu::MemoryFault& fault) const;
 
   bool device_read(std::uint32_t physical_address, std::uint32_t size,
                    std::uint32_t& value, cpu::MemoryFault& fault) const;

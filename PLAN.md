@@ -63,9 +63,12 @@ ThreadMan-to-InterruptManager pair mutates 16 direct stubs and its grouped-HI/LO
 variable program at distinct load bases. The variable linker now models 6.61's
 type-2/5/6 programs, len>=7 effective count, soft-failure attachment, raw-count
 cache decisions, migration accumulation, explicit-unlink leak, and
-unconditional weak-release subtraction. A runtime adapter for the cache
-callback slots, unified loader/runtime guest backing, and boot-derived
-seed/Count plumbing remain open.
+unconditional weak-release subtraction. A sealed pre-execution runtime adapter
+now moves loaded images into authoritative `MachineMemory`, routes linker writes
+through the main CPU D-cache, and lowers static/dynamic LoadCore callbacks.
+Boot-derived seed/Count plumbing remains open: the seed formula and reboot
+producer are recovered, but cold-boot IPL `a3` and architectural Count clock
+semantics are not yet present.
 The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional

@@ -38,7 +38,7 @@ LoadedSegment& find_segment(LoadedPrx& image, std::uint32_t address,
       continue;
     }
     const auto offset = static_cast<std::uint64_t>(address - segment.runtime_address);
-    if (offset <= segment.bytes.size() && size <= segment.bytes.size() - offset) {
+    if (offset <= segment.size() && size <= segment.size() - offset) {
       return segment;
     }
   }
@@ -54,8 +54,7 @@ const LoadedSegment& find_segment(const LoadedPrx& image,
     }
     const auto offset =
         static_cast<std::uint64_t>(address - segment.runtime_address);
-    if (offset <= segment.bytes.size() &&
-        size <= segment.bytes.size() - offset) {
+    if (offset <= segment.size() && size <= segment.size() - offset) {
       return segment;
     }
   }
@@ -64,6 +63,9 @@ const LoadedSegment& find_segment(const LoadedPrx& image,
 
 std::uint32_t read_u32(const LoadedPrx& image, std::uint32_t address) {
   const auto& segment = find_segment(image, address, 4U);
+  if (image.memory != nullptr) {
+    return image.memory->read_u32(address);
+  }
   const auto offset =
       static_cast<std::size_t>(address - segment.runtime_address);
   return static_cast<std::uint32_t>(segment.bytes[offset]) |
@@ -74,6 +76,10 @@ std::uint32_t read_u32(const LoadedPrx& image, std::uint32_t address) {
 
 void write_u32(LoadedPrx& image, std::uint32_t address, std::uint32_t value) {
   auto& segment = find_segment(image, address, 4U);
+  if (image.memory != nullptr) {
+    image.memory->write_u32(address, value);
+    return;
+  }
   const auto offset = static_cast<std::size_t>(address - segment.runtime_address);
   segment.bytes[offset] = static_cast<std::uint8_t>(value);
   segment.bytes[offset + 1U] = static_cast<std::uint8_t>(value >> 8U);
