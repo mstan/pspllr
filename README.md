@@ -41,6 +41,12 @@ status, and the four hardware-oracled unaligned word merges moved another 88,
 without changing the 3,702 unknown words. The SPECIAL3 bitfield and
 scalar-transform bindings moved the remaining 777 non-exception metadata words,
 leaving only 977 `BREAK` instances metadata-only.
+The PRX loader now accepts canonical sectionless firmware ELFs and applies
+loadcore-dialect `PT_PRX_RELOC2`, including signed compressed offsets and
+unaligned destinations. Its optional locked-dump gate relocates all 286
+ordinary 6.61 firmware PRXs, preserves the 44 no-entry sentinels, and rejects
+the two distinct reboot-dialect modules until that path has its own exact
+oracle. Sectionless module-info import/export discovery remains open.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,
 and independent functional I/D cache state. It matches the independent P0

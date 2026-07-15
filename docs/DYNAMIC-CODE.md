@@ -17,6 +17,21 @@ post-relocation bytes.
 address- and offset-segment indices, so one scalar load base cannot represent
 identity.
 
+The executable-specification loader accepts canonical ELF32 PRXs with no
+section table and decodes loadcore-dialect `PT_PRX_RELOC2` streams from program
+headers only after the caller explicitly selects that dialect. Bit widths,
+table extents and indices, compact load-segment indices, offset arithmetic,
+four-byte destination extents, addend modes, and relocation types are validated
+before mutation. Section-backed `SHT_PSPREL` loading and import inventory remain
+available for development PRXs. REL2 inputs currently require
+contiguous `PT_LOAD` headers followed immediately by `PT_PRX_RELOC2`; other
+program-header layouts are rejected because their segment-bit interpretation
+is not yet pinned. Sectionless inputs have no `.lib.stub` inventory; firmware
+linking still needs program-header/module-info import discovery. Early-boot
+loadcore/sysmem images use a distinct reboot REL2 type dialect; callers must
+select it explicitly, and the loader currently rejects that selection until
+its mapping has an independent oracle.
+
 ## Mutation epochs
 
 Relocation, import/export or syscall-stub binding, and true self-modification

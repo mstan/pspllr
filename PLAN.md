@@ -17,8 +17,12 @@ executable. The byte/halfword tranche moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more, with no change to the 3,702 unknown words. The SPECIAL3
 bitfield/transform tranche moves another 777, leaving `BREAK` as
-the only metadata-only instruction in this census. It
-now executes through an AddressMap-backed 32 MiB Main-RAM path with functional
+the only metadata-only instruction in this census. The loader now handles
+canonical sectionless firmware ELFs and loadcore-dialect `PT_PRX_RELOC2`; the
+locked-dump gate relocates 286 ordinary 6.61 PRXs and explicitly rejects the
+two reboot-dialect modules pending a distinct exact oracle. Program-header
+module-info linking remains open. The executor now runs through an
+AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
 strict model for 100,000 randomized actions. A 31-instruction smoke slice of
 the real prebuilt `icache.prx` compatibility corpus now covers taken and

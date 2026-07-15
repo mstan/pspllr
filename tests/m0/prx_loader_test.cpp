@@ -1,14 +1,17 @@
 #include "prx_loader.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <fstream>
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <iomanip>
 #include <iterator>
 #include <stdexcept>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +20,7 @@ namespace {
 
 using psprecomp::baremetal::FormatError;
 using psprecomp::baremetal::PrxImage;
+using psprecomp::baremetal::RelocationDialect;
 
 void check(bool condition, const std::string& message) {
   if (!condition) {
@@ -120,6 +124,87 @@ std::vector<std::uint8_t> make_prx(const std::vector<RelocSpec>& relocations) {
   return bytes;
 }
 
+std::vector<std::uint8_t> rel2_prefix() {
+  return {
+      0U, 0U, 3U, 3U,
+      // Both table sizes include their size byte. This parser deliberately
+      // rejects index zero as a strict canonicalization policy.
+      8U, 0U, 1U, 3U, 5U, 9U, 0x11U, 0x13U,
+      8U, 1U, 2U, 3U, 4U, 5U, 6U, 7U,
+  };
+}
+
+void append16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
+  bytes.push_back(static_cast<std::uint8_t>(value));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 8U));
+}
+
+void append32(std::vector<std::uint8_t>& bytes, std::uint32_t value) {
+  bytes.push_back(static_cast<std::uint8_t>(value));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 8U));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 16U));
+  bytes.push_back(static_cast<std::uint8_t>(value >> 24U));
+}
+
+std::uint16_t rel2_command(std::uint8_t flag_index, std::uint8_t segment,
+                           std::uint8_t type_index, std::int16_t delta) {
+  const auto encoded_delta = static_cast<std::uint16_t>(delta) & 0x01ffU;
+  return static_cast<std::uint16_t>(flag_index | (segment << 3U) |
+                                    (type_index << 4U) |
+                                    (encoded_delta << 7U));
+}
+
+std::vector<std::uint8_t> make_rel2_prx(
+    const std::vector<std::uint8_t>& rel2) {
+  constexpr std::size_t kFirstData = 0x100U;
+  constexpr std::size_t kSecondData = 0x140U;
+  constexpr std::size_t kRel2Data = 0x180U;
+  std::vector<std::uint8_t> bytes(kRel2Data + rel2.size(), 0U);
+  bytes[0] = 0x7fU;
+  bytes[1] = 'E';
+  bytes[2] = 'L';
+  bytes[3] = 'F';
+  bytes[4] = 1U;
+  bytes[5] = 1U;
+  bytes[6] = 1U;
+  put16(bytes, 16U, 0xffa0U);
+  put16(bytes, 18U, 8U);
+  put32(bytes, 20U, 1U);
+  put32(bytes, 24U, 0U);
+  put32(bytes, 28U, 52U);
+  put32(bytes, 32U, 0U);
+  put16(bytes, 40U, 52U);
+  put16(bytes, 42U, 32U);
+  put16(bytes, 44U, 3U);
+  put16(bytes, 46U, 0U);
+  put16(bytes, 48U, 0U);
+  put16(bytes, 50U, 0U);
+
+  put32(bytes, 52U, 1U);
+  put32(bytes, 56U, static_cast<std::uint32_t>(kFirstData));
+  put32(bytes, 60U, 0U);
+  put32(bytes, 68U, 0x40U);
+  put32(bytes, 72U, 0x40U);
+  put32(bytes, 76U, 5U);
+  put32(bytes, 80U, 0x10U);
+
+  put32(bytes, 84U, 1U);
+  put32(bytes, 88U, static_cast<std::uint32_t>(kSecondData));
+  put32(bytes, 92U, 0x1000U);
+  put32(bytes, 100U, 0x20U);
+  put32(bytes, 104U, 0x20U);
+  put32(bytes, 108U, 6U);
+  put32(bytes, 112U, 0x10U);
+
+  put32(bytes, 116U, 0x700000a1U);
+  put32(bytes, 120U, static_cast<std::uint32_t>(kRel2Data));
+  put32(bytes, 132U, static_cast<std::uint32_t>(rel2.size()));
+  put32(bytes, 144U, 0x10U);
+  std::copy(rel2.begin(), rel2.end(),
+            bytes.begin() + static_cast<std::ptrdiff_t>(kRel2Data));
+  return bytes;
+}
+
 void expect_format_error(const std::function<void()>& operation,
                          const std::string& description) {
   try {
@@ -129,6 +214,109 @@ void expect_format_error(const std::function<void()>& operation,
   }
   throw std::runtime_error("expected FormatError for " + description);
 }
+
+#if defined(PSP_FIRMWARE_THREADMAN) || defined(PSP_FIRMWARE_FLASH0)
+std::uint32_t rotate_right(std::uint32_t value, unsigned int count) {
+  return (value >> count) | (value << (32U - count));
+}
+
+std::string sha256(const std::vector<std::uint8_t>& input) {
+  static constexpr std::array<std::uint32_t, 64> kRound{{
+      0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U,
+      0x3956c25bU, 0x59f111f1U, 0x923f82a4U, 0xab1c5ed5U,
+      0xd807aa98U, 0x12835b01U, 0x243185beU, 0x550c7dc3U,
+      0x72be5d74U, 0x80deb1feU, 0x9bdc06a7U, 0xc19bf174U,
+      0xe49b69c1U, 0xefbe4786U, 0x0fc19dc6U, 0x240ca1ccU,
+      0x2de92c6fU, 0x4a7484aaU, 0x5cb0a9dcU, 0x76f988daU,
+      0x983e5152U, 0xa831c66dU, 0xb00327c8U, 0xbf597fc7U,
+      0xc6e00bf3U, 0xd5a79147U, 0x06ca6351U, 0x14292967U,
+      0x27b70a85U, 0x2e1b2138U, 0x4d2c6dfcU, 0x53380d13U,
+      0x650a7354U, 0x766a0abbU, 0x81c2c92eU, 0x92722c85U,
+      0xa2bfe8a1U, 0xa81a664bU, 0xc24b8b70U, 0xc76c51a3U,
+      0xd192e819U, 0xd6990624U, 0xf40e3585U, 0x106aa070U,
+      0x19a4c116U, 0x1e376c08U, 0x2748774cU, 0x34b0bcb5U,
+      0x391c0cb3U, 0x4ed8aa4aU, 0x5b9cca4fU, 0x682e6ff3U,
+      0x748f82eeU, 0x78a5636fU, 0x84c87814U, 0x8cc70208U,
+      0x90befffaU, 0xa4506cebU, 0xbef9a3f7U, 0xc67178f2U,
+  }};
+  std::array<std::uint32_t, 8> hash{{
+      0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
+      0x510e527fU, 0x9b05688cU, 0x1f83d9abU, 0x5be0cd19U,
+  }};
+  std::vector<std::uint8_t> message = input;
+  const std::uint64_t bit_length = static_cast<std::uint64_t>(message.size()) * 8U;
+  message.push_back(0x80U);
+  while ((message.size() & 63U) != 56U) {
+    message.push_back(0U);
+  }
+  for (unsigned int shift = 56U;; shift -= 8U) {
+    message.push_back(static_cast<std::uint8_t>(bit_length >> shift));
+    if (shift == 0U) {
+      break;
+    }
+  }
+
+  for (std::size_t block = 0; block < message.size(); block += 64U) {
+    std::array<std::uint32_t, 64> words{};
+    for (std::size_t i = 0; i < 16U; ++i) {
+      const std::size_t at = block + i * 4U;
+      words[i] = (static_cast<std::uint32_t>(message[at]) << 24U) |
+                 (static_cast<std::uint32_t>(message[at + 1U]) << 16U) |
+                 (static_cast<std::uint32_t>(message[at + 2U]) << 8U) |
+                 static_cast<std::uint32_t>(message[at + 3U]);
+    }
+    for (std::size_t i = 16U; i < words.size(); ++i) {
+      const std::uint32_t s0 = rotate_right(words[i - 15U], 7U) ^
+                               rotate_right(words[i - 15U], 18U) ^
+                               (words[i - 15U] >> 3U);
+      const std::uint32_t s1 = rotate_right(words[i - 2U], 17U) ^
+                               rotate_right(words[i - 2U], 19U) ^
+                               (words[i - 2U] >> 10U);
+      words[i] = words[i - 16U] + s0 + words[i - 7U] + s1;
+    }
+    std::uint32_t a = hash[0];
+    std::uint32_t b = hash[1];
+    std::uint32_t c = hash[2];
+    std::uint32_t d = hash[3];
+    std::uint32_t e = hash[4];
+    std::uint32_t f = hash[5];
+    std::uint32_t g = hash[6];
+    std::uint32_t h = hash[7];
+    for (std::size_t i = 0; i < words.size(); ++i) {
+      const std::uint32_t sum1 = rotate_right(e, 6U) ^ rotate_right(e, 11U) ^
+                                 rotate_right(e, 25U);
+      const std::uint32_t choose = (e & f) ^ (~e & g);
+      const std::uint32_t temp1 = h + sum1 + choose + kRound[i] + words[i];
+      const std::uint32_t sum0 = rotate_right(a, 2U) ^ rotate_right(a, 13U) ^
+                                 rotate_right(a, 22U);
+      const std::uint32_t majority = (a & b) ^ (a & c) ^ (b & c);
+      const std::uint32_t temp2 = sum0 + majority;
+      h = g;
+      g = f;
+      f = e;
+      e = d + temp1;
+      d = c;
+      c = b;
+      b = a;
+      a = temp1 + temp2;
+    }
+    hash[0] += a;
+    hash[1] += b;
+    hash[2] += c;
+    hash[3] += d;
+    hash[4] += e;
+    hash[5] += f;
+    hash[6] += g;
+    hash[7] += h;
+  }
+  std::ostringstream result;
+  result << std::hex << std::setfill('0');
+  for (const auto word : hash) {
+    result << std::setw(8) << word;
+  }
+  return result.str();
+}
+#endif
 
 void test_icache_fixture() {
   const auto image = PrxImage::from_file(PSP_ICACHE_PRX);
@@ -159,6 +347,98 @@ void test_icache_fixture() {
         "icache BSS is not zero-filled");
   check(!loaded.imports.empty(), "icache import inventory is empty");
 }
+
+#ifdef PSP_FIRMWARE_THREADMAN
+void test_threadman_rel2_oracle() {
+  const auto image = PrxImage::from_file(
+      PSP_FIRMWARE_THREADMAN, RelocationDialect::loadcore);
+  check(image.sections().empty(), "threadman firmware image gained a section table");
+  check(image.segments().size() == 2U, "threadman PT_LOAD count changed");
+  check(image.compressed_relocations().size() == 4215U,
+        "threadman REL2 relocation count changed");
+  const auto loaded = image.load(0x88000000U);
+  check(loaded.entry == 0x88011f68U, "threadman relocated entry changed");
+  check(sha256(loaded.segments[0].bytes) ==
+            "f661870ad84428a1e8903f16ec93823519cdf76503d568211e109dbb5a4dc95b",
+        "threadman relocated segment 0 differs from the independent oracle");
+  check(sha256(loaded.segments[1].bytes) ==
+            "3d704fff3b1573885e640e2e1e0288bbb2bbf24939786dc1cbc4290ef3709b2a",
+        "threadman relocated segment 1 differs from the independent oracle");
+  std::vector<std::uint8_t> combined = loaded.segments[0].bytes;
+  combined.insert(combined.end(), loaded.segments[1].bytes.begin(),
+                  loaded.segments[1].bytes.end());
+  check(sha256(combined) ==
+            "857f8434464766a6bfd3be6df08c2d6427c86415a886129432a9122ce361a6b1",
+        "threadman combined relocated image differs from the independent oracle");
+}
+#endif
+
+#ifdef PSP_FIRMWARE_FLASH0
+void test_firmware_rel2_corpus() {
+  const std::filesystem::path root(PSP_FIRMWARE_FLASH0);
+  check(std::filesystem::is_directory(root),
+        "configured firmware Flash0 directory is absent");
+  std::vector<std::filesystem::path> programs;
+  for (const auto& entry : std::filesystem::recursive_directory_iterator(root)) {
+    if (entry.is_regular_file() && entry.path().extension() == ".prx") {
+      programs.push_back(entry.path());
+    }
+  }
+  std::sort(programs.begin(), programs.end());
+  check(programs.size() == 288U,
+        "locked 6.61 Flash0 PRX count changed from 288");
+
+  std::size_t ordinary = 0U;
+  std::size_t reboot = 0U;
+  std::size_t no_entry = 0U;
+  std::size_t relocation_count = 0U;
+  std::size_t loaded_bytes = 0U;
+  std::vector<std::uint8_t> aggregate;
+  for (const auto& program : programs) {
+    const auto relative = std::filesystem::relative(program, root).generic_string();
+    if (relative == "kd/loadcore.prx" || relative == "kd/sysmem.prx") {
+      expect_format_error(
+          [&program] {
+            static_cast<void>(PrxImage::from_file(
+                program.string(), RelocationDialect::reboot));
+          },
+          "explicit reboot-dialect firmware image");
+      ++reboot;
+      continue;
+    }
+    const auto image = PrxImage::from_file(
+        program.string(), RelocationDialect::loadcore);
+    check(image.sections().empty(),
+          "ordinary 6.61 firmware PRX unexpectedly has sections: " + relative);
+    check(!image.compressed_relocations().empty(),
+          "ordinary 6.61 firmware PRX lacks REL2 records: " + relative);
+    const auto loaded = image.load(0x88000000U);
+    check(!loaded.segments.empty(),
+          "ordinary 6.61 firmware PRX did not load: " + relative);
+    aggregate.insert(aggregate.end(), relative.begin(), relative.end());
+    aggregate.push_back(0U);
+    relocation_count += image.compressed_relocations().size();
+    if (image.entry() == 0xffffffffU) {
+      check(loaded.entry == 0xffffffffU,
+            "firmware no-entry sentinel was relocated: " + relative);
+      ++no_entry;
+    }
+    for (const auto& segment : loaded.segments) {
+      loaded_bytes += segment.bytes.size();
+      aggregate.insert(aggregate.end(), segment.bytes.begin(),
+                       segment.bytes.end());
+    }
+    ++ordinary;
+  }
+  check(ordinary == 286U && reboot == 2U && no_entry == 44U,
+        "firmware REL2 dialect partition changed");
+  check(relocation_count == 1036610U && loaded_bytes == 62571672U,
+        "firmware REL2 or loaded-byte aggregate count changed");
+  check(sha256(aggregate) ==
+            "5dd6bf4a2c15ba157d9dec92463c295daf62da79292df3e0e090f674393f35a1",
+        "firmware relocated aggregate differs from the independent oracle");
+}
+#endif
 
 void test_relocations() {
   const std::vector<RelocSpec> relocations{
@@ -213,6 +493,99 @@ void test_relocation_program_header_indices() {
   const auto loaded = image.load(0x08804000U);
   check(get32(loaded.segments[0].bytes, 0U) == 0x08805020U,
         "relocation did not use original program-header index 2");
+}
+
+void test_sectionless_rel2() {
+  auto rel2 = rel2_prefix();
+  // Select offset segment 0 and establish an inline zero base.
+  append16(rel2, 1U);
+  append16(rel2, rel2_command(2U, 1U, 1U, 0));
+  append16(rel2, rel2_command(2U, 1U, 2U, 4));
+  append16(rel2, rel2_command(2U, 1U, 3U, 4));
+  append16(rel2, rel2_command(6U, 1U, 4U, 4));
+  append16(rel2, 0xfffcU);
+  append16(rel2, rel2_command(5U, 1U, 4U, 4));
+  append16(rel2, rel2_command(2U, 1U, 5U, 4));
+  append16(rel2, rel2_command(2U, 1U, 6U, 4));
+  append16(rel2, rel2_command(2U, 1U, 7U, 4));
+
+  auto bytes = make_rel2_prx(rel2);
+  put32(bytes, 0x100U, 0x24010001U);
+  put32(bytes, 0x104U, 0x20U);
+  put32(bytes, 0x108U, 0x08000004U);
+  put32(bytes, 0x10cU, 0x3c010000U);
+  put32(bytes, 0x110U, 0x3c020001U);
+  put32(bytes, 0x114U, 0x2421fffcU);
+  put32(bytes, 0x118U, 0x0c000004U);
+  put32(bytes, 0x11cU, 0x08000008U);
+
+  const auto image = PrxImage::parse(
+      std::move(bytes), RelocationDialect::loadcore);
+  check(image.sections().empty(), "sectionless REL2 image invented sections");
+  check(image.relocations().empty(), "sectionless REL2 image invented SHT relocations");
+  check(image.compressed_relocations().size() == 8U,
+        "REL2 relocation inventory mismatch");
+  const auto loaded = image.load(0x08804000U);
+  const auto& data = loaded.segments.front().bytes;
+  check(get32(data, 0U) == 0x24015001U, "REL2 R_MIPS_16 failed");
+  check(get32(data, 4U) == 0x08805020U, "REL2 R_MIPS_32 failed");
+  check(get32(data, 8U) == 0x0a201404U, "REL2 R_MIPS_26 failed");
+  check(get32(data, 12U) == 0x3c010880U, "REL2 explicit-addend HI16 failed");
+  check(get32(data, 16U) == 0x3c020881U, "REL2 retained-addend HI16 failed");
+  check(get32(data, 20U) == 0x24214ffcU, "REL2 LO16 failed");
+  check(get32(data, 24U) == 0x0a201404U, "REL2 forced J26 failed");
+  check(get32(data, 28U) == 0x0e201408U, "REL2 forced JAL26 failed");
+  check(loaded.imports.empty(), "sectionless image invented import metadata");
+}
+
+void test_rel2_signed_offsets_and_unaligned_destination() {
+  {
+    auto bytes = make_rel2_prx(rel2_prefix());
+    put32(bytes, 24U, 0xffffffffU);
+    const auto loaded =
+        PrxImage::parse(std::move(bytes), RelocationDialect::loadcore)
+            .load(0x88000000U);
+    check(loaded.entry == 0xffffffffU,
+          "sectionless firmware no-entry sentinel was relocated");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, static_cast<std::uint16_t>(1U | (8U << 4U)));
+    append16(rel2, rel2_command(2U, 1U, 2U, -4));
+    auto bytes = make_rel2_prx(rel2);
+    put32(bytes, 0x104U, 0x20U);
+    const auto loaded =
+        PrxImage::parse(std::move(bytes), RelocationDialect::loadcore)
+            .load(0x08804000U);
+    check(get32(loaded.segments[0].bytes, 4U) == 0x08805020U,
+          "REL2 signed short negative delta failed");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, static_cast<std::uint16_t>(1U | (8U << 4U)));
+    append16(rel2, rel2_command(3U, 1U, 2U, -1));
+    append16(rel2, 0xfffcU);
+    auto bytes = make_rel2_prx(rel2);
+    put32(bytes, 0x104U, 0x20U);
+    const auto loaded =
+        PrxImage::parse(std::move(bytes), RelocationDialect::loadcore)
+            .load(0x08804000U);
+    check(get32(loaded.segments[0].bytes, 4U) == 0x08805020U,
+          "REL2 signed long negative delta failed");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(4U, 1U, 2U, 0));
+    append32(rel2, 1U);
+    auto bytes = make_rel2_prx(rel2);
+    put32(bytes, 0x101U, 0x20U);
+    const auto loaded =
+        PrxImage::parse(std::move(bytes), RelocationDialect::loadcore)
+            .load(0x08804000U);
+    check(get32(loaded.segments[0].bytes, 1U) == 0x08805020U,
+          "REL2 unaligned destination failed");
+  }
 }
 
 void test_cpu_corpus_loads() {
@@ -313,6 +686,197 @@ void test_negative_mutations() {
     expect_format_error([&image] { static_cast<void>(image.load(0x08804000U)); },
                         "unsupported REL32");
   }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    const auto bytes = make_rel2_prx(rel2);
+    expect_format_error(
+        [&bytes] { static_cast<void>(PrxImage::parse(bytes)); },
+        "REL2 without an explicit dialect");
+    expect_format_error(
+        [&bytes] {
+          static_cast<void>(
+              PrxImage::parse(bytes, RelocationDialect::reboot));
+        },
+        "explicitly unsupported reboot REL2 dialect");
+  }
+  {
+    auto bytes = make_rel2_prx(rel2_prefix());
+    put32(bytes, 32U, 1U);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "noncanonical absent section table");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    rel2[0] = 1U;
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 reserved header");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    rel2[2] = 0U;
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 zero flag width");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    rel2[4] = 1U;
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 flag table size");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 0U);
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 strict flag-table index-zero policy");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(2U, 0U, 0U, 0));
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 strict type-table index-zero policy");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    rel2[13] = 8U;
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(2U, 0U, 1U, 0));
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 unsupported relocation type");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(2U, 1U, 1U, 0));
+    auto bytes = make_rel2_prx(rel2);
+    put32(bytes, 84U, 4U);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "non-PT_LOAD program header before REL2");
+  }
+  {
+    auto bytes = make_rel2_prx(rel2_prefix());
+    put16(bytes, 44U, 6U);
+    std::copy_n(bytes.begin() + 116, 32U, bytes.begin() + 212);
+    for (std::size_t index = 2U; index < 5U; ++index) {
+      const std::size_t at = 52U + index * 32U;
+      put32(bytes, at, 1U);
+      put32(bytes, at + 4U, 0U);
+      put32(bytes, at + 8U, 0U);
+      put32(bytes, at + 12U, 0U);
+      put32(bytes, at + 16U, 0U);
+      put32(bytes, at + 20U, 0U);
+      put32(bytes, at + 24U, 6U);
+      put32(bytes, at + 28U, 1U);
+    }
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 more than four PT_LOAD segments");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, 0x003aU);
+    auto bytes = make_rel2_prx(rel2);
+    put16(bytes, 44U, 4U);
+    std::copy_n(bytes.begin() + 116, 32U, bytes.begin() + 148);
+    put32(bytes, 116U, 1U);
+    put32(bytes, 120U, 0x160U);
+    put32(bytes, 124U, 0x2000U);
+    put32(bytes, 128U, 0U);
+    put32(bytes, 132U, 0x10U);
+    put32(bytes, 136U, 0x10U);
+    put32(bytes, 140U, 6U);
+    put32(bytes, 144U, 0x10U);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 segment index");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(4U, 0U, 2U, 0));
+    append32(rel2, 0x40U);
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 destination bounds");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(4U, 0U, 2U, 0));
+    append32(rel2, 0x20U);
+    auto bytes = make_rel2_prx(rel2);
+    put32(bytes, 68U, 0x20U);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "REL2 destination in zero-fill-only extent");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(2U, 1U, 3U, 0));
+    const auto image = PrxImage::parse(
+        make_rel2_prx(rel2), RelocationDialect::loadcore);
+    expect_format_error([&image] { static_cast<void>(image.load(0x08804001U)); },
+                        "REL2 unaligned jump base");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    rel2.push_back(1U);
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "truncated REL2 command");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(3U, 0U, 2U, 0));
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "truncated REL2 long delta");
+  }
+  {
+    auto rel2 = rel2_prefix();
+    append16(rel2, 1U);
+    append16(rel2, rel2_command(6U, 0U, 4U, 0));
+    auto bytes = make_rel2_prx(rel2);
+    expect_format_error([&bytes] {
+      static_cast<void>(PrxImage::parse(bytes, RelocationDialect::loadcore));
+    },
+                        "truncated REL2 addend");
+  }
 }
 
 }  // namespace
@@ -320,8 +884,16 @@ void test_negative_mutations() {
 int main() {
   try {
     test_icache_fixture();
+#ifdef PSP_FIRMWARE_THREADMAN
+    test_threadman_rel2_oracle();
+#endif
+#ifdef PSP_FIRMWARE_FLASH0
+    test_firmware_rel2_corpus();
+#endif
     test_relocations();
     test_relocation_program_header_indices();
+    test_sectionless_rel2();
+    test_rel2_signed_offsets_and_unaligned_destination();
     test_cpu_corpus_loads();
     test_negative_mutations();
     std::cout << "PRX loader tests passed\n";

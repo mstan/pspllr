@@ -28,6 +28,21 @@ void require(bool condition, const std::string& message) {
   }
 }
 
+std::uint32_t low_mask(unsigned int bits) {
+  require(bits <= 32U, "REL2 bit width exceeds 32 bits");
+  return bits == 32U ? std::numeric_limits<std::uint32_t>::max()
+                     : ((std::uint32_t{1} << bits) - 1U);
+}
+
+std::int64_t sign_extend(std::uint32_t value, unsigned int bits) {
+  require(bits != 0U && bits <= 32U, "invalid REL2 signed field width");
+  const std::uint32_t mask = low_mask(bits);
+  value &= mask;
+  const std::uint32_t sign = std::uint32_t{1} << (bits - 1U);
+  return static_cast<std::int64_t>(value ^ sign) -
+         static_cast<std::int64_t>(sign);
+}
+
 std::uint16_t read_u16(const std::vector<std::uint8_t>& bytes,
                        std::size_t offset) {
   require(offset <= bytes.size() && bytes.size() - offset >= 2U,
@@ -116,6 +131,151 @@ std::size_t load_segment_index(const std::vector<ProgramSegment>& segments,
   require(found != segments.end(),
           "relocation program-header index does not reference PT_LOAD");
   return static_cast<std::size_t>(std::distance(segments.begin(), found));
+}
+
+unsigned int rel2_segment_bits(std::size_t segment_count) {
+  require(segment_count != 0U && segment_count <= 4U,
+          "REL2 requires between 1 and 4 PT_LOAD segments");
+  return segment_count < 3U ? 1U : 2U;
+}
+
+std::uint32_t add_rel2_delta(std::uint32_t base, std::int64_t delta) {
+  const std::int64_t result = static_cast<std::int64_t>(base) + delta;
+  require(result >= 0 &&
+              static_cast<std::uint64_t>(result) <=
+                  std::numeric_limits<std::uint32_t>::max(),
+          "REL2 offset delta overflows 32-bit range");
+  return static_cast<std::uint32_t>(result);
+}
+
+std::vector<CompressedRelocation> decode_rel2(
+    const std::vector<std::uint8_t>& bytes, std::size_t file_offset,
+    std::size_t file_size, const std::vector<ProgramSegment>& segments,
+    RelocationDialect dialect) {
+  require(dialect != RelocationDialect::unspecified,
+          "PT_PRX_RELOC2 requires an explicit relocation dialect");
+  require(dialect == RelocationDialect::loadcore,
+          "reboot REL2 dialect is not implemented");
+  require_range(file_offset, file_size, bytes.size(), "PT_PRX_RELOC2 data");
+  require(file_size >= 6U, "PT_PRX_RELOC2 header is truncated");
+  const std::size_t end = file_offset + file_size;
+  require(read_u16(bytes, file_offset) == 0U,
+          "PT_PRX_RELOC2 reserved header is nonzero");
+
+  const unsigned int flag_bits = bytes[file_offset + 2U];
+  const unsigned int type_bits = bytes[file_offset + 3U];
+  const unsigned int segment_bits = rel2_segment_bits(segments.size());
+  require(flag_bits != 0U && flag_bits <= 8U,
+          "PT_PRX_RELOC2 flag bit width is invalid");
+  require(type_bits != 0U && type_bits <= 8U,
+          "PT_PRX_RELOC2 type bit width is invalid");
+  require(flag_bits + type_bits + segment_bits < 16U,
+          "PT_PRX_RELOC2 command fields leave no signed offset bits");
+
+  const std::size_t flag_table = file_offset + 4U;
+  const std::size_t flag_table_size = bytes[flag_table];
+  require(flag_table_size > 1U && flag_table_size <= (std::size_t{1} << flag_bits),
+          "PT_PRX_RELOC2 flag table size is invalid");
+  require_range(flag_table, flag_table_size, end, "PT_PRX_RELOC2 flag table");
+  const std::size_t type_table = flag_table + flag_table_size;
+  require(type_table < end, "PT_PRX_RELOC2 type table is absent");
+  const std::size_t type_table_size = bytes[type_table];
+  require(type_table_size > 1U && type_table_size <= (std::size_t{1} << type_bits),
+          "PT_PRX_RELOC2 type table size is invalid");
+  require_range(type_table, type_table_size, end, "PT_PRX_RELOC2 type table");
+
+  std::size_t cursor = type_table + type_table_size;
+  std::size_t offset_segment = segments.size();
+  std::uint32_t offset = 0U;
+  std::int16_t addend = 0;
+  std::uint8_t last_type = 0xffU;
+  std::vector<CompressedRelocation> result;
+  while (cursor < end) {
+    require_range(cursor, 2U, end, "PT_PRX_RELOC2 command");
+    const std::uint32_t command = read_u16(bytes, cursor);
+    cursor += 2U;
+    const std::uint32_t flag_index = command & low_mask(flag_bits);
+    require(flag_index != 0U && flag_index < flag_table_size,
+            "PT_PRX_RELOC2 flag table index is invalid");
+    const std::uint8_t flag = bytes[flag_table + flag_index];
+    require((flag & 0xc0U) == 0U, "PT_PRX_RELOC2 flag uses reserved bits");
+    const std::size_t segment =
+        (command >> flag_bits) & low_mask(segment_bits);
+    require(segment < segments.size(),
+            "PT_PRX_RELOC2 segment index is out of range");
+    const std::uint8_t offset_mode = flag & 0x06U;
+
+    if ((flag & 0x01U) == 0U) {
+      require((flag & 0x38U) == 0U,
+              "PT_PRX_RELOC2 base command carries addend flags");
+      offset_segment = segment;
+      if (offset_mode == 0U) {
+        offset = command >> (flag_bits + segment_bits);
+      } else if (offset_mode == 4U) {
+        require_range(cursor, 4U, end, "PT_PRX_RELOC2 absolute base");
+        offset = read_u32(bytes, cursor);
+        cursor += 4U;
+      } else {
+        fail("PT_PRX_RELOC2 base command has invalid offset mode");
+      }
+      continue;
+    }
+
+    require(offset_segment < segments.size(),
+            "PT_PRX_RELOC2 relocation precedes its base command");
+    const std::uint32_t type_index =
+        (command >> (flag_bits + segment_bits)) & low_mask(type_bits);
+    require(type_index != 0U && type_index < type_table_size,
+            "PT_PRX_RELOC2 type table index is invalid");
+    const std::uint8_t type = bytes[type_table + type_index];
+    require(type <= 7U, "PT_PRX_RELOC2 relocation type is unsupported");
+
+    const unsigned int short_delta_bits =
+        16U - flag_bits - segment_bits - type_bits;
+    const std::uint32_t short_delta =
+        command >> (flag_bits + segment_bits + type_bits);
+    if (offset_mode == 0U) {
+      offset = add_rel2_delta(offset, sign_extend(short_delta, short_delta_bits));
+    } else if (offset_mode == 2U) {
+      require_range(cursor, 2U, end, "PT_PRX_RELOC2 long offset delta");
+      const unsigned int long_delta_bits = short_delta_bits + 16U;
+      const std::uint32_t long_delta =
+          (short_delta << 16U) | read_u16(bytes, cursor);
+      cursor += 2U;
+      offset = add_rel2_delta(offset, sign_extend(long_delta, long_delta_bits));
+    } else if (offset_mode == 4U) {
+      require_range(cursor, 4U, end, "PT_PRX_RELOC2 absolute offset");
+      offset = read_u32(bytes, cursor);
+      cursor += 4U;
+    } else {
+      fail("PT_PRX_RELOC2 relocation has invalid offset mode");
+    }
+
+    const std::uint8_t addend_mode = flag & 0x38U;
+    if (addend_mode == 0U) {
+      addend = 0;
+    } else if (addend_mode == 8U) {
+      if (last_type != 4U) {
+        addend = 0;
+      }
+    } else if (addend_mode == 0x10U) {
+      require_range(cursor, 2U, end, "PT_PRX_RELOC2 explicit addend");
+      addend = static_cast<std::int16_t>(
+          sign_extend(read_u16(bytes, cursor), 16U));
+      cursor += 2U;
+    } else {
+      fail("PT_PRX_RELOC2 relocation has invalid addend mode");
+    }
+
+    const auto& target = segments[offset_segment];
+    require(offset <= target.file_size && target.file_size - offset >= 4U,
+            "PT_PRX_RELOC2 destination exceeds PT_LOAD file data");
+    result.push_back(CompressedRelocation{
+        offset, static_cast<std::uint8_t>(offset_segment),
+        static_cast<std::uint8_t>(segment), type, addend});
+    last_type = type;
+  }
+  return result;
 }
 
 const LoadedSegment& find_runtime_segment(const LoadedPrx& loaded,
@@ -221,15 +381,17 @@ std::vector<ImportLibrary> inventory_imports(const std::vector<Section>& section
 
 FormatError::FormatError(const std::string& message) : std::runtime_error(message) {}
 
-PrxImage PrxImage::from_file(const std::string& path) {
+PrxImage PrxImage::from_file(const std::string& path,
+                             RelocationDialect dialect) {
   std::ifstream stream(path, std::ios::binary);
   require(stream.good(), "could not open PRX: " + path);
   std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>(stream), {});
   require(!stream.bad(), "failed while reading PRX: " + path);
-  return parse(std::move(bytes));
+  return parse(std::move(bytes), dialect);
 }
 
-PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes) {
+PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes,
+                         RelocationDialect dialect) {
   require(bytes.size() >= kElfHeaderSize, "file is shorter than an ELF32 header");
   const std::array<std::uint8_t, 7> identity{{0x7fU, 'E', 'L', 'F', 1U, 1U, 1U}};
   require(std::equal(identity.begin(), identity.end(), bytes.begin()),
@@ -252,14 +414,24 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes) {
   const std::uint16_t string_section_index = read_u16(image.file_bytes_, 50U);
   require(program_count != 0U, "PRX has no program headers");
   require(program_entry_size == kProgramHeaderSize, "unexpected ELF32 program header size");
-  require(section_count != 0U && string_section_index != 0xffffU,
-          "extended or absent section tables are unsupported");
-  require(section_entry_size == kSectionHeaderSize, "unexpected ELF32 section header size");
   require_range(program_offset, static_cast<std::size_t>(program_count) * kProgramHeaderSize,
                 image.file_bytes_.size(), "program header table");
-  require_range(section_offset, static_cast<std::size_t>(section_count) * kSectionHeaderSize,
-                image.file_bytes_.size(), "section header table");
-  require(string_section_index < section_count, "section-name table index is out of range");
+  const bool has_sections = section_count != 0U;
+  if (has_sections) {
+    require(string_section_index != 0xffffU,
+            "extended section-name table indices are unsupported");
+    require(section_entry_size == kSectionHeaderSize,
+            "unexpected ELF32 section header size");
+    require_range(section_offset,
+                  static_cast<std::size_t>(section_count) * kSectionHeaderSize,
+                  image.file_bytes_.size(), "section header table");
+    require(string_section_index < section_count,
+            "section-name table index is out of range");
+  } else {
+    require(section_offset == 0U && section_entry_size == 0U &&
+                string_section_index == 0U,
+            "absent section table has noncanonical ELF header fields");
+  }
 
   std::vector<std::pair<std::uint64_t, std::uint64_t>> load_file_ranges;
   std::vector<std::pair<std::uint64_t, std::uint64_t>> load_virtual_ranges;
@@ -302,6 +474,30 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes) {
   require_no_overlap(std::move(load_file_ranges), "PT_LOAD file ranges");
   require_no_overlap(std::move(load_virtual_ranges), "PT_LOAD virtual ranges");
 
+  std::size_t rel2_segments = 0U;
+  for (std::size_t i = 0; i < program_count; ++i) {
+    const std::size_t at = program_offset + i * kProgramHeaderSize;
+    if (read_u32(image.file_bytes_, at) != kPspRel2SegmentType) {
+      continue;
+    }
+    ++rel2_segments;
+    require(rel2_segments == 1U,
+            "multiple PT_PRX_RELOC2 segments are unsupported");
+    require(!has_sections,
+            "PT_PRX_RELOC2 cannot be combined with a section table");
+    require(i == image.segments_.size(),
+            "PT_PRX_RELOC2 must immediately follow contiguous PT_LOAD headers");
+    for (std::size_t segment_index = 0; segment_index < image.segments_.size();
+         ++segment_index) {
+      require(image.segments_[segment_index].program_header_index == segment_index,
+              "PT_PRX_RELOC2 cannot follow a non-PT_LOAD program header");
+    }
+    const std::uint32_t file_offset = read_u32(image.file_bytes_, at + 4U);
+    const std::uint32_t file_size = read_u32(image.file_bytes_, at + 16U);
+    image.compressed_relocations_ =
+        decode_rel2(image.file_bytes_, file_offset, file_size, image.segments_, dialect);
+  }
+
   std::vector<std::uint32_t> name_offsets;
   std::vector<std::pair<std::uint64_t, std::uint64_t>> section_file_ranges;
   std::vector<std::pair<std::uint64_t, std::uint64_t>> alloc_virtual_ranges;
@@ -338,10 +534,12 @@ PrxImage PrxImage::parse(std::vector<std::uint8_t> bytes) {
   }
   require_no_overlap(std::move(section_file_ranges), "section file ranges");
   require_no_overlap(std::move(alloc_virtual_ranges), "allocated section ranges");
-  const Section& names = image.sections_[string_section_index];
-  require(names.type == 3U, "section-name table is not SHT_STRTAB");
-  for (std::size_t i = 0; i < image.sections_.size(); ++i) {
-    image.sections_[i].name = section_name(image.file_bytes_, names, name_offsets[i]);
+  if (has_sections) {
+    const Section& names = image.sections_[string_section_index];
+    require(names.type == 3U, "section-name table is not SHT_STRTAB");
+    for (std::size_t i = 0; i < image.sections_.size(); ++i) {
+      image.sections_[i].name = section_name(image.file_bytes_, names, name_offsets[i]);
+    }
   }
 
   for (std::size_t section_index = 0; section_index < image.sections_.size();
@@ -395,11 +593,20 @@ std::uint32_t PrxImage::entry() const noexcept { return entry_; }
 const std::vector<ProgramSegment>& PrxImage::segments() const noexcept { return segments_; }
 const std::vector<Section>& PrxImage::sections() const noexcept { return sections_; }
 const std::vector<Relocation>& PrxImage::relocations() const noexcept { return relocations_; }
+const std::vector<CompressedRelocation>& PrxImage::compressed_relocations() const noexcept {
+  return compressed_relocations_;
+}
 
 LoadedPrx PrxImage::load(std::uint32_t load_address) const {
   LoadedPrx loaded;
-  loaded.entry = checked_add32(load_address, entry_, "PRX entry");
+  loaded.entry = entry_ == std::numeric_limits<std::uint32_t>::max()
+                     ? entry_
+                     : checked_add32(load_address, entry_, "PRX entry");
   for (const auto& source : segments_) {
+    if (source.alignment > 1U) {
+      require(load_address % source.alignment == 0U,
+              "PRX load address violates PT_LOAD alignment");
+    }
     LoadedSegment destination;
     destination.runtime_address = checked_add32(load_address, source.virtual_address,
                                                 "PT_LOAD runtime address");
@@ -486,6 +693,59 @@ LoadedPrx PrxImage::load(std::uint32_t load_address) const {
     }
   }
   require(pending_hi.empty(), "unpaired R_MIPS_HI16 relocation");
+
+  for (const auto& relocation : compressed_relocations_) {
+    auto& destination = target_segment(loaded, relocation.offset_segment);
+    const std::size_t offset = relocation.offset;
+    const std::uint32_t original = read_u32(destination.bytes, offset);
+    const std::uint32_t base =
+        target_segment(loaded, relocation.address_segment).runtime_address;
+    switch (relocation.type) {
+      case 0U:
+        break;
+      case 1U:
+      case 5U: {
+        const std::uint32_t value = (original & 0xffffU) + base;
+        write_u32(destination.bytes, offset,
+                  (original & 0xffff0000U) | (value & 0xffffU));
+        break;
+      }
+      case 2U:
+        write_u32(destination.bytes, offset, original + base);
+        break;
+      case 3U:
+      case 6U:
+      case 7U: {
+        require((base & 3U) == 0U,
+                "PT_PRX_RELOC2 jump relocation base is not word-aligned");
+        const std::uint32_t target =
+            ((original & 0x03ffffffU) << 2U) + base;
+        std::uint32_t opcode = original & 0xfc000000U;
+        if (relocation.type == 6U) {
+          opcode = 0x08000000U;
+        } else if (relocation.type == 7U) {
+          opcode = 0x0c000000U;
+        }
+        write_u32(destination.bytes, offset,
+                  opcode | ((target >> 2U) & 0x03ffffffU));
+        break;
+      }
+      case 4U: {
+        std::uint32_t value = (original & 0xffffU) << 16U;
+        value += static_cast<std::uint32_t>(
+            static_cast<std::int32_t>(relocation.addend));
+        value += base;
+        if ((value & 0x8000U) != 0U) {
+          value += 0x10000U;
+        }
+        write_u32(destination.bytes, offset,
+                  (original & 0xffff0000U) | ((value >> 16U) & 0xffffU));
+        break;
+      }
+      default:
+        fail("PT_PRX_RELOC2 relocation type escaped parse validation");
+    }
+  }
   loaded.imports = inventory_imports(sections_, loaded, load_address);
   return loaded;
 }

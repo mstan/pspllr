@@ -10,6 +10,19 @@ namespace psprecomp::baremetal {
 
 constexpr std::uint16_t kPspPrxType = 0xffa0U;
 constexpr std::uint32_t kPspRelSectionType = 0x700000a0U;
+constexpr std::uint32_t kPspRel2SegmentType = 0x700000a1U;
+
+enum class RelocationDialect : std::uint8_t {
+  // Section-backed inputs need no REL2 dialect. Encountering PT_PRX_RELOC2
+  // with this selection fails closed so firmware callers must choose.
+  unspecified,
+  // The REL2 type numbering consumed by loadcore and ordinary firmware PRXs.
+  loadcore,
+  // Early-boot loadcore/sysmem images use a different type numbering.  It is
+  // an explicit option so callers cannot accidentally apply loadcore rules;
+  // this loader currently rejects it rather than guessing at boot semantics.
+  reboot,
+};
 
 enum class MipsRelocation : std::uint8_t {
   none = 0,
@@ -60,6 +73,16 @@ struct Relocation {
   std::uint8_t address_segment{};
 };
 
+struct CompressedRelocation {
+  std::uint32_t offset{};
+  // REL2 uses compact loaded-segment indices. The current parser also requires
+  // all PT_LOAD headers to precede PT_PRX_RELOC2 contiguously.
+  std::uint8_t offset_segment{};
+  std::uint8_t address_segment{};
+  std::uint8_t type{};
+  std::int16_t addend{};
+};
+
 struct ImportLibrary {
   std::string name;
   std::uint16_t version{};
@@ -83,18 +106,25 @@ struct LoadedPrx {
 
 class PrxImage final {
  public:
-  static PrxImage parse(std::vector<std::uint8_t> bytes);
-  static PrxImage from_file(const std::string& path);
+  static PrxImage parse(
+      std::vector<std::uint8_t> bytes,
+      RelocationDialect dialect = RelocationDialect::unspecified);
+  static PrxImage from_file(
+      const std::string& path,
+      RelocationDialect dialect = RelocationDialect::unspecified);
 
   [[nodiscard]] std::uint16_t type() const noexcept;
   [[nodiscard]] std::uint32_t entry() const noexcept;
   [[nodiscard]] const std::vector<ProgramSegment>& segments() const noexcept;
   [[nodiscard]] const std::vector<Section>& sections() const noexcept;
   [[nodiscard]] const std::vector<Relocation>& relocations() const noexcept;
+  [[nodiscard]] const std::vector<CompressedRelocation>&
+  compressed_relocations() const noexcept;
 
-  // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL relocations, and
-  // inventories imports. It deliberately does not execute guest code or bind
-  // imports to host services.
+  // Loads PT_LOAD bytes, zero-fills BSS, applies SHT_PSPREL or loadcore-dialect
+  // PT_PRX_RELOC2 relocations, and inventories imports when section metadata is
+  // present. It deliberately does not execute guest code or bind imports to
+  // host services.
   [[nodiscard]] LoadedPrx load(std::uint32_t load_address) const;
 
  private:
@@ -104,6 +134,7 @@ class PrxImage final {
   std::vector<ProgramSegment> segments_;
   std::vector<Section> sections_;
   std::vector<Relocation> relocations_;
+  std::vector<CompressedRelocation> compressed_relocations_;
 };
 
 }  // namespace psprecomp::baremetal

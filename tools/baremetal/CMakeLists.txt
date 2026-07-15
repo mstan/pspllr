@@ -34,6 +34,20 @@ if(_psprecomp_baremetal_standalone)
     PSP_ICACHE_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.prx"
     PSP_ICACHE_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.expected"
     PSP_CPU_CORPUS="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu")
+  set(PSPRECOMP_FIRMWARE_THREADMAN
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../dumps/firmware661/out/F0/kd/threadman.prx"
+    CACHE FILEPATH "Optional decrypted threadman.prx used only as a loader test oracle")
+  if(EXISTS "${PSPRECOMP_FIRMWARE_THREADMAN}")
+    target_compile_definitions(psprecomp-prx-loader-test PRIVATE
+      PSP_FIRMWARE_THREADMAN="${PSPRECOMP_FIRMWARE_THREADMAN}")
+  endif()
+  set(PSPRECOMP_FIRMWARE_FLASH0
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../dumps/firmware661/out/F0"
+    CACHE PATH "Optional decrypted 6.61 Flash0 used only as a loader test corpus")
+  if(IS_DIRECTORY "${PSPRECOMP_FIRMWARE_FLASH0}")
+    target_compile_definitions(psprecomp-prx-loader-test PRIVATE
+      PSP_FIRMWARE_FLASH0="${PSPRECOMP_FIRMWARE_FLASH0}")
+  endif()
   target_compile_features(psprecomp-prx-loader-test PRIVATE cxx_std_17)
 
   if(MSVC)
