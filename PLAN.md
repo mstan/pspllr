@@ -15,10 +15,15 @@ timelines, and
 now executes through an AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
 strict model for 100,000 randomized actions. A 31-instruction smoke slice of
-the real prebuilt `icache.prx` now covers taken and annulled branch-likely
-paths and stops before executing the unbound `sceKernelCreateThread` import
-stub, with its exact loader identity and guest arguments asserted. P0 now has
-C-compiled per-access inline sites
+the real prebuilt `icache.prx` compatibility corpus now covers taken and
+annulled branch-likely paths and stops before executing the unbound
+`sceKernelCreateThread` import stub, with its exact loader identity and guest
+arguments asserted. A separate direct test-main slice reaches the exact
+`sceKernelIcacheInvalidateRange` boundary in 11 instructions; it does not
+bypass the missing thread services or dispatch that cache import. The
+pspautotests inventory marks this test as not working on real PSP hardware, so
+it is not used as a cache-hardware oracle. P0 now has C-compiled per-access
+inline sites
 plus a provisional
 cooperative block lease that performs one generation authorization for
 lexically dominated same-line accesses and terminally deoptimizes before
@@ -604,10 +609,12 @@ No partial credit. Every gate is observable through the debug surface.
   aliases (D3); COP0 exceptions, delay slots, LL/SC; main and ME ISA
   profiles; strict decoder with the three-level gate (D6); bare-metal test
   harness. *Gate: interpreter passes the CPU-class hardware corpus —
-  pspautotests cpu_alu, lsu, fpu, raw vfpu, icache — plus custom
-  CP0/delay-slot/cache-visibility/LLSC suites; all authoritative-CFG and
-  executed firmware instructions decode holelessly; embedded data
-  inventoried, not misclassified.*
+  pspautotests cpu_alu, lsu, fpu, raw vfpu, and hardware-valid dynamic-code
+  sequences — plus custom CP0/delay-slot/cache-visibility/LLSC suites. The
+  pspautotests icache case is a separate emulator/JIT compatibility gate
+  because its inventory says it does not work on a real PSP. All
+  authoritative-CFG and executed firmware instructions decode holelessly;
+  embedded data inventoried, not misclassified.*
 - **M1 — Recompiler parity.** The same corpus through the compiled tier;
   interpreter/compiled cycle-keyed lockstep (structured field diff +
   incremental dirty-memory hash); delay-slot exception tests; FCSR + VFPU

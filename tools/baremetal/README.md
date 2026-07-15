@@ -26,7 +26,13 @@ AddressMap/cache-backed Main-RAM model and executes a 31-instruction
 `icache.prx` entry slice through its branch-likely startup path. It stops at
 the inventoried `sceKernelCreateThread` stub, asserts its NID and register
 arguments, and does not execute the unbound `jr ra; nop` stub. It does not run
-the corpus to its `.expected` result.
+the corpus to its `.expected` result. A separate direct test-main slice stops
+at the first `sceKernelIcacheInvalidateRange` import after 11 instructions and
+asserts its exact destination and size. That slice is a frontier probe: it
+bypasses unresolved thread creation and does not dispatch the cache service.
+The pspautotests inventory marks `icache` as not working on real PSP hardware;
+this input therefore exercises emulator/JIT compatibility and PRX execution,
+not the hardware cache contract.
 
 `corpus_manifest.py` recursively selects only prebuilt files that have both
 `name.prx` and `name.expected`. It does not inspect or invoke Makefiles. Output

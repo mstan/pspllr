@@ -24,6 +24,13 @@ Line geometry and replacement policy are pinned by evidence. Natural eviction
 is part of functional behavior even though cycle-accurate replacement timing is
 outside M0.
 
+The pspautotests `cpu/icache` program is explicitly listed by that corpus as
+not working on real PSP hardware: it invalidates I-cache before copying code
+and omits the D-cache writeback required by the hardware path. It is retained
+as an emulator/JIT compatibility test, not evidence for making I-cache
+invalidation write back dirty D-cache lines. Hardware dynamic-code acceptance
+uses copy, D writeback/invalidate, I invalidate, then execute.
+
 ## Current runtime slice
 
 The shipping M0 memory target implements this value contract for locked 01g

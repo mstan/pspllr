@@ -791,7 +791,7 @@ void test_zero_budget_pumps_due_events() {
         "zero-budget scheduler run did not pump an already-due event");
 }
 
-void test_authoritative_icache_entry_to_import_boundary() {
+void test_prebuilt_icache_entry_to_import_boundary() {
   constexpr std::uint32_t load_address = 0x08804000U;
   const auto image = PrxImage::from_file(PSP_ICACHE_PRX);
   const auto loaded = image.load(load_address);
@@ -825,7 +825,7 @@ void test_authoritative_icache_entry_to_import_boundary() {
   check(result.reason == pcpu::StopReason::InstructionBoundary &&
             result.boundary_core == pcpu::CoreId::Main &&
             result.instructions == 31U,
-        "authoritative icache entry-to-import slice faulted");
+        "prebuilt icache entry-to-import slice faulted");
   constexpr std::uint32_t create_thread_stub = 0x08816cbcU;
   check(main.pc == create_thread_stub && !main.in_delay_slot,
         "icache entry did not stop before executing its first import stub: pc=" +
@@ -872,6 +872,53 @@ void test_authoritative_icache_entry_to_import_boundary() {
         "corpus execution provenance was not preserved");
 }
 
+void test_prebuilt_icache_main_to_cache_import_boundary() {
+  constexpr std::uint32_t load_address = 0x08804000U;
+  constexpr std::uint32_t test_main = 0x0880436cU;
+  constexpr std::uint32_t initial_sp = 0x09fff000U;
+  const auto loaded = PrxImage::from_file(PSP_ICACHE_PRX).load(load_address);
+  psprecomp::memory::MachineMemory memory(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U));
+  pcpu::MemoryFault memory_fault;
+  for (const auto& segment : loaded.segments) {
+    check(memory.device_write_bytes(segment.runtime_address, segment.bytes,
+                                    memory_fault),
+          "failed to place icache corpus for its test-main slice");
+  }
+  pcpu::CpuState main(pcpu::CoreId::Main, test_main);
+  main.write_gpr(4U, 0x11112222U);
+  main.write_gpr(5U, 0x33334444U);
+  main.write_gpr(29U, initial_sp);
+  main.write_gpr(31U, 0x0badf00dU);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::CooperativeScheduler scheduler;
+  pcpu::InstructionTiming timing;
+  psprecomp::baremetal::PrxImportBoundary import_boundary(loaded);
+  const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                    100U, timing, nullptr, &import_boundary);
+  const auto* library = import_boundary.library();
+  check(result.reason == pcpu::StopReason::InstructionBoundary &&
+            result.instructions == 11U && main.pc == 0x08816ce4U &&
+            library != nullptr && library->name == "UtilsForKernel" &&
+            import_boundary.function_index() == 0U &&
+            import_boundary.function_nid() == 0xc2df770eU,
+        "icache test main did not stop at IcacheInvalidateRange");
+  check(main.read_gpr(4U) == 0x0881e384U &&
+            main.read_gpr(5U) == 0x1000U &&
+            main.read_gpr(29U) == initial_sp - 16U &&
+            main.read_gpr(30U) == initial_sp - 16U &&
+            main.read_gpr(31U) == 0x08804398U,
+        "IcacheInvalidateRange call state or arguments diverged");
+  std::uint32_t stub_jump = 0U;
+  std::uint32_t stub_delay = 0U;
+  check(memory.device_read(main.pc, 4U, stub_jump, memory_fault) &&
+            memory.device_read(main.pc + 4U, 4U, stub_delay, memory_fault) &&
+            stub_jump == 0x03e00008U && stub_delay == 0U,
+        "cache import boundary modified or executed the raw guest stub");
+}
+
 }  // namespace
 
 int main() {
@@ -889,7 +936,8 @@ int main() {
     test_halted_core_wakes_at_future_event();
     test_scheduler_rejects_retired_history_and_overflow();
     test_zero_budget_pumps_due_events();
-    test_authoritative_icache_entry_to_import_boundary();
+    test_prebuilt_icache_entry_to_import_boundary();
+    test_prebuilt_icache_main_to_cache_import_boundary();
     std::cout << "CPU executor tests passed\n";
     return 0;
   } catch (const std::exception& error) {

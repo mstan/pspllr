@@ -41,10 +41,16 @@ strict oracle over 100,000 randomized actions. The real prebuilt
 `cpu/icache/icache.prx` smoke test executes 31 instructions through this path,
 including three hardware-derived branch-likely decisions, and stops at the
 unbound `ThreadManForUser:446D8DE6` CreateThread stub with its exact guest
-arguments intact. The raw `jr ra; nop` import stub is not executed. This is not
-an authoritative-corpus pass: scratchpad/VRAM/MMIO/boot-ROM behavior, the
-evidence-pinned ME memory profile, remaining ISA/COP state, devices, and full
-expected-output execution are still absent, so the M0 exit gate remains open.
+arguments intact. The raw `jr ra; nop` import stub is not executed. The
+pspautotests inventory explicitly lists this test as not working on real PSP
+hardware, so it is an emulator/JIT compatibility corpus rather than a cache
+hardware oracle. A separate direct test-main slice retires 11
+instructions and stops at `UtilsForKernel:C2DF770E` with the exact
+`sceKernelIcacheInvalidateRange(0x0881e384, 0x1000)` arguments; it deliberately
+bypasses the unresolved thread services and does not dispatch the cache import.
+Scratchpad/VRAM/MMIO/boot-ROM behavior, the evidence-pinned ME memory profile,
+remaining ISA/COP state, devices, and full expected-output execution are still
+absent, so the M0 exit gate remains open.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
