@@ -8,11 +8,19 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, and pre-kernel PRX/corpus input boundary
-exist. P0 now has a C-compiled per-access inline-site prototype with generation
-guards and pre-effect line-crossing deoptimization, but still requires actual
-block-level guard hoisting, the remaining emitted workloads/toolchain matrix,
-and a measurement-backed ABI choice. M0 still requires the CPU/event executor
-and execution of the authoritative corpus.
+exist. P0 now has C-compiled per-access inline sites plus a provisional
+cooperative block lease that performs one generation authorization for
+lexically dominated same-line accesses and terminally deoptimizes before
+effects. A narrow fixed-symbol benchmark demonstrates the expected crossover,
+including a one-access loss and material code growth. Its provisional hybrid
+therefore retains the per-access site for one static access and selects a lease
+for four or sixteen proven same-line, barrier-free accesses under GCC. MSVC
+reverses the one-access timing while preserving the longer-block lease wins, so
+the policy is not portable evidence for an ABI freeze. P0 still requires
+dispatcher/scheduler integration, region paths, realistic emitted workloads, a
+code-size budget, the remaining compiler/LTO/tcc matrix, and a
+measurement-backed ABI choice. M0 still requires the CPU/event executor and
+execution of the authoritative corpus.
 Reviewed 2026-07-13: full family-repo exploration, then a two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced
 against uOFW, JPCSP, PPSSPP, pspautotests, PSP loader docs). The review's

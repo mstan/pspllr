@@ -353,8 +353,8 @@ class CandidateModel final : public MemoryModel {
   }
 
   static void invalidate_all(FastCache& cache) {
-    std::fill(cache.valid.begin(), cache.valid.end(), 0);
-    std::fill(cache.dirty.begin(), cache.dirty.end(), 0);
+    std::fill(cache.valid.begin(), cache.valid.end(), std::uint8_t{0});
+    std::fill(cache.dirty.begin(), cache.dirty.end(), std::uint8_t{0});
     clear_hot(cache);
   }
 

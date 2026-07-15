@@ -33,6 +33,26 @@ partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, and a pre-kernel PRX/corpus input boundary. They do not execute
 guest instructions, and their presence does not satisfy the M0 exit gate.
 
+P0 currently includes an emitted C ABI prototype with per-access guarded
+sites and a provisional cooperative block lease. The lease authorizes an
+already-resident cache span once, then permits lexically dominated accesses
+while the dispatcher guarantees that no device, CPU, cache, scheduler, or
+mapping event can intervene. Its narrow Release benchmark uses fixed C symbols
+with 1, 4, and 16 static accesses and strict fail-closed controls. GCC results
+show a crossover: the lease loses for one access and wins for four and sixteen,
+while growing the measured fixed symbols by about 1.6x in aggregate. This
+now drives a provisional compile-time hybrid: one access retains its site;
+four and sixteen proven same-line, barrier-free accesses use the lease. The
+hybrid has separate fixed C symbols and strict/fail-closed controls, but is not
+an ABI selection: region paths, scheduler integration, real emitted workloads,
+code-size budgeting, and the compiler/toolchain matrix remain open.
+
+The independent MSVC Release run passes the same controls but reverses the
+one-access timing: its lease is modestly faster there as well as at four and
+sixteen accesses. The GCC-derived hybrid remains deliberately visible in that
+lane to expose this disagreement; toolchain-aware selection and the code-size
+budget must be resolved before the ABI can be frozen.
+
 Every build runs the unfinished-code lint and clean-room purity audit.
 First-party targets link `psprecomp::warnings`; vendored code does not inherit
 that warning contract.

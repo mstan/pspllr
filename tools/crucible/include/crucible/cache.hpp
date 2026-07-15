@@ -121,6 +121,11 @@ struct EmittedStats {
   std::uint64_t line_crossing_deopts{};
   std::uint64_t generation_bumps{};
   std::uint64_t blocks{};
+  std::uint64_t block_entries{};
+  std::uint64_t block_authorizations{};
+  std::uint64_t block_fast_hits{};
+  std::uint64_t block_deopts{};
+  std::uint64_t block_revocations{};
 };
 
 class EmittedMemoryModel : public MemoryModel {

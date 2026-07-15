@@ -109,6 +109,13 @@ class EmittedModel final : public EmittedMemoryModel {
     context_.fast_hits = &stats_.fast_hits;
     context_.guard_misses = &stats_.guard_misses;
     context_.generation_rejects = &stats_.generation_rejects;
+    context_.active_block_token = &active_block_token_;
+    context_.next_block_token = &next_block_token_;
+    context_.block_entries = &stats_.block_entries;
+    context_.block_authorizations = &stats_.block_authorizations;
+    context_.block_fast_hits = &stats_.block_fast_hits;
+    context_.block_deopts = &stats_.block_deopts;
+    context_.block_revocations = &stats_.block_revocations;
     context_.abi_version = PSP_EMITTED_ABI_VERSION;
     context_.address_limit = static_cast<std::uint32_t>(ram_.size());
     reset_sites();
@@ -117,6 +124,7 @@ class EmittedModel final : public EmittedMemoryModel {
  public:
 
   std::optional<Observation> apply(const Action& action) override {
+    revoke_active_block();
     validate_action(action);
     switch (action.kind) {
       case ActionKind::CachedRead:
@@ -165,6 +173,7 @@ class EmittedModel final : public EmittedMemoryModel {
   }
 
   std::uint64_t drain_and_snapshot() override {
+    revoke_active_block();
     drain(main_.data);
     drain(me_.data);
     invalidate_all(main_.data);
@@ -182,6 +191,7 @@ class EmittedModel final : public EmittedMemoryModel {
   std::string name() const override { return "emitted-inline-accessor"; }
 
   void begin_emitted_block() override {
+    revoke_active_block();
     reset_sites();
     ++stats_.blocks;
   }
@@ -211,6 +221,8 @@ class EmittedModel final : public EmittedMemoryModel {
   EmittedStats stats_{};
   psp_emitted_context context_{};
   std::array<psp_emitted_site, 4> sites_{};
+  std::uint64_t active_block_token_{};
+  std::uint64_t next_block_token_{1};
 
   EmittedCpu& cpu(Cpu id) { return id == Cpu::Main ? main_ : me_; }
   EmittedCache& data(Cpu id) { return cpu(id).data; }
@@ -260,6 +272,32 @@ class EmittedModel final : public EmittedMemoryModel {
     return cache.bytes.data() + slot * cache.geometry.line_size;
   }
 
+  void revoke_active_block() {
+    if (active_block_token_ != 0) {
+      active_block_token_ = 0;
+      ++stats_.block_revocations;
+    }
+  }
+
+  static void rebase_clock(EmittedCache& cache) {
+    std::uint64_t next_age = 0;
+    for (std::size_t set = 0; set < cache.geometry.set_count; ++set) {
+      const auto first = set * cache.geometry.way_count;
+      std::vector<std::size_t> resident;
+      resident.reserve(cache.geometry.way_count);
+      for (std::size_t way = 0; way < cache.geometry.way_count; ++way) {
+        const auto slot = first + way;
+        if (cache.valid[slot] != 0) resident.push_back(slot);
+      }
+      std::sort(resident.begin(), resident.end(), [&](std::size_t left,
+                                                       std::size_t right) {
+        return cache.ages[left] < cache.ages[right];
+      });
+      for (const auto slot : resident) cache.ages[slot] = ++next_age;
+    }
+    cache.clock = next_age;
+  }
+
   void bump(EmittedCache& cache, std::size_t set) {
     auto& generation = cache.generations[set];
     if (generation == std::numeric_limits<std::uint64_t>::max()) {
@@ -282,6 +320,10 @@ class EmittedModel final : public EmittedMemoryModel {
   }
 
   std::size_t acquire(EmittedCache& cache, std::uint32_t address) {
+    revoke_active_block();
+    if (cache.clock == std::numeric_limits<std::uint64_t>::max()) {
+      rebase_clock(cache);
+    }
     const auto line_number =
         static_cast<std::uint32_t>(address / cache.geometry.line_size);
     const auto set = line_number % cache.geometry.set_count;
@@ -347,6 +389,7 @@ class EmittedModel final : public EmittedMemoryModel {
       psp_emitted_context* context, psp_emitted_site* site_value,
       std::uint32_t address, std::uint32_t size, std::uint32_t* value) {
     auto& self = *static_cast<EmittedModel*>(context->opaque);
+    self.revoke_active_block();
     if (site_value->owner != context ||
         site_value->owner_cookie != context->owner_cookie ||
         site_value->cpu > 1 ||
@@ -370,6 +413,7 @@ class EmittedModel final : public EmittedMemoryModel {
       psp_emitted_context* context, psp_emitted_site* site_value,
       std::uint32_t address, std::uint32_t size, std::uint32_t value) {
     auto& self = *static_cast<EmittedModel*>(context->opaque);
+    self.revoke_active_block();
     if (site_value->owner != context ||
         site_value->owner_cookie != context->owner_cookie ||
         site_value->cpu > 1 ||

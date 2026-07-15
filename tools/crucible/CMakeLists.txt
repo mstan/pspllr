@@ -28,7 +28,10 @@ add_executable(psp-cache-crucible-tests src/tests.cpp)
 target_link_libraries(psp-cache-crucible-tests PRIVATE psp-cache-crucible)
 target_link_libraries(psp-cache-crucible-tests PRIVATE psprecomp::warnings)
 
-add_executable(psp-cache-emitted-tests src/emitted_tests.cpp)
+add_executable(psp-cache-emitted-tests
+  src/emitted_tests.cpp
+  src/emitted_block_workloads.c)
+target_compile_features(psp-cache-emitted-tests PRIVATE c_std_99 cxx_std_17)
 target_link_libraries(psp-cache-emitted-tests PRIVATE psp-cache-crucible)
 target_link_libraries(psp-cache-emitted-tests PRIVATE psprecomp::warnings)
 
@@ -56,6 +59,26 @@ target_compile_definitions(psp-cache-emitted-bench PRIVATE
   PSP_EMITTED_CXX_FLAGS="${CMAKE_CXX_FLAGS_RELEASE}"
   $<$<CONFIG:Release>:PSP_CRUCIBLE_RELEASE_BENCHMARK=1>)
 
+add_executable(psp-cache-block-lease-bench
+  src/emitted_block_benchmark.cpp
+  src/emitted_block_workloads.c)
+target_include_directories(psp-cache-block-lease-bench PRIVATE include)
+target_compile_features(psp-cache-block-lease-bench PRIVATE c_std_99 cxx_std_17)
+target_link_libraries(psp-cache-block-lease-bench PRIVATE psp-cache-crucible)
+target_link_libraries(psp-cache-block-lease-bench PRIVATE psprecomp::warnings)
+target_compile_definitions(psp-cache-block-lease-bench PRIVATE
+  PSP_BLOCK_C_COMPILER="${CMAKE_C_COMPILER_ID}-${CMAKE_C_COMPILER_VERSION}"
+  PSP_BLOCK_CXX_COMPILER="${CMAKE_CXX_COMPILER_ID}-${CMAKE_CXX_COMPILER_VERSION}"
+  PSP_BLOCK_C_FLAGS="${CMAKE_C_FLAGS_RELEASE}"
+  PSP_BLOCK_CXX_FLAGS="${CMAKE_CXX_FLAGS_RELEASE}"
+  $<$<CONFIG:Release>:PSP_CRUCIBLE_RELEASE_BENCHMARK=1>)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(psp-cache-block-lease-bench PRIVATE
+    $<$<COMPILE_LANGUAGE:C>:-fstack-usage>)
+  target_compile_definitions(psp-cache-block-lease-bench PRIVATE
+    PSP_BLOCK_STACK_USAGE_ARTIFACT=1)
+endif()
+
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-crucible ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-tests ROLE SHIPPING)
@@ -63,6 +86,7 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-emitted-c-smoke ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-bench ROLE SHIPPING)
   psprecomp_register_target(psp-cache-emitted-bench ROLE SHIPPING)
+  psprecomp_register_target(psp-cache-block-lease-bench ROLE SHIPPING)
 endif()
 
 include(CTest)

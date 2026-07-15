@@ -66,16 +66,31 @@ site, but deliberately still runs the complete guard at every access. It is
 not block-level guard hoisting, and its output is provisional rather than an
 ABI decision.
 
+The provisional block-lease benchmark adds fixed C symbols for exactly 1, 4,
+and 16 static accesses. One generation authorization dominates same-line lease
+uses under a no-intervening-event contract. Its GCC Release measurements show
+that a lease loses at one access and wins at four and sixteen, so a separate
+fixed-symbol hybrid selects the site for one access and the lease for four and
+sixteen. Strict equivalence, cold/stale/conflict/crossing rejection controls,
+and path-specific counters gate every timed variant. This is compile-time
+selection evidence, not a final ABI decision.
+
+MSVC 19.41 passes the same semantic controls and standalone differential suite,
+but its Release timing reverses the one-access result: the lease is modestly
+faster there too. The hybrid intentionally retains the GCC-derived choice so
+the benchmark exposes, rather than launders, the toolchain disagreement.
+
 The emitted semantic suite differentially checks 100,000 randomized actions
 across randomized block partitions and directed generation, ownership, LRU,
 cross-line, CPU/cache independence, and fail-closed probes. A separate C99
 target proves that the public inline header compiles and executes as C.
 
-P0 remains open. Before an ABI can be frozen it still needs once-per-block
-guard hoisting, specialized scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME
-emitted workloads, hot/miss/reject/deopt timing splits, confidence intervals,
-code-size/register-pressure review, LTO and non-LTO measurements, the shipping
-tcc path, and an independent compiler/toolchain run.
+P0 remains open. Before an ABI can be frozen the provisional block lease still
+needs dispatcher/scheduler barrier integration, specialized
+scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME emitted workloads,
+hot/miss/reject/deopt timing splits, confidence intervals,
+code-size/register-pressure review, LTO and non-LTO measurements, and the
+shipping tcc path.
 
 Build and run:
 
@@ -85,6 +100,7 @@ cmake --build build/crucible
 ctest --test-dir build/crucible --output-on-failure
 build/crucible/psp-cache-crucible-bench
 build/crucible/psp-cache-emitted-bench
+build/crucible/psp-cache-block-lease-bench
 ```
 
 Standalone and integrated builds compile all targets with warnings as

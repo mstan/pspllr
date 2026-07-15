@@ -36,3 +36,14 @@ Compiled access paths may hoist line lookup, use per-set guards, split distinct
 physical regions, and use cache-aware bulk helpers. Cross-line accesses and
 uncertain claims leave the fast path without changing semantics. The final
 load/store ABI is not frozen until P0 measurements select it.
+
+The provisional emitted ABI also experiments with a cooperative block lease:
+authorization checks one already-resident line generation, after which only
+lexically dominated accesses may use the copied mapping. This is sound only
+while the runtime grants exclusive cooperative-dispatch ownership. Every call,
+event check, cache or mapping operation, device action, and other-CPU action is
+a barrier that must end the active lease before effects. A failed authorization
+or access terminally exits the generated block; the dispatcher synchronizes
+complete guest CPU state and replays the faulting instruction exactly once.
+This experiment does not yet prove virtual-alias classification, scheduler
+integration, region handling, or the final ABI.
