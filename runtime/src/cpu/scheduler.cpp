@@ -56,7 +56,8 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
                                      const Interpreter& interpreter,
                                      const std::size_t instruction_budget,
                                      const InstructionTiming& timing,
-                                     SchedulerHooks* hooks) {
+                                     SchedulerHooks* hooks,
+                                     InstructionBoundary* boundary) {
   RunSummary summary;
   if (!events_.empty() && hooks == nullptr) {
     throw std::invalid_argument(
@@ -134,6 +135,12 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       selected = CoreId::MediaEngine;
     }
     auto& state = selected == CoreId::Main ? main : media_engine;
+    if (boundary != nullptr && boundary->stop_before(selected, state)) {
+      summary.reason = StopReason::InstructionBoundary;
+      summary.boundary_core = selected;
+      summary.cycle = cycle_;
+      return summary;
+    }
     if (state.retired_cycles == std::numeric_limits<std::uint64_t>::max()) {
       throw std::overflow_error("CPU guest-cycle counter exhausted");
     }

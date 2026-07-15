@@ -1,5 +1,6 @@
 #include "interpreter.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -25,6 +26,44 @@ void delayed_transfer(CpuState& state, const std::uint32_t current_pc,
   state.next_pc = after_delay_pc;
   state.in_delay_slot = true;
   state.delay_slot_owner_pc = current_pc;
+}
+
+void annul_delay_slot(CpuState& state, const std::uint32_t old_next_pc) {
+  state.pc = old_next_pc + 4U;
+  state.next_pc = old_next_pc + 8U;
+  state.in_delay_slot = false;
+  state.delay_slot_owner_pc = 0U;
+}
+
+std::int64_t signed_gpr(const std::uint32_t value) noexcept {
+  return value < 0x80000000U
+             ? static_cast<std::int64_t>(value)
+             : static_cast<std::int64_t>(value) - 0x100000000LL;
+}
+
+std::uint32_t shift_right_arithmetic(const std::uint32_t value,
+                                     const std::uint32_t amount) noexcept {
+  const auto shift = amount & 31U;
+  if (shift == 0U) return value;
+  const auto logical = value >> shift;
+  return (value & 0x80000000U) == 0U
+             ? logical
+             : logical | (0xffffffffU << (32U - shift));
+}
+
+std::uint32_t rotate_right(const std::uint32_t value,
+                           const std::uint32_t amount) noexcept {
+  const auto shift = amount & 31U;
+  return shift == 0U ? value
+                     : (value >> shift) | (value << (32U - shift));
+}
+
+std::uint32_t leading_bits(std::uint32_t value,
+                           const bool count_ones) noexcept {
+  if (count_ones) value = ~value;
+  std::uint32_t count = 0U;
+  while (count < 32U && (value & (0x80000000U >> count)) == 0U) ++count;
+  return count;
 }
 
 StepResult fault(CpuState& state, const FaultKind kind,
@@ -85,15 +124,53 @@ allegrex::DecodeContext decode_context(const CpuState& state) {
 bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
   switch (id) {
     case allegrex::InstructionId::kSll:
+    case allegrex::InstructionId::kSrl:
+    case allegrex::InstructionId::kRotr:
+    case allegrex::InstructionId::kSra:
+    case allegrex::InstructionId::kSllv:
+    case allegrex::InstructionId::kSrlv:
+    case allegrex::InstructionId::kRotrv:
+    case allegrex::InstructionId::kSrav:
     case allegrex::InstructionId::kJr:
     case allegrex::InstructionId::kJalr:
+    case allegrex::InstructionId::kMovz:
+    case allegrex::InstructionId::kMovn:
+    case allegrex::InstructionId::kClz:
+    case allegrex::InstructionId::kClo:
     case allegrex::InstructionId::kAddu:
     case allegrex::InstructionId::kSubu:
+    case allegrex::InstructionId::kAnd:
+    case allegrex::InstructionId::kOr:
+    case allegrex::InstructionId::kXor:
+    case allegrex::InstructionId::kNor:
+    case allegrex::InstructionId::kSlt:
+    case allegrex::InstructionId::kSltu:
+    case allegrex::InstructionId::kMax:
+    case allegrex::InstructionId::kMin:
     case allegrex::InstructionId::kJ:
     case allegrex::InstructionId::kJal:
     case allegrex::InstructionId::kBeq:
     case allegrex::InstructionId::kBne:
+    case allegrex::InstructionId::kBlez:
+    case allegrex::InstructionId::kBgtz:
+    case allegrex::InstructionId::kBeql:
+    case allegrex::InstructionId::kBnel:
+    case allegrex::InstructionId::kBlezl:
+    case allegrex::InstructionId::kBgtzl:
+    case allegrex::InstructionId::kBltz:
+    case allegrex::InstructionId::kBgez:
+    case allegrex::InstructionId::kBltzl:
+    case allegrex::InstructionId::kBgezl:
+    case allegrex::InstructionId::kBltzal:
+    case allegrex::InstructionId::kBgezal:
+    case allegrex::InstructionId::kBltzall:
+    case allegrex::InstructionId::kBgezall:
     case allegrex::InstructionId::kAddiu:
+    case allegrex::InstructionId::kSlti:
+    case allegrex::InstructionId::kSltiu:
+    case allegrex::InstructionId::kAndi:
+    case allegrex::InstructionId::kOri:
+    case allegrex::InstructionId::kXori:
     case allegrex::InstructionId::kLui:
     case allegrex::InstructionId::kLw:
     case allegrex::InstructionId::kSw:
@@ -155,6 +232,70 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
               << decoded.operands[2].raw);
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kSrl:
+    case allegrex::InstructionId::kRotr:
+    case allegrex::InstructionId::kSra: {
+      const auto value = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto amount = decoded.operands[2].raw;
+      const auto result = id == allegrex::InstructionId::kSrl
+                              ? value >> amount
+                          : id == allegrex::InstructionId::kRotr
+                              ? rotate_right(value, amount)
+                              : shift_right_arithmetic(value, amount);
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
+                      result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kSllv:
+    case allegrex::InstructionId::kSrlv:
+    case allegrex::InstructionId::kRotrv:
+    case allegrex::InstructionId::kSrav: {
+      const auto amount = state.read_gpr(
+                              static_cast<std::uint8_t>(
+                                  decoded.operands[0].raw)) &
+                          31U;
+      const auto value = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      const auto result = id == allegrex::InstructionId::kSllv
+                              ? value << amount
+                          : id == allegrex::InstructionId::kSrlv
+                              ? value >> amount
+                          : id == allegrex::InstructionId::kRotrv
+                              ? rotate_right(value, amount)
+                              : shift_right_arithmetic(value, amount);
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[2].raw),
+                      result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMovz:
+    case allegrex::InstructionId::kMovn: {
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto condition = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      const bool write = id == allegrex::InstructionId::kMovz
+                             ? condition == 0U
+                             : condition != 0U;
+      if (write) {
+        state.write_gpr(static_cast<std::uint8_t>(decoded.operands[2].raw),
+                        source);
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kClz:
+    case allegrex::InstructionId::kClo: {
+      const auto value = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      state.write_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw),
+          leading_bits(value, id == allegrex::InstructionId::kClo));
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kAddu:
       state.write_gpr(
           static_cast<std::uint8_t>(decoded.operands[2].raw),
@@ -171,6 +312,52 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                   static_cast<std::uint8_t>(decoded.operands[1].raw)));
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kAnd:
+    case allegrex::InstructionId::kOr:
+    case allegrex::InstructionId::kXor:
+    case allegrex::InstructionId::kNor:
+    case allegrex::InstructionId::kSlt:
+    case allegrex::InstructionId::kSltu:
+    case allegrex::InstructionId::kMax:
+    case allegrex::InstructionId::kMin: {
+      const auto left = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto right = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      std::uint32_t result = 0U;
+      switch (id) {
+        case allegrex::InstructionId::kAnd:
+          result = left & right;
+          break;
+        case allegrex::InstructionId::kOr:
+          result = left | right;
+          break;
+        case allegrex::InstructionId::kXor:
+          result = left ^ right;
+          break;
+        case allegrex::InstructionId::kNor:
+          result = ~(left | right);
+          break;
+        case allegrex::InstructionId::kSlt:
+          result = signed_gpr(left) < signed_gpr(right) ? 1U : 0U;
+          break;
+        case allegrex::InstructionId::kSltu:
+          result = left < right ? 1U : 0U;
+          break;
+        case allegrex::InstructionId::kMax:
+          result = signed_gpr(left) >= signed_gpr(right) ? left : right;
+          break;
+        case allegrex::InstructionId::kMin:
+          result = signed_gpr(left) <= signed_gpr(right) ? left : right;
+          break;
+        default:
+          break;
+      }
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[2].raw),
+                      result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kAddiu:
       state.write_gpr(
           static_cast<std::uint8_t>(decoded.operands[1].raw),
@@ -178,6 +365,34 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
               static_cast<std::uint32_t>(decoded.operands[2].signed_value));
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kSlti:
+    case allegrex::InstructionId::kSltiu:
+    case allegrex::InstructionId::kAndi:
+    case allegrex::InstructionId::kOri:
+    case allegrex::InstructionId::kXori: {
+      const auto source = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      std::uint32_t result = 0U;
+      if (id == allegrex::InstructionId::kSlti) {
+        result = signed_gpr(source) < decoded.operands[2].signed_value ? 1U
+                                                                      : 0U;
+      } else if (id == allegrex::InstructionId::kSltiu) {
+        result = source < static_cast<std::uint32_t>(
+                              decoded.operands[2].signed_value)
+                     ? 1U
+                     : 0U;
+      } else if (id == allegrex::InstructionId::kAndi) {
+        result = source & decoded.operands[2].raw;
+      } else if (id == allegrex::InstructionId::kOri) {
+        result = source | decoded.operands[2].raw;
+      } else {
+        result = source ^ decoded.operands[2].raw;
+      }
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
+                      result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kLui:
       state.write_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw),
                       decoded.operands[1].raw << 16U);
@@ -227,13 +442,84 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       break;
     }
     case allegrex::InstructionId::kBeq:
-    case allegrex::InstructionId::kBne: {
-      const bool equal =
-          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) ==
-          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw));
-      const bool taken = id == allegrex::InstructionId::kBeq ? equal : !equal;
+    case allegrex::InstructionId::kBne:
+    case allegrex::InstructionId::kBlez:
+    case allegrex::InstructionId::kBgtz:
+    case allegrex::InstructionId::kBeql:
+    case allegrex::InstructionId::kBnel:
+    case allegrex::InstructionId::kBlezl:
+    case allegrex::InstructionId::kBgtzl:
+    case allegrex::InstructionId::kBltz:
+    case allegrex::InstructionId::kBgez:
+    case allegrex::InstructionId::kBltzl:
+    case allegrex::InstructionId::kBgezl:
+    case allegrex::InstructionId::kBltzal:
+    case allegrex::InstructionId::kBgezal:
+    case allegrex::InstructionId::kBltzall:
+    case allegrex::InstructionId::kBgezall: {
+      bool taken = false;
+      std::size_t immediate_index = 1U;
+      const auto left_raw = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      switch (id) {
+        case allegrex::InstructionId::kBeq:
+        case allegrex::InstructionId::kBeql:
+        case allegrex::InstructionId::kBne:
+        case allegrex::InstructionId::kBnel: {
+          immediate_index = 2U;
+          const auto right_raw = state.read_gpr(
+              static_cast<std::uint8_t>(decoded.operands[1].raw));
+          const bool equal = left_raw == right_raw;
+          taken = id == allegrex::InstructionId::kBeq ||
+                          id == allegrex::InstructionId::kBeql
+                      ? equal
+                      : !equal;
+          break;
+        }
+        case allegrex::InstructionId::kBlez:
+        case allegrex::InstructionId::kBlezl:
+          taken = signed_gpr(left_raw) <= 0;
+          break;
+        case allegrex::InstructionId::kBgtz:
+        case allegrex::InstructionId::kBgtzl:
+          taken = signed_gpr(left_raw) > 0;
+          break;
+        case allegrex::InstructionId::kBltz:
+        case allegrex::InstructionId::kBltzl:
+        case allegrex::InstructionId::kBltzal:
+        case allegrex::InstructionId::kBltzall:
+          taken = signed_gpr(left_raw) < 0;
+          break;
+        case allegrex::InstructionId::kBgez:
+        case allegrex::InstructionId::kBgezl:
+        case allegrex::InstructionId::kBgezal:
+        case allegrex::InstructionId::kBgezall:
+          taken = signed_gpr(left_raw) >= 0;
+          break;
+        default:
+          break;
+      }
+      const bool likely = id == allegrex::InstructionId::kBeql ||
+                          id == allegrex::InstructionId::kBnel ||
+                          id == allegrex::InstructionId::kBlezl ||
+                          id == allegrex::InstructionId::kBgtzl ||
+                          id == allegrex::InstructionId::kBltzl ||
+                          id == allegrex::InstructionId::kBgezl ||
+                          id == allegrex::InstructionId::kBltzall ||
+                          id == allegrex::InstructionId::kBgezall;
+      const bool link = id == allegrex::InstructionId::kBltzal ||
+                        id == allegrex::InstructionId::kBgezal ||
+                        id == allegrex::InstructionId::kBltzall ||
+                        id == allegrex::InstructionId::kBgezall;
+      if (link) state.write_gpr(31U, old_next_pc + 4U);
+      if (likely && !taken) {
+        annul_delay_slot(state, old_next_pc);
+        break;
+      }
       const auto destination =
-          taken ? branch_target(old_next_pc, decoded.operands[2].signed_value)
+          taken ? branch_target(
+                      old_next_pc,
+                      decoded.operands[immediate_index].signed_value)
                 : old_next_pc + 4U;
       delayed_transfer(state, current_pc, old_next_pc, destination);
       break;

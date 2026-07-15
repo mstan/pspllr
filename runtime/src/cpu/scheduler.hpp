@@ -39,10 +39,18 @@ class InstructionTiming final {
       const allegrex::InstructionInfo* instruction) const noexcept;
 };
 
+class InstructionBoundary {
+ public:
+  virtual ~InstructionBoundary() = default;
+  [[nodiscard]] virtual bool stop_before(CoreId core,
+                                         const CpuState& state) noexcept = 0;
+};
+
 enum class StopReason : std::uint8_t {
   InstructionBudget,
   NoRunnableCpu,
   CpuFault,
+  InstructionBoundary,
 };
 
 struct RunSummary final {
@@ -51,6 +59,7 @@ struct RunSummary final {
   std::size_t events{};
   std::uint64_t cycle{};
   CoreId faulted_core{CoreId::Main};
+  CoreId boundary_core{CoreId::Main};
 };
 
 class CooperativeScheduler final {
@@ -62,7 +71,8 @@ class CooperativeScheduler final {
                                Memory& memory, const Interpreter& interpreter,
                                std::size_t instruction_budget,
                                const InstructionTiming& timing,
-                               SchedulerHooks* hooks = nullptr);
+                               SchedulerHooks* hooks = nullptr,
+                               InstructionBoundary* boundary = nullptr);
 
  private:
   void publish_deadline(CpuState& main, CpuState& media_engine) const;

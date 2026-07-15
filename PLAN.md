@@ -8,14 +8,17 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 13
-integer/control/word-memory instructions, models the tested delay-slot and
-COP0 address/bus-error paths, maintains independent Main/ME timelines, and
+and an initial shared-decoder CPU/event executor exist. The executor binds 51
+non-trapping scalar/control/word-memory instructions, models the tested
+delay-slot and COP0 address/bus-error paths, maintains independent Main/ME
+timelines, and
 now executes through an AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
-strict model for 100,000 randomized actions and reaches the first unresolved
-call boundary in a nine-instruction smoke slice of the real prebuilt
-`icache.prx`. P0 now has C-compiled per-access inline sites
+strict model for 100,000 randomized actions. A 31-instruction smoke slice of
+the real prebuilt `icache.prx` now covers taken and annulled branch-likely
+paths and stops before executing the unbound `sceKernelCreateThread` import
+stub, with its exact loader identity and guest arguments asserted. P0 now has
+C-compiled per-access inline sites
 plus a provisional
 cooperative block lease that performs one generation authorization for
 lexically dominated same-line accesses and terminally deoptimizes before

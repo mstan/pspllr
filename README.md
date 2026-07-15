@@ -31,15 +31,18 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Thirteen integer, control-flow,
-and word-memory rows have explicit generated execution bindings; every other
-row still fails closed at the execution gate. The runtime Main-RAM path now
+shared-decoder interpreter/event scheduler. Fifty-one non-trapping scalar,
+control-flow, and word-memory rows have explicit generated execution bindings;
+every other row still fails closed at the execution gate. The runtime Main-RAM
+path now
 uses AddressMap translation, cached/uncached aliases, physical device access,
 and independent functional I/D cache state. It matches the independent P0
 strict oracle over 100,000 randomized actions. The real prebuilt
-`cpu/icache/icache.prx` smoke test executes nine instructions through this path
-and stops at its first unresolved call boundary. This is not an
-authoritative-corpus pass: scratchpad/VRAM/MMIO/boot-ROM behavior, the
+`cpu/icache/icache.prx` smoke test executes 31 instructions through this path,
+including three hardware-derived branch-likely decisions, and stops at the
+unbound `ThreadManForUser:446D8DE6` CreateThread stub with its exact guest
+arguments intact. The raw `jr ra; nop` import stub is not executed. This is not
+an authoritative-corpus pass: scratchpad/VRAM/MMIO/boot-ROM behavior, the
 evidence-pinned ME memory profile, remaining ISA/COP state, devices, and full
 expected-output execution are still absent, so the M0 exit gate remains open.
 

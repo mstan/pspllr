@@ -1,4 +1,5 @@
 #include "cpu_state.hpp"
+#include "import_boundary.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
 #include "prx_loader.hpp"
@@ -150,6 +151,36 @@ constexpr std::uint32_t beq(const std::uint8_t rs, const std::uint8_t rt,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t branch(const std::uint8_t opcode,
+                               const std::uint8_t rs,
+                               const std::uint8_t rt,
+                               const std::int16_t immediate) {
+  return (static_cast<std::uint32_t>(opcode) << 26U) |
+         (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t r_word(const std::uint8_t function,
+                               const std::uint8_t rs,
+                               const std::uint8_t rt,
+                               const std::uint8_t rd,
+                               const std::uint8_t shift = 0U) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) |
+         (static_cast<std::uint32_t>(shift) << 6U) | function;
+}
+
+constexpr std::uint32_t i_word(const std::uint8_t opcode,
+                               const std::uint8_t rs,
+                               const std::uint8_t rt,
+                               const std::uint16_t immediate) {
+  return (static_cast<std::uint32_t>(opcode) << 26U) |
+         (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) | immediate;
+}
+
 constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
                            const std::int16_t immediate) {
   return 0x8c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -215,7 +246,7 @@ void test_fail_closed_decode_and_delay_control() {
             unknown.pc == 0x3000U,
         "unknown instruction was not a pre-effect structured fault");
 
-  memory.put_word(0x3004U, 0x01095024U);  // and t2,t0,t1: metadata only.
+  memory.put_word(0x3004U, 0x01095020U);  // add t2,t0,t1: metadata only.
   pcpu::CpuState metadata(pcpu::CoreId::Main, 0x3004U);
   check(interpreter.step(metadata, memory).status == pcpu::StepStatus::Faulted &&
             metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
@@ -254,8 +285,8 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 13U &&
-            !interpreter.supports(psprecomp::allegrex::InstructionId::kAnd),
+  check(executable == 51U &&
+            !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -321,6 +352,160 @@ void test_executable_inventory_and_address_exceptions() {
         "EXL/BEV exception entry overwrote EPC/BD or chose the wrong vector");
 }
 
+void test_branch_and_likely_family() {
+  constexpr std::uint32_t base = 0x3c00U;
+  SparseMemory memory;
+  memory.map_zero(base, 16U);
+  pcpu::Interpreter interpreter;
+  const auto check_branch = [&](const std::uint32_t word,
+                                const std::uint32_t rs_value,
+                                const bool taken, const bool likely,
+                                const bool link, const char* message) {
+    memory.put_word(base, word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, rs_value);
+    state.write_gpr(9U, rs_value);
+    state.write_gpr(31U, 0xfeedfaceU);
+    const auto result = interpreter.step(state, memory);
+    const bool annulled = likely && !taken;
+    check(result.status == pcpu::StepStatus::Retired &&
+              state.pc == (annulled ? base + 8U : base + 4U) &&
+              state.next_pc ==
+                  (annulled ? base + 12U
+                            : (taken ? base + 12U : base + 8U)) &&
+              state.in_delay_slot == !annulled &&
+              state.delay_slot_owner_pc == (annulled ? 0U : base) &&
+              state.read_gpr(31U) ==
+                  (link ? base + 8U : 0xfeedfaceU),
+          message);
+  };
+
+  check_branch(branch(0x06U, 8U, 0U, 2), 0U, true, false, false,
+               "blez zero did not take its delay slot");
+  check_branch(branch(0x07U, 8U, 0U, 2), 0U, false, false, false,
+               "bgtz zero did not fall through with a delay slot");
+  check_branch(branch(0x01U, 8U, 0x00U, 2), 0xffffffffU, true, false,
+               false, "bltz did not use signed comparison");
+  check_branch(branch(0x01U, 8U, 0x01U, 2), 0xffffffffU, false, false,
+               false, "bgez did not use signed comparison");
+  check_branch(branch(0x01U, 8U, 0x02U, 2), 0U, false, true, false,
+               "bltzl did not annul its untaken delay slot");
+  check_branch(branch(0x01U, 8U, 0x03U, 2), 0U, true, true, false,
+               "bgezl did not execute its taken delay slot");
+  check_branch(branch(0x01U, 8U, 0x10U, 2), 0U, false, false, true,
+               "bltzal did not link before an untaken delayed branch");
+  check_branch(branch(0x01U, 8U, 0x11U, 2), 0xffffffffU, false, false,
+               true, "bgezal did not link before an untaken delayed branch");
+  check_branch(branch(0x01U, 8U, 0x12U, 2), 0U, false, true, true,
+               "bltzall did not link while annulling an untaken delay slot");
+  check_branch(branch(0x01U, 8U, 0x13U, 2), 0xffffffffU, false, true,
+               true, "bgezall did not link while annulling an untaken delay slot");
+  check_branch(branch(0x14U, 8U, 9U, 2), 7U, true, true, false,
+               "beql did not execute its taken delay slot");
+  check_branch(branch(0x15U, 8U, 9U, 2), 7U, false, true, false,
+               "bnel did not annul its untaken delay slot");
+  check_branch(branch(0x16U, 8U, 0U, 2), 1U, false, true, false,
+               "blezl did not annul its untaken delay slot");
+  check_branch(branch(0x17U, 8U, 0U, 2), 1U, true, true, false,
+               "bgtzl did not execute its taken delay slot");
+
+  // A taken likely branch is an ordinary delayed branch for exception
+  // purposes: the delay-slot fault belongs to the branch and sets Cause.BD.
+  memory.put_word(base, branch(0x14U, 8U, 9U, 2));
+  memory.put_word(base + 4U, lw(10U, 0U, 3));
+  pcpu::CpuState delay_fault(pcpu::CoreId::Main, base);
+  delay_fault.write_gpr(8U, 1U);
+  delay_fault.write_gpr(9U, 1U);
+  check(interpreter.step(delay_fault, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(delay_fault, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            delay_fault.cop0.epc == base &&
+            (delay_fault.cop0.cause & 0x80000000U) != 0U,
+        "taken branch-likely delay fault lost EPC/BD ownership");
+}
+
+void test_nontrapping_integer_alu_family() {
+  constexpr std::uint32_t base = 0x3d00U;
+  SparseMemory memory;
+  memory.map_zero(base, 4U);
+  pcpu::Interpreter interpreter;
+  const auto execute = [&](const std::uint32_t word,
+                           const std::uint32_t left,
+                           const std::uint32_t right,
+                           const std::uint32_t destination = 0U) {
+    memory.put_word(base, word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, left);
+    state.write_gpr(9U, right);
+    state.write_gpr(10U, destination);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "non-trapping integer ALU instruction faulted");
+    return state.read_gpr(10U);
+  };
+
+  check(execute(r_word(0x02U, 0U, 8U, 10U, 4U), 0x80000001U, 0U) ==
+            0x08000000U,
+        "srl diverged");
+  check(execute(r_word(0x02U, 1U, 8U, 10U, 4U), 0x80000001U, 0U) ==
+            0x18000000U,
+        "rotr diverged");
+  check(execute(r_word(0x03U, 0U, 8U, 10U, 4U), 0x80000001U, 0U) ==
+            0xf8000000U,
+        "sra diverged");
+  check(execute(r_word(0x04U, 9U, 8U, 10U), 0x80000001U, 33U) == 2U,
+        "sllv did not mask its shift count");
+  check(execute(r_word(0x06U, 9U, 8U, 10U), 0x80000001U, 33U) ==
+            0x40000000U,
+        "srlv did not mask its shift count");
+  check(execute(r_word(0x06U, 9U, 8U, 10U, 1U), 0x80000001U, 4U) ==
+            0x18000000U,
+        "rotrv diverged");
+  check(execute(r_word(0x07U, 9U, 8U, 10U), 0x80000001U, 4U) ==
+            0xf8000000U,
+        "srav diverged");
+
+  check(execute(r_word(0x0aU, 8U, 9U, 10U), 0x12345678U, 0U,
+                0xfeedfaceU) == 0x12345678U &&
+            execute(r_word(0x0aU, 8U, 9U, 10U), 0x12345678U, 1U,
+                    0xfeedfaceU) == 0xfeedfaceU &&
+            execute(r_word(0x0bU, 8U, 9U, 10U), 0x12345678U, 1U,
+                    0xfeedfaceU) == 0x12345678U,
+        "movz/movn conditional write semantics diverged");
+  check(execute(r_word(0x16U, 8U, 0U, 10U), 0x000fffffU, 0U) == 12U &&
+            execute(r_word(0x17U, 8U, 0U, 10U), 0xfff00000U, 0U) == 12U &&
+            execute(r_word(0x16U, 8U, 0U, 10U), 0U, 0U) == 32U &&
+            execute(r_word(0x17U, 8U, 0U, 10U), 0xffffffffU, 0U) == 32U,
+        "clz/clo edge semantics diverged");
+
+  check(execute(r_word(0x24U, 8U, 9U, 10U), 0xf0f00f0fU,
+                0x0ff0ff00U) == 0x00f00f00U &&
+            execute(r_word(0x25U, 8U, 9U, 10U), 0xf0f00f0fU,
+                    0x0ff0ff00U) == 0xfff0ff0fU &&
+            execute(r_word(0x26U, 8U, 9U, 10U), 0xf0f00f0fU,
+                    0x0ff0ff00U) == 0xff00f00fU &&
+            execute(r_word(0x27U, 8U, 9U, 10U), 0xf0f00f0fU,
+                    0x0ff0ff00U) == 0x000f00f0U,
+        "logical register operations diverged");
+  check(execute(r_word(0x2aU, 8U, 9U, 10U), 0xffffffffU, 1U) == 1U &&
+            execute(r_word(0x2bU, 8U, 9U, 10U), 0xffffffffU, 0U) == 0U &&
+            execute(r_word(0x2cU, 8U, 9U, 10U), 0xffffffffU, 1U) == 1U &&
+            execute(r_word(0x2dU, 8U, 9U, 10U), 0xffffffffU, 1U) ==
+                0xffffffffU,
+        "signed/unsigned comparison or min/max semantics diverged");
+
+  check(execute(i_word(0x0aU, 8U, 10U, 1U), 0xffffffffU, 0U) == 1U &&
+            execute(i_word(0x0bU, 8U, 10U, 0xffffU), 0xfffffffeU, 0U) ==
+                1U &&
+            execute(i_word(0x0cU, 8U, 10U, 0x00ffU), 0xffff1234U, 0U) ==
+                0x34U &&
+            execute(i_word(0x0dU, 8U, 10U, 0x8001U), 0x12340000U, 0U) ==
+                0x12348001U &&
+            execute(i_word(0x0eU, 8U, 10U, 0xffffU), 0xffff0000U, 0U) ==
+                0xffffffffU,
+        "immediate ALU sign/zero extension diverged");
+}
+
 void test_jump_and_link_ordering() {
   SparseMemory memory;
   memory.map_zero(0x7000U, 0x200U);
@@ -379,12 +564,30 @@ class RecordingHooks final : public pcpu::SchedulerHooks {
       saw_delay_slot = main.in_delay_slot &&
                        main.delay_slot_owner_pc == 0x6000U;
     }
+    if (event.kind == 12U) {
+      saw_annulled_frontier = main.pc == 0x6408U && !main.in_delay_slot &&
+                             main.delay_slot_owner_pc == 0U;
+    }
     if (event.kind == 11U) main.runnable = true;
   }
 
   std::vector<std::pair<pcpu::BarrierReason, std::uint64_t>> barriers;
   std::vector<pcpu::ScheduledEvent> delivered;
   bool saw_delay_slot{};
+  bool saw_annulled_frontier{};
+};
+
+class PcBoundary final : public pcpu::InstructionBoundary {
+ public:
+  explicit PcBoundary(const std::uint32_t pc) noexcept : pc_(pc) {}
+
+  bool stop_before(const pcpu::CoreId,
+                   const pcpu::CpuState& state) noexcept override {
+    return state.pc == pc_;
+  }
+
+ private:
+  std::uint32_t pc_{};
 };
 
 void test_dual_cpu_scheduler_events() {
@@ -461,6 +664,51 @@ void test_event_observes_delay_boundary() {
             hooks.saw_delay_slot && main.pc == 0x6008U &&
             main.read_gpr(2U) == 3U,
         "event did not observe architected state between branch and delay slot");
+}
+
+void test_event_observes_branch_likely_annul() {
+  SparseMemory memory;
+  // The annulled address 0x6404 is deliberately unmapped. Reaching 0x6408
+  // proves it was neither fetched nor allowed to fault or take effects.
+  memory.put_word(0x6400U, branch(0x14U, 8U, 9U, 1));
+  memory.put_word(0x6408U, addiu(2U, 0U, 7));
+  pcpu::CpuState main(pcpu::CoreId::Main, 0x6400U);
+  main.write_gpr(8U, 1U);
+  main.write_gpr(9U, 2U);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  scheduler.schedule(1U, pcpu::CoreId::Main, 12U);
+  RecordingHooks hooks;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                    2U, timing, &hooks);
+  check(result.reason == pcpu::StopReason::InstructionBudget &&
+            result.instructions == 2U && result.events == 1U &&
+            hooks.saw_annulled_frontier && main.read_gpr(2U) == 7U,
+        "event or fetch observed an annulled branch-likely delay slot");
+}
+
+void test_event_precedes_instruction_boundary_without_fetch() {
+  SparseMemory memory;
+  pcpu::CpuState main(pcpu::CoreId::Main, 0x6600U);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  scheduler.schedule(0U, pcpu::CoreId::Main, 13U);
+  RecordingHooks hooks;
+  PcBoundary boundary(0x6600U);
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                    1U, timing, &hooks, &boundary);
+  check(result.reason == pcpu::StopReason::InstructionBoundary &&
+            result.instructions == 0U && result.events == 1U &&
+            hooks.delivered.size() == 1U &&
+            hooks.delivered[0].kind == 13U && main.pc == 0x6600U &&
+            main.fault.kind == pcpu::FaultKind::None,
+        "due event did not precede a pre-fetch instruction boundary");
 }
 
 void test_halted_core_wakes_at_future_event() {
@@ -543,7 +791,7 @@ void test_zero_budget_pumps_due_events() {
         "zero-budget scheduler run did not pump an already-due event");
 }
 
-void test_authoritative_icache_entry_slice() {
+void test_authoritative_icache_entry_to_import_boundary() {
   constexpr std::uint32_t load_address = 0x08804000U;
   const auto image = PrxImage::from_file(PSP_ICACHE_PRX);
   const auto loaded = image.load(load_address);
@@ -571,15 +819,40 @@ void test_authoritative_icache_entry_slice() {
   pcpu::Interpreter interpreter;
   pcpu::CooperativeScheduler scheduler;
   pcpu::InstructionTiming timing;
-  const auto result =
-      scheduler.run(main, media_engine, memory, interpreter, 9U, timing);
-  check(result.reason == pcpu::StopReason::InstructionBudget &&
-            result.instructions == 9U,
-        "authoritative icache entry slice faulted");
-  check(main.pc == load_address + 0xf0U && !main.in_delay_slot,
-        "icache entry did not reach its first unresolved call boundary: pc=" +
+  psprecomp::baremetal::PrxImportBoundary import_boundary(loaded);
+  const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                    100U, timing, nullptr, &import_boundary);
+  check(result.reason == pcpu::StopReason::InstructionBoundary &&
+            result.boundary_core == pcpu::CoreId::Main &&
+            result.instructions == 31U,
+        "authoritative icache entry-to-import slice faulted");
+  constexpr std::uint32_t create_thread_stub = 0x08816cbcU;
+  check(main.pc == create_thread_stub && !main.in_delay_slot,
+        "icache entry did not stop before executing its first import stub: pc=" +
             std::to_string(main.pc) + " delay=" +
             std::to_string(main.in_delay_slot));
+  std::uint32_t stub_jump = 0U;
+  std::uint32_t stub_delay = 0U;
+  check(memory.device_read(create_thread_stub, 4U, stub_jump, memory_fault) &&
+            memory.device_read(create_thread_stub + 4U, 4U, stub_delay,
+                               memory_fault) &&
+            stub_jump == 0x03e00008U && stub_delay == 0U &&
+            main.read_gpr(31U) == 0x08804154U,
+        "import boundary modified or executed the raw guest stub");
+  const auto* threadman = import_boundary.library();
+  check(threadman != nullptr && import_boundary.function_index() == 9U &&
+            threadman->name == "ThreadManForUser" &&
+            import_boundary.function_nid() == 0x446d8de6U &&
+            threadman->function_nids.size() > 10U &&
+            threadman->function_stubs + 9U * 8U == create_thread_stub &&
+            threadman->function_nids[9U] == 0x446d8de6U &&
+            threadman->function_stubs + 10U * 8U == 0x08816cc4U &&
+            threadman->function_nids[10U] == 0xf475845dU,
+        "icache import boundary did not resolve to CreateThread/StartThread");
+  check(main.read_gpr(4U) == 0x08816fa0U &&
+            main.read_gpr(5U) == 0x08804000U && main.read_gpr(6U) == 32U &&
+            main.read_gpr(7U) == 0x00040000U && main.read_gpr(9U) == 0U,
+        "sceKernelCreateThread arguments diverged at the import boundary");
   check(main.read_gpr(29U) == initial_sp - 16U &&
             main.read_gpr(16U) == 0x11112222U &&
             main.read_gpr(17U) == 0x33334444U,
@@ -606,13 +879,17 @@ int main() {
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
+    test_branch_and_likely_family();
+    test_nontrapping_integer_alu_family();
     test_jump_and_link_ordering();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
+    test_event_observes_branch_likely_annul();
+    test_event_precedes_instruction_boundary_without_fetch();
     test_halted_core_wakes_at_future_event();
     test_scheduler_rejects_retired_history_and_overflow();
     test_zero_budget_pumps_due_events();
-    test_authoritative_icache_entry_slice();
+    test_authoritative_icache_entry_to_import_boundary();
     std::cout << "CPU executor tests passed\n";
     return 0;
   } catch (const std::exception& error) {

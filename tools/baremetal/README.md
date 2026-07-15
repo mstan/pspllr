@@ -18,10 +18,15 @@ part of the real-loader lifecycle gate.
 `.lib.stub` records are parsed after relocation into library, NID, and guest
 table-address metadata. This layer has no service resolver and never modifies
 an import call site. The loader itself does not execute guest instructions or
-link the runtime. The M0 CPU test places its relocated output in the shipping
-AddressMap/cache-backed Main-RAM model and executes only a nine-instruction
-`icache.prx` entry smoke slice; it does not run the corpus to its `.expected`
-result.
+link the runtime. `PrxImportBoundary` connects that inventory to the
+cooperative scheduler's pre-instruction stop contract, so an unresolved
+function stub fails closed with its library, function index, and NID available
+to the harness. The M0 CPU test places its relocated output in the shipping
+AddressMap/cache-backed Main-RAM model and executes a 31-instruction
+`icache.prx` entry slice through its branch-likely startup path. It stops at
+the inventoried `sceKernelCreateThread` stub, asserts its NID and register
+arguments, and does not execute the unbound `jr ra; nop` stub. It does not run
+the corpus to its `.expected` result.
 
 `corpus_manifest.py` recursively selects only prebuilt files that have both
 `name.prx` and `name.expected`. It does not inspect or invoke Makefiles. Output
