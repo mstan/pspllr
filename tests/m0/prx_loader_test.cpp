@@ -1,4 +1,5 @@
 #include "prx_loader.hpp"
+#include "prx_linker.hpp"
 
 #include <algorithm>
 #include <array>
@@ -20,8 +21,16 @@
 namespace {
 
 using psprecomp::baremetal::FormatError;
+using psprecomp::baremetal::FunctionLinkStatus;
+using psprecomp::baremetal::LibraryPrivilege;
+using psprecomp::baremetal::LoadedPrx;
+using psprecomp::baremetal::LoadedSegment;
 using psprecomp::baremetal::PrxImage;
 using psprecomp::baremetal::RelocationDialect;
+using psprecomp::baremetal::ResidentLibrary;
+using psprecomp::baremetal::encode_direct_jump;
+using psprecomp::baremetal::encode_syscall;
+using psprecomp::baremetal::link_function_imports;
 
 void check(bool condition, const std::string& message) {
   if (!condition) {
@@ -48,6 +57,18 @@ std::uint32_t get32(const std::vector<std::uint8_t>& bytes, std::size_t offset) 
          (static_cast<std::uint32_t>(bytes[offset + 1U]) << 8U) |
          (static_cast<std::uint32_t>(bytes[offset + 2U]) << 16U) |
          (static_cast<std::uint32_t>(bytes[offset + 3U]) << 24U);
+}
+
+std::uint32_t get_runtime32(const LoadedPrx& image, std::uint32_t address) {
+  for (const auto& segment : image.segments) {
+    if (address >= segment.runtime_address) {
+      const auto offset = static_cast<std::size_t>(address - segment.runtime_address);
+      if (offset <= segment.bytes.size() && segment.bytes.size() - offset >= 4U) {
+        return get32(segment.bytes, offset);
+      }
+    }
+  }
+  throw std::runtime_error("runtime read is outside loaded image");
 }
 
 struct RelocSpec {
@@ -492,6 +513,64 @@ void test_threadman_rel2_oracle() {
 #endif
 
 #ifdef PSP_FIRMWARE_FLASH0
+void test_real_firmware_function_link() {
+  constexpr std::uint32_t kImporterBase = 0x88000000U;
+  constexpr std::uint32_t kExporterBase = 0x88200000U;
+  const std::filesystem::path root(PSP_FIRMWARE_FLASH0);
+  auto importer = PrxImage::from_file(
+                      (root / "kd/threadman.prx").string(),
+                      RelocationDialect::loadcore)
+                      .load(kImporterBase);
+  const auto exporter = PrxImage::from_file(
+                            (root / "kd/interruptman.prx").string(),
+                            RelocationDialect::loadcore)
+                            .load(kExporterBase);
+  const auto imports = std::find_if(
+      importer.imports.begin(), importer.imports.end(), [](const auto& library) {
+        return library.name == "InterruptManagerForKernel";
+      });
+  const auto exports = std::find_if(
+      exporter.exports.begin(), exporter.exports.end(), [](const auto& library) {
+        return library.name ==
+               std::optional<std::string>("InterruptManagerForKernel");
+      });
+  check(imports != importer.imports.end() && exports != exporter.exports.end(),
+        "real direct-link golden libraries are absent");
+  check(imports->version == 0x0011U && imports->attributes == 0x0009U &&
+            exports->version == 0x0011U && exports->attributes == 0x0009U &&
+            imports->function_nids.size() == 16U &&
+            imports->function_nids.front() == 0x02314986U &&
+            imports->function_stubs == 0x880186a4U &&
+            exports->function_addresses.front() == 0x88202c04U,
+        "real direct-link golden metadata changed");
+  const auto import_index =
+      static_cast<std::size_t>(std::distance(importer.imports.begin(), imports));
+  const auto report = link_function_imports(
+      importer, import_index, LibraryPrivilege::kernel,
+      {{&*exports, LibraryPrivilege::kernel, {}}});
+  check(report.status == FunctionLinkStatus::linked &&
+            report.direct_stubs == 16U && report.syscall_stubs == 0U &&
+            report.unresolved_stubs == 0U &&
+            report.pending_variable_stubs == 1U,
+        "real direct-link report changed");
+  check(get_runtime32(importer, 0x880186a4U) == 0x0a080b01U,
+        "first real direct-link J opcode changed from independent oracle");
+  for (std::size_t i = 0; i < imports->function_nids.size(); ++i) {
+    const auto found = std::find(exports->function_nids.begin(),
+                                 exports->function_nids.end(),
+                                 imports->function_nids[i]);
+    check(found != exports->function_nids.end(),
+          "real direct-link NID stopped being unique to golden provider");
+    const auto position = static_cast<std::size_t>(
+        std::distance(exports->function_nids.begin(), found));
+    const auto stub = imports->function_stubs + static_cast<std::uint32_t>(i * 8U);
+    check(get_runtime32(importer, stub) ==
+              encode_direct_jump(exports->function_addresses[position]) &&
+              get_runtime32(importer, stub + 4U) == 0U,
+          "real direct-link stub mutation diverged from LoadCore");
+  }
+}
+
 void test_firmware_rel2_corpus() {
   const std::filesystem::path root(PSP_FIRMWARE_FLASH0);
   check(std::filesystem::is_directory(root),
@@ -518,6 +597,9 @@ void test_firmware_rel2_corpus() {
   std::size_t import_libraries = 0U;
   std::size_t import_functions = 0U;
   std::size_t import_variables = 0U;
+  std::size_t kernel_modules = 0U;
+  std::size_t user_modules = 0U;
+  std::vector<LoadedPrx> loaded_modules;
   std::vector<std::uint8_t> aggregate;
   for (const auto& program : programs) {
     const auto relative = std::filesystem::relative(program, root).generic_string();
@@ -537,11 +619,15 @@ void test_firmware_rel2_corpus() {
           "ordinary 6.61 firmware PRX unexpectedly has sections: " + relative);
     check(!image.compressed_relocations().empty(),
           "ordinary 6.61 firmware PRX lacks REL2 records: " + relative);
-    const auto loaded = image.load(0x88000000U);
+    auto loaded = image.load(0x88000000U);
     check(!loaded.segments.empty(),
           "ordinary 6.61 firmware PRX did not load: " + relative);
     check(loaded.module_info.has_value(),
           "ordinary 6.61 firmware PRX lacks module info: " + relative);
+    const bool kernel =
+        (loaded.module_info->attributes & 0x1e00U) == 0x1000U;
+    kernel_modules += kernel ? 1U : 0U;
+    user_modules += kernel ? 0U : 1U;
     export_libraries += loaded.exports.size();
     import_libraries += loaded.imports.size();
     for (const auto& library : loaded.exports) {
@@ -566,6 +652,7 @@ void test_firmware_rel2_corpus() {
       aggregate.insert(aggregate.end(), segment.bytes.begin(),
                        segment.bytes.end());
     }
+    loaded_modules.push_back(std::move(loaded));
     ++ordinary;
   }
   check(ordinary == 286U && reboot == 2U && no_entry == 44U,
@@ -578,11 +665,248 @@ void test_firmware_rel2_corpus() {
   check(import_libraries == 2862U && import_functions == 26538U &&
             import_variables == 526U,
         "firmware import inventory aggregate changed");
+  check(kernel_modules == 142U && user_modules == 144U,
+        "firmware module privilege partition changed");
   check(sha256(aggregate) ==
             "5dd6bf4a2c15ba157d9dec92463c295daf62da79292df3e0e090f674393f35a1",
         "firmware relocated aggregate differs from the independent oracle");
+
+  std::array<std::size_t, 2U> unique_direct{};
+  std::array<std::size_t, 2U> unique_syscall{};
+  std::array<std::size_t, 2U> multi_direct{};
+  std::array<std::size_t, 2U> multi_syscall{};
+  std::array<std::size_t, 2U> unresolved{};
+  for (const auto& importing_module : loaded_modules) {
+    const bool importer_kernel =
+        (importing_module.module_info->attributes & 0x1e00U) == 0x1000U;
+    for (const auto& imports : importing_module.imports) {
+      const std::size_t weak =
+          (imports.attributes & psprecomp::baremetal::kLibraryWeakImport) != 0U
+              ? 1U
+              : 0U;
+      for (const auto nid : imports.function_nids) {
+        std::size_t providers = 0U;
+        std::optional<bool> syscall_kind;
+        for (const auto& exporting_module : loaded_modules) {
+          const bool exporter_kernel =
+              (exporting_module.module_info->attributes & 0x1e00U) == 0x1000U;
+          for (const auto& exports : exporting_module.exports) {
+            if (!exports.name.has_value() || *exports.name != imports.name ||
+                exports.version < imports.version ||
+                (exports.attributes &
+                 psprecomp::baremetal::kLibraryNoLinkExport) != 0U) {
+              continue;
+            }
+            const bool syscall =
+                (exports.attributes &
+                 psprecomp::baremetal::kLibrarySyscallExport) != 0U;
+            const bool privilege_match =
+                exporter_kernel
+                    ? (importer_kernel ? !syscall : syscall)
+                    : !importer_kernel;
+            if (!privilege_match ||
+                std::find(exports.function_nids.begin(),
+                          exports.function_nids.end(), nid) ==
+                    exports.function_nids.end()) {
+              continue;
+            }
+            check(!syscall_kind.has_value() || *syscall_kind == syscall,
+                  "eligible providers disagree on direct/syscall technique");
+            syscall_kind = syscall;
+            ++providers;
+          }
+        }
+        if (providers == 0U) {
+          ++unresolved[weak];
+        } else if (providers == 1U) {
+          ++(syscall_kind.value() ? unique_syscall[weak]
+                                  : unique_direct[weak]);
+        } else {
+          ++(syscall_kind.value() ? multi_syscall[weak]
+                                  : multi_direct[weak]);
+        }
+      }
+    }
+  }
+  check(unique_direct == std::array<std::size_t, 2U>{6044U, 7385U} &&
+            unique_syscall == std::array<std::size_t, 2U>{3344U, 249U} &&
+            multi_direct == std::array<std::size_t, 2U>{7322U, 201U} &&
+            multi_syscall == std::array<std::size_t, 2U>{313U, 53U} &&
+            unresolved == std::array<std::size_t, 2U>{1423U, 204U},
+        "firmware function-link graph partition changed");
 }
 #endif
+
+void test_function_linker() {
+  constexpr std::uint32_t kBase = 0x88000000U;
+  constexpr std::uint32_t kStub = kBase + 0x20U;
+  LoadedPrx importer;
+  importer.segments.push_back(LoadedSegment{kBase, std::vector<std::uint8_t>(0x80U)});
+  put32(importer.segments[0].bytes, 0x20U, 0x03e00008U);
+  put32(importer.segments[0].bytes, 0x24U, 0x24020001U);
+  put32(importer.segments[0].bytes, 0x28U, 0x03e00008U);
+  put32(importer.segments[0].bytes, 0x2cU, 0x24030002U);
+  psprecomp::baremetal::ImportLibrary imports;
+  imports.name = "GoldenLibrary";
+  imports.version = 0x0102U;
+  imports.function_nids = {0x11111111U, 0x22222222U};
+  imports.variable_nids = {0x33333333U};
+  imports.function_stubs = kStub;
+  importer.imports.push_back(imports);
+
+  psprecomp::baremetal::ExportLibrary direct;
+  direct.name = "GoldenLibrary";
+  direct.version = 0x0103U;
+  direct.function_nids = {0x11111111U};
+  direct.function_addresses = {0x88012344U};
+  const auto direct_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&direct, LibraryPrivilege::kernel, {}}});
+  check(direct_report.status == FunctionLinkStatus::linked &&
+            direct_report.direct_stubs == 1U &&
+            direct_report.unresolved_stubs == 1U &&
+            direct_report.pending_variable_stubs == 1U &&
+            get_runtime32(importer, kStub) == encode_direct_jump(0x88012344U) &&
+            get_runtime32(importer, kStub + 4U) == 0x24020001U &&
+            get_runtime32(importer, kStub + 8U) == 0x0000054cU &&
+            get_runtime32(importer, kStub + 12U) == 0U,
+        "direct function link did not preserve delay slot or reject missing NID");
+
+  direct.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
+  put32(importer.segments[0].bytes, 0x24U, 0xbbbbbbb2U);
+  const auto syscall_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::user,
+      {{&direct, LibraryPrivilege::kernel, {0x123U}}});
+  check(syscall_report.status == FunctionLinkStatus::linked &&
+            syscall_report.syscall_stubs == 1U &&
+            get_runtime32(importer, kStub) == 0x03e00008U &&
+            get_runtime32(importer, kStub + 4U) == encode_syscall(0x123U),
+        "syscall function link did not consume guest allocation");
+
+  direct.attributes = 0U;
+  importer.imports[0].attributes = psprecomp::baremetal::kLibraryWeakImport;
+  put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
+  put32(importer.segments[0].bytes, 0x24U, 0xbbbbbbb2U);
+  const auto weak_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::user,
+      {{&direct, LibraryPrivilege::kernel, {}}});
+  check(weak_report.status == FunctionLinkStatus::weak_unresolved &&
+            weak_report.unresolved_stubs == 2U &&
+            get_runtime32(importer, kStub) == 0x0000054cU &&
+            get_runtime32(importer, kStub + 4U) == 0U,
+        "weak unresolved import did not become not-linked syscall stubs");
+
+  direct.attributes = psprecomp::baremetal::kLibraryNoLinkExport;
+  put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
+  put32(importer.segments[0].bytes, 0x24U, 0xbbbbbbb2U);
+  const auto no_link_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&direct, LibraryPrivilege::kernel, {}}});
+  check(no_link_report.status == FunctionLinkStatus::export_cannot_be_linked &&
+            get_runtime32(importer, kStub) == 0xaaaaaaa1U &&
+            get_runtime32(importer, kStub + 4U) == 0xbbbbbbb2U,
+        "NOLINK export was accepted as weak or mutated a fatal import");
+
+  direct.attributes = 0U;
+  direct.version = 0x0101U;
+  const auto old_report = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&direct, LibraryPrivilege::kernel, {}}});
+  check(old_report.status == FunctionLinkStatus::weak_unresolved,
+        "older resident did not remain unresolved for weak import");
+
+  importer.imports[0].attributes = 0U;
+  direct.version = 0x0103U;
+  put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
+  put32(importer.segments[0].bytes, 0x24U, 0xbbbbbbb2U);
+  const auto direct_to_user = link_function_imports(
+      importer, 0U, LibraryPrivilege::user,
+      {{&direct, LibraryPrivilege::kernel, {}}});
+  check(direct_to_user.status ==
+            FunctionLinkStatus::kernel_direct_export_to_user &&
+            get_runtime32(importer, kStub) == 0xaaaaaaa1U &&
+            get_runtime32(importer, kStub + 4U) == 0xbbbbbbb2U,
+        "strong kernel-direct to user failure mutated the importer");
+
+  auto syscall = direct;
+  syscall.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  const auto syscall_to_kernel = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&syscall, LibraryPrivilege::kernel, {0x123U}}});
+  check(syscall_to_kernel.status ==
+            FunctionLinkStatus::kernel_syscall_export_to_kernel &&
+            get_runtime32(importer, kStub) == 0xaaaaaaa1U,
+        "strong kernel-syscall to kernel failure mutated the importer");
+
+  const auto user_to_kernel = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&direct, LibraryPrivilege::user, {}}});
+  check(user_to_kernel.status == FunctionLinkStatus::user_export_to_kernel &&
+            get_runtime32(importer, kStub) == 0xaaaaaaa1U,
+        "strong user-export to kernel failure mutated the importer");
+
+  const auto ordered = link_function_imports(
+      importer, 0U, LibraryPrivilege::user,
+      {{&direct, LibraryPrivilege::kernel, {}},
+       {&syscall, LibraryPrivilege::kernel, {0x123U}}});
+  check(ordered.status == FunctionLinkStatus::linked &&
+            ordered.resident_index == std::optional<std::size_t>(1U) &&
+            get_runtime32(importer, kStub) == 0x03e00008U &&
+            get_runtime32(importer, kStub + 4U) == encode_syscall(0x123U),
+        "ordered resident selection stopped after an incompatible provider");
+
+  auto bucket_head = direct;
+  bucket_head.function_addresses = {0x88056780U};
+  const auto bucket_order = link_function_imports(
+      importer, 0U, LibraryPrivilege::kernel,
+      {{&bucket_head, LibraryPrivilege::kernel, {}},
+       {&direct, LibraryPrivilege::kernel, {}}});
+  check(bucket_order.status == FunctionLinkStatus::linked &&
+            bucket_order.resident_index == std::optional<std::size_t>(0U) &&
+            get_runtime32(importer, kStub) == encode_direct_jump(0x88056780U),
+        "linker did not select newest LoadCore bucket-head resident first");
+
+  put32(importer.segments[0].bytes, 0x20U, 0xaaaaaaa1U);
+  expect_format_error(
+      [&] {
+        static_cast<void>(link_function_imports(
+            importer, 0U, LibraryPrivilege::user,
+            {{&syscall, LibraryPrivilege::kernel, {}}}));
+      },
+      "syscall resident without guest indices");
+  check(get_runtime32(importer, kStub) == 0xaaaaaaa1U,
+        "malformed syscall assignment partially mutated importer");
+
+  const auto original_stubs = importer.imports[0].function_stubs;
+  importer.imports[0].function_stubs = kBase + 0x78U;
+  expect_format_error(
+      [&] {
+        static_cast<void>(link_function_imports(
+            importer, 0U, LibraryPrivilege::kernel,
+            {{&direct, LibraryPrivilege::kernel, {}}}));
+      },
+      "function stub table crossing importer boundary");
+  importer.imports[0].function_stubs = original_stubs;
+
+  LoadedPrx wrapping;
+  wrapping.segments.push_back(
+      LoadedSegment{0xfffffffcU, std::vector<std::uint8_t>(8U, 0xaaU)});
+  auto wrapping_import = imports;
+  wrapping_import.function_nids = {0x22222222U};
+  wrapping_import.function_stubs = 0xfffffffcU;
+  wrapping.imports.push_back(wrapping_import);
+  const auto before_wrap_rejection = wrapping.segments[0].bytes;
+  expect_format_error(
+      [&] {
+        static_cast<void>(link_function_imports(
+            wrapping, 0U, LibraryPrivilege::kernel,
+            {{&direct, LibraryPrivilege::kernel, {}}}));
+      },
+      "function stub whose second word wraps address space");
+  check(wrapping.segments[0].bytes == before_wrap_rejection,
+        "wrapping stub partially mutated before rejection");
+}
 
 void test_relocations() {
   const std::vector<RelocSpec> relocations{
@@ -1180,8 +1504,10 @@ int main() {
     test_threadman_rel2_oracle();
 #endif
 #ifdef PSP_FIRMWARE_FLASH0
+    test_real_firmware_function_link();
     test_firmware_rel2_corpus();
 #endif
+    test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();
     test_sectionless_rel2();

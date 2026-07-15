@@ -35,6 +35,29 @@ loadcore/sysmem images use a distinct reboot REL2 type dialect; callers must
 select it explicitly, and the loader currently rejects that selection until
 its mapping has an independent oracle.
 
+The adjacent function-link specification consumes resident libraries in exact
+LoadCore lookup order (newest hash-bucket head first, not chronological
+registration order). It enforces exact names, packed minimum versions, NOLINK,
+and kernel/user direct-versus-syscall rules. A direct match changes only the
+stub's `J` word and preserves its existing delay slot, matching LoadCore's
+actual write. A missing function NID or accepted weak-unresolved library becomes
+`syscall 0x15; NOP`; fatal selection failures leave the image unchanged.
+Syscall links consume caller-supplied indices already allocated by guest
+LoadCore and write `JR RA; SYSCALL`. They do not allocate a host NID handler.
+
+The locked 6.61 potential-provider graph has 13,429 unique direct, 3,593 unique syscall, 7,523
+multi-provider direct, 366 multi-provider syscall, and 1,627 unresolved
+function imports. It is a corpus compatibility census, not a boot closure.
+Ambiguous providers are expected across mutually exclusive
+model modules, so the complete runtime must preserve the selected boot set and
+LoadCore bucket order rather than flatten the corpus by name. The current golden
+mutation links ThreadMan's 16 `InterruptManagerForKernel` stubs to an
+InterruptMan image at a distinct load base. Exact syscall assignments still
+require the boot seed, live Count samples, and allocator history. Variable
+imports remain inventory-only until their zero-terminated R32/HI16/LO16
+relocation programs, especially grouped HI16 carry behavior, have a disassembly
+or corpus oracle.
+
 ## Mutation epochs
 
 Relocation, import/export or syscall-stub binding, and true self-modification

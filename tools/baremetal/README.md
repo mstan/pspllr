@@ -39,8 +39,24 @@ variable-stub pair. The optional locked 6.61 gate pins 741 export libraries
 526 variables) across the 286 ordinary images. The two reboot-dialect images
 remain rejected.
 
-This layer has no service resolver and never modifies an import call site. The
-loader itself does not execute guest instructions or link the runtime.
+`prx_linker` provides the next guest-only function mutation boundary. It takes
+resident libraries in LoadCore lookup order (newest hash-bucket head first),
+applies LoadCore-compatible name/version/NOLINK/privilege selection, and writes
+direct `J`, syscall,
+missing-NID, or accepted weak-unresolved stubs. Direct links preserve the
+existing delay-slot word. Syscall links require indices allocated by guest
+state; there is no host NID service resolver. Fatal selection failures do not
+mutate the importer. Variable relocation programs, resident registration and
+release state, and syscall-table allocation remain separate unfinished
+boundaries rather than guessed behavior.
+
+The locked firmware gate also pins 142 kernel and 144 user modules and the full
+potential-provider graph: 13,429 unique direct, 3,593 unique syscall, 7,523
+multi-provider direct, 366 multi-provider syscall, and 1,627 unresolved
+imports. Its concrete mutation oracle loads ThreadMan at `0x88000000` and
+InterruptMan at `0x88200000`, then validates all 16 direct
+`InterruptManagerForKernel` stubs including the first `J` opcode `0x0a080b01`.
+The loader itself does not execute guest instructions.
 `PrxImportBoundary` connects inventory to the cooperative scheduler's
 pre-instruction stop contract, so an unresolved function stub fails closed
 with its library, function index, and NID available

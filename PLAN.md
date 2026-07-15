@@ -25,7 +25,15 @@ locked-dump gate relocates 286 ordinary 6.61 PRXs and explicitly rejects the
 two reboot-dialect modules pending a distinct exact oracle. Program-header
 module-info discovery now inventories 741 export libraries with 14,694
 functions and 862 variables, and 2,862 import libraries with 26,538 functions
-and 526 variables. Linking and guest-stub patching remain open. The executor
+and 526 variables. A guest-only function linker now enforces LoadCore's
+name/version/NOLINK/privilege rules and writes direct, syscall, missing-NID,
+and weak-unresolved stub shapes without a host NID service table. The locked
+firmware potential-provider graph partitions all 26,538 imports into 13,429 unique direct, 3,593
+unique syscall, 7,523 multi-provider direct, 366 multi-provider syscall, and
+1,627 unresolved routes; the real ThreadMan-to-InterruptManager pair mutates
+16 direct stubs at distinct load bases. Resident registry/bucket-order state, exact guest
+syscall allocation/table mutation, retry/release bookkeeping, and variable
+relocation programs remain open. The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
