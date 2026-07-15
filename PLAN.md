@@ -8,16 +8,18 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 80
-non-trapping scalar/HI-LO/control/scalar-memory instructions, models the tested
-delay-slot and COP0 address/bus-error paths, maintains independent Main/ME
-timelines, and
+and an initial shared-decoder CPU/event executor exist. The executor binds 81
+scalar/HI-LO/control/scalar-memory and synchronous `SYSCALL` instructions,
+models the tested delay-slot and COP0 address/bus/syscall paths, maintains
+independent Main/ME timelines, and
 classifies 348,217 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
 executable. The byte/halfword tranche moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more, with no change to the 3,702 unknown words. The SPECIAL3
 bitfield/transform tranche moves another 777, leaving `BREAK` as
-the only metadata-only instruction in this census. The loader now handles
+the only metadata-only instruction in this census. `SYSCALL` occurs zero times
+in the exact 14-PRX census, so its new executable binding leaves the word
+totals unchanged. The loader now handles
 canonical sectionless firmware ELFs and loadcore-dialect `PT_PRX_RELOC2`; the
 locked-dump gate relocates 286 ordinary 6.61 PRXs and explicitly rejects the
 two reboot-dialect modules pending a distinct exact oracle. Program-header

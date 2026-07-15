@@ -56,6 +56,7 @@ int main() {
       {0x7C021D20u, "bitrev"}, {0x7C0218A0u, "wsbh"},
       {0x0085302Cu, "max"}, {0x0085302Du, "min"},
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
+      {0x02AF378Cu, "syscall"},
       {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
       {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
   };
@@ -73,6 +74,13 @@ int main() {
                 decoded.operands[2].raw == 7u && decoded.operands[3].kind == OperandKind::kLsb &&
                 decoded.operands[3].raw == 4u,
             "ext size-minus-one/lsb fields were mislabeled or misdecoded");
+    }
+    if (vector.word == 0x02AF378Cu) {
+      check(decoded.operands[0].kind == OperandKind::kCode20 &&
+                decoded.operands[0].raw == 0xABCDEu &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kSyscallExceptionV1,
+            "syscall CODE20 or dedicated execution binding diverged");
     }
   }
 
@@ -123,6 +131,17 @@ int main() {
         "execution gate trusted forged readiness without a semantics binding");
   check(gate_diagnostic.message.find("no executable semantics") != std::string::npos,
         "forged-readiness rejection was not loud");
+  auto syscall_decode = decode_main(0x02AF378Cu, context);
+  check(syscall_decode.status == DecodeStatus::kDecoded &&
+            syscall_decode.instruction != nullptr,
+        "SYSCALL forgery probe did not decode");
+  InstructionInfo forged_syscall = *syscall_decode.instruction;
+  forged_syscall.semantics_binding = ExecutionSemanticsBinding::kIntegerCoreV1;
+  syscall_decode.instruction = &forged_syscall;
+  check(!execution_gate(syscall_decode, gate_diagnostic),
+        "execution gate accepted SYSCALL through the generic integer binding");
+  check(gate_diagnostic.message.find("no executable semantics") != std::string::npos,
+        "forged-SYSCALL binding rejection was not loud");
   check(decode_main(0x7000003Fu).status == DecodeStatus::kProfileViolation,
         "dbreak accepted on main CPU");
   check(decode_media_engine(0x7000007Fu).status == DecodeStatus::kUnknown,

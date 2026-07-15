@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 80 instructions to the shared decoded
+The M0 executable slice currently binds 81 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -55,8 +55,16 @@ remainder semantics and both independent emulators produce `HI=0`, while the
 current `cpu_alu.expected` corpus records `HI=0xffffffff`. A focused hardware
 probe must resolve that conflict. It models delay-slot/link and
 branch-likely annul ordering and AdEL/AdES/IBE/DBE entry, including EXL, BEV,
-EBase, EPC, and Cause.BD behavior covered by the slice. An annulled likely
-delay slot is neither fetched nor exposed to a same-boundary scheduler event.
+EBase, EPC, and Cause.BD behavior covered by the slice. `SYSCALL` now uses a
+dedicated execution binding to enter that same guest COP0 path with exception
+code 8. It writes the Allegrex SCCODE byte offset as `CODE20 << 2`, leaves
+BadVAddr untouched, and handles ordinary, branch-delay, and already-EXL entry.
+The exact 14-PRX census contains zero `SYSCALL` words, so its 348,217 executable,
+977 metadata-only, and 3,702 unknown totals do not change. Guest CP0 register
+instructions, ERET, the syscall table, and handler execution remain outside
+this slice; this is exception entry rather than a syscall round trip. An
+annulled likely delay slot is neither fetched nor exposed to a same-boundary
+scheduler event.
 Allegrex EBase is treated as the direct handler address; BEV selects the PSP
 pre-IPL vector at `0xBFC00200`.
 Metadata-only, wrong-profile, unknown,

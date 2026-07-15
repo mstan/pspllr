@@ -23,7 +23,7 @@ def mutation_source(statement):
 
 cases = {
     "mask/match overlap":
-        "import dataclasses\nROWS.append(dataclasses.replace(ROWS[0], name='overlap_sll'))",
+        "import dataclasses\nROWS.append(dataclasses.replace(ROWS[0], name='overlap_sll', readiness='metadata_only', semantics_binding=None))",
     "operand bits overlap fixed mask":
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], mask_override=ROWS[0].mask | RT.mask)",
     "missing canonical vectors":
@@ -40,6 +40,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable')",
     "no implemented semantics binding":
         "import dataclasses\nSEMANTICS_BINDINGS = SEMANTICS_BINDINGS + ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
+    "semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'syscall')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "too many operands":
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
     "profile violation":

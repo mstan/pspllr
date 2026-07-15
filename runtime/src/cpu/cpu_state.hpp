@@ -29,6 +29,7 @@ enum class ExceptionCode : std::uint8_t {
   AddressErrorStore = 5,
   InstructionBusError = 6,
   DataBusError = 7,
+  Syscall = 8,
 };
 
 struct Cop0State final {
@@ -37,6 +38,7 @@ struct Cop0State final {
   std::uint32_t epc{};
   std::uint32_t bad_virtual_address{};
   std::uint32_t exception_base{};
+  std::uint32_t sccode{};
 };
 
 struct CpuFault final {

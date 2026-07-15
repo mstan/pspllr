@@ -31,16 +31,18 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Eighty non-trapping scalar,
-HI/LO multiply/divide, control-flow, and scalar-memory rows have explicit
-generated execution bindings; every other row still fails closed at the
-execution gate. The runtime Main-RAM corpus census now classifies 348,217 of
-352,896 words as executable; the six
+shared-decoder interpreter/event scheduler. Eighty-one scalar, HI/LO
+multiply/divide, control-flow, scalar-memory, and synchronous `SYSCALL` rows
+have explicit generated execution bindings; every other row still fails
+closed at the execution gate. The runtime Main-RAM corpus census now classifies
+348,217 of 352,896 words as executable; the six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88,
 without changing the 3,702 unknown words. The SPECIAL3 bitfield and
 scalar-transform bindings moved the remaining 777 non-exception metadata words,
-leaving only 977 `BREAK` instances metadata-only.
+leaving only 977 `BREAK` instances metadata-only. `SYSCALL` has no words in
+this exact 14-PRX census, so binding its guest COP0 exception entry does not
+change the executable, metadata, or unknown word totals.
 The PRX loader now accepts canonical sectionless firmware ELFs and applies
 loadcore-dialect `PT_PRX_RELOC2`, including signed compressed offsets and
 unaligned destinations. Its optional locked-dump gate relocates all 286

@@ -104,14 +104,12 @@ StepResult fault(CpuState& state, const FaultKind kind,
   return {StepStatus::Faulted, raw_word, nullptr};
 }
 
-StepResult address_exception(CpuState& state, const ExceptionCode code,
-                             const std::uint32_t raw_word,
-                             const std::uint32_t address,
-                             const allegrex::InstructionInfo* instruction) {
+StepResult enter_exception(CpuState& state, const ExceptionCode code,
+                           const std::uint32_t raw_word,
+                           const allegrex::InstructionInfo* instruction) {
   constexpr std::uint32_t kExceptionLevel = 1U << 1U;
   constexpr std::uint32_t kCauseCodeMask = 0x1fU << 2U;
   constexpr std::uint32_t kBranchDelay = 1U << 31U;
-  state.cop0.bad_virtual_address = address;
   const bool already_in_exception = (state.cop0.status & kExceptionLevel) != 0U;
   state.cop0.cause &= ~kCauseCodeMask;
   state.cop0.cause |= static_cast<std::uint32_t>(code) << 2U;
@@ -136,6 +134,14 @@ StepResult address_exception(CpuState& state, const ExceptionCode code,
   state.delay_slot_owner_pc = 0U;
   state.fault = {};
   return {StepStatus::ExceptionEntered, raw_word, instruction};
+}
+
+StepResult address_exception(CpuState& state, const ExceptionCode code,
+                             const std::uint32_t raw_word,
+                             const std::uint32_t address,
+                             const allegrex::InstructionInfo* instruction) {
+  state.cop0.bad_virtual_address = address;
+  return enter_exception(state, code, raw_word, instruction);
 }
 
 allegrex::DecodeContext decode_context(const CpuState& state) {
@@ -164,6 +170,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kJalr:
     case allegrex::InstructionId::kMovz:
     case allegrex::InstructionId::kMovn:
+    case allegrex::InstructionId::kSyscall:
     case allegrex::InstructionId::kClz:
     case allegrex::InstructionId::kClo:
     case allegrex::InstructionId::kMfhi:
@@ -273,8 +280,10 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                  decoded.diagnostic);
   }
   const auto id = decoded.instruction->id;
-  const bool control = decoded.instruction->control != allegrex::ControlFlow::kLinear;
-  if (state.in_delay_slot && control) {
+  const bool delayed_control =
+      decoded.instruction->control != allegrex::ControlFlow::kLinear &&
+      decoded.instruction->control != allegrex::ControlFlow::kException;
+  if (state.in_delay_slot && delayed_control) {
     return fault(state, FaultKind::ControlTransferInDelaySlot, word, state.pc,
                  "control transfer in an Allegrex delay slot is unsupported",
                  decoded.diagnostic);
@@ -283,6 +292,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
   const std::uint32_t current_pc = state.pc;
   const std::uint32_t old_next_pc = state.next_pc;
   switch (id) {
+    case allegrex::InstructionId::kSyscall:
+      // Allegrex exposes CODE20 as a byte offset through CP0 SCCODE ($21).
+      // The guest exception handler, rather than host HLE, owns dispatch.
+      state.cop0.sccode = decoded.operands[0].raw << 2U;
+      return enter_exception(state, ExceptionCode::Syscall, word,
+                             decoded.instruction);
     case allegrex::InstructionId::kSll:
       state.write_gpr(
           static_cast<std::uint8_t>(decoded.operands[1].raw),
