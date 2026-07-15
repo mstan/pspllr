@@ -30,6 +30,7 @@ enum class ExceptionCode : std::uint8_t {
   InstructionBusError = 6,
   DataBusError = 7,
   Syscall = 8,
+  Breakpoint = 9,
 };
 
 struct Cop0State final {

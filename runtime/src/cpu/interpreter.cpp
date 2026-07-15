@@ -171,6 +171,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovz:
     case allegrex::InstructionId::kMovn:
     case allegrex::InstructionId::kSyscall:
+    case allegrex::InstructionId::kBreak:
     case allegrex::InstructionId::kClz:
     case allegrex::InstructionId::kClo:
     case allegrex::InstructionId::kMfhi:
@@ -297,6 +298,11 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       // The guest exception handler, rather than host HLE, owns dispatch.
       state.cop0.sccode = decoded.operands[0].raw << 2U;
       return enter_exception(state, ExceptionCode::Syscall, word,
+                             decoded.instruction);
+    case allegrex::InstructionId::kBreak:
+      // BREAK's CODE20 remains in the faulting instruction for the guest
+      // handler to inspect; unlike SYSCALL, it does not write SCCODE.
+      return enter_exception(state, ExceptionCode::Breakpoint, word,
                              decoded.instruction);
     case allegrex::InstructionId::kSll:
       state.write_gpr(

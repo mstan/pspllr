@@ -39,6 +39,7 @@ _INTEGER_CORE_INSTRUCTIONS = (
 IMPLEMENTED_SEMANTICS_CONTRACT = {
     **{name: "integer_core_v1" for name in _INTEGER_CORE_INSTRUCTIONS},
     "syscall": "syscall_exception_v1",
+    "break": "breakpoint_exception_v1",
 }
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())

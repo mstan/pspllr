@@ -42,6 +42,8 @@ cases = {
         "import dataclasses\nSEMANTICS_BINDINGS = SEMANTICS_BINDINGS + ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
     "semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'syscall')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "break: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'break')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='syscall_exception_v1')",
     "too many operands":
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
     "profile violation":

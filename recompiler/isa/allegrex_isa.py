@@ -75,6 +75,10 @@ SYSCALL_EXEC = {
     "readiness": "executable",
     "semantics_binding": "syscall_exception_v1",
 }
+BREAK_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "breakpoint_exception_v1",
+}
 
 
 ROWS = [
@@ -90,7 +94,8 @@ ROWS = [
     r("movz", 0x0A, **EXEC), r("movn", 0x0B, **EXEC),
     Row("syscall", 0x0C, (CODE20,), control="exception", vectors=v(0x0C),
         **SYSCALL_EXEC),
-    Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D)),
+    Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D),
+        **BREAK_EXEC),
     # Allegrex defines only the exact zero-stype form of SYNC.
     Row("sync", 0x0F, (), vectors=v(0x0F)),
     r("mfhi", 0x10, (RD,), **EXEC), r("mthi", 0x11, (RS,), **EXEC),
@@ -213,7 +218,11 @@ READINESS = ("metadata_only", "recognized_unimplemented", "executable")
 # A row may become executable only after the generator has a corresponding
 # concrete semantics binding. Adding a name here alone is not sufficient to
 # implement semantics; the generator also owns the implemented-binding set.
-SEMANTICS_BINDINGS = ("integer_core_v1", "syscall_exception_v1")
+SEMANTICS_BINDINGS = (
+    "integer_core_v1",
+    "syscall_exception_v1",
+    "breakpoint_exception_v1",
+)
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",
            "exception_return")

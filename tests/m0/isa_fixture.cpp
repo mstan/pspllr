@@ -56,7 +56,7 @@ int main() {
       {0x7C021D20u, "bitrev"}, {0x7C0218A0u, "wsbh"},
       {0x0085302Cu, "max"}, {0x0085302Du, "min"},
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
-      {0x02AF378Cu, "syscall"},
+      {0x02AF378Cu, "syscall"}, {0x02AF378Du, "break"},
       {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
       {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
   };
@@ -81,6 +81,13 @@ int main() {
                 decoded.instruction->semantics_binding ==
                     ExecutionSemanticsBinding::kSyscallExceptionV1,
             "syscall CODE20 or dedicated execution binding diverged");
+    }
+    if (vector.word == 0x02AF378Du) {
+      check(decoded.operands[0].kind == OperandKind::kCode20 &&
+                decoded.operands[0].raw == 0xABCDEu &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kBreakpointExceptionV1,
+            "break CODE20 or dedicated execution binding diverged");
     }
   }
 
@@ -142,6 +149,15 @@ int main() {
         "execution gate accepted SYSCALL through the generic integer binding");
   check(gate_diagnostic.message.find("no executable semantics") != std::string::npos,
         "forged-SYSCALL binding rejection was not loud");
+  auto break_decode = decode_main(0x02AF378Du, context);
+  check(break_decode.status == DecodeStatus::kDecoded &&
+            break_decode.instruction != nullptr,
+        "BREAK forgery probe did not decode");
+  InstructionInfo forged_break = *break_decode.instruction;
+  forged_break.semantics_binding = ExecutionSemanticsBinding::kSyscallExceptionV1;
+  break_decode.instruction = &forged_break;
+  check(!execution_gate(break_decode, gate_diagnostic),
+        "execution gate accepted BREAK through the SYSCALL binding");
   check(decode_main(0x7000003Fu).status == DecodeStatus::kProfileViolation,
         "dbreak accepted on main CPU");
   check(decode_media_engine(0x7000007Fu).status == DecodeStatus::kUnknown,

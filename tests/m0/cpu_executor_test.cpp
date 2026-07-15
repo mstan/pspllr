@@ -225,6 +225,10 @@ constexpr std::uint32_t syscall(const std::uint32_t code20) {
   return ((code20 & 0xfffffU) << 6U) | 0x0cU;
 }
 
+constexpr std::uint32_t breakpoint(const std::uint32_t code20) {
+  return ((code20 & 0xfffffU) << 6U) | 0x0dU;
+}
+
 void test_integer_memory_and_delay_slot() {
   constexpr std::uint32_t base = 0x1000U;
   SparseMemory memory;
@@ -311,10 +315,10 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 81U &&
+  check(executable == 82U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
-            !interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -497,6 +501,104 @@ void test_syscall_exception_entry() {
             nested.next_pc == 0xbfc00204U && !nested.in_delay_slot &&
             nested.delay_slot_owner_pc == 0U,
         "nested-EXL SYSCALL overwrote EPC/BD or missed the BEV vector");
+}
+
+void test_breakpoint_exception_entry() {
+  constexpr std::uint32_t base = 0x3b00U;
+  constexpr std::uint32_t ebase = 0x88000180U;
+  constexpr std::uint32_t code = 0xabcdeU;
+  constexpr std::uint32_t raw = breakpoint(code);
+  SparseMemory memory;
+  memory.map_zero(base, 0x20U);
+  memory.put_word(base, raw);
+  pcpu::Interpreter interpreter;
+
+  pcpu::CpuState ordinary(pcpu::CoreId::Main, base);
+  ordinary.privilege = pcpu::PrivilegeMode::User;
+  ordinary.cop0.status = 0x10000001U;
+  ordinary.cop0.cause = 0x8000fc7cU;
+  ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
+  ordinary.cop0.exception_base = ebase;
+  ordinary.cop0.sccode = 0x13579bdfU;
+  ordinary.hi = 0x11223344U;
+  ordinary.lo = 0x55667788U;
+  ordinary.ll_valid = true;
+  ordinary.ll_address = 0x08801234U;
+  ordinary.write_gpr(2U, 0x12345678U);
+  const auto ordinary_result = interpreter.step(ordinary, memory);
+  check(ordinary_result.status == pcpu::StepStatus::ExceptionEntered &&
+            ordinary_result.raw_word == raw &&
+            ordinary_result.instruction != nullptr &&
+            ordinary_result.instruction->id ==
+                psprecomp::allegrex::InstructionId::kBreak &&
+            ordinary.cop0.epc == base &&
+            ((ordinary.cop0.cause >> 2U) & 0x1fU) == 9U &&
+            (ordinary.cop0.cause & 0x80000000U) == 0U &&
+            (ordinary.cop0.cause & 0x0000fc00U) == 0x0000fc00U &&
+            ordinary.cop0.status == 0x10000003U &&
+            ordinary.cop0.bad_virtual_address == 0xdeadbeefU &&
+            ordinary.cop0.sccode == 0x13579bdfU &&
+            ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
+            ordinary.pending_exception && ordinary.runnable &&
+            ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
+            !ordinary.in_delay_slot && ordinary.delay_slot_owner_pc == 0U &&
+            ordinary.read_gpr(2U) == 0x12345678U &&
+            ordinary.hi == 0x11223344U && ordinary.lo == 0x55667788U &&
+            ordinary.ll_valid && ordinary.ll_address == 0x08801234U &&
+            ordinary.fault.kind == pcpu::FaultKind::None,
+        "ordinary BREAK did not atomically enter the guest breakpoint handler");
+
+  memory.put_word(base, beq(0U, 0U, 2));
+  memory.put_word(base + 4U, breakpoint(7U));
+  pcpu::CpuState delay(pcpu::CoreId::Main, base);
+  delay.privilege = pcpu::PrivilegeMode::User;
+  delay.cop0.exception_base = ebase;
+  delay.cop0.bad_virtual_address = 0xcafebabeU;
+  delay.cop0.sccode = 0xa5a5a5a5U;
+  check(interpreter.step(delay, memory).status == pcpu::StepStatus::Retired &&
+            delay.pc == base + 4U && delay.in_delay_slot &&
+            delay.delay_slot_owner_pc == base,
+        "BREAK delay-slot setup did not retire the owning branch");
+  const auto delay_result = interpreter.step(delay, memory);
+  check(delay_result.status == pcpu::StepStatus::ExceptionEntered &&
+            delay_result.raw_word == breakpoint(7U) &&
+            delay.cop0.epc == base &&
+            ((delay.cop0.cause >> 2U) & 0x1fU) == 9U &&
+            (delay.cop0.cause & 0x80000000U) != 0U &&
+            delay.cop0.status == 2U &&
+            delay.cop0.sccode == 0xa5a5a5a5U &&
+            delay.cop0.bad_virtual_address == 0xcafebabeU &&
+            delay.privilege == pcpu::PrivilegeMode::Kernel &&
+            delay.pending_exception && delay.pc == ebase &&
+            delay.next_pc == ebase + 4U && !delay.in_delay_slot &&
+            delay.delay_slot_owner_pc == 0U,
+        "delay-slot BREAK lost branch EPC/BD or changed non-breakpoint state");
+
+  memory.put_word(base + 8U, breakpoint(0xfffffU));
+  pcpu::CpuState nested(pcpu::CoreId::Main, base + 8U);
+  nested.privilege = pcpu::PrivilegeMode::User;
+  nested.in_delay_slot = true;
+  nested.delay_slot_owner_pc = base + 4U;
+  nested.cop0.status = (1U << 1U) | (1U << 22U) | 0x10000000U;
+  nested.cop0.cause = 0x80005554U;
+  nested.cop0.epc = 0x81234560U;
+  nested.cop0.bad_virtual_address = 0x76543210U;
+  nested.cop0.sccode = 0x2468ace0U;
+  const auto nested_result = interpreter.step(nested, memory);
+  check(nested_result.status == pcpu::StepStatus::ExceptionEntered &&
+            nested.cop0.epc == 0x81234560U &&
+            ((nested.cop0.cause >> 2U) & 0x1fU) == 9U &&
+            (nested.cop0.cause & 0x80000000U) != 0U &&
+            (nested.cop0.cause & 0x00005500U) == 0x00005500U &&
+            nested.cop0.status ==
+                ((1U << 1U) | (1U << 22U) | 0x10000000U) &&
+            nested.cop0.sccode == 0x2468ace0U &&
+            nested.cop0.bad_virtual_address == 0x76543210U &&
+            nested.privilege == pcpu::PrivilegeMode::Kernel &&
+            nested.pending_exception && nested.pc == 0xbfc00200U &&
+            nested.next_pc == 0xbfc00204U && !nested.in_delay_slot &&
+            nested.delay_slot_owner_pc == 0U,
+        "nested-EXL BREAK overwrote EPC/BD or changed SCCODE/BadVAddr");
 }
 
 void test_branch_and_likely_family() {
@@ -1586,6 +1688,7 @@ int main() {
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
     test_syscall_exception_entry();
+    test_breakpoint_exception_entry();
     test_branch_and_likely_family();
     test_nontrapping_integer_alu_family();
     test_multiply_divide_unit_family();

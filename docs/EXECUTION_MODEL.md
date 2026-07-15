@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 81 instructions to the shared decoded
+The M0 executable slice currently binds 82 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -59,8 +59,14 @@ EBase, EPC, and Cause.BD behavior covered by the slice. `SYSCALL` now uses a
 dedicated execution binding to enter that same guest COP0 path with exception
 code 8. It writes the Allegrex SCCODE byte offset as `CODE20 << 2`, leaves
 BadVAddr untouched, and handles ordinary, branch-delay, and already-EXL entry.
-The exact 14-PRX census contains zero `SYSCALL` words, so its 348,217 executable,
-977 metadata-only, and 3,702 unknown totals do not change. Guest CP0 register
+`BREAK` has its own binding and enters breakpoint exception code 9. Its CODE20
+remains in the faulting word for the guest handler; it preserves SCCODE,
+BadVAddr, scalar/HI-LO, and LL state while sharing the proven EPC/BD, EXL, BEV,
+and EBase entry path. MIPS architecture defines no additional saved state, and
+independent LLE behavior agrees, but a focused PSP hardware probe should still
+confirm the Allegrex-specific SCCODE preservation. Promoting the 977 corpus
+`BREAK` words yields 349,194 executable, zero metadata-only, and 3,702 unknown
+words; the census contains zero `SYSCALL` words. Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
 syscall-table allocation and link-time mutation, but this executor still stops
