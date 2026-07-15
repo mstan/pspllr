@@ -1,5 +1,6 @@
 #include "prx_loader.hpp"
 #include "prx_linker.hpp"
+#include "prx_registry.hpp"
 
 #include <algorithm>
 #include <array>
@@ -29,9 +30,13 @@ using psprecomp::baremetal::LoadedSegment;
 using psprecomp::baremetal::PrxImage;
 using psprecomp::baremetal::RelocationDialect;
 using psprecomp::baremetal::ResidentLibrary;
+using psprecomp::baremetal::ResidentRegistrationStatus;
+using psprecomp::baremetal::ResidentRegistry;
+using psprecomp::baremetal::SyscallCountSamples;
 using psprecomp::baremetal::encode_direct_jump;
 using psprecomp::baremetal::encode_syscall;
 using psprecomp::baremetal::link_function_imports;
+using psprecomp::baremetal::resident_library_hash;
 
 void check(bool condition, const std::string& message) {
   if (!condition) {
@@ -1031,6 +1036,296 @@ void test_guest_syscall_table() {
       "syscall index beyond table");
 }
 
+void test_resident_registry() {
+  check(resident_library_hash("LoadCoreForKernel") == 66U &&
+            resident_library_hash("GoldenLibrary") == 30U &&
+            resident_library_hash("Collision10") == 88U &&
+            resident_library_hash("Collision50") == 88U &&
+            resident_library_hash(std::string("\x80", 1U)) == 95U,
+        "LoadCore resident-library hash changed");
+
+  GuestSyscallTable syscall_table(0x2042U, 0x88001000U, 0x88002000U);
+  ResidentRegistry registry(&syscall_table);
+
+  psprecomp::baremetal::ExportLibrary collision_v1;
+  collision_v1.name = "Collision10";
+  collision_v1.version = 0x0101U;
+  collision_v1.attributes = psprecomp::baremetal::kLibraryWeakExport;
+  collision_v1.function_nids = {0x10101010U};
+  collision_v1.function_addresses = {0x88010100U};
+  const auto v1_result = registry.register_library(
+      collision_v1, LibraryPrivilege::kernel);
+  check(v1_result.status == ResidentRegistrationStatus::registered &&
+            v1_result.registration.has_value(),
+        "initial weak resident registration failed");
+  const auto v1 = *v1_result.registration;
+
+  auto collision_other = collision_v1;
+  collision_other.name = "Collision50";
+  collision_other.version = 0x0700U;
+  collision_other.attributes = 0U;
+  collision_other.function_addresses = {0x88050500U};
+  const auto other_result = registry.register_library(
+      collision_other, LibraryPrivilege::kernel);
+  check(other_result.status == ResidentRegistrationStatus::registered &&
+            other_result.registration.has_value(),
+        "hash-collision resident registration failed");
+  const auto other = *other_result.registration;
+  collision_other.name = "MutatedAfterRegistration";
+  collision_other.version = 0xffffU;
+  collision_other.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  collision_other.function_nids[0] = 0xdeadbeefU;
+  collision_other.function_addresses[0] = 0x880bad00U;
+
+  auto collision_v2 = collision_v1;
+  collision_v2.version = 0x0102U;
+  collision_v2.function_addresses = {0x88020200U};
+  const auto v2_result = registry.register_library(
+      collision_v2, LibraryPrivilege::kernel);
+  check(v2_result.status == ResidentRegistrationStatus::registered &&
+            v2_result.registration.has_value() && registry.size() == 3U,
+        "newer weak resident version was not registered at bucket head");
+  const auto v2 = *v2_result.registration;
+
+  const auto make_importer = [](const std::string& name,
+                                std::uint32_t runtime_address) {
+    LoadedPrx image;
+    image.segments.push_back(
+        LoadedSegment{runtime_address, std::vector<std::uint8_t>(8U, 0xaaU)});
+    psprecomp::baremetal::ImportLibrary imports;
+    imports.name = name;
+    imports.version = 0x0100U;
+    imports.function_nids = {0x10101010U};
+    imports.function_stubs = runtime_address;
+    image.imports.push_back(imports);
+    return image;
+  };
+
+  auto importer = make_importer("Collision10", 0x88080000U);
+  auto report = registry.link_imports(importer, 0U, LibraryPrivilege::kernel);
+  check(report.status == FunctionLinkStatus::linked &&
+            report.resident_index == std::optional<std::size_t>(0U) &&
+            get_runtime32(importer, 0x88080000U) ==
+                encode_direct_jump(0x88020200U),
+        "registry did not link the newest bucket-head resident");
+
+  check(registry.unregister(v2) && !registry.unregister(v2) &&
+            !registry.owns(v2),
+        "resident unregister did not reject a stale generation");
+  importer = make_importer("Collision10", 0x88080000U);
+  report = registry.link_imports(importer, 0U, LibraryPrivilege::kernel);
+  check(report.status == FunctionLinkStatus::linked &&
+            report.resident_index == std::optional<std::size_t>(1U) &&
+            get_runtime32(importer, 0x88080000U) ==
+                encode_direct_jump(0x88010100U),
+        "registry did not preserve collision order after head removal");
+
+  importer = make_importer("Collision50", 0x88080000U);
+  report = registry.link_imports(importer, 0U, LibraryPrivilege::kernel);
+  check(report.status == FunctionLinkStatus::linked &&
+            report.resident_index == std::optional<std::size_t>(0U) &&
+            get_runtime32(importer, 0x88080000U) ==
+                encode_direct_jump(0x88050500U),
+        "registry retained a caller-owned export pointer instead of a stable copy");
+
+  const auto not_needed = registry.register_library(
+      collision_v1, LibraryPrivilege::kernel);
+  check(not_needed.status == ResidentRegistrationStatus::not_needed &&
+            !not_needed.registration.has_value() && registry.size() == 2U,
+        "same/older weak resident version consumed registry state");
+
+  auto collision_v3 = collision_v1;
+  collision_v3.version = 0x0103U;
+  collision_v3.attributes = 0U;
+  collision_v3.function_addresses = {0x88030300U};
+  const auto v3_result = registry.register_library(
+      collision_v3, LibraryPrivilege::kernel);
+  check(v3_result.status == ResidentRegistrationStatus::registered &&
+            v3_result.registration.has_value(),
+        "new non-weak resident did not replace weak versions");
+  auto collision_v4 = collision_v1;
+  collision_v4.version = 0x0104U;
+  const auto denied = registry.register_library(
+      collision_v4, LibraryPrivilege::kernel);
+  check(denied.status == ResidentRegistrationStatus::already_exists &&
+            !denied.registration.has_value(),
+        "non-weak resident allowed a later duplicate registration");
+
+  auto privilege_library = collision_v1;
+  privilege_library.name = "PrivilegeMismatch";
+  const auto privilege_kernel = registry.register_library(
+      privilege_library, LibraryPrivilege::kernel);
+  privilege_library.version = 0x0102U;
+  const auto privilege_user = registry.register_library(
+      privilege_library, LibraryPrivilege::user);
+  check(privilege_kernel.status == ResidentRegistrationStatus::registered &&
+            privilege_user.status ==
+                ResidentRegistrationStatus::already_exists,
+        "resident privilege mismatch was accepted");
+
+  auto auto_v1 = collision_v1;
+  auto_v1.name = "AutoNormalized";
+  auto_v1.attributes = static_cast<std::uint16_t>(
+      psprecomp::baremetal::kLibraryAutoExport |
+      psprecomp::baremetal::kLibraryWeakExport);
+  const auto auto_v1_result = registry.register_library(
+      auto_v1, LibraryPrivilege::kernel);
+  auto auto_v2 = auto_v1;
+  auto_v2.version = 0x0102U;
+  auto_v2.function_addresses = {0x880a0200U};
+  const auto auto_v2_result = registry.register_library(
+      auto_v2, LibraryPrivilege::kernel);
+  check(auto_v1_result.status == ResidentRegistrationStatus::registered &&
+            auto_v2_result.status == ResidentRegistrationStatus::registered,
+        "AUTO normalization cleared WEAK or blocked resident registration");
+  importer = make_importer("AutoNormalized", 0x88080000U);
+  report = registry.link_imports(importer, 0U, LibraryPrivilege::kernel);
+  check(report.status == FunctionLinkStatus::linked &&
+            get_runtime32(importer, 0x88080000U) ==
+                encode_direct_jump(0x880a0200U),
+        "normalized AUTO resident did not participate in lookup");
+
+  auto auto_no_link = collision_v1;
+  auto_no_link.name = "AutoNoLink";
+  auto_no_link.attributes = static_cast<std::uint16_t>(
+      psprecomp::baremetal::kLibraryAutoExport |
+      psprecomp::baremetal::kLibraryNoLinkExport);
+  const auto auto_no_link_result = registry.register_library(
+      auto_no_link, LibraryPrivilege::kernel);
+  importer = make_importer("AutoNoLink", 0x88080000U);
+  const auto before_no_link = importer.segments[0].bytes;
+  report = registry.link_imports(importer, 0U, LibraryPrivilege::kernel);
+  check(auto_no_link_result.status ==
+            ResidentRegistrationStatus::registered &&
+            report.status == FunctionLinkStatus::export_cannot_be_linked &&
+            importer.segments[0].bytes == before_no_link,
+        "AUTO normalization cleared NOLINK or mutated a fatal import");
+
+  ResidentRegistry other_registry(&syscall_table);
+  check(!other_registry.owns(v1) && !other_registry.unregister(v1),
+        "resident handle was accepted by a different registry");
+
+  ResidentRegistry registry_without_syscalls;
+  auto precedence_direct = collision_v1;
+  precedence_direct.name = "DuplicatePrecedence";
+  precedence_direct.attributes = 0U;
+  const auto precedence_direct_result =
+      registry_without_syscalls.register_library(
+          precedence_direct, LibraryPrivilege::kernel);
+  auto precedence_syscall = precedence_direct;
+  precedence_syscall.attributes =
+      psprecomp::baremetal::kLibrarySyscallExport;
+  const auto precedence_duplicate =
+      registry_without_syscalls.register_library(
+          precedence_syscall, LibraryPrivilege::kernel);
+  check(precedence_direct_result.status ==
+            ResidentRegistrationStatus::registered &&
+            precedence_duplicate.status ==
+                ResidentRegistrationStatus::already_exists,
+        "syscall prerequisites ran before duplicate admission");
+
+  psprecomp::baremetal::ExportLibrary syscall_export;
+  syscall_export.name = "RegistrySyscall";
+  syscall_export.version = 0x0100U;
+  syscall_export.attributes = psprecomp::baremetal::kLibrarySyscallExport;
+  syscall_export.function_nids = {0x10101010U};
+  syscall_export.function_addresses = {0x88070700U};
+  expect_format_error(
+      [&] {
+        static_cast<void>(registry.register_library(
+            syscall_export, LibraryPrivilege::kernel));
+      },
+      "registry syscall resident without Count samples");
+  const auto illegal_user = registry.register_library(
+      syscall_export, LibraryPrivilege::user);
+  check(illegal_user.status ==
+            ResidentRegistrationStatus::illegal_permission,
+        "user resident was allowed to export syscalls");
+  const auto syscall_result = registry.register_library(
+      syscall_export, LibraryPrivilege::kernel, SyscallCountSamples{2U, 5U});
+  check(syscall_result.status == ResidentRegistrationStatus::registered &&
+            syscall_result.registration.has_value(),
+        "registry syscall reservation failed");
+  const auto syscall_registration = *syscall_result.registration;
+  importer = make_importer("RegistrySyscall", 0x08880000U);
+  report = registry.link_imports(importer, 0U, LibraryPrivilege::user);
+  check(report.status == FunctionLinkStatus::linked &&
+            report.syscall_stubs == 1U &&
+            get_runtime32(importer, 0x08880000U) == 0x03e00008U &&
+            get_runtime32(importer, 0x08880004U) ==
+                encode_syscall(0x2042U) &&
+            syscall_table.target(0x2042U) == 0x88070700U,
+        "registry did not bind and unmask its syscall allocation");
+
+  std::vector<std::uint32_t> full_targets(4088U, 0x88090000U);
+  const auto full = syscall_table.allocate(full_targets, 3U, 0U);
+  check(full.has_value(), "registry exhaustion fixture failed");
+  const auto duplicate_while_full = registry.register_library(
+      syscall_export, LibraryPrivilege::kernel, SyscallCountSamples{2U, 5U});
+  check(duplicate_while_full.status ==
+            ResidentRegistrationStatus::already_exists,
+        "duplicate decision did not precede syscall table exhaustion");
+  auto full_export = syscall_export;
+  full_export.name = "FullSyscallTable";
+  const auto exhausted = registry.register_library(
+      full_export, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+  check(exhausted.status ==
+            ResidentRegistrationStatus::syscall_table_full,
+        "registry inserted a syscall resident after allocation failure");
+  check(syscall_table.release(*full),
+        "registry exhaustion fixture did not release");
+  const auto retry = registry.register_library(
+      full_export, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+  check(retry.status == ResidentRegistrationStatus::registered &&
+            retry.registration.has_value() &&
+            registry.unregister(*retry.registration),
+        "registry allocation retry did not succeed after space returned");
+
+  check(registry.unregister(syscall_registration),
+        "registry did not release a syscall resident");
+  const auto reused = syscall_table.allocate({0x88080800U}, 0U, 0U);
+  check(reused.has_value() && reused->relative_start() == 0U,
+        "resident unregister did not return its syscall range");
+  check(syscall_table.release(*reused),
+        "reused registry syscall range did not release");
+
+  auto no_link_syscall = syscall_export;
+  no_link_syscall.name = "NoLinkSyscall";
+  no_link_syscall.attributes = static_cast<std::uint16_t>(
+      psprecomp::baremetal::kLibrarySyscallExport |
+      psprecomp::baremetal::kLibraryNoLinkExport);
+  const auto no_link_syscall_result = registry.register_library(
+      no_link_syscall, LibraryPrivilege::kernel, SyscallCountSamples{0U, 0U});
+  check(no_link_syscall_result.status ==
+            ResidentRegistrationStatus::registered &&
+            syscall_table.target(0x2042U) == 0x08070700U &&
+            registry.unregister(*no_link_syscall_result.registration),
+        "NOLINK syscall resident did not allocate and release guest state");
+
+  expect_format_error(
+      [&] {
+        static_cast<void>(registry.register_library(
+            collision_v1, LibraryPrivilege::kernel,
+            SyscallCountSamples{0U, 0U}));
+      },
+      "direct resident with syscall Count samples");
+  psprecomp::baremetal::ExportLibrary nameless;
+  expect_format_error(
+      [&] {
+        static_cast<void>(registry.register_library(
+            nameless, LibraryPrivilege::kernel));
+      },
+      "nameless resident registration");
+
+  check(registry.unregister(*v3_result.registration) &&
+            registry.unregister(*privilege_kernel.registration) &&
+            registry.unregister(*auto_v2_result.registration) &&
+            registry.unregister(*auto_v1_result.registration) &&
+            registry.unregister(*auto_no_link_result.registration) &&
+            registry.unregister(other) && registry.unregister(v1),
+        "registry cleanup failed");
+}
+
 void test_function_linker() {
   constexpr std::uint32_t kBase = 0x88000000U;
   constexpr std::uint32_t kStub = kBase + 0x20U;
@@ -1878,6 +2173,7 @@ int main() {
     test_firmware_rel2_corpus();
 #endif
     test_guest_syscall_table();
+    test_resident_registry();
     test_function_linker();
     test_relocations();
     test_relocation_program_header_indices();

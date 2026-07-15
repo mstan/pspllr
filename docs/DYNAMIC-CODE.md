@@ -57,6 +57,20 @@ ownership and exact ordered target binding reject stale, cross-table, or
 mismatched allocations before either stubs or table entries mutate. This
 remains guest state; it does not allocate a host NID handler.
 
+The adjacent resident registry owns stable copies of normalized export records
+and its syscall reservations. Registration clears only `AUTO_EXPORT`, uses
+LoadCore's signed-byte cyclic hash over 128 buckets, inserts at the bucket head,
+and admits a newer same-name/same-privilege record only when every existing
+same-name provider is `WEAK_EXPORT`; equal or older attempts are successful
+no-ops. A strong provider or privilege mismatch rejects registration before
+syscall allocation. Synchronous registry linking traverses the physical bucket
+chain, including unrelated collisions, so callers cannot retain a stale pointer
+view across registration or unregister. Generation-tagged handles remove the
+exact owned record and release its syscall range. This is currently the
+no-client removal path: durable client attachment, weak-unlinked retry, upgrade
+migration, and firmware's weak-first partial mutation on a failed strong-client
+release remain open.
+
 The complete locked 6.61 potential-provider graph has 14,817 unique direct,
 3,835 unique syscall, 7,546 multi-provider direct, 366 multi-provider syscall,
 and 26 weak-unresolved function imports. It is a corpus compatibility census,

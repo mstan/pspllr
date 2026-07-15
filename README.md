@@ -58,7 +58,11 @@ service table. A stateful 4096-slot guest table now reproduces LoadCore's
 Count-derived padding and rotation, first-fit allocation, target masking and
 link-time unmasking, and non-clearing coalesced release. Allocation handles are
 generation-safe and bound to the exact ordered resident targets before any
-guest mutation. The complete potential-provider graph has no strong unresolved
+guest mutation. The resident registry now owns stable normalized export copies,
+uses LoadCore's exact signed-byte 128-bucket hash and head insertion, applies
+existing-WEAK version rules, and releases registry-owned syscall reservations
+through generation-tagged handles. Durable linked-client and weak-retry state
+remain open. The complete potential-provider graph has no strong unresolved
 function imports; 26 weak optional imports remain.
 The runtime Main-RAM path now uses AddressMap translation, cached/uncached
 aliases, physical device access,

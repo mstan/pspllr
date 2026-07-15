@@ -8,7 +8,10 @@ else()
   set(_psprecomp_baremetal_standalone FALSE)
 endif()
 
-add_library(psprecomp-prx-loader STATIC prx_loader.cpp prx_linker.cpp)
+add_library(psprecomp-prx-loader STATIC
+  prx_loader.cpp
+  prx_linker.cpp
+  prx_registry.cpp)
 add_library(psprecomp::prx-loader ALIAS psprecomp-prx-loader)
 target_include_directories(psprecomp-prx-loader PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_features(psprecomp-prx-loader PUBLIC cxx_std_17)

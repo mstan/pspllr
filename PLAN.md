@@ -34,15 +34,19 @@ caller-supplied COP0 Count samples to reproduce first-fit allocation, one to
 four padding entries, rotated target placement, link-time target unmasking, and
 release coalescing without clearing stale slots. Live allocations are bound to
 their exact ordered export targets so malformed, cross-table, or released
-handles reject before guest mutation. The locked
+handles reject before guest mutation. A stateful resident registry deep-copies
+normalized export records, reproduces LoadCore's signed-byte 128-bucket hash,
+newest-head-first collision order, existing-WEAK version admission, stable
+generation-tagged unregister, and registry-owned syscall reservation lifetime.
+The locked
 firmware potential-provider graph partitions all 26,590 imports into 14,817
 unique direct, 3,835 unique syscall, 7,546 multi-provider direct, 366
 multi-provider syscall, and
 26 weak-unresolved routes with no strong unresolved functions. The real
 ThreadMan-to-InterruptManager pair mutates
-16 direct stubs at distinct load bases. Resident registry/bucket-order state,
-boot-derived seed/Count plumbing, library registration/retry orchestration,
-and variable relocation programs remain open. The executor
+16 direct stubs at distinct load bases. Durable stub-client attachment, the
+weak-unlinked retry queue and partial release behavior, boot-derived seed/Count
+plumbing, and variable relocation programs remain open. The executor
 now runs through an
 AddressMap-backed 32 MiB Main-RAM path with functional
 I/D caches and cached/uncached aliases. That path matches the independent P0
