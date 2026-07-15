@@ -58,6 +58,8 @@ int main() {
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
       {0x02AF378Cu, "syscall"}, {0x02AF378Du, "break"},
       {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
+      {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
+      {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
       {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
   };
   for (const auto& vector : vectors) {
@@ -74,6 +76,12 @@ int main() {
                 decoded.operands[2].raw == 7u && decoded.operands[3].kind == OperandKind::kLsb &&
                 decoded.operands[3].raw == 4u,
             "ext size-minus-one/lsb fields were mislabeled or misdecoded");
+    }
+    if (vector.word == 0xC4400004u) {
+      check(decoded.operands[1].kind == OperandKind::kFt &&
+                decoded.operands[1].raw == 0u &&
+                decoded.operands[2].signed_value == 4,
+            "LWC1 FT or signed offset extraction failed");
     }
     if (vector.word == 0x02AF378Cu) {
       check(decoded.operands[0].kind == OperandKind::kCode20 &&
@@ -165,6 +173,9 @@ int main() {
   check(decode_main(0x4008C801u).status == DecodeStatus::kUnknown &&
             decode_main(0x4089C804u).status == DecodeStatus::kUnknown,
         "Allegrex COP0 move accepted nonzero fixed low bits");
+  check(decode_main(0x44086001u).status == DecodeStatus::kUnknown &&
+            decode_main(0x4489F804u).status == DecodeStatus::kUnknown,
+        "COP1 move accepted nonzero fixed low bits");
   check(decode_main(0x0000004Fu).status == DecodeStatus::kUnknown,
         "Allegrex SYNC accepted a nonzero generic-MIPS stype");
 

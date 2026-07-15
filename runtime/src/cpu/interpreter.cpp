@@ -106,13 +106,20 @@ StepResult fault(CpuState& state, const FaultKind kind,
 
 StepResult enter_exception(CpuState& state, const ExceptionCode code,
                            const std::uint32_t raw_word,
-                           const allegrex::InstructionInfo* instruction) {
+                           const allegrex::InstructionInfo* instruction,
+                           const std::uint8_t coprocessor = 0xffU) {
   constexpr std::uint32_t kExceptionLevel = 1U << 1U;
   constexpr std::uint32_t kCauseCodeMask = 0x1fU << 2U;
   constexpr std::uint32_t kBranchDelay = 1U << 31U;
+  constexpr std::uint32_t kCoprocessorErrorMask = 3U << 28U;
   const bool already_in_exception = (state.cop0.status & kExceptionLevel) != 0U;
   state.cop0.cause &= ~kCauseCodeMask;
   state.cop0.cause |= static_cast<std::uint32_t>(code) << 2U;
+  if (coprocessor != 0xffU) {
+    state.cop0.cause &= ~kCoprocessorErrorMask;
+    state.cop0.cause |=
+        (static_cast<std::uint32_t>(coprocessor) & 3U) << 28U;
+  }
   if (!already_in_exception) {
     state.cop0.cause &= ~kBranchDelay;
     state.cop0.epc =
@@ -240,6 +247,10 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kBitrev:
     case allegrex::InstructionId::kWsbh:
     case allegrex::InstructionId::kWsbw:
+    case allegrex::InstructionId::kMfc1:
+    case allegrex::InstructionId::kMtc1:
+    case allegrex::InstructionId::kLwc1:
+    case allegrex::InstructionId::kSwc1:
       return true;
     default:
       return false;
@@ -304,6 +315,23 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       // handler to inspect; unlike SYSCALL, it does not write SCCODE.
       return enter_exception(state, ExceptionCode::Breakpoint, word,
                              decoded.instruction);
+    case allegrex::InstructionId::kMfc1:
+    case allegrex::InstructionId::kMtc1: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto fpr = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (id == allegrex::InstructionId::kMfc1) {
+        state.write_gpr(gpr, state.read_fpr(fpr));
+      } else {
+        state.write_fpr(fpr, state.read_gpr(gpr));
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kSll:
       state.write_gpr(
           static_cast<std::uint8_t>(decoded.operands[1].raw),
@@ -664,6 +692,45 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       }
       state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
                       value);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kLwc1:
+    case allegrex::InstructionId::kSwc1: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      if ((address & 3U) != 0U) {
+        const auto code = id == allegrex::InstructionId::kLwc1
+                              ? ExceptionCode::AddressErrorLoad
+                              : ExceptionCode::AddressErrorStore;
+        return address_exception(state, code, word, address,
+                                 decoded.instruction);
+      }
+      const auto fpr = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (id == allegrex::InstructionId::kLwc1) {
+        std::uint32_t value = 0U;
+        if (!memory.load_u32(state, address, value, memory_fault)) {
+          const auto code = memory_fault.kind == MemoryFaultKind::BusError
+                                ? ExceptionCode::DataBusError
+                                : ExceptionCode::AddressErrorLoad;
+          return address_exception(state, code, word, address,
+                                   decoded.instruction);
+        }
+        state.write_fpr(fpr, value);
+      } else if (!memory.store_u32(state, address, state.read_fpr(fpr),
+                                   memory_fault)) {
+        const auto code = memory_fault.kind == MemoryFaultKind::BusError
+                              ? ExceptionCode::DataBusError
+                              : ExceptionCode::AddressErrorStore;
+        return address_exception(state, code, word, address,
+                                 decoded.instruction);
+      }
       linear_advance(state, old_next_pc);
       break;
     }

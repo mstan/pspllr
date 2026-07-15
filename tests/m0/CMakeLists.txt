@@ -127,3 +127,7 @@ add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/corpus_discovery_test.py")
+add_test(
+  NAME psprecomp-instruction-census
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/instruction_census_test.py")

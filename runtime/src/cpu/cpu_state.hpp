@@ -31,6 +31,7 @@ enum class ExceptionCode : std::uint8_t {
   DataBusError = 7,
   Syscall = 8,
   Breakpoint = 9,
+  CoprocessorUnusable = 11,
 };
 
 struct Cop0State final {
@@ -60,12 +61,20 @@ struct ExecutionProvenance final {
   std::uint64_t instruction_visibility_epoch{};
 };
 
+struct Cop1State final {
+  // Store uninterpreted words. Host floating-point conversion would destroy
+  // signed-zero and NaN payload state used by guest code.
+  std::array<std::uint32_t, 32> fpr{};
+};
+
 struct CpuState final {
   explicit CpuState(CoreId core_id, std::uint32_t entry = 0U);
 
   [[nodiscard]] allegrex::CpuProfile profile() const noexcept;
   [[nodiscard]] std::uint32_t read_gpr(std::uint8_t index) const noexcept;
   void write_gpr(std::uint8_t index, std::uint32_t value) noexcept;
+  [[nodiscard]] std::uint32_t read_fpr(std::uint8_t index) const noexcept;
+  void write_fpr(std::uint8_t index, std::uint32_t value) noexcept;
 
   CoreId core;
   PrivilegeMode privilege{PrivilegeMode::Kernel};
@@ -79,6 +88,7 @@ struct CpuState final {
   bool ll_valid{};
   std::uint32_t ll_address{};
   Cop0State cop0;
+  Cop1State cop1;
   bool pending_exception{};
   std::uint64_t retired_cycles{};
   std::uint64_t next_event_deadline{std::numeric_limits<std::uint64_t>::max()};

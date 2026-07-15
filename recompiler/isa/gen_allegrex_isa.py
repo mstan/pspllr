@@ -17,6 +17,7 @@ REQUIRED_SELECTOR_CONTRACT = {
     "special_funct": (0xFC000000, 0x00000000, 0, 6),
     "regimm_rt": (0xFC000000, 0x04000000, 16, 5),
     "cop0_rs": (0xFC000000, 0x40000000, 21, 5),
+    "cop1_rs": (0xFC000000, 0x44000000, 21, 5),
     "special2_funct": (0xFC000000, 0x70000000, 0, 6),
     "special3_funct": (0xFC000000, 0x7C000000, 0, 6),
 }
@@ -40,6 +41,10 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     **{name: "integer_core_v1" for name in _INTEGER_CORE_INSTRUCTIONS},
     "syscall": "syscall_exception_v1",
     "break": "breakpoint_exception_v1",
+    "mfc1": "cop1_transfer_v1",
+    "mtc1": "cop1_transfer_v1",
+    "lwc1": "cop1_memory_v1",
+    "swc1": "cop1_memory_v1",
 }
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
@@ -207,7 +212,7 @@ enum class DecodeStatus : std::uint8_t {{ kDecoded, kUnknown, kProfileViolation 
 enum class ExecutionReadiness : std::uint8_t {{ kMetadataOnly, kRecognizedUnimplemented, kExecutable }};
 enum class ExecutionSemanticsBinding : std::uint8_t {{ kNone, {bindings} }};
 enum class ControlFlow : std::uint8_t {{ kLinear, kBranch, kBranchLikely, kCall, kCallLikely, kJump, kJumpRegister, kCallRegister, kException, kExceptionReturn }};
-enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex }};
+enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt }};
 enum class InstructionId : std::uint16_t {{
 {ids}
   kCount
@@ -258,7 +263,7 @@ def generate_source(rows):
              "uimm16":"kUimm16", "target26":"kTarget26", "code20":"kCode20",
              "msb":"kMsb", "ext_size_minus_one":"kExtSizeMinusOne",
              "lsb":"kLsb", "cache_op":"kCacheOp",
-             "vme_index":"kVmeIndex"}
+             "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt"}
     controls = {name: "k" + "".join(p.capitalize() for p in name.split("_"))
                 for name in ("linear", "branch", "branch_likely", "call", "call_likely", "jump",
                              "jump_register", "call_register", "exception", "exception_return")}

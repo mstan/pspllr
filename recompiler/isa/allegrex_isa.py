@@ -55,6 +55,8 @@ EXT_SIZE_MINUS_ONE = Operand("ext_size_minus_one", 11, 5)
 LSB = Operand("lsb", 6, 5)
 CACHE_OP = Operand("cache_op", 16, 5)
 VME_INDEX = Operand("vme_index", 0, 16)
+FPR = Operand("fpr", 11, 5)
+FT = Operand("ft", 16, 5)
 
 
 def v(word):
@@ -78,6 +80,14 @@ SYSCALL_EXEC = {
 BREAK_EXEC = {
     "readiness": "executable",
     "semantics_binding": "breakpoint_exception_v1",
+}
+COP1_TRANSFER_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_transfer_v1",
+}
+COP1_MEMORY_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_memory_v1",
 }
 
 
@@ -145,6 +155,13 @@ ROWS = [
         vectors=((0x40800000, 0x40800000), (0x4089C800, 0x4089C800))),
     Row("eret", 0x42000018, (), control="exception_return", vectors=v(0x42000018)),
 
+    # Raw COP1 transport. Floating-point arithmetic and FCSR state are a
+    # separate tranche; these operations preserve all 32 payload bits.
+    Row("mfc1", 0x44000000, (RT, FPR), vectors=v(0x44000000),
+        **COP1_TRANSFER_EXEC),
+    Row("mtc1", 0x44800000, (RT, FPR), vectors=v(0x44800000),
+        **COP1_TRANSFER_EXEC),
+
     # Loads/stores and cache visibility operations. No memory ABI is implied.
     *[i(name, op, **(EXEC if name in ("lb", "lh", "lwl", "lw", "lbu",
                                       "lhu", "lwr", "sb", "sh", "swl",
@@ -154,6 +171,8 @@ ROWS = [
         ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),
         ("swr", 0x2E), ("ll", 0x30), ("sc", 0x38))],
     i("cache", 0x2F, (RS, CACHE_OP, IMM)),
+    i("lwc1", 0x31, (RS, FT, IMM), **COP1_MEMORY_EXEC),
+    i("swc1", 0x39, (RS, FT, IMM), **COP1_MEMORY_EXEC),
 
     # Allegrex SPECIAL3 extensions.
     Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
@@ -198,6 +217,7 @@ SELECTOR_TABLES = {
     "special_funct": selector_table(0xFC000000, 0x00000000, 0, 6),
     "regimm_rt": selector_table(0xFC000000, 0x04000000, 16, 5),
     "cop0_rs": selector_table(0xFC000000, 0x40000000, 21, 5),
+    "cop1_rs": selector_table(0xFC000000, 0x44000000, 21, 5),
     "special2_funct": selector_table(0xFC000000, 0x70000000, 0, 6),
     "special3_funct": selector_table(0xFC000000, 0x7C000000, 0, 6),
 }
@@ -209,6 +229,7 @@ REQUIRED_SELECTOR_TABLES = (
     "special_funct",
     "regimm_rt",
     "cop0_rs",
+    "cop1_rs",
     "special2_funct",
     "special3_funct",
 )
@@ -222,6 +243,8 @@ SEMANTICS_BINDINGS = (
     "integer_core_v1",
     "syscall_exception_v1",
     "breakpoint_exception_v1",
+    "cop1_transfer_v1",
+    "cop1_memory_v1",
 )
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",

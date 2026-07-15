@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 82 instructions to the shared decoded
+The M0 executable slice currently binds 86 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -64,9 +64,14 @@ remains in the faulting word for the guest handler; it preserves SCCODE,
 BadVAddr, scalar/HI-LO, and LL state while sharing the proven EPC/BD, EXL, BEV,
 and EBase entry path. MIPS architecture defines no additional saved state, and
 independent LLE behavior agrees, but a focused PSP hardware probe should still
-confirm the Allegrex-specific SCCODE preservation. Promoting the 977 corpus
-`BREAK` words yields 349,194 executable, zero metadata-only, and 3,702 unknown
-words; the census contains zero `SYSCALL` words. Guest CP0 register
+confirm the Allegrex-specific SCCODE preservation. Raw `MFC1`/`MTC1` and
+`LWC1`/`SWC1` preserve uninterpreted FPR words, including signed zero and NaN
+payloads. Status.CU1 is checked before transfer or address effects; disabled
+COP1 enters exception code 11 with Cause.CE=1. Aligned COP1 memory transport
+reuses the scalar word cache/fault path, while AdEL/AdES and DBE leave the FPR
+or memory destination unchanged. These four rows move 1,229 census words from
+unknown to executable, yielding 350,423 executable, zero metadata-only, and
+2,473 unknown words; the census contains zero `SYSCALL` words. Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
 syscall-table allocation and link-time mutation, but this executor still stops
@@ -77,7 +82,8 @@ Allegrex EBase is treated as the direct handler address; BEV selects the PSP
 pre-IPL vector at `0xBFC00200`.
 Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
-interpreter substrate, not the complete crossing contract above: COP1/FCSR,
+interpreter substrate, not the complete crossing contract above: COP1
+arithmetic/control and FCSR,
 VFPU/VME, LL/SC execution, full privilege/interrupt state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
 

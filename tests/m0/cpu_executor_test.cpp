@@ -229,6 +229,24 @@ constexpr std::uint32_t breakpoint(const std::uint32_t code20) {
   return ((code20 & 0xfffffU) << 6U) | 0x0dU;
 }
 
+constexpr std::uint32_t cop1_move(const bool to_cop1,
+                                  const std::uint8_t gpr,
+                                  const std::uint8_t fpr) {
+  return (to_cop1 ? 0x44800000U : 0x44000000U) |
+         (static_cast<std::uint32_t>(gpr) << 16U) |
+         (static_cast<std::uint32_t>(fpr) << 11U);
+}
+
+constexpr std::uint32_t cop1_memory(const bool store,
+                                    const std::uint8_t ft,
+                                    const std::uint8_t base,
+                                    const std::int16_t immediate) {
+  return (store ? 0xe4000000U : 0xc4000000U) |
+         (static_cast<std::uint32_t>(base) << 21U) |
+         (static_cast<std::uint32_t>(ft) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
 void test_integer_memory_and_delay_slot() {
   constexpr std::uint32_t base = 0x1000U;
   SparseMemory memory;
@@ -315,7 +333,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 82U &&
+  check(executable == 86U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -412,6 +430,148 @@ void test_executable_inventory_and_address_exceptions() {
             (nested_exception.cop0.cause & 0x80000000U) != 0U &&
             nested_exception.pc == 0xbfc00200U,
         "EXL/BEV exception entry overwrote EPC/BD or chose the wrong vector");
+}
+
+void test_cop1_raw_transport_and_unusable_exception() {
+  constexpr std::uint32_t base = 0x3980U;
+  constexpr std::uint32_t data = 0x500U;
+  constexpr std::uint32_t ebase = 0x88000180U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 0x20U);
+  memory.map_zero(0U, 4U);
+  memory.put_word(base, cop1_move(true, 8U, 3U));
+  memory.put_word(base + 4U, cop1_move(false, 9U, 4U));
+  memory.put_word(base + 8U, cop1_memory(false, 5U, 10U, -4));
+  memory.put_word(base + 12U, cop1_memory(true, 6U, 10U, 4));
+  memory.put_word(base + 16U, cop1_memory(false, 7U, 11U, -16));
+  memory.put_word(data, 0x7fa12345U);
+  memory.put_word(0U, 0x80000000U);
+
+  pcpu::Interpreter interpreter;
+  pcpu::CpuState enabled(pcpu::CoreId::Main, base);
+  enabled.cop0.status = cu1;
+  enabled.write_gpr(8U, 0x7fcabcdeU);
+  enabled.write_fpr(4U, 0x80000000U);
+  enabled.write_fpr(6U, 0xff800001U);
+  enabled.write_gpr(10U, data + 4U);
+  enabled.write_gpr(11U, 16U);
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_fpr(3U) == 0x7fcabcdeU,
+        "MTC1 did not preserve a raw NaN payload");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_gpr(9U) == 0x80000000U,
+        "MFC1 did not preserve raw signed-zero bits");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_fpr(5U) == 0x7fa12345U,
+        "LWC1 did not load an uninterpreted word");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            memory.word(data + 8U) == 0xff800001U,
+        "SWC1 did not store an uninterpreted word");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_fpr(7U) == 0x80000000U,
+        "LWC1 signed offset did not wrap in the 32-bit address domain");
+
+  SparseMemory me_memory;
+  me_memory.map_zero(base, 4U);
+  me_memory.put_word(base, cop1_move(true, 8U, 31U));
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu1;
+  media_engine.write_gpr(8U, 0x7f812345U);
+  check(interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(31U) == 0x7f812345U,
+        "shared ME COP1 profile did not execute raw MTC1 transport");
+
+  memory.put_word(base + 20U, cop1_memory(false, 8U, 0U, 3));
+  pcpu::CpuState disabled(pcpu::CoreId::Main, base + 20U);
+  disabled.privilege = pcpu::PrivilegeMode::User;
+  disabled.cop0.exception_base = ebase;
+  disabled.cop0.bad_virtual_address = 0xdeadbeefU;
+  disabled.cop0.cause = 3U << 28U;
+  disabled.write_fpr(8U, 0x11223344U);
+  const auto unusable = interpreter.step(disabled, memory);
+  check(unusable.status == pcpu::StepStatus::ExceptionEntered &&
+            unusable.instruction != nullptr &&
+            unusable.instruction->id ==
+                psprecomp::allegrex::InstructionId::kLwc1 &&
+            ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled.cop0.epc == base + 20U &&
+            disabled.cop0.bad_virtual_address == 0xdeadbeefU &&
+            disabled.read_fpr(8U) == 0x11223344U &&
+            disabled.privilege == pcpu::PrivilegeMode::Kernel &&
+            disabled.pc == ebase,
+        "CU1-disabled LWC1 did not take CpU before address/effect handling");
+
+  pcpu::CpuState unaligned_load(pcpu::CoreId::Main, base + 20U);
+  unaligned_load.cop0.status = cu1;
+  unaligned_load.cop0.exception_base = ebase;
+  unaligned_load.cop0.cause = 2U << 28U;
+  unaligned_load.write_fpr(8U, 0xa5a5a5a5U);
+  check(interpreter.step(unaligned_load, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_load.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            ((unaligned_load.cop0.cause >> 28U) & 3U) == 2U &&
+            unaligned_load.cop0.bad_virtual_address == 3U &&
+            unaligned_load.read_fpr(8U) == 0xa5a5a5a5U,
+        "CU1-enabled misaligned LWC1 lost AdEL or changed its destination");
+
+  memory.put_word(base + 24U, cop1_memory(true, 9U, 0U, 3));
+  pcpu::CpuState unaligned_store(pcpu::CoreId::Main, base + 24U);
+  unaligned_store.cop0.status = cu1;
+  unaligned_store.cop0.exception_base = ebase;
+  unaligned_store.in_delay_slot = true;
+  unaligned_store.delay_slot_owner_pc = base + 20U;
+  unaligned_store.write_fpr(9U, 0x55667788U);
+  const auto old_zero_word = memory.word(0U);
+  check(interpreter.step(unaligned_store, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_store.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            (unaligned_store.cop0.cause & 0x80000000U) != 0U &&
+            unaligned_store.cop0.epc == base + 20U &&
+            unaligned_store.cop0.bad_virtual_address == 3U &&
+            memory.word(0U) == old_zero_word,
+        "delay-slot misaligned SWC1 lost AdES EPC/BD or changed memory");
+
+  BusFaultMemory load_bus(cop1_memory(false, 10U, 0U, 0x100));
+  pcpu::CpuState failed_load(pcpu::CoreId::Main, base);
+  failed_load.cop0.status = cu1;
+  failed_load.write_fpr(10U, 0xcafebabeU);
+  check(interpreter.step(failed_load, load_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_load.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_load.read_fpr(10U) == 0xcafebabeU,
+        "bus-faulted LWC1 changed its FPR destination");
+
+  BusFaultMemory store_bus(cop1_memory(true, 11U, 0U, 0x100));
+  pcpu::CpuState failed_store(pcpu::CoreId::Main, base);
+  failed_store.cop0.status = cu1;
+  failed_store.write_fpr(11U, 0x12345678U);
+  check(interpreter.step(failed_store, store_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_store.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_store.read_fpr(11U) == 0x12345678U,
+        "bus-faulted SWC1 changed COP1 state or missed DBE");
+
+  memory.put_word(base + 28U, cop1_move(false, 12U, 12U));
+  pcpu::CpuState nested(pcpu::CoreId::Main, base + 28U);
+  nested.cop0.status = (1U << 1U) | (1U << 22U);
+  nested.cop0.cause = 0x80000000U;
+  nested.cop0.epc = 0x81234560U;
+  nested.write_gpr(12U, 0x11111111U);
+  nested.write_fpr(12U, 0x22222222U);
+  check(interpreter.step(nested, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((nested.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((nested.cop0.cause >> 28U) & 3U) == 1U &&
+            (nested.cop0.cause & 0x80000000U) != 0U &&
+            nested.cop0.epc == 0x81234560U &&
+            nested.read_gpr(12U) == 0x11111111U &&
+            nested.read_fpr(12U) == 0x22222222U &&
+            nested.pc == 0xbfc00200U,
+        "nested-EXL MFC1 CpU entry overwrote EPC/BD or transfer state");
 }
 
 void test_syscall_exception_entry() {
@@ -1687,6 +1847,7 @@ int main() {
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
+    test_cop1_raw_transport_and_unusable_exception();
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();
     test_branch_and_likely_family();

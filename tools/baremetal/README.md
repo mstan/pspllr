@@ -102,3 +102,11 @@ not the hardware cache contract.
 is path-sorted JSON containing content hashes and byte sizes, with no absolute
 host paths or timestamps. Symlinks and other non-regular candidates are
 ignored for both halves of a pair.
+
+`instruction_census.py` is the reproducible decoder burndown boundary. Unlike
+the recursive inventory, it pins the exact 14 CPU/FPU/VFPU PRXs used by the
+plan-of-record totals, excludes the separate `icache` compatibility input,
+and classifies every little-endian word in each `.text` section against the
+declarative Main-CPU profile. Its JSON reports readiness and per-mnemonic
+counts; the M0 test locks the current totals so an ISA promotion cannot change
+the chart silently.
