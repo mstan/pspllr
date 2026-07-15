@@ -50,35 +50,46 @@ class SparseMemory final : public pcpu::Memory {
     return value;
   }
 
+  [[nodiscard]] std::uint8_t byte(const std::uint32_t address) const {
+    const auto found = bytes_.find(address);
+    if (found == bytes_.end()) throw std::runtime_error("test byte is unmapped");
+    return found->second;
+  }
+
   bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
                  std::uint32_t& value, pcpu::MemoryFault& fault) override {
-    return read_word(address, value, fault, "instruction fetch is unmapped");
+    return read(address, 4U, value, fault, "instruction fetch is unmapped");
   }
 
-  bool load_u32(const pcpu::CpuState&, const std::uint32_t address,
-                std::uint32_t& value, pcpu::MemoryFault& fault) override {
-    return read_word(address, value, fault, "word load is unmapped");
+  bool load(const pcpu::CpuState&, const std::uint32_t address,
+            const std::uint32_t size, std::uint32_t& value,
+            pcpu::MemoryFault& fault) override {
+    return read(address, size, value, fault, "data load is unmapped");
   }
 
-  bool store_u32(const pcpu::CpuState&, const std::uint32_t address,
-                 const std::uint32_t value,
-                 pcpu::MemoryFault& fault) override {
-    for (std::uint32_t index = 0; index < 4U; ++index) {
+  bool store(const pcpu::CpuState&, const std::uint32_t address,
+             const std::uint32_t value, const std::uint32_t size,
+             pcpu::MemoryFault& fault) override {
+    for (std::uint32_t index = 0; index < size; ++index) {
       if (bytes_.find(address + index) == bytes_.end()) {
         fault = {pcpu::MemoryFaultKind::AddressError, address,
-                 "word store is unmapped"};
+                 "data store is unmapped"};
         return false;
       }
     }
-    put_word(address, value);
+    for (std::uint32_t index = 0; index < size; ++index) {
+      bytes_[address + index] =
+          static_cast<std::uint8_t>(value >> (index * 8U));
+    }
     return true;
   }
 
  private:
-  bool read_word(const std::uint32_t address, std::uint32_t& value,
-                 pcpu::MemoryFault& fault, const char* message) const {
+  bool read(const std::uint32_t address, const std::uint32_t size,
+            std::uint32_t& value, pcpu::MemoryFault& fault,
+            const char* message) const {
     value = 0U;
-    for (std::uint32_t index = 0; index < 4U; ++index) {
+    for (std::uint32_t index = 0; index < size; ++index) {
       const auto found = bytes_.find(address + index);
       if (found == bytes_.end()) {
         fault = {pcpu::MemoryFaultKind::AddressError, address, message};
@@ -108,17 +119,17 @@ class BusFaultMemory final : public pcpu::Memory {
     return true;
   }
 
-  bool load_u32(const pcpu::CpuState&, const std::uint32_t address,
-                std::uint32_t&,
-                pcpu::MemoryFault& fault) override {
+  bool load(const pcpu::CpuState&, const std::uint32_t address,
+            std::uint32_t, std::uint32_t&,
+            pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::BusError, address,
              "synthetic data bus load error"};
     return false;
   }
 
-  bool store_u32(const pcpu::CpuState&, const std::uint32_t address,
-                 std::uint32_t,
-                 pcpu::MemoryFault& fault) override {
+  bool store(const pcpu::CpuState&, const std::uint32_t address,
+             std::uint32_t, std::uint32_t,
+             pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::BusError, address,
              "synthetic data bus store error"};
     return false;
@@ -285,7 +296,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 63U &&
+  check(executable == 69U &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -293,6 +304,8 @@ void test_executable_inventory_and_address_exceptions() {
   memory.map_zero(0x3800U, 0x20U);
   memory.put_word(0x3800U, lw(8U, 0U, 3));
   memory.put_word(0x3804U, sw(8U, 0U, 3));
+  memory.put_word(0x3808U, i_word(0x21U, 0U, 8U, 1U));
+  memory.put_word(0x380cU, i_word(0x29U, 0U, 8U, 1U));
   pcpu::CpuState load_state(pcpu::CoreId::Main, 0x3800U);
   load_state.privilege = pcpu::PrivilegeMode::User;
   load_state.cop0.exception_base = 0x81234200U;
@@ -317,6 +330,26 @@ void test_executable_inventory_and_address_exceptions() {
             (store_state.cop0.cause & 0x80000000U) != 0U,
         "delay-slot store did not enter COP0 AdES with Cause.BD/EPC");
 
+  BusFaultMemory odd_half_load(i_word(0x21U, 0U, 8U, 1U));
+  pcpu::CpuState half_load_state(pcpu::CoreId::Main, 0x3808U);
+  check(interpreter.step(half_load_state, odd_half_load).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            half_load_state.cop0.bad_virtual_address == 1U &&
+            ((half_load_state.cop0.cause >> 2U) & 0x1fU) == 4U,
+        "odd halfword load did not enter COP0 AdEL");
+
+  BusFaultMemory odd_half_store(i_word(0x29U, 0U, 8U, 1U));
+  pcpu::CpuState half_store_state(pcpu::CoreId::Main, 0x380cU);
+  half_store_state.in_delay_slot = true;
+  half_store_state.delay_slot_owner_pc = 0x3808U;
+  check(interpreter.step(half_store_state, odd_half_store).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            half_store_state.cop0.epc == 0x3808U &&
+            half_store_state.cop0.bad_virtual_address == 1U &&
+            ((half_store_state.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            (half_store_state.cop0.cause & 0x80000000U) != 0U,
+        "odd delay-slot halfword store lost AdES EPC/BD ownership");
+
   BusFaultMemory fetch_bus(0U);
   fetch_bus.fetch_fault_ = true;
   pcpu::CpuState fetch_bus_state(pcpu::CoreId::Main, 0x3900U);
@@ -332,6 +365,13 @@ void test_executable_inventory_and_address_exceptions() {
                 pcpu::StepStatus::ExceptionEntered &&
             ((load_bus_state.cop0.cause >> 2U) & 0x1fU) == 7U,
         "data bus load error was collapsed into AdEL");
+
+  BusFaultMemory zero_byte_load(i_word(0x20U, 8U, 0U, 0U));
+  pcpu::CpuState zero_byte_load_state(pcpu::CoreId::Main, 0x3904U);
+  check(interpreter.step(zero_byte_load_state, zero_byte_load).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((zero_byte_load_state.cop0.cause >> 2U) & 0x1fU) == 7U,
+        "load to $zero skipped the faulting byte access");
 
   BusFaultMemory store_bus(sw(8U, 0U, 0x100));
   pcpu::CpuState store_bus_state(pcpu::CoreId::Main, 0x3908U);
@@ -655,6 +695,62 @@ void test_multiply_divide_unit_family() {
             div_overflow.hi == 0xffffffffU &&
             div_overflow.lo == 0x80000000U,
         "provisional exceptional division policy diverged");
+}
+
+void test_scalar_byte_halfword_memory_family() {
+  constexpr std::uint32_t base = 0x3f00U;
+  constexpr std::uint32_t data = 0x0200U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 4U);
+  memory.put_word(data, 0x80ff7f01U);
+  const std::uint32_t program[] = {
+      i_word(0x20U, 8U, 10U, 3U), i_word(0x24U, 8U, 11U, 2U),
+      i_word(0x21U, 8U, 12U, 2U), i_word(0x25U, 8U, 13U, 2U),
+      i_word(0x28U, 8U, 9U, 1U),  i_word(0x29U, 8U, 9U, 2U),
+  };
+  for (std::size_t index = 0; index < sizeof(program) / sizeof(program[0]);
+       ++index) {
+    memory.put_word(base + static_cast<std::uint32_t>(index * 4U),
+                    program[index]);
+  }
+  pcpu::CpuState state(pcpu::CoreId::Main, base);
+  state.write_gpr(8U, data);
+  state.write_gpr(9U, 0xa1b2c3d4U);
+  pcpu::Interpreter interpreter;
+  for (std::size_t index = 0; index < sizeof(program) / sizeof(program[0]);
+       ++index) {
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+          "scalar byte/halfword memory instruction faulted");
+  }
+  check(state.read_gpr(10U) == 0xffffff80U &&
+            state.read_gpr(11U) == 0xffU &&
+            state.read_gpr(12U) == 0xffff80ffU &&
+            state.read_gpr(13U) == 0x80ffU,
+        "byte/halfword sign or zero extension diverged");
+  check(memory.word(data) == 0xc3d4d401U,
+        "byte/halfword stores did not preserve neighboring bytes");
+
+  memory.put_word(base + 0x18U, i_word(0x24U, 8U, 14U, 0x0204U));
+  pcpu::CpuState wrapped_address(pcpu::CoreId::Main, base + 0x18U);
+  wrapped_address.write_gpr(8U, 0xfffffffcU);
+  check(interpreter.step(wrapped_address, memory).status ==
+                pcpu::StepStatus::Retired &&
+            wrapped_address.read_gpr(14U) == 1U,
+        "scalar-memory effective address did not wrap modulo 2^32");
+
+  // The generic memory contract preflights the whole access, so a failed
+  // aligned halfword store cannot leave its first byte modified.
+  memory.map_zero(data + 4U, 1U);
+  memory.put_word(base + 0x20U, i_word(0x29U, 8U, 9U, 4U));
+  pcpu::CpuState partial_store(pcpu::CoreId::Main, base + 0x20U);
+  partial_store.write_gpr(8U, data);
+  partial_store.write_gpr(9U, 0x11223344U);
+  check(interpreter.step(partial_store, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((partial_store.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            memory.byte(data + 4U) == 0U,
+        "failed halfword store was not atomic before AdES");
 }
 
 void test_jump_and_link_ordering() {
@@ -1129,6 +1225,48 @@ void test_hardware_ordered_dynamic_code_visibility() {
         "D writeback/invalidate then I invalidate did not expose new code");
 }
 
+void test_scalar_store_machine_cache_visibility() {
+  constexpr std::uint32_t code = 0x08006000U;
+  constexpr std::uint32_t data = 0x08007000U;
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  psprecomp::memory::MachineMemory memory(profile);
+  pcpu::MemoryFault fault;
+  check(memory.device_write(code, i_word(0x28U, 8U, 9U, 1U), 4U, fault) &&
+            memory.device_write(code + 4U, i_word(0x29U, 8U, 9U, 2U), 4U,
+                                fault) &&
+            memory.device_write(code + 8U, i_word(0x28U, 8U, 9U, 0U), 4U,
+                                fault) &&
+            memory.device_write(data, 0x11223344U, 4U, fault),
+        "failed to place scalar-store cache fixture");
+  pcpu::CpuState state(pcpu::CoreId::Main, code);
+  state.write_gpr(8U, data);
+  state.write_gpr(9U, 0xaabbccddU);
+  pcpu::Interpreter interpreter;
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+        "cached scalar stores faulted");
+  std::uint32_t value = 0U;
+  check(memory.device_read(data, 4U, value, fault) && value == 0x11223344U,
+        "cached byte/halfword stores leaked before D writeback");
+  check(memory.load(state, data, 4U, value, fault) && value == 0xccdddd44U,
+        "CPU did not observe its cached byte/halfword stores");
+  check(memory.cache_operation(
+            state, psprecomp::memory::CacheOperation::DataWriteback, data, 4U,
+            fault) &&
+            memory.device_read(data, 4U, value, fault) &&
+            value == 0xccdddd44U,
+        "D writeback did not expose cached scalar stores to the device");
+
+  state.pc = code + 8U;
+  state.next_pc = code + 12U;
+  state.write_gpr(8U, data | 0x40000000U);
+  state.write_gpr(9U, 0xaaU);
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            memory.device_read(data, 4U, value, fault) &&
+            value == 0xccddddaaU,
+        "uncached byte store was not immediately device-visible");
+}
+
 }  // namespace
 
 int main() {
@@ -1139,6 +1277,7 @@ int main() {
     test_branch_and_likely_family();
     test_nontrapping_integer_alu_family();
     test_multiply_divide_unit_family();
+    test_scalar_byte_halfword_memory_family();
     test_jump_and_link_ordering();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
@@ -1150,6 +1289,7 @@ int main() {
     test_prebuilt_icache_entry_to_import_boundary();
     test_prebuilt_icache_main_to_cache_import_boundary();
     test_hardware_ordered_dynamic_code_visibility();
+    test_scalar_store_machine_cache_visibility();
     std::cout << "CPU executor tests passed\n";
     return 0;
   } catch (const std::exception& error) {

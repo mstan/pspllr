@@ -32,12 +32,15 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 63 instructions to the shared decoded
+The M0 executable slice currently binds 69 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
-word loads/stores, and direct/register control flow including the regular and
-likely integer branch families. The multiply/divide unit uses explicit
+byte, halfword, and word loads/stores, and direct/register control flow
+including the regular and likely integer branch families. Byte and halfword
+loads preserve Allegrex sign/zero extension; halfword alignment faults before
+effects, and byte and halfword stores use the same functional D-cache path as
+word stores. The multiply/divide unit uses explicit
 modulo-2^64 arithmetic. Its divide-by-zero and signed-overflow bit patterns are
 a provisional PPSSPP-compatible policy, implemented without host undefined
 behavior; hardware evidence for those exceptional inputs remains open. The

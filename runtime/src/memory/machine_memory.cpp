@@ -350,18 +350,19 @@ bool MachineMemory::fetch_u32(const cpu::CpuState& state,
   return cpu_read(state, CpuReadKind::Instruction, address, 4U, value, fault);
 }
 
-bool MachineMemory::load_u32(const cpu::CpuState& state,
-                             const std::uint32_t address,
-                             std::uint32_t& value,
-                             cpu::MemoryFault& fault) {
-  return cpu_read(state, CpuReadKind::Data, address, 4U, value, fault);
+bool MachineMemory::load(const cpu::CpuState& state,
+                         const std::uint32_t address,
+                         const std::uint32_t size, std::uint32_t& value,
+                         cpu::MemoryFault& fault) {
+  return cpu_read(state, CpuReadKind::Data, address, size, value, fault);
 }
 
-bool MachineMemory::store_u32(const cpu::CpuState& state,
-                              const std::uint32_t address,
-                              const std::uint32_t value,
-                              cpu::MemoryFault& fault) {
-  return cpu_write(state, address, value, 4U, fault);
+bool MachineMemory::store(const cpu::CpuState& state,
+                          const std::uint32_t address,
+                          const std::uint32_t value,
+                          const std::uint32_t size,
+                          cpu::MemoryFault& fault) {
+  return cpu_write(state, address, value, size, fault);
 }
 
 bool MachineMemory::cpu_read(const cpu::CpuState& state,

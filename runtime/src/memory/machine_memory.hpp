@@ -46,10 +46,12 @@ class MachineMemory final : public cpu::Memory {
 
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override;
-  bool load_u32(const cpu::CpuState& state, std::uint32_t address,
-                std::uint32_t& value, cpu::MemoryFault& fault) override;
-  bool store_u32(const cpu::CpuState& state, std::uint32_t address,
-                 std::uint32_t value, cpu::MemoryFault& fault) override;
+  bool load(const cpu::CpuState& state, std::uint32_t address,
+            std::uint32_t size, std::uint32_t& value,
+            cpu::MemoryFault& fault) override;
+  bool store(const cpu::CpuState& state, std::uint32_t address,
+             std::uint32_t value, std::uint32_t size,
+             cpu::MemoryFault& fault) override;
 
   bool cpu_read(const cpu::CpuState& state, CpuReadKind kind,
                 std::uint32_t virtual_address, std::uint32_t size,

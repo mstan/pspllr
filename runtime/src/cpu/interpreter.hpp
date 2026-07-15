@@ -20,10 +20,21 @@ class Memory {
   virtual ~Memory() = default;
   virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;
-  virtual bool load_u32(const CpuState& state, std::uint32_t address,
-                        std::uint32_t& value, MemoryFault& fault) = 0;
-  virtual bool store_u32(const CpuState& state, std::uint32_t address,
-                         std::uint32_t value, MemoryFault& fault) = 0;
+  virtual bool load(const CpuState& state, std::uint32_t address,
+                    std::uint32_t size, std::uint32_t& value,
+                    MemoryFault& fault) = 0;
+  virtual bool store(const CpuState& state, std::uint32_t address,
+                     std::uint32_t value, std::uint32_t size,
+                     MemoryFault& fault) = 0;
+
+  bool load_u32(const CpuState& state, const std::uint32_t address,
+                std::uint32_t& value, MemoryFault& fault) {
+    return load(state, address, 4U, value, fault);
+  }
+  bool store_u32(const CpuState& state, const std::uint32_t address,
+                 const std::uint32_t value, MemoryFault& fault) {
+    return store(state, address, value, 4U, fault);
+  }
 };
 
 enum class StepStatus : std::uint8_t { Retired, ExceptionEntered, Faulted };

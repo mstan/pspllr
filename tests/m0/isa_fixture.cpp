@@ -140,13 +140,13 @@ int main() {
   check(decode_main(0xB0E31234u).status == DecodeStatus::kProfileViolation,
         "mtvme accepted on main CPU");
 
-  auto ordinary_me = decode_media_engine(0x8085FFF0u, context);
+  auto ordinary_me = decode_media_engine(0x8885FFF0u, context);
   check(ordinary_me.status == DecodeStatus::kDecoded && ordinary_me.instruction != nullptr &&
-            ordinary_me.instruction->mnemonic == "lb",
+            ordinary_me.instruction->mnemonic == "lwl",
         "shared integer opcode was not exposed to the ME profile");
   check(!execution_gate(ordinary_me, gate_diagnostic),
         "metadata-only integer opcode passed execution gate");
-  check(gate_diagnostic.raw_word == 0x8085FFF0u && gate_diagnostic.pc == context.pc,
+  check(gate_diagnostic.raw_word == 0x8885FFF0u && gate_diagnostic.pc == context.pc,
         "metadata-only execution rejection lost word/provenance");
 
   auto unknown = decode_main(0xFFFFFFFFu, context);

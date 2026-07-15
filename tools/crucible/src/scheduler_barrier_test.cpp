@@ -26,15 +26,15 @@ class NopMemory final : public pcpu::Memory {
     return true;
   }
 
-  bool load_u32(const pcpu::CpuState&, std::uint32_t address, std::uint32_t&,
-                pcpu::MemoryFault& fault) override {
+  bool load(const pcpu::CpuState&, std::uint32_t address, std::uint32_t,
+            std::uint32_t&, pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::AddressError, address,
              "unexpected scheduler barrier load"};
     return false;
   }
 
-  bool store_u32(const pcpu::CpuState&, std::uint32_t address, std::uint32_t,
-                 pcpu::MemoryFault& fault) override {
+  bool store(const pcpu::CpuState&, std::uint32_t address, std::uint32_t,
+             std::uint32_t, pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::AddressError, address,
              "unexpected scheduler barrier store"};
     return false;

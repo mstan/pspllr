@@ -199,7 +199,13 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kOri:
     case allegrex::InstructionId::kXori:
     case allegrex::InstructionId::kLui:
+    case allegrex::InstructionId::kLb:
+    case allegrex::InstructionId::kLh:
     case allegrex::InstructionId::kLw:
+    case allegrex::InstructionId::kLbu:
+    case allegrex::InstructionId::kLhu:
+    case allegrex::InstructionId::kSb:
+    case allegrex::InstructionId::kSh:
     case allegrex::InstructionId::kSw:
       return true;
     default:
@@ -512,40 +518,59 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                       decoded.operands[1].raw << 16U);
       linear_advance(state, old_next_pc);
       break;
-    case allegrex::InstructionId::kLw: {
+    case allegrex::InstructionId::kLb:
+    case allegrex::InstructionId::kLh:
+    case allegrex::InstructionId::kLw:
+    case allegrex::InstructionId::kLbu:
+    case allegrex::InstructionId::kLhu: {
       const std::uint32_t address =
           state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
           static_cast<std::uint32_t>(decoded.operands[2].signed_value);
       std::uint32_t value = 0U;
-      if ((address & 3U) != 0U) {
+      const bool halfword = id == allegrex::InstructionId::kLh ||
+                            id == allegrex::InstructionId::kLhu;
+      const bool word_load = id == allegrex::InstructionId::kLw;
+      const std::uint32_t size = word_load ? 4U : (halfword ? 2U : 1U);
+      if ((address & (size - 1U)) != 0U) {
         return address_exception(state, ExceptionCode::AddressErrorLoad, word,
                                  address, decoded.instruction);
       }
-      if (!memory.load_u32(state, address, value, memory_fault)) {
+      if (!memory.load(state, address, size, value, memory_fault)) {
         const auto code = memory_fault.kind == MemoryFaultKind::BusError
                               ? ExceptionCode::DataBusError
                               : ExceptionCode::AddressErrorLoad;
         return address_exception(state, code, word, address,
                                  decoded.instruction);
       }
+      if (id == allegrex::InstructionId::kLb && (value & 0x80U) != 0U) {
+        value |= 0xffffff00U;
+      } else if (id == allegrex::InstructionId::kLh &&
+                 (value & 0x8000U) != 0U) {
+        value |= 0xffff0000U;
+      }
       state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
                       value);
       linear_advance(state, old_next_pc);
       break;
     }
+    case allegrex::InstructionId::kSb:
+    case allegrex::InstructionId::kSh:
     case allegrex::InstructionId::kSw: {
       const std::uint32_t address =
           state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
           static_cast<std::uint32_t>(decoded.operands[2].signed_value);
-      if ((address & 3U) != 0U) {
+      const bool halfword = id == allegrex::InstructionId::kSh;
+      const bool word_store = id == allegrex::InstructionId::kSw;
+      const std::uint32_t size = word_store ? 4U : (halfword ? 2U : 1U);
+      if ((address & (size - 1U)) != 0U) {
         return address_exception(state, ExceptionCode::AddressErrorStore,
                                  word, address, decoded.instruction);
       }
-      if (!memory.store_u32(
+      if (!memory.store(
               state, address,
               state.read_gpr(
                   static_cast<std::uint8_t>(decoded.operands[1].raw)),
-              memory_fault)) {
+              size, memory_fault)) {
         const auto code = memory_fault.kind == MemoryFaultKind::BusError
                               ? ExceptionCode::DataBusError
                               : ExceptionCode::AddressErrorStore;
