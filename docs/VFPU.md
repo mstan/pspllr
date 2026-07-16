@@ -32,7 +32,9 @@ validity: guest loads and MTV initialize it, while MFV/SVS/SVQ reads of an
 uninitialized scalar fail closed instead of turning C++ zero-initialization
 into an undocumented PSP reset value. `VWB.Q` is decoded separately from SVQ
 but remains recognized-unimplemented until its write-buffer/cache behavior is
-proven.
+proven. `LVLQ/LVRQ/SVLQ/SVRQ` are also recognized separately but remain
+execution-gated: successful lane mapping is known, while later-word fault and
+partial cache/register commit behavior lacks a hardware oracle.
 
 Per-thread lazy VFPU ownership and context save/restore are guest kernel
 behavior. Initial matrix contents are not assumed defined. Transcendental

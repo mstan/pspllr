@@ -58,8 +58,10 @@ cases = {
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
     "profile violation":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfvme')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
-    "profile violation: main-only VFPU instruction":
+    "profile violation: main-only instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfv')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
+    "profile violation: interrupt control":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfic')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "profile violation: shared COP1 instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
 }

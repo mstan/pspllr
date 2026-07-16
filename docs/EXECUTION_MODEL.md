@@ -98,8 +98,13 @@ generic reset or ME construction. `BC1F/T/FL/TL` use FCR31.FCC0 bit 23
 with the same delay/likely-annul machinery as integer branches and check CU1
 before condition or control-flow effects. These strict rows move another 52
 words to executable, yielding 351,546 executable and 1,346 unknown. The five
-CTC1-to-FCR31 words remain unknown until write-before-FPE exception-code-15
-semantics are implemented.
+CTC1-to-FCR31 words remain non-executable until write-before-FPE
+exception-code-15 semantics are implemented. They are decoded as
+recognized-unimplemented, alongside the exact 42-word `MFIC/MTIC` rd=0 subset
+and 364 partial-quad `LVLQ/LVRQ/SVLQ/SVRQ` words. This leaves 351,546
+executable, 415 explicitly execution-gated, and 935 unknown. Interrupt-control
+privilege/latency/admission and partial-quad fault commit remain required
+before either family can become executable.
 Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest

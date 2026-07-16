@@ -62,12 +62,15 @@ int main() {
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
       {0x460060C6u, "movs"}, {0x4600FFC6u, "movs"},
       {0x44420000u, "cfc1_fcr0"}, {0x4443F800u, "cfc1_fcr31"},
-      {0x44C40000u, "ctc1_fcr0"},
+      {0x44C40000u, "ctc1_fcr0"}, {0x44C2F800u, "ctc1_fcr31"},
       {0x4500FFFEu, "bc1f"}, {0x45010003u, "bc1t"},
       {0x45020003u, "bc1fl"}, {0x45030003u, "bc1tl"},
       {0x4862003Fu, "mfv"}, {0x48E4007Fu, "mtv"},
       {0xC864FFF3u, "lvs"}, {0xE864FFF3u, "svs"},
       {0xD864FFF1u, "lvq"}, {0xF864FFF1u, "svq"},
+      {0xD480000Cu, "lvlq"}, {0xD4800002u, "lvrq"},
+      {0xF4A1000Cu, "svlq"}, {0xF4A10002u, "svrq"},
+      {0x70020024u, "mfic"}, {0x70040026u, "mtic"},
       {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
   };
   for (const auto& vector : vectors) {
@@ -220,18 +223,44 @@ int main() {
     check((cfc.status == DecodeStatus::kDecoded) == supported_cfc,
           "CFC1 control-index rejection set diverged");
     const auto ctc = decode_main(0x44C20000u | (control << 11U));
-    check((ctc.status == DecodeStatus::kDecoded) == (control == 0U),
+    check((ctc.status == DecodeStatus::kDecoded) ==
+              (control == 0U || control == 31U),
           "CTC1 control-index rejection set diverged");
   }
   check(decode_main(0x44420001u).status == DecodeStatus::kUnknown &&
             decode_main(0x44C20001u).status == DecodeStatus::kUnknown,
         "COP1 control move accepted nonzero fixed low bits");
+  const auto ctc1_fcr31 = decode_main(0x44C2F800u);
+  check(ctc1_fcr31.status == DecodeStatus::kDecoded &&
+            ctc1_fcr31.instruction != nullptr &&
+            ctc1_fcr31.instruction->readiness ==
+                ExecutionReadiness::kRecognizedUnimplemented &&
+            !execution_gate(ctc1_fcr31, gate_diagnostic),
+        "CTC1 FCR31 did not remain loudly execution-gated");
   check(decode_main(0x45040000u).status == DecodeStatus::kUnknown,
         "BC1 accepted a reserved condition-selector encoding");
   check(decode_media_engine(0x44420000u).status ==
                 DecodeStatus::kProfileViolation &&
             decode_media_engine(0x45030003u).status == DecodeStatus::kDecoded,
         "unproven ME FCR values or shared BC1 profile exposure diverged");
+  check(decode_main(0x70020824u).status == DecodeStatus::kUnknown &&
+            decode_main(0x70220024u).status == DecodeStatus::kUnknown,
+        "MFIC accepted an unproven IC register or nonzero fixed rs field");
+  for (const std::uint32_t word :
+       {0xD480000Cu, 0xD4800002u, 0xF4A1000Cu, 0xF4A10002u,
+        0x70020024u, 0x70040026u}) {
+    const auto blocked = decode_main(word);
+    check(blocked.status == DecodeStatus::kDecoded &&
+              blocked.instruction != nullptr &&
+              blocked.instruction->readiness ==
+                  ExecutionReadiness::kRecognizedUnimplemented &&
+              !execution_gate(blocked, gate_diagnostic),
+          "evidence-classified blocked instruction passed execution gate");
+  }
+  check(decode_media_engine(0xD480000Cu).status ==
+                DecodeStatus::kProfileViolation &&
+            decode_media_engine(0x70020024u).status == DecodeStatus::kDecoded,
+        "partial VFPU or shared interrupt-control profile diverged");
   check(decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
             decode_main(0x48E400FFu).status == DecodeStatus::kUnknown,
         "VFPU raw transport accepted control-register encodings");

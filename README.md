@@ -45,8 +45,13 @@ leaving 1,690 unknown and four recognized-unimplemented words.
 Raw `MOV.S` copies add 292 executable words without host floating-point
 semantics, leaving 1,398 unknown and the same four gated `VWB.Q` words.
 Hardware-pinned FCR reads, ignored FCR0 writes, and `BC1F/T/FL/TL` move 52
-more words to executable and leave 1,346 unknown. `CTC1 FCR31` remains unknown
-until floating-point exception code 15 and write-before-trap ordering exist.
+more words to executable and leave 1,346 unknown. `CTC1 FCR31` remains
+non-executable until floating-point exception code 15 and write-before-trap
+ordering exist.
+Strict decoding now classifies its five words, 42 boot-critical `MFIC/MTIC`
+words, and 364 partial-quad VFPU words as recognized-unimplemented. The totals
+therefore remain 351,546 executable while 415 are explicitly gated and 935
+remain unknown; no blocked family is counted as runnable.
 The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.

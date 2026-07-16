@@ -70,10 +70,12 @@ IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
     ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq", "cfc1_fcr0",
      "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
-     "cfc1_fcr31", "ctc1_fcr0"))
+     "cfc1_fcr31", "ctc1_fcr0", "ctc1_fcr31", "lvlq", "lvrq",
+     "svlq", "svrq"))
 SHARED_COP1_PROFILE_CONTRACT = frozenset(
     ("mfc1", "mtc1", "lwc1", "swc1", "movs", "bc1f", "bc1t",
      "bc1fl", "bc1tl"))
+SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT = frozenset(("mfic", "mtic"))
 
 
 class GenError(Exception):
@@ -152,11 +154,15 @@ def validate(spec):
             fail("%s: profile violation: ME instruction exposed outside ME" % row.name)
         if (row.name in MAIN_ONLY_PROFILE_CONTRACT and
                 row.profiles != ("main",)):
-            fail("%s: profile violation: main-only VFPU instruction exposed outside main" %
+            fail("%s: profile violation: main-only instruction exposed outside main" %
                  row.name)
         if (row.name in SHARED_COP1_PROFILE_CONTRACT and
                 row.profiles != ("main", "me")):
             fail("%s: profile violation: shared COP1 instruction hidden from a core" %
+                 row.name)
+        if (row.name in SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT and
+                row.profiles != ("main", "me")):
+            fail("%s: profile violation: interrupt control hidden from a core" %
                  row.name)
 
     for i, left in enumerate(rows):

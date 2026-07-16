@@ -31,8 +31,8 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["readiness"], {
             "executable": 351546,
             "metadata_only": 0,
-            "recognized_unimplemented": 4,
-            "unknown": 1346,
+            "recognized_unimplemented": 415,
+            "unknown": 935,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
@@ -46,6 +46,13 @@ class InstructionCensusTest(unittest.TestCase):
              "lvq": 316, "svq": 341})
         self.assertEqual(report["mnemonics"]["vwbq"], 4)
         self.assertEqual(report["mnemonics"]["movs"], 292)
+        self.assertEqual(report["mnemonics"]["ctc1_fcr31"], 5)
+        self.assertEqual(report["mnemonics"]["mfic"], 14)
+        self.assertEqual(report["mnemonics"]["mtic"], 28)
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("lvlq", "lvrq", "svlq", "svrq")},
+            {"lvlq": 90, "lvrq": 90, "svlq": 92, "svrq": 92})
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("cfc1_fcr0", "cfc1_fcr25", "cfc1_fcr26",

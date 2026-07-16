@@ -207,6 +207,8 @@ ROWS = [
         **COP1_CONTROL_EXEC),
     Row("ctc1_fcr0", 0x44C00000, (RT,), ("main",), vectors=v(0x44C00000),
         **COP1_CONTROL_EXEC),
+    Row("ctc1_fcr31", 0x44C0F800, (RT,), ("main",),
+        "recognized_unimplemented", vectors=v(0x44C0F800)),
     Row("bc1f", 0x45000000, (IMM,), control="branch",
         vectors=v(0x45000000), **COP1_BRANCH_EXEC),
     Row("bc1t", 0x45010000, (IMM,), control="branch",
@@ -246,6 +248,14 @@ ROWS = [
     # Its write-buffer/cache effects are not yet proven by the runtime model.
     Row("vwbq", 0xF8000002, (RS, VT5, IMM14, VT1), ("main",),
         "recognized_unimplemented", vectors=v(0xF8000002)),
+    Row("lvlq", 0xD4000000, (RS, VT5, IMM14, VT1), ("main",),
+        "recognized_unimplemented", vectors=v(0xD4000000)),
+    Row("lvrq", 0xD4000002, (RS, VT5, IMM14, VT1), ("main",),
+        "recognized_unimplemented", vectors=v(0xD4000002)),
+    Row("svlq", 0xF4000000, (RS, VT5, IMM14, VT1), ("main",),
+        "recognized_unimplemented", vectors=v(0xF4000000)),
+    Row("svrq", 0xF4000002, (RS, VT5, IMM14, VT1), ("main",),
+        "recognized_unimplemented", vectors=v(0xF4000002)),
 
     # Allegrex SPECIAL3 extensions.
     Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
@@ -265,6 +275,12 @@ ROWS = [
         vectors=v(0xB0E00000)),
     Row("dbreak", 0x7000003F, (), ("me",), "recognized_unimplemented",
         control="exception", vectors=v(0x7000003F)),
+    # rd=0 is the only hardware-corpus IC-register selector. Privilege,
+    # Status.IE aliasing, and pending-interrupt latency block execution.
+    Row("mfic", 0x70000024, (RT,), readiness="recognized_unimplemented",
+        vectors=v(0x70000024)),
+    Row("mtic", 0x70000026, (RT,), readiness="recognized_unimplemented",
+        vectors=v(0x70000026)),
 ]
 
 
