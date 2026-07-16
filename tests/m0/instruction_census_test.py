@@ -29,10 +29,10 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(len(report["programs"]), 14)
         self.assertEqual(report["total_words"], 352896)
         self.assertEqual(report["readiness"], {
-            "executable": 351546,
+            "executable": 351614,
             "metadata_only": 0,
             "recognized_unimplemented": 415,
-            "unknown": 935,
+            "unknown": 867,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
@@ -49,6 +49,10 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["mnemonics"]["ctc1_fcr31"], 5)
         self.assertEqual(report["mnemonics"]["mfic"], 14)
         self.assertEqual(report["mnemonics"]["mtic"], 28)
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("vpfxs", "vpfxt", "vpfxd")},
+            {"vpfxs": 55, "vpfxt": 7, "vpfxd": 6})
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("lvlq", "lvrq", "svlq", "svrq")},

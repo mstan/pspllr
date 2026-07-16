@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 104 instructions to the shared decoded
+The M0 executable slice currently binds 107 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -101,8 +101,13 @@ words to executable, yielding 351,546 executable and 1,346 unknown. The five
 CTC1-to-FCR31 words remain non-executable until write-before-FPE
 exception-code-15 semantics are implemented. They are decoded as
 recognized-unimplemented, alongside the exact 42-word `MFIC/MTIC` rd=0 subset
-and 364 partial-quad `LVLQ/LVRQ/SVLQ/SVRQ` words. This leaves 351,546
-executable, 415 explicitly execution-gated, and 935 unknown. Interrupt-control
+and 364 partial-quad `LVLQ/LVRQ/SVLQ/SVRQ` words. Exact Main-only
+`VPFXS`/`VPFXT`/`VPFXD` producers then move 68 words to executable raw
+architected state, leaving 351,614 executable, 415 explicitly execution-gated,
+and 867 unknown. Prefix reset contents remain invalid until a producer writes
+them; producers overwrite only their selected S/T/D state and mark it pending.
+Consumers and VFPU control moves remain fail-closed so they cannot read, apply,
+or consume this state early. Interrupt-control
 privilege/alias/latency and partial-quad fault commit remain required
 before either family can become executable.
 Generic asynchronous interrupt admission is now a separate scheduler boundary,
@@ -128,7 +133,7 @@ pre-IPL vector at `0xBFC00200`.
 Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
 interpreter substrate, not the complete crossing contract above: COP1
-arithmetic/control and FCSR, VFPU control/prefix/arithmetic, VME, LL/SC
+arithmetic/control and FCSR, VFPU control/prefix-consumer/arithmetic, VME, LL/SC
 execution, full privilege and PSP interrupt-controller state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
 

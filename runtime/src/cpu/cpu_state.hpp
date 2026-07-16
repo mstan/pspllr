@@ -71,12 +71,23 @@ struct Cop1State final {
 };
 
 struct VfpuState final {
+  struct Prefix final {
+    std::uint32_t raw{};
+    bool valid{};
+    bool pending{};
+  };
+
   // The 7-bit scalar encoding is the architectural identity. Vector and
   // matrix names are overlapping views over these 128 uninterpreted words.
   std::array<std::uint32_t, 128> vpr{};
   // Reset contents are not hardware-defined. Validity prevents deterministic
   // host initialization from becoming an accidental guest reset contract.
   std::array<bool, 128> valid{};
+  // Prefix reset contents are likewise not pinned. Producers make their raw
+  // state valid and pending; later consumers must apply and clear it atomically.
+  Prefix source_prefix;
+  Prefix target_prefix;
+  Prefix destination_prefix;
 };
 
 struct CpuState final {

@@ -8,12 +8,12 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 104
+and an initial shared-decoder CPU/event executor exist. The executor binds 107
 scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, and `BREAK`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
 maintains independent Main/ME timelines, and
-classifies 351,546 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
+classifies 351,614 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
 executable. Raw `MFC1`/`MTC1` and `LWC1`/`SWC1` transport moved 1,229 words
 from unknown to executable; correcting the hardware-proven `SEB` low bit moved
 105 more. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and aligned transactional
@@ -26,7 +26,10 @@ fail-closed until the floating-point exception path exists. Strict
 recognized-unimplemented rows now isolate the five FCR31 writes, 42
 boot-critical `MFIC/MTIC` words, and 364 partial-quad VFPU words. That leaves
 351,546 executable, 415 explicitly gated, and 935 unknown without pretending
-the missing interrupt-control or partial-fault semantics execute.
+the missing interrupt-control or partial-fault semantics execute. Exact
+`VPFXS`/`VPFXT`/`VPFXD` producers now move 68 more words into raw pending
+architected state, leaving 351,614 executable and 867 unknown while consumers
+remain fail-closed until apply/consume semantics land.
 The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
 applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
 zero-cost pre-fetch barrier, including at zero instruction budget. PSP INTC

@@ -60,6 +60,8 @@ FT = Operand("ft", 16, 5)
 FS = Operand("fs", 11, 5)
 FD = Operand("fd", 6, 5)
 VPR7 = Operand("vpr7", 0, 7)
+PREFIX_ST = Operand("prefix_st", 0, 20)
+PREFIX_D = Operand("prefix_d", 0, 12)
 VT5 = Operand("vt5", 16, 5)
 VT2 = Operand("vt2", 0, 2)
 VT1 = Operand("vt1", 0, 1)
@@ -115,6 +117,10 @@ VFPU_TRANSPORT_EXEC = {
 VFPU_MEMORY_EXEC = {
     "readiness": "executable",
     "semantics_binding": "vfpu_memory_v1",
+}
+VFPU_PREFIX_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "vfpu_prefix_v1",
 }
 
 
@@ -224,6 +230,15 @@ ROWS = [
         vectors=v(0x48600000), **VFPU_TRANSPORT_EXEC),
     Row("mtv", 0x48E00000, (RT, VPR7), ("main",),
         vectors=v(0x48E00000), **VFPU_TRANSPORT_EXEC),
+
+    # Prefix producers store raw architected state. Consumers remain a
+    # separate tranche because they must apply and atomically consume it.
+    Row("vpfxs", 0xDC000000, (PREFIX_ST,), ("main",),
+        vectors=v(0xDC000000), **VFPU_PREFIX_EXEC),
+    Row("vpfxt", 0xDD000000, (PREFIX_ST,), ("main",),
+        vectors=v(0xDD000000), **VFPU_PREFIX_EXEC),
+    Row("vpfxd", 0xDE000000, (PREFIX_D,), ("main",),
+        vectors=v(0xDE000000), **VFPU_PREFIX_EXEC),
 
     # Loads/stores and cache visibility operations. No memory ABI is implied.
     *[i(name, op, **(EXEC if name in ("lb", "lh", "lwl", "lw", "lbu",
@@ -341,6 +356,7 @@ SEMANTICS_BINDINGS = (
     "cop1_branch_v1",
     "vfpu_transport_v1",
     "vfpu_memory_v1",
+    "vfpu_prefix_v1",
 )
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",

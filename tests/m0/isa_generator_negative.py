@@ -52,6 +52,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'bc1f')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "lvq: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "vpfxs: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'vpfxs')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='vfpu_transport_v1')",
     "required selector contract differs from generator contract":
         "SELECTOR_TABLES.pop('cop2_rs')\nREQUIRED_SELECTOR_TABLES = tuple(name for name in REQUIRED_SELECTOR_TABLES if name != 'cop2_rs')",
     "too many operands":

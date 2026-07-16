@@ -421,10 +421,11 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 104U &&
+  check(executable == 107U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kVpfxs) &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -1206,6 +1207,154 @@ void test_vfpu_raw_transport_and_transactional_memory() {
             nested.read_vpr(12U) == 0x22222222U &&
             nested.pc == 0xbfc00200U,
         "nested-EXL MFV CpU entry overwrote EPC/BD or transport state");
+}
+
+void test_vfpu_prefix_producers() {
+  constexpr std::uint32_t base = 0x3bc0U;
+  constexpr std::uint32_t data = 0x800U;
+  constexpr std::uint32_t cu2 = 1U << 30U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 0x10U);
+  memory.put_word(base, 0xdc00f824U);
+  memory.put_word(base + 4U, 0xdd001f25U);
+  memory.put_word(base + 8U, 0xde000055U);
+  memory.put_word(base + 12U, 0xdc000123U);
+  memory.put_word(base + 16U, 0xd000a0a0U);
+  memory.put_word(base + 20U, 0x48620083U);
+  memory.put_word(base + 24U, beq(0U, 0U, 1));
+  memory.put_word(base + 28U, 0xdc000456U);
+  memory.put_word(base + 32U, branch(0x15U, 0U, 0U, 1));
+  memory.put_word(base + 36U, 0xdc000789U);
+  memory.put_word(base + 40U, vfpu_move(true, 8U, 0U));
+  memory.put_word(base + 44U,
+                  vfpu_memory(0xd8000000U, 0U, 9U, 0));
+  for (std::uint32_t lane = 0U; lane < 4U; ++lane) {
+    memory.put_word(data + lane * 4U, 0x33000000U | lane);
+  }
+  pcpu::Interpreter interpreter;
+
+  pcpu::CpuState enabled(pcpu::CoreId::Main, base);
+  enabled.cop0.status = cu2;
+  check(!enabled.vfpu.source_prefix.valid &&
+            !enabled.vfpu.target_prefix.valid &&
+            !enabled.vfpu.destination_prefix.valid,
+        "VFPU prefix reset invented guest-visible values");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.vfpu.source_prefix.raw == 0xf824U &&
+            enabled.vfpu.source_prefix.valid &&
+            enabled.vfpu.source_prefix.pending &&
+            !enabled.vfpu.target_prefix.valid &&
+            !enabled.vfpu.destination_prefix.valid,
+        "VPFXS did not produce independent raw pending state");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.vfpu.target_prefix.raw == 0x1f25U &&
+            enabled.vfpu.target_prefix.valid &&
+            enabled.vfpu.target_prefix.pending &&
+            enabled.vfpu.source_prefix.raw == 0xf824U,
+        "VPFXT changed source prefix state or lost its raw bits");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.vfpu.destination_prefix.raw == 0x55U &&
+            enabled.vfpu.destination_prefix.valid &&
+            enabled.vfpu.destination_prefix.pending &&
+            enabled.vfpu.target_prefix.raw == 0x1f25U,
+        "VPFXD changed another prefix or lost its raw bits");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.vfpu.source_prefix.raw == 0x123U &&
+            enabled.vfpu.source_prefix.valid &&
+            enabled.vfpu.source_prefix.pending &&
+            enabled.vfpu.target_prefix.raw == 0x1f25U &&
+            enabled.vfpu.destination_prefix.raw == 0x55U,
+        "last VPFXS producer did not overwrite only pending source state");
+
+  const auto unchanged_by_gate = [&](pcpu::CpuState state,
+                                     const std::uint32_t pc,
+                                     const char* message) {
+    state.pc = pc;
+    state.next_pc = pc + 4U;
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.vfpu.source_prefix.raw == 0x123U &&
+              state.vfpu.source_prefix.valid &&
+              state.vfpu.source_prefix.pending &&
+              state.vfpu.target_prefix.raw == 0x1f25U &&
+              state.vfpu.target_prefix.valid &&
+              state.vfpu.target_prefix.pending &&
+              state.vfpu.destination_prefix.raw == 0x55U &&
+              state.vfpu.destination_prefix.valid &&
+              state.vfpu.destination_prefix.pending,
+          message);
+  };
+  unchanged_by_gate(enabled, base + 16U,
+                    "unknown VFPU consumer changed pending prefixes");
+  unchanged_by_gate(enabled, base + 20U,
+                    "unimplemented MFVC changed pending prefixes");
+
+  pcpu::CpuState nonconsumers = enabled;
+  nonconsumers.pc = base + 40U;
+  nonconsumers.next_pc = base + 44U;
+  nonconsumers.write_gpr(8U, 0x12345678U);
+  nonconsumers.write_gpr(9U, data);
+  check(interpreter.step(nonconsumers, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(nonconsumers, memory).status ==
+                pcpu::StepStatus::Retired &&
+            nonconsumers.vfpu.source_prefix.raw == 0x123U &&
+            nonconsumers.vfpu.source_prefix.pending &&
+            nonconsumers.vfpu.target_prefix.raw == 0x1f25U &&
+            nonconsumers.vfpu.target_prefix.pending &&
+            nonconsumers.vfpu.destination_prefix.raw == 0x55U &&
+            nonconsumers.vfpu.destination_prefix.pending,
+        "VFPU transport or memory operation consumed pending prefixes");
+
+  pcpu::CpuState delay_producer(pcpu::CoreId::Main, base + 24U);
+  delay_producer.cop0.status = cu2;
+  check(interpreter.step(delay_producer, memory).status ==
+                pcpu::StepStatus::Retired &&
+            delay_producer.in_delay_slot &&
+            interpreter.step(delay_producer, memory).status ==
+                pcpu::StepStatus::Retired &&
+            delay_producer.vfpu.source_prefix.raw == 0x456U &&
+            delay_producer.vfpu.source_prefix.pending,
+        "executed branch delay slot did not produce VPFXS state");
+  pcpu::CpuState annulled_producer(pcpu::CoreId::Main, base + 32U);
+  annulled_producer.cop0.status = cu2;
+  check(interpreter.step(annulled_producer, memory).status ==
+                pcpu::StepStatus::Retired &&
+            annulled_producer.pc == base + 40U &&
+            !annulled_producer.vfpu.source_prefix.valid,
+        "annulled branch-likely delay slot produced VPFXS state");
+
+  pcpu::CpuState disabled(pcpu::CoreId::Main, base);
+  disabled.vfpu.source_prefix = {0xabcdeU, true, true};
+  disabled.vfpu.target_prefix = {0x54321U, true, true};
+  disabled.vfpu.destination_prefix = {0x987U, true, true};
+  disabled.in_delay_slot = true;
+  disabled.delay_slot_owner_pc = base - 4U;
+  check(interpreter.step(disabled, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled.cop0.cause >> 28U) & 3U) == 2U &&
+            disabled.cop0.epc == base - 4U &&
+            (disabled.cop0.cause & 0x80000000U) != 0U &&
+            disabled.vfpu.source_prefix.raw == 0xabcdeU &&
+            disabled.vfpu.source_prefix.valid &&
+            disabled.vfpu.source_prefix.pending &&
+            disabled.vfpu.target_prefix.raw == 0x54321U &&
+            disabled.vfpu.target_prefix.valid &&
+            disabled.vfpu.target_prefix.pending &&
+            disabled.vfpu.destination_prefix.raw == 0x987U &&
+            disabled.vfpu.destination_prefix.valid &&
+            disabled.vfpu.destination_prefix.pending,
+        "CU2-disabled VPFXS changed prefix state before CpU entry");
+
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu2;
+  check(interpreter.step(media_engine, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            media_engine.fault.kind == pcpu::FaultKind::ProfileViolation &&
+            !media_engine.vfpu.source_prefix.valid,
+        "Media Engine executed a main-only VFPU prefix producer");
 }
 
 void test_syscall_exception_entry() {
@@ -2086,6 +2235,9 @@ void test_async_interrupt_admission() {
   ordinary.cop0.cause = ip2 | (11U << 2U) | (2U << 28U);
   ordinary.cop0.exception_base = ebase;
   ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
+  ordinary.vfpu.source_prefix = {0xabcdeU, true, true};
+  ordinary.vfpu.target_prefix = {0x54321U, true, true};
+  ordinary.vfpu.destination_prefix = {0x987U, true, true};
   const auto admitted = admit(ordinary);
   check(admitted.interrupts == 1U && admitted.instructions == 0U &&
             ((ordinary.cop0.cause >> 2U) & 0x1fU) == 0U &&
@@ -2093,6 +2245,15 @@ void test_async_interrupt_admission() {
             ordinary.cop0.epc == 0x7000U &&
             (ordinary.cop0.cause & 0x80000000U) == 0U &&
             ordinary.cop0.bad_virtual_address == 0xdeadbeefU &&
+            ordinary.vfpu.source_prefix.raw == 0xabcdeU &&
+            ordinary.vfpu.source_prefix.valid &&
+            ordinary.vfpu.source_prefix.pending &&
+            ordinary.vfpu.target_prefix.raw == 0x54321U &&
+            ordinary.vfpu.target_prefix.valid &&
+            ordinary.vfpu.target_prefix.pending &&
+            ordinary.vfpu.destination_prefix.raw == 0x987U &&
+            ordinary.vfpu.destination_prefix.valid &&
+            ordinary.vfpu.destination_prefix.pending &&
             (ordinary.cop0.status & exl) != 0U &&
             ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
             ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
@@ -2199,6 +2360,8 @@ void test_scheduler_interrupt_admission() {
   tied_me.cop0.cause = ip2;
   tied_main.cop0.exception_base = 0x7400U;
   tied_me.cop0.exception_base = 0x7480U;
+  tied_main.vfpu.source_prefix = {0x11111U, true, true};
+  tied_me.vfpu.source_prefix = {0x22222U, true, true};
   tied_main.retired_cycles = 3U;
   tied_me.retired_cycles = 7U;
   pcpu::CooperativeScheduler tied_scheduler;
@@ -2209,6 +2372,8 @@ void test_scheduler_interrupt_admission() {
             tied.instructions == 0U && tied_main.pc == 0x7400U &&
             tied_me.pc == 0x7480U && tied_main.retired_cycles == 3U &&
             tied_me.retired_cycles == 7U && tied.cycle == 3U &&
+            tied_main.vfpu.source_prefix.raw == 0x11111U &&
+            tied_me.vfpu.source_prefix.raw == 0x22222U &&
             tied_hooks.barriers.size() == 2U &&
             tied_hooks.barrier_cores.size() == 2U &&
             tied_hooks.barriers[0].first ==
@@ -2818,6 +2983,7 @@ int main() {
     test_cop1_raw_transport_and_unusable_exception();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
+    test_vfpu_prefix_producers();
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();
     test_branch_and_likely_family();

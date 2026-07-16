@@ -64,11 +64,15 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "svs": "vfpu_memory_v1",
     "lvq": "vfpu_memory_v1",
     "svq": "vfpu_memory_v1",
+    "vpfxs": "vfpu_prefix_v1",
+    "vpfxt": "vfpu_prefix_v1",
+    "vpfxd": "vfpu_prefix_v1",
 }
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
-    ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq", "cfc1_fcr0",
+    ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vpfxs", "vpfxt",
+     "vpfxd", "vwbq", "cfc1_fcr0",
      "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
      "cfc1_fcr31", "ctc1_fcr0", "ctc1_fcr31", "lvlq", "lvrq",
      "svlq", "svrq"))
@@ -252,7 +256,7 @@ enum class DecodeStatus : std::uint8_t {{ kDecoded, kUnknown, kProfileViolation 
 enum class ExecutionReadiness : std::uint8_t {{ kMetadataOnly, kRecognizedUnimplemented, kExecutable }};
 enum class ExecutionSemanticsBinding : std::uint8_t {{ kNone, {bindings} }};
 enum class ControlFlow : std::uint8_t {{ kLinear, kBranch, kBranchLikely, kCall, kCallLikely, kJump, kJumpRegister, kCallRegister, kException, kExceptionReturn }};
-enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kFs, kFd, kVpr7, kVt5, kVt2, kVt1, kImm14 }};
+enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kFs, kFd, kVpr7, kPrefixSt, kPrefixD, kVt5, kVt2, kVt1, kImm14 }};
 enum class InstructionId : std::uint16_t {{
 {ids}
   kCount
@@ -305,7 +309,8 @@ def generate_source(rows):
              "lsb":"kLsb", "cache_op":"kCacheOp",
              "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt",
              "fs":"kFs", "fd":"kFd",
-             "vpr7":"kVpr7", "vt5":"kVt5", "vt2":"kVt2",
+             "vpr7":"kVpr7", "prefix_st":"kPrefixSt",
+             "prefix_d":"kPrefixD", "vt5":"kVt5", "vt2":"kVt2",
              "vt1":"kVt1", "imm14":"kImm14"}
     controls = {name: "k" + "".join(p.capitalize() for p in name.split("_"))
                 for name in ("linear", "branch", "branch_likely", "call", "call_likely", "jump",

@@ -31,11 +31,12 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. One hundred four scalar, HI/LO,
+shared-decoder interpreter/event scheduler. One hundred seven scalar, HI/LO,
 multiply/divide, control-flow, scalar-memory, raw COP1/VFPU transport,
-`SYSCALL`, and `BREAK` rows have explicit generated execution bindings; every
+VFPU prefix-producer, `SYSCALL`, and `BREAK` rows have explicit generated
+execution bindings; every
 other row still fails closed at the execution gate. The runtime Main-RAM
-corpus census now classifies 351,546 of 352,896 words as executable; raw `MFC1`/`MTC1` and
+corpus census now classifies 351,614 of 352,896 words as executable; raw `MFC1`/`MTC1` and
 `LWC1`/`SWC1` transport moved 1,229 words from unknown to executable and left
 2,473 unknown, then correcting the hardware-proven `SEB` low bit moved 105
 more and left 2,368 unknown. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and
@@ -50,8 +51,11 @@ non-executable until floating-point exception code 15 and write-before-trap
 ordering exist.
 Strict decoding now classifies its five words, 42 boot-critical `MFIC/MTIC`
 words, and 364 partial-quad VFPU words as recognized-unimplemented. The totals
-therefore remain 351,546 executable while 415 are explicitly gated and 935
-remain unknown; no blocked family is counted as runnable.
+therefore leave 415 explicitly gated. Exact `VPFXS`/`VPFXT`/`VPFXD`
+producers move another 68 words into executable raw pending-prefix state,
+leaving 351,614 executable and 867 unknown; no blocked family is counted as
+runnable. Prefix consumers remain fail-closed until apply/consume semantics
+land.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
@@ -128,7 +132,7 @@ alone cannot expose a Main-CPU dirty D-cache write, while D-cache
 writeback/invalidate followed by I-cache invalidation executes the replacement
 instruction.
 Scratchpad/VRAM/MMIO/boot-ROM behavior, the evidence-pinned ME memory profile,
-VFPU control/prefix/arithmetic state, remaining ISA/COP state, devices, and
+VFPU control/prefix-consumer/arithmetic state, remaining ISA/COP state, devices, and
 full expected-output execution are still absent, so the M0 exit gate remains
 open.
 

@@ -66,6 +66,8 @@ int main() {
       {0x4500FFFEu, "bc1f"}, {0x45010003u, "bc1t"},
       {0x45020003u, "bc1fl"}, {0x45030003u, "bc1tl"},
       {0x4862003Fu, "mfv"}, {0x48E4007Fu, "mtv"},
+      {0xDC00F824u, "vpfxs"}, {0xDD001F25u, "vpfxt"},
+      {0xDE000055u, "vpfxd"},
       {0xC864FFF3u, "lvs"}, {0xE864FFF3u, "svs"},
       {0xD864FFF1u, "lvq"}, {0xF864FFF1u, "svq"},
       {0xD480000Cu, "lvlq"}, {0xD4800002u, "lvrq"},
@@ -113,6 +115,22 @@ int main() {
                 decoded.operands[3].kind == OperandKind::kVt2 &&
                 decoded.operands[3].raw == 3u,
             "LVS split VPR or signed word offset extraction failed");
+    }
+    if (vector.word == 0xDC00F824u) {
+      check(decoded.operands[0].kind == OperandKind::kPrefixSt &&
+                decoded.operands[0].raw == 0xF824u &&
+                decoded.instruction->mask == 0xFFF00000u &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kVfpuPrefixV1,
+            "VPFXS raw field, mask, or execution binding diverged");
+    }
+    if (vector.word == 0xDE000055u) {
+      check(decoded.operands[0].kind == OperandKind::kPrefixD &&
+                decoded.operands[0].raw == 0x55u &&
+                decoded.instruction->mask == 0xFFFFF000u &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kVfpuPrefixV1,
+            "VPFXD raw field, mask, or execution binding diverged");
     }
     if (vector.word == 0x02AF378Cu) {
       check(decoded.operands[0].kind == OperandKind::kCode20 &&
@@ -215,6 +233,11 @@ int main() {
         "MOV.S accepted a wrong format or adjacent ABS/NEG function");
   check(decode_media_engine(0x460060C6u).status == DecodeStatus::kDecoded,
         "shared MOV.S was hidden from the Media Engine COP1 profile");
+  check(decode_media_engine(0xDC00F824u).status ==
+                DecodeStatus::kProfileViolation &&
+            decode_main(0xDC10F824u).status == DecodeStatus::kUnknown &&
+            decode_main(0xDE001055u).status == DecodeStatus::kUnknown,
+        "VFPU prefix profile or fixed-bit rejection diverged");
   for (std::uint32_t control = 0U; control < 32U; ++control) {
     const auto cfc = decode_main(0x44420000u | (control << 11U));
     const bool supported_cfc = control == 0U ||

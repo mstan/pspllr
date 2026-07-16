@@ -283,6 +283,9 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kSvs:
     case allegrex::InstructionId::kLvq:
     case allegrex::InstructionId::kSvq:
+    case allegrex::InstructionId::kVpfxs:
+    case allegrex::InstructionId::kVpfxt:
+    case allegrex::InstructionId::kVpfxd:
       return true;
     default:
       return false;
@@ -442,6 +445,25 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       } else {
         state.write_vpr(vpr, state.read_gpr(gpr));
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kVpfxs:
+    case allegrex::InstructionId::kVpfxt:
+    case allegrex::InstructionId::kVpfxd: {
+      constexpr std::uint32_t kCoprocessor2Usable = 1U << 30U;
+      if ((state.cop0.status & kCoprocessor2Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 2U);
+      }
+      auto* prefix = id == allegrex::InstructionId::kVpfxs
+                         ? &state.vfpu.source_prefix
+                         : (id == allegrex::InstructionId::kVpfxt
+                                ? &state.vfpu.target_prefix
+                                : &state.vfpu.destination_prefix);
+      prefix->raw = decoded.operands[0].raw;
+      prefix->valid = true;
+      prefix->pending = true;
       linear_advance(state, old_next_pc);
       break;
     }
