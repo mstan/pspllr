@@ -42,6 +42,14 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     **{name: "integer_core_v1" for name in _INTEGER_CORE_INSTRUCTIONS},
     "syscall": "syscall_exception_v1",
     "break": "breakpoint_exception_v1",
+    "mfc0_status": "cop0_transfer_v1",
+    "mfc0_cause": "cop0_transfer_v1",
+    "mfc0_epc": "cop0_transfer_v1",
+    "mfc0_ebase": "cop0_transfer_v1",
+    "mfc0_error_epc": "cop0_transfer_v1",
+    "mtc0_epc": "cop0_transfer_v1",
+    "mtc0_error_epc": "cop0_transfer_v1",
+    "eret": "exception_return_v1",
     "mfc1": "cop1_transfer_v1",
     "mtc1": "cop1_transfer_v1",
     "lwc1": "cop1_memory_v1",
@@ -80,6 +88,11 @@ SHARED_COP1_PROFILE_CONTRACT = frozenset(
     ("mfc1", "mtc1", "lwc1", "swc1", "movs", "bc1f", "bc1t",
      "bc1fl", "bc1tl"))
 SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT = frozenset(("mfic", "mtic"))
+SHARED_CP0_PROFILE_CONTRACT = frozenset(
+    ("mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",
+     "mfc0_error_epc", "mtc0_epc", "mtc0_error_epc", "eret",
+     "mfc0_count", "mtc0_count", "mtc0_status", "mtc0_cause",
+     "mtc0_ebase"))
 
 
 class GenError(Exception):
@@ -167,6 +180,10 @@ def validate(spec):
         if (row.name in SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT and
                 row.profiles != ("main", "me")):
             fail("%s: profile violation: interrupt control hidden from a core" %
+                 row.name)
+        if (row.name in SHARED_CP0_PROFILE_CONTRACT and
+                row.profiles != ("main", "me")):
+            fail("%s: profile violation: shared CP0 instruction hidden from a core" %
                  row.name)
 
     for i, left in enumerate(rows):

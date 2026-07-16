@@ -141,7 +141,6 @@ StepResult enter_exception(CpuState& state, const ExceptionCode code,
     if (state.in_delay_slot) state.cop0.cause |= kBranchDelay;
   }
   state.cop0.status |= kExceptionLevel;
-  state.privilege = PrivilegeMode::Kernel;
   state.pending_exception = true;
   constexpr std::uint32_t kBootExceptionVectors = 1U << 22U;
   // Allegrex EBase is the direct handler address. With BEV set, the PSP
@@ -193,6 +192,14 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovn:
     case allegrex::InstructionId::kSyscall:
     case allegrex::InstructionId::kBreak:
+    case allegrex::InstructionId::kMfc0Status:
+    case allegrex::InstructionId::kMfc0Cause:
+    case allegrex::InstructionId::kMfc0Epc:
+    case allegrex::InstructionId::kMfc0Ebase:
+    case allegrex::InstructionId::kMfc0ErrorEpc:
+    case allegrex::InstructionId::kMtc0Epc:
+    case allegrex::InstructionId::kMtc0ErrorEpc:
+    case allegrex::InstructionId::kEret:
     case allegrex::InstructionId::kClz:
     case allegrex::InstructionId::kClo:
     case allegrex::InstructionId::kMfhi:
@@ -292,15 +299,21 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
   }
 }
 
-bool Interpreter::interrupt_eligible(const CpuState& state) const noexcept {
+bool Interpreter::interrupt_requested(const CpuState& state) const noexcept {
   constexpr std::uint32_t kInterruptEnable = 1U << 0U;
-  constexpr std::uint32_t kExceptionLevel = 1U << 1U;
-  constexpr std::uint32_t kErrorLevel = 1U << 2U;
   constexpr std::uint32_t kInterruptMask = 0x0000ff00U;
   const auto status = state.cop0.status;
   return (status & kInterruptEnable) != 0U &&
-         (status & (kExceptionLevel | kErrorLevel)) == 0U &&
          (status & state.cop0.cause & kInterruptMask) != 0U;
+}
+
+bool Interpreter::interrupt_eligible(const CpuState& state) const noexcept {
+  constexpr std::uint32_t kExceptionLevel = 1U << 1U;
+  constexpr std::uint32_t kErrorLevel = 1U << 2U;
+  if (!state.effective_privilege().has_value()) return false;
+  const auto status = state.cop0.status;
+  return interrupt_requested(state) &&
+         (status & (kExceptionLevel | kErrorLevel)) == 0U;
 }
 
 StepResult Interpreter::admit_interrupt(CpuState& state) const {
@@ -315,6 +328,10 @@ StepResult Interpreter::admit_interrupt(CpuState& state) const {
 StepResult Interpreter::step(CpuState& state, Memory& memory) const {
   std::uint32_t word = 0U;
   MemoryFault memory_fault;
+  if (!state.effective_privilege().has_value()) {
+    return fault(state, FaultKind::InvalidCpuState, 0U, state.pc,
+                 "Status.KSU has an unsupported privilege encoding");
+  }
   if ((state.pc & 3U) != 0U) {
     return address_exception(state, ExceptionCode::AddressErrorLoad, 0U,
                              state.pc, nullptr);
@@ -370,6 +387,72 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       // handler to inspect; unlike SYSCALL, it does not write SCCODE.
       return enter_exception(state, ExceptionCode::Breakpoint, word,
                              decoded.instruction);
+    case allegrex::InstructionId::kMfc0Status:
+    case allegrex::InstructionId::kMfc0Cause:
+    case allegrex::InstructionId::kMfc0Epc:
+    case allegrex::InstructionId::kMfc0Ebase:
+    case allegrex::InstructionId::kMfc0ErrorEpc:
+    case allegrex::InstructionId::kMtc0Epc:
+    case allegrex::InstructionId::kMtc0ErrorEpc: {
+      constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      if (state.effective_privilege() == PrivilegeMode::User &&
+          (state.cop0.status & kCoprocessor0Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 0U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      if (id == allegrex::InstructionId::kMtc0Epc) {
+        state.cop0.epc = state.read_gpr(gpr);
+      } else if (id == allegrex::InstructionId::kMtc0ErrorEpc) {
+        state.cop0.error_epc = state.read_gpr(gpr);
+      } else {
+        const std::uint32_t value =
+            id == allegrex::InstructionId::kMfc0Status
+                ? state.cop0.status
+                : (id == allegrex::InstructionId::kMfc0Cause
+                       ? state.cop0.cause
+                       : (id == allegrex::InstructionId::kMfc0Epc
+                              ? state.cop0.epc
+                              : (id == allegrex::InstructionId::kMfc0Ebase
+                                     ? state.cop0.exception_base
+                                     : state.cop0.error_epc)));
+        state.write_gpr(gpr, value);
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kEret: {
+      constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      constexpr std::uint32_t kExceptionLevel = 1U << 1U;
+      constexpr std::uint32_t kErrorLevel = 1U << 2U;
+      constexpr std::uint32_t kKsuMask = 3U << 3U;
+      if (state.effective_privilege() == PrivilegeMode::User &&
+          (state.cop0.status & kCoprocessor0Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 0U);
+      }
+      const bool error_return = (state.cop0.status & kErrorLevel) != 0U;
+      const auto target = error_return ? state.cop0.error_epc : state.cop0.epc;
+      const auto new_status =
+          state.cop0.status & ~(error_return ? kErrorLevel : kExceptionLevel);
+      if ((new_status & (kExceptionLevel | kErrorLevel)) == 0U) {
+        const auto ksu = (new_status & kKsuMask) >> 3U;
+        if (ksu != 0U && ksu != 2U) {
+          return fault(state, FaultKind::InvalidCpuState, word, state.pc,
+                       "ERET would expose an unsupported Status.KSU encoding",
+                       decoded.diagnostic);
+        }
+      }
+      state.cop0.status = new_status;
+      state.pc = target;
+      state.next_pc = target + 4U;
+      state.in_delay_slot = false;
+      state.delay_slot_owner_pc = 0U;
+      state.ll_valid = false;
+      state.pending_exception =
+          (new_status & (kExceptionLevel | kErrorLevel)) != 0U;
+      break;
+    }
     case allegrex::InstructionId::kMfc1:
     case allegrex::InstructionId::kMtc1: {
       constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;

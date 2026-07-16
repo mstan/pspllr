@@ -5,6 +5,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 
 namespace psprecomp::cpu {
@@ -22,6 +23,7 @@ enum class FaultKind : std::uint8_t {
   UnpredictableInstruction,
   ProfileViolation,
   UnimplementedInstruction,
+  InvalidCpuState,
   ControlTransferInDelaySlot,
 };
 
@@ -40,6 +42,7 @@ struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
   std::uint32_t epc{};
+  std::uint32_t error_epc{};
   std::uint32_t bad_virtual_address{};
   std::uint32_t exception_base{};
   std::uint32_t sccode{};
@@ -95,6 +98,9 @@ struct CpuState final {
                     EntryContext entry_context = EntryContext::Reset);
 
   [[nodiscard]] allegrex::CpuProfile profile() const noexcept;
+  [[nodiscard]] std::optional<PrivilegeMode> effective_privilege()
+      const noexcept;
+  void set_base_privilege(PrivilegeMode mode) noexcept;
   [[nodiscard]] std::uint32_t read_gpr(std::uint8_t index) const noexcept;
   void write_gpr(std::uint8_t index, std::uint32_t value) noexcept;
   [[nodiscard]] std::uint32_t read_fpr(std::uint8_t index) const noexcept;
@@ -104,7 +110,6 @@ struct CpuState final {
   void write_vpr(std::uint8_t index, std::uint32_t value) noexcept;
 
   CoreId core;
-  PrivilegeMode privilege{PrivilegeMode::Kernel};
   std::array<std::uint32_t, 32> gpr{};
   std::uint32_t hi{};
   std::uint32_t lo{};

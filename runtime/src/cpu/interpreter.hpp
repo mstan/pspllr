@@ -66,6 +66,8 @@ struct StepResult final {
 class Interpreter final {
  public:
   [[nodiscard]] bool supports(allegrex::InstructionId id) const noexcept;
+  [[nodiscard]] bool interrupt_requested(
+      const CpuState& state) const noexcept;
   [[nodiscard]] bool interrupt_eligible(
       const CpuState& state) const noexcept;
   [[nodiscard]] StepResult step(CpuState& state, Memory& memory) const;

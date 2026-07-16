@@ -156,7 +156,7 @@ void test_instruction_visibility_and_faults() {
 
   std::uint32_t value = 0U;
   pcpu::CpuState user(pcpu::CoreId::Main);
-  user.privilege = pcpu::PrivilegeMode::User;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
   check(!memory.load_u32(user, physical | 0x80000000U, value, fault) &&
             fault.kind == pcpu::MemoryFaultKind::AddressError,
         "user access to K0 did not fail as an address error");
@@ -298,20 +298,86 @@ void test_exception_vector_fetch_uses_kernel_mapping() {
   constexpr std::uint32_t mapped_ebase = 0x88000180U;
   constexpr std::uint32_t vector = mapped_ebase;
   write_device(memory, entry, 0x8c080003U);  // lw t0,3(zero): AdEL.
-  write_device(memory, pmem::kMainRamPhysicalBase + 0x180U, 0U);  // nop.
+  write_device(memory, pmem::kMainRamPhysicalBase + 0x180U,
+               0x42000018U);  // eret
 
   pcpu::CpuState state(pcpu::CoreId::Main, entry);
-  state.privilege = pcpu::PrivilegeMode::User;
+  pcpu::MemoryFault fault;
+  state.set_base_privilege(pcpu::PrivilegeMode::User);
   state.cop0.exception_base = mapped_ebase;
   pcpu::Interpreter interpreter;
   check(interpreter.step(state, memory).status ==
                 pcpu::StepStatus::ExceptionEntered &&
             state.pc == vector &&
-            state.privilege == pcpu::PrivilegeMode::Kernel,
+            state.effective_privilege() == pcpu::PrivilegeMode::Kernel,
         "exception entry did not select the mapped EBase in kernel mode");
+  state.cop0.epc = entry + 4U;
   check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
-            state.pc == vector + 4U,
-        "production AddressMap could not fetch the kernel exception vector");
+            state.pc == entry + 4U &&
+            state.effective_privilege() == pcpu::PrivilegeMode::User,
+        "production AddressMap could not fetch ERET or restore user KSU");
+  std::uint32_t rejected = 0U;
+  check(!memory.load_u32(state, vector, rejected, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError,
+        "post-ERET user state retained kernel-segment memory access");
+}
+
+void test_invalid_ksu_rejects_before_memory_effects() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x3400U;
+  pcpu::CpuState kernel(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  check(memory.cpu_write(kernel, address, 0x11223344U, 4U, fault),
+        "invalid-KSU setup write failed");
+  check(read_device(memory, address) == 0U,
+        "invalid-KSU setup unexpectedly bypassed D-cache");
+
+  pcpu::CpuState invalid(pcpu::CoreId::Main);
+  invalid.cop0.status = 1U << 3U;
+  const auto rejected = [&](const auto& action) {
+    try {
+      action();
+      return false;
+    } catch (const std::invalid_argument&) {
+      return true;
+    }
+  };
+  std::uint32_t scalar = 0xa5a5a5a5U;
+  std::array<std::uint32_t, 4> quad = {
+      0xaaaaaaaaU, 0xbbbbbbbbU, 0xccccccccU, 0xddddddddU};
+  const auto quad_sentinel = quad;
+  check(rejected([&] {
+          (void)memory.cpu_read(invalid, pmem::CpuReadKind::Data, address,
+                                4U, scalar, fault);
+        }) &&
+            rejected([&] {
+              (void)memory.cpu_write(invalid, address, 0xdeadbeefU, 4U,
+                                     fault);
+            }) &&
+            rejected([&] {
+              (void)memory.load_u32x4(invalid, address, quad, fault);
+            }) &&
+            rejected([&] {
+              (void)memory.store_u32x4(invalid, address, quad, fault);
+            }) &&
+            rejected([&] {
+              (void)memory.cache_operation(
+                  invalid, pmem::CacheOperation::DataWriteback, address, 16U,
+                  fault);
+            }) &&
+            rejected([&] {
+              (void)memory.cache_all(
+                  invalid, pmem::CacheOperation::DataWriteback, fault);
+            }) &&
+            scalar == 0xa5a5a5a5U && quad == quad_sentinel &&
+            read_device(memory, address) == 0U,
+        "unsupported KSU reached a memory/cache effect or changed outputs");
+  check(memory.cache_operation(kernel, pmem::CacheOperation::DataWriteback,
+                               address, 4U, fault) &&
+            read_device(memory, address) == 0x11223344U,
+        "invalid-KSU rejection corrupted the preexisting valid cache line");
 }
 
 }  // namespace
@@ -323,6 +389,7 @@ int main() {
     test_geometry_rejected_before_allocation();
     test_cross_cpu_staleness_and_dirty_eviction();
     test_transactional_quad_access();
+    test_invalid_ksu_rejects_before_memory_effects();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";
     return 0;

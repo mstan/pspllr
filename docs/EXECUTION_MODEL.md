@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 107 instructions to the shared decoded
+The M0 executable slice currently binds 115 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -117,15 +117,26 @@ set, EXL/ERL clear, and Status.IM must intersect Cause.IP. Entry preserves IP
 and BadVAddr, uses the common EPC/BD/BEV/EBase path with ExcCode 0, and consumes
 neither instruction budget nor retired cycles. Admission requires a semantic
 barrier hook and fails closed before mutating CPU state when none is present.
+That preflight covers raw IE/IM/IP requests deferred by EXL/ERL, because ERET
+can expose them during the run.
 Persistent lines remain pending until an external controller/guest
 acknowledgement clears them. Source-to-IP
 routing, device priority/acknowledgement, and `MFIC/MTIC` state remain outside
 this generic CPU boundary.
-Guest CP0 register
-instructions, ERET, table dispatch, and handler execution remain outside this
-CPU slice; the adjacent loader specification now models LoadCore's guest
-syscall-table allocation and link-time mutation, but this executor still stops
-at exception entry rather than completing a syscall round trip. An
+Status is the sole privilege authority. EXL/ERL force effective Kernel mode
+without changing KSU; clearing them exposes KSU Kernel or User, while
+Supervisor/reserved encodings reject before fetch, scheduling, memory, or cache
+effects. Exact shared CP0 rows expose raw Status, Cause, EPC, PSP EBase, and
+ErrorEPC reads plus full-width EPC/ErrorEPC writes. `ERET` gives ERL/ErrorEPC
+precedence, otherwise clears EXL and selects EPC, clears LL state, and retires
+before the scheduler resamples pending interrupts. Count and MTC0
+Status/Cause/EBase remain execution-gated pending clock and PSP write-mask
+evidence. Guest CP0 control-register instructions, table dispatch, and complete
+handler execution remain outside this CPU slice; the adjacent loader
+specification now models LoadCore's guest
+syscall-table allocation and link-time mutation. The executor can complete a
+synthetic CP0 exception round trip, but guest control-register dispatch and the
+full firmware syscall-table handler path remain outside this slice. An
 annulled likely delay slot is neither fetched nor exposed to a same-boundary
 scheduler event.
 Allegrex EBase is treated as the direct handler address; BEV selects the PSP
@@ -134,7 +145,7 @@ Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
 interpreter substrate, not the complete crossing contract above: COP1
 arithmetic/control and FCSR, VFPU control/prefix-consumer/arithmetic, VME, LL/SC
-execution, full privilege and PSP interrupt-controller state, non-Main-RAM
+execution, remaining CP0 control state and PSP interrupt-controller state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
 
 ## Discovery and misses

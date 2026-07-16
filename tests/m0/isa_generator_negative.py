@@ -54,6 +54,10 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "vpfxs: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'vpfxs')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='vfpu_transport_v1')",
+    "mfc0_status: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfc0_status')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "eret: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'eret')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop0_transfer_v1')",
     "required selector contract differs from generator contract":
         "SELECTOR_TABLES.pop('cop2_rs')\nREQUIRED_SELECTOR_TABLES = tuple(name for name in REQUIRED_SELECTOR_TABLES if name != 'cop2_rs')",
     "too many operands":
@@ -66,6 +70,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfic')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "profile violation: shared COP1 instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
+    "profile violation: shared CP0 instruction":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'eret')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
 }
 
 

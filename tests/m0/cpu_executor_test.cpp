@@ -286,6 +286,14 @@ constexpr std::uint32_t cop1_move(const bool to_cop1,
          (static_cast<std::uint32_t>(fpr) << 11U);
 }
 
+constexpr std::uint32_t cop0_move(const bool to_cop0,
+                                  const std::uint8_t gpr,
+                                  const std::uint8_t rd) {
+  return (to_cop0 ? 0x40800000U : 0x40000000U) |
+         (static_cast<std::uint32_t>(gpr) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U);
+}
+
 constexpr std::uint32_t cop1_mov_s(const std::uint8_t destination,
                                    const std::uint8_t source) {
   return 0x46000006U | (static_cast<std::uint32_t>(source) << 11U) |
@@ -421,11 +429,12 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 107U &&
+  check(executable == 115U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kVpfxs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kEret) &&
             !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
         "executable semantics inventory drifted");
 
@@ -436,7 +445,7 @@ void test_executable_inventory_and_address_exceptions() {
   memory.put_word(0x3808U, i_word(0x21U, 0U, 8U, 1U));
   memory.put_word(0x380cU, i_word(0x29U, 0U, 8U, 1U));
   pcpu::CpuState load_state(pcpu::CoreId::Main, 0x3800U);
-  load_state.privilege = pcpu::PrivilegeMode::User;
+  load_state.set_base_privilege(pcpu::PrivilegeMode::User);
   load_state.cop0.exception_base = 0x81234200U;
   const auto load_result = interpreter.step(load_state, memory);
   check(load_result.status == pcpu::StepStatus::ExceptionEntered &&
@@ -444,7 +453,7 @@ void test_executable_inventory_and_address_exceptions() {
             load_state.cop0.bad_virtual_address == 3U &&
             ((load_state.cop0.cause >> 2U) & 0x1fU) == 4U &&
             (load_state.cop0.status & 2U) != 0U &&
-            load_state.privilege == pcpu::PrivilegeMode::Kernel &&
+            load_state.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             load_state.pc == load_state.cop0.exception_base,
         "unaligned load did not enter COP0 AdEL");
 
@@ -525,6 +534,246 @@ void test_executable_inventory_and_address_exceptions() {
             (nested_exception.cop0.cause & 0x80000000U) != 0U &&
             nested_exception.pc == 0xbfc00200U,
         "EXL/BEV exception entry overwrote EPC/BD or chose the wrong vector");
+}
+
+void test_cp0_state_and_exception_return() {
+  constexpr std::uint32_t ie = 1U << 0U;
+  constexpr std::uint32_t exl = 1U << 1U;
+  constexpr std::uint32_t erl = 1U << 2U;
+  constexpr std::uint32_t ksu_user = 2U << 3U;
+  constexpr std::uint32_t cu0 = 1U << 28U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  constexpr std::uint32_t eret = 0x42000018U;
+  constexpr std::uint32_t user_pc = 0x5000U;
+  constexpr std::uint32_t handler = 0x5200U;
+  pcpu::Interpreter interpreter;
+
+  pcpu::CpuState modes(pcpu::CoreId::Main);
+  modes.cop0.status = 0x6040ff07U;
+  modes.set_base_privilege(pcpu::PrivilegeMode::User);
+  check(modes.cop0.status == 0x6040ff17U &&
+            modes.effective_privilege() == pcpu::PrivilegeMode::Kernel,
+        "base privilege setter changed non-KSU bits or ignored EXL/ERL");
+  modes.cop0.status &= ~(exl | erl);
+  check(modes.effective_privilege() == pcpu::PrivilegeMode::User,
+        "KSU user mode was not exposed after EXL/ERL cleared");
+  modes.set_base_privilege(pcpu::PrivilegeMode::Kernel);
+  check((modes.cop0.status & 0x18U) == 0U &&
+            modes.effective_privilege() == pcpu::PrivilegeMode::Kernel,
+        "base privilege setter did not restore KSU kernel mode");
+  modes.cop0.status = 1U << 3U;
+  check(!modes.effective_privilege().has_value(),
+        "Status.KSU Supervisor encoding became an executable privilege");
+  modes.cop0.status |= exl;
+  check(modes.effective_privilege() == pcpu::PrivilegeMode::Kernel,
+        "EXL did not override a latent unsupported KSU encoding");
+
+  SparseMemory memory;
+  memory.map_zero(user_pc, 0x20U);
+  memory.map_zero(handler, 0x80U);
+  memory.put_word(user_pc, syscall(0x12345U));
+  memory.put_word(user_pc + 4U, addiu(2U, 0U, 7));
+  memory.put_word(handler, cop0_move(false, 8U, 12U));
+  memory.put_word(handler + 4U, cop0_move(false, 9U, 13U));
+  memory.put_word(handler + 8U, cop0_move(false, 10U, 14U));
+  memory.put_word(handler + 12U, addiu(10U, 10U, 4));
+  memory.put_word(handler + 16U, cop0_move(true, 10U, 14U));
+  memory.put_word(handler + 20U, eret);
+
+  pcpu::CpuState round_trip(pcpu::CoreId::Main, user_pc);
+  round_trip.cop0.status = ie | ip2;
+  round_trip.set_base_privilege(pcpu::PrivilegeMode::User);
+  round_trip.cop0.cause = ip2;
+  round_trip.cop0.exception_base = handler;
+  round_trip.cop0.bad_virtual_address = 0xdeadbeefU;
+  round_trip.ll_valid = true;
+  round_trip.ll_address = 0x08801234U;
+  round_trip.vfpu.source_prefix = {0xabcdeU, true, true};
+  check(interpreter.step(round_trip, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            (round_trip.cop0.status & 0x18U) == ksu_user &&
+            round_trip.effective_privilege() == pcpu::PrivilegeMode::Kernel,
+        "user exception entry did not preserve KSU under EXL");
+  for (std::size_t index = 0U; index < 5U; ++index) {
+    check(interpreter.step(round_trip, memory).status ==
+              pcpu::StepStatus::Retired,
+          "CP0 exception handler transfer sequence faulted");
+  }
+  check(round_trip.read_gpr(8U) == (ie | exl | ksu_user | ip2) &&
+            ((round_trip.read_gpr(9U) >> 2U) & 0x1fU) == 8U &&
+            (round_trip.read_gpr(9U) & ip2) != 0U &&
+            round_trip.read_gpr(10U) == user_pc + 4U &&
+            round_trip.cop0.epc == user_pc + 4U,
+        "MFC0/MTC0 handler state did not expose or update exact CP0 words");
+  check(interpreter.step(round_trip, memory).status ==
+                pcpu::StepStatus::Retired &&
+            round_trip.pc == user_pc + 4U &&
+            round_trip.next_pc == user_pc + 8U &&
+            round_trip.cop0.status == (ie | ksu_user | ip2) &&
+            round_trip.effective_privilege() == pcpu::PrivilegeMode::User &&
+            !round_trip.pending_exception && !round_trip.ll_valid &&
+            round_trip.cop0.bad_virtual_address == 0xdeadbeefU &&
+            round_trip.vfpu.source_prefix.raw == 0xabcdeU &&
+            round_trip.vfpu.source_prefix.pending,
+        "ERET did not atomically restore user state from EPC");
+  check(interpreter.step(round_trip, memory).status ==
+                pcpu::StepStatus::Retired &&
+            round_trip.read_gpr(2U) == 7U,
+        "post-ERET user target did not execute");
+
+  constexpr std::uint32_t transfer = handler + 0x30U;
+  memory.put_word(transfer, cop0_move(false, 2U, 25U));
+  memory.put_word(transfer + 4U, cop0_move(false, 3U, 30U));
+  memory.put_word(transfer + 8U, cop0_move(true, 4U, 30U));
+  memory.put_word(transfer + 12U, cop0_move(false, 0U, 12U));
+  pcpu::CpuState raw(pcpu::CoreId::Main, transfer);
+  raw.cop0.exception_base = 0x88000180U;
+  raw.cop0.error_epc = 0x81234560U;
+  raw.write_gpr(4U, 0xfedcba98U);
+  for (std::size_t index = 0U; index < 4U; ++index) {
+    check(interpreter.step(raw, memory).status == pcpu::StepStatus::Retired,
+          "raw EBase/ErrorEPC transfer faulted");
+  }
+  check(raw.read_gpr(2U) == 0x88000180U &&
+            raw.read_gpr(3U) == 0x81234560U &&
+            raw.cop0.error_epc == 0xfedcba98U && raw.read_gpr(4U) ==
+                0xfedcba98U && raw.read_gpr(0U) == 0U,
+        "raw CP0 transfer lost bits, source, or GPR0 invariance");
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, transfer);
+  media_engine.cop0.exception_base = 0x88400180U;
+  check(interpreter.step(media_engine, memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_gpr(2U) == 0x88400180U &&
+            raw.read_gpr(2U) == 0x88000180U,
+        "shared CP0 transfer cross-contaminated Main/ME state");
+
+  constexpr std::uint32_t gate = handler + 0x40U;
+  memory.put_word(gate, cop0_move(false, 5U, 13U));
+  pcpu::CpuState cu0_user(pcpu::CoreId::Main, gate);
+  cu0_user.cop0.status = cu0;
+  cu0_user.set_base_privilege(pcpu::PrivilegeMode::User);
+  cu0_user.cop0.cause = 0x8badf00dU;
+  check(interpreter.step(cu0_user, memory).status ==
+                pcpu::StepStatus::Retired &&
+            cu0_user.read_gpr(5U) == 0x8badf00dU,
+        "generic User+CU0 CP0 access did not execute");
+  pcpu::CpuState unusable(pcpu::CoreId::Main, gate);
+  unusable.set_base_privilege(pcpu::PrivilegeMode::User);
+  unusable.write_gpr(5U, 0x11223344U);
+  unusable.cop0.cause = 3U << 28U;
+  check(interpreter.step(unusable, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unusable.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((unusable.cop0.cause >> 28U) & 3U) == 0U &&
+            unusable.read_gpr(5U) == 0x11223344U &&
+            (unusable.cop0.status & 0x18U) == ksu_user,
+        "User CP0 read did not take CE=0 CpU before GPR effects");
+
+  constexpr std::uint32_t delay_gate = handler + 0x48U;
+  memory.put_word(delay_gate, beq(0U, 0U, 1));
+  memory.put_word(delay_gate + 4U, cop0_move(true, 6U, 14U));
+  pcpu::CpuState delay_unusable(pcpu::CoreId::Main, delay_gate);
+  delay_unusable.set_base_privilege(pcpu::PrivilegeMode::User);
+  delay_unusable.write_gpr(6U, 0xaaaaaaaaU);
+  check(interpreter.step(delay_unusable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(delay_unusable, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            delay_unusable.cop0.epc == delay_gate &&
+            (delay_unusable.cop0.cause & 0x80000000U) != 0U &&
+            delay_unusable.read_gpr(6U) == 0xaaaaaaaaU,
+        "delay-slot MTC0 CpU lost EPC/BD or changed its source");
+
+  constexpr std::uint32_t error_handler = handler + 0x60U;
+  constexpr std::uint32_t error_target = handler + 0x64U;
+  constexpr std::uint32_t exception_target = handler + 0x68U;
+  memory.put_word(error_handler, eret);
+  memory.put_word(error_target, eret);
+  pcpu::CpuState error_return(pcpu::CoreId::Main, error_handler);
+  error_return.cop0.status = exl | erl;
+  error_return.set_base_privilege(pcpu::PrivilegeMode::User);
+  error_return.cop0.epc = exception_target;
+  error_return.cop0.error_epc = error_target;
+  error_return.cop0.cause = 0x80000420U;
+  error_return.cop0.bad_virtual_address = 0xcafebabeU;
+  error_return.ll_valid = true;
+  error_return.pending_exception = true;
+  check(interpreter.step(error_return, memory).status ==
+                pcpu::StepStatus::Retired &&
+            error_return.pc == error_target &&
+            error_return.cop0.status == (exl | ksu_user) &&
+            error_return.effective_privilege() ==
+                pcpu::PrivilegeMode::Kernel &&
+            !error_return.ll_valid && error_return.pending_exception &&
+            error_return.cop0.epc == exception_target &&
+            error_return.cop0.error_epc == error_target &&
+            error_return.cop0.cause == 0x80000420U &&
+            error_return.cop0.bad_virtual_address == 0xcafebabeU,
+        "ERET did not give ERL/ErrorEPC precedence transactionally");
+  check(interpreter.step(error_return, memory).status ==
+                pcpu::StepStatus::Retired &&
+            error_return.pc == exception_target &&
+            error_return.cop0.status == ksu_user &&
+            error_return.effective_privilege() == pcpu::PrivilegeMode::User &&
+            !error_return.pending_exception,
+        "second ERET did not clear preserved EXL and select EPC");
+  pcpu::CpuState me_return(pcpu::CoreId::MediaEngine, error_handler);
+  me_return.cop0.status = exl;
+  me_return.cop0.epc = exception_target;
+  me_return.pending_exception = true;
+  check(interpreter.step(me_return, memory).status ==
+                pcpu::StepStatus::Retired &&
+            me_return.pc == exception_target &&
+            (me_return.cop0.status & exl) == 0U &&
+            !me_return.pending_exception,
+        "shared ERET did not execute on independent ME state");
+
+  pcpu::CpuState invalid_return(pcpu::CoreId::Main, error_handler);
+  invalid_return.cop0.status = exl | (1U << 3U);
+  invalid_return.cop0.epc = 0x12345678U;
+  invalid_return.ll_valid = true;
+  invalid_return.pending_exception = true;
+  check(interpreter.step(invalid_return, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            invalid_return.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+            invalid_return.pc == error_handler &&
+            invalid_return.cop0.status == (exl | (1U << 3U)) &&
+            invalid_return.cop0.epc == 0x12345678U &&
+            invalid_return.ll_valid && invalid_return.pending_exception,
+        "ERET partially committed an unsupported post-return KSU");
+
+  pcpu::CpuState delay_eret(pcpu::CoreId::Main, error_handler);
+  delay_eret.cop0.status = exl;
+  delay_eret.cop0.epc = exception_target;
+  delay_eret.in_delay_slot = true;
+  delay_eret.delay_slot_owner_pc = error_handler - 4U;
+  check(interpreter.step(delay_eret, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            delay_eret.fault.kind ==
+                pcpu::FaultKind::ControlTransferInDelaySlot &&
+            delay_eret.pc == error_handler &&
+            (delay_eret.cop0.status & exl) != 0U,
+        "ERET in a delay slot changed state before fail-closed rejection");
+
+  pcpu::CpuState unaligned(pcpu::CoreId::Main, error_handler);
+  unaligned.cop0.status = exl;
+  unaligned.cop0.epc = 0x123U;
+  check(interpreter.step(unaligned, memory).status ==
+                pcpu::StepStatus::Retired &&
+            unaligned.pc == 0x123U &&
+            interpreter.step(unaligned, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            unaligned.cop0.bad_virtual_address == 0x123U,
+        "ERET masked an unaligned target instead of deferring to fetch AdEL");
+
+  pcpu::CpuState invalid_fetch(pcpu::CoreId::Main, handler + 0x70U);
+  invalid_fetch.cop0.status = 3U << 3U;
+  check(interpreter.step(invalid_fetch, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            invalid_fetch.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+            invalid_fetch.pc == handler + 0x70U,
+        "unsupported KSU reached instruction fetch or a guest exception");
 }
 
 void test_cop1_raw_transport_and_unusable_exception() {
@@ -624,7 +873,7 @@ void test_cop1_raw_transport_and_unusable_exception() {
 
   memory.put_word(base + 20U, cop1_memory(false, 8U, 0U, 3));
   pcpu::CpuState disabled(pcpu::CoreId::Main, base + 20U);
-  disabled.privilege = pcpu::PrivilegeMode::User;
+  disabled.set_base_privilege(pcpu::PrivilegeMode::User);
   disabled.cop0.exception_base = ebase;
   disabled.cop0.bad_virtual_address = 0xdeadbeefU;
   disabled.cop0.cause = 3U << 28U;
@@ -639,7 +888,7 @@ void test_cop1_raw_transport_and_unusable_exception() {
             disabled.cop0.epc == base + 20U &&
             disabled.cop0.bad_virtual_address == 0xdeadbeefU &&
             disabled.read_fpr(8U) == 0x11223344U &&
-            disabled.privilege == pcpu::PrivilegeMode::Kernel &&
+            disabled.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             disabled.pc == ebase,
         "CU1-disabled LWC1 did not take CpU before address/effect handling");
 
@@ -1368,8 +1617,8 @@ void test_syscall_exception_entry() {
   pcpu::Interpreter interpreter;
 
   pcpu::CpuState ordinary(pcpu::CoreId::Main, base);
-  ordinary.privilege = pcpu::PrivilegeMode::User;
   ordinary.cop0.status = 0x10000001U;
+  ordinary.set_base_privilege(pcpu::PrivilegeMode::User);
   ordinary.cop0.cause = 0x8000fc7cU;
   ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
   ordinary.cop0.exception_base = ebase;
@@ -1384,10 +1633,10 @@ void test_syscall_exception_entry() {
             ((ordinary.cop0.cause >> 2U) & 0x1fU) == 8U &&
             (ordinary.cop0.cause & 0x80000000U) == 0U &&
             (ordinary.cop0.cause & 0x0000fc00U) == 0x0000fc00U &&
-            ordinary.cop0.status == 0x10000003U &&
+            ordinary.cop0.status == 0x10000013U &&
             ordinary.cop0.bad_virtual_address == 0xdeadbeefU &&
             ordinary.cop0.sccode == (code << 2U) &&
-            ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
+            ordinary.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             ordinary.pending_exception && ordinary.runnable &&
             ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
             !ordinary.in_delay_slot && ordinary.delay_slot_owner_pc == 0U &&
@@ -1398,7 +1647,7 @@ void test_syscall_exception_entry() {
   memory.put_word(base, beq(0U, 0U, 2));
   memory.put_word(base + 4U, syscall(0x1010U));
   pcpu::CpuState delay(pcpu::CoreId::Main, base);
-  delay.privilege = pcpu::PrivilegeMode::User;
+  delay.set_base_privilege(pcpu::PrivilegeMode::User);
   delay.cop0.exception_base = ebase;
   delay.cop0.bad_virtual_address = 0xcafebabeU;
   check(interpreter.step(delay, memory).status == pcpu::StepStatus::Retired &&
@@ -1411,10 +1660,10 @@ void test_syscall_exception_entry() {
             delay.cop0.epc == base &&
             ((delay.cop0.cause >> 2U) & 0x1fU) == 8U &&
             (delay.cop0.cause & 0x80000000U) != 0U &&
-            delay.cop0.status == 2U &&
+            delay.cop0.status == 0x12U &&
             delay.cop0.sccode == (0x1010U << 2U) &&
             delay.cop0.bad_virtual_address == 0xcafebabeU &&
-            delay.privilege == pcpu::PrivilegeMode::Kernel &&
+            delay.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             delay.pending_exception && delay.pc == ebase &&
             delay.next_pc == ebase + 4U && !delay.in_delay_slot &&
             delay.delay_slot_owner_pc == 0U,
@@ -1422,10 +1671,10 @@ void test_syscall_exception_entry() {
 
   memory.put_word(base + 8U, syscall(0xfffffU));
   pcpu::CpuState nested(pcpu::CoreId::Main, base + 8U);
-  nested.privilege = pcpu::PrivilegeMode::User;
   nested.in_delay_slot = true;
   nested.delay_slot_owner_pc = base + 4U;
   nested.cop0.status = (1U << 1U) | (1U << 22U) | 0x10000000U;
+  nested.set_base_privilege(pcpu::PrivilegeMode::User);
   nested.cop0.cause = 0x80005554U;
   nested.cop0.epc = 0x81234560U;
   nested.cop0.bad_virtual_address = 0x76543210U;
@@ -1436,10 +1685,10 @@ void test_syscall_exception_entry() {
             (nested.cop0.cause & 0x80000000U) != 0U &&
             (nested.cop0.cause & 0x00005500U) == 0x00005500U &&
             nested.cop0.status ==
-                ((1U << 1U) | (1U << 22U) | 0x10000000U) &&
+                ((1U << 1U) | (1U << 22U) | 0x10000010U) &&
             nested.cop0.sccode == (0xfffffU << 2U) &&
             nested.cop0.bad_virtual_address == 0x76543210U &&
-            nested.privilege == pcpu::PrivilegeMode::Kernel &&
+            nested.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             nested.pending_exception && nested.pc == 0xbfc00200U &&
             nested.next_pc == 0xbfc00204U && !nested.in_delay_slot &&
             nested.delay_slot_owner_pc == 0U,
@@ -1457,8 +1706,8 @@ void test_breakpoint_exception_entry() {
   pcpu::Interpreter interpreter;
 
   pcpu::CpuState ordinary(pcpu::CoreId::Main, base);
-  ordinary.privilege = pcpu::PrivilegeMode::User;
   ordinary.cop0.status = 0x10000001U;
+  ordinary.set_base_privilege(pcpu::PrivilegeMode::User);
   ordinary.cop0.cause = 0x8000fc7cU;
   ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
   ordinary.cop0.exception_base = ebase;
@@ -1478,10 +1727,10 @@ void test_breakpoint_exception_entry() {
             ((ordinary.cop0.cause >> 2U) & 0x1fU) == 9U &&
             (ordinary.cop0.cause & 0x80000000U) == 0U &&
             (ordinary.cop0.cause & 0x0000fc00U) == 0x0000fc00U &&
-            ordinary.cop0.status == 0x10000003U &&
+            ordinary.cop0.status == 0x10000013U &&
             ordinary.cop0.bad_virtual_address == 0xdeadbeefU &&
             ordinary.cop0.sccode == 0x13579bdfU &&
-            ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
+            ordinary.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             ordinary.pending_exception && ordinary.runnable &&
             ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
             !ordinary.in_delay_slot && ordinary.delay_slot_owner_pc == 0U &&
@@ -1494,7 +1743,7 @@ void test_breakpoint_exception_entry() {
   memory.put_word(base, beq(0U, 0U, 2));
   memory.put_word(base + 4U, breakpoint(7U));
   pcpu::CpuState delay(pcpu::CoreId::Main, base);
-  delay.privilege = pcpu::PrivilegeMode::User;
+  delay.set_base_privilege(pcpu::PrivilegeMode::User);
   delay.cop0.exception_base = ebase;
   delay.cop0.bad_virtual_address = 0xcafebabeU;
   delay.cop0.sccode = 0xa5a5a5a5U;
@@ -1508,10 +1757,10 @@ void test_breakpoint_exception_entry() {
             delay.cop0.epc == base &&
             ((delay.cop0.cause >> 2U) & 0x1fU) == 9U &&
             (delay.cop0.cause & 0x80000000U) != 0U &&
-            delay.cop0.status == 2U &&
+            delay.cop0.status == 0x12U &&
             delay.cop0.sccode == 0xa5a5a5a5U &&
             delay.cop0.bad_virtual_address == 0xcafebabeU &&
-            delay.privilege == pcpu::PrivilegeMode::Kernel &&
+            delay.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             delay.pending_exception && delay.pc == ebase &&
             delay.next_pc == ebase + 4U && !delay.in_delay_slot &&
             delay.delay_slot_owner_pc == 0U,
@@ -1519,10 +1768,10 @@ void test_breakpoint_exception_entry() {
 
   memory.put_word(base + 8U, breakpoint(0xfffffU));
   pcpu::CpuState nested(pcpu::CoreId::Main, base + 8U);
-  nested.privilege = pcpu::PrivilegeMode::User;
   nested.in_delay_slot = true;
   nested.delay_slot_owner_pc = base + 4U;
   nested.cop0.status = (1U << 1U) | (1U << 22U) | 0x10000000U;
+  nested.set_base_privilege(pcpu::PrivilegeMode::User);
   nested.cop0.cause = 0x80005554U;
   nested.cop0.epc = 0x81234560U;
   nested.cop0.bad_virtual_address = 0x76543210U;
@@ -1534,10 +1783,10 @@ void test_breakpoint_exception_entry() {
             (nested.cop0.cause & 0x80000000U) != 0U &&
             (nested.cop0.cause & 0x00005500U) == 0x00005500U &&
             nested.cop0.status ==
-                ((1U << 1U) | (1U << 22U) | 0x10000000U) &&
+                ((1U << 1U) | (1U << 22U) | 0x10000010U) &&
             nested.cop0.sccode == 0x2468ace0U &&
             nested.cop0.bad_virtual_address == 0x76543210U &&
-            nested.privilege == pcpu::PrivilegeMode::Kernel &&
+            nested.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             nested.pending_exception && nested.pc == 0xbfc00200U &&
             nested.next_pc == 0xbfc00204U && !nested.in_delay_slot &&
             nested.delay_slot_owner_pc == 0U,
@@ -2230,8 +2479,8 @@ void test_async_interrupt_admission() {
   };
 
   pcpu::CpuState ordinary(pcpu::CoreId::Main, 0x7000U);
-  ordinary.privilege = pcpu::PrivilegeMode::User;
   ordinary.cop0.status = ie | ip2;
+  ordinary.set_base_privilege(pcpu::PrivilegeMode::User);
   ordinary.cop0.cause = ip2 | (11U << 2U) | (2U << 28U);
   ordinary.cop0.exception_base = ebase;
   ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
@@ -2255,7 +2504,7 @@ void test_async_interrupt_admission() {
             ordinary.vfpu.destination_prefix.valid &&
             ordinary.vfpu.destination_prefix.pending &&
             (ordinary.cop0.status & exl) != 0U &&
-            ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
+            ordinary.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
             ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
             ordinary.pending_exception && ordinary.runnable,
         "ordinary asynchronous interrupt entry diverged");
@@ -2318,11 +2567,13 @@ void test_async_interrupt_admission() {
 
 void test_scheduler_interrupt_admission() {
   constexpr std::uint32_t ie = 1U << 0U;
+  constexpr std::uint32_t exl = 1U << 1U;
   constexpr std::uint32_t ip2 = 1U << 10U;
   SparseMemory memory;
   memory.map_zero(0x7400U, 0x100U);
   memory.put_word(0x7400U, addiu(2U, 0U, 7));
   memory.put_word(0x7480U, addiu(3U, 0U, 9));
+  memory.put_word(0x74c0U, 0x42000018U);
   pcpu::Interpreter interpreter;
   pcpu::InstructionTiming timing;
 
@@ -2428,6 +2679,30 @@ void test_scheduler_interrupt_admission() {
   check(!poisoned_horizon,
         "rejected interrupt admission poisoned the scheduler horizon");
 
+  pcpu::CpuState latent_no_hook(pcpu::CoreId::Main, 0x74c0U);
+  pcpu::CpuState latent_no_hook_me(pcpu::CoreId::MediaEngine);
+  latent_no_hook_me.runnable = false;
+  latent_no_hook.cop0.status = exl | ie | ip2;
+  latent_no_hook.cop0.cause = ip2;
+  latent_no_hook.cop0.epc = 0xdead6100U;
+  latent_no_hook.ll_valid = true;
+  latent_no_hook.pending_exception = true;
+  pcpu::CooperativeScheduler latent_no_hook_scheduler;
+  bool latent_rejected = false;
+  try {
+    (void)latent_no_hook_scheduler.run(latent_no_hook, latent_no_hook_me,
+                                       memory, interpreter, 1U, timing);
+  } catch (const std::invalid_argument&) {
+    latent_rejected = true;
+  }
+  check(latent_rejected && latent_no_hook.pc == 0x74c0U &&
+            latent_no_hook.cop0.status == (exl | ie | ip2) &&
+            latent_no_hook.cop0.epc == 0xdead6100U &&
+            latent_no_hook.ll_valid && latent_no_hook.pending_exception &&
+            latent_no_hook.retired_cycles == 0U &&
+            latent_no_hook_scheduler.cycle() == 0U,
+        "latent post-ERET IRQ without a hook did not reject before effects");
+
   pcpu::CpuState masked(pcpu::CoreId::Main, 0xdead3000U);
   pcpu::CpuState masked_me(pcpu::CoreId::MediaEngine);
   masked_me.runnable = false;
@@ -2460,6 +2735,99 @@ void test_scheduler_interrupt_admission() {
   check(settled_result.events == 2U && settled_result.interrupts == 0U &&
             (settled.cop0.cause & ip2) == 0U && settled.pc == 0xdead4000U,
         "same-cycle assert/deassert did not settle before IRQ sampling");
+
+  pcpu::CpuState returning(pcpu::CoreId::Main, 0x74c0U);
+  pcpu::CpuState returning_me(pcpu::CoreId::MediaEngine);
+  returning_me.runnable = false;
+  returning.cop0.status = ie | exl | ip2;
+  returning.cop0.cause = ip2;
+  returning.cop0.epc = 0xdead7000U;
+  returning.cop0.exception_base = 0x7400U;
+  returning.pending_exception = true;
+  returning.vfpu.source_prefix = {0x13579U, true, true};
+  pcpu::CooperativeScheduler return_scheduler;
+  RecordingHooks return_hooks;
+  const auto returned = return_scheduler.run(
+      returning, returning_me, memory, interpreter, 1U, timing,
+      &return_hooks);
+  check(returned.instructions == 1U && returned.interrupts == 1U &&
+            returned.cycle == 1U && returning.retired_cycles == 1U &&
+            returning.pc == 0x7400U &&
+            returning.cop0.epc == 0xdead7000U &&
+            (returning.cop0.status & exl) != 0U &&
+            returning.vfpu.source_prefix.raw == 0x13579U &&
+            return_hooks.barriers.size() == 1U &&
+            return_hooks.barriers[0] ==
+                std::pair{pcpu::BarrierReason::InterruptAdmission, 1ULL},
+        "post-ERET IRQ was not re-admitted before target fetch/accounting");
+
+  pcpu::CpuState masked_return(pcpu::CoreId::Main, 0x74c0U);
+  pcpu::CpuState masked_return_me(pcpu::CoreId::MediaEngine);
+  masked_return_me.runnable = false;
+  masked_return.cop0.status = exl | ip2;
+  masked_return.cop0.cause = ip2;
+  masked_return.cop0.epc = 0xdead7100U;
+  pcpu::CooperativeScheduler masked_return_scheduler;
+  RecordingHooks masked_return_hooks;
+  const auto masked_returned = masked_return_scheduler.run(
+      masked_return, masked_return_me, memory, interpreter, 1U, timing,
+      &masked_return_hooks);
+  check(masked_returned.instructions == 1U &&
+            masked_returned.interrupts == 0U &&
+            masked_returned.cycle == 1U &&
+            masked_return.pc == 0xdead7100U &&
+            masked_return_hooks.barriers.empty(),
+        "masked pending IP prevented ERET target restoration");
+
+  pcpu::CpuState invalid_ksu(pcpu::CoreId::Main, 0xdead8000U);
+  pcpu::CpuState invalid_ksu_me(pcpu::CoreId::MediaEngine);
+  invalid_ksu_me.runnable = false;
+  invalid_ksu.cop0.status = 1U << 3U;
+  pcpu::CooperativeScheduler invalid_scheduler;
+  RecordingHooks invalid_hooks;
+  bool invalid_rejected = false;
+  try {
+    (void)invalid_scheduler.run(invalid_ksu, invalid_ksu_me, memory,
+                                interpreter, 0U, timing, &invalid_hooks);
+  } catch (const std::invalid_argument&) {
+    invalid_rejected = true;
+  }
+  check(invalid_rejected && invalid_ksu.pc == 0xdead8000U &&
+            invalid_ksu.cop0.status == (1U << 3U) &&
+            invalid_scheduler.cycle() == 0U && invalid_hooks.barriers.empty(),
+        "scheduler laundered unsupported KSU through an event/IRQ boundary");
+
+  pcpu::CpuState parked_main(pcpu::CoreId::Main, 0xdead8100U);
+  pcpu::CpuState parked_invalid(pcpu::CoreId::MediaEngine, 0xdead8200U);
+  parked_main.runnable = false;
+  parked_invalid.runnable = false;
+  parked_invalid.cop0.status = 1U << 3U;
+  pcpu::CooperativeScheduler parked_scheduler;
+  parked_scheduler.schedule(0U, pcpu::CoreId::MediaEngine, 11U);
+  RecordingHooks parked_hooks;
+  bool parked_rejected = false;
+  try {
+    (void)parked_scheduler.run(parked_main, parked_invalid, memory,
+                               interpreter, 0U, timing, &parked_hooks);
+  } catch (const std::invalid_argument&) {
+    parked_rejected = true;
+  }
+  check(parked_rejected && !parked_main.runnable &&
+            !parked_invalid.runnable &&
+            parked_invalid.cop0.status == (1U << 3U) &&
+            parked_invalid.pc == 0xdead8200U &&
+            parked_invalid.retired_cycles == 0U &&
+            parked_scheduler.cycle() == 0U &&
+            parked_hooks.barriers.empty() && parked_hooks.delivered.empty(),
+        "halted invalid KSU mutated scheduler/event state before rejection");
+  parked_invalid.cop0.status = 0U;
+  const auto parked_retried = parked_scheduler.run(
+      parked_main, parked_invalid, memory, interpreter, 0U, timing,
+      &parked_hooks);
+  check(parked_retried.events == 1U && parked_main.runnable &&
+            !parked_invalid.runnable &&
+            parked_hooks.delivered.size() == 1U,
+        "invalid-KSU rejection erased or poisoned the queued wake event");
 }
 
 class PcBoundary final : public pcpu::InstructionBoundary {
@@ -2980,6 +3348,7 @@ int main() {
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
+    test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();

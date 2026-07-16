@@ -8,7 +8,7 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 107
+and an initial shared-decoder CPU/event executor exist. The executor binds 115
 scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, and `BREAK`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
@@ -34,7 +34,13 @@ The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
 applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
 zero-cost pre-fetch barrier, including at zero instruction budget. PSP INTC
 routing/acknowledgement and `MFIC/MTIC` alias/latency remain blocked on hardware
-evidence. The byte/halfword tranche
+evidence.
+Status-derived KSU/EXL/ERL privilege now rejects unsupported modes before CPU,
+scheduler, memory, or cache effects. Exact shared CP0 rows read Status, Cause,
+EPC, PSP EBase, and ErrorEPC; write EPC/ErrorEPC; and execute ERL-priority
+`ERET`, including immediate post-return interrupt resampling. Count and
+MTC0 Status/Cause/EBase remain gated on clock and PSP write-mask evidence.
+The byte/halfword tranche
 moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more. The SPECIAL3

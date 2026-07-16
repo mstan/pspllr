@@ -59,14 +59,22 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
                                      SchedulerHooks* hooks,
                                      InstructionBoundary* boundary) {
   RunSummary summary;
+  const auto validate_cpu_privilege = [&]() {
+    if (!main.effective_privilege().has_value() ||
+        !media_engine.effective_privilege().has_value()) {
+      throw std::invalid_argument(
+          "CPU has an unsupported Status.KSU encoding");
+    }
+  };
+  validate_cpu_privilege();
   if (!events_.empty() && hooks == nullptr) {
     throw std::invalid_argument(
         "scheduled events require a delivery hook; dropping is forbidden");
   }
   if (hooks == nullptr &&
-      ((main.runnable && interpreter.interrupt_eligible(main)) ||
+      ((main.runnable && interpreter.interrupt_requested(main)) ||
        (media_engine.runnable &&
-        interpreter.interrupt_eligible(media_engine)))) {
+        interpreter.interrupt_requested(media_engine)))) {
     throw std::invalid_argument(
         "interrupt admission requires a semantic barrier hook");
   }
@@ -134,6 +142,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   };
   const auto service_boundary = [&]() {
     deliver_due();
+    validate_cpu_privilege();
     admit_interrupts();
   };
   publish_deadline(main, media_engine);

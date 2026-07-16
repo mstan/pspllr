@@ -57,7 +57,11 @@ int main() {
       {0x0085302Cu, "max"}, {0x0085302Du, "min"},
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
       {0x02AF378Cu, "syscall"}, {0x02AF378Du, "break"},
-      {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
+      {0x40026000u, "mfc0_status"}, {0x40036800u, "mfc0_cause"},
+      {0x40047000u, "mfc0_epc"}, {0x4008C800u, "mfc0_ebase"},
+      {0x4009F000u, "mfc0_error_epc"},
+      {0x408A7000u, "mtc0_epc"}, {0x408BF000u, "mtc0_error_epc"},
+      {0x42000018u, "eret"}, {0x4089C800u, "mtc0_ebase"},
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
       {0x460060C6u, "movs"}, {0x4600FFC6u, "movs"},
@@ -123,6 +127,23 @@ int main() {
                 decoded.instruction->semantics_binding ==
                     ExecutionSemanticsBinding::kVfpuPrefixV1,
             "VPFXS raw field, mask, or execution binding diverged");
+    }
+    if (vector.word == 0x40026000u) {
+      check(decoded.operands[0].kind == OperandKind::kRt &&
+                decoded.operands[0].raw == 2u &&
+                decoded.instruction->mask == 0xFFE0FFFFu &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kCop0TransferV1,
+            "MFC0 Status exact register binding diverged");
+    }
+    if (vector.word == 0x42000018u) {
+      check(decoded.operand_count == 0u &&
+                decoded.instruction->mask == 0xFFFFFFFFu &&
+                decoded.instruction->control ==
+                    ControlFlow::kExceptionReturn &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kExceptionReturnV1,
+            "ERET exact exception-return binding diverged");
     }
     if (vector.word == 0xDE000055u) {
       check(decoded.operands[0].kind == OperandKind::kPrefixD &&
@@ -222,6 +243,43 @@ int main() {
   check(decode_main(0x4008C801u).status == DecodeStatus::kUnknown &&
             decode_main(0x4089C804u).status == DecodeStatus::kUnknown,
         "Allegrex COP0 move accepted nonzero fixed low bits");
+  for (std::uint32_t rd = 0U; rd < 32U; ++rd) {
+    const auto mfc = decode_main(0x40020000u | (rd << 11U));
+    const auto mtc = decode_main(0x40820000u | (rd << 11U));
+    const bool executable_read =
+        rd == 12U || rd == 13U || rd == 14U || rd == 25U || rd == 30U;
+    const bool blocked_read = rd == 9U;
+    const bool executable_write = rd == 14U || rd == 30U;
+    const bool blocked_write =
+        rd == 9U || rd == 12U || rd == 13U || rd == 25U;
+    check(mfc.status == (executable_read || blocked_read
+                            ? DecodeStatus::kDecoded
+                            : DecodeStatus::kUnknown) &&
+              mtc.status == (executable_write || blocked_write
+                            ? DecodeStatus::kDecoded
+                            : DecodeStatus::kUnknown),
+          "exact CP0 RD classification admitted a broad register row");
+    if (blocked_read) {
+      check(mfc.instruction->readiness ==
+                    ExecutionReadiness::kRecognizedUnimplemented &&
+                !execution_gate(mfc, gate_diagnostic),
+            "blocked MFC0 Count passed the execution gate");
+    }
+    if (blocked_write) {
+      check(mtc.instruction->readiness ==
+                    ExecutionReadiness::kRecognizedUnimplemented &&
+                !execution_gate(mtc, gate_diagnostic),
+            "blocked MTC0 register passed the execution gate");
+    }
+    check(decode_media_engine(0x40020000u | (rd << 11U)).status ==
+                  mfc.status &&
+              decode_media_engine(0x40820000u | (rd << 11U)).status ==
+                  mtc.status,
+          "shared CP0 register classification diverged on the ME");
+  }
+  check(decode_main(0x42000019u).status == DecodeStatus::kUnknown &&
+            decode_main(0x42000818u).status == DecodeStatus::kUnknown,
+        "ERET accepted a noncanonical bit variant");
   check(decode_main(0x44086001u).status == DecodeStatus::kUnknown &&
             decode_main(0x4489F804u).status == DecodeStatus::kUnknown,
         "COP1 move accepted nonzero fixed low bits");

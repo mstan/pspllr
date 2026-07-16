@@ -87,7 +87,7 @@ void test_callback_visibility() {
         "attachment retained a second byte authority or lost the image");
 
   pc::CpuState main(pc::CoreId::Main);
-  main.privilege = pc::PrivilegeMode::Kernel;
+  main.set_base_privilege(pc::PrivilegeMode::Kernel);
   check(fetch(*memory, main, kVirtual) == 0x11111111U,
         "callback fixture did not prime the old instruction");
   adapter->write_u32(kVirtual, 0x33333333U);
@@ -142,7 +142,7 @@ void test_static_range_and_attach_rejections() {
   auto adapter = attach_image(memory, image,
                               pl::CacheImplementation::static_boot);
   pc::CpuState main(pc::CoreId::Main);
-  main.privilege = pc::PrivilegeMode::Kernel;
+  main.set_base_privilege(pc::PrivilegeMode::Kernel);
   adapter->write_u32(kVirtual, 0x30303030U);
   adapter->write_u32(kVirtual + 0x80U, 0x40404040U);
   adapter->update(

@@ -17,6 +17,25 @@ allegrex::CpuProfile CpuState::profile() const noexcept {
                               : allegrex::CpuProfile::kMediaEngine;
 }
 
+std::optional<PrivilegeMode> CpuState::effective_privilege() const noexcept {
+  constexpr std::uint32_t kExceptionOrErrorLevel = 3U << 1U;
+  constexpr std::uint32_t kKsuMask = 3U << 3U;
+  if ((cop0.status & kExceptionOrErrorLevel) != 0U) {
+    return PrivilegeMode::Kernel;
+  }
+  const auto ksu = (cop0.status & kKsuMask) >> 3U;
+  if (ksu == 0U) return PrivilegeMode::Kernel;
+  if (ksu == 2U) return PrivilegeMode::User;
+  return std::nullopt;
+}
+
+void CpuState::set_base_privilege(const PrivilegeMode mode) noexcept {
+  constexpr std::uint32_t kKsuMask = 3U << 3U;
+  constexpr std::uint32_t kUserKsu = 2U << 3U;
+  cop0.status &= ~kKsuMask;
+  if (mode == PrivilegeMode::User) cop0.status |= kUserKsu;
+}
+
 std::uint32_t CpuState::read_gpr(const std::uint8_t index) const noexcept {
   return index == 0U ? 0U : gpr[index & 31U];
 }

@@ -27,7 +27,7 @@ MemoryAdapter::MemoryAdapter(
   if (!memory_->claim_installation(this)) {
     fail("MachineMemory is already live or has an installation owner");
   }
-  main_.privilege = cpu::PrivilegeMode::Kernel;
+  main_.set_base_privilege(cpu::PrivilegeMode::Kernel);
 }
 
 std::shared_ptr<MemoryAdapter> MemoryAdapter::create(

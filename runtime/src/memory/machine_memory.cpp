@@ -79,9 +79,13 @@ void validate_geometry(const CacheGeometry& geometry,
   }
 }
 
-machine::PrivilegeMode machine_privilege(
-    const cpu::PrivilegeMode privilege) noexcept {
-  return privilege == cpu::PrivilegeMode::Kernel
+machine::PrivilegeMode machine_privilege(const cpu::CpuState& state) {
+  const auto privilege = state.effective_privilege();
+  if (!privilege.has_value()) {
+    throw std::invalid_argument(
+        "CPU Status.KSU has an unsupported privilege encoding");
+  }
+  return *privilege == cpu::PrivilegeMode::Kernel
              ? machine::PrivilegeMode::Kernel
              : machine::PrivilegeMode::User;
 }
@@ -170,9 +174,9 @@ struct MachineMemory::Impl final {
       return false;
     }
     try {
-      translation = map.translate(address, machine_privilege(state.privilege));
+      translation = map.translate(address, machine_privilege(state));
       const auto final = map.translate(static_cast<std::uint32_t>(last),
-                                       machine_privilege(state.privilege));
+                                       machine_privilege(state));
       if (translation.region != machine::PhysicalRegion::MainRam ||
           final.region != machine::PhysicalRegion::MainRam ||
           final.cache_policy != translation.cache_policy ||
@@ -394,6 +398,7 @@ bool MachineMemory::store(const cpu::CpuState& state,
 bool MachineMemory::load_u32x4(
     const cpu::CpuState& state, const std::uint32_t address,
     std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(address, fault) ||
       !impl_->core_supported(state, address, fault)) {
@@ -423,6 +428,7 @@ bool MachineMemory::load_u32x4(
 bool MachineMemory::store_u32x4(
     const cpu::CpuState& state, const std::uint32_t address,
     const std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(address, fault) ||
       !impl_->core_supported(state, address, fault)) {
@@ -453,6 +459,7 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
                              const std::uint32_t virtual_address,
                              const std::uint32_t size, std::uint32_t& value,
                              cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
@@ -476,6 +483,7 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
                               const std::uint32_t value,
                               const std::uint32_t size,
                               cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
@@ -497,6 +505,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
                                     const std::uint32_t virtual_address,
                                     const std::uint32_t size,
                                     cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
@@ -514,7 +523,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
   machine::AddressTranslation first{};
   machine::AddressTranslation final{};
   try {
-    const auto privilege = machine_privilege(state.privilege);
+    const auto privilege = machine_privilege(state);
     first = impl_->map.translate(virtual_address, privilege);
     final = impl_->map.translate(static_cast<std::uint32_t>(last), privilege);
   } catch (const machine::AddressError& error) {
@@ -539,6 +548,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
 bool MachineMemory::cache_all(const cpu::CpuState& state,
                               const CacheOperation operation,
                               cpu::MemoryFault& fault) {
+  (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(kMainRamPhysicalBase, fault)) return false;
   if (!impl_->core_supported(state, kMainRamPhysicalBase, fault)) {

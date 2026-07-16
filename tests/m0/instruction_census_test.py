@@ -53,6 +53,10 @@ class InstructionCensusTest(unittest.TestCase):
             {name: report["mnemonics"][name]
              for name in ("vpfxs", "vpfxt", "vpfxd")},
             {"vpfxs": 55, "vpfxt": 7, "vpfxd": 6})
+        self.assertTrue(
+            all(name not in report["mnemonics"] for name in (
+                "mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",
+                "mfc0_error_epc", "mtc0_epc", "mtc0_error_epc", "eret")))
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("lvlq", "lvrq", "svlq", "svrq")},

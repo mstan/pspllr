@@ -90,6 +90,14 @@ BREAK_EXEC = {
     "readiness": "executable",
     "semantics_binding": "breakpoint_exception_v1",
 }
+COP0_TRANSFER_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop0_transfer_v1",
+}
+EXCEPTION_RETURN_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "exception_return_v1",
+}
 COP1_TRANSFER_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_transfer_v1",
@@ -179,14 +187,35 @@ ROWS = [
     i("blezl", 0x16, (RS, IMM), control="branch_likely", **EXEC),
     i("bgtzl", 0x17, (RS, IMM), control="branch_likely", **EXEC),
 
-    # COP0 control used by the firmware path.
-    # Allegrex addresses EBase as CP0 data register 25 and fixes bits 10..0;
-    # unlike generic MIPS32r2, these moves have no three-bit select operand.
-    Row("mfc0", 0x40000000, (RT, RD),
-        vectors=((0x40000000, 0x40000000), (0x4008C800, 0x4008C800))),
-    Row("mtc0", 0x40800000, (RT, RD),
-        vectors=((0x40800000, 0x40800000), (0x4089C800, 0x4089C800))),
-    Row("eret", 0x42000018, (), control="exception_return", vectors=v(0x42000018)),
+    # Exact COP0 state required for a complete exception round trip. Allegrex
+    # fixes bits 10..0 and has no generic MIPS select field. Count and writes
+    # with PSP-specific masks remain recognized but execution-gated.
+    Row("mfc0_status", 0x40006000, (RT,), vectors=v(0x40006000),
+        **COP0_TRANSFER_EXEC),
+    Row("mfc0_cause", 0x40006800, (RT,), vectors=v(0x40006800),
+        **COP0_TRANSFER_EXEC),
+    Row("mfc0_epc", 0x40007000, (RT,), vectors=v(0x40007000),
+        **COP0_TRANSFER_EXEC),
+    Row("mfc0_ebase", 0x4000C800, (RT,), vectors=v(0x4000C800),
+        **COP0_TRANSFER_EXEC),
+    Row("mfc0_error_epc", 0x4000F000, (RT,), vectors=v(0x4000F000),
+        **COP0_TRANSFER_EXEC),
+    Row("mtc0_epc", 0x40807000, (RT,), vectors=v(0x40807000),
+        **COP0_TRANSFER_EXEC),
+    Row("mtc0_error_epc", 0x4080F000, (RT,), vectors=v(0x4080F000),
+        **COP0_TRANSFER_EXEC),
+    Row("eret", 0x42000018, (), control="exception_return",
+        vectors=v(0x42000018), **EXCEPTION_RETURN_EXEC),
+    Row("mfc0_count", 0x40004800, (RT,),
+        readiness="recognized_unimplemented", vectors=v(0x40004800)),
+    Row("mtc0_count", 0x40804800, (RT,),
+        readiness="recognized_unimplemented", vectors=v(0x40804800)),
+    Row("mtc0_status", 0x40806000, (RT,),
+        readiness="recognized_unimplemented", vectors=v(0x40806000)),
+    Row("mtc0_cause", 0x40806800, (RT,),
+        readiness="recognized_unimplemented", vectors=v(0x40806800)),
+    Row("mtc0_ebase", 0x4080C800, (RT,),
+        readiness="recognized_unimplemented", vectors=v(0x4080C800)),
 
     # Raw COP1 transport. Floating-point arithmetic and FCSR state are a
     # separate tranche; these operations preserve all 32 payload bits.
@@ -349,6 +378,8 @@ SEMANTICS_BINDINGS = (
     "integer_core_v1",
     "syscall_exception_v1",
     "breakpoint_exception_v1",
+    "cop0_transfer_v1",
+    "exception_return_v1",
     "cop1_transfer_v1",
     "cop1_memory_v1",
     "cop1_move_v1",
