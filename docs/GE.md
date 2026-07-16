@@ -21,3 +21,10 @@ defined input buffers can run against the PSPrecomp software GE, an independent
 software renderer, and hardware-derived expected buffers. Ring records include
 fetch address, command, list state, physical generation, cycle, and interrupt
 effects.
+
+Hardware microtests for command edges, VRAM mirrors, GE interrupts, and display
+timing are queued as `HW-MEM-001`, `HW-GE-001`, `HW-GE-002`, and
+`HW-DISPLAY-001` in
+`HARDWARE_ORACLE.md`. Software GE structure, replay,
+renderer comparison, and test-owned display-list construction do not wait for
+the device; only uncovered or disputed semantics do.

@@ -40,6 +40,10 @@ scheduler, memory, or cache effects. Exact shared CP0 rows read Status, Cause,
 EPC, PSP EBase, and ErrorEPC; write EPC/ErrorEPC; and execute ERL-priority
 `ERET`, including immediate post-return interrupt resampling. Count and
 MTC0 Status/Cause/EBase remain gated on clock and PSP write-mask evidence.
+Main-core `CFC0/CTC0` now recognize the exact all-index control-bank encoding
+without executing it. The locked firmware and uOFW prove bulk context
+save/restore, but not reset/special-field behavior; ME remains profile-gated.
+Neither form occurs in the 14-PRX census, so the burndown totals are unchanged.
 The byte/halfword tranche
 moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
@@ -320,11 +324,12 @@ transform over the user's own firmware files. Every seeded item is
 explicitly listed, provenanced, model/firmware-versioned, and forbidden from
 containing post-decryption kernel snapshots. The full pre-IPL/IPL/NAND boot
 is an opt-in validation path (JPCSP precedent: optional 4 KB pre-IPL dump
-per hardware generation). **M1.5 gate:** synthetic handoff and full boot
-must reach the same architectural checkpoint (CPU/COP0, loadcore-relevant
-RAM, interrupt controller, clocks, KIRK state, module input buffers) —
-otherwise every later kernel mismatch is ambiguously attributable to the
-synthetic seed.
+per hardware generation). **M1.5 gate:** the synthetic handoff must satisfy
+its manifest-backed checkpoint contract (CPU/COP0, loadcore-relevant RAM,
+interrupt controller, clocks, KIRK state, and module input buffers). When the
+optional full-boot inputs become available, that path must converge on the
+same checkpoint before it can be called validated; their absence does not
+block the default path.
 
 A faithful HLE tier MAY later sit on top exactly as psxrecomp's
 `bios_hle.c` does (real guest structures, always-falls-through,
@@ -597,17 +602,18 @@ segagenesisrecomp scaling gap, fixed up front):
 | uOFW | names, structures, control-flow hypotheses | completeness/exact behavior |
 | Real PSP over PSPLink | ISA, caches, VFPU, GE, kernel semantics, timing — the tie-breaker | easy whole-system introspection |
 
-- **Oracle posture — emulator-first, hardware-deferred.** Independence is
+- **Oracle posture — emulator-first, hardware-triggered.** Independence is
   satisfied from day one by two independently-authored emulators run as
-  local processes (PPSSPP; JPCSP, Java present). Ground truth for the
-  M0–M4 covered cases is already frozen into the corpora in hand
-  (pspautotests `.expected` + PPSSPP VFPU tables). Live PSP hardware is a
-  *late* ground-truth tie-breaker (mint new vectors for uncovered cases —
-  ME timing, deep cache/timing, novel VFPU inputs — and resolve
-  emulator-gap disagreements), not an early dependency. The independence
+  local processes (PPSSPP; JPCSP, Java present). Hardware-derived ground truth
+  for represented cases is frozen into the corpora in hand (pspautotests
+  `.expected` + PPSSPP VFPU tables). Live PSP hardware is the tie-breaker for
+  uncovered cases and emulator disagreements; some of those are current
+  CPU/interrupt questions, while others are later ME/cache/GE/timing work.
+  `docs/HARDWARE_ORACLE.md` is the sole readiness, queue, blocking-scope, and
+  ask-again status source. The independence
   trap still applies to cosim: interpreter-vs-compiled agreement proves the
-  two engines match, NOT that they are right — an external oracle
-  (emulator now, hardware later) is what catches a shared error.
+  two engines match, NOT that they are right — a qualified external oracle
+  is what catches a shared error.
 - **pspautotests is a first-class input** (hardware-derived expected
   outputs — 433 `.expected` files, payloads prebuilt as `.prx`); its
   CPU-class payloads run in a bare-metal harness pre-kernel (see M0), then
@@ -716,9 +722,10 @@ No partial credit. Every gate is observable through the debug surface.
   over the corpus.*
 - **M1.5 — Bootstrap + KIRK.** KIRK command/DMA/interrupt tests; PRX
   tag/layout/decompression corpus (multiple decryption paths — "KIRK works"
-  ≠ one AES command); dump manifest tooling; synthetic-handoff-vs-full-boot
-  differential (D1). *Gate: both boot paths reach the same architectural
-  checkpoint, field-for-field.*
+  ≠ one AES command); dump manifest tooling; synthetic handoff checkpoint
+  contract and, when optional inputs are present, full-boot differential (D1).
+  *Gate: the synthetic path reaches the manifest-backed checkpoint; an
+  enabled full-boot path also matches it field-for-field.*
 - **M2a — Core kernel.** The early chain (sysmem, loadcore, exceptionman,
   interruptman, threadman, dmacman, systimer, iofilemgr, memlmd,
   modulemgr → init entry — the uOFW milestone chain; exact set derived from
@@ -907,21 +914,14 @@ Everything the project consumes end-to-end, by source. Three classes:
       dependency. The first headline milestones (P0→M4) use only firmware +
       homebrew; the project is explicitly fine with no commercial game
       until M5. Place under `dumps/games/` (gitignored) when the time comes.
-- [ ] **[USER, DEFERRED / optional-late] Real PSP-1000 + PSPLink** (6.61
-      CFW/HEN) — the ground-truth tie-breaker. **Not an early blocker.**
-      Independence is already covered by two independently-authored
-      emulators we run locally (PPSSPP + JPCSP; see D13), and *hardware
-      ground truth for the M0–M4 covered cases is already frozen into the
-      corpora in hand* — pspautotests ships **433 hardware-captured
-      `.expected` files** (+ prebuilt `.prx` payloads, so no toolchain is
-      needed even to run the conformance corpus) and PPSSPP carries VFPU
-      hardware-test tables. Live hardware is needed only to (a) mint NEW
-      test vectors for cases nobody has captured — chiefly ME
-      timing/behavior, deep cache/timing edges, novel VFPU inputs — and
-      (b) adjudicate a recompiler-vs-emulator disagreement in a gap the
-      corpora don't cover. Those bite at ~M6+, not during kernel boot or
-      homebrew render. Residual risk if never obtained: such late
-      uncovered-case disagreements become unresolvable.
+- [ ] **[USER, AVAILABLE AFTER PREPARATION] Real PSP-1000 + PSPLink** — the
+      physical device is confirmed; exact model/firmware (believed 6.61),
+      CFW/HEN, kernel-PRX route, and transport remain unverified. This is not a
+      global blocker. Existing corpora and independent emulators permit work
+      on represented surfaces, but do not waive hardware gates for uncovered
+      semantics. `docs/HARDWARE_ORACLE.md` is the authoritative readiness,
+      probe, fallback, blocking-scope, and ask-again queue. Package probes
+      before involving the user; ask again only at the queue's trigger.
 - [ ] **[USER, optional] Pre-IPL dump (~4 KB, 01g) + NAND/IPL** — only for
       the opt-in full-boot validation path (M1.5). Default synthetic handoff
       does not require it.
@@ -994,12 +994,14 @@ excludes `dumps/`, `*.prx/*.bin/*.iso/*.cso/*.pbp`, `flash0*`, key/idstorage
 patterns, and `refs/`. The user supplies all dumps locally; the repo carries
 only transforms and code.
 
-**Net blockers on the critical path (updated 2026-07-13):**
+**Net blockers on the critical path (updated 2026-07-16):**
 - ~~firmware~~ — **SATISFIED** (6.61 updater extracted; → M1.5 unblocked).
-- ~~real PSP + PSPLink~~ — **DEFERRED to ~M6+** (emulator oracles + frozen
-  hardware-derived corpora cover P0–M4; see B.1 / D13).
+- real PSP + PSPLink — **PHYSICALLY AVAILABLE; PREPARATION PENDING.** It is
+  not a global blocker. Exact rows or gates wait only at the thresholds in
+  `docs/HARDWARE_ORACLE.md`; unrelated work continues.
 - ~~commercial UMD~~ — **DEFERRED to M5** (gated behind full firmware boot).
-- **No hard external blockers remain for P0→M4.** All of B.2 is fetched;
+- **No global external blocker prevents continued P0→M4 work.** Named
+  hardware-specific acceptance gates remain. All of B.2 is fetched;
   the pspautotests conformance payloads are prebuilt (no toolchain needed
   to *run* them). B.3/B.4 are install/build tasks; the pspdev toolchain is
   needed only to *build new* homebrew (M3/M4), and many samples are

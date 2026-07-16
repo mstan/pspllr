@@ -15,3 +15,6 @@ claim that the M0 CPU corpus is executing yet.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
+Reviewed, lawful PSP captures from `../docs/HARDWARE_ORACLE.md` become
+normalized deterministic vectors here; raw console output and secret-bearing
+material never do.

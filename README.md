@@ -4,6 +4,10 @@ PSPrecomp is a game-agnostic PSP static recompilation framework: Allegrex guest
 code is decoded and emitted as C, then linked to a faithful low-level PSP
 runtime. The baseline runs the user's real PSP 6.61 firmware for the PSP-1000;
 it does not replace the kernel with per-service host calls.
+The user also has a PSP-1000 that is believed, but not yet verified, to run
+6.61 and can become a PSPLink hardware oracle after preparation. It is not a
+global blocker: unresolved hardware questions, software-only fallbacks, and
+the exact ask-again trigger are tracked in `docs/HARDWARE_ORACLE.md`.
 
 The current implementation begins with P0, the cache-coherency crucible, and
 the M0 executable machine specification. `PLAN.md` is the plan of record.
@@ -66,7 +70,11 @@ mode while preserving the base KSU for return, and unsupported encodings reject
 before fetch, scheduling, memory, or cache effects. Exact shared Main/ME CP0
 rows read Status, Cause, EPC, PSP EBase, and ErrorEPC, write only EPC/ErrorEPC,
 and execute full ERL-priority `ERET`. Count and PSP-specific Status/Cause/EBase
-write masks remain execution-gated.
+write masks remain execution-gated. Exact Main-core `CFC0/CTC0` encodings now
+recognize all 32 control indices as non-executable. Locked 6.61 firmware plus
+uOFW establish the family and its bulk context save/restore use, but not reset
+values or special-register semantics; ME remains profile-gated. The 14-PRX
+census contains neither form, so the burndown totals do not change.
 The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.

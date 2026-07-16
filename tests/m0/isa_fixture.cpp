@@ -62,6 +62,7 @@ int main() {
       {0x4009F000u, "mfc0_error_epc"},
       {0x408A7000u, "mtc0_epc"}, {0x408BF000u, "mtc0_error_epc"},
       {0x42000018u, "eret"}, {0x4089C800u, "mtc0_ebase"},
+      {0x4042F800u, "cfc0"}, {0x40C40000u, "ctc0"},
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
       {0x460060C6u, "movs"}, {0x4600FFC6u, "movs"},
@@ -135,6 +136,14 @@ int main() {
                 decoded.instruction->semantics_binding ==
                     ExecutionSemanticsBinding::kCop0TransferV1,
             "MFC0 Status exact register binding diverged");
+    }
+    if (vector.word == 0x4042F800u) {
+      check(decoded.operands[0].kind == OperandKind::kRt &&
+                decoded.operands[0].raw == 2u &&
+                decoded.operands[1].kind == OperandKind::kRd &&
+                decoded.operands[1].raw == 31u &&
+                decoded.instruction->mask == 0xFFE007FFu,
+            "CFC0 RT/control-index fields or fixed-bit mask diverged");
     }
     if (vector.word == 0x42000018u) {
       check(decoded.operand_count == 0u &&
@@ -280,6 +289,30 @@ int main() {
   check(decode_main(0x42000019u).status == DecodeStatus::kUnknown &&
             decode_main(0x42000818u).status == DecodeStatus::kUnknown,
         "ERET accepted a noncanonical bit variant");
+  for (std::uint32_t control = 0U; control < 32U; ++control) {
+    const auto cfc0 = decode_main(0x40420000u | (control << 11U));
+    const auto ctc0 = decode_main(0x40C30000u | (control << 11U));
+    check(cfc0.status == DecodeStatus::kDecoded &&
+              ctc0.status == DecodeStatus::kDecoded &&
+              cfc0.instruction != nullptr && ctc0.instruction != nullptr &&
+              cfc0.instruction->readiness ==
+                  ExecutionReadiness::kRecognizedUnimplemented &&
+              ctc0.instruction->readiness ==
+                  ExecutionReadiness::kRecognizedUnimplemented &&
+              !execution_gate(cfc0, gate_diagnostic) &&
+              !execution_gate(ctc0, gate_diagnostic),
+          "COP0 control bank did not remain fully recognized and gated");
+    check(decode_media_engine(0x40420000u | (control << 11U)).status ==
+                  DecodeStatus::kProfileViolation &&
+              decode_media_engine(0x40C30000u | (control << 11U)).status ==
+                  DecodeStatus::kProfileViolation,
+          "unproven ME COP0 control bank escaped the profile gate");
+  }
+  check(decode_main(0x40420001u).status == DecodeStatus::kUnknown &&
+            decode_main(0x40C30001u).status == DecodeStatus::kUnknown &&
+            decode_main(0x40620000u).status == DecodeStatus::kUnknown &&
+            decode_main(0x40E30000u).status == DecodeStatus::kUnknown,
+        "COP0 control move accepted nonzero low bits or adjacent rs values");
   check(decode_main(0x44086001u).status == DecodeStatus::kUnknown &&
             decode_main(0x4489F804u).status == DecodeStatus::kUnknown,
         "COP1 move accepted nonzero fixed low bits");

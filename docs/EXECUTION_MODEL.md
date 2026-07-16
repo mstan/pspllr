@@ -131,8 +131,11 @@ ErrorEPC reads plus full-width EPC/ErrorEPC writes. `ERET` gives ERL/ErrorEPC
 precedence, otherwise clears EXL and selects EPC, clears LL state, and retires
 before the scheduler resamples pending interrupts. Count and MTC0
 Status/Cause/EBase remain execution-gated pending clock and PSP write-mask
-evidence. Guest CP0 control-register instructions, table dispatch, and complete
-handler execution remain outside this CPU slice; the adjacent loader
+evidence. Exact Main-only `CFC0/CTC0` rows recognize all 32 control indices but
+remain non-executable: locked 6.61 firmware and uOFW prove the family and bulk
+save/restore use, not reset/special-field behavior, and ME stays profile-gated.
+Guest CP0 control-register execution, table dispatch, and complete handler
+execution remain outside this CPU slice; the adjacent loader
 specification now models LoadCore's guest
 syscall-table allocation and link-time mutation. The executor can complete a
 synthetic CP0 exception round trip, but guest control-register dispatch and the
@@ -147,6 +150,12 @@ interpreter substrate, not the complete crossing contract above: COP1
 arithmetic/control and FCSR, VFPU control/prefix-consumer/arithmetic, VME, LL/SC
 execution, remaining CP0 control state and PSP interrupt-controller state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
+Real-PSP questions in this contract—including `HW-IRQ-001`, `HW-IRQ-002`, and
+`HW-INTC-001` for interrupt controls, `HW-CP0-001` and `HW-CP0-002` for CP0,
+`HW-TIME-001` for Count/Compare, `HW-COP0CTL-001` for controls, and
+`HW-VFPU-002` for partial faults—are queued
+with explicit software fallbacks and blocker thresholds in
+`HARDWARE_ORACLE.md`.
 
 ## Discovery and misses
 

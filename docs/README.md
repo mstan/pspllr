@@ -11,6 +11,8 @@ These files turn the decisions in `PLAN.md` into implementation contracts:
 - `ME.md`: the distinct Media Engine profile and cross-CPU rules.
 - `GE.md`: display-list visibility, control plane, and conformance stages.
 - `BOOT_HANDOFF.md`: clean-room synthetic handoff and full-boot convergence.
+- `HARDWARE_ORACLE.md`: durable PSP-1000 availability note, prioritized probe
+  queue, software-only fallbacks, and the trigger for asking the user again.
 
 They describe binding rules even where implementation belongs to a later
 milestone. A behavioral change is incomplete until the affected contract and

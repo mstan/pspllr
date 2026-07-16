@@ -206,6 +206,14 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("eret", 0x42000018, (), control="exception_return",
         vectors=v(0x42000018), **EXCEPTION_RETURN_EXEC),
+    # Firmware saves/restores all 32 Allegrex COP0 control words through these
+    # exact rs=2/6 encodings. Their special fields, reset values, and
+    # Main-versus-ME semantics remain hardware-queued, so recognition is loud
+    # but execution stays closed.
+    Row("cfc0", 0x40400000, (RT, RD), ("main",),
+        readiness="recognized_unimplemented", vectors=v(0x40400000)),
+    Row("ctc0", 0x40C00000, (RT, RD), ("main",),
+        readiness="recognized_unimplemented", vectors=v(0x40C00000)),
     Row("mfc0_count", 0x40004800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40004800)),
     Row("mtc0_count", 0x40804800, (RT,),

@@ -69,6 +69,9 @@ assumption.
    post-mortem report before debugging a later symptom.
 8. For a behavioral claim, compare at a shared architectural checkpoint and
    record the first divergence, writer/producer, classification, and oracle.
+9. If available evidence cannot decide a PSP behavior, add or update its stable
+   `docs/HARDWARE_ORACLE.md` queue item and keep the affected scope fail-closed;
+   do not repeatedly ask for hardware or block unrelated work.
 
 ## Generated and runtime-compiled code
 

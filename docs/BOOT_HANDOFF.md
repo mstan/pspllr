@@ -11,12 +11,20 @@ module input buffers. Post-decryption kernel snapshots and values copied from a
 later successful boot are forbidden.
 
 The opt-in full pre-IPL/IPL/NAND path is the validation counterpart. At M1.5,
-both paths must reach one named architectural checkpoint and match field for
-field across CPU state, relevant memory, devices, clocks, KIRK, and module
-buffers. Any mismatch remains a bootstrap defect; later kernel progress cannot
-waive it.
+the synthetic path must reach one named manifest-backed checkpoint across CPU
+state, relevant memory, devices, clocks, KIRK, and module buffers. When the
+optional full-boot inputs are present and that path is enabled, it must match
+the same checkpoint field for field. Any mismatch remains a bootstrap defect;
+later kernel progress cannot waive it, while absent optional inputs do not
+block the synthetic path.
 
 The machine-profile digest identifies firmware manifest, `01g`, 6.61, 32 MiB
 RAM, idstorage choice, and optional pre-IPL input. Boot artifacts and oracle
 records carry that digest. The real Init profile later derives its module order
 from the user's `pspbtcnf`, never from a compiled hardcoded list.
+
+Cold-boot register and early-checkpoint probes for the user's PSP-1000 are
+tracked as `HW-BOOT-001` in `HARDWARE_ORACLE.md`; they validate the optional
+full-boot path, while the default synthetic handoff and provenance work
+continue unless a queued reset value becomes guest-observable. The separate
+`HW-BOOT-002` item owns the mandatory M2b Real Init module-sequence oracle.

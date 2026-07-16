@@ -12,3 +12,6 @@ families named by the plan include regeneration, cosimulation
 coordination, coverage/miss collection, the `pspref` external-oracle frontend,
 hardware-oracle protocol tooling, and runtime shard-worker support. Oracle
 frontends are developer-only processes and never enter shipping target linkage.
+The prioritized hardware questions, preparation state, structured capture
+contract, and ask-again trigger live in `../docs/HARDWARE_ORACLE.md`; tooling
+implements those specifications rather than owning a second status list.

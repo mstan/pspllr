@@ -17,6 +17,11 @@ against a known case or an independent source. Record input identity, machine
 profile, CPU profile, and visibility epoch with evidence that can otherwise be
 misattributed.
 
+An uncaptured hardware question is registered under a stable ID in
+`docs/HARDWARE_ORACLE.md`; it is never settled by emulator agreement or an
+invented default. Enqueueing does not stop adjacent work. Only the exact scope
+named by the queue may wait after its local alternatives are exhausted.
+
 ## One machine before breadth
 
 The baseline is PSP-1000 (`01g`), firmware 6.61, and 32 MiB RAM. Machine

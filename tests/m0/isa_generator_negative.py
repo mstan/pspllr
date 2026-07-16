@@ -72,6 +72,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "profile violation: shared CP0 instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'eret')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
+    "cfc0: profile violation: main-only instruction":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'cfc0')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
 }
 
 

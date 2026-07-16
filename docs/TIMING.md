@@ -31,8 +31,15 @@ horizon rejects events scheduled before any already-retired CPU timeline, and
 event delivery requires a semantic hook so it cannot silently disappear.
 An optional pre-instruction boundary can stop a selected core before effects;
 the bare-metal PRX harness uses it to halt on unresolved import stubs.
-The current instruction-cost source charges one cycle for each of the 82 bound
-instructions; it is deterministic scaffolding, not a PSP performance or device
+The current instruction-cost source charges one cycle for every executable row
+in the bound slice documented by `EXECUTION_MODEL.md`; it is deterministic
+scaffolding, not a PSP performance or device
 timing claim. Shared-memory handoffs, backward-branch yields, device deadlines,
 clock changes, and the complete cross-CPU resynchronization policy above remain
 open.
+
+Count/Compare, CPU-clock, device, display, and ME timing questions are queued
+as `HW-TIME-001`, `HW-INTC-001`, `HW-ME-003`, `HW-DMA-001`,
+`HW-DISPLAY-001`, `HW-AUDIO-001`, and `HW-SCHED-001` in
+`HARDWARE_ORACLE.md`. Logical deterministic deadlines remain scaffolding and
+must not be relabeled PSP timing while the hardware is being prepared.

@@ -19,3 +19,10 @@ resynchronization boundary.
 ME timing gaps are settled by hardware traces when existing corpora and
 independent emulators disagree. Sparse documentation never justifies cloning
 main-core behavior without evidence.
+
+The user's PSP-1000 can later settle reset, local-memory, cache, mailbox,
+interrupt, and timing questions. `HARDWARE_ORACLE.md` records them as
+`HW-ME-001`, `HW-ME-002`, and `HW-ME-003`, plus
+their blocker thresholds. Until then the distinct profile, scheduler seams,
+firmware discovery, and fail-closed memory/device boundaries continue without
+inventing Main-core equivalence.

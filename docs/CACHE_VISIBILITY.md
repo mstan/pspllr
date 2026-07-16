@@ -69,3 +69,10 @@ A narrow integration test now proves that scheduled-event delivery revokes an
 active lease before the event hook observes state. This experiment does not
 yet prove virtual-alias classification, dispatcher/call/cache/mapping and
 other-CPU barriers, region handling, or the final ABI.
+
+The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
+dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and
+`HW-CACHE-002` in
+`HARDWARE_ORACLE.md`.
+Production ME memory and a frozen emitted ABI remain fail-closed until their
+listed evidence thresholds are met; unrelated cache work continues meanwhile.

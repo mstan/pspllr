@@ -110,3 +110,8 @@ and classifies every little-endian word in each `.text` section against the
 declarative Main-CPU profile. Its JSON reports readiness and per-mnemonic
 counts; the M0 test locks the current totals so an ISA promotion cannot change
 the chart silently.
+
+New hardware vectors needed by this tooling are accumulated under stable IDs
+in `../../docs/HARDWARE_ORACLE.md`. The user has a PSP-1000 believed to be on
+6.61 but is not being asked to prepare it until a packaged H0 probe reaches its
+exact blocker threshold.

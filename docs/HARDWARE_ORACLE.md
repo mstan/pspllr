@@ -1,0 +1,124 @@
+# Real PSP hardware oracle queue
+
+This file is the durable status source for questions that can ultimately need
+a real PSP. Enqueueing a question does not block adjacent work. Only the exact
+ISA rows, implementation tranche, or milestone gate named below may wait, and
+only after local evidence and software-only alternatives are exhausted.
+
+## Device readiness
+
+| Field | Current value |
+|---|---|
+| Physical device | PSP-1000 reported available |
+| Exact model/motherboard | Unverified; baseline expects `01g` |
+| System software | Believed to be 6.61; unverified |
+| CFW/HEN and kernel-PRX route | Unverified; preparation pending |
+| PSPLink/USB/Memory Stick transport | Unverified; preparation pending |
+| Known-case handshake/profile digest | Not captured |
+
+Do not ask the user to prepare the device merely because a probe would be
+useful. Ask again only when the user volunteers readiness, or when an H0 probe
+is locally `READY`, is the next plan-of-record dependency, and no useful local
+work remains on its named scope. Before asking, finish the payload, build path,
+host parser, emulator baselines, safety notes, handshake payload/protocol, and
+an emulator or fixture sanity vector; then offer one batched probe bundle. The
+device handshake and profile digest are captured with the user during setup.
+The first trigger is whichever H0 row first becomes both `READY` and the next
+exact dependency; no subsystem or calendar date is presumed in advance.
+
+The next check-in should request only the exact System Software/CFW display and
+the available CFW/HEN/PSPLink route. It must not request firmware, keys, NAND,
+idstorage, game content, or console-secret bytes in probe output.
+
+## Queue rules and states
+
+Priorities are named H0/H1/H2 to avoid confusion with project phase P0. H0 is
+a current provisional behavior or near exact gate; H1 is a next subsystem
+tranche; H2 is later integration, fidelity, or optimization.
+
+`DISCOVERED` means the question is known. `SPECIFIED` means its falsifiable
+question and fallback are recorded. `READY` additionally requires a payload,
+parser, sanity vector, and safe runbook. `WAITING_DEVICE_SETUP` means a ready
+probe is waiting only for the device path. `CAPTURED_UNREVIEWED` is never
+authority. `RESOLVED` requires independent review and deterministic tests.
+`DEFERRED` and `SUPERSEDED` are terminal bookkeeping states. A row is never
+called globally blocked; its blocking scope must be exact. Stable IDs are
+never renumbered or reused. A split or replacement marks the old ID
+`SUPERSEDED` and links its successors.
+
+Each detailed probe specification records machine/firmware profile, current
+evidence and competing hypotheses, exact words/registers/device surface,
+inputs and seed, cache/clock/interrupt preconditions, ordered outputs and
+undefined masks, restore/reboot risk, source and binary digests, raw artifact
+path, normalized result path, reviewer, and date. Raw console captures remain
+gitignored. Only lawful normalized vectors enter deterministic tests. Results
+are scoped to the exact machine/profile/input and never silently generalized.
+
+## Hardware question queue
+
+| ID | Pri | State | One falsifiable question | Workaround while preparing hardware | Exact blocking scope |
+|---|---|---|---|---|---|
+| `HW-SETUP-001` | H0 | DISCOVERED | Is the device an expected PSP-1000/`01g` on exact 6.61, with a recoverable kernel-PRX/PSPLink round trip? | Use the locked 01g/6.61 profile and existing captured corpora; accept no new live result | Prerequisite to accepting any live capture; no semantic scope |
+| `HW-CPU-001` | H0 | SPECIFIED | What are PSP results for signed/unsigned DIV zero, overflow, and the disputed `DIV(1,-1)` case? | Preserve the documented provisional policy and compare corpus plus two independent emulators | Removal of provisional DIV policy and M0 exact CPU gate |
+| `HW-CPU-002` | H1 | SPECIFIED | Do custom delay-slot exception, LL/SC invalidation, and privilege/CU0/KSU cases match the current generic model? | Keep strict architectural rules and fail closed on uncovered cases | The affected custom M0 suite rows only |
+| `HW-BREAK-001` | H1 | SPECIFIED | How are SYSCALL/BREAK code fields, including SCCODE, reflected in exception state? | Preserve raw instruction provenance; do not invent an exposed code value | SCCODE-dependent BREAK/SYSCALL behavior and its M0 probe |
+| `HW-CP0-001` | H0 | SPECIFIED | Which Status bits are writable, and how do privilege/ERL/ERET and LLbit transitions order? | Execute the evidence-backed exception/ERET subset; keep unsupported Status writes gated | Exact MTC0 Status row and exception-return cases; post-ERET IRQ sampling depends on `HW-IRQ-001` |
+| `HW-CP0-002` | H1 | SPECIFIED | What are EBase mask/alignment, CP0 identity/Config/PRId/CPUID/Tag values, and cold/reset validity? | Seed only manifest-backed values and fail closed on guest-visible unseeded reads | EBase writes and boot-only identity/control reads |
+| `HW-IRQ-001` | H0 | SPECIFIED | What are MTC0 Cause per-IP write/ack semantics, retirement/resampling order, and first post-ERET IRQ boundary? | Route synthetic events through the generic Cause.IP seam | MTC0 Cause and real interrupt acknowledgement |
+| `HW-IRQ-002` | H0 | SPECIFIED | What do exact `MFIC/MTIC rd=0` forms alias, at what privilege, and with what IE/pending latency? | Keep the 42 inventoried words recognized-unimplemented | Those ISA rows and the InterruptManager path that reaches them |
+| `HW-TIME-001` | H0 | SPECIFIED | What are Count reset/rate at PSP clock settings, write rebase, Compare match, rollover, timer IP, and acknowledgement? | Require explicit Count samples in loader tests; never derive them from host time or retired instructions | Live Count/Compare and timer-IRQ consumers |
+| `HW-INTC-001` | H0 | SPECIFIED | What are PSP INTC routing, priority, masks, edge/level acknowledgement, and collision order? | Keep devices behind deterministic synthetic IRQ events | Real InterruptManager/device handler completion at M2a |
+| `HW-COP0CTL-001` | H1 | SPECIFIED | Which `CFC0/CTC0` controls are valid, special/read-only, reset-defined, or Main/ME-specific? | Exact Main all-index encodings are recognized but non-executable; inventory firmware uses and transport only explicitly seeded raw fields | Reached control-bank execution and full exception/syscall context save/restore |
+| `HW-SYSCALL-001` | H1 | SPECIFIED | Does one registered syscall round trip preserve the inferred control bank, exception state, table selection, and return ordering? | Build loader/registry/table plumbing and validate structural invariants | M2a real-syscall exit gate |
+| `HW-BOOT-001` | H1 | SPECIFIED | What are cold/reboot entry `a3`, Count samples, and other guest-observable reset/checkpoint values? | Continue the versioned clean-room synthetic handoff with explicit injected samples | Only a reached reset value or optional full-boot convergence |
+| `HW-BOOT-002` | H1 | DISCOVERED | What exact module load/fail sequence does the locked 01g/6.61 profile produce? | Use manifest/uOFW discovery and JPCSP-LLE as a lead, not hardware truth | M2b module-load/fail oracle gate |
+| `HW-CACHE-001` | H1 | SPECIFIED | What are Main I/D geometry, alias indexing, natural victim order, dirty eviction, and exact CACHE selectors? | Use the strict provisional Main-RAM visibility model; keep CACHE rows gated | Behavior depending on natural eviction or reached CACHE rows |
+| `HW-CACHE-002` | H1 | SPECIFIED | How do Main, ME, DMA/KIRK, and GE observe dirty/clean partial-line handoffs? | Keep each agent behind explicit cache/device visibility seams | Named KIRK/DMAC M1.5, GE M4b, or ME M6 crossing reached |
+| `HW-MEM-001` | H1 | SPECIFIED | What are scratchpad aliases/cacheability/privilege/boundaries and VRAM mirror lane transforms? | Keep metadata-only views and unsupported regions fail closed | First reachable scratchpad access; M4 VRAM CPU/GE gate |
+| `HW-MEM-002` | H2 | SPECIFIED | For only traced MMIO/ROM locations, what are reset values, widths, masks/W1C, side effects, aliases, and faults? | Whitelist from firmware traces/uOFW/JPCSP; never sweep MMIO or fabricate open-bus values | First reached named device register or opt-in full-boot ROM access |
+| `HW-FPU-001` | H1 | SPECIFIED | What are FCR31 masks, rounding/FTZ/sticky/cause/enable order, ExcCode 15, and uncovered raw arithmetic results? | Use hardware-derived corpus for represented cases; gate CTC1/arithmetic gaps | First uncovered/disputed reachable COP1 row |
+| `HW-VFPU-001` | H1 | SPECIFIED | What are VCR masks/reset validity, prefix consume/saturation, and interrupt/thread-save behavior? | Preserve raw prefix producers and gate unproven consumers | M1 prefix gate or first uncovered reachable consumer |
+| `HW-VFPU-002` | H1 | SPECIFIED | What partially commits when `LVLQ/LVRQ/SVLQ/SVRQ` or `VWB.Q` faults at a later word/cache boundary? | Keep the affected families recognized-unimplemented | Promotion of those partial-quad/write-buffer rows |
+| `HW-VFPU-003` | H2 | SPECIFIED | What exact bits/masks apply to uncovered VFPU arithmetic and transcendental regions? | Use versioned captured tables only where represented; compare independent emulators as leads | First uncovered/disputed row, otherwise M5 title reachability |
+| `HW-ME-001` | H1 | SPECIFIED | What are ME reset/halt/wake, vectors, COP0/FCR seeds, VME opcodes, and Main-controlled bootstrap? | Keep a distinct disabled-by-default ME profile and synthetic crossings | Enabling `me_wrapper`/firmware ME execution, normally M6a |
+| `HW-ME-002` | H1 | SPECIFIED | What are ME local eDRAM aliases/cache geometry and Main/ME shared-memory visibility? | Do not infer Main-core geometry; keep production ME memory disabled | Enabling ME local/shared memory, normally M6a |
+| `HW-ME-003` | H2 | SPECIFIED | What are mailbox/IRQ masks, wake order, clock ratio, and same-deadline behavior? | Use deterministic scheduler seams without PSP timing claims | M6a ordering; precise codec throughput M6b/M7 |
+| `HW-GE-001` | H2 | SPECIFIED | What are GE control-flow/stall/SIGNAL/FINISH/END/IRQ and list-fetch visibility edge semantics? | Build software control plane and compare captured tests plus two emulators | M4b uncovered or disputed command |
+| `HW-GE-002` | H2 | SPECIFIED | What exact framebuffer/depth/texture/CLUT/blend results and VRAM mirror effects are hardware-defined? | Replay deterministic micro-scenes against existing captured buffers and independent renderers | M4c/M4d exact hardware-buffer gates |
+| `HW-DMA-001` | H1 | SPECIFIED | What are DMAC/KIRK width, alignment, chunking, cache visibility, completion, error, and IRQ rules? | Use libkirk functional results, pspautotests, and explicit deterministic device events | Named KIRK/DMAC path at M1.5/M2a |
+| `HW-DISPLAY-001` | H2 | SPECIFIED | When are framebuffer address/stride/format and vblank/hblank changes latched, observed, and acknowledged? | Use captured display tests and deterministic scanout deadlines | Display and scanout gate at M4a |
+| `HW-AUDIO-001` | H2 | SPECIFIED | What are audio ring consumption, rate/clock response, underrun, completion, and IRQ semantics? | Use captured audio tests and a deterministic logical consumer | First audio path, normally M6b |
+| `HW-STORAGE-001` | H2 | DISCOVERED | What are reached Memory Stick/UMD command, error, media-change, completion, and IRQ semantics? | Use API/storage corpora and isolate unimplemented devices | First dependent boot/title path, otherwise scope-cuttable peripheral breadth |
+| `HW-INPUT-001` | H2 | DISCOVERED | What are controller sampling/latch, analog calibration, idle values, and input-event timing? | Inject deterministic normalized input at the controller seam | First timing-sensitive input consumer, normally M4/M5 |
+| `HW-POWER-001` | H2 | DISCOVERED | What are reached RTC/GPIO/power/clock reset values, masks, transitions, and IRQ side effects? | Whitelist only firmware-reached registers; seed explicit profile values | First named firmware/device consumer, never all boot globally |
+| `HW-SCHED-001` | H1 | SPECIFIED | Where do real timer/interrupt preemption, thread wake, dispatch, and return occur around branches and delay slots? | Keep deterministic scheduler boundaries and compare existing kernel/thread tests | M2a real timer/thread round trip and later timing-sensitive dispatch |
+
+## Probe shape
+
+CPU/CP0 probes use exact instruction words around controlled sentinels and an
+exception ring. Cache probes use congruent-address matrices, cached/uncached or
+device observers, and one dirty/clean/tag state per operation and boundary.
+VFPU/FPU probes use raw-bit seeded tables, guard boundaries, and explicit
+undefined masks. ME probes use a privileged Main controller and test-owned
+local/shared RAM. GE/display probes use one-command-difference lists and exact
+buffers/hashes. MMIO probes are whitelist-only, one field and interrupt source
+at a time. No probe writes flash, idstorage, savedata, configuration, or any
+other persistent console state.
+
+## Work that continues without hardware
+
+- exact decoder recognition and corpus/firmware instruction inventories;
+- raw state transport whose input is explicitly seeded and whose reset value is
+  not exposed;
+- guest loader, registry, syscall-table, relocation, and memory adapters;
+- generic exception/interrupt admission and deterministic scheduler barriers;
+- strict device seams, event contracts, trace schemas, and packaged probes;
+- interpreter/AOT parity, negative gates, provenance, and cosimulation tools;
+- software-only boot/handler discovery using the locked firmware and uOFW;
+- classification of uncertain operations as recognized-unimplemented.
+
+Architecture manuals, the locked 6.61 firmware, uOFW, pspautotests, and
+independently authored emulators can advance represented surfaces. Emulator
+agreement does not close a hardware question. The device is a tie-breaker and
+vector source, not a reason to approximate semantics or leave unrelated work
+idle.

@@ -30,3 +30,6 @@ architectural checkpoint and order/state/caller, not frame.
 
 Every trace carries test ID, machine/firmware digests, input seed, ordered
 records, compared ranges/fields, undefined masks, and tool identity.
+The future PSPLink instrument follows the same record discipline. Its current
+availability, probe backlog, and ask-again rule live in `HARDWARE_ORACLE.md`;
+emulator agreement cannot silently close an item queued there.

@@ -94,6 +94,10 @@ Every accepted diagnosis states:
 8. class-level correction and sibling audit;
 9. deterministic re-test and the relevant `PLAN.md` gate.
 
+When existing evidence cannot decide the target behavior, the finding also
+records the stable `docs/HARDWARE_ORACLE.md` ID and state. A live capture is
+accepted only after the queue's identity, handshake, and review requirements.
+
 If the TCP surface cannot provide one of these fields, extend and validate the
 surface before continuing. If visible state is involved, capture the screenshot
 through TCP and inspect its pixels before describing it.

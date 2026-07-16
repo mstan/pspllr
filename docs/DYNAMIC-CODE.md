@@ -138,6 +138,10 @@ the later reads after admission and on allocation failure without selecting a
 clock. Cold-boot IPL `a3` and shared CP0 Count clock/reset semantics remain
 missing. Variable R32/HI16/LO16 programs and grouped-HI carry behavior are
 implemented against synthetic and locked firmware oracles.
+The Count/Compare and cold-boot questions are explicit PSP-1000 probes
+`HW-TIME-001` and `HW-BOOT-001` in `HARDWARE_ORACLE.md`. Until those run,
+callers must continue supplying the
+documented samples rather than deriving them from host time or retired work.
 
 ## Mutation epochs
 

@@ -80,7 +80,7 @@ IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
     ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vpfxs", "vpfxt",
-     "vpfxd", "vwbq", "cfc1_fcr0",
+     "vpfxd", "vwbq", "cfc0", "ctc0", "cfc1_fcr0",
      "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
      "cfc1_fcr31", "ctc1_fcr0", "ctc1_fcr31", "lvlq", "lvrq",
      "svlq", "svrq"))
