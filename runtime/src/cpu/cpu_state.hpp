@@ -26,6 +26,7 @@ enum class FaultKind : std::uint8_t {
 };
 
 enum class ExceptionCode : std::uint8_t {
+  Interrupt = 0,
   AddressErrorLoad = 4,
   AddressErrorStore = 5,
   InstructionBusError = 6,

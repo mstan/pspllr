@@ -103,8 +103,19 @@ exception-code-15 semantics are implemented. They are decoded as
 recognized-unimplemented, alongside the exact 42-word `MFIC/MTIC` rd=0 subset
 and 364 partial-quad `LVLQ/LVRQ/SVLQ/SVRQ` words. This leaves 351,546
 executable, 415 explicitly execution-gated, and 935 unknown. Interrupt-control
-privilege/latency/admission and partial-quad fault commit remain required
+privilege/alias/latency and partial-quad fault commit remain required
 before either family can become executable.
+Generic asynchronous interrupt admission is now a separate scheduler boundary,
+not an instruction. A complete same-cycle event batch settles Cause.IP first;
+then runnable Main and ME cores are sampled in stable order. Status.IE must be
+set, EXL/ERL clear, and Status.IM must intersect Cause.IP. Entry preserves IP
+and BadVAddr, uses the common EPC/BD/BEV/EBase path with ExcCode 0, and consumes
+neither instruction budget nor retired cycles. Admission requires a semantic
+barrier hook and fails closed before mutating CPU state when none is present.
+Persistent lines remain pending until an external controller/guest
+acknowledgement clears them. Source-to-IP
+routing, device priority/acknowledgement, and `MFIC/MTIC` state remain outside
+this generic CPU boundary.
 Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
@@ -118,7 +129,7 @@ Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
 interpreter substrate, not the complete crossing contract above: COP1
 arithmetic/control and FCSR, VFPU control/prefix/arithmetic, VME, LL/SC
-execution, full privilege/interrupt state, non-Main-RAM
+execution, full privilege and PSP interrupt-controller state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
 
 ## Discovery and misses

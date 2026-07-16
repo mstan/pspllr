@@ -10,7 +10,10 @@
 
 namespace psprecomp::cpu {
 
-enum class BarrierReason : std::uint8_t { ScheduledEvent };
+enum class BarrierReason : std::uint8_t {
+  ScheduledEvent,
+  InterruptAdmission,
+};
 
 struct ScheduledEvent final {
   std::uint64_t deadline{};
@@ -57,6 +60,7 @@ struct RunSummary final {
   StopReason reason{StopReason::InstructionBudget};
   std::size_t instructions{};
   std::size_t events{};
+  std::size_t interrupts{};
   std::uint64_t cycle{};
   CoreId faulted_core{CoreId::Main};
   CoreId boundary_core{CoreId::Main};

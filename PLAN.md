@@ -26,7 +26,12 @@ fail-closed until the floating-point exception path exists. Strict
 recognized-unimplemented rows now isolate the five FCR31 writes, 42
 boot-critical `MFIC/MTIC` words, and 364 partial-quad VFPU words. That leaves
 351,546 executable, 415 explicitly gated, and 935 unknown without pretending
-the missing interrupt or partial-fault semantics execute. The byte/halfword tranche
+the missing interrupt-control or partial-fault semantics execute.
+The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
+applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
+zero-cost pre-fetch barrier, including at zero instruction budget. PSP INTC
+routing/acknowledgement and `MFIC/MTIC` alias/latency remain blocked on hardware
+evidence. The byte/halfword tranche
 moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more. The SPECIAL3

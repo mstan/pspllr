@@ -52,6 +52,11 @@ Strict decoding now classifies its five words, 42 boot-critical `MFIC/MTIC`
 words, and 364 partial-quad VFPU words as recognized-unimplemented. The totals
 therefore remain 351,546 executable while 415 are explicitly gated and 935
 remain unknown; no blocked family is counted as runnable.
+The scheduler now admits generic MIPS interrupt exceptions as a distinct
+zero-cost boundary: due events settle first, Cause.IP is gated by
+Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
+order without consuming an instruction or guest cycle. PSP INTC routing,
+acknowledgement, and `MFIC/MTIC` state/latency remain deliberately unmodeled.
 The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.

@@ -63,6 +63,13 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     throw std::invalid_argument(
         "scheduled events require a delivery hook; dropping is forbidden");
   }
+  if (hooks == nullptr &&
+      ((main.runnable && interpreter.interrupt_eligible(main)) ||
+       (media_engine.runnable &&
+        interpreter.interrupt_eligible(media_engine)))) {
+    throw std::invalid_argument(
+        "interrupt admission requires a semantic barrier hook");
+  }
   if (main.retired_cycles < core_horizons_[0] ||
       media_engine.retired_cycles < core_horizons_[1]) {
     throw std::invalid_argument(
@@ -111,10 +118,28 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       update_frontier();
     }
   };
-  publish_deadline(main, media_engine);
-  deliver_due();
-  while (summary.instructions < instruction_budget) {
+  const auto admit_interrupts = [&]() {
+    for (auto* state : std::array<CpuState*, 2>{&main, &media_engine}) {
+      if (!state->runnable || !interpreter.interrupt_eligible(*state)) {
+        continue;
+      }
+      hooks->before_barrier(BarrierReason::InterruptAdmission, state->core,
+                            state->core, state->retired_cycles);
+      const auto result = interpreter.admit_interrupt(*state);
+      if (result.status != StepStatus::InterruptEntered) {
+        throw std::logic_error("eligible interrupt was not admitted");
+      }
+      ++summary.interrupts;
+    }
+  };
+  const auto service_boundary = [&]() {
     deliver_due();
+    admit_interrupts();
+  };
+  publish_deadline(main, media_engine);
+  service_boundary();
+  while (summary.instructions < instruction_budget) {
+    service_boundary();
 
     if (!main.runnable && !media_engine.runnable) {
       if (events_.empty()) {
@@ -123,7 +148,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
         return summary;
       }
       cycle_ = std::max(cycle_, events_.front().deadline);
-      deliver_due();
+      service_boundary();
       continue;
     }
     CoreId selected = CoreId::Main;
@@ -151,6 +176,10 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       summary.cycle = cycle_;
       return summary;
     }
+    if (result.status != StepStatus::Retired &&
+        result.status != StepStatus::ExceptionEntered) {
+      throw std::logic_error("instruction step returned a non-retiring status");
+    }
     const auto instruction_cost = timing.cost(result.instruction);
     if (state.retired_cycles >
         std::numeric_limits<std::uint64_t>::max() - instruction_cost) {
@@ -160,7 +189,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     state.retired_cycles += instruction_cost;
     core_horizons_[core_index(selected)] = state.retired_cycles;
     update_frontier();
-    deliver_due();
+    service_boundary();
   }
   summary.reason = StopReason::InstructionBudget;
   summary.cycle = cycle_;

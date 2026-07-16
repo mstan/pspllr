@@ -8,6 +8,8 @@
 
 namespace psprecomp::cpu {
 
+class CooperativeScheduler;
+
 enum class MemoryFaultKind : std::uint8_t { AddressError, BusError };
 
 struct MemoryFault final {
@@ -47,7 +49,13 @@ class Memory {
   }
 };
 
-enum class StepStatus : std::uint8_t { Retired, ExceptionEntered, Faulted };
+enum class StepStatus : std::uint8_t {
+  NoAction,
+  Retired,
+  ExceptionEntered,
+  InterruptEntered,
+  Faulted,
+};
 
 struct StepResult final {
   StepStatus status{StepStatus::Faulted};
@@ -58,7 +66,13 @@ struct StepResult final {
 class Interpreter final {
  public:
   [[nodiscard]] bool supports(allegrex::InstructionId id) const noexcept;
+  [[nodiscard]] bool interrupt_eligible(
+      const CpuState& state) const noexcept;
   [[nodiscard]] StepResult step(CpuState& state, Memory& memory) const;
+
+ private:
+  friend class CooperativeScheduler;
+  [[nodiscard]] StepResult admit_interrupt(CpuState& state) const;
 };
 
 }  // namespace psprecomp::cpu

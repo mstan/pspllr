@@ -2027,10 +2027,11 @@ void test_jump_and_link_ordering() {
 
 class RecordingHooks final : public pcpu::SchedulerHooks {
  public:
-  void before_barrier(const pcpu::BarrierReason reason, const pcpu::CoreId,
-                      const pcpu::CoreId,
+  void before_barrier(const pcpu::BarrierReason reason,
+                      const pcpu::CoreId from, const pcpu::CoreId to,
                       const std::uint64_t cycle) noexcept override {
     barriers.emplace_back(reason, cycle);
+    barrier_cores.emplace_back(from, to);
   }
 
   void deliver_event(const pcpu::ScheduledEvent& event, pcpu::CpuState& main,
@@ -2046,13 +2047,255 @@ class RecordingHooks final : public pcpu::SchedulerHooks {
                              main.delay_slot_owner_pc == 0U;
     }
     if (event.kind == 11U) main.runnable = true;
+    if (event.kind == 20U) main.cop0.cause |= 1U << 10U;
+    if (event.kind == 21U) {
+      main.cop0.cause |= 1U << 10U;
+      media_engine.cop0.cause |= 1U << 10U;
+    }
+    if (event.kind == 22U) main.cop0.cause &= ~(1U << 10U);
   }
 
   std::vector<std::pair<pcpu::BarrierReason, std::uint64_t>> barriers;
+  std::vector<std::pair<pcpu::CoreId, pcpu::CoreId>> barrier_cores;
   std::vector<pcpu::ScheduledEvent> delivered;
   bool saw_delay_slot{};
   bool saw_annulled_frontier{};
 };
+
+void test_async_interrupt_admission() {
+  constexpr std::uint32_t ie = 1U << 0U;
+  constexpr std::uint32_t exl = 1U << 1U;
+  constexpr std::uint32_t erl = 1U << 2U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  constexpr std::uint32_t ebase = 0x88000180U;
+  pcpu::Interpreter interpreter;
+  SparseMemory memory;
+  pcpu::InstructionTiming timing;
+  const auto admit = [&](pcpu::CpuState& state) {
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    RecordingHooks hooks;
+    return scheduler.run(state, media_engine, memory, interpreter, 0U, timing,
+                         &hooks);
+  };
+
+  pcpu::CpuState ordinary(pcpu::CoreId::Main, 0x7000U);
+  ordinary.privilege = pcpu::PrivilegeMode::User;
+  ordinary.cop0.status = ie | ip2;
+  ordinary.cop0.cause = ip2 | (11U << 2U) | (2U << 28U);
+  ordinary.cop0.exception_base = ebase;
+  ordinary.cop0.bad_virtual_address = 0xdeadbeefU;
+  const auto admitted = admit(ordinary);
+  check(admitted.interrupts == 1U && admitted.instructions == 0U &&
+            ((ordinary.cop0.cause >> 2U) & 0x1fU) == 0U &&
+            (ordinary.cop0.cause & ip2) != 0U &&
+            ordinary.cop0.epc == 0x7000U &&
+            (ordinary.cop0.cause & 0x80000000U) == 0U &&
+            ordinary.cop0.bad_virtual_address == 0xdeadbeefU &&
+            (ordinary.cop0.status & exl) != 0U &&
+            ordinary.privilege == pcpu::PrivilegeMode::Kernel &&
+            ordinary.pc == ebase && ordinary.next_pc == ebase + 4U &&
+            ordinary.pending_exception && ordinary.runnable,
+        "ordinary asynchronous interrupt entry diverged");
+
+  const auto blocked = [&](const std::uint32_t status,
+                           const std::uint32_t cause,
+                           const char* message) {
+    pcpu::CpuState state(pcpu::CoreId::Main, 0x7040U);
+    state.cop0.status = status;
+    state.cop0.cause = cause;
+    check(!interpreter.interrupt_eligible(state) &&
+              admit(state).interrupts == 0U &&
+              state.pc == 0x7040U && state.cop0.cause == cause,
+          message);
+  };
+  blocked(ip2, ip2, "Status.IE=0 did not mask interrupt admission");
+  blocked(ie | exl | ip2, ip2, "Status.EXL did not mask interrupt admission");
+  blocked(ie | erl | ip2, ip2, "Status.ERL did not mask interrupt admission");
+  blocked(ie | (1U << 11U), ip2,
+          "nonintersecting Status.IM/Cause.IP admitted an interrupt");
+
+  pcpu::CpuState delay(pcpu::CoreId::Main, 0x7104U);
+  delay.cop0.status = ie | ip2 | (1U << 22U);
+  delay.cop0.cause = ip2;
+  delay.in_delay_slot = true;
+  delay.delay_slot_owner_pc = 0x7100U;
+  delay.cop0.bad_virtual_address = 0x12345678U;
+  check(admit(delay).interrupts == 1U &&
+            delay.cop0.epc == 0x7100U &&
+            (delay.cop0.cause & 0x80000000U) != 0U &&
+            (delay.cop0.cause & ip2) != 0U &&
+            delay.cop0.bad_virtual_address == 0x12345678U &&
+            delay.pc == 0xbfc00200U && !delay.in_delay_slot,
+        "delay-slot/BEV interrupt entry lost EPC/BD/IP/BadVAddr");
+
+  // A level request remains pending across entry. Clearing EXL simulates the
+  // future ERET boundary; the still-asserted IP line then re-enters.
+  ordinary.cop0.status &= ~exl;
+  ordinary.pc = 0x7200U;
+  ordinary.next_pc = 0x7204U;
+  check(admit(ordinary).interrupts == 1U &&
+            ordinary.cop0.epc == 0x7200U,
+        "persistent interrupt line did not re-enter after EXL cleared");
+  ordinary.cop0.status &= ~exl;
+  ordinary.cop0.cause &= ~ip2;
+  ordinary.pc = 0x7240U;
+  check(admit(ordinary).interrupts == 0U &&
+            ordinary.pc == 0x7240U,
+        "deasserted interrupt line still entered an exception");
+
+  pcpu::CpuState halted(pcpu::CoreId::Main, 0x7280U);
+  halted.runnable = false;
+  halted.cop0.status = ie | ip2;
+  halted.cop0.cause = ip2;
+  check(interpreter.interrupt_eligible(halted) &&
+            admit(halted).interrupts == 0U && !halted.runnable &&
+            halted.pc == 0x7280U && !halted.pending_exception,
+        "pending interrupt woke a halted core");
+}
+
+void test_scheduler_interrupt_admission() {
+  constexpr std::uint32_t ie = 1U << 0U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  SparseMemory memory;
+  memory.map_zero(0x7400U, 0x100U);
+  memory.put_word(0x7400U, addiu(2U, 0U, 7));
+  memory.put_word(0x7480U, addiu(3U, 0U, 9));
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+
+  pcpu::CpuState main(pcpu::CoreId::Main, 0xdead0000U);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  main.cop0.status = ie | ip2;
+  main.cop0.exception_base = 0x7400U;
+  pcpu::CooperativeScheduler scheduler;
+  scheduler.schedule(0U, pcpu::CoreId::Main, 20U);
+  RecordingHooks hooks;
+  const auto zero = scheduler.run(main, media_engine, memory, interpreter, 0U,
+                                  timing, &hooks);
+  check(zero.reason == pcpu::StopReason::InstructionBudget &&
+            zero.events == 1U && zero.interrupts == 1U &&
+            zero.instructions == 0U && zero.cycle == 0U &&
+            main.retired_cycles == 0U && main.pc == 0x7400U &&
+            hooks.barriers.size() == 2U &&
+            hooks.barriers[0].first ==
+                pcpu::BarrierReason::ScheduledEvent &&
+            hooks.barriers[1].first ==
+                pcpu::BarrierReason::InterruptAdmission,
+        "zero-budget event/interrupt ordering or accounting diverged");
+  const auto handler = scheduler.run(main, media_engine, memory, interpreter,
+                                     1U, timing, &hooks);
+  check(handler.instructions == 1U && handler.interrupts == 0U &&
+            main.retired_cycles == 1U && main.read_gpr(2U) == 7U,
+        "interrupt entry consumed budget/cycles or handler did not execute");
+
+  pcpu::CpuState tied_main(pcpu::CoreId::Main, 0xdead1000U);
+  pcpu::CpuState tied_me(pcpu::CoreId::MediaEngine, 0xdead2000U);
+  tied_main.cop0.status = ie | ip2;
+  tied_me.cop0.status = ie | ip2;
+  tied_main.cop0.cause = ip2;
+  tied_me.cop0.cause = ip2;
+  tied_main.cop0.exception_base = 0x7400U;
+  tied_me.cop0.exception_base = 0x7480U;
+  tied_main.retired_cycles = 3U;
+  tied_me.retired_cycles = 7U;
+  pcpu::CooperativeScheduler tied_scheduler;
+  RecordingHooks tied_hooks;
+  const auto tied = tied_scheduler.run(tied_main, tied_me, memory, interpreter,
+                                       0U, timing, &tied_hooks);
+  check(tied.events == 0U && tied.interrupts == 2U &&
+            tied.instructions == 0U && tied_main.pc == 0x7400U &&
+            tied_me.pc == 0x7480U && tied_main.retired_cycles == 3U &&
+            tied_me.retired_cycles == 7U && tied.cycle == 3U &&
+            tied_hooks.barriers.size() == 2U &&
+            tied_hooks.barrier_cores.size() == 2U &&
+            tied_hooks.barriers[0].first ==
+                pcpu::BarrierReason::InterruptAdmission &&
+            tied_hooks.barriers[0].second == 3U &&
+            tied_hooks.barrier_cores[0] ==
+                std::pair{pcpu::CoreId::Main, pcpu::CoreId::Main} &&
+            tied_hooks.barriers[1].first ==
+                pcpu::BarrierReason::InterruptAdmission &&
+            tied_hooks.barriers[1].second == 7U &&
+            tied_hooks.barrier_cores[1] ==
+                std::pair{pcpu::CoreId::MediaEngine,
+                          pcpu::CoreId::MediaEngine},
+        "dual-core zero-cost interrupt admission was not Main-then-ME stable");
+
+  pcpu::CpuState no_hook(pcpu::CoreId::Main, 0xdead5000U);
+  pcpu::CpuState no_hook_me(pcpu::CoreId::MediaEngine);
+  no_hook_me.runnable = false;
+  no_hook.cop0.status = ie | ip2;
+  no_hook.cop0.cause = ip2;
+  no_hook.retired_cycles = 5U;
+  no_hook_me.retired_cycles = 9U;
+  no_hook.next_event_deadline = 111U;
+  no_hook_me.next_event_deadline = 222U;
+  pcpu::CooperativeScheduler no_hook_scheduler;
+  bool rejected_without_hook = false;
+  try {
+    (void)no_hook_scheduler.run(no_hook, no_hook_me, memory, interpreter, 0U,
+                                timing);
+  } catch (const std::invalid_argument&) {
+    rejected_without_hook = true;
+  }
+  check(rejected_without_hook && no_hook.pc == 0xdead5000U &&
+            no_hook.cop0.status == (ie | ip2) &&
+            no_hook.cop0.cause == ip2 && !no_hook.pending_exception &&
+            no_hook.retired_cycles == 5U &&
+            no_hook_me.retired_cycles == 9U &&
+            no_hook.next_event_deadline == 111U &&
+            no_hook_me.next_event_deadline == 222U &&
+            no_hook_scheduler.cycle() == 0U,
+        "eligible interrupt without a semantic barrier hook did not fail closed");
+  pcpu::CpuState earlier(pcpu::CoreId::Main, 0xdead6000U);
+  pcpu::CpuState earlier_me(pcpu::CoreId::MediaEngine);
+  earlier_me.runnable = false;
+  bool poisoned_horizon = false;
+  try {
+    (void)no_hook_scheduler.run(earlier, earlier_me, memory, interpreter, 0U,
+                                timing);
+  } catch (const std::invalid_argument&) {
+    poisoned_horizon = true;
+  }
+  check(!poisoned_horizon,
+        "rejected interrupt admission poisoned the scheduler horizon");
+
+  pcpu::CpuState masked(pcpu::CoreId::Main, 0xdead3000U);
+  pcpu::CpuState masked_me(pcpu::CoreId::MediaEngine);
+  masked_me.runnable = false;
+  masked.cop0.status = ip2;
+  masked.cop0.exception_base = 0x7400U;
+  pcpu::CooperativeScheduler masked_scheduler;
+  masked_scheduler.schedule(0U, pcpu::CoreId::Main, 20U);
+  RecordingHooks masked_hooks;
+  const auto masked_result = masked_scheduler.run(
+      masked, masked_me, memory, interpreter, 0U, timing, &masked_hooks);
+  check(masked_result.interrupts == 0U &&
+            (masked.cop0.cause & ip2) != 0U && masked.pc == 0xdead3000U,
+        "masked interrupt request did not remain latched");
+  masked.cop0.status |= ie;
+  const auto enabled_result = masked_scheduler.run(
+      masked, masked_me, memory, interpreter, 0U, timing, &masked_hooks);
+  check(enabled_result.interrupts == 1U && masked.pc == 0x7400U,
+        "latched interrupt was not admitted when Status.IE became enabled");
+
+  pcpu::CpuState settled(pcpu::CoreId::Main, 0xdead4000U);
+  pcpu::CpuState settled_me(pcpu::CoreId::MediaEngine);
+  settled_me.runnable = false;
+  settled.cop0.status = ie | ip2;
+  pcpu::CooperativeScheduler settled_scheduler;
+  settled_scheduler.schedule(0U, pcpu::CoreId::Main, 20U);
+  settled_scheduler.schedule(0U, pcpu::CoreId::Main, 22U);
+  RecordingHooks settled_hooks;
+  const auto settled_result = settled_scheduler.run(
+      settled, settled_me, memory, interpreter, 0U, timing, &settled_hooks);
+  check(settled_result.events == 2U && settled_result.interrupts == 0U &&
+            (settled.cop0.cause & ip2) == 0U && settled.pc == 0xdead4000U,
+        "same-cycle assert/deassert did not settle before IRQ sampling");
+}
 
 class PcBoundary final : public pcpu::InstructionBoundary {
  public:
@@ -2584,6 +2827,8 @@ int main() {
     test_scalar_byte_halfword_memory_family();
     test_unaligned_word_merge_family();
     test_jump_and_link_ordering();
+    test_async_interrupt_admission();
+    test_scheduler_interrupt_admission();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
     test_event_observes_branch_likely_annul();

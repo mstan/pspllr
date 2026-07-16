@@ -289,6 +289,26 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
   }
 }
 
+bool Interpreter::interrupt_eligible(const CpuState& state) const noexcept {
+  constexpr std::uint32_t kInterruptEnable = 1U << 0U;
+  constexpr std::uint32_t kExceptionLevel = 1U << 1U;
+  constexpr std::uint32_t kErrorLevel = 1U << 2U;
+  constexpr std::uint32_t kInterruptMask = 0x0000ff00U;
+  const auto status = state.cop0.status;
+  return (status & kInterruptEnable) != 0U &&
+         (status & (kExceptionLevel | kErrorLevel)) == 0U &&
+         (status & state.cop0.cause & kInterruptMask) != 0U;
+}
+
+StepResult Interpreter::admit_interrupt(CpuState& state) const {
+  if (!state.runnable || !interrupt_eligible(state)) {
+    return {StepStatus::NoAction, 0U, nullptr};
+  }
+  auto result = enter_exception(state, ExceptionCode::Interrupt, 0U, nullptr);
+  result.status = StepStatus::InterruptEntered;
+  return result;
+}
+
 StepResult Interpreter::step(CpuState& state, Memory& memory) const {
   std::uint32_t word = 0U;
   MemoryFault memory_fault;
