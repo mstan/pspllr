@@ -13,6 +13,19 @@ between a prefix producer and consumer. Folding a prefix is legal only within a
 single proven block with no intervening branch, exception, debug, or cosim
 boundary. Uneaten prefixes remain in CPU state at block exit.
 
+The current interpreter floor implements the first raw transport boundary:
+128 uninterpreted scalar words, main-only `MFV`/`MTV`, `LVS`/`SVS`, and aligned
+`LVQ`/`SVQ`. Quad row and column names are overlapping views over that storage.
+Quad memory access preflights all 16 bytes before architectural commit, and
+Status.CU2 rejection precedes address and alignment effects. VFPU controls,
+prefix consumption, arithmetic, and unaligned/partial quad operations remain
+fail-closed rather than being approximated. Reset VPR storage carries explicit
+validity: guest loads and MTV initialize it, while MFV/SVS/SVQ reads of an
+uninitialized scalar fail closed instead of turning C++ zero-initialization
+into an undocumented PSP reset value. `VWB.Q` is decoded separately from SVQ
+but remains recognized-unimplemented until its write-buffer/cache behavior is
+proven.
+
 Per-thread lazy VFPU ownership and context save/restore are guest kernel
 behavior. Initial matrix contents are not assumed defined. Transcendental
 helpers and undefined masks are versioned from hardware-derived vectors;

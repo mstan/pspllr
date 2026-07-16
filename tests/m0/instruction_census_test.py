@@ -29,16 +29,22 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(len(report["programs"]), 14)
         self.assertEqual(report["total_words"], 352896)
         self.assertEqual(report["readiness"], {
-            "executable": 350528,
+            "executable": 351202,
             "metadata_only": 0,
-            "recognized_unimplemented": 0,
-            "unknown": 2368,
+            "recognized_unimplemented": 4,
+            "unknown": 1690,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("mfc1", "mtc1", "lwc1", "swc1")},
             {"mfc1": 16, "mtc1": 50, "lwc1": 741, "swc1": 422})
         self.assertEqual(report["mnemonics"]["seb"], 105)
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("mfv", "mtv", "lvs", "svs", "lvq", "svq")},
+            {"mfv": 1, "mtv": 11, "lvs": 4, "svs": 1,
+             "lvq": 316, "svq": 341})
+        self.assertEqual(report["mnemonics"]["vwbq"], 4)
 
 
 if __name__ == "__main__":

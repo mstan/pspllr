@@ -60,6 +60,9 @@ int main() {
       {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
+      {0x4862003Fu, "mfv"}, {0x48E4007Fu, "mtv"},
+      {0xC864FFF3u, "lvs"}, {0xE864FFF3u, "svs"},
+      {0xD864FFF1u, "lvq"}, {0xF864FFF1u, "svq"},
       {0x8C85FFF0u, "lw"}, {0xE0850010u, "sc"}, {0xBC850020u, "cache"},
   };
   for (const auto& vector : vectors) {
@@ -82,6 +85,15 @@ int main() {
                 decoded.operands[1].raw == 0u &&
                 decoded.operands[2].signed_value == 4,
             "LWC1 FT or signed offset extraction failed");
+    }
+    if (vector.word == 0xC864FFF3u) {
+      check(decoded.operands[1].kind == OperandKind::kVt5 &&
+                decoded.operands[1].raw == 4u &&
+                decoded.operands[2].kind == OperandKind::kImm14 &&
+                decoded.operands[2].signed_value == -4 &&
+                decoded.operands[3].kind == OperandKind::kVt2 &&
+                decoded.operands[3].raw == 3u,
+            "LVS split VPR or signed word offset extraction failed");
     }
     if (vector.word == 0x02AF378Cu) {
       check(decoded.operands[0].kind == OperandKind::kCode20 &&
@@ -176,6 +188,28 @@ int main() {
   check(decode_main(0x44086001u).status == DecodeStatus::kUnknown &&
             decode_main(0x4489F804u).status == DecodeStatus::kUnknown,
         "COP1 move accepted nonzero fixed low bits");
+  check(decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
+            decode_main(0x48E400FFu).status == DecodeStatus::kUnknown,
+        "VFPU raw transport accepted control-register encodings");
+  const auto vwbq = decode_main(0xF8000002u);
+  check(vwbq.status == DecodeStatus::kDecoded &&
+            vwbq.instruction != nullptr &&
+            vwbq.instruction->mnemonic == "vwbq" &&
+            vwbq.instruction->readiness ==
+                ExecutionReadiness::kRecognizedUnimplemented &&
+            !execution_gate(vwbq, gate_diagnostic),
+        "VWB.Q was conflated with SVQ or passed the execution gate");
+  check(decode_media_engine(0xF8000002u).status ==
+            DecodeStatus::kProfileViolation,
+        "main-only VWB.Q was exposed to the Media Engine");
+  check(decode_media_engine(0x4862003Fu).status ==
+                DecodeStatus::kProfileViolation &&
+            decode_media_engine(0xD864FFF1u).status ==
+                DecodeStatus::kProfileViolation,
+        "main-only VFPU transport was exposed to the Media Engine");
+  check(decode_main(0xC8008000u).operands[2].signed_value == -8192 &&
+            decode_main(0xC8007FFCu).operands[2].signed_value == 8191,
+        "VFPU IMM14 signed extrema did not decode exactly");
   check(decode_main(0x0000004Fu).status == DecodeStatus::kUnknown,
         "Allegrex SYNC accepted a nonzero generic-MIPS stype");
   check(decode_main(0x7C021C21u).status == DecodeStatus::kUnknown,

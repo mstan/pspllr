@@ -46,10 +46,16 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'break')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='syscall_exception_v1')",
     "mfc1: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfc1')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop1_memory_v1')",
+    "lvq: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "required selector contract differs from generator contract":
+        "SELECTOR_TABLES.pop('cop2_rs')\nREQUIRED_SELECTOR_TABLES = tuple(name for name in REQUIRED_SELECTOR_TABLES if name != 'cop2_rs')",
     "too many operands":
         "import dataclasses\nROWS[0] = dataclasses.replace(ROWS[0], operands=(RT, RD, SA, IMM, UIMM, TARGET))",
     "profile violation":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfvme')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
+    "profile violation: main-only VFPU instruction":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfv')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
 }
 
 

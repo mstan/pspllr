@@ -31,14 +31,18 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Eighty-six scalar, HI/LO
-multiply/divide, control-flow, scalar-memory, raw COP1-transport, `SYSCALL`,
-and `BREAK` rows have explicit generated execution bindings; every other row
-still fails closed at the execution gate. The runtime Main-RAM corpus census
-now classifies 350,528 of 352,896 words as executable; raw `MFC1`/`MTC1` and
+shared-decoder interpreter/event scheduler. Ninety-two scalar, HI/LO
+multiply/divide, control-flow, scalar-memory, raw COP1/VFPU transport,
+`SYSCALL`, and `BREAK` rows have explicit generated execution bindings; every
+other row still fails closed at the execution gate. The runtime Main-RAM
+corpus census now classifies 351,202 of 352,896 words as executable; raw `MFC1`/`MTC1` and
 `LWC1`/`SWC1` transport moved 1,229 words from unknown to executable and left
 2,473 unknown, then correcting the hardware-proven `SEB` low bit moved 105
-more and left 2,368 unknown. The six
+more and left 2,368 unknown. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and
+aligned transactional `LVQ`/`SVQ` then moved 674 words and left 1,694 unknown.
+The distinct four-word `VWB.Q` family is recognized but remains unimplemented,
+leaving 1,690 unknown and four recognized-unimplemented words.
+The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.
 The SPECIAL3 bitfield and
@@ -109,8 +113,9 @@ alone cannot expose a Main-CPU dirty D-cache write, while D-cache
 writeback/invalidate followed by I-cache invalidation executes the replacement
 instruction.
 Scratchpad/VRAM/MMIO/boot-ROM behavior, the evidence-pinned ME memory profile,
-remaining ISA/COP state, devices, and full expected-output execution are still
-absent, so the M0 exit gate remains open.
+VFPU control/prefix/arithmetic state, remaining ISA/COP state, devices, and
+full expected-output execution are still absent, so the M0 exit gate remains
+open.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an

@@ -153,13 +153,14 @@ struct MachineMemory::Impl final {
     return true;
   }
 
-  bool translate(const cpu::CpuState& state, const std::uint32_t address,
-                 const std::uint32_t size,
-                 machine::AddressTranslation& translation,
-                 cpu::MemoryFault& fault) const {
-    if (size == 0U || size > 4U) {
+  bool translate_span(const cpu::CpuState& state,
+                      const std::uint32_t address,
+                      const std::uint32_t size,
+                      machine::AddressTranslation& translation,
+                      cpu::MemoryFault& fault) const {
+    if (size == 0U || size > 16U) {
       fault = {cpu::MemoryFaultKind::AddressError, address,
-               "CPU scalar access size is outside one to four bytes"};
+               "CPU access size is outside one to sixteen bytes"};
       return false;
     }
     const auto last = static_cast<std::uint64_t>(address) + size - 1U;
@@ -174,6 +175,7 @@ struct MachineMemory::Impl final {
                                        machine_privilege(state.privilege));
       if (translation.region != machine::PhysicalRegion::MainRam ||
           final.region != machine::PhysicalRegion::MainRam ||
+          final.cache_policy != translation.cache_policy ||
           final.physical_address != translation.physical_address + size - 1U) {
         fault = {cpu::MemoryFaultKind::BusError, address,
                  "CPU access targets an unimplemented physical region"};
@@ -185,6 +187,18 @@ struct MachineMemory::Impl final {
       return false;
     }
     return true;
+  }
+
+  bool translate(const cpu::CpuState& state, const std::uint32_t address,
+                 const std::uint32_t size,
+                 machine::AddressTranslation& translation,
+                 cpu::MemoryFault& fault) const {
+    if (size == 0U || size > 4U) {
+      fault = {cpu::MemoryFaultKind::AddressError, address,
+               "CPU scalar access size is outside one to four bytes"};
+      return false;
+    }
+    return translate_span(state, address, size, translation, fault);
   }
 
   std::uint32_t bus_read(const std::uint32_t physical_address,
@@ -375,6 +389,63 @@ bool MachineMemory::store(const cpu::CpuState& state,
                           const std::uint32_t size,
                           cpu::MemoryFault& fault) {
   return cpu_write(state, address, value, size, fault);
+}
+
+bool MachineMemory::load_u32x4(
+    const cpu::CpuState& state, const std::uint32_t address,
+    std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->begin_runtime_access(address, fault) ||
+      !impl_->core_supported(state, address, fault)) {
+    return false;
+  }
+  machine::AddressTranslation translation{};
+  if (!impl_->translate_span(state, address, 16U, translation, fault)) {
+    return false;
+  }
+  std::array<std::uint32_t, 4> loaded{};
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      loaded[index] =
+          impl_->bus_read(translation.physical_address + index * 4U, 4U);
+    }
+  } else {
+    auto& cache = impl_->caches(state.core).data;
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      loaded[index] = impl_->cached_read(
+          cache, translation.physical_address + index * 4U, 4U);
+    }
+  }
+  values = loaded;
+  return true;
+}
+
+bool MachineMemory::store_u32x4(
+    const cpu::CpuState& state, const std::uint32_t address,
+    const std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  fault = {};
+  if (!impl_->begin_runtime_access(address, fault) ||
+      !impl_->core_supported(state, address, fault)) {
+    return false;
+  }
+  machine::AddressTranslation translation{};
+  if (!impl_->translate_span(state, address, 16U, translation, fault)) {
+    return false;
+  }
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      impl_->bus_write(translation.physical_address + index * 4U,
+                       values[index], 4U);
+    }
+  } else {
+    auto& cache = impl_->caches(state.core).data;
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      impl_->cached_write(cache,
+                          translation.physical_address + index * 4U,
+                          values[index], 4U);
+    }
+  }
+  return true;
 }
 
 bool MachineMemory::cpu_read(const cpu::CpuState& state,

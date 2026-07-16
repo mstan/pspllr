@@ -3,6 +3,7 @@
 #include "interpreter.hpp"
 #include "scheduler.hpp"
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -37,6 +38,22 @@ class NopMemory final : public pcpu::Memory {
              std::uint32_t, pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::AddressError, address,
              "unexpected scheduler barrier store"};
+    return false;
+  }
+
+  bool load_u32x4(const pcpu::CpuState&, std::uint32_t address,
+                  std::array<std::uint32_t, 4>&,
+                  pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::AddressError, address,
+             "unexpected scheduler barrier quad load"};
+    return false;
+  }
+
+  bool store_u32x4(const pcpu::CpuState&, std::uint32_t address,
+                   const std::array<std::uint32_t, 4>&,
+                   pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::AddressError, address,
+             "unexpected scheduler barrier quad store"};
     return false;
   }
 };

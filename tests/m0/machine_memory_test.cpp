@@ -1,5 +1,6 @@
 #include "machine_memory.hpp"
 
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -218,6 +219,56 @@ void test_cross_cpu_staleness_and_dirty_eviction() {
         "LRU dirty conflict eviction wrote back the wrong cache line");
 }
 
+void test_transactional_quad_access() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x2800U;
+  const std::array<std::uint32_t, 4> written = {
+      0x80000000U, 0x7fa12345U, 0x01234567U, 0xfedcba98U};
+  check(memory.store_u32x4(main, address, written, fault), fault.message);
+  std::array<std::uint32_t, 4> loaded{};
+  check(memory.load_u32x4(main, address, loaded, fault) && loaded == written,
+        "transactional cached quad did not round trip");
+  check(read_device(memory, address) == 0U &&
+            read_device(memory, address + 12U) == 0U,
+        "cached quad store leaked to physical RAM before writeback");
+  check(memory.cache_operation(main, pmem::CacheOperation::DataWriteback,
+                               address, 16U, fault),
+        fault.message);
+  for (std::uint32_t index = 0U; index < 4U; ++index) {
+    check(read_device(memory, address + index * 4U) == written[index],
+          "quad cache writeback lost a lane");
+  }
+
+  const auto uncached = address | 0x40000000U;
+  const std::array<std::uint32_t, 4> immediate = {
+      1U, 2U, 3U, 4U};
+  check(memory.store_u32x4(main, uncached, immediate, fault), fault.message);
+  for (std::uint32_t index = 0U; index < 4U; ++index) {
+    check(read_device(memory, address + index * 4U) == immediate[index],
+          "uncached transactional quad store was not device-visible");
+  }
+
+  const auto end = pmem::kMainRamPhysicalBase +
+                   profile.identity().ram_size_bytes;
+  const auto crossing = end - 8U;
+  write_device(memory, crossing, 0x11111111U);
+  write_device(memory, crossing + 4U, 0x22222222U);
+  std::array<std::uint32_t, 4> rejected_load = {
+      0xaaaaaaaaU, 0xbbbbbbbbU, 0xccccccccU, 0xddddddddU};
+  const auto rejected_sentinel = rejected_load;
+  check(!memory.load_u32x4(main, crossing, rejected_load, fault) &&
+            rejected_load == rejected_sentinel,
+        "rejected quad load partially changed its output");
+  check(!memory.store_u32x4(main, crossing, immediate, fault) &&
+            read_device(memory, crossing) == 0x11111111U &&
+            read_device(memory, crossing + 4U) == 0x22222222U,
+        "rejected quad store partially changed memory");
+}
+
 void test_geometry_rejected_before_allocation() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -271,6 +322,7 @@ int main() {
     test_instruction_visibility_and_faults();
     test_geometry_rejected_before_allocation();
     test_cross_cpu_staleness_and_dirty_eviction();
+    test_transactional_quad_access();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";
     return 0;

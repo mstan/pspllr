@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 86 instructions to the shared decoded
+The M0 executable slice currently binds 92 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -55,7 +55,10 @@ remainder semantics and both independent emulators produce `HI=0`, while the
 current `cpu_alu.expected` corpus records `HI=0xffffffff`. A focused hardware
 probe must resolve that conflict. It models delay-slot/link and
 branch-likely annul ordering and AdEL/AdES/IBE/DBE entry, including EXL, BEV,
-EBase, EPC, and Cause.BD behavior covered by the slice. `SYSCALL` now uses a
+EBase, EPC, and Cause.BD behavior covered by the slice. Data-bus errors
+preserve BadVAddr across scalar,
+unaligned-merge, COP1, and VFPU memory paths; address errors alone record the
+effective data address. `SYSCALL` now uses a
 dedicated execution binding to enter that same guest COP0 path with exception
 code 8. It writes the Allegrex SCCODE byte offset as `CODE20 << 2`, leaves
 BadVAddr untouched, and handles ordinary, branch-delay, and already-EXL entry.
@@ -74,7 +77,18 @@ unknown to executable, yielding 350,423 executable, zero metadata-only, and
 2,473 unknown words. Correcting `SEB` from the disproven `...421` encoding to
 the compiler- and hardware-corpus `...420` encoding moves another 105 words,
 yielding 350,528 executable and 2,368 unknown; the census contains zero
-`SYSCALL` words. Guest CP0 register
+`SYSCALL` words. Main-only `MFV`/`MTV` and `LVS`/`SVS` preserve raw 32-bit
+VFPU scalar-register identities. Aligned `LVQ`/`SVQ` expose the row/column
+names as overlapping views over 128 raw scalar words and use a preflighted
+16-byte memory operation, so a rejected quad access cannot partially commit
+register or memory effects. Status.CU2 is checked before effective-address or
+alignment handling; disabled VFPU enters exception code 11 with Cause.CE=2.
+These six rows move another 674 census words, yielding 351,202 executable and
+1,694 unknown. The four distinct `VWB.Q` words are recognized-unimplemented,
+not conflated with `SVQ`, leaving 1,690 unknown. Initial VFPU register contents
+remain invalid until written by guest transport; an attempted MFV/SVS/SVQ read
+before initialization fails closed rather than exposing host-zeroed reset
+storage. Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
 syscall-table allocation and link-time mutation, but this executor still stops
@@ -86,8 +100,8 @@ pre-IPL vector at `0xBFC00200`.
 Metadata-only, wrong-profile, unknown,
 and unbound rows halt before instruction effects. This is an initial
 interpreter substrate, not the complete crossing contract above: COP1
-arithmetic/control and FCSR,
-VFPU/VME, LL/SC execution, full privilege/interrupt state, non-Main-RAM
+arithmetic/control and FCSR, VFPU control/prefix/arithmetic, VME, LL/SC
+execution, full privilege/interrupt state, non-Main-RAM
 regions, and the evidence-pinned ME memory profile remain to be implemented.
 
 ## Discovery and misses

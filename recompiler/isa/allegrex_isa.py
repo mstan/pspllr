@@ -57,6 +57,11 @@ CACHE_OP = Operand("cache_op", 16, 5)
 VME_INDEX = Operand("vme_index", 0, 16)
 FPR = Operand("fpr", 11, 5)
 FT = Operand("ft", 16, 5)
+VPR7 = Operand("vpr7", 0, 7)
+VT5 = Operand("vt5", 16, 5)
+VT2 = Operand("vt2", 0, 2)
+VT1 = Operand("vt1", 0, 1)
+IMM14 = Operand("imm14", 2, 14, True)
 
 
 def v(word):
@@ -88,6 +93,14 @@ COP1_TRANSFER_EXEC = {
 COP1_MEMORY_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_memory_v1",
+}
+VFPU_TRANSPORT_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "vfpu_transport_v1",
+}
+VFPU_MEMORY_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "vfpu_memory_v1",
 }
 
 
@@ -162,6 +175,13 @@ ROWS = [
     Row("mtc1", 0x44800000, (RT, FPR), vectors=v(0x44800000),
         **COP1_TRANSFER_EXEC),
 
+    # Main-core VFPU raw register transport. Control-register moves remain a
+    # separate state tranche and retain bit 7 as a fixed discriminator.
+    Row("mfv", 0x48600000, (RT, VPR7), ("main",),
+        vectors=v(0x48600000), **VFPU_TRANSPORT_EXEC),
+    Row("mtv", 0x48E00000, (RT, VPR7), ("main",),
+        vectors=v(0x48E00000), **VFPU_TRANSPORT_EXEC),
+
     # Loads/stores and cache visibility operations. No memory ABI is implied.
     *[i(name, op, **(EXEC if name in ("lb", "lh", "lwl", "lw", "lbu",
                                       "lhu", "lwr", "sb", "sh", "swl",
@@ -173,6 +193,18 @@ ROWS = [
     i("cache", 0x2F, (RS, CACHE_OP, IMM)),
     i("lwc1", 0x31, (RS, FT, IMM), **COP1_MEMORY_EXEC),
     i("swc1", 0x39, (RS, FT, IMM), **COP1_MEMORY_EXEC),
+    Row("lvs", 0xC8000000, (RS, VT5, IMM14, VT2), ("main",),
+        vectors=v(0xC8000000), **VFPU_MEMORY_EXEC),
+    Row("svs", 0xE8000000, (RS, VT5, IMM14, VT2), ("main",),
+        vectors=v(0xE8000000), **VFPU_MEMORY_EXEC),
+    Row("lvq", 0xD8000000, (RS, VT5, IMM14, VT1), ("main",),
+        vectors=v(0xD8000000), **VFPU_MEMORY_EXEC),
+    Row("svq", 0xF8000000, (RS, VT5, IMM14, VT1), ("main",),
+        vectors=v(0xF8000000), **VFPU_MEMORY_EXEC),
+    # GNU Allegrex names bit-1 stores vwb.q (also accepted as sv.q ..., wb).
+    # Its write-buffer/cache effects are not yet proven by the runtime model.
+    Row("vwbq", 0xF8000002, (RS, VT5, IMM14, VT1), ("main",),
+        "recognized_unimplemented", vectors=v(0xF8000002)),
 
     # Allegrex SPECIAL3 extensions.
     Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
@@ -218,6 +250,7 @@ SELECTOR_TABLES = {
     "regimm_rt": selector_table(0xFC000000, 0x04000000, 16, 5),
     "cop0_rs": selector_table(0xFC000000, 0x40000000, 21, 5),
     "cop1_rs": selector_table(0xFC000000, 0x44000000, 21, 5),
+    "cop2_rs": selector_table(0xFC000000, 0x48000000, 21, 5),
     "special2_funct": selector_table(0xFC000000, 0x70000000, 0, 6),
     "special3_funct": selector_table(0xFC000000, 0x7C000000, 0, 6),
 }
@@ -230,6 +263,7 @@ REQUIRED_SELECTOR_TABLES = (
     "regimm_rt",
     "cop0_rs",
     "cop1_rs",
+    "cop2_rs",
     "special2_funct",
     "special3_funct",
 )
@@ -245,6 +279,8 @@ SEMANTICS_BINDINGS = (
     "breakpoint_exception_v1",
     "cop1_transfer_v1",
     "cop1_memory_v1",
+    "vfpu_transport_v1",
+    "vfpu_memory_v1",
 )
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",

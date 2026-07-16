@@ -18,6 +18,7 @@ REQUIRED_SELECTOR_CONTRACT = {
     "regimm_rt": (0xFC000000, 0x04000000, 16, 5),
     "cop0_rs": (0xFC000000, 0x40000000, 21, 5),
     "cop1_rs": (0xFC000000, 0x44000000, 21, 5),
+    "cop2_rs": (0xFC000000, 0x48000000, 21, 5),
     "special2_funct": (0xFC000000, 0x70000000, 0, 6),
     "special3_funct": (0xFC000000, 0x7C000000, 0, 6),
 }
@@ -45,9 +46,17 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mtc1": "cop1_transfer_v1",
     "lwc1": "cop1_memory_v1",
     "swc1": "cop1_memory_v1",
+    "mfv": "vfpu_transport_v1",
+    "mtv": "vfpu_transport_v1",
+    "lvs": "vfpu_memory_v1",
+    "svs": "vfpu_memory_v1",
+    "lvq": "vfpu_memory_v1",
+    "svq": "vfpu_memory_v1",
 }
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
+MAIN_ONLY_PROFILE_CONTRACT = frozenset(
+    ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq"))
 
 
 class GenError(Exception):
@@ -124,6 +133,10 @@ def validate(spec):
             fail("%s: semantics binding differs from generator contract" % row.name)
         if row.name in ("mfvme", "mtvme", "dbreak") and row.profiles != ("me",):
             fail("%s: profile violation: ME instruction exposed outside ME" % row.name)
+        if (row.name in MAIN_ONLY_PROFILE_CONTRACT and
+                row.profiles != ("main",)):
+            fail("%s: profile violation: main-only VFPU instruction exposed outside main" %
+                 row.name)
 
     for i, left in enumerate(rows):
         for right in rows[i + 1:]:
@@ -212,7 +225,7 @@ enum class DecodeStatus : std::uint8_t {{ kDecoded, kUnknown, kProfileViolation 
 enum class ExecutionReadiness : std::uint8_t {{ kMetadataOnly, kRecognizedUnimplemented, kExecutable }};
 enum class ExecutionSemanticsBinding : std::uint8_t {{ kNone, {bindings} }};
 enum class ControlFlow : std::uint8_t {{ kLinear, kBranch, kBranchLikely, kCall, kCallLikely, kJump, kJumpRegister, kCallRegister, kException, kExceptionReturn }};
-enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt }};
+enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kVpr7, kVt5, kVt2, kVt1, kImm14 }};
 enum class InstructionId : std::uint16_t {{
 {ids}
   kCount
@@ -263,7 +276,9 @@ def generate_source(rows):
              "uimm16":"kUimm16", "target26":"kTarget26", "code20":"kCode20",
              "msb":"kMsb", "ext_size_minus_one":"kExtSizeMinusOne",
              "lsb":"kLsb", "cache_op":"kCacheOp",
-             "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt"}
+             "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt",
+             "vpr7":"kVpr7", "vt5":"kVt5", "vt2":"kVt2",
+             "vt1":"kVt1", "imm14":"kImm14"}
     controls = {name: "k" + "".join(p.capitalize() for p in name.split("_"))
                 for name in ("linear", "branch", "branch_likely", "call", "call_likely", "jump",
                              "jump_register", "call_register", "exception", "exception_return")}

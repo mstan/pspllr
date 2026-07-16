@@ -84,6 +84,39 @@ class SparseMemory final : public pcpu::Memory {
     return true;
   }
 
+  bool load_u32x4(const pcpu::CpuState&, const std::uint32_t address,
+                  std::array<std::uint32_t, 4>& values,
+                  pcpu::MemoryFault& fault) override {
+    std::array<std::uint32_t, 4> loaded{};
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if (!read(address + index * 4U, 4U, loaded[index], fault,
+                "quad data load is unmapped")) {
+        return false;
+      }
+    }
+    values = loaded;
+    return true;
+  }
+
+  bool store_u32x4(const pcpu::CpuState&, const std::uint32_t address,
+                   const std::array<std::uint32_t, 4>& values,
+                   pcpu::MemoryFault& fault) override {
+    for (std::uint32_t byte = 0U; byte < 16U; ++byte) {
+      if (bytes_.find(address + byte) == bytes_.end()) {
+        fault = {pcpu::MemoryFaultKind::AddressError, address + byte,
+                 "quad data store is unmapped"};
+        return false;
+      }
+    }
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      for (std::uint32_t byte = 0U; byte < 4U; ++byte) {
+        bytes_[address + index * 4U + byte] =
+            static_cast<std::uint8_t>(values[index] >> (byte * 8U));
+      }
+    }
+    return true;
+  }
+
  private:
   bool read(const std::uint32_t address, const std::uint32_t size,
             std::uint32_t& value, pcpu::MemoryFault& fault,
@@ -132,6 +165,22 @@ class BusFaultMemory final : public pcpu::Memory {
              pcpu::MemoryFault& fault) override {
     fault = {pcpu::MemoryFaultKind::BusError, address,
              "synthetic data bus store error"};
+    return false;
+  }
+
+  bool load_u32x4(const pcpu::CpuState&, const std::uint32_t address,
+                  std::array<std::uint32_t, 4>&,
+                  pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::BusError, address,
+             "synthetic quad data bus load error"};
+    return false;
+  }
+
+  bool store_u32x4(const pcpu::CpuState&, const std::uint32_t address,
+                   const std::array<std::uint32_t, 4>&,
+                   pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::BusError, address,
+             "synthetic quad data bus store error"};
     return false;
   }
 
@@ -247,6 +296,26 @@ constexpr std::uint32_t cop1_memory(const bool store,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t vfpu_move(const bool to_vfpu,
+                                  const std::uint8_t gpr,
+                                  const std::uint8_t vpr) {
+  return (to_vfpu ? 0x48e00000U : 0x48600000U) |
+         (static_cast<std::uint32_t>(gpr) << 16U) | (vpr & 0x7fU);
+}
+
+constexpr std::uint32_t vfpu_memory(const std::uint32_t match,
+                                    const std::uint8_t vector,
+                                    const std::uint8_t base,
+                                    const std::int16_t word_offset) {
+  return match | (static_cast<std::uint32_t>(base) << 21U) |
+         (static_cast<std::uint32_t>(vector & 0x1fU) << 16U) |
+         ((static_cast<std::uint16_t>(word_offset) & 0x3fffU) << 2U) |
+         ((vector >> 5U) & ((match == 0xc8000000U ||
+                             match == 0xe8000000U)
+                                ? 3U
+                                : 1U));
+}
+
 void test_integer_memory_and_delay_slot() {
   constexpr std::uint32_t base = 0x1000U;
   SparseMemory memory;
@@ -333,7 +402,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 86U &&
+  check(executable == 92U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -401,24 +470,30 @@ void test_executable_inventory_and_address_exceptions() {
 
   BusFaultMemory load_bus(lw(8U, 0U, 0x100));
   pcpu::CpuState load_bus_state(pcpu::CoreId::Main, 0x3904U);
+  load_bus_state.cop0.bad_virtual_address = 0xdeadbeefU;
   check(interpreter.step(load_bus_state, load_bus).status ==
                 pcpu::StepStatus::ExceptionEntered &&
-            ((load_bus_state.cop0.cause >> 2U) & 0x1fU) == 7U,
-        "data bus load error was collapsed into AdEL");
+            ((load_bus_state.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            load_bus_state.cop0.bad_virtual_address == 0xdeadbeefU,
+        "data bus load error changed BadVAddr or collapsed into AdEL");
 
   BusFaultMemory zero_byte_load(i_word(0x20U, 8U, 0U, 0U));
   pcpu::CpuState zero_byte_load_state(pcpu::CoreId::Main, 0x3904U);
+  zero_byte_load_state.cop0.bad_virtual_address = 0x13572468U;
   check(interpreter.step(zero_byte_load_state, zero_byte_load).status ==
                 pcpu::StepStatus::ExceptionEntered &&
-            ((zero_byte_load_state.cop0.cause >> 2U) & 0x1fU) == 7U,
+            ((zero_byte_load_state.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            zero_byte_load_state.cop0.bad_virtual_address == 0x13572468U,
         "load to $zero skipped the faulting byte access");
 
   BusFaultMemory store_bus(sw(8U, 0U, 0x100));
   pcpu::CpuState store_bus_state(pcpu::CoreId::Main, 0x3908U);
+  store_bus_state.cop0.bad_virtual_address = 0x76543210U;
   check(interpreter.step(store_bus_state, store_bus).status ==
                 pcpu::StepStatus::ExceptionEntered &&
-            ((store_bus_state.cop0.cause >> 2U) & 0x1fU) == 7U,
-        "data bus store error was collapsed into AdES");
+            ((store_bus_state.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            store_bus_state.cop0.bad_virtual_address == 0x76543210U,
+        "data bus store error changed BadVAddr or collapsed into AdES");
 
   pcpu::CpuState nested_exception(pcpu::CoreId::Main, 0x3800U);
   nested_exception.cop0.status = (1U << 1U) | (1U << 22U);
@@ -538,22 +613,26 @@ void test_cop1_raw_transport_and_unusable_exception() {
   BusFaultMemory load_bus(cop1_memory(false, 10U, 0U, 0x100));
   pcpu::CpuState failed_load(pcpu::CoreId::Main, base);
   failed_load.cop0.status = cu1;
+  failed_load.cop0.bad_virtual_address = 0xdeadbeefU;
   failed_load.write_fpr(10U, 0xcafebabeU);
   check(interpreter.step(failed_load, load_bus).status ==
                 pcpu::StepStatus::ExceptionEntered &&
             ((failed_load.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_load.cop0.bad_virtual_address == 0xdeadbeefU &&
             failed_load.read_fpr(10U) == 0xcafebabeU,
-        "bus-faulted LWC1 changed its FPR destination");
+        "bus-faulted LWC1 changed BadVAddr or its FPR destination");
 
   BusFaultMemory store_bus(cop1_memory(true, 11U, 0U, 0x100));
   pcpu::CpuState failed_store(pcpu::CoreId::Main, base);
   failed_store.cop0.status = cu1;
+  failed_store.cop0.bad_virtual_address = 0x76543210U;
   failed_store.write_fpr(11U, 0x12345678U);
   check(interpreter.step(failed_store, store_bus).status ==
                 pcpu::StepStatus::ExceptionEntered &&
             ((failed_store.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_store.cop0.bad_virtual_address == 0x76543210U &&
             failed_store.read_fpr(11U) == 0x12345678U,
-        "bus-faulted SWC1 changed COP1 state or missed DBE");
+        "bus-faulted SWC1 changed BadVAddr/COP1 state or missed DBE");
 
   memory.put_word(base + 28U, cop1_move(false, 12U, 12U));
   pcpu::CpuState nested(pcpu::CoreId::Main, base + 28U);
@@ -572,6 +651,303 @@ void test_cop1_raw_transport_and_unusable_exception() {
             nested.read_fpr(12U) == 0x22222222U &&
             nested.pc == 0xbfc00200U,
         "nested-EXL MFC1 CpU entry overwrote EPC/BD or transfer state");
+}
+
+void test_vfpu_raw_transport_and_transactional_memory() {
+  constexpr std::uint32_t base = 0x3a80U;
+  constexpr std::uint32_t data = 0x600U;
+  constexpr std::uint32_t cu2 = 1U << 30U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 0x100U);
+  memory.map_zero(0U, 4U);
+  memory.put_word(base, vfpu_move(true, 8U, 127U));
+  memory.put_word(base + 4U, vfpu_move(false, 9U, 127U));
+  memory.put_word(base + 8U, vfpu_memory(0xc8000000U, 0x65U, 10U, -4));
+  memory.put_word(base + 12U, vfpu_memory(0xe8000000U, 0x65U, 10U, 0));
+  memory.put_word(data, 0x7fa12345U);
+
+  pcpu::Interpreter interpreter;
+  pcpu::CpuState enabled(pcpu::CoreId::Main, base);
+  enabled.cop0.status = cu2;
+  enabled.write_gpr(8U, 0x80000000U);
+  enabled.write_gpr(10U, data + 16U);
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_vpr(127U) == 0x80000000U,
+        "MTV did not preserve raw signed-zero bits");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_gpr(9U) == 0x80000000U,
+        "MFV did not preserve raw VFPU bits");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            enabled.read_vpr(0x65U) == 0x7fa12345U,
+        "LVS did not preserve its split VPR or signed word offset");
+  check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired &&
+            memory.word(data + 16U) == 0x7fa12345U,
+        "SVS did not store an uninterpreted VFPU word");
+  memory.put_word(base + 44U, vfpu_move(false, 11U, 42U));
+  pcpu::CpuState undefined_read(pcpu::CoreId::Main, base + 44U);
+  undefined_read.cop0.status = cu2;
+  undefined_read.write_gpr(11U, 0x12345678U);
+  check(interpreter.step(undefined_read, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            undefined_read.fault.kind ==
+                pcpu::FaultKind::UnpredictableInstruction &&
+            undefined_read.read_gpr(11U) == 0x12345678U &&
+            !undefined_read.vpr_is_valid(42U) &&
+            undefined_read.pc == base + 44U,
+        "MFV made host-zeroed undefined reset VPR contents observable");
+
+  memory.put_word(base + 48U,
+                  vfpu_memory(0xc8000000U, 6U, 11U, -4));
+  memory.put_word(0U, 0xff800001U);
+  pcpu::CpuState wrapped_load(pcpu::CoreId::Main, base + 48U);
+  wrapped_load.cop0.status = cu2;
+  wrapped_load.write_gpr(11U, 16U);
+  check(interpreter.step(wrapped_load, memory).status ==
+                pcpu::StepStatus::Retired &&
+            wrapped_load.read_vpr(6U) == 0xff800001U,
+        "LVS signed word offset did not wrap in the 32-bit address domain");
+
+  // Exercise every quad name as an overlapping view of the 128 scalar words.
+  // Column names use strides of 32; row names use adjacent scalar identities.
+  for (std::uint8_t vector = 0U; vector < 64U; ++vector) {
+    const auto matrix = static_cast<std::uint8_t>((vector >> 2U) & 7U);
+    const auto selector = static_cast<std::uint8_t>(vector & 3U);
+    const bool row = (vector & 0x20U) != 0U;
+    std::array<std::uint8_t, 4> lanes{};
+    for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+      lanes[lane] = static_cast<std::uint8_t>(
+          matrix * 4U +
+          (row ? lane + selector * 32U : selector + lane * 32U));
+      memory.put_word(data + lane * 4U,
+                      0x10000000U | (vector << 8U) | lane);
+    }
+    for (std::uint8_t scalar = 0U; scalar < 128U; ++scalar) {
+      enabled.write_vpr(scalar, 0xdead0000U | scalar);
+    }
+    enabled.pc = base + 16U;
+    enabled.next_pc = base + 20U;
+    enabled.in_delay_slot = false;
+    memory.put_word(base + 16U,
+                    vfpu_memory(0xd8000000U, vector, 10U, -4));
+    check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired,
+          "LVQ alias-layout probe faulted");
+    if (vector == 0x00U) {
+      check(enabled.read_vpr(0U) == 0x10000000U &&
+                enabled.read_vpr(32U) == 0x10000001U &&
+                enabled.read_vpr(64U) == 0x10000002U &&
+                enabled.read_vpr(96U) == 0x10000003U,
+            "hardware-pinned C000 aliases diverged");
+    } else if (vector == 0x20U) {
+      check(enabled.read_vpr(0U) == 0x10002000U &&
+                enabled.read_vpr(1U) == 0x10002001U &&
+                enabled.read_vpr(2U) == 0x10002002U &&
+                enabled.read_vpr(3U) == 0x10002003U,
+            "hardware-pinned R000 aliases diverged");
+    } else if (vector == 0x1fU) {
+      check(enabled.read_vpr(31U) == 0x10001f00U &&
+                enabled.read_vpr(63U) == 0x10001f01U &&
+                enabled.read_vpr(95U) == 0x10001f02U &&
+                enabled.read_vpr(127U) == 0x10001f03U,
+            "hardware-pinned C730 aliases diverged");
+    } else if (vector == 0x3fU) {
+      check(enabled.read_vpr(124U) == 0x10003f00U &&
+                enabled.read_vpr(125U) == 0x10003f01U &&
+                enabled.read_vpr(126U) == 0x10003f02U &&
+                enabled.read_vpr(127U) == 0x10003f03U,
+            "hardware-pinned R703 aliases diverged");
+    }
+    for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+      check(enabled.read_vpr(lanes[lane]) ==
+                (0x10000000U | (vector << 8U) | lane),
+            "LVQ wrote the wrong scalar alias");
+      enabled.write_vpr(lanes[lane],
+                        0xa0000000U | (vector << 8U) | lane);
+    }
+    enabled.pc = base + 20U;
+    enabled.next_pc = base + 24U;
+    memory.put_word(base + 20U,
+                    vfpu_memory(0xf8000000U, vector, 10U, 0));
+    check(interpreter.step(enabled, memory).status == pcpu::StepStatus::Retired,
+          "SVQ alias-layout probe faulted");
+    for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+      check(memory.word(data + 16U + lane * 4U) ==
+                (0xa0000000U | (vector << 8U) | lane),
+            "SVQ read the wrong scalar alias");
+    }
+  }
+
+  memory.put_word(base + 24U,
+                  vfpu_memory(0xd8000000U, 0U, 10U, 0));
+  pcpu::CpuState disabled(pcpu::CoreId::Main, base + 24U);
+  disabled.write_gpr(10U, 3U);
+  disabled.cop0.bad_virtual_address = 0xdeadbeefU;
+  disabled.cop0.cause = 1U << 28U;
+  disabled.write_vpr(0U, 0x11223344U);
+  check(interpreter.step(disabled, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled.cop0.cause >> 28U) & 3U) == 2U &&
+            disabled.cop0.bad_virtual_address == 0xdeadbeefU &&
+            disabled.read_vpr(0U) == 0x11223344U,
+        "CU2-disabled LVQ did not take CpU before address/effects");
+
+  pcpu::CpuState unaligned_load(pcpu::CoreId::Main, base + 24U);
+  unaligned_load.cop0.status = cu2;
+  unaligned_load.write_gpr(10U, 3U);
+  unaligned_load.write_vpr(0U, 0x55667788U);
+  check(interpreter.step(unaligned_load, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_load.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            unaligned_load.cop0.bad_virtual_address == 3U &&
+            unaligned_load.read_vpr(0U) == 0x55667788U,
+        "misaligned LVQ lost AdEL or changed its destination");
+
+  memory.put_word(base + 28U,
+                  vfpu_memory(0xf8000000U, 0x20U, 10U, 0));
+  pcpu::CpuState unaligned_store(pcpu::CoreId::Main, base + 28U);
+  unaligned_store.cop0.status = cu2;
+  unaligned_store.write_gpr(10U, 3U);
+  unaligned_store.in_delay_slot = true;
+  unaligned_store.delay_slot_owner_pc = base + 24U;
+  const auto old_zero_word = memory.word(0U);
+  check(interpreter.step(unaligned_store, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_store.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            (unaligned_store.cop0.cause & 0x80000000U) != 0U &&
+            unaligned_store.cop0.epc == base + 24U &&
+            memory.word(0U) == old_zero_word,
+        "delay-slot misaligned SVQ lost AdES EPC/BD or changed memory");
+
+  memory.put_word(base + 36U,
+                  vfpu_memory(0xc8000000U, 0x65U, 10U, 0));
+  pcpu::CpuState disabled_scalar(pcpu::CoreId::Main, base + 36U);
+  disabled_scalar.write_gpr(10U, 3U);
+  disabled_scalar.cop0.bad_virtual_address = 0x12345678U;
+  disabled_scalar.write_vpr(0x65U, 0xabcdef01U);
+  check(interpreter.step(disabled_scalar, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_scalar.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_scalar.cop0.cause >> 28U) & 3U) == 2U &&
+            disabled_scalar.cop0.bad_virtual_address == 0x12345678U &&
+            disabled_scalar.read_vpr(0x65U) == 0xabcdef01U,
+        "CU2-disabled LVS did not precede scalar address/effects");
+
+  pcpu::CpuState unaligned_scalar_load(pcpu::CoreId::Main, base + 36U);
+  unaligned_scalar_load.cop0.status = cu2;
+  unaligned_scalar_load.write_gpr(10U, 3U);
+  unaligned_scalar_load.write_vpr(0x65U, 0x10203040U);
+  check(interpreter.step(unaligned_scalar_load, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_scalar_load.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            unaligned_scalar_load.cop0.bad_virtual_address == 3U &&
+            unaligned_scalar_load.read_vpr(0x65U) == 0x10203040U,
+        "misaligned LVS lost AdEL or changed its VPR destination");
+
+  memory.put_word(base + 40U,
+                  vfpu_memory(0xe8000000U, 0x65U, 10U, 0));
+  pcpu::CpuState unaligned_scalar_store(pcpu::CoreId::Main, base + 40U);
+  unaligned_scalar_store.cop0.status = cu2;
+  unaligned_scalar_store.write_gpr(10U, 3U);
+  const auto scalar_store_sentinel = memory.word(0U);
+  check(interpreter.step(unaligned_scalar_store, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((unaligned_scalar_store.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            unaligned_scalar_store.cop0.bad_virtual_address == 3U &&
+            memory.word(0U) == scalar_store_sentinel,
+        "misaligned SVS lost AdES or changed memory");
+
+  BusFaultMemory scalar_load_bus(
+      vfpu_memory(0xc8000000U, 0x65U, 10U, 0));
+  pcpu::CpuState scalar_failed_load(pcpu::CoreId::Main, base);
+  scalar_failed_load.cop0.status = cu2;
+  scalar_failed_load.cop0.bad_virtual_address = 0x13572468U;
+  scalar_failed_load.write_vpr(0x65U, 0x55667788U);
+  check(interpreter.step(scalar_failed_load, scalar_load_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((scalar_failed_load.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            scalar_failed_load.cop0.bad_virtual_address == 0x13572468U &&
+            scalar_failed_load.read_vpr(0x65U) == 0x55667788U,
+        "bus-faulted LVS changed BadVAddr or its VPR destination");
+
+  BusFaultMemory scalar_store_bus(
+      vfpu_memory(0xe8000000U, 0x65U, 10U, 0));
+  pcpu::CpuState scalar_failed_store(pcpu::CoreId::Main, base);
+  scalar_failed_store.cop0.status = cu2;
+  scalar_failed_store.cop0.bad_virtual_address = 0x24681357U;
+  scalar_failed_store.write_vpr(0x65U, 0xaabbccddU);
+  check(interpreter.step(scalar_failed_store, scalar_store_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((scalar_failed_store.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            scalar_failed_store.cop0.bad_virtual_address == 0x24681357U &&
+            scalar_failed_store.read_vpr(0x65U) == 0xaabbccddU,
+        "bus-faulted SVS changed BadVAddr/VPR state or missed DBE");
+
+  BusFaultMemory load_bus(vfpu_memory(0xd8000000U, 0U, 10U, 0));
+  pcpu::CpuState failed_load(pcpu::CoreId::Main, base);
+  failed_load.cop0.status = cu2;
+  failed_load.cop0.bad_virtual_address = 0xdeadbeefU;
+  for (const std::uint8_t lane :
+       std::array<std::uint8_t, 4>{0U, 32U, 64U, 96U}) {
+    failed_load.write_vpr(lane, 0xcafe0000U | lane);
+  }
+  check(interpreter.step(failed_load, load_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_load.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_load.cop0.bad_virtual_address == 0xdeadbeefU &&
+            failed_load.read_vpr(0U) == 0xcafe0000U &&
+            failed_load.read_vpr(96U) == 0xcafe0060U,
+        "bus-faulted LVQ changed BadVAddr or partially changed VPRs");
+
+  BusFaultMemory store_bus(vfpu_memory(0xf8000000U, 0x20U, 10U, 0));
+  pcpu::CpuState failed_store(pcpu::CoreId::Main, base);
+  failed_store.cop0.status = cu2;
+  failed_store.cop0.bad_virtual_address = 0x76543210U;
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    failed_store.write_vpr(lane, 0x12340000U | lane);
+  }
+  check(interpreter.step(failed_store, store_bus).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_store.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_store.cop0.bad_virtual_address == 0x76543210U,
+        "bus-faulted SVQ changed BadVAddr or missed DBE");
+
+  SparseMemory partial;
+  partial.map_zero(base, 4U);
+  partial.map_zero(data, 12U);
+  partial.put_word(base, vfpu_memory(0xf8000000U, 0x20U, 10U, 0));
+  for (std::uint32_t lane = 0U; lane < 3U; ++lane) {
+    partial.put_word(data + lane * 4U, 0x11110000U | lane);
+  }
+  pcpu::CpuState partial_store(pcpu::CoreId::Main, base);
+  partial_store.cop0.status = cu2;
+  partial_store.write_gpr(10U, data);
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    partial_store.write_vpr(lane, 0xaaaa0000U | lane);
+  }
+  check(interpreter.step(partial_store, partial).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            partial.word(data) == 0x11110000U &&
+            partial.word(data + 8U) == 0x11110002U,
+        "rejected SVQ exposed a partial memory write");
+
+  memory.put_word(base + 32U, vfpu_move(false, 12U, 12U));
+  pcpu::CpuState nested(pcpu::CoreId::Main, base + 32U);
+  nested.cop0.status = (1U << 1U) | (1U << 22U);
+  nested.cop0.cause = 0x80000000U;
+  nested.cop0.epc = 0x81234560U;
+  nested.write_gpr(12U, 0x11111111U);
+  nested.write_vpr(12U, 0x22222222U);
+  check(interpreter.step(nested, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((nested.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((nested.cop0.cause >> 28U) & 3U) == 2U &&
+            (nested.cop0.cause & 0x80000000U) != 0U &&
+            nested.cop0.epc == 0x81234560U &&
+            nested.read_gpr(12U) == 0x11111111U &&
+            nested.read_vpr(12U) == 0x22222222U &&
+            nested.pc == 0xbfc00200U,
+        "nested-EXL MFV CpU entry overwrote EPC/BD or transport state");
 }
 
 void test_syscall_exception_entry() {
@@ -1324,6 +1700,29 @@ void test_unaligned_word_merge_family() {
   }
   // The corpus's negative-offset "store" macros accidentally invoke LWR/LWL;
   // their unchanged-memory output is not treated as an SWR/SWL oracle.
+  BusFaultMemory merge_load(i_word(0x22U, 8U, 9U, 1U));
+  pcpu::CpuState failed_merge_load(pcpu::CoreId::Main, base);
+  failed_merge_load.cop0.bad_virtual_address = 0xabcdef01U;
+  failed_merge_load.write_gpr(8U, data);
+  failed_merge_load.write_gpr(9U, old_register);
+  check(interpreter.step(failed_merge_load, merge_load).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_merge_load.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_merge_load.cop0.bad_virtual_address == 0xabcdef01U &&
+            failed_merge_load.read_gpr(9U) == old_register,
+        "bus-faulted LWL changed BadVAddr or partially merged its GPR");
+
+  BusFaultMemory merge_store(i_word(0x2eU, 8U, 9U, 2U));
+  pcpu::CpuState failed_merge_store(pcpu::CoreId::Main, base);
+  failed_merge_store.cop0.bad_virtual_address = 0x10203040U;
+  failed_merge_store.write_gpr(8U, data);
+  failed_merge_store.write_gpr(9U, store_source);
+  check(interpreter.step(failed_merge_store, merge_store).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((failed_merge_store.cop0.cause >> 2U) & 0x1fU) == 7U &&
+            failed_merge_store.cop0.bad_virtual_address == 0x10203040U &&
+            failed_merge_store.read_gpr(9U) == store_source,
+        "bus-faulted SWR changed BadVAddr or its source GPR");
 }
 
 void test_jump_and_link_ordering() {
@@ -1840,6 +2239,72 @@ void test_scalar_store_machine_cache_visibility() {
         "uncached byte store was not immediately device-visible");
 }
 
+void test_vfpu_machine_memory_visibility() {
+  constexpr std::uint32_t code = 0x0800a000U;
+  constexpr std::uint32_t data = 0x0800b000U;
+  constexpr std::uint32_t loaded_data = data + 0x40U;
+  constexpr std::uint32_t cu2 = 1U << 30U;
+  auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  psprecomp::memory::MachineMemory memory(profile);
+  pcpu::MemoryFault fault;
+  check(memory.device_write(
+            code, vfpu_memory(0xf8000000U, 0x20U, 8U, 0), 4U, fault) &&
+            memory.device_write(
+                code + 4U,
+                vfpu_memory(0xf8000000U, 0x20U, 8U, 0), 4U, fault) &&
+            memory.device_write(
+                code + 8U,
+                vfpu_memory(0xd8000000U, 0x00U, 9U, 0), 4U, fault),
+        "failed to place VFPU MachineMemory fixture");
+  for (std::uint32_t lane = 0U; lane < 4U; ++lane) {
+    check(memory.device_write(loaded_data + lane * 4U,
+                              0x77000000U | lane, 4U, fault),
+          "failed to place LVQ device-visible source");
+  }
+
+  pcpu::CpuState state(pcpu::CoreId::Main, code);
+  state.cop0.status = cu2;
+  state.write_gpr(8U, data);
+  state.write_gpr(9U, loaded_data);
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    state.write_vpr(lane, 0x33000000U | lane);
+  }
+  pcpu::Interpreter interpreter;
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+        "cached end-to-end SVQ faulted");
+  std::uint32_t visible = 0U;
+  check(memory.device_read(data, 4U, visible, fault) && visible == 0U,
+        "cached end-to-end SVQ leaked before D writeback");
+  check(memory.cache_operation(
+            state, psprecomp::memory::CacheOperation::DataWriteback, data,
+            16U, fault),
+        "cached end-to-end SVQ writeback failed");
+  for (std::uint32_t lane = 0U; lane < 4U; ++lane) {
+    check(memory.device_read(data + lane * 4U, 4U, visible, fault) &&
+              visible == (0x33000000U | lane),
+          "cached end-to-end SVQ writeback lost a lane");
+  }
+
+  state.write_gpr(8U, data | 0x40000000U);
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    state.write_vpr(lane, 0x44000000U | lane);
+  }
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+        "uncached end-to-end SVQ faulted");
+  for (std::uint32_t lane = 0U; lane < 4U; ++lane) {
+    check(memory.device_read(data + lane * 4U, 4U, visible, fault) &&
+              visible == (0x44000000U | lane),
+          "uncached end-to-end SVQ was not immediately device-visible");
+  }
+
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_vpr(0U) == 0x77000000U &&
+            state.read_vpr(32U) == 0x77000001U &&
+            state.read_vpr(64U) == 0x77000002U &&
+            state.read_vpr(96U) == 0x77000003U,
+        "cached end-to-end LVQ lost its hardware-pinned aliases");
+}
+
 }  // namespace
 
 int main() {
@@ -1848,6 +2313,7 @@ int main() {
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
     test_cop1_raw_transport_and_unusable_exception();
+    test_vfpu_raw_transport_and_transactional_memory();
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();
     test_branch_and_likely_family();
@@ -1868,6 +2334,7 @@ int main() {
     test_prebuilt_icache_main_to_cache_import_boundary();
     test_hardware_ordered_dynamic_code_visibility();
     test_scalar_store_machine_cache_visibility();
+    test_vfpu_machine_memory_visibility();
     std::cout << "CPU executor tests passed\n";
     return 0;
   } catch (const std::exception& error) {

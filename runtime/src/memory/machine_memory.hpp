@@ -3,6 +3,7 @@
 #include "address_map.hpp"
 #include "interpreter.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -52,6 +53,12 @@ class MachineMemory final : public cpu::Memory {
   bool store(const cpu::CpuState& state, std::uint32_t address,
              std::uint32_t value, std::uint32_t size,
              cpu::MemoryFault& fault) override;
+  bool load_u32x4(const cpu::CpuState& state, std::uint32_t address,
+                  std::array<std::uint32_t, 4>& values,
+                  cpu::MemoryFault& fault) override;
+  bool store_u32x4(const cpu::CpuState& state, std::uint32_t address,
+                   const std::array<std::uint32_t, 4>& values,
+                   cpu::MemoryFault& fault) override;
 
   bool cpu_read(const cpu::CpuState& state, CpuReadKind kind,
                 std::uint32_t virtual_address, std::uint32_t size,

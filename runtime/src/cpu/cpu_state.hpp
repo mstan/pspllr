@@ -67,6 +67,15 @@ struct Cop1State final {
   std::array<std::uint32_t, 32> fpr{};
 };
 
+struct VfpuState final {
+  // The 7-bit scalar encoding is the architectural identity. Vector and
+  // matrix names are overlapping views over these 128 uninterpreted words.
+  std::array<std::uint32_t, 128> vpr{};
+  // Reset contents are not hardware-defined. Validity prevents deterministic
+  // host initialization from becoming an accidental guest reset contract.
+  std::array<bool, 128> valid{};
+};
+
 struct CpuState final {
   explicit CpuState(CoreId core_id, std::uint32_t entry = 0U);
 
@@ -75,6 +84,9 @@ struct CpuState final {
   void write_gpr(std::uint8_t index, std::uint32_t value) noexcept;
   [[nodiscard]] std::uint32_t read_fpr(std::uint8_t index) const noexcept;
   void write_fpr(std::uint8_t index, std::uint32_t value) noexcept;
+  [[nodiscard]] std::uint32_t read_vpr(std::uint8_t index) const noexcept;
+  [[nodiscard]] bool vpr_is_valid(std::uint8_t index) const noexcept;
+  void write_vpr(std::uint8_t index, std::uint32_t value) noexcept;
 
   CoreId core;
   PrivilegeMode privilege{PrivilegeMode::Kernel};
@@ -89,6 +101,7 @@ struct CpuState final {
   std::uint32_t ll_address{};
   Cop0State cop0;
   Cop1State cop1;
+  VfpuState vfpu;
   bool pending_exception{};
   std::uint64_t retired_cycles{};
   std::uint64_t next_event_deadline{std::numeric_limits<std::uint64_t>::max()};

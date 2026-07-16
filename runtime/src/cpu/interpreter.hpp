@@ -2,6 +2,7 @@
 
 #include "cpu_state.hpp"
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -26,6 +27,15 @@ class Memory {
   virtual bool store(const CpuState& state, std::uint32_t address,
                      std::uint32_t value, std::uint32_t size,
                      MemoryFault& fault) = 0;
+  // A quad transfer is one guest instruction. Implementations preflight the
+  // complete 16-byte range so rejection cannot expose partial register or
+  // memory effects.
+  virtual bool load_u32x4(const CpuState& state, std::uint32_t address,
+                          std::array<std::uint32_t, 4>& values,
+                          MemoryFault& fault) = 0;
+  virtual bool store_u32x4(const CpuState& state, std::uint32_t address,
+                           const std::array<std::uint32_t, 4>& values,
+                           MemoryFault& fault) = 0;
 
   bool load_u32(const CpuState& state, const std::uint32_t address,
                 std::uint32_t& value, MemoryFault& fault) {

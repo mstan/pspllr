@@ -95,6 +95,20 @@ std::uint32_t leading_bits(std::uint32_t value,
   return count;
 }
 
+std::array<std::uint8_t, 4> vfpu_quad_lanes(const std::uint8_t vector) {
+  const auto matrix = static_cast<std::uint8_t>((vector >> 2U) & 7U);
+  const auto row_or_column = static_cast<std::uint8_t>(vector & 3U);
+  const bool transposed = (vector & 0x20U) != 0U;
+  std::array<std::uint8_t, 4> lanes{};
+  for (std::uint8_t component = 0U; component < 4U; ++component) {
+    lanes[component] = static_cast<std::uint8_t>(
+        matrix * 4U +
+        (transposed ? component + row_or_column * 32U
+                    : row_or_column + component * 32U));
+  }
+  return lanes;
+}
+
 StepResult fault(CpuState& state, const FaultKind kind,
                  const std::uint32_t raw_word, const std::uint32_t address,
                  const std::string& message,
@@ -251,6 +265,12 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMtc1:
     case allegrex::InstructionId::kLwc1:
     case allegrex::InstructionId::kSwc1:
+    case allegrex::InstructionId::kMfv:
+    case allegrex::InstructionId::kMtv:
+    case allegrex::InstructionId::kLvs:
+    case allegrex::InstructionId::kSvs:
+    case allegrex::InstructionId::kLvq:
+    case allegrex::InstructionId::kSvq:
       return true;
     default:
       return false;
@@ -328,6 +348,28 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
         state.write_gpr(gpr, state.read_fpr(fpr));
       } else {
         state.write_fpr(fpr, state.read_gpr(gpr));
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMfv:
+    case allegrex::InstructionId::kMtv: {
+      constexpr std::uint32_t kCoprocessor2Usable = 1U << 30U;
+      if ((state.cop0.status & kCoprocessor2Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 2U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto vpr = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (id == allegrex::InstructionId::kMfv) {
+        if (!state.vpr_is_valid(vpr)) {
+          return fault(state, FaultKind::UnpredictableInstruction, word,
+                       state.pc, "fail-closed MFV read of undefined reset VPR",
+                       decoded.diagnostic);
+        }
+        state.write_gpr(gpr, state.read_vpr(vpr));
+      } else {
+        state.write_vpr(vpr, state.read_gpr(gpr));
       }
       linear_advance(state, old_next_pc);
       break;
@@ -678,11 +720,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                                  address, decoded.instruction);
       }
       if (!memory.load(state, address, size, value, memory_fault)) {
-        const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                              ? ExceptionCode::DataBusError
-                              : ExceptionCode::AddressErrorLoad;
-        return address_exception(state, code, word, address,
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
                                  decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorLoad, word,
+                                 address, decoded.instruction);
       }
       if (id == allegrex::InstructionId::kLb && (value & 0x80U) != 0U) {
         value |= 0xffffff00U;
@@ -716,20 +759,114 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       if (id == allegrex::InstructionId::kLwc1) {
         std::uint32_t value = 0U;
         if (!memory.load_u32(state, address, value, memory_fault)) {
-          const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                                ? ExceptionCode::DataBusError
-                                : ExceptionCode::AddressErrorLoad;
-          return address_exception(state, code, word, address,
+          if (memory_fault.kind == MemoryFaultKind::BusError) {
+            return enter_exception(state, ExceptionCode::DataBusError, word,
                                    decoded.instruction);
+          }
+          return address_exception(state, ExceptionCode::AddressErrorLoad,
+                                   word, address, decoded.instruction);
         }
         state.write_fpr(fpr, value);
       } else if (!memory.store_u32(state, address, state.read_fpr(fpr),
                                    memory_fault)) {
-        const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                              ? ExceptionCode::DataBusError
-                              : ExceptionCode::AddressErrorStore;
-        return address_exception(state, code, word, address,
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
                                  decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorStore,
+                                 word, address, decoded.instruction);
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kLvs:
+    case allegrex::InstructionId::kSvs:
+    case allegrex::InstructionId::kLvq:
+    case allegrex::InstructionId::kSvq: {
+      constexpr std::uint32_t kCoprocessor2Usable = 1U << 30U;
+      if ((state.cop0.status & kCoprocessor2Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 2U);
+      }
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value) * 4U;
+      const bool load = id == allegrex::InstructionId::kLvs ||
+                        id == allegrex::InstructionId::kLvq;
+      const bool quad = id == allegrex::InstructionId::kLvq ||
+                        id == allegrex::InstructionId::kSvq;
+      const std::uint32_t alignment = quad ? 16U : 4U;
+      if ((address & (alignment - 1U)) != 0U) {
+        return address_exception(
+            state, load ? ExceptionCode::AddressErrorLoad
+                        : ExceptionCode::AddressErrorStore,
+            word, address, decoded.instruction);
+      }
+      const auto vector = static_cast<std::uint8_t>(
+          decoded.operands[1].raw | (decoded.operands[3].raw << 5U));
+      if (!quad) {
+        if (load) {
+          std::uint32_t value = 0U;
+          if (!memory.load_u32(state, address, value, memory_fault)) {
+            if (memory_fault.kind == MemoryFaultKind::BusError) {
+              return enter_exception(state, ExceptionCode::DataBusError,
+                                     word, decoded.instruction);
+            }
+            return address_exception(state, ExceptionCode::AddressErrorLoad,
+                                     word, address, decoded.instruction);
+          }
+          state.write_vpr(vector, value);
+        } else {
+          if (!state.vpr_is_valid(vector)) {
+            return fault(state, FaultKind::UnpredictableInstruction, word,
+                         state.pc,
+                         "fail-closed SVS read of undefined reset VPR",
+                         decoded.diagnostic);
+          }
+          if (!memory.store_u32(state, address, state.read_vpr(vector),
+                                memory_fault)) {
+            if (memory_fault.kind == MemoryFaultKind::BusError) {
+              return enter_exception(state, ExceptionCode::DataBusError, word,
+                                     decoded.instruction);
+            }
+            return address_exception(state, ExceptionCode::AddressErrorStore,
+                                     word, address, decoded.instruction);
+          }
+        }
+      } else {
+        const auto lanes = vfpu_quad_lanes(vector);
+        std::array<std::uint32_t, 4> values{};
+        if (load) {
+          if (!memory.load_u32x4(state, address, values, memory_fault)) {
+            if (memory_fault.kind == MemoryFaultKind::BusError) {
+              return enter_exception(state, ExceptionCode::DataBusError,
+                                     word, decoded.instruction);
+            }
+            return address_exception(state, ExceptionCode::AddressErrorLoad,
+                                     word, address, decoded.instruction);
+          }
+          for (std::uint8_t index = 0U; index < 4U; ++index) {
+            state.write_vpr(lanes[index], values[index]);
+          }
+        } else {
+          for (std::uint8_t index = 0U; index < 4U; ++index) {
+            if (!state.vpr_is_valid(lanes[index])) {
+              return fault(
+                  state, FaultKind::UnpredictableInstruction, word, state.pc,
+                  "fail-closed SVQ read of undefined reset VPR",
+                  decoded.diagnostic);
+            }
+            values[index] = state.read_vpr(lanes[index]);
+          }
+          if (!memory.store_u32x4(state, address, values, memory_fault)) {
+            if (memory_fault.kind == MemoryFaultKind::BusError) {
+              return enter_exception(state, ExceptionCode::DataBusError,
+                                     word, decoded.instruction);
+            }
+            return address_exception(state, ExceptionCode::AddressErrorStore,
+                                     word, address, decoded.instruction);
+          }
+        }
       }
       linear_advance(state, old_next_pc);
       break;
@@ -745,11 +882,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       const std::uint32_t access_address = left ? address & ~3U : address;
       std::uint32_t loaded = 0U;
       if (!memory.load(state, access_address, size, loaded, memory_fault)) {
-        const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                              ? ExceptionCode::DataBusError
-                              : ExceptionCode::AddressErrorLoad;
-        return address_exception(state, code, word, address,
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
                                  decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorLoad, word,
+                                 address, decoded.instruction);
       }
       const auto destination =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
@@ -779,11 +917,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
               state.read_gpr(
                   static_cast<std::uint8_t>(decoded.operands[1].raw)),
               size, memory_fault)) {
-        const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                              ? ExceptionCode::DataBusError
-                              : ExceptionCode::AddressErrorStore;
-        return address_exception(state, code, word, address,
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
                                  decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorStore,
+                                 word, address, decoded.instruction);
       }
       linear_advance(state, old_next_pc);
       break;
@@ -802,11 +941,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
           static_cast<std::uint8_t>(decoded.operands[1].raw));
       if (!memory.store(state, access_address, source >> shift, size,
                         memory_fault)) {
-        const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                              ? ExceptionCode::DataBusError
-                              : ExceptionCode::AddressErrorStore;
-        return address_exception(state, code, word, address,
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
                                  decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorStore,
+                                 word, address, decoded.instruction);
       }
       linear_advance(state, old_next_pc);
       break;
