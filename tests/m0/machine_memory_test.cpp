@@ -1,5 +1,6 @@
 #include "machine_memory.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <iostream>
@@ -169,9 +170,9 @@ void test_instruction_visibility_and_faults() {
             fault.kind == pcpu::MemoryFaultKind::AddressError &&
             read_device(memory, physical) == before_rejected_store,
         "privilege fault changed memory before rejection");
-  check(!memory.load_u32(main, 0x04000000U, value, fault) &&
+  check(!memory.load_u32(main, 0x04200000U, value, fault) &&
             fault.kind == pcpu::MemoryFaultKind::BusError,
-        "unimplemented VRAM was not reported as a bus error");
+        "unimplemented swizzled VRAM was not reported as a bus error");
   check(!memory.device_read(pmem::kMainRamPhysicalBase - 4U, 4U, value,
                             fault) &&
             fault.kind == pcpu::MemoryFaultKind::BusError,
@@ -181,6 +182,150 @@ void test_instruction_visibility_and_faults() {
   check(!unpinned_me.load_u32(media_engine, physical, value, fault) &&
             fault.kind == pcpu::MemoryFaultKind::BusError,
         "default runtime silently treated the provisional ME geometry as pinned");
+}
+
+void test_vram_linear_views_and_visibility() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t offset = 0x140U;
+  constexpr std::uint32_t primary = pmem::kVramPhysicalBase + offset;
+  constexpr std::uint32_t mirror =
+      pmem::kVramLinearMirrorPhysicalBase + offset;
+  constexpr std::uint32_t uncached_primary = primary | 0x40000000U;
+  constexpr std::uint32_t uncached_mirror = mirror | 0x40000000U;
+
+  check(memory.physical_vram().size() == pmem::kVramSizeBytes,
+        "VRAM backing is not exactly 2 MiB");
+  write_device(memory, primary, 0x11112222U);
+  check(read_data(memory, main, primary) == 0x11112222U,
+        "cached VRAM did not fill from its physical backing");
+  write_device(memory, mirror, 0x33334444U);
+  check(read_device(memory, primary) == 0x33334444U &&
+            read_device(memory, mirror) == 0x33334444U &&
+            read_data(memory, main, primary) == 0x11112222U &&
+            read_data(memory, main, uncached_primary) == 0x33334444U &&
+            read_data(memory, main, uncached_mirror) == 0x33334444U &&
+            read_data(memory, media_engine, mirror) == 0x33334444U,
+        "linear VRAM alias or cache/device visibility diverged");
+
+  cache_op(memory, main, pmem::CacheOperation::DataInvalidate, mirror);
+  check(read_data(memory, main, primary) == 0x33334444U,
+        "linear mirror cache operation did not target canonical VRAM");
+  check(memory.cpu_write(main, mirror, 0x55556666U, 4U, fault),
+        fault.message);
+  check(read_device(memory, primary) == 0x33334444U &&
+            read_data(memory, main, primary) == 0x55556666U,
+        "cached linear-mirror write bypassed or duplicated VRAM backing");
+  cache_op(memory, main, pmem::CacheOperation::DataWriteback, primary);
+  check(read_device(memory, primary) == 0x55556666U &&
+            read_device(memory, mirror) == 0x55556666U,
+        "VRAM writeback did not update both linear views");
+
+  write_device(memory, primary, 0x24020001U);
+  check(fetch(memory, main, mirror) == 0x24020001U,
+        "VRAM instruction cache did not fill through the linear mirror");
+  write_device(memory, mirror, 0x24020002U);
+  check(fetch(memory, main, primary) == 0x24020001U,
+        "VRAM device write incorrectly refreshed a valid I-cache line");
+  cache_op(memory, main, pmem::CacheOperation::InstructionInvalidate,
+           primary);
+  check(fetch(memory, main, mirror) == 0x24020002U,
+        "VRAM I-cache invalidate did not expose physical bytes");
+
+  const std::vector<std::uint8_t> bytes = {0x10U, 0x20U, 0x30U, 0x40U};
+  constexpr std::uint32_t byte_offset = 0x234U;
+  check(memory.device_write_bytes(
+            pmem::kVramLinearMirrorPhysicalBase + byte_offset, bytes, fault),
+        fault.message);
+  const auto& vram = memory.physical_vram();
+  check(std::equal(bytes.begin(), bytes.end(), vram.begin() + byte_offset),
+        "read-only primary VRAM view does not expose mirror writes");
+}
+
+void test_vram_rejection_boundaries_are_atomic() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xa5a5a5a5U;
+  constexpr std::uint32_t swizzled1 = pmem::kVramPhysicalBase +
+                                      pmem::kVramSizeBytes;
+  constexpr std::uint32_t swizzled3 =
+      pmem::kVramLinearMirrorPhysicalBase + pmem::kVramSizeBytes;
+
+  for (const auto address : {swizzled1, swizzled3,
+                             swizzled1 | 0x40000000U,
+                             swizzled3 | 0x40000000U}) {
+    value = 0xa5a5a5a5U;
+    check(!memory.cpu_read(main, pmem::CpuReadKind::Data, address, 4U,
+                           value, fault) &&
+              fault.kind == pcpu::MemoryFaultKind::BusError &&
+              value == 0xa5a5a5a5U,
+          "swizzled VRAM CPU view was accepted or changed load output");
+    check(!memory.cpu_write(main, address, 0xdeadbeefU, 4U, fault) &&
+              fault.kind == pcpu::MemoryFaultKind::BusError,
+          "swizzled VRAM CPU write was accepted");
+  }
+  check(!memory.cache_operation(main, pmem::CacheOperation::DataWriteback,
+                                swizzled1, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "swizzled VRAM cache operation was accepted");
+
+  write_device(memory, pmem::kVramPhysicalBase + pmem::kVramSizeBytes - 4U,
+               0x11223344U);
+  const auto tail_before =
+      read_device(memory, pmem::kVramPhysicalBase + pmem::kVramSizeBytes - 4U);
+  check(!memory.device_write(
+            pmem::kVramPhysicalBase + pmem::kVramSizeBytes - 2U,
+            0xdeadbeefU, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            read_device(memory, pmem::kVramPhysicalBase +
+                                    pmem::kVramSizeBytes - 4U) == tail_before,
+        "device write crossing into swizzled VRAM partially changed backing");
+  check(!memory.device_read(swizzled1, 4U, value, fault) &&
+            value == 0xa5a5a5a5U &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "device read accepted swizzled VRAM or changed output");
+  check(!memory.device_read(pmem::kVramPhysicalBase, 0U, value, fault) &&
+            !memory.device_read(pmem::kVramPhysicalBase, 5U, value, fault) &&
+            !memory.device_read(pmem::kVramPhysicalBase | 0x40000000U,
+                                4U, value, fault) &&
+            !memory.device_read(0x20000000U, 4U, value, fault),
+        "invalid or virtual device VRAM ranges were accepted");
+
+  std::array<std::uint32_t, 4> quad = {
+      0xaaaaaaaaU, 0xbbbbbbbbU, 0xccccccccU, 0xddddddddU};
+  const auto sentinel = quad;
+  check(!memory.load_u32x4(
+            main, pmem::kVramPhysicalBase + pmem::kVramSizeBytes - 8U,
+            quad, fault) &&
+            quad == sentinel,
+        "VRAM quad crossing a view boundary was not rejected atomically");
+}
+
+void test_snapshot_includes_dirty_vram() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory baseline(profile);
+  pmem::MachineMemory changed(profile);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t address = pmem::kVramPhysicalBase + 0x400U;
+  check(changed.cpu_write(main, address, 0x12345678U, 4U, fault),
+        fault.message);
+  check(changed.physical_vram()[0x400U] == 0U,
+        "cached VRAM snapshot setup leaked before drain");
+  const auto baseline_digest = baseline.drain_and_snapshot();
+  const auto changed_digest = changed.drain_and_snapshot();
+  check(baseline_digest != changed_digest &&
+            changed.physical_vram()[0x400U] == 0x78U &&
+            changed.physical_vram()[0x403U] == 0x12U,
+        "terminal memory snapshot omitted or failed to drain VRAM");
 }
 
 void test_cross_cpu_staleness_and_dirty_eviction() {
@@ -386,6 +531,9 @@ int main() {
   try {
     test_data_alias_and_core_visibility();
     test_instruction_visibility_and_faults();
+    test_vram_linear_views_and_visibility();
+    test_vram_rejection_boundaries_are_atomic();
+    test_snapshot_includes_dirty_vram();
     test_geometry_rejected_before_allocation();
     test_cross_cpu_staleness_and_dirty_eviction();
     test_transactional_quad_access();

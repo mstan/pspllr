@@ -354,7 +354,7 @@ void test_uncached_kernel_backing() {
   check(device_read(*memory, kPhysical) == 0x89abcdefU,
         "K1-backed linker write incorrectly entered the cached D view");
   adapter->update(
-      {pb::LoadCoreCacheUpdateKind::range, 0x04000000U, 4U});
+      {pb::LoadCoreCacheUpdateKind::range, 0x04200000U, 4U});
   bool rejected_after_fault = false;
   try {
     adapter->write_u32(kVirtual, 0U);

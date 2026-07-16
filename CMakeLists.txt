@@ -69,6 +69,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       recompiler/isa
       runtime/src/cpu
       runtime/src/memory
+      runtime/src/display
       tools/baremetal
       runtime/src/loadcore)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")

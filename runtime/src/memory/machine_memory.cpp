@@ -67,9 +67,12 @@ void validate_geometry(const CacheGeometry& geometry,
   if (geometry.line_size > ram_size ||
       ram_size % geometry.line_size != 0U ||
       kMainRamPhysicalBase % geometry.line_size != 0U ||
+      geometry.line_size > kVramSizeBytes ||
+      kVramSizeBytes % geometry.line_size != 0U ||
+      kVramPhysicalBase % geometry.line_size != 0U ||
       multiply_overflows(geometry.set_count, geometry.way_count)) {
     throw std::invalid_argument(
-        "cache geometry is incompatible with locked main RAM");
+        "cache geometry is incompatible with implemented physical memory");
   }
   const auto line_count = geometry.set_count * geometry.way_count;
   if (multiply_overflows(line_count, geometry.line_size) ||
@@ -97,6 +100,7 @@ struct MachineMemory::Impl final {
        const CacheProfile& cache_profile)
       : map(profile),
         ram(profile.identity().ram_size_bytes, 0U),
+        vram(kVramSizeBytes, 0U),
         main(cache_profile.main_cpu),
         media_engine_geometry_pinned(
             cache_profile.media_engine_geometry_pinned) {
@@ -108,6 +112,7 @@ struct MachineMemory::Impl final {
 
   machine::AddressMap map;
   std::vector<std::uint8_t> ram;
+  std::vector<std::uint8_t> vram;
   CpuCaches main;
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
@@ -142,19 +147,81 @@ struct MachineMemory::Impl final {
     return true;
   }
 
+  static bool supported_vram_view(
+      const machine::VramView view) noexcept {
+    return view == machine::VramView::LinearPrimary ||
+           view == machine::VramView::LinearMirror2;
+  }
+
+  static std::uint32_t canonical_address(
+      const machine::AddressTranslation& translation) noexcept {
+    if (translation.vram_view == machine::VramView::LinearMirror2) {
+      return translation.physical_address -
+             (kVramLinearMirrorPhysicalBase - kVramPhysicalBase);
+    }
+    return translation.physical_address;
+  }
+
+  bool implemented_translation(
+      const machine::AddressTranslation& translation) const noexcept {
+    return translation.region == machine::PhysicalRegion::MainRam ||
+           (translation.region == machine::PhysicalRegion::Vram &&
+            supported_vram_view(translation.vram_view));
+  }
+
   bool physical_range(const std::uint32_t address, const std::uint32_t size,
-                      std::size_t& offset, cpu::MemoryFault& fault) const {
+                      std::uint32_t& canonical,
+                      cpu::MemoryFault& fault) const {
+    constexpr std::uint32_t kPhysicalAddressMask = 0x1fffffffU;
     const auto begin = static_cast<std::uint64_t>(address);
-    const auto ram_begin = static_cast<std::uint64_t>(kMainRamPhysicalBase);
-    const auto ram_end = ram_begin + ram.size();
     const auto end = begin + size;
-    if (size == 0U || begin < ram_begin || end < begin || end > ram_end) {
+    if (address > kPhysicalAddressMask || size == 0U || end < begin ||
+        end > static_cast<std::uint64_t>(
+                  std::numeric_limits<std::uint32_t>::max()) + 1U) {
       fault = {cpu::MemoryFaultKind::BusError, address,
-               "physical access is outside implemented main RAM"};
+               "physical access is outside implemented memory"};
       return false;
     }
-    offset = static_cast<std::size_t>(begin - ram_begin);
+    machine::AddressTranslation first{};
+    machine::AddressTranslation final{};
+    try {
+      first = map.translate(address, machine::PrivilegeMode::User);
+      final = map.translate(static_cast<std::uint32_t>(end - 1U),
+                            machine::PrivilegeMode::User);
+    } catch (const machine::AddressError&) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "physical access is outside implemented memory"};
+      return false;
+    }
+    if (!implemented_translation(first) ||
+        !implemented_translation(final) || first.region != final.region ||
+        (first.region == machine::PhysicalRegion::Vram &&
+         first.vram_view != final.vram_view) ||
+        final.physical_address != first.physical_address + size - 1U) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "physical access targets an unimplemented region or VRAM view"};
+      return false;
+    }
+    canonical = canonical_address(first);
     return true;
+  }
+
+  std::vector<std::uint8_t>& backing(
+      const std::uint32_t canonical_address) noexcept {
+    return canonical_address >= kMainRamPhysicalBase ? ram : vram;
+  }
+
+  const std::vector<std::uint8_t>& backing(
+      const std::uint32_t canonical_address) const noexcept {
+    return canonical_address >= kMainRamPhysicalBase ? ram : vram;
+  }
+
+  static std::size_t backing_offset(
+      const std::uint32_t canonical_address) noexcept {
+    const auto base = canonical_address >= kMainRamPhysicalBase
+                          ? kMainRamPhysicalBase
+                          : kVramPhysicalBase;
+    return static_cast<std::size_t>(canonical_address - base);
   }
 
   bool translate_span(const cpu::CpuState& state,
@@ -177,14 +244,18 @@ struct MachineMemory::Impl final {
       translation = map.translate(address, machine_privilege(state));
       const auto final = map.translate(static_cast<std::uint32_t>(last),
                                        machine_privilege(state));
-      if (translation.region != machine::PhysicalRegion::MainRam ||
-          final.region != machine::PhysicalRegion::MainRam ||
+      if (!implemented_translation(translation) ||
+          !implemented_translation(final) ||
+          final.region != translation.region ||
+          (translation.region == machine::PhysicalRegion::Vram &&
+           final.vram_view != translation.vram_view) ||
           final.cache_policy != translation.cache_policy ||
           final.physical_address != translation.physical_address + size - 1U) {
         fault = {cpu::MemoryFaultKind::BusError, address,
-                 "CPU access targets an unimplemented physical region"};
+                 "CPU access targets an unimplemented region or VRAM view"};
         return false;
       }
+      translation.physical_address = canonical_address(translation);
     } catch (const machine::AddressError& error) {
       fault = {cpu::MemoryFaultKind::AddressError, error.address(),
                error.what()};
@@ -207,21 +278,22 @@ struct MachineMemory::Impl final {
 
   std::uint32_t bus_read(const std::uint32_t physical_address,
                          const std::uint32_t size) const {
-    const auto offset = static_cast<std::size_t>(physical_address -
-                                                 kMainRamPhysicalBase);
+    const auto& bytes = backing(physical_address);
+    const auto offset = backing_offset(physical_address);
     std::uint32_t value = 0U;
     for (std::uint32_t byte = 0U; byte < size; ++byte) {
-      value |= static_cast<std::uint32_t>(ram[offset + byte]) << (byte * 8U);
+      value |= static_cast<std::uint32_t>(bytes[offset + byte])
+               << (byte * 8U);
     }
     return value;
   }
 
   void bus_write(const std::uint32_t physical_address,
                  const std::uint32_t value, const std::uint32_t size) {
-    const auto offset = static_cast<std::size_t>(physical_address -
-                                                 kMainRamPhysicalBase);
+    auto& bytes = backing(physical_address);
+    const auto offset = backing_offset(physical_address);
     for (std::uint32_t byte = 0U; byte < size; ++byte) {
-      ram[offset + byte] =
+      bytes[offset + byte] =
           static_cast<std::uint8_t>(value >> (byte * 8U));
     }
   }
@@ -233,8 +305,9 @@ struct MachineMemory::Impl final {
         (static_cast<std::size_t>(line.tag) * cache.geometry.set_count +
          set_index) *
         cache.geometry.line_size;
-    const auto ram_offset = physical_base - kMainRamPhysicalBase;
-    std::copy(line.bytes.begin(), line.bytes.end(), ram.begin() + ram_offset);
+    auto& bytes = backing(static_cast<std::uint32_t>(physical_base));
+    const auto offset = backing_offset(static_cast<std::uint32_t>(physical_base));
+    std::copy(line.bytes.begin(), line.bytes.end(), bytes.begin() + offset);
     line.dirty = false;
   }
 
@@ -283,8 +356,10 @@ struct MachineMemory::Impl final {
       writeback(cache, *victim, set_index);
     }
     const auto physical_base = line_number * cache.geometry.line_size;
-    const auto ram_offset = physical_base - kMainRamPhysicalBase;
-    std::copy_n(ram.begin() + ram_offset, cache.geometry.line_size,
+    const auto canonical_base = static_cast<std::uint32_t>(physical_base);
+    const auto& bytes = backing(canonical_base);
+    const auto offset = backing_offset(canonical_base);
+    std::copy_n(bytes.begin() + offset, cache.geometry.line_size,
                 victim->bytes.begin());
     victim->tag = tag;
     victim->age = next_age(cache);
@@ -530,13 +605,17 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
     fault = {cpu::MemoryFaultKind::AddressError, error.address(), error.what()};
     return false;
   }
-  if (first.region != machine::PhysicalRegion::MainRam ||
-      final.region != machine::PhysicalRegion::MainRam ||
+  if (!impl_->implemented_translation(first) ||
+      !impl_->implemented_translation(final) ||
+      first.region != final.region ||
+      (first.region == machine::PhysicalRegion::Vram &&
+       first.vram_view != final.vram_view) ||
       final.physical_address != first.physical_address + size - 1U) {
     fault = {cpu::MemoryFaultKind::BusError, virtual_address,
-             "cache operation targets an unimplemented physical region"};
+             "cache operation targets an unimplemented region or VRAM view"};
     return false;
   }
+  first.physical_address = Impl::canonical_address(first);
   auto& caches = impl_->caches(state.core);
   auto& cache = operation == CacheOperation::InstructionInvalidate
                     ? caches.instruction
@@ -662,8 +741,8 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
                                 std::uint32_t& value,
                                 cpu::MemoryFault& fault) const {
   fault = {};
-  std::size_t offset = 0U;
-  if (!impl_->physical_range(physical_address, size, offset, fault) ||
+  std::uint32_t canonical = 0U;
+  if (!impl_->physical_range(physical_address, size, canonical, fault) ||
       size > 4U) {
     if (size > 4U) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
@@ -671,8 +750,7 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
     }
     return false;
   }
-  static_cast<void>(offset);
-  value = impl_->bus_read(physical_address, size);
+  value = impl_->bus_read(canonical, size);
   return true;
 }
 
@@ -681,8 +759,8 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
                                  const std::uint32_t size,
                                  cpu::MemoryFault& fault) {
   fault = {};
-  std::size_t offset = 0U;
-  if (!impl_->physical_range(physical_address, size, offset, fault) ||
+  std::uint32_t canonical = 0U;
+  if (!impl_->physical_range(physical_address, size, canonical, fault) ||
       size > 4U) {
     if (size > 4U) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
@@ -690,8 +768,7 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
     }
     return false;
   }
-  static_cast<void>(offset);
-  impl_->bus_write(physical_address, value, size);
+  impl_->bus_write(canonical, value, size);
   return true;
 }
 
@@ -705,18 +782,25 @@ bool MachineMemory::device_write_bytes(
              "device byte write is too large"};
     return false;
   }
-  std::size_t offset = 0U;
+  std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address,
-                             static_cast<std::uint32_t>(bytes.size()), offset,
+                             static_cast<std::uint32_t>(bytes.size()),
+                             canonical,
                              fault)) {
     return false;
   }
-  std::copy(bytes.begin(), bytes.end(), impl_->ram.begin() + offset);
+  auto& backing = impl_->backing(canonical);
+  const auto offset = Impl::backing_offset(canonical);
+  std::copy(bytes.begin(), bytes.end(), backing.begin() + offset);
   return true;
 }
 
 const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
   return impl_->ram;
+}
+
+const std::vector<std::uint8_t>& MachineMemory::physical_vram() const noexcept {
+  return impl_->vram;
 }
 
 std::uint64_t MachineMemory::drain_and_snapshot() {
@@ -736,9 +820,27 @@ std::uint64_t MachineMemory::drain_and_snapshot() {
     Impl::invalidate(impl_->media_engine->instruction);
   }
   std::uint64_t digest = 1469598103934665603ULL;
-  for (const auto byte : impl_->ram) {
+  const auto mix_byte = [&digest](const std::uint8_t byte) {
     digest ^= byte;
     digest *= 1099511628211ULL;
+  };
+  const auto mix_u64 = [&mix_byte](std::uint64_t value) {
+    for (std::uint32_t byte = 0U; byte < 8U; ++byte) {
+      mix_byte(static_cast<std::uint8_t>(value));
+      value >>= 8U;
+    }
+  };
+  constexpr std::uint64_t kMainRamDomain = UINT64_C(0x6d61696e72616d31);
+  constexpr std::uint64_t kVramDomain = UINT64_C(0x7672616d30316731);
+  mix_u64(kMainRamDomain);
+  mix_u64(impl_->ram.size());
+  for (const auto byte : impl_->ram) {
+    mix_byte(byte);
+  }
+  mix_u64(kVramDomain);
+  mix_u64(impl_->vram.size());
+  for (const auto byte : impl_->vram) {
+    mix_byte(byte);
   }
   return digest;
 }

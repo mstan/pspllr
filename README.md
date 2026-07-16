@@ -147,7 +147,17 @@ An executable dynamic-code probe separately proves that I-cache invalidation
 alone cannot expose a Main-CPU dirty D-cache write, while D-cache
 writeback/invalidate followed by I-cache invalidation executes the replacement
 instruction.
-Scratchpad/VRAM/MMIO/boot-ROM behavior, the evidence-pinned ME memory profile,
+The memory path now also owns one 2 MiB physical VRAM backing. CPU and device
+accesses share the primary and second linear views through the existing
+cache-visibility contract; both swizzled views remain fail-closed. A narrow
+software scanout converts a validated 480x272 ABGR8888 framebuffer to
+deterministic binary PPM bytes. Its integration fixture retires a six-word
+Allegrex loop for 783,360 instructions, writes all 130,560 pixels through the
+uncached VRAM view, and checks every VRAM and scanout pixel against an exact
+oracle. Its FNV value remains diagnostic only. This is an interpreter vertical
+slice, not the M1 compiled tier or the M4a display-controller gate.
+Scratchpad/MMIO/boot-ROM behavior, display MMIO/latching/timing, additional
+pixel formats, the evidence-pinned ME memory profile,
 VFPU control/prefix-consumer/arithmetic state, remaining ISA/COP state, devices, and
 full expected-output execution are still absent, so the M0 exit gate remains
 open.

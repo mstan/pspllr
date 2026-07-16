@@ -28,3 +28,11 @@ timing are queued as `HW-MEM-001`, `HW-GE-001`, `HW-GE-002`, and
 `HARDWARE_ORACLE.md`. Software GE structure, replay,
 renderer comparison, and test-owned display-list construction do not wait for
 the device; only uncovered or disputed semantics do.
+
+The current pre-M4a implementation owns a 2 MiB VRAM backing with primary and
+second linear views, while both swizzled views reject before effects. A narrow
+ABGR8888 scanout turns the 480x272 visible area into deterministic binary PPM
+bytes. The integration fixture fills that buffer by executing guest Allegrex
+stores through the interpreter. Display registers, framebuffer latching,
+vblank/hblank timing, other pixel formats, GE commands, and a native window
+presenter remain unimplemented, so this checkpoint does not satisfy M4a.

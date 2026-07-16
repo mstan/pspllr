@@ -14,15 +14,24 @@ Shipping dependency graphs exclude developer oracle implementations. Every
 first-party compiled target links `psprecomp::warnings`.
 
 The currently buildable M0 CPU library is deliberately narrower than the
-future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 13
+future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 115
 generated execution bindings, and a deterministic two-timeline scheduled-event
-loop. Its initial shipping memory target provides one 32 MiB Main-RAM backing,
-AddressMap-driven cached/uncached aliases, physical device access, and separate
-functional I/D caches. The default refuses ME access because ME geometry and
+loop. Its initial shipping memory target provides one 32 MiB Main-RAM backing
+and one 2 MiB VRAM backing, AddressMap-driven cached/uncached aliases, physical
+device access, and separate functional I/D caches. VRAM currently exposes only
+the primary and second linear views over the same bytes; the swizzled views
+reject before effects. The default refuses ME access because ME geometry and
 replacement evidence are not pinned; tests opt into a visibly provisional ME
-profile only to prove structural independence. Scratchpad, VRAM, MMIO, boot
-ROM, devices, complete CPU state/ISA, dispatch, and all other resynchronization
-barriers are still outstanding.
+profile only to prove structural independence. Scratchpad, MMIO, boot ROM,
+display-controller state/timing, complete CPU state/ISA, dispatch, and all
+other resynchronization barriers are still outstanding.
+
+`runtime/src/display` contains the first display vertical slice: a pure,
+deterministic 480x272 ABGR8888-to-binary-PPM scanout with strict stride and
+bounds validation. A test executes a tiny Allegrex framebuffer writer through
+the interpreter and scans out its physical VRAM result. This does not claim a
+window presenter, display MMIO, vblank timing, GE rasterization, or compiled
+recompiler parity.
 
 `runtime/src/loadcore` provides the pre-execution bridge from relocated PRX
 images to that memory model. It validates physical aliases across every image,

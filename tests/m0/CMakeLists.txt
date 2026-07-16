@@ -12,6 +12,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/cpu")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/display"
+                   "${CMAKE_CURRENT_BINARY_DIR}/display")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/loadcore"
@@ -85,6 +87,20 @@ target_link_libraries(psprecomp-machine-memory-test PRIVATE
 target_compile_features(psprecomp-machine-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-machine-memory-test)
 
+add_executable(psprecomp-display-scanout-test display_scanout_test.cpp)
+target_link_libraries(psprecomp-display-scanout-test PRIVATE
+  psprecomp::display-scanout)
+target_compile_features(psprecomp-display-scanout-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-display-scanout-test)
+
+add_executable(psprecomp-display-pipeline-test display_pipeline_test.cpp)
+target_link_libraries(psprecomp-display-pipeline-test PRIVATE
+  psprecomp::cpu-executor
+  psprecomp::machine-memory
+  psprecomp::display-scanout)
+target_compile_features(psprecomp-display-pipeline-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-display-pipeline-test)
+
 add_executable(psprecomp-loadcore-memory-adapter-test
   loadcore_memory_adapter_test.cpp)
 target_link_libraries(psprecomp-loadcore-memory-adapter-test PRIVATE
@@ -100,6 +116,8 @@ if(COMMAND psprecomp_register_target)
       psprecomp-prx-loader-test
       psprecomp-cpu-executor-test
       psprecomp-machine-memory-test
+      psprecomp-display-scanout-test
+      psprecomp-display-pipeline-test
       psprecomp-loadcore-memory-adapter-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
@@ -121,6 +139,8 @@ add_test(
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
 add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
+add_test(NAME psprecomp-display-scanout COMMAND psprecomp-display-scanout-test)
+add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test)
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(

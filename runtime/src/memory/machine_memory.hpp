@@ -12,6 +12,9 @@
 namespace psprecomp::memory {
 
 constexpr std::uint32_t kMainRamPhysicalBase = 0x08000000U;
+constexpr std::uint32_t kVramPhysicalBase = 0x04000000U;
+constexpr std::uint32_t kVramSizeBytes = 2U * 1024U * 1024U;
+constexpr std::uint32_t kVramLinearMirrorPhysicalBase = 0x04400000U;
 
 struct CacheGeometry final {
   std::size_t line_size{64U};
@@ -95,6 +98,7 @@ class MachineMemory final : public cpu::Memory {
                           cpu::MemoryFault& fault);
 
   [[nodiscard]] const std::vector<std::uint8_t>& physical_ram() const noexcept;
+  [[nodiscard]] const std::vector<std::uint8_t>& physical_vram() const noexcept;
   std::uint64_t drain_and_snapshot();
 
  private:
