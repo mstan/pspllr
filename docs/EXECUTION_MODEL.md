@@ -71,7 +71,10 @@ COP1 enters exception code 11 with Cause.CE=1. Aligned COP1 memory transport
 reuses the scalar word cache/fault path, while AdEL/AdES and DBE leave the FPR
 or memory destination unchanged. These four rows move 1,229 census words from
 unknown to executable, yielding 350,423 executable, zero metadata-only, and
-2,473 unknown words; the census contains zero `SYSCALL` words. Guest CP0 register
+2,473 unknown words. Correcting `SEB` from the disproven `...421` encoding to
+the compiler- and hardware-corpus `...420` encoding moves another 105 words,
+yielding 350,528 executable and 2,368 unknown; the census contains zero
+`SYSCALL` words. Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
 syscall-table allocation and link-time mutation, but this executor still stops

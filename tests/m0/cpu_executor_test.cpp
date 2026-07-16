@@ -1124,7 +1124,7 @@ void test_special3_scalar_family() {
       0xffffffffU, 0xfeffffffU, 0x00000080U};
   for (std::size_t index = 0;
        index < sizeof(unary_inputs) / sizeof(unary_inputs[0]); ++index) {
-    check(execute(unary(0x7c000421U), unary_inputs[index], 0U) ==
+    check(execute(unary(0x7c000420U), unary_inputs[index], 0U) ==
                   seb_expected[index] &&
               execute(unary(0x7c000620U), unary_inputs[index], 0U) ==
                   seh_expected[index] &&

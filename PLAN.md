@@ -13,9 +13,10 @@ scalar/HI-LO/control/scalar-memory, raw COP1-transport, `SYSCALL`, and `BREAK`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
 maintains independent Main/ME timelines, and
-classifies 350,423 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
+classifies 350,528 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
 executable. Raw `MFC1`/`MTC1` and `LWC1`/`SWC1` transport moved 1,229 words
-from unknown to executable, leaving 2,473 unknown. The byte/halfword tranche
+from unknown to executable; correcting the hardware-proven `SEB` low bit moved
+105 more, leaving 2,368 unknown. The byte/halfword tranche
 moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more. The SPECIAL3

@@ -35,9 +35,10 @@ shared-decoder interpreter/event scheduler. Eighty-six scalar, HI/LO
 multiply/divide, control-flow, scalar-memory, raw COP1-transport, `SYSCALL`,
 and `BREAK` rows have explicit generated execution bindings; every other row
 still fails closed at the execution gate. The runtime Main-RAM corpus census
-now classifies 350,423 of 352,896 words as executable; raw `MFC1`/`MTC1` and
+now classifies 350,528 of 352,896 words as executable; raw `MFC1`/`MTC1` and
 `LWC1`/`SWC1` transport moved 1,229 words from unknown to executable and left
-2,473 unknown. The six
+2,473 unknown, then correcting the hardware-proven `SEB` low bit moved 105
+more and left 2,368 unknown. The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.
 The SPECIAL3 bitfield and

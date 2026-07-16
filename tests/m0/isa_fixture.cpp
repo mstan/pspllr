@@ -52,7 +52,7 @@ int main() {
   constexpr PinnedVector vectors[] = {
       {0x00221902u, "rotr"}, {0x00853046u, "rotrv"},
       {0x7C223900u, "ext"}, {0x7C223904u, "ins"},
-      {0x7C021C21u, "seb"}, {0x7C021E20u, "seh"},
+      {0x7C021C20u, "seb"}, {0x7C021E20u, "seh"},
       {0x7C021D20u, "bitrev"}, {0x7C0218A0u, "wsbh"},
       {0x0085302Cu, "max"}, {0x0085302Du, "min"},
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
@@ -178,6 +178,8 @@ int main() {
         "COP1 move accepted nonzero fixed low bits");
   check(decode_main(0x0000004Fu).status == DecodeStatus::kUnknown,
         "Allegrex SYNC accepted a nonzero generic-MIPS stype");
+  check(decode_main(0x7C021C21u).status == DecodeStatus::kUnknown,
+        "SEB accepted the disproven low-bit encoding");
 
   auto mtvme = decode_media_engine(0xB0E31234u, context);
   check(mtvme.status == DecodeStatus::kDecoded && mtvme.instruction != nullptr &&

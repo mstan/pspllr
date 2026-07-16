@@ -178,7 +178,7 @@ ROWS = [
     Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
         vectors=v(0x7C000000), **EXEC),
     Row("ins", 0x7C000004, (RS, RT, MSB, LSB), vectors=v(0x7C000004), **EXEC),
-    Row("seb", 0x7C000421, (RT, RD), vectors=v(0x7C000421), **EXEC),
+    Row("seb", 0x7C000420, (RT, RD), vectors=v(0x7C000420), **EXEC),
     Row("seh", 0x7C000620, (RT, RD), vectors=v(0x7C000620), **EXEC),
     Row("bitrev", 0x7C000520, (RT, RD), vectors=v(0x7C000520), **EXEC),
     Row("wsbh", 0x7C0000A0, (RT, RD), vectors=v(0x7C0000A0), **EXEC),
