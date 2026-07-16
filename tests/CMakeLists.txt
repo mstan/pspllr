@@ -23,6 +23,11 @@ add_test(
           "${CMAKE_COMMAND}"
           "${PROJECT_SOURCE_DIR}")
 
+add_test(
+  NAME psprecomp-hardware-result-record
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/hardware_result_record_test.py")
+
 if(PSPRECOMP_BUILD_M0_SPEC)
   add_subdirectory(m0)
 endif()

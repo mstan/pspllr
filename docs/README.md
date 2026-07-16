@@ -13,6 +13,8 @@ These files turn the decisions in `PLAN.md` into implementation contracts:
 - `BOOT_HANDOFF.md`: clean-room synthetic handoff and full-boot convergence.
 - `HARDWARE_ORACLE.md`: durable PSP-1000 availability note, prioritized probe
   queue, software-only fallbacks, and the trigger for asking the user again.
+- `hardware-results/`: reviewed or explicitly unreviewed normalized records;
+  raw console captures remain outside Git.
 
 They describe binding rules even where implementation belongs to a later
 milestone. A behavioral change is incomplete until the affected contract and

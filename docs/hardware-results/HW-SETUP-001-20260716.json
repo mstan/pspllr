@@ -1,0 +1,123 @@
+{
+  "artifacts": {
+    "backup_log": {
+      "path": "../psp-backups/psp-1000-660-me16-memorystick-20260716.robocopy.log",
+      "sha256": "0174bdd1be46e95b435e7cc0ccfd892b3e8a4678caa495972267ce9b9f07a92e"
+    },
+    "installed_manifest_path": "../psp-probe-host/raw-setup-20260716-01/psplink-installed-manifest.json",
+    "installed_manifest_sha256": "0843f8b4f10def25c7eb143b6b4856bc6563fe575bebbed55da5c6bd18838e66",
+    "normalized_result_path": "docs/hardware-results/HW-SETUP-001-20260716.json",
+    "psplink_version_log": {
+      "path": "../psp-probe-host/raw-setup-20260716-01/ver.stdout.log",
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    "pspver_log": {
+      "path": "../psp-probe-host/raw-setup-20260716-01/pspver.stdout.log",
+      "sha256": "abeb361026e9fce9fa402e505a5abb4c58fb207bf83e17fa68475cab47f4d988"
+    },
+    "usb_status_log": {
+      "path": "../psp-probe-host/raw-setup-20260716-01/usbstat.stdout.log",
+      "sha256": "a1c79fba43516cf326dca42d99073b0fe5544e3564b157d92dccda612b90f9af"
+    },
+    "usbhostfs_log": {
+      "path": "../psp-probe-host/logs-20260716-02/usbhostfs.stderr.log",
+      "sha256": "752f3dada5a356fc851044b8b882e360662fb964342758904969cd41117e1bc7"
+    }
+  },
+  "capture_date": "2026-07-16",
+  "device": {
+    "exact_motherboard": null,
+    "psp_version_display": "6.6.0",
+    "psp_version_raw": "0x06060010",
+    "reported_model": "PSP-1000",
+    "system_software_xmb": "6.60 ME-1.6"
+  },
+  "inputs": {
+    "cache_clock_interrupt_preconditions": "not_applicable",
+    "payload": "PSPLink built-in read-only commands only",
+    "seed": null,
+    "undefined_masks": "not_applicable"
+  },
+  "payload": {
+    "installed_bytes": 303241,
+    "installed_files": 11,
+    "installed_path": "ms0:/PSP/GAME/psplink",
+    "post_copy_hash_verified": true,
+    "preexisting_target": false,
+    "psplink_archive_sha256": "721be3c1dd4f82f9ac9b76183651af993de23cd8dfdcd0b85ece109697a92bec",
+    "psplink_release_url": "https://github.com/pspdev/psplinkusb/releases/tag/v3.2.1",
+    "pspsh_windows_archive_sha256": "78c10ca9184366e84cf46204a289b0d0b4a0e65b1322c60468121cef74e148e0"
+  },
+  "preservation": {
+    "backup_bytes": 31041831144,
+    "backup_failed_files": 0,
+    "backup_files": 1503,
+    "backup_mismatches": 0,
+    "backup_path": "../psp-backups/psp-1000-660-me16-memorystick-20260716/",
+    "existing_files_deleted": 0,
+    "existing_files_overwritten": 0,
+    "filesystem": "FAT32",
+    "host_volume_during_capture": "D: (ephemeral; serial deliberately omitted)",
+    "storage_product_id": "01c8",
+    "storage_vendor_id": "054c",
+    "windows_preflight_health": "Full Repair Needed"
+  },
+  "probe_id": "HW-SETUP-001",
+  "procedure": {
+    "ordered_commands": [
+      "launch PSPLink 3.2.1 from XMB",
+      "usbhostfs_pc from a new empty host directory",
+      "pspsh -n -e ver",
+      "pspsh -n -e pspver",
+      "pspsh -n -e usbstat"
+    ],
+    "writes_after_psplink_launch": "none"
+  },
+  "remaining_requirements": [
+    "exact motherboard/model from a reviewed metadata payload",
+    "trace-profile digest",
+    "known-payload PRX upload/run/result-return round trip"
+  ],
+  "results": {
+    "ordered_outputs": [
+      "PSPLink v3.2.1",
+      "Version: 6.6.0 (0x06060010)",
+      "Connection: activated",
+      "USB Cable: connected",
+      "USB Connection: established"
+    ]
+  },
+  "review": {
+    "review_date": "2026-07-16",
+    "review_status": "captured_unreviewed",
+    "review_verdict": "transport evidence accepted; setup resolution rejected pending remaining requirements",
+    "reviewer": "terra_setup_handshake_review"
+  },
+  "risk": {
+    "persistent_console_changes": "one new PSPLink game directory only; no existing file overwritten",
+    "restore_or_reboot": "close PSPLink or reboot to return to the existing 6.60 ME-1.6 environment; do not remove preserved files during this campaign"
+  },
+  "schema": "psprecomp.hardware-setup-result.v1",
+  "scope": {
+    "accepted": [
+      "psplink-host-transport-readiness"
+    ],
+    "excluded": [
+      "hardware-model-identity",
+      "semantic-probe-acceptance",
+      "6.61-firmware-specific-boot",
+      "6.61-module-order",
+      "6.61-kernel-version-semantics"
+    ]
+  },
+  "tools": {
+    "driver_provider": "libusb-win32",
+    "driver_service": "libusb0",
+    "driver_version": "1.4.0.0",
+    "eboot_sha256": "38a6e0988e682bc3563daab59fe860018349bf033fb21444ddae5f8c297a35da",
+    "product_id": "01c9",
+    "pspsh_sha256": "2a12877a2977add22bc386b7c9c185b9d6e9ef152ce744496238195bf02f1559",
+    "usbhostfs_pc_sha256": "0cddd59bc8b49e99e8192260b5ee859212ea2675d3c5ab9187d46bfe20ee2b5f",
+    "vendor_id": "054c"
+  }
+}

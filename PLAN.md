@@ -916,12 +916,12 @@ Everything the project consumes end-to-end, by source. Three classes:
       until M5. Place under `dumps/games/` (gitignored) when the time comes.
 - [ ] **[USER, AVAILABLE AFTER PREPARATION] Real PSP-1000 + PSPLink** — the
       physical device is confirmed and its XMB reports 6.60 ME-1.6. That CFW
-      is suitable for model-level PSPLink probes after USB/Memory Stick
-      transport setup, but is not an exact 6.61 firmware boot oracle. This is
-      not a global blocker. Existing corpora and independent emulators permit
-      work on represented surfaces, but do not waive hardware gates for
-      uncovered semantics. `docs/HARDWARE_ORACLE.md` is the authoritative
-      readiness, probe, fallback, blocking-scope, and ask-again queue.
+      now connects through PSPLink 3.2.1 and `libusb0`; the transport record is
+      captured, while a known-payload PRX round trip and exact profile digest
+      remain pending. It is not an exact 6.61 firmware boot oracle or a global
+      blocker. Existing corpora and independent emulators permit work on
+      represented surfaces, but do not waive hardware gates for uncovered
+      semantics. `docs/HARDWARE_ORACLE.md` remains authoritative.
 - [ ] **[USER, optional] Pre-IPL dump (~4 KB, 01g) + NAND/IPL** — only for
       the opt-in full-boot validation path (M1.5). Default synthetic handoff
       does not require it.

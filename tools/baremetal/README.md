@@ -133,5 +133,6 @@ before claiming that firmware executes a candidate.
 
 New hardware vectors needed by this tooling are accumulated under stable IDs
 in `../../docs/HARDWARE_ORACLE.md`. The user's PSP-1000 reports 6.60 ME-1.6;
-after PSPLink transport setup it can run packaged model-level probes, while
-6.61 firmware-specific results retain a separate exact-profile gate.
+PSPLink 3.2.1 transport now works, while semantic probes await a reviewed
+metadata round trip and 6.61 firmware-specific results retain a separate
+exact-profile gate.

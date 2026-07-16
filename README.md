@@ -4,12 +4,12 @@ PSPrecomp is a game-agnostic PSP static recompilation framework: Allegrex guest
 code is decoded and emitted as C, then linked to a faithful low-level PSP
 runtime. The baseline runs the user's real PSP 6.61 firmware for the PSP-1000;
 it does not replace the kernel with per-service host calls.
-The user also has a PSP-1000 running 6.60 ME-1.6 that can become a PSPLink
-hardware oracle after transport setup. It is immediately useful for
-model-level probes, but does not silently stand in for 6.61 firmware-specific
-boot traces. It is not a global blocker: unresolved hardware questions,
-software-only fallbacks, and the exact ask-again trigger are tracked in
-`docs/HARDWARE_ORACLE.md`.
+The user also has a PSP-1000 running 6.60 ME-1.6 connected through PSPLink
+3.2.1. Transport readiness is captured; semantic results remain barred until
+a reviewed metadata payload pins the remaining profile fields. This device
+does not silently stand in for 6.61 firmware-specific boot traces. It is not a
+global blocker: unresolved hardware questions, software-only fallbacks, and
+the exact ask-again trigger are tracked in `docs/HARDWARE_ORACLE.md`.
 
 The current implementation begins with P0, the cache-coherency crucible, and
 the M0 executable machine specification. `PLAN.md` is the plan of record.
