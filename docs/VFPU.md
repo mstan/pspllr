@@ -9,8 +9,11 @@ define guest results.
 
 The current COP1 floor also executes `MOV.S` as a raw 32-bit FPR copy on both
 Main and ME. It checks Status.CU1 before effects and never sends the payload
-through a host floating-point value; COP1 arithmetic and FCSR remain
-fail-closed.
+through a host floating-point value. A narrow hardware-pinned Main-core
+control floor reads FCR0, FCR25-28, and
+FCR31, ignores writes to read-only FCR0, and executes `BC1F/T/FL/TL` from
+FCR31.FCC0. FCR31 writes and arithmetic remain fail-closed until the
+write-before-floating-point-exception path is present.
 
 VFPU registers, control registers, and `vpfxs`, `vpfxt`, and `vpfxd` prefix
 state are architected at every instruction boundary. An interrupt may occur

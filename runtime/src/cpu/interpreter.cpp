@@ -266,6 +266,17 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kLwc1:
     case allegrex::InstructionId::kSwc1:
     case allegrex::InstructionId::kMovs:
+    case allegrex::InstructionId::kCfc1Fcr0:
+    case allegrex::InstructionId::kCfc1Fcr25:
+    case allegrex::InstructionId::kCfc1Fcr26:
+    case allegrex::InstructionId::kCfc1Fcr27:
+    case allegrex::InstructionId::kCfc1Fcr28:
+    case allegrex::InstructionId::kCfc1Fcr31:
+    case allegrex::InstructionId::kCtc1Fcr0:
+    case allegrex::InstructionId::kBc1f:
+    case allegrex::InstructionId::kBc1t:
+    case allegrex::InstructionId::kBc1fl:
+    case allegrex::InstructionId::kBc1tl:
     case allegrex::InstructionId::kMfv:
     case allegrex::InstructionId::kMtv:
     case allegrex::InstructionId::kLvs:
@@ -364,6 +375,31 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       const auto destination =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
       state.write_fpr(destination, state.read_fpr(source));
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kCfc1Fcr0:
+    case allegrex::InstructionId::kCfc1Fcr25:
+    case allegrex::InstructionId::kCfc1Fcr26:
+    case allegrex::InstructionId::kCfc1Fcr27:
+    case allegrex::InstructionId::kCfc1Fcr28:
+    case allegrex::InstructionId::kCfc1Fcr31:
+    case allegrex::InstructionId::kCtc1Fcr0: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      if (id != allegrex::InstructionId::kCtc1Fcr0) {
+        const std::uint32_t value =
+            id == allegrex::InstructionId::kCfc1Fcr0
+                ? 0x00003351U
+                : (id == allegrex::InstructionId::kCfc1Fcr31
+                       ? state.cop1.fcr31
+                       : 0U);
+        state.write_gpr(gpr, value);
+      }
       linear_advance(state, old_next_pc);
       break;
     }
@@ -964,6 +1000,31 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                                  word, address, decoded.instruction);
       }
       linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kBc1f:
+    case allegrex::InstructionId::kBc1t:
+    case allegrex::InstructionId::kBc1fl:
+    case allegrex::InstructionId::kBc1tl: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const bool condition = (state.cop1.fcr31 & (1U << 23U)) != 0U;
+      const bool branch_true = id == allegrex::InstructionId::kBc1t ||
+                               id == allegrex::InstructionId::kBc1tl;
+      const bool likely = id == allegrex::InstructionId::kBc1fl ||
+                          id == allegrex::InstructionId::kBc1tl;
+      const bool taken = branch_true ? condition : !condition;
+      if (likely && !taken) {
+        annul_delay_slot(state, old_next_pc);
+        break;
+      }
+      const auto destination =
+          taken ? branch_target(old_next_pc, decoded.operands[0].signed_value)
+                : old_next_pc + 4U;
+      delayed_transfer(state, current_pc, old_next_pc, destination);
       break;
     }
     case allegrex::InstructionId::kBeq:

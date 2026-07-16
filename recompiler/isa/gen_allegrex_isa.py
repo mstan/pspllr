@@ -47,6 +47,17 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "lwc1": "cop1_memory_v1",
     "swc1": "cop1_memory_v1",
     "movs": "cop1_move_v1",
+    "cfc1_fcr0": "cop1_control_v1",
+    "cfc1_fcr25": "cop1_control_v1",
+    "cfc1_fcr26": "cop1_control_v1",
+    "cfc1_fcr27": "cop1_control_v1",
+    "cfc1_fcr28": "cop1_control_v1",
+    "cfc1_fcr31": "cop1_control_v1",
+    "ctc1_fcr0": "cop1_control_v1",
+    "bc1f": "cop1_branch_v1",
+    "bc1t": "cop1_branch_v1",
+    "bc1fl": "cop1_branch_v1",
+    "bc1tl": "cop1_branch_v1",
     "mfv": "vfpu_transport_v1",
     "mtv": "vfpu_transport_v1",
     "lvs": "vfpu_memory_v1",
@@ -57,9 +68,12 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
-    ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq"))
+    ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq", "cfc1_fcr0",
+     "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
+     "cfc1_fcr31", "ctc1_fcr0"))
 SHARED_COP1_PROFILE_CONTRACT = frozenset(
-    ("mfc1", "mtc1", "lwc1", "swc1", "movs"))
+    ("mfc1", "mtc1", "lwc1", "swc1", "movs", "bc1f", "bc1t",
+     "bc1fl", "bc1tl"))
 
 
 class GenError(Exception):

@@ -31,11 +31,11 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. Ninety-three scalar, HI/LO
+shared-decoder interpreter/event scheduler. One hundred four scalar, HI/LO,
 multiply/divide, control-flow, scalar-memory, raw COP1/VFPU transport,
 `SYSCALL`, and `BREAK` rows have explicit generated execution bindings; every
 other row still fails closed at the execution gate. The runtime Main-RAM
-corpus census now classifies 351,494 of 352,896 words as executable; raw `MFC1`/`MTC1` and
+corpus census now classifies 351,546 of 352,896 words as executable; raw `MFC1`/`MTC1` and
 `LWC1`/`SWC1` transport moved 1,229 words from unknown to executable and left
 2,473 unknown, then correcting the hardware-proven `SEB` low bit moved 105
 more and left 2,368 unknown. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and
@@ -44,6 +44,9 @@ The distinct four-word `VWB.Q` family is recognized but remains unimplemented,
 leaving 1,690 unknown and four recognized-unimplemented words.
 Raw `MOV.S` copies add 292 executable words without host floating-point
 semantics, leaving 1,398 unknown and the same four gated `VWB.Q` words.
+Hardware-pinned FCR reads, ignored FCR0 writes, and `BC1F/T/FL/TL` move 52
+more words to executable and leave 1,346 unknown. `CTC1 FCR31` remains unknown
+until floating-point exception code 15 and write-before-trap ordering exist.
 The six
 byte/halfword memory bindings moved exactly 10,803 words out of metadata-only
 status, and the four hardware-oracled unaligned word merges moved another 88.

@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 93 instructions to the shared decoded
+The M0 executable slice currently binds 104 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -91,6 +91,15 @@ before initialization fails closed rather than exposing host-zeroed reset
 storage. Shared Main/ME `MOV.S` performs an exact raw 32-bit FPR copy after the
 same CU1-before-effects check, moving another 292 words to executable and
 leaving 351,494 executable, four recognized-unimplemented, and 1,398 unknown.
+Hardware-pinned Main-core CFC1 reads expose immutable FCR0 `0x00003351`, zero
+FCR25-28, and raw FCR31; CTC1-to-FCR0 is ignored. The observed `0x00000e00`
+FCR31 seed is injected only by an explicit PSP-process entry context, never by
+generic reset or ME construction. `BC1F/T/FL/TL` use FCR31.FCC0 bit 23
+with the same delay/likely-annul machinery as integer branches and check CU1
+before condition or control-flow effects. These strict rows move another 52
+words to executable, yielding 351,546 executable and 1,346 unknown. The five
+CTC1-to-FCR31 words remain unknown until write-before-FPE exception-code-15
+semantics are implemented.
 Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest

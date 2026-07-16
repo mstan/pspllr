@@ -2,8 +2,15 @@
 
 namespace psprecomp::cpu {
 
-CpuState::CpuState(const CoreId core_id, const std::uint32_t entry)
-    : core(core_id), pc(entry), next_pc(entry + 4U) {}
+CpuState::CpuState(const CoreId core_id, const std::uint32_t entry,
+                   const EntryContext entry_context)
+    : core(core_id), pc(entry), next_pc(entry + 4U) {
+  // The locked PSP hardware oracle is process entry, not CPU reset.
+  if (core_id == CoreId::Main &&
+      entry_context == EntryContext::PspProcess) {
+    cop1.fcr31 = 0x00000e00U;
+  }
+}
 
 allegrex::CpuProfile CpuState::profile() const noexcept {
   return core == CoreId::Main ? allegrex::CpuProfile::kMain

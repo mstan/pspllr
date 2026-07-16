@@ -61,6 +61,10 @@ int main() {
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
       {0x460060C6u, "movs"}, {0x4600FFC6u, "movs"},
+      {0x44420000u, "cfc1_fcr0"}, {0x4443F800u, "cfc1_fcr31"},
+      {0x44C40000u, "ctc1_fcr0"},
+      {0x4500FFFEu, "bc1f"}, {0x45010003u, "bc1t"},
+      {0x45020003u, "bc1fl"}, {0x45030003u, "bc1tl"},
       {0x4862003Fu, "mfv"}, {0x48E4007Fu, "mtv"},
       {0xC864FFF3u, "lvs"}, {0xE864FFF3u, "svs"},
       {0xD864FFF1u, "lvq"}, {0xF864FFF1u, "svq"},
@@ -208,6 +212,26 @@ int main() {
         "MOV.S accepted a wrong format or adjacent ABS/NEG function");
   check(decode_media_engine(0x460060C6u).status == DecodeStatus::kDecoded,
         "shared MOV.S was hidden from the Media Engine COP1 profile");
+  for (std::uint32_t control = 0U; control < 32U; ++control) {
+    const auto cfc = decode_main(0x44420000u | (control << 11U));
+    const bool supported_cfc = control == 0U ||
+                               (control >= 25U && control <= 28U) ||
+                               control == 31U;
+    check((cfc.status == DecodeStatus::kDecoded) == supported_cfc,
+          "CFC1 control-index rejection set diverged");
+    const auto ctc = decode_main(0x44C20000u | (control << 11U));
+    check((ctc.status == DecodeStatus::kDecoded) == (control == 0U),
+          "CTC1 control-index rejection set diverged");
+  }
+  check(decode_main(0x44420001u).status == DecodeStatus::kUnknown &&
+            decode_main(0x44C20001u).status == DecodeStatus::kUnknown,
+        "COP1 control move accepted nonzero fixed low bits");
+  check(decode_main(0x45040000u).status == DecodeStatus::kUnknown,
+        "BC1 accepted a reserved condition-selector encoding");
+  check(decode_media_engine(0x44420000u).status ==
+                DecodeStatus::kProfileViolation &&
+            decode_media_engine(0x45030003u).status == DecodeStatus::kDecoded,
+        "unproven ME FCR values or shared BC1 profile exposure diverged");
   check(decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
             decode_main(0x48E400FFu).status == DecodeStatus::kUnknown,
         "VFPU raw transport accepted control-register encodings");

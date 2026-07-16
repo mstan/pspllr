@@ -292,6 +292,19 @@ constexpr std::uint32_t cop1_mov_s(const std::uint8_t destination,
          (static_cast<std::uint32_t>(destination) << 6U);
 }
 
+constexpr std::uint32_t cop1_control(const bool write,
+                                     const std::uint8_t gpr,
+                                     const std::uint8_t control) {
+  return (write ? 0x44c00000U : 0x44400000U) |
+         (static_cast<std::uint32_t>(gpr) << 16U) |
+         (static_cast<std::uint32_t>(control) << 11U);
+}
+
+constexpr std::uint32_t cop1_branch(const std::uint32_t match,
+                                    const std::int16_t immediate) {
+  return match | static_cast<std::uint16_t>(immediate);
+}
+
 constexpr std::uint32_t cop1_memory(const bool store,
                                     const std::uint8_t ft,
                                     const std::uint8_t base,
@@ -408,7 +421,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 93U &&
+  check(executable == 104U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -700,6 +713,202 @@ void test_cop1_raw_transport_and_unusable_exception() {
             nested.read_fpr(12U) == 0x22222222U &&
             nested.pc == 0xbfc00200U,
         "nested-EXL MFC1 CpU entry overwrote EPC/BD or transfer state");
+}
+
+void test_cop1_control_and_branch_family() {
+  constexpr std::uint32_t base = 0x3c00U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x80U);
+  const std::uint32_t controls[] = {
+      cop1_control(false, 8U, 0U),  cop1_control(false, 9U, 25U),
+      cop1_control(false, 10U, 26U), cop1_control(false, 11U, 27U),
+      cop1_control(false, 12U, 28U), cop1_control(false, 13U, 31U),
+      cop1_control(true, 14U, 0U),   cop1_control(false, 15U, 0U),
+  };
+  for (std::size_t index = 0U;
+       index < sizeof(controls) / sizeof(controls[0]); ++index) {
+    memory.put_word(base + static_cast<std::uint32_t>(index * 4U),
+                    controls[index]);
+  }
+  pcpu::Interpreter interpreter;
+  const pcpu::CpuState reset_context(pcpu::CoreId::Main);
+  const pcpu::CpuState process_context(
+      pcpu::CoreId::Main, base, pcpu::EntryContext::PspProcess);
+  const pcpu::CpuState me_reset_context(pcpu::CoreId::MediaEngine);
+  const pcpu::CpuState me_process_context(
+      pcpu::CoreId::MediaEngine, base, pcpu::EntryContext::PspProcess);
+  check(reset_context.cop1.fcr31 == 0U &&
+            process_context.cop1.fcr31 == 0x00000e00U &&
+            me_reset_context.cop1.fcr31 == 0U &&
+            me_process_context.cop1.fcr31 == 0U,
+        "PSP process-entry FCR31 oracle leaked into generic reset state");
+  pcpu::CpuState control(pcpu::CoreId::Main, base);
+  control.cop0.status = cu1;
+  control.cop1.fcr31 = 0x0181ffffU;
+  control.write_gpr(14U, 0xdeadbeefU);
+  for (std::size_t index = 0U;
+       index < sizeof(controls) / sizeof(controls[0]); ++index) {
+    check(interpreter.step(control, memory).status == pcpu::StepStatus::Retired,
+          "COP1 control instruction faulted");
+  }
+  check(control.read_gpr(8U) == 0x00003351U &&
+            control.read_gpr(9U) == 0U && control.read_gpr(10U) == 0U &&
+            control.read_gpr(11U) == 0U && control.read_gpr(12U) == 0U &&
+            control.read_gpr(13U) == 0x0181ffffU &&
+            control.read_gpr(14U) == 0xdeadbeefU &&
+            control.read_gpr(15U) == 0x00003351U &&
+            control.cop1.fcr31 == 0x0181ffffU,
+        "hardware-pinned FCR reads or ignored FCR0 write diverged");
+
+  memory.put_word(base + 32U, cop1_control(false, 17U, 0U));
+  pcpu::CpuState disabled_control(pcpu::CoreId::Main, base + 32U);
+  disabled_control.cop0.bad_virtual_address = 0x12345678U;
+  disabled_control.cop0.cause = 2U << 28U;
+  disabled_control.cop1.fcr31 = 0xa5a5a5a5U;
+  disabled_control.write_gpr(17U, 0xfeedfaceU);
+  check(interpreter.step(disabled_control, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_control.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_control.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_control.cop0.bad_virtual_address == 0x12345678U &&
+            disabled_control.cop1.fcr31 == 0xa5a5a5a5U &&
+            disabled_control.read_gpr(17U) == 0xfeedfaceU,
+        "CU1-disabled CFC1 missed CpU or changed GPR/control state");
+
+  memory.put_word(base + 36U, cop1_control(true, 18U, 0U));
+  pcpu::CpuState disabled_write(pcpu::CoreId::Main, base + 36U);
+  disabled_write.cop1.fcr31 = 0x24681357U;
+  disabled_write.write_gpr(18U, 0xabcdef01U);
+  check(interpreter.step(disabled_write, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_write.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_write.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_write.cop1.fcr31 == 0x24681357U &&
+            disabled_write.read_gpr(18U) == 0xabcdef01U,
+        "CU1-disabled CTC1 FCR0 changed source/control state");
+
+  struct BranchForm final {
+    std::uint32_t match;
+    bool branch_true;
+    bool likely;
+  };
+  constexpr BranchForm forms[] = {
+      {0x45000000U, false, false}, {0x45010000U, true, false},
+      {0x45020000U, false, true},  {0x45030000U, true, true},
+  };
+  constexpr std::uint32_t branch_pc = base + 40U;
+  for (const auto& form : forms) {
+    for (const bool condition : {false, true}) {
+      memory.put_word(branch_pc, cop1_branch(form.match, 3));
+      pcpu::CpuState state(pcpu::CoreId::Main, branch_pc);
+      state.cop0.status = cu1;
+      state.cop1.fcr31 = 0x00000e00U |
+                         (condition ? (1U << 23U) : 0U);
+      const auto old_fcr31 = state.cop1.fcr31;
+      check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired,
+            "BC1 predicate/form probe faulted");
+      const bool taken = form.branch_true ? condition : !condition;
+      if (form.likely && !taken) {
+        check(state.pc == branch_pc + 8U &&
+                  state.next_pc == branch_pc + 12U &&
+                  !state.in_delay_slot,
+              "not-taken BC1 likely did not annul its delay slot");
+      } else {
+        check(state.pc == branch_pc + 4U &&
+                  state.next_pc ==
+                      (taken ? branch_pc + 16U : branch_pc + 8U) &&
+                  state.in_delay_slot &&
+                  state.delay_slot_owner_pc == branch_pc,
+              "BC1 target or delay-slot scheduling diverged");
+      }
+      check(state.cop1.fcr31 == old_fcr31,
+            "BC1 changed FCR31 condition/control state");
+    }
+  }
+
+  memory.put_word(branch_pc, cop1_branch(0x45030000U, 3));
+  memory.put_word(branch_pc + 4U, addiu(2U, 0U, 7));
+  memory.put_word(branch_pc + 8U, addiu(3U, 0U, 9));
+  pcpu::CpuState taken_likely(pcpu::CoreId::Main, branch_pc);
+  taken_likely.cop0.status = cu1;
+  taken_likely.cop1.fcr31 = 1U << 23U;
+  check(interpreter.step(taken_likely, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(taken_likely, memory).status ==
+                pcpu::StepStatus::Retired &&
+            taken_likely.read_gpr(2U) == 7U &&
+            taken_likely.pc == branch_pc + 16U,
+        "taken BC1TL did not execute its delay-slot side effect exactly once");
+
+  pcpu::CpuState annulled_likely(pcpu::CoreId::Main, branch_pc);
+  annulled_likely.cop0.status = cu1;
+  annulled_likely.cop1.fcr31 = 0U;
+  check(interpreter.step(annulled_likely, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(annulled_likely, memory).status ==
+                pcpu::StepStatus::Retired &&
+            annulled_likely.read_gpr(2U) == 0U &&
+            annulled_likely.read_gpr(3U) == 9U,
+        "not-taken BC1TL executed its annulled delay-slot side effect");
+
+  memory.put_word(branch_pc, cop1_branch(0x45000000U, 3));
+  memory.put_word(branch_pc + 4U, lw(2U, 0U, 3));
+  pcpu::CpuState delay_fault(pcpu::CoreId::Main, branch_pc);
+  delay_fault.cop0.status = cu1;
+  delay_fault.cop1.fcr31 = 0U;
+  check(interpreter.step(delay_fault, memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(delay_fault, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((delay_fault.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            (delay_fault.cop0.cause & 0x80000000U) != 0U &&
+            delay_fault.cop0.epc == branch_pc,
+        "fault in an executed BC1 delay slot lost branch EPC/BD ownership");
+
+  memory.put_word(branch_pc, cop1_branch(0x45010000U, 3));
+  pcpu::CpuState me_branch(pcpu::CoreId::MediaEngine, branch_pc);
+  me_branch.cop0.status = cu1;
+  me_branch.cop1.fcr31 = 1U << 23U;
+  check(interpreter.step(me_branch, memory).status ==
+                pcpu::StepStatus::Retired &&
+            me_branch.pc == branch_pc + 4U &&
+            me_branch.next_pc == branch_pc + 16U && me_branch.in_delay_slot,
+        "ME did not execute shared enabled BC1T semantics");
+
+  memory.put_word(branch_pc, cop1_branch(0x45020000U, 3));
+  pcpu::CpuState disabled_me_branch(pcpu::CoreId::MediaEngine, branch_pc);
+  disabled_me_branch.cop0.bad_virtual_address = 0x11223344U;
+  check(interpreter.step(disabled_me_branch, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_me_branch.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_me_branch.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_me_branch.cop0.bad_virtual_address == 0x11223344U &&
+            disabled_me_branch.cop0.epc == branch_pc,
+        "CU1-disabled ME BC1FL annulled before CpU entry");
+
+  memory.put_word(branch_pc, cop1_branch(0x45030000U, 3));
+  pcpu::CpuState disabled_branch(pcpu::CoreId::Main, branch_pc);
+  disabled_branch.cop0.bad_virtual_address = 0x76543210U;
+  check(interpreter.step(disabled_branch, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_branch.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_branch.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_branch.cop0.epc == branch_pc &&
+            disabled_branch.cop0.bad_virtual_address == 0x76543210U,
+        "CU1-disabled BC1TL annulled or branched before CpU entry");
+
+  SparseMemory wrap_memory;
+  wrap_memory.map_zero(0U, 4U);
+  wrap_memory.put_word(0U, cop1_branch(0x45000000U, -2));
+  pcpu::CpuState wrapped(pcpu::CoreId::Main, 0U);
+  wrapped.cop0.status = cu1;
+  wrapped.cop1.fcr31 &= ~(1U << 23U);
+  check(interpreter.step(wrapped, wrap_memory).status ==
+                pcpu::StepStatus::Retired &&
+            wrapped.pc == 4U && wrapped.next_pc == 0xfffffffcU &&
+            wrapped.in_delay_slot,
+        "BC1 negative target did not wrap in the 32-bit PC domain");
 }
 
 void test_vfpu_raw_transport_and_transactional_memory() {
@@ -2072,7 +2281,8 @@ void test_prebuilt_icache_entry_to_import_boundary() {
           "failed to place relocated corpus segment in physical main RAM");
   }
   constexpr std::uint32_t initial_sp = 0x09fff000U;
-  pcpu::CpuState main(pcpu::CoreId::Main, loaded.entry);
+  pcpu::CpuState main(pcpu::CoreId::Main, loaded.entry,
+                      pcpu::EntryContext::PspProcess);
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
   media_engine.runnable = false;
   main.write_gpr(4U, 0x11112222U);
@@ -2153,7 +2363,8 @@ void test_prebuilt_icache_main_to_cache_import_boundary() {
                                     memory_fault),
           "failed to place icache corpus for its test-main slice");
   }
-  pcpu::CpuState main(pcpu::CoreId::Main, test_main);
+  pcpu::CpuState main(pcpu::CoreId::Main, test_main,
+                      pcpu::EntryContext::PspProcess);
   main.write_gpr(4U, 0x11112222U);
   main.write_gpr(5U, 0x33334444U);
   main.write_gpr(29U, initial_sp);
@@ -2362,6 +2573,7 @@ int main() {
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();
     test_cop1_raw_transport_and_unusable_exception();
+    test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();

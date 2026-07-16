@@ -11,6 +11,7 @@ namespace psprecomp::cpu {
 
 enum class CoreId : std::uint8_t { Main, MediaEngine };
 enum class PrivilegeMode : std::uint8_t { Kernel, User };
+enum class EntryContext : std::uint8_t { Reset, PspProcess };
 
 enum class FaultKind : std::uint8_t {
   None,
@@ -65,6 +66,7 @@ struct Cop1State final {
   // Store uninterpreted words. Host floating-point conversion would destroy
   // signed-zero and NaN payload state used by guest code.
   std::array<std::uint32_t, 32> fpr{};
+  std::uint32_t fcr31{};
 };
 
 struct VfpuState final {
@@ -77,7 +79,8 @@ struct VfpuState final {
 };
 
 struct CpuState final {
-  explicit CpuState(CoreId core_id, std::uint32_t entry = 0U);
+  explicit CpuState(CoreId core_id, std::uint32_t entry = 0U,
+                    EntryContext entry_context = EntryContext::Reset);
 
   [[nodiscard]] allegrex::CpuProfile profile() const noexcept;
   [[nodiscard]] std::uint32_t read_gpr(std::uint8_t index) const noexcept;

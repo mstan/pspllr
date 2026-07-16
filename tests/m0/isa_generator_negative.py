@@ -48,6 +48,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfc1')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop1_memory_v1')",
     "movs: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop1_transfer_v1')",
+    "bc1f: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'bc1f')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "lvq: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "required selector contract differs from generator contract":

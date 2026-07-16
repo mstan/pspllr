@@ -8,19 +8,22 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 93
+and an initial shared-decoder CPU/event executor exist. The executor binds 104
 scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, and `BREAK`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
 maintains independent Main/ME timelines, and
-classifies 351,494 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
+classifies 351,546 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
 executable. Raw `MFC1`/`MTC1` and `LWC1`/`SWC1` transport moved 1,229 words
 from unknown to executable; correcting the hardware-proven `SEB` low bit moved
 105 more. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and aligned transactional
 `LVQ`/`SVQ` moved another 674, leaving 1,694 unknown. The separate four-word
 `VWB.Q` family is now recognized-unimplemented, leaving 1,690 unknown. Raw
 `MOV.S` copies then move 292 words directly between uninterpreted FPRs,
-leaving 1,398 unknown. The byte/halfword tranche
+leaving 1,398 unknown. Hardware-pinned FCR reads, ignored FCR0 writes, and all
+four BC1 forms move 52 more words, leaving 1,346 unknown; FCR31 writes remain
+fail-closed until the
+floating-point exception path exists. The byte/halfword tranche
 moved exactly 10,803 words from
 metadata-only to executable, and the hardware-derived unaligned word-merge
 tranche moved 88 more. The SPECIAL3

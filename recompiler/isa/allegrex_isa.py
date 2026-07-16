@@ -100,6 +100,14 @@ COP1_MOVE_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_move_v1",
 }
+COP1_CONTROL_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_control_v1",
+}
+COP1_BRANCH_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_branch_v1",
+}
 VFPU_TRANSPORT_EXEC = {
     "readiness": "executable",
     "semantics_binding": "vfpu_transport_v1",
@@ -183,6 +191,30 @@ ROWS = [
     # MOV.S is an exact raw FPR copy; arithmetic and FCSR remain separate.
     Row("movs", 0x46000006, (FS, FD), vectors=v(0x46000006),
         **COP1_MOVE_EXEC),
+    # PSP hardware pins FCR0 and FCR25-28/31 reads. Unsupported control
+    # indices and CTC1-to-FCR31 stay unknown until FP trap state is modeled.
+    Row("cfc1_fcr0", 0x44400000, (RT,), ("main",), vectors=v(0x44400000),
+        **COP1_CONTROL_EXEC),
+    Row("cfc1_fcr25", 0x4440C800, (RT,), ("main",), vectors=v(0x4440C800),
+        **COP1_CONTROL_EXEC),
+    Row("cfc1_fcr26", 0x4440D000, (RT,), ("main",), vectors=v(0x4440D000),
+        **COP1_CONTROL_EXEC),
+    Row("cfc1_fcr27", 0x4440D800, (RT,), ("main",), vectors=v(0x4440D800),
+        **COP1_CONTROL_EXEC),
+    Row("cfc1_fcr28", 0x4440E000, (RT,), ("main",), vectors=v(0x4440E000),
+        **COP1_CONTROL_EXEC),
+    Row("cfc1_fcr31", 0x4440F800, (RT,), ("main",), vectors=v(0x4440F800),
+        **COP1_CONTROL_EXEC),
+    Row("ctc1_fcr0", 0x44C00000, (RT,), ("main",), vectors=v(0x44C00000),
+        **COP1_CONTROL_EXEC),
+    Row("bc1f", 0x45000000, (IMM,), control="branch",
+        vectors=v(0x45000000), **COP1_BRANCH_EXEC),
+    Row("bc1t", 0x45010000, (IMM,), control="branch",
+        vectors=v(0x45010000), **COP1_BRANCH_EXEC),
+    Row("bc1fl", 0x45020000, (IMM,), control="branch_likely",
+        vectors=v(0x45020000), **COP1_BRANCH_EXEC),
+    Row("bc1tl", 0x45030000, (IMM,), control="branch_likely",
+        vectors=v(0x45030000), **COP1_BRANCH_EXEC),
 
     # Main-core VFPU raw register transport. Control-register moves remain a
     # separate state tranche and retain bit 7 as a fixed discriminator.
@@ -289,6 +321,8 @@ SEMANTICS_BINDINGS = (
     "cop1_transfer_v1",
     "cop1_memory_v1",
     "cop1_move_v1",
+    "cop1_control_v1",
+    "cop1_branch_v1",
     "vfpu_transport_v1",
     "vfpu_memory_v1",
 )
