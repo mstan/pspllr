@@ -10,11 +10,19 @@ only after local evidence and software-only alternatives are exhausted.
 | Field | Current value |
 |---|---|
 | Physical device | PSP-1000 reported available |
-| Exact model/motherboard | Unverified; baseline expects `01g` |
-| System software | Believed to be 6.61; unverified |
-| CFW/HEN and kernel-PRX route | Unverified; preparation pending |
-| PSPLink/USB/Memory Stick transport | Unverified; preparation pending |
+| Exact model/motherboard | PSP-1000 reported; exact motherboard unverified; baseline expects `01g` |
+| System software | User-read XMB value: `6.60 ME-1.6` (2026-07-16) |
+| CFW/HEN and kernel-PRX route | ME CFW present; kernel homebrew capability expected, handshake pending |
+| PSPLink/USB/Memory Stick transport | USB storage works; PSPLink not installed/handshaken |
 | Known-case handshake/profile digest | Not captured |
+
+The mounted 32 GB FAT32 Memory Stick had about 774 MiB free and Windows
+reported `Full Repair Needed` on 2026-07-16. Preservation is mandatory: only
+read existing PSP media; add new uniquely named files after a host backup; do
+not delete, overwrite, rename, format, repair, update firmware, alter flash, or
+replace existing plugins/configuration. Prefer a separate Memory Stick for
+PSPLink and probes. The user's existing CFW/card contents are not disposable
+test infrastructure.
 
 Do not ask the user to prepare the device merely because a probe would be
 useful. Ask again only when the user volunteers readiness, or when an H0 probe
@@ -26,9 +34,17 @@ device handshake and profile digest are captured with the user during setup.
 The first trigger is whichever H0 row first becomes both `READY` and the next
 exact dependency; no subsystem or calendar date is presumed in advance.
 
-The next check-in should request only the exact System Software/CFW display and
-the available CFW/HEN/PSPLink route. It must not request firmware, keys, NAND,
-idstorage, game content, or console-secret bytes in probe output.
+The current check-in needs only confirmation that a Memory Stick is inserted
+and that XMB **Settings → USB Connection** exposes it to the host. It must not
+request firmware, keys, NAND, idstorage, game content, or console-secret bytes
+in probe output.
+
+The device's 6.60 ME environment is directly useful for model-level ISA, CP0,
+cache, memory, VFPU, ME, GE, and device probes whose payload owns its inputs.
+It does not by itself settle a 6.61 firmware-specific boot, module-order, or
+kernel-version question. Every result carries the exact 6.60 ME profile;
+`HW-BOOT-002` remains scoped to an exact 01g/6.61 oracle or an explicitly
+approved equivalent boot environment.
 
 ## Queue rules and states
 
@@ -58,7 +74,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 
 | ID | Pri | State | One falsifiable question | Workaround while preparing hardware | Exact blocking scope |
 |---|---|---|---|---|---|
-| `HW-SETUP-001` | H0 | DISCOVERED | Is the device an expected PSP-1000/`01g` on exact 6.61, with a recoverable kernel-PRX/PSPLink round trip? | Use the locked 01g/6.61 profile and existing captured corpora; accept no new live result | Prerequisite to accepting any live capture; no semantic scope |
+| `HW-SETUP-001` | H0 | SPECIFIED | Is the reported PSP-1000/6.60 ME device identity pinned, with a recoverable kernel-PRX/PSPLink round trip and trace-profile digest? | Use the locked 01g/6.61 software profile and existing captured corpora; accept no new live result until the handshake | Prerequisite to accepting any live capture; no semantic scope |
 | `HW-CPU-001` | H0 | SPECIFIED | What are PSP results for signed/unsigned DIV zero, overflow, and the disputed `DIV(1,-1)` case? | Preserve the documented provisional policy and compare corpus plus two independent emulators | Removal of provisional DIV policy and M0 exact CPU gate |
 | `HW-CPU-002` | H1 | SPECIFIED | Do custom delay-slot exception, LL/SC invalidation, and privilege/CU0/KSU cases match the current generic model? | Keep strict architectural rules and fail closed on uncovered cases | The affected custom M0 suite rows only |
 | `HW-BREAK-001` | H1 | SPECIFIED | How are SYSCALL/BREAK code fields, including SCCODE, reflected in exception state? | Preserve raw instruction provenance; do not invent an exposed code value | SCCODE-dependent BREAK/SYSCALL behavior and its M0 probe |

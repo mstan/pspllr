@@ -131,3 +131,7 @@ add_test(
   NAME psprecomp-instruction-census
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/instruction_census_test.py")
+add_test(
+  NAME psprecomp-firmware-instruction-census
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/firmware_instruction_census_test.py")

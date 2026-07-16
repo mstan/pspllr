@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Test the recursive executable-PT_LOAD instruction census."""
+
+import json
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "tools" / "baremetal" / "firmware_instruction_census.py"
+SPEC = ROOT / "recompiler" / "isa" / "allegrex_isa.py"
+FIRMWARE = ROOT.parent / "dumps" / "firmware661" / "out" / "F0"
+
+
+def elf(programs, machine=8):
+    """Build an ELF from (type, flags, bytes, extra-memory-size) tuples."""
+    header_size = 52
+    program_size = 32
+    payload_offset = 0x100
+    data = bytearray(payload_offset)
+    data[:16] = b"\x7fELF\x01\x01\x01" + bytes(9)
+    struct.pack_into("<HHIIIIIHHHHHH", data, 16,
+                     2, machine, 1, 0, header_size, 0, 0,
+                     header_size, program_size, len(programs), 0, 0, 0)
+    for index, (kind, flags, payload, memory_extra) in enumerate(programs):
+        offset = payload_offset + sum(len(item[2]) for item in programs[:index])
+        struct.pack_into("<IIIIIIII", data,
+                         header_size + index * program_size,
+                         kind, offset, 0x88000000 + offset, 0,
+                         len(payload), len(payload) + memory_extra, flags, 4)
+        data.extend(payload)
+    return bytes(data)
+
+
+def run_census(corpus, *extra):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), str(corpus), str(SPEC), *extra],
+        text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        check=False)
+
+
+class FirmwareInstructionCensusTest(unittest.TestCase):
+    def test_recursive_executable_segments_and_stable_per_file_report(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "z").mkdir()
+            (corpus / "ignored.bin").write_bytes(b"not an ELF")
+            (corpus / "z" / "later.prx").write_bytes(elf([
+                (1, 0, struct.pack("<I", 0xFFFFFFFF), 0),
+                (4, 1, struct.pack("<I", 0xFFFFFFFF), 0),
+                (1, 1, struct.pack("<II", 0x24020001, 0xFFFFFFFF), 8),
+            ]))
+            (corpus / "first.elf").write_bytes(elf([
+                (1, 1, struct.pack("<II", 0x00000000, 0x03E00008), 0),
+            ]))
+
+            result = run_census(corpus, "--per-file")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            report = json.loads(result.stdout)
+            self.assertEqual(report["schema"],
+                             "psprecomp.firmware-instruction-census.v1")
+            self.assertEqual(report["profile"], "main")
+            self.assertEqual(report["elf_files"], 2)
+            self.assertEqual(report["executable_files"], 2)
+            self.assertEqual(report["executable_segments"], 2)
+            self.assertEqual(report["total_words"], 4)
+            self.assertEqual(report["readiness"], {
+                "executable": 3,
+                "metadata_only": 0,
+                "recognized_unimplemented": 0,
+                "unknown": 1,
+            })
+            self.assertEqual(report["mnemonics"], {
+                "addiu": 1, "jr": 1, "sll": 1,
+            })
+            self.assertEqual([item["path"] for item in report["files"]],
+                             ["first.elf", "z/later.prx"])
+            self.assertNotIn("ffffffff", result.stdout.lower())
+            self.assertNotIn(str(corpus), result.stdout)
+
+            repeated = run_census(corpus, "--per-file")
+            self.assertEqual(repeated.stdout, result.stdout)
+
+    def test_rejects_malformed_elf_candidate_without_raw_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "bad.prx").write_bytes(elf([
+                (1, 1, b"\x0c\x00\x00", 0),
+            ]))
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not word-aligned", result.stderr)
+            self.assertIn("bad.prx", result.stderr)
+            self.assertNotIn(str(corpus), result.stderr)
+            self.assertNotIn("0c0000", result.stderr.lower())
+
+    def test_rejects_non_mips_elf_candidate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "foreign.elf").write_bytes(elf([], machine=3))
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("expected MIPS ELF", result.stderr)
+
+    def test_rejects_corpus_without_elf_inputs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "data.bin").write_bytes(b"not an ELF")
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("contains no ELF inputs", result.stderr)
+
+    def test_rejects_elf_without_executable_load_segment(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "data.elf").write_bytes(elf([
+                (1, 6, struct.pack("<I", 0), 0),
+            ]))
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("no executable PT_LOAD", result.stderr)
+
+    def test_rejects_casefold_path_collision(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            payload = elf([(1, 5, struct.pack("<I", 0), 0)])
+            (corpus / "ss.elf").write_bytes(payload)
+            (corpus / "ß.elf").write_bytes(payload)
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("collide after case folding", result.stderr)
+
+    def test_rejects_invalid_load_alignment(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            image = bytearray(elf([(1, 5, struct.pack("<I", 0), 0)]))
+            struct.pack_into("<I", image, 52 + 28, 3)
+            (corpus / "bad-align.elf").write_bytes(image)
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("not a power of two", result.stderr)
+
+    def test_validates_non_executable_load_segments(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            corpus = pathlib.Path(temporary)
+            (corpus / "bad-data.elf").write_bytes(elf([
+                (1, 0, struct.pack("<I", 0), -1),
+            ]))
+            result = run_census(corpus)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("filesz exceeds memsz", result.stderr)
+
+    def test_locked_661_flash0_totals(self):
+        if not FIRMWARE.is_dir():
+            self.skipTest("locked decrypted 6.61 Flash0 corpus is absent")
+        result = run_census(FIRMWARE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        report = json.loads(result.stdout)
+        # These totals intentionally cover executable PT_LOAD file bytes only;
+        # no firmware-derived bytes or report artifact is stored in the tree.
+        self.assertEqual(report["elf_files"], 288)
+        self.assertEqual(report["executable_files"], 288)
+        self.assertEqual(report["executable_segments"], 288)
+        self.assertEqual(report["total_words"], 8275776)
+        self.assertEqual(report["readiness"], {
+            "executable": 6784336,
+            "metadata_only": 160873,
+            "recognized_unimplemented": 37193,
+            "unknown": 1293374,
+        })
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},
+            {"cfc0": 298, "ctc0": 115, "mfic": 44, "mtic": 174,
+             "eret": 24})
+
+
+if __name__ == "__main__":
+    unittest.main()

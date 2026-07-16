@@ -111,7 +111,27 @@ declarative Main-CPU profile. Its JSON reports readiness and per-mnemonic
 counts; the M0 test locks the current totals so an ISA promotion cannot change
 the chart silently.
 
+`firmware_instruction_census.py` recursively inventories decrypted firmware
+without assuming section tables. It accepts only ELF32 little-endian MIPS
+ET_EXEC, ET_DYN, or PSP-PRX inputs and always uses the declarative Main-CPU
+profile. It validates every `PT_LOAD`, then classifies word-aligned file bytes
+from executable segments
+against the declarative Main-CPU profile, and emits deterministic aggregate
+JSON. Non-ELF files are ignored; symlinks and corpora with no usable executable
+ELF input fail closed. The report carries `"profile": "main"` provenance.
+`--per-file` adds normalized, collision-checked relative paths and aggregate
+counts; neither mode emits instruction words, firmware
+bytes, absolute paths, timestamps, or content hashes. A malformed ELF candidate
+fails closed instead of silently shrinking the census.
+
+The resulting rows are a candidate upper bound, not a disassembly or an
+execution trace. Executable segments can contain word-aligned inline data,
+literal pools, and padding,
+including values that happen to match narrow families such as `cfc0`; use the
+census to prioritize ISA work, and use control-flow evidence or a device trace
+before claiming that firmware executes a candidate.
+
 New hardware vectors needed by this tooling are accumulated under stable IDs
-in `../../docs/HARDWARE_ORACLE.md`. The user has a PSP-1000 believed to be on
-6.61 but is not being asked to prepare it until a packaged H0 probe reaches its
-exact blocker threshold.
+in `../../docs/HARDWARE_ORACLE.md`. The user's PSP-1000 reports 6.60 ME-1.6;
+after PSPLink transport setup it can run packaged model-level probes, while
+6.61 firmware-specific results retain a separate exact-profile gate.
