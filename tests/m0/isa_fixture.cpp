@@ -60,6 +60,7 @@ int main() {
       {0x4008C800u, "mfc0"}, {0x4089C800u, "mtc0"},
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
       {0xC4400004u, "lwc1"}, {0xE4400004u, "swc1"},
+      {0x460060C6u, "movs"}, {0x4600FFC6u, "movs"},
       {0x4862003Fu, "mfv"}, {0x48E4007Fu, "mtv"},
       {0xC864FFF3u, "lvs"}, {0xE864FFF3u, "svs"},
       {0xD864FFF1u, "lvq"}, {0xF864FFF1u, "svq"},
@@ -85,6 +86,17 @@ int main() {
                 decoded.operands[1].raw == 0u &&
                 decoded.operands[2].signed_value == 4,
             "LWC1 FT or signed offset extraction failed");
+    }
+    if (vector.word == 0x460060C6u) {
+      check(decoded.operands[0].kind == OperandKind::kFs &&
+                decoded.operands[0].raw == 12u &&
+                decoded.operands[1].kind == OperandKind::kFd &&
+                decoded.operands[1].raw == 3u &&
+                decoded.instruction->mask == 0xFFFF003Fu &&
+                decoded.instruction->match == 0x46000006u &&
+                decoded.instruction->semantics_binding ==
+                    ExecutionSemanticsBinding::kCop1MoveV1,
+            "MOV.S FS/FD fields or raw-copy binding diverged");
     }
     if (vector.word == 0xC864FFF3u) {
       check(decoded.operands[1].kind == OperandKind::kVt5 &&
@@ -188,6 +200,14 @@ int main() {
   check(decode_main(0x44086001u).status == DecodeStatus::kUnknown &&
             decode_main(0x4489F804u).status == DecodeStatus::kUnknown,
         "COP1 move accepted nonzero fixed low bits");
+  check(decode_main(0x460160C6u).status == DecodeStatus::kUnknown,
+        "MOV.S accepted a nonzero fixed FT field");
+  check(decode_main(0x468060C6u).status == DecodeStatus::kUnknown &&
+            decode_main(0x460060C5u).status == DecodeStatus::kUnknown &&
+            decode_main(0x460060C7u).status == DecodeStatus::kUnknown,
+        "MOV.S accepted a wrong format or adjacent ABS/NEG function");
+  check(decode_media_engine(0x460060C6u).status == DecodeStatus::kDecoded,
+        "shared MOV.S was hidden from the Media Engine COP1 profile");
   check(decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
             decode_main(0x48E400FFu).status == DecodeStatus::kUnknown,
         "VFPU raw transport accepted control-register encodings");

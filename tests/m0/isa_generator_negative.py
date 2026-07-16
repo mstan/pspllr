@@ -46,6 +46,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'break')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='syscall_exception_v1')",
     "mfc1: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfc1')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop1_memory_v1')",
+    "movs: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='cop1_transfer_v1')",
     "lvq: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "required selector contract differs from generator contract":
@@ -56,6 +58,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfvme')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
     "profile violation: main-only VFPU instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfv')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
+    "profile violation: shared COP1 instruction":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
 }
 
 

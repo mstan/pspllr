@@ -57,6 +57,8 @@ CACHE_OP = Operand("cache_op", 16, 5)
 VME_INDEX = Operand("vme_index", 0, 16)
 FPR = Operand("fpr", 11, 5)
 FT = Operand("ft", 16, 5)
+FS = Operand("fs", 11, 5)
+FD = Operand("fd", 6, 5)
 VPR7 = Operand("vpr7", 0, 7)
 VT5 = Operand("vt5", 16, 5)
 VT2 = Operand("vt2", 0, 2)
@@ -93,6 +95,10 @@ COP1_TRANSFER_EXEC = {
 COP1_MEMORY_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_memory_v1",
+}
+COP1_MOVE_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_move_v1",
 }
 VFPU_TRANSPORT_EXEC = {
     "readiness": "executable",
@@ -174,6 +180,9 @@ ROWS = [
         **COP1_TRANSFER_EXEC),
     Row("mtc1", 0x44800000, (RT, FPR), vectors=v(0x44800000),
         **COP1_TRANSFER_EXEC),
+    # MOV.S is an exact raw FPR copy; arithmetic and FCSR remain separate.
+    Row("movs", 0x46000006, (FS, FD), vectors=v(0x46000006),
+        **COP1_MOVE_EXEC),
 
     # Main-core VFPU raw register transport. Control-register moves remain a
     # separate state tranche and retain bit 7 as a fixed discriminator.
@@ -279,6 +288,7 @@ SEMANTICS_BINDINGS = (
     "breakpoint_exception_v1",
     "cop1_transfer_v1",
     "cop1_memory_v1",
+    "cop1_move_v1",
     "vfpu_transport_v1",
     "vfpu_memory_v1",
 )

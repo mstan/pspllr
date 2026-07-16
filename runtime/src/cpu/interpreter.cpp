@@ -265,6 +265,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMtc1:
     case allegrex::InstructionId::kLwc1:
     case allegrex::InstructionId::kSwc1:
+    case allegrex::InstructionId::kMovs:
     case allegrex::InstructionId::kMfv:
     case allegrex::InstructionId::kMtv:
     case allegrex::InstructionId::kLvs:
@@ -349,6 +350,20 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
       } else {
         state.write_fpr(fpr, state.read_gpr(gpr));
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMovs: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto source =
+          static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      state.write_fpr(destination, state.read_fpr(source));
       linear_advance(state, old_next_pc);
       break;
     }

@@ -7,6 +7,11 @@ FCSR rounding, flags, NaN, signed zero, denormal/flush behavior, and runtime
 rounding-mode changes are explicit state. Host floating-point defaults do not
 define guest results.
 
+The current COP1 floor also executes `MOV.S` as a raw 32-bit FPR copy on both
+Main and ME. It checks Status.CU1 before effects and never sends the payload
+through a host floating-point value; COP1 arithmetic and FCSR remain
+fail-closed.
+
 VFPU registers, control registers, and `vpfxs`, `vpfxt`, and `vpfxd` prefix
 state are architected at every instruction boundary. An interrupt may occur
 between a prefix producer and consumer. Folding a prefix is legal only within a

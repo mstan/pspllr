@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 92 instructions to the shared decoded
+The M0 executable slice currently binds 93 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -88,7 +88,10 @@ These six rows move another 674 census words, yielding 351,202 executable and
 not conflated with `SVQ`, leaving 1,690 unknown. Initial VFPU register contents
 remain invalid until written by guest transport; an attempted MFV/SVS/SVQ read
 before initialization fails closed rather than exposing host-zeroed reset
-storage. Guest CP0 register
+storage. Shared Main/ME `MOV.S` performs an exact raw 32-bit FPR copy after the
+same CU1-before-effects check, moving another 292 words to executable and
+leaving 351,494 executable, four recognized-unimplemented, and 1,398 unknown.
+Guest CP0 register
 instructions, ERET, table dispatch, and handler execution remain outside this
 CPU slice; the adjacent loader specification now models LoadCore's guest
 syscall-table allocation and link-time mutation, but this executor still stops

@@ -46,6 +46,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mtc1": "cop1_transfer_v1",
     "lwc1": "cop1_memory_v1",
     "swc1": "cop1_memory_v1",
+    "movs": "cop1_move_v1",
     "mfv": "vfpu_transport_v1",
     "mtv": "vfpu_transport_v1",
     "lvs": "vfpu_memory_v1",
@@ -57,6 +58,8 @@ IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
     ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vwbq"))
+SHARED_COP1_PROFILE_CONTRACT = frozenset(
+    ("mfc1", "mtc1", "lwc1", "swc1", "movs"))
 
 
 class GenError(Exception):
@@ -136,6 +139,10 @@ def validate(spec):
         if (row.name in MAIN_ONLY_PROFILE_CONTRACT and
                 row.profiles != ("main",)):
             fail("%s: profile violation: main-only VFPU instruction exposed outside main" %
+                 row.name)
+        if (row.name in SHARED_COP1_PROFILE_CONTRACT and
+                row.profiles != ("main", "me")):
+            fail("%s: profile violation: shared COP1 instruction hidden from a core" %
                  row.name)
 
     for i, left in enumerate(rows):
@@ -225,7 +232,7 @@ enum class DecodeStatus : std::uint8_t {{ kDecoded, kUnknown, kProfileViolation 
 enum class ExecutionReadiness : std::uint8_t {{ kMetadataOnly, kRecognizedUnimplemented, kExecutable }};
 enum class ExecutionSemanticsBinding : std::uint8_t {{ kNone, {bindings} }};
 enum class ControlFlow : std::uint8_t {{ kLinear, kBranch, kBranchLikely, kCall, kCallLikely, kJump, kJumpRegister, kCallRegister, kException, kExceptionReturn }};
-enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kVpr7, kVt5, kVt2, kVt1, kImm14 }};
+enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kFs, kFd, kVpr7, kVt5, kVt2, kVt1, kImm14 }};
 enum class InstructionId : std::uint16_t {{
 {ids}
   kCount
@@ -277,6 +284,7 @@ def generate_source(rows):
              "msb":"kMsb", "ext_size_minus_one":"kExtSizeMinusOne",
              "lsb":"kLsb", "cache_op":"kCacheOp",
              "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt",
+             "fs":"kFs", "fd":"kFd",
              "vpr7":"kVpr7", "vt5":"kVt5", "vt2":"kVt2",
              "vt1":"kVt1", "imm14":"kImm14"}
     controls = {name: "k" + "".join(p.capitalize() for p in name.split("_"))

@@ -286,6 +286,12 @@ constexpr std::uint32_t cop1_move(const bool to_cop1,
          (static_cast<std::uint32_t>(fpr) << 11U);
 }
 
+constexpr std::uint32_t cop1_mov_s(const std::uint8_t destination,
+                                   const std::uint8_t source) {
+  return 0x46000006U | (static_cast<std::uint32_t>(source) << 11U) |
+         (static_cast<std::uint32_t>(destination) << 6U);
+}
+
 constexpr std::uint32_t cop1_memory(const bool store,
                                     const std::uint8_t ft,
                                     const std::uint8_t base,
@@ -402,7 +408,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 92U &&
+  check(executable == 93U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -548,16 +554,59 @@ void test_cop1_raw_transport_and_unusable_exception() {
             enabled.read_fpr(7U) == 0x80000000U,
         "LWC1 signed offset did not wrap in the 32-bit address domain");
 
+  memory.put_word(base + 32U, cop1_mov_s(13U, 12U));
+  pcpu::CpuState moved(pcpu::CoreId::Main, base + 32U);
+  moved.cop0.status = cu1;
+  moved.write_fpr(12U, 0x7fa12345U);
+  moved.write_fpr(13U, 0x80000000U);
+  check(interpreter.step(moved, memory).status == pcpu::StepStatus::Retired &&
+            moved.read_fpr(12U) == 0x7fa12345U &&
+            moved.read_fpr(13U) == 0x7fa12345U &&
+            moved.pc == base + 36U,
+        "MOV.S did not preserve a raw signaling-NaN payload");
+
+  memory.put_word(base + 36U, cop1_mov_s(31U, 31U));
+  pcpu::CpuState self_move(pcpu::CoreId::Main, base + 36U);
+  self_move.cop0.status = cu1;
+  self_move.write_fpr(31U, 0x80000000U);
+  check(interpreter.step(self_move, memory).status ==
+                pcpu::StepStatus::Retired &&
+            self_move.read_fpr(31U) == 0x80000000U &&
+            self_move.pc == base + 40U,
+        "MOV.S self-copy lost signed-zero bits or failed to retire");
+
+  pcpu::CpuState disabled_move(pcpu::CoreId::Main, base + 32U);
+  disabled_move.cop0.bad_virtual_address = 0x12345678U;
+  disabled_move.cop0.cause = 2U << 28U;
+  disabled_move.write_fpr(12U, 0x11223344U);
+  disabled_move.write_fpr(13U, 0x55667788U);
+  disabled_move.in_delay_slot = true;
+  disabled_move.delay_slot_owner_pc = base + 28U;
+  check(interpreter.step(disabled_move, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_move.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_move.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_move.cop0.bad_virtual_address == 0x12345678U &&
+            disabled_move.cop0.epc == base + 28U &&
+            (disabled_move.cop0.cause & 0x80000000U) != 0U &&
+            disabled_move.read_fpr(12U) == 0x11223344U &&
+            disabled_move.read_fpr(13U) == 0x55667788U,
+        "delay-slot CU1-disabled MOV.S changed state or missed CpU EPC/BD/CE");
+
   SparseMemory me_memory;
-  me_memory.map_zero(base, 4U);
+  me_memory.map_zero(base, 8U);
   me_memory.put_word(base, cop1_move(true, 8U, 31U));
+  me_memory.put_word(base + 4U, cop1_mov_s(30U, 31U));
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
   media_engine.cop0.status = cu1;
   media_engine.write_gpr(8U, 0x7f812345U);
   check(interpreter.step(media_engine, me_memory).status ==
                 pcpu::StepStatus::Retired &&
-            media_engine.read_fpr(31U) == 0x7f812345U,
-        "shared ME COP1 profile did not execute raw MTC1 transport");
+            interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(31U) == 0x7f812345U &&
+            media_engine.read_fpr(30U) == 0x7f812345U,
+        "shared ME COP1 profile did not execute raw MTC1/MOV.S transport");
 
   memory.put_word(base + 20U, cop1_memory(false, 8U, 0U, 3));
   pcpu::CpuState disabled(pcpu::CoreId::Main, base + 20U);
