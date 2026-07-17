@@ -218,6 +218,20 @@ cache/device/snapshot, event/interrupt rejection-and-retry, budget, fault, host
 exception, and delay-resumption probes pass all 28 registered tests under both
 MinGW and MSVC. This is an architecturally valid compiled store block, not a
 general compiled dispatcher, full cosim campaign, P0, M0, or M1 claim.
+A sealed selection-only registry is the next dispatcher prerequisite. It owns
+deep-copied artifact spans, integer implementation IDs, core/profile, complete
+provenance, visibility epoch, and exact normal/delay frontiers; construction
+sorts deterministically and rejects malformed spans, duplicate IDs/routes, and
+same-identity overlap between distinct artifacts. Explicit aliases within one
+artifact remain legal, including the framebuffer's taken and fallthrough
+routes at the same delay-slot PC. Selection is allocation-free and
+`noexcept`, rejects unknown CPU state before using `CpuState::profile()`, and
+cannot store or invoke a generated function pointer. This checkpoint performs
+no invocation and claims fallback only as a future dispatcher decision. In
+particular, post-fetch compiled exits cannot yet be replayed by calling the
+interpreter: the compiled fetch has already changed functional I-cache/LRU
+state, so exact replay needs an opaque one-shot captured-fetch handoff.
+The complete registered suite passes 29/29 under both MinGW and MSVC.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

@@ -181,3 +181,14 @@ overlapping aliases and valid block roots. Indirect jump tables keep a loud
 The interpreter records exact blocks and outgoing edges for a dispatch miss.
 Only independently validated blocks can be promoted. Ambiguous runs remain in
 the investigation stream rather than becoming trusted AOT coverage.
+
+The current compiled-dispatch prerequisite is a sealed, selection-only
+registry. It owns deep-copied artifact spans, stable integer implementation
+IDs, exact core/control frontiers, and complete execution provenance including
+the instruction-visibility epoch. Construction sorts deterministically and
+rejects malformed or ambiguous registrations atomically; selection is
+allocation-free, `noexcept`, and returns no callable authority. Consequently,
+a registry miss is a safe pre-fetch interpreter decision, but a compiled exit
+after fetch is not yet replayable: compiled fetch already changes functional
+I-cache/LRU state. Invocation and an opaque one-shot captured-fetch handoff
+remain separate open work.

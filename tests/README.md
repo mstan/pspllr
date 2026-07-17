@@ -11,20 +11,26 @@ full-mode missing components, and in-source builds fail at configure time.
 `m0/` exercises the locked profile projection, valid Allegrex address
 segments and VRAM views, partial ISA generation/profile/readiness gates, the
 PRX/corpus input boundary, and an AddressMap-differential emitted-lease gate
-for cached KU0/K0 Main RAM. It executes a synthetic framebuffer writer both
-through the interpreter and through one narrowly generated C11 artifact using
-the authoritative compiled runtime, then verifies complete CPU-state and VRAM
-parity plus exact ABGR8888 scanout output. Compiled-runtime rejection probes
-also prove that generated C supplies no privilege/core identity, that live
-core, effective privilege, execution provenance, and invocation generation
-remain authoritative, and that an eligible `MachineMemory` Main-RAM store is
-revalidated without bypassing D-cache visibility. The DEV_ORACLE corpus test
-also runs
+for cached KU0/K0 Main RAM. It executes synthetic framebuffer and four-store
+bursts through narrowly generated C11 artifacts using the authoritative
+compiled runtime. The framebuffer path verifies complete CPU-state and VRAM
+parity plus exact ABGR8888 scanout output. The store burst requires one
+authorization, three retained-lease reuses, four authoritative commits, and
+zero generic-store fallbacks while preserving exact interpreter D-cache and
+backing-memory visibility. Compiled-runtime rejection probes also prove that
+generated C supplies no privilege/core identity and that live core, effective
+privilege, execution provenance, invocation generation, cache identity, and
+scheduler boundaries remain authoritative. A sealed selection-only registry
+then checks exact identity/frontier routing, explicit delay-entry aliases,
+deterministic deep-copy ownership, and atomic rejection of malformed or
+ambiguous registrations without storing a callable. The DEV_ORACLE corpus
+test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
 boundary, budget, provenance, and fault rejection. These are
-executable-specification vertical slices, not a claim that the complete M0
-corpus, production compiled tier, or M4a display controller exists.
+executable-specification vertical slices, not a claim that registry selection
+can invoke or replay compiled code, or that the complete M0 corpus, production
+compiled tier, or M4a display controller exists.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

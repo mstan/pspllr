@@ -1,4 +1,6 @@
-add_library(psp-compiled-runtime STATIC compiled_runtime.cpp)
+add_library(psp-compiled-runtime STATIC
+  compiled_registry.cpp
+  compiled_runtime.cpp)
 add_library(psprecomp::compiled-runtime ALIAS psp-compiled-runtime)
 
 target_include_directories(psp-compiled-runtime PUBLIC

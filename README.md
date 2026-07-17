@@ -191,6 +191,15 @@ all 28 registered tests. This still lacks the general dispatcher, precise
 replay, call/mapping/core-handoff barriers, load/fetch leases, specialized
 region paths, and full compiled corpus cosim, so P0, M0, and M1 remain open.
 
+Dispatch discovery now also has a sealed, selection-only registry. It owns
+deep-copied artifact spans and exact core/control/provenance keys, returns only
+stable integer implementation IDs, permits explicit same-artifact delay-entry
+aliases, and rejects ambiguous cross-artifact overlap. It intentionally does
+not invoke generated code yet. Registry misses can later use the interpreter
+floor before fetch; post-fetch compiled exits remain structured and unreplayed
+until a one-shot captured-fetch handoff preserves exact I-cache/LRU behavior.
+The resulting 29-test registered suite passes under both MinGW and MSVC.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses
