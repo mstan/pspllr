@@ -97,6 +97,16 @@ The pspautotests inventory marks `icache` as not working on real PSP hardware;
 this input therefore exercises emulator/JIT compatibility and PRX execution,
 not the hardware cache contract.
 
+The adjacent DEV_ORACLE corpus runner adds a direct, hash-pinned `lsu.prx`
+test-main lane over the authoritative runtime loader, memory, interpreter, and
+scheduler. Exact post-relocation instruction fingerprints authorize only its
+test-main plus narrow internal `printf`/`putchar` transcript boundaries; it
+never services an import. The lane retires 2,557 guest instructions and reaches
+its return sentinel deterministically. Its raw 1,836-byte transcript is the
+paired 1,835-byte expected capture plus one final LF emitted by the PRX, so the
+test preserves that mismatch and records harness-assisted completion rather
+than an M0 expected-output pass.
+
 `corpus_manifest.py` recursively selects only prebuilt files that have both
 `name.prx` and `name.expected`. It does not inspect or invoke Makefiles. Output
 is path-sorted JSON containing content hashes and byte sizes, with no absolute

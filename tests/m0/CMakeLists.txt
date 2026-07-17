@@ -22,6 +22,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/loadcore"
                    "${CMAKE_CURRENT_BINARY_DIR}/loadcore")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/corpus"
+                   "${CMAKE_CURRENT_BINARY_DIR}/corpus")
 endif()
 
 function(psprecomp_m0_test_warnings target)
@@ -168,6 +170,15 @@ target_compile_features(psprecomp-loadcore-memory-adapter-test PRIVATE
   cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-loadcore-memory-adapter-test)
 
+add_executable(psprecomp-corpus-runner-test corpus_runner_test.cpp)
+target_link_libraries(psprecomp-corpus-runner-test PRIVATE
+  psprecomp::corpus-runner)
+target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
+  PSP_LSU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.prx"
+  PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected")
+target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
+
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
@@ -185,6 +196,7 @@ if(COMMAND psprecomp_register_target)
       psprecomp-loadcore-memory-adapter-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
+  psprecomp_register_target(psprecomp-corpus-runner-test ROLE DEV_ORACLE)
 endif()
 
 add_test(NAME psprecomp-address-map COMMAND psprecomp-address-map-test)
@@ -211,6 +223,7 @@ add_test(NAME psprecomp-compiled-framebuffer-differential
   COMMAND psprecomp-compiled-framebuffer-differential-test)
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
+add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"

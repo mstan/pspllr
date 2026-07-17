@@ -50,3 +50,11 @@ routes subsequent LoadCore linker writes through the main CPU's kernel cached
 view. Its cache sink distinguishes static boot slots from dynamic range slots,
 uses direct whole-cache primitives for `all` calls, preserves D-only callback
 semantics, and latches impossible callback faults before later dispatch.
+
+`runtime/src/corpus` is a developer-oracle-only, harness-assisted corpus lane.
+Its first hash-pinned LSU test-main executes through the interpreter while two
+exact statically linked formatting entries feed a strict transcript boundary.
+It performs no import or kernel emulation and is excluded from shipping
+closures. The paired PRX emits one more final LF than its checked-in expected
+capture; that raw mismatch is preserved. This advances CPU/memory corpus
+coverage but does not satisfy the full M0 corpus gate.

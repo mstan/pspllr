@@ -139,6 +139,17 @@ still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
 evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
 remaining scheduler boundaries, and execution of the authoritative corpus to
 expected output. No P0 or M0 gate is claimed.
+The first direct corpus execution lane now hash-pins the stripped `lsu.prx`
+test-main and runs it through the authoritative interpreter, scheduler, PRX
+loader, and `MachineMemory`. Two exact internal formatting entries form a
+DEV_ORACLE-only semihost transcript boundary; every import, other format or
+character, fault, stale instruction fingerprint, and budget exit fails closed.
+The lane reaches its aligned return sentinel deterministically with no reached
+ISA rejection. Its raw 1,836-byte transcript is the checked-in 1,835-byte
+oracle plus one final LF emitted by the PRX's twelfth separator call. That
+artifact-pair mismatch is preserved rather than normalized, so this is
+harness-assisted CPU/memory reachability evidence, not an expected-output pass
+and not an M0 claim.
 The first pre-M1 compiled checkpoint now emits the exact six-word framebuffer
 loop as a separately compiled C11 object. Three immutable fixture descriptors
 admit only its normal entry and the taken/fallthrough delay-slot resumptions;
@@ -770,6 +781,16 @@ No partial credit. Every gate is observable through the debug surface.
 - **M4d — Full software GE.** Textures/swizzle, CLUT, filtering,
   blending/logic ops, fog/lighting, patches. *Gate: remaining gpu test
   categories; dump replay parity vs hardware buffers.*
+- **M4e — Real VSH/XMB integration.** The locked profile's real VSH chain,
+  fonts/resources, Memory Stick view, controller path, display/GE path, and
+  menu-audio path run before any commercial-title milestone. Inventory every
+  reachable first-party XMB category, settings page, and bundled applet;
+  unsupported network/peripheral surfaces fail explicitly rather than hanging
+  or silently succeeding. *Gate: cold boot reaches an interactive XMB; the
+  inventory has no unexplained dispatch/device miss; repeated navigation,
+  settings changes, applet enter/exit, and suspend/resume remain deterministic;
+  the reference host sustains native display cadence without visible slowdown,
+  audio underrun, or glitch.*
 - **M5a — Commercial loader gate.** Encrypted commercial EBOOT accepted,
   real decryption path, user entry reached, first syscall completes.
 - **M5b — First rendered commercial frame.** A title not requiring full ME
@@ -791,7 +812,8 @@ No partial credit. Every gate is observable through the debug surface.
 ### Scope-cut policy when the schedule slips
 **Cut first:** multi-model; 6.60+6.61 duality; full pre-IPL/NAND as default
 boot; shipping runtime compilation (keep interpreter tail); GE rasterization
-beyond the test subset; full ME codecs; VSH boot; peripheral breadth.
+beyond the test subset; full ME codecs; peripheral breadth outside the defined
+XMB inventory.
 **Never cut:** functional cache visibility; exception/delay-slot
 correctness; real loader/linker behavior; native-cache validation;
 interpreter/compiled cosim; deterministic scheduler boundaries;

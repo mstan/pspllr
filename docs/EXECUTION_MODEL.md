@@ -157,6 +157,14 @@ Real-PSP questions in this contract—including `HW-IRQ-001`, `HW-IRQ-002`, and
 with explicit software fallbacks and blocker thresholds in
 `HARDWARE_ORACLE.md`.
 
+A DEV_ORACLE-only corpus runner now executes the hash-pinned `lsu.prx`
+test-main for 2,557 retired instructions through this interpreter and the
+authoritative runtime memory stack. It reaches no import or instruction fault
+on that resolved path. Exact internal formatting boundaries capture 1,836 raw
+bytes; the paired expected capture is the exact first 1,835 bytes and omits the
+final separator LF. The mismatch remains visible, so this is harness-assisted
+reachability evidence and does not close the M0 expected-output gate.
+
 ## Discovery and misses
 
 One classifier accepts authoritative, high-confidence, or speculative entry
