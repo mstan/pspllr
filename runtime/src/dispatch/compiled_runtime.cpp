@@ -61,6 +61,7 @@ struct PspCompiledRuntime::Impl final {
   std::uint32_t captured_fetch_address{};
   std::uint32_t captured_fetch_word{};
   std::uint32_t captured_expected_word{};
+  std::uint32_t captured_exit_reason{};
   bool entered{};
   bool instruction_active{};
   std::uint32_t instruction_pc{};
@@ -130,6 +131,7 @@ pcpu::MemoryCapabilityStatus release_dispatch(
     runtime.captured_fetch_address = 0U;
     runtime.captured_fetch_word = 0U;
     runtime.captured_expected_word = 0U;
+    runtime.captured_exit_reason = 0U;
   }
   if (!runtime.dispatch_claimed) {
     return pcpu::MemoryCapabilityStatus::Unsupported;
@@ -144,12 +146,13 @@ pcpu::MemoryCapabilityStatus release_dispatch(
   return status;
 }
 
-int captured_content_mismatch(PspCompiledRuntime::Impl& runtime,
-                              PspCompiledExitV1& output,
-                              const std::uint32_t address,
-                              const std::uint32_t expected_word) noexcept {
+int captured_post_fetch_exit(PspCompiledRuntime::Impl& runtime,
+                             PspCompiledExitV1& output,
+                             const PspCompiledExitReason reason,
+                             const std::uint32_t address,
+                             const std::uint32_t expected_word) noexcept {
   initialize_exit(output);
-  output.reason = PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH;
+  output.reason = static_cast<std::uint32_t>(reason);
   output.pc = runtime.state.pc;
   output.next_pc = runtime.state.next_pc;
   output.address = address;
@@ -457,26 +460,37 @@ bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
          !impl.store_leased;
 }
 
-bool PspCompiledRuntime::consume_captured_content_mismatch(
-    const PspCompiledExitV1& mismatch, const pcpu::Interpreter& interpreter,
+bool PspCompiledRuntime::consume_captured_post_fetch_exit(
+    const PspCompiledExitV1& captured_exit,
+    const pcpu::Interpreter& interpreter,
     pcpu::StepResult& output) {
   if (impl_ == nullptr) return false;
   auto& impl = *impl_;
+  const bool content_mismatch =
+      captured_exit.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH;
+  const bool equal_word_exit =
+      captured_exit.reason ==
+          PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION ||
+      captured_exit.reason ==
+          PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
   if (!impl.captured_fetch_pending || impl.entered ||
       impl.instruction_active || !impl.dispatch_claimed ||
       impl.invocation_generation == 0U ||
       impl.captured_fetch_address != impl.state.pc ||
-      mismatch.abi_version != PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION ||
-      mismatch.struct_size != sizeof(PspCompiledExitV1) ||
-      mismatch.reason != PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH ||
-      mismatch.detail != 0U || mismatch.pc != impl.state.pc ||
-      mismatch.next_pc != impl.state.next_pc ||
-      mismatch.address != impl.captured_fetch_address ||
-      mismatch.raw_word != impl.captured_fetch_word ||
-      mismatch.expected_word != impl.captured_expected_word ||
-      mismatch.retired_instructions != impl.invocation_retired ||
-      mismatch.retired_cycles != impl.state.retired_cycles ||
-      mismatch.reserved != 0U) {
+      captured_exit.abi_version != PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION ||
+      captured_exit.struct_size != sizeof(PspCompiledExitV1) ||
+      captured_exit.reason != impl.captured_exit_reason ||
+      captured_exit.detail != 0U || captured_exit.pc != impl.state.pc ||
+      captured_exit.next_pc != impl.state.next_pc ||
+      captured_exit.address != impl.captured_fetch_address ||
+      captured_exit.raw_word != impl.captured_fetch_word ||
+      captured_exit.expected_word != impl.captured_expected_word ||
+      captured_exit.retired_instructions != impl.invocation_retired ||
+      captured_exit.retired_cycles != impl.state.retired_cycles ||
+      captured_exit.reserved != 0U ||
+      (!content_mismatch && !equal_word_exit) ||
+      ((captured_exit.raw_word != captured_exit.expected_word) !=
+       content_mismatch)) {
     return false;
   }
   std::uint32_t accepted_word{};
@@ -491,6 +505,7 @@ bool PspCompiledRuntime::consume_captured_content_mismatch(
   impl.captured_fetch_address = 0U;
   impl.captured_fetch_word = 0U;
   impl.captured_expected_word = 0U;
+  impl.captured_exit_reason = 0U;
   impl.dispatch_claimed = false;
   impl.invocation_generation = 0U;
   output = interpreter.execute_fetched(impl.state, impl.memory, accepted_word);
@@ -663,16 +678,42 @@ extern "C" int psprecomp_compiled_begin_instruction(
                   memory_fault.address, expected_word);
     }
     impl.raw_word = fetched_word;
+    const auto retain_captured_exit = [&](const PspCompiledExitReason reason) {
+      impl.captured_fetch_pending = true;
+      impl.captured_fetch_address = pc;
+      impl.captured_fetch_word = fetched_word;
+      impl.captured_expected_word = expected_word;
+      impl.captured_exit_reason = static_cast<std::uint32_t>(reason);
+      return captured_post_fetch_exit(impl, *output, reason, pc,
+                                      expected_word);
+    };
     if (fetched_word != expected_word) {
       if (captured) {
-        impl.captured_fetch_pending = true;
-        impl.captured_fetch_address = pc;
-        impl.captured_fetch_word = fetched_word;
-        impl.captured_expected_word = expected_word;
-        return captured_content_mismatch(impl, *output, pc, expected_word);
+        return retain_captured_exit(
+            PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH);
       }
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
                   0U, pc, expected_word);
+    }
+    const auto control = decoded.instruction->control;
+    if (control != pallegrex::ControlFlow::kLinear &&
+        !is_delayed_control(control)) {
+      if (captured) {
+        return retain_captured_exit(
+            PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION, 0U, pc,
+                  expected_word);
+    }
+    if (impl.state.in_delay_slot && is_delayed_control(control)) {
+      if (captured) {
+        return retain_captured_exit(
+            PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT, 0U, pc,
+                  expected_word);
     }
     if (captured) {
       if (impl.memory.abandon_captured_fetch(
@@ -681,18 +722,6 @@ extern "C" int psprecomp_compiled_begin_instruction(
         return fail(impl, *output,
                     PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
       }
-    }
-    const auto control = decoded.instruction->control;
-    if (control != pallegrex::ControlFlow::kLinear &&
-        !is_delayed_control(control)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION, 0U, pc,
-                  expected_word);
-    }
-    if (impl.state.in_delay_slot && is_delayed_control(control)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT, 0U, pc,
-                  expected_word);
     }
     impl.instruction_active = true;
     impl.instruction_pc = impl.state.pc;

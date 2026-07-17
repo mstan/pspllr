@@ -213,12 +213,28 @@ pdispatch::CompiledArtifactSpec artifact(
           {{id, kEntry, kEntry + 4U, 0U, false}}};
 }
 
+pdispatch::CompiledArtifactSpec delay_artifact(
+    const pdispatch::CompiledImplementationId id = 1U) {
+  auto delayed = artifact(id);
+  delayed.entries[0].next_pc = kEntry + 0x100U;
+  delayed.entries[0].delay_slot_owner_pc = kEntry - 4U;
+  delayed.entries[0].in_delay_slot = true;
+  return delayed;
+}
+
 enum class AdapterMode {
   OneInstruction,
   EventAfterOne,
   ContentMismatch,
   MismatchAfterOne,
   MutatedMismatch,
+  UnsupportedSyscall,
+  ControlInDelaySlot,
+  MutatedPostFetchReason,
+  MutatedPostFetchDetail,
+  MutatedPostFetchRaw,
+  MutatedPostFetchExpected,
+  PrefetchUnsupported,
   LyingActive,
   MalformedOutput,
   WrongConvention,
@@ -232,6 +248,11 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
   explicit TestProgram(const AdapterMode supplied_mode,
                        const pdispatch::CompiledImplementationId id = 1U)
       : mode(supplied_mode), descriptor(block()) {
+    if (mode == AdapterMode::ControlInDelaySlot) {
+      descriptor.entry_next_pc = kEntry + 0x100U;
+      descriptor.entry_in_delay_slot = 1U;
+      descriptor.entry_delay_slot_owner_pc = kEntry - 4U;
+    }
     spans[0] = {kEntry, kEntry + 8U};
     entries[0] = {id, 0U, &descriptor};
     artifacts[0] = {"dispatch-test-artifact",
@@ -287,15 +308,35 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       output.retired_instructions = 1U;
       return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 1};
     }
-    const auto expected = (mode == AdapterMode::ContentMismatch ||
-                           mode == AdapterMode::MutatedMismatch)
-                              ? UINT32_C(0x24010001)
-                              : UINT32_C(0);
+    std::uint32_t expected = 0U;
+    if (mode == AdapterMode::ContentMismatch ||
+        mode == AdapterMode::MutatedMismatch) {
+      expected = UINT32_C(0x24010001);
+    } else if (mode == AdapterMode::UnsupportedSyscall ||
+               mode == AdapterMode::MutatedPostFetchReason ||
+               mode == AdapterMode::MutatedPostFetchDetail ||
+               mode == AdapterMode::MutatedPostFetchRaw ||
+               mode == AdapterMode::MutatedPostFetchExpected) {
+      expected = UINT32_C(0x0000000c);
+    } else if (mode == AdapterMode::ControlInDelaySlot) {
+      expected = UINT32_C(0x03e00008);
+    } else if (mode == AdapterMode::PrefetchUnsupported) {
+      expected = UINT32_C(0x50000000);  // beql zero,zero,0
+    }
     if (psprecomp_compiled_begin_instruction(&runtime, kEntry, expected,
                                              &output) == 0) {
       if (mode == AdapterMode::MutatedMismatch &&
           output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH) {
         output.raw_word ^= 1U;
+      }
+      if (mode == AdapterMode::MutatedPostFetchReason) {
+        output.reason = PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
+      } else if (mode == AdapterMode::MutatedPostFetchDetail) {
+        output.detail = 1U;
+      } else if (mode == AdapterMode::MutatedPostFetchRaw) {
+        output.raw_word ^= 1U;
+      } else if (mode == AdapterMode::MutatedPostFetchExpected) {
+        output.expected_word ^= 1U;
       }
       return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
     }
@@ -360,10 +401,16 @@ struct Fixture final {
                    const pdispatch::CompiledImplementationId id = 1U)
       : main(pcpu::CoreId::Main, kEntry),
         media_engine(pcpu::CoreId::MediaEngine),
-        registry({artifact()}),
+        registry({mode == AdapterMode::ControlInDelaySlot ? delay_artifact()
+                                                          : artifact()}),
         program(mode, id),
         dispatcher(registry, program) {
     main.provenance = provenance();
+    if (mode == AdapterMode::ControlInDelaySlot) {
+      main.next_pc = kEntry + 0x100U;
+      main.in_delay_slot = true;
+      main.delay_slot_owner_pc = kEntry - 4U;
+    }
     media_engine.runnable = false;
     memory.words[kEntry] = 0U;
     memory.words[kEntry + 4U] = 0U;
@@ -472,6 +519,135 @@ void test_captured_content_mismatch_fault_is_reported_as_cpu_fault() {
               fixture.memory.fetches == 1U &&
               fixture.memory.accepted_fetches == 1U,
           "captured unknown word did not preserve interpreter fault semantics");
+}
+
+void test_captured_equal_word_syscall_matches_interpreter_before_event() {
+  Fixture fixture(AdapterMode::UnsupportedSyscall);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.words[kEntry] = UINT32_C(0x0000000c);
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.words[kEntry] = UINT32_C(0x0000000c);
+  const auto expected_step = fixture.interpreter.step(expected, expected_memory);
+  require(expected_step.status == pcpu::StepStatus::ExceptionEntered,
+          "syscall parity setup did not enter an exception");
+  expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+  TestHooks hooks;
+  fixture.scheduler.schedule(1U, pcpu::CoreId::Main, 22U);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing, &hooks);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && result.events == 1U &&
+              hooks.events == 1U &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured equal-word syscall diverged from interpreter exception state");
+}
+
+void test_captured_equal_word_control_in_delay_slot_matches_fault() {
+  Fixture fixture(AdapterMode::ControlInDelaySlot);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.words[kEntry] = UINT32_C(0x03e00008);
+  fixture.main.write_gpr(31U, UINT32_C(0x08002000));
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.words[kEntry] = UINT32_C(0x03e00008);
+  const auto expected_step = fixture.interpreter.step(expected, expected_memory);
+  require(expected_step.status == pcpu::StepStatus::Faulted,
+          "delay-slot control parity setup did not fault");
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CpuFault &&
+              result.scheduler_reason == pcpu::StopReason::CpuFault &&
+              result.instructions == 0U &&
+              fixture.main.retired_cycles == 0U &&
+              fixture.main.fault.kind ==
+                  pcpu::FaultKind::ControlTransferInDelaySlot &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured delay-slot control did not preserve exact fault semantics");
+}
+
+void test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal() {
+  for (const auto mode : {AdapterMode::UnsupportedSyscall,
+                          AdapterMode::ControlInDelaySlot}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.words[kEntry] =
+        mode == AdapterMode::UnsupportedSyscall ? UINT32_C(0x0000000c)
+                                                : UINT32_C(0x03e00008);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+                result.instructions == 0U && fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 0U &&
+                fixture.memory.release_attempts == 1U,
+            "capture-Unsupported equal-word exit lost legacy terminal behavior");
+  }
+
+  Fixture prefetch(AdapterMode::PrefetchUnsupported);
+  prefetch.memory.dispatch_enabled = true;
+  prefetch.memory.capture_enabled = true;
+  prefetch.memory.words[kEntry] = UINT32_C(0x50000000);
+  const auto result = prefetch.dispatcher.run(
+      prefetch.main, prefetch.media_engine, prefetch.memory,
+      prefetch.interpreter, prefetch.scheduler, 1U, prefetch.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+              result.instructions == 0U && prefetch.memory.fetches == 0U &&
+              prefetch.memory.accepted_fetches == 0U &&
+              !prefetch.memory.capture_pending,
+          "prefetch unsupported exit was misclassified as a captured protocol error");
+}
+
+void test_captured_equal_word_attestation_mutations_are_rejected() {
+  for (const auto mode : {AdapterMode::MutatedPostFetchReason,
+                          AdapterMode::MutatedPostFetchDetail,
+                          AdapterMode::MutatedPostFetchRaw,
+                          AdapterMode::MutatedPostFetchExpected}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = UINT32_C(0x0000000c);
+    const auto before = fixture.main;
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation &&
+                result.instructions == 0U &&
+                pcpu::same_cpu_state(fixture.main, before) &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 0U &&
+                fixture.memory.abandoned_fetches == 1U &&
+                fixture.memory.active_owner == nullptr,
+            "mutated equal-word post-fetch attestation reached replay or leaked authority");
+  }
+}
+
+void test_captured_equal_match_is_abandoned_then_compiled() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 0U &&
+              fixture.memory.abandoned_fetches == 1U &&
+              fixture.memory.active_owner == nullptr,
+          "ordinary captured match was not abandoned before compiled retirement");
 }
 
 void test_captured_replay_host_exception_is_terminal() {
@@ -793,6 +969,11 @@ int main() {
   test_post_fetch_exit_is_terminal_and_unreplayed();
   test_captured_content_mismatch_replays_actual_word_before_event();
   test_captured_content_mismatch_fault_is_reported_as_cpu_fault();
+  test_captured_equal_word_syscall_matches_interpreter_before_event();
+  test_captured_equal_word_control_in_delay_slot_matches_fault();
+  test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal();
+  test_captured_equal_word_attestation_mutations_are_rejected();
+  test_captured_equal_match_is_abandoned_then_compiled();
   test_captured_replay_host_exception_is_terminal();
   test_mutated_mismatch_attestation_is_rejected_and_abandoned();
   test_machine_memory_captured_replay_matches_interpreter();

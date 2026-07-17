@@ -279,17 +279,16 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
         return output;
       }
 
-      if (compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH) {
-        if (invoked.callable_result != 0 || compiled_exit.detail != 0U ||
-            compiled_exit.address != compiled_exit.pc ||
-            compiled_exit.raw_word == compiled_exit.expected_word) {
-          output.reason =
-              CompiledDispatchStopReason::CompiledProtocolViolation;
-          return output;
-        }
+      const bool captured_post_fetch =
+          compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH ||
+          compiled_exit.reason ==
+              PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION ||
+          compiled_exit.reason ==
+              PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
+      if (captured_post_fetch) {
         cpu::StepResult replay;
-        if (runtime.consume_captured_content_mismatch(compiled_exit,
-                                                      interpreter, replay)) {
+        if (runtime.consume_captured_post_fetch_exit(compiled_exit,
+                                                     interpreter, replay)) {
           if (!runtime.quiescent_for_handoff()) {
             output.reason =
                 CompiledDispatchStopReason::CompiledProtocolViolation;
@@ -322,8 +321,8 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
           continue;
         }
         // Memory implementations without the optional capture capability
-        // retain the historical terminal CONTENT_MISMATCH behavior. A failed
-        // accept on a claimed ticket is never silently downgraded.
+        // retain the historical terminal post-fetch behavior. A failed accept
+        // on a claimed ticket is never silently downgraded.
         if (!runtime.quiescent_for_handoff()) {
           output.reason =
               CompiledDispatchStopReason::CompiledProtocolViolation;

@@ -56,8 +56,8 @@ struct CompiledDispatchSummary final {
 };
 
 // This first outer dispatcher deliberately supports one runnable Main CPU
-// only. Its precise post-fetch replay is limited to successful captured
-// CONTENT_MISMATCH fetches; ME scheduling/core handoff and the remaining
+// only. Its precise post-fetch replay is limited to eligible successful
+// captured exits; ME scheduling/core handoff and the remaining
 // post-fetch exits remain outside this contract.
 class SingleMainCompiledDispatcher final {
  public:

@@ -37,11 +37,11 @@ struct PspCompiledRuntime final {
   std::unique_ptr<Impl> impl_;
 
   // Consumes the one authoritative fetched word retained by an eligible
-  // CONTENT_MISMATCH exit and executes the interpreter's shared post-fetch
-  // body without fetching again. Only the hardened outer dispatcher may
+  // post-fetch exit and executes the interpreter's shared post-fetch body
+  // without fetching again. Only the hardened outer dispatcher may
   // request this handoff; generated program adapters cannot.
-  [[nodiscard]] bool consume_captured_content_mismatch(
-      const PspCompiledExitV1& mismatch,
+  [[nodiscard]] bool consume_captured_post_fetch_exit(
+      const PspCompiledExitV1& captured_exit,
       const psprecomp::cpu::Interpreter& interpreter,
       psprecomp::cpu::StepResult& output);
   friend class psprecomp::dispatch::SingleMainCompiledDispatcher;

@@ -243,12 +243,14 @@ authoritative scheduler with budget zero, interprets exactly one instruction
 only for safe pre-fetch registry nonmatches, invokes hits through a fresh
 compiled runtime, and requires a fully quiescent memory/runtime handoff.
 Block-complete, event-boundary, and exact budget exits redispatch. A successful
-`CONTENT_MISMATCH` fetch on capable memory now retains an opaque one-shot
-ticket, re-attests the exact exit and complete `CpuState`, atomically consumes
-the ticket plus dispatch/store authority, and executes the interpreter's
-shared post-fetch body without a second fetch or I-cache/LRU mutation. Replay
-retires before the next scheduler/event pump; unsupported memory retains the
-terminal behavior. Other post-fetch exits remain terminal. The real generated
+fetch on capable memory now retains an opaque one-shot ticket for exact
+`CONTENT_MISMATCH`, equal-word `UNSUPPORTED_INSTRUCTION`, and equal-word
+`CONTROL_IN_DELAY_SLOT` exits. Acceptance re-attests the reason-specific word
+relation and complete `CpuState`, atomically consumes the ticket plus
+dispatch/store authority, and executes the interpreter's shared post-fetch
+body without a second fetch or I-cache/LRU mutation. Replay retires or faults
+before the next scheduler/event pump; unsupported memory and pre-fetch rejects
+retain terminal behavior. The real generated
 framebuffer manifest and switch now compose through this dispatcher and
 `MachineMemory`
 with full CPU-state and complete-VRAM interpreter parity. Adversarial probes
@@ -264,11 +266,13 @@ every state/provenance value, address, actual/expected words, retirement, and
 cycles; barriers, ordinary access, cached-store capability activity, malformed
 attestation, double use, and destruction revoke or reject before replay.
 Unknown actual words preserve interpreter `CpuFault` semantics, throwing replay
-preserves the compiled cycle frontier, and a real captured `SW` changes uncached
-VRAM with complete CPU/RAM/VRAM parity. Both toolchains pass all 30 registered
-tests. This is not yet dual-core dispatch, replay for fetch faults or other
-post-fetch exits, call/import/mapping barrier integration, dynamic shard
-promotion, full compiled corpus cosim, or an M1 claim.
+preserves the compiled cycle frontier, an equal captured `SYSCALL` preserves
+exception state and event order, and a captured `JR` in a delay slot preserves
+the zero-retirement control fault. A real captured `SW` changes uncached VRAM
+with complete CPU/RAM/VRAM parity. Both toolchains pass all 30 registered tests.
+This is not yet dual-core dispatch, replay for fetch faults or every post-fetch
+exit, call/import/mapping barrier integration, dynamic shard promotion, full
+compiled corpus cosim, or an M1 claim.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced
