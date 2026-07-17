@@ -13,6 +13,49 @@ class CooperativeScheduler;
 
 enum class MemoryFaultKind : std::uint8_t { AddressError, BusError };
 
+enum class MemoryCapabilityStatus : std::uint8_t {
+  Unsupported,
+  Rejected,
+  Success,
+};
+
+enum class MemoryBarrierReason : std::uint8_t {
+  CacheOperation,
+  DeviceAction,
+  ScheduledEvent,
+  InterruptAdmission,
+  Snapshot,
+};
+
+// Opaque, non-copyable capabilities. Only a Memory implementation can encode
+// or inspect them; consumers may retain and present them back to that same
+// implementation but cannot construct a valid authority locally.
+class MemoryDispatchToken final {
+ public:
+  MemoryDispatchToken() = default;
+  MemoryDispatchToken(const MemoryDispatchToken&) = delete;
+  MemoryDispatchToken& operator=(const MemoryDispatchToken&) = delete;
+  MemoryDispatchToken(MemoryDispatchToken&&) = delete;
+  MemoryDispatchToken& operator=(MemoryDispatchToken&&) = delete;
+
+ private:
+  friend class Memory;
+  std::array<std::uint64_t, 8> words_{};
+};
+
+class CachedStoreLease final {
+ public:
+  CachedStoreLease() = default;
+  CachedStoreLease(const CachedStoreLease&) = delete;
+  CachedStoreLease& operator=(const CachedStoreLease&) = delete;
+  CachedStoreLease(CachedStoreLease&&) = delete;
+  CachedStoreLease& operator=(CachedStoreLease&&) = delete;
+
+ private:
+  friend class Memory;
+  std::array<std::uint64_t, 16> words_{};
+};
+
 struct MemoryFault final {
   MemoryFaultKind kind{MemoryFaultKind::AddressError};
   std::uint32_t address{};
@@ -30,6 +73,36 @@ class Memory {
   cached_main_ram_span_offset(const CpuState&, std::uint32_t,
                               std::uint32_t) const {
     return std::nullopt;
+  }
+  // Optional cooperative compiled-dispatch capability. Defaults are
+  // deliberately unavailable and leave every output untouched.
+  [[nodiscard]] virtual MemoryCapabilityStatus begin_dispatch(
+      const void*, std::uint64_t, const CpuState&,
+      MemoryDispatchToken&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual bool dispatch_active(
+      const void*, const MemoryDispatchToken&,
+      const CpuState&) const noexcept {
+    return false;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus release_dispatch(
+      const void*, const MemoryDispatchToken&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus acquire_cached_store_lease(
+      const MemoryDispatchToken&, const CpuState&, std::uint32_t,
+      std::uint32_t, CachedStoreLease&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus commit_cached_store_lease(
+      const MemoryDispatchToken&, const CachedStoreLease&,
+      std::uint32_t) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus dispatch_barrier(
+      MemoryBarrierReason) noexcept {
+    return MemoryCapabilityStatus::Success;
   }
   virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;
@@ -56,6 +129,24 @@ class Memory {
   bool store_u32(const CpuState& state, const std::uint32_t address,
                  const std::uint32_t value, MemoryFault& fault) {
     return store(state, address, value, 4U, fault);
+  }
+
+ protected:
+  [[nodiscard]] static std::array<std::uint64_t, 8>& token_words(
+      MemoryDispatchToken& token) noexcept {
+    return token.words_;
+  }
+  [[nodiscard]] static const std::array<std::uint64_t, 8>& token_words(
+      const MemoryDispatchToken& token) noexcept {
+    return token.words_;
+  }
+  [[nodiscard]] static std::array<std::uint64_t, 16>& lease_words(
+      CachedStoreLease& lease) noexcept {
+    return lease.words_;
+  }
+  [[nodiscard]] static const std::array<std::uint64_t, 16>& lease_words(
+      const CachedStoreLease& lease) noexcept {
+    return lease.words_;
   }
 };
 

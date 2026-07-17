@@ -51,6 +51,26 @@ class MachineMemory final : public cpu::Memory {
   [[nodiscard]] std::optional<std::uint32_t> cached_main_ram_span_offset(
       const cpu::CpuState& state, std::uint32_t address,
       std::uint32_t size) const noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus begin_dispatch(
+      const void* owner, std::uint64_t invocation_generation,
+      const cpu::CpuState& state,
+      cpu::MemoryDispatchToken& token) noexcept override;
+  [[nodiscard]] bool dispatch_active(
+      const void* owner, const cpu::MemoryDispatchToken& token,
+      const cpu::CpuState& state) const noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus release_dispatch(
+      const void* owner,
+      const cpu::MemoryDispatchToken& token) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus acquire_cached_store_lease(
+      const cpu::MemoryDispatchToken& token, const cpu::CpuState& state,
+      std::uint32_t address, std::uint32_t size,
+      cpu::CachedStoreLease& lease) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus commit_cached_store_lease(
+      const cpu::MemoryDispatchToken& token,
+      const cpu::CachedStoreLease& lease,
+      std::uint32_t value) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus dispatch_barrier(
+      cpu::MemoryBarrierReason reason) noexcept override;
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override;
   bool load(const cpu::CpuState& state, std::uint32_t address,

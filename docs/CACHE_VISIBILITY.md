@@ -92,17 +92,33 @@ Cache writeback revokes without changing mapping generation, while invalidate
 also prevents stale reauthorization. The crucible models every remaining
 reason before its modeled effects. The AddressMap-differential classifier is
 now executable. The production compiled-runtime store boundary no longer
-accepts privilege, core, canonical address, or line size from generated C.
-It captures a runtime-owned dispatch core and invocation generation,
-snapshots the live effective privilege and execution provenance, and rechecks
-them around an optional authoritative `Memory` classification. `MachineMemory` implements
-that capability through its current `CpuState`, pinned core profile, and
-`AddressMap`; an eligible proof is reclassified immediately before the normal
-generic store commits, so this step does not expose cache-line pointers or
-bypass functional cache semantics. Capability absence remains the generic
-path. Shipping dispatcher/call/mapping/device barriers, runtime-owned cache
-lease generations, specialized non-Main-RAM/uncached paths, realistic
-workloads, and the final measurement-backed ABI remain open. P0 is not
+accepts privilege, core, canonical address, cache geometry, or a cache-line
+pointer from generated C. It captures a runtime-owned dispatch core and
+invocation generation, snapshots live effective privilege and execution
+provenance, and presents only opaque exact-object capabilities to
+`MachineMemory`. A successful dispatch is exclusive. Store authorization is
+pure and hit-only: it binds an already resident cached Main-RAM line to the
+exact memory, owner, invocation, token, core, privilege, set, way, tag, and
+nonwrapping set generation. Commit retranslates the guest span and revalidates
+all of that authority before the single cache effect. The same opaque lease
+object is retained after commit, so later same-line stores revalidate and reuse
+the authorized line without a new set/tag scan. Generic and leased commits
+share byte writes, dirtying, and per-byte LRU aging. Cross-line, uncached,
+non-RAM, nonresident, and exhausted cases use the generic path without filling
+during authorization; foreign, stale, malformed, or conflicting authority
+fails terminally before staged architectural effects.
+
+Production cache operations, device reads/writes, snapshots, scheduled events,
+and interrupt admission now revoke dispatch ownership before their effects.
+Scheduler-hook rejection keeps the event or interrupt pending and exact retry
+delivers it. Failure, clean leave, and destruction release ownership; clean
+release rejection is itself terminal. A generated four-`SW` artifact requires
+one authorization, three retained reuses, four lease commits, and zero generic
+stores, while its real-`MachineMemory` differential checks complete CPU state,
+D-cache values, dirty physical-backing isolation, and exact retirement on
+MinGW and MSVC. A general dispatcher, guest-call/mapping/core-handoff barriers,
+load and instruction-fetch leases, specialized non-Main-RAM paths, precise
+terminal replay, and the final measurement-backed ABI remain open. P0 is not
 claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,

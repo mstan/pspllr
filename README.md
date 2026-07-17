@@ -177,6 +177,20 @@ identity, and lacks a general dispatcher, compiled guest exceptions, exact
 replay, or the final P0 memory ABI. This does not change the interpreter census
 or claim M1.
 
+The next pre-M1 checkpoint gives that compiled runtime its first production
+cached-store block lease. `MachineMemory` grants exclusive opaque dispatch
+ownership and hit-only authorization for one already-resident Main-RAM D-cache
+line, bound to the live core, effective privilege, invocation, exact cache
+identity, and nonwrapping generation. A separately generated four-`SW` C block
+is required to use one authorization, three same-line reuses, four atomic lease
+commits, and zero generic stores; a real-memory differential matches the
+interpreter's complete CPU state, D-cache values, dirty-backing isolation, and
+retirement. Cache/device/snapshot and scheduler event/interrupt barriers revoke
+before effects, including rejected-hook exact retry. MinGW and MSVC each pass
+all 28 registered tests. This still lacks the general dispatcher, precise
+replay, call/mapping/core-handoff barriers, load/fetch leases, specialized
+region paths, and full compiled corpus cosim, so P0, M0, and M1 remain open.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

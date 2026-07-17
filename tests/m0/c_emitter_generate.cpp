@@ -47,9 +47,21 @@ int main(const int argc, const char* const argv[]) {
     std::cerr << "C emission failed: " << result.diagnostic.message << '\n';
     return EXIT_FAILURE;
   }
+  const std::vector<std::uint32_t> store_burst_words = {
+      sw(9U, 8U, 0), sw(10U, 8U, 4), sw(11U, 8U, 8),
+      sw(12U, 8U, 12)};
+  const auto store_burst = psprecomp::recompiler::emit_main_store_burst_c(
+      store_burst_words, 0x08002000U);
+  if (!store_burst.succeeded()) {
+    std::cerr << "store-burst C emission failed: "
+              << store_burst.diagnostic.message << '\n';
+    return EXIT_FAILURE;
+  }
   std::ofstream output(argv[1], std::ios::binary | std::ios::trunc);
   output.write(result.source.data(),
                static_cast<std::streamsize>(result.source.size()));
+  output.write(store_burst.source.data(),
+               static_cast<std::streamsize>(store_burst.source.size()));
   if (!output.good()) {
     std::cerr << "could not write complete generated C source\n";
     return EXIT_FAILURE;

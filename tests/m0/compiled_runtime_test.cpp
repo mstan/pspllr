@@ -34,6 +34,125 @@ namespace {
 
 class TestMemory final : public pcpu::Memory {
  public:
+  pcpu::MemoryCapabilityStatus begin_dispatch(
+      const void* owner, const std::uint64_t invocation_generation,
+      const pcpu::CpuState& state,
+      pcpu::MemoryDispatchToken& token) noexcept override {
+    ++dispatch_begin_count;
+    if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    if (malformed_dispatch_begin) {
+      return static_cast<pcpu::MemoryCapabilityStatus>(255U);
+    }
+    if (reject_dispatch_begin || owner == nullptr || capability_owner != nullptr ||
+        invocation_generation == 0U) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    capability_owner = owner;
+    capability_generation = invocation_generation;
+    capability_core = state.core;
+    capability_privilege = state.effective_privilege();
+    if (!capability_privilege.has_value()) {
+      capability_owner = nullptr;
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    token_words(token) = {kDispatchMagic,
+                          reinterpret_cast<std::uintptr_t>(owner),
+                          invocation_generation,
+                          static_cast<std::uint64_t>(state.core),
+                          static_cast<std::uint64_t>(*capability_privilege),
+                          0U,
+                          0U,
+                          0U};
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  bool dispatch_active(const void* owner,
+                       const pcpu::MemoryDispatchToken& token,
+                       const pcpu::CpuState& state) const noexcept override {
+    const auto privilege = state.effective_privilege();
+    const auto& encoded = token_words(token);
+    return dispatch_enabled && capability_owner == owner &&
+           privilege.has_value() && state.core == capability_core &&
+           *privilege == *capability_privilege &&
+           encoded[0] == kDispatchMagic &&
+           encoded[1] == reinterpret_cast<std::uintptr_t>(owner) &&
+           encoded[2] == capability_generation;
+  }
+
+  pcpu::MemoryCapabilityStatus release_dispatch(
+      const void* owner,
+      const pcpu::MemoryDispatchToken& token) noexcept override {
+    ++dispatch_release_count;
+    if (reject_dispatch_release) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    pcpu::CpuState identity(capability_core);
+    if (capability_privilege.has_value()) {
+      identity.set_base_privilege(*capability_privilege);
+    }
+    if (!dispatch_active(owner, token, identity)) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    capability_owner = nullptr;
+    capability_generation = 0U;
+    capability_privilege.reset();
+    lease_outstanding = false;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus acquire_cached_store_lease(
+      const pcpu::MemoryDispatchToken& token, const pcpu::CpuState& state,
+      const std::uint32_t address, const std::uint32_t size,
+      pcpu::CachedStoreLease& lease) noexcept override {
+    ++lease_acquire_count;
+    if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    if (malformed_lease_acquire) {
+      return static_cast<pcpu::MemoryCapabilityStatus>(255U);
+    }
+    if (!dispatch_active(capability_owner, token, state) ||
+        reject_lease_acquire || lease_outstanding) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!lease_hit) return pcpu::MemoryCapabilityStatus::Unsupported;
+    lease_words(lease) = {kLeaseMagic, address, size, capability_generation,
+                          0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+    lease_address = address;
+    lease_size = size;
+    lease_outstanding = true;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus commit_cached_store_lease(
+      const pcpu::MemoryDispatchToken& token,
+      const pcpu::CachedStoreLease& lease,
+      const std::uint32_t value) noexcept override {
+    ++lease_commit_count;
+    const auto& dispatch = token_words(token);
+    const auto& encoded = lease_words(lease);
+    if (!dispatch_enabled || capability_owner == nullptr ||
+        reject_lease_commit || !lease_outstanding ||
+        dispatch[0] != kDispatchMagic || encoded[0] != kLeaseMagic ||
+        encoded[1] != lease_address || encoded[2] != lease_size ||
+        encoded[3] != capability_generation) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    words[lease_address] = value;
+    last_store_size = lease_size;
+    lease_outstanding = false;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus dispatch_barrier(
+      pcpu::MemoryBarrierReason) noexcept override {
+    ++dispatch_barrier_count;
+    if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Success;
+    capability_owner = nullptr;
+    capability_generation = 0U;
+    capability_privilege.reset();
+    lease_outstanding = false;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
   std::optional<std::uint32_t> cached_main_ram_span_offset(
       const pcpu::CpuState&, const std::uint32_t address,
       const std::uint32_t size) const override {
@@ -127,6 +246,28 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t fetch_count{};
   std::uint32_t store_count{};
   std::uint32_t last_store_size{};
+  static constexpr std::uint64_t kDispatchMagic = UINT64_C(0x4453505445535431);
+  static constexpr std::uint64_t kLeaseMagic = UINT64_C(0x4c53455445535431);
+  bool dispatch_enabled{};
+  bool reject_dispatch_begin{};
+  bool reject_dispatch_release{};
+  bool reject_lease_acquire{};
+  bool reject_lease_commit{};
+  bool malformed_dispatch_begin{};
+  bool malformed_lease_acquire{};
+  bool lease_hit{};
+  bool lease_outstanding{};
+  const void* capability_owner{};
+  std::uint64_t capability_generation{};
+  pcpu::CoreId capability_core{pcpu::CoreId::Main};
+  std::optional<pcpu::PrivilegeMode> capability_privilege;
+  std::uint32_t lease_address{};
+  std::uint32_t lease_size{};
+  std::uint32_t dispatch_begin_count{};
+  std::uint32_t dispatch_release_count{};
+  std::uint32_t dispatch_barrier_count{};
+  std::uint32_t lease_acquire_count{};
+  std::uint32_t lease_commit_count{};
 };
 
 [[noreturn]] void fail(const std::string& message) {
@@ -963,6 +1104,220 @@ void authoritative_dispatch_classification_tests() {
   }
 }
 
+void authoritative_memory_dispatch_tests() {
+  constexpr std::uint32_t kStore = 0xac620000U;
+  constexpr std::uint32_t kPc = 0x4c00U;
+  constexpr std::uint32_t kAddress = 0x08001800U;
+  constexpr std::uint32_t kValue = 0x89abcdefU;
+  pcpu::InstructionTiming timing;
+  PspCompiledExitV1 output{};
+
+  TestMemory leased_memory;
+  leased_memory.dispatch_enabled = true;
+  leased_memory.lease_hit = true;
+  leased_memory.words[kPc] = kStore;
+  auto leased_state = state_at(kPc);
+  PspCompiledRuntime leased_runtime(leased_state, leased_memory, timing, 1U);
+  auto block = block_for(leased_state);
+  check(psprecomp_compiled_enter(&leased_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &leased_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&leased_runtime, kAddress, kValue, 4U,
+                                     &output) != 0 &&
+            leased_memory.store_count == 0U &&
+            leased_memory.lease_acquire_count == 1U &&
+            psprecomp_compiled_retire_linear(&leased_runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&leased_runtime, &output) != 0,
+        "runtime-owned cached-store lease path");
+  check(leased_memory.words[kAddress] == kValue &&
+            leased_memory.lease_commit_count == 1U &&
+            leased_memory.store_count == 0U &&
+            leased_memory.dispatch_release_count == 1U &&
+            leased_memory.capability_owner == nullptr,
+        "lease path bypassed, duplicated, or retained dispatch authority");
+
+  TestMemory fallback_memory;
+  fallback_memory.dispatch_enabled = true;
+  fallback_memory.words[kPc] = kStore;
+  auto fallback_state = state_at(kPc);
+  PspCompiledRuntime fallback_runtime(fallback_state, fallback_memory, timing,
+                                      1U);
+  block = block_for(fallback_state);
+  check(psprecomp_compiled_enter(&fallback_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &fallback_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&fallback_runtime, kAddress, kValue, 4U,
+                                     &output) != 0 &&
+            psprecomp_compiled_retire_linear(&fallback_runtime, &output) !=
+                0 &&
+            psprecomp_compiled_leave(&fallback_runtime, &output) != 0 &&
+            fallback_memory.lease_acquire_count == 1U &&
+            fallback_memory.lease_commit_count == 0U &&
+            fallback_memory.store_count == 1U &&
+            fallback_memory.words[kAddress] == kValue,
+        "lease miss did not preserve authoritative generic fallback");
+
+  TestMemory stale_memory;
+  stale_memory.dispatch_enabled = true;
+  stale_memory.lease_hit = true;
+  stale_memory.reject_lease_commit = true;
+  stale_memory.words[kPc] = kStore;
+  auto stale_state = state_at(kPc);
+  const auto stale_before = stale_state;
+  PspCompiledRuntime stale_runtime(stale_state, stale_memory, timing, 1U);
+  block = block_for(stale_state);
+  check(psprecomp_compiled_enter(&stale_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &stale_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_write_gpr(&stale_runtime, 2U, kValue,
+                                         &output) != 0 &&
+            psprecomp_compiled_store(&stale_runtime, kAddress, kValue, 4U,
+                                     &output) != 0 &&
+            psprecomp_compiled_retire_linear(&stale_runtime, &output) == 0,
+        "stale store lease was consumed");
+  expect_reason(output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                "stale lease exit");
+  check(same_architectural_state(stale_state, stale_before) &&
+            stale_memory.words.find(kAddress) == stale_memory.words.end() &&
+            stale_memory.store_count == 0U &&
+            stale_memory.capability_owner == nullptr,
+        "stale lease exposed staged CPU or memory effects");
+
+  TestMemory barrier_memory;
+  barrier_memory.dispatch_enabled = true;
+  barrier_memory.lease_hit = true;
+  barrier_memory.words[kPc] = kStore;
+  auto barrier_state = state_at(kPc);
+  const auto barrier_before = barrier_state;
+  PspCompiledRuntime barrier_runtime(barrier_state, barrier_memory, timing,
+                                     1U);
+  block = block_for(barrier_state);
+  check(psprecomp_compiled_enter(&barrier_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &barrier_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_write_gpr(&barrier_runtime, 2U, kValue,
+                                         &output) != 0 &&
+            psprecomp_compiled_store(&barrier_runtime, kAddress, kValue, 4U,
+                                     &output) != 0 &&
+            barrier_memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::ScheduledEvent) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            psprecomp_compiled_retire_linear(&barrier_runtime, &output) == 0,
+        "external barrier did not terminate the compiled invocation");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER,
+                "external memory barrier exit");
+  check(same_architectural_state(barrier_state, barrier_before) &&
+            barrier_memory.words.find(kAddress) == barrier_memory.words.end() &&
+            barrier_memory.lease_commit_count == 0U,
+        "external barrier exposed staged effects");
+
+  TestMemory busy_memory;
+  busy_memory.dispatch_enabled = true;
+  busy_memory.words[kPc] = kStore;
+  auto first_state = state_at(kPc);
+  auto second_state = state_at(kPc);
+  PspCompiledRuntime first(first_state, busy_memory, timing, 1U);
+  PspCompiledRuntime second(second_state, busy_memory, timing, 1U);
+  auto first_block = block_for(first_state);
+  auto second_block = block_for(second_state);
+  check(psprecomp_compiled_enter(&first, &first_block, &output) != 0 &&
+            psprecomp_compiled_enter(&second, &second_block, &output) == 0,
+        "concurrent runtimes shared one dispatch authority");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                "busy dispatch exit");
+  check(busy_memory.capability_owner != nullptr &&
+            psprecomp_compiled_leave(&first, &output) != 0,
+        "busy rejection disturbed the existing dispatch owner");
+
+  TestMemory lifetime_memory;
+  lifetime_memory.dispatch_enabled = true;
+  lifetime_memory.words[kPc] = kStore;
+  auto lifetime_state = state_at(kPc);
+  {
+    PspCompiledRuntime scoped(lifetime_state, lifetime_memory, timing, 1U);
+    block = block_for(lifetime_state);
+    check(psprecomp_compiled_enter(&scoped, &block, &output) != 0,
+          "destructor-release setup");
+  }
+  check(lifetime_memory.capability_owner == nullptr,
+        "runtime destructor retained dispatch authority");
+  PspCompiledRuntime replacement(lifetime_state, lifetime_memory, timing, 1U);
+  block = block_for(lifetime_state);
+  check(psprecomp_compiled_enter(&replacement, &block, &output) != 0 &&
+            psprecomp_compiled_leave(&replacement, &output) != 0,
+        "new runtime could not reuse memory after destructor release");
+
+  TestMemory rejected_memory;
+  rejected_memory.dispatch_enabled = true;
+  rejected_memory.reject_dispatch_begin = true;
+  auto rejected_state = state_at(kPc);
+  PspCompiledRuntime rejected_runtime(rejected_state, rejected_memory, timing,
+                                      1U);
+  block = block_for(rejected_state);
+  check(psprecomp_compiled_enter(&rejected_runtime, &block, &output) == 0,
+        "rejected dispatch entered generated code");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                "dispatch acquisition rejection exit");
+
+  TestMemory malformed_begin_memory;
+  malformed_begin_memory.dispatch_enabled = true;
+  malformed_begin_memory.malformed_dispatch_begin = true;
+  auto malformed_begin_state = state_at(kPc);
+  PspCompiledRuntime malformed_begin_runtime(
+      malformed_begin_state, malformed_begin_memory, timing, 1U);
+  block = block_for(malformed_begin_state);
+  check(psprecomp_compiled_enter(&malformed_begin_runtime, &block, &output) ==
+            0,
+        "malformed dispatch status entered generated code");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                "malformed dispatch status exit");
+
+  TestMemory malformed_lease_memory;
+  malformed_lease_memory.dispatch_enabled = true;
+  malformed_lease_memory.malformed_lease_acquire = true;
+  malformed_lease_memory.words[kPc] = kStore;
+  auto malformed_lease_state = state_at(kPc);
+  const auto malformed_lease_before = malformed_lease_state;
+  PspCompiledRuntime malformed_lease_runtime(
+      malformed_lease_state, malformed_lease_memory, timing, 1U);
+  block = block_for(malformed_lease_state);
+  check(psprecomp_compiled_enter(&malformed_lease_runtime, &block, &output) !=
+                0 &&
+            psprecomp_compiled_begin_instruction(
+                &malformed_lease_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&malformed_lease_runtime, kAddress,
+                                     kValue, 4U, &output) == 0,
+        "malformed lease status fell through to generic memory");
+  expect_reason(output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                "malformed lease status exit");
+  check(same_architectural_state(malformed_lease_state,
+                                 malformed_lease_before) &&
+            malformed_lease_memory.store_count == 0U,
+        "malformed lease status exposed effects");
+
+  TestMemory release_memory;
+  release_memory.dispatch_enabled = true;
+  release_memory.reject_dispatch_release = true;
+  auto release_state = state_at(kPc);
+  PspCompiledRuntime release_runtime(release_state, release_memory, timing,
+                                     1U);
+  block = block_for(release_state);
+  check(psprecomp_compiled_enter(&release_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_leave(&release_runtime, &output) == 0,
+        "rejected clean release was reported as block completion");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                "clean release rejection exit");
+  check(release_memory.capability_owner != nullptr &&
+            release_memory.dispatch_release_count >= 2U,
+        "release rejection was hidden or its owner silently discarded");
+  check(release_memory.dispatch_barrier(
+            pcpu::MemoryBarrierReason::Snapshot) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "release-rejection fixture cleanup");
+}
+
 void indirect_unaligned_target_is_deferred() {
   constexpr std::uint32_t kJr = 0x00200008U;   // jr at
   constexpr std::uint32_t kNop = 0x00000000U;
@@ -1069,6 +1424,7 @@ int main() {
   store_fault_is_atomic();
   throwing_memory_is_contained();
   authoritative_dispatch_classification_tests();
+  authoritative_memory_dispatch_tests();
   indirect_unaligned_target_is_deferred();
   branch_delay_resumption_matches_interpreter();
   return 0;

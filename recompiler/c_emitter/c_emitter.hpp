@@ -37,4 +37,11 @@ struct CEmitResult final {
 CEmitResult emit_closed_main_c(const std::vector<std::uint32_t>& words,
                                std::uint32_t base_pc);
 
+// Emits one exact linear Main-CPU store burst: four canonical aligned SW
+// instructions using one base GPR and the contiguous displacements 0, 4, 8,
+// and 12. The deliberately narrow entry is a proof workload for compiled
+// cached-store paths; requests outside that topology are rejected atomically.
+CEmitResult emit_main_store_burst_c(
+    const std::vector<std::uint32_t>& words, std::uint32_t base_pc);
+
 }  // namespace psprecomp::recompiler

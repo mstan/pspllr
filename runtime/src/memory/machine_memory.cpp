@@ -24,7 +24,7 @@ struct CacheLine final {
 
 struct FunctionalCache final {
   explicit FunctionalCache(const CacheGeometry& cache_geometry)
-      : geometry(cache_geometry) {
+      : geometry(cache_geometry), set_generations(geometry.set_count, 1U) {
     sets.reserve(geometry.set_count);
     for (std::size_t set = 0; set < geometry.set_count; ++set) {
       std::vector<CacheLine> lines;
@@ -38,6 +38,7 @@ struct FunctionalCache final {
 
   CacheGeometry geometry;
   std::vector<std::vector<CacheLine>> sets;
+  std::vector<std::uint64_t> set_generations;
   std::uint64_t clock{};
 };
 
@@ -93,6 +94,56 @@ machine::PrivilegeMode machine_privilege(const cpu::CpuState& state) {
              : machine::PrivilegeMode::User;
 }
 
+constexpr std::uint64_t kDispatchTokenMagic =
+    UINT64_C(0x5053504449535031);
+constexpr std::uint64_t kCachedStoreLeaseMagic =
+    UINT64_C(0x5053504c45415331);
+
+constexpr std::uint64_t next_set_generation_value(
+    const std::uint64_t generation) noexcept {
+  return generation == 0U ||
+                 generation >=
+                     std::numeric_limits<std::uint64_t>::max() - 1U
+             ? 0U
+             : generation + 1U;
+}
+
+constexpr bool dispatch_epoch_available(
+    const std::uint64_t epoch) noexcept {
+  return epoch < std::numeric_limits<std::uint64_t>::max() - 1U;
+}
+
+constexpr bool clock_can_advance(const std::uint64_t clock,
+                                 const std::uint32_t count) noexcept {
+  return count != 0U &&
+         clock <= std::numeric_limits<std::uint64_t>::max() - count;
+}
+
+static_assert(next_set_generation_value(1U) == 2U &&
+                  next_set_generation_value(
+                      std::numeric_limits<std::uint64_t>::max() - 1U) == 0U &&
+                  next_set_generation_value(
+                      std::numeric_limits<std::uint64_t>::max()) == 0U &&
+                  next_set_generation_value(0U) == 0U,
+              "cache identity generations must poison instead of wrapping");
+static_assert(dispatch_epoch_available(1U) &&
+                  !dispatch_epoch_available(
+                      std::numeric_limits<std::uint64_t>::max() - 1U) &&
+                  clock_can_advance(
+                      std::numeric_limits<std::uint64_t>::max() - 4U, 4U) &&
+                  !clock_can_advance(
+                      std::numeric_limits<std::uint64_t>::max() - 3U, 4U),
+              "compiled dispatch must deopt at deterministic exhaustion");
+
+std::uint64_t pointer_word(const void* pointer) noexcept {
+  return static_cast<std::uint64_t>(
+      reinterpret_cast<std::uintptr_t>(pointer));
+}
+
+std::uint64_t privilege_word(const cpu::PrivilegeMode privilege) noexcept {
+  return static_cast<std::uint64_t>(privilege);
+}
+
 }  // namespace
 
 struct MachineMemory::Impl final {
@@ -119,6 +170,37 @@ struct MachineMemory::Impl final {
   const void* installation_owner{};
   bool installation_sealed{};
   bool runtime_accessed{};
+  const void* dispatch_owner{};
+  std::uint64_t dispatch_epoch{};
+  std::uint64_t active_invocation_generation{};
+  std::uint64_t active_dispatch_epoch{};
+  cpu::CoreId dispatch_core{cpu::CoreId::Main};
+  cpu::PrivilegeMode dispatch_privilege{cpu::PrivilegeMode::Kernel};
+  std::uint64_t next_lease_nonce{};
+  std::array<std::uint64_t, 16> outstanding_lease{};
+  std::array<std::uint64_t, 16> retained_lease{};
+  bool lease_outstanding{};
+  bool lease_retained{};
+
+  void revoke_lease() noexcept {
+    lease_outstanding = false;
+    lease_retained = false;
+    outstanding_lease.fill(0U);
+    retained_lease.fill(0U);
+  }
+
+  void revoke_dispatch() noexcept {
+    dispatch_owner = nullptr;
+    active_invocation_generation = 0U;
+    active_dispatch_epoch = 0U;
+    revoke_lease();
+  }
+
+  static void bump_set_generation(FunctionalCache& cache,
+                                  const std::size_t set_index) noexcept {
+    auto& generation = cache.set_generations[set_index];
+    generation = next_set_generation_value(generation);
+  }
 
   bool begin_runtime_access(const std::uint32_t address,
                             cpu::MemoryFault& fault) {
@@ -138,6 +220,12 @@ struct MachineMemory::Impl final {
   bool core_supported(const cpu::CpuState& state,
                       const std::uint32_t address,
                       cpu::MemoryFault& fault) const {
+    if (state.core != cpu::CoreId::Main &&
+        state.core != cpu::CoreId::MediaEngine) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "memory access names an unknown CPU core"};
+      return false;
+    }
     if (state.core == cpu::CoreId::MediaEngine &&
         !media_engine_geometry_pinned) {
       fault = {cpu::MemoryFaultKind::BusError, address,
@@ -355,6 +443,7 @@ struct MachineMemory::Impl final {
           });
       writeback(cache, *victim, set_index);
     }
+    bump_set_generation(cache, set_index);
     const auto physical_base = line_number * cache.geometry.line_size;
     const auto canonical_base = static_cast<std::uint32_t>(physical_base);
     const auto& bytes = backing(canonical_base);
@@ -381,16 +470,28 @@ struct MachineMemory::Impl final {
     return value;
   }
 
+  static void write_resident_scalar(
+      FunctionalCache& cache, CacheLine& line,
+      const std::uint32_t physical_address, const std::uint32_t value,
+      const std::uint32_t size, const bool touch_each_byte) {
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      const auto offset =
+          static_cast<std::size_t>(physical_address + byte) %
+          cache.geometry.line_size;
+      line.bytes[offset] =
+          static_cast<std::uint8_t>(value >> (byte * 8U));
+      line.dirty = true;
+      if (touch_each_byte) line.age = next_age(cache);
+    }
+  }
+
   void cached_write(FunctionalCache& cache,
                     const std::uint32_t physical_address,
                     const std::uint32_t value, const std::uint32_t size) {
     for (std::uint32_t byte = 0U; byte < size; ++byte) {
       auto& line = find_or_fill(cache, physical_address + byte);
-      const auto offset = static_cast<std::size_t>(physical_address + byte) %
-                          cache.geometry.line_size;
-      line.bytes[offset] =
-          static_cast<std::uint8_t>(value >> (byte * 8U));
-      line.dirty = true;
+      write_resident_scalar(cache, line, physical_address + byte,
+                            value >> (byte * 8U), 1U, false);
     }
   }
 
@@ -405,6 +506,7 @@ struct MachineMemory::Impl final {
       const auto set_index = line_number % cache.geometry.set_count;
       const auto tag = static_cast<std::uint32_t>(
           line_number / cache.geometry.set_count);
+      bool identity_changed = false;
       for (auto& line : cache.sets[set_index]) {
         if (!line.valid || line.tag != tag) continue;
         if (operation == CacheOperation::DataWriteback ||
@@ -414,8 +516,10 @@ struct MachineMemory::Impl final {
         if (operation != CacheOperation::DataWriteback) {
           line.valid = false;
           line.dirty = false;
+          identity_changed = true;
         }
       }
+      if (identity_changed) bump_set_generation(cache, set_index);
     }
   }
 
@@ -426,11 +530,16 @@ struct MachineMemory::Impl final {
   }
 
   static void invalidate(FunctionalCache& cache) {
-    for (auto& set : cache.sets) {
+    for (std::size_t set_index = 0U; set_index < cache.sets.size();
+         ++set_index) {
+      auto& set = cache.sets[set_index];
+      bool identity_changed = false;
       for (auto& line : set) {
+        identity_changed = identity_changed || line.valid;
         line.valid = false;
         line.dirty = false;
       }
+      if (identity_changed) bump_set_generation(cache, set_index);
     }
   }
 };
@@ -463,6 +572,340 @@ std::optional<std::uint32_t> MachineMemory::cached_main_ram_span_offset(
                         ? machine::PrivilegeMode::Kernel
                         : machine::PrivilegeMode::User;
   return impl_->map.cached_main_ram_span_offset(address, size, mode);
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::begin_dispatch(
+    const void* owner, const std::uint64_t invocation_generation,
+    const cpu::CpuState& state,
+    cpu::MemoryDispatchToken& token) noexcept {
+  const auto privilege = state.effective_privilege();
+  if (owner == nullptr || invocation_generation == 0U ||
+      invocation_generation == std::numeric_limits<std::uint64_t>::max() ||
+      impl_->dispatch_owner != nullptr ||
+      (state.core != cpu::CoreId::Main &&
+       state.core != cpu::CoreId::MediaEngine) ||
+      (state.core == cpu::CoreId::MediaEngine &&
+       !impl_->media_engine_geometry_pinned) ||
+      !privilege.has_value() ||
+      (impl_->installation_owner != nullptr &&
+       !impl_->installation_sealed)) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if (!dispatch_epoch_available(impl_->dispatch_epoch)) {
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+
+  const auto epoch = impl_->dispatch_epoch + 1U;
+  const auto cookie = kDispatchTokenMagic ^ pointer_word(this) ^
+                      pointer_word(owner) ^ pointer_word(&token) ^
+                      invocation_generation ^ epoch;
+  std::array<std::uint64_t, 8> encoded = {
+      kDispatchTokenMagic,
+      pointer_word(this),
+      pointer_word(owner),
+      invocation_generation,
+      epoch,
+      static_cast<std::uint64_t>(state.core),
+      privilege_word(*privilege),
+      cookie,
+  };
+
+  impl_->dispatch_owner = owner;
+  impl_->dispatch_epoch = epoch;
+  impl_->active_invocation_generation = invocation_generation;
+  impl_->active_dispatch_epoch = epoch;
+  impl_->dispatch_core = state.core;
+  impl_->dispatch_privilege = *privilege;
+  impl_->revoke_lease();
+  impl_->runtime_accessed = true;
+  token_words(token) = encoded;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+bool MachineMemory::dispatch_active(
+    const void* owner, const cpu::MemoryDispatchToken& token,
+    const cpu::CpuState& state) const noexcept {
+  const auto privilege = state.effective_privilege();
+  if (owner == nullptr || impl_->dispatch_owner != owner ||
+      !privilege.has_value() || state.core != impl_->dispatch_core ||
+      *privilege != impl_->dispatch_privilege) {
+    return false;
+  }
+  const auto& words = token_words(token);
+  const auto expected_cookie =
+      kDispatchTokenMagic ^ pointer_word(this) ^ pointer_word(owner) ^
+      pointer_word(&token) ^ impl_->active_invocation_generation ^
+      impl_->active_dispatch_epoch;
+  return words[0] == kDispatchTokenMagic &&
+         words[1] == pointer_word(this) &&
+         words[2] == pointer_word(owner) &&
+         words[3] == impl_->active_invocation_generation &&
+         words[4] == impl_->active_dispatch_epoch &&
+         words[5] == static_cast<std::uint64_t>(state.core) &&
+         words[6] == privilege_word(*privilege) &&
+         words[7] == expected_cookie;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::release_dispatch(
+    const void* owner,
+    const cpu::MemoryDispatchToken& token) noexcept {
+  if (owner == nullptr || impl_->dispatch_owner != owner) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  const auto& words = token_words(token);
+  const auto expected_cookie =
+      kDispatchTokenMagic ^ pointer_word(this) ^ pointer_word(owner) ^
+      pointer_word(&token) ^ impl_->active_invocation_generation ^
+      impl_->active_dispatch_epoch;
+  if (words[0] != kDispatchTokenMagic || words[1] != pointer_word(this) ||
+      words[2] != pointer_word(owner) ||
+      words[3] != impl_->active_invocation_generation ||
+      words[4] != impl_->active_dispatch_epoch ||
+      words[5] != static_cast<std::uint64_t>(impl_->dispatch_core) ||
+      words[6] != privilege_word(impl_->dispatch_privilege) ||
+      words[7] != expected_cookie) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  impl_->revoke_dispatch();
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_store_lease(
+    const cpu::MemoryDispatchToken& token, const cpu::CpuState& state,
+    const std::uint32_t address, const std::uint32_t size,
+    cpu::CachedStoreLease& lease) noexcept {
+  if (!dispatch_active(impl_->dispatch_owner, token, state) ||
+      impl_->lease_outstanding) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if ((size != 1U && size != 2U && size != 4U) ||
+      (address & (size - 1U)) != 0U ||
+      impl_->next_lease_nonce >=
+          std::numeric_limits<std::uint64_t>::max() - 1U) {
+    if (impl_->next_lease_nonce >=
+        std::numeric_limits<std::uint64_t>::max() - 1U) {
+      impl_->next_lease_nonce = std::numeric_limits<std::uint64_t>::max();
+    }
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  const auto last = static_cast<std::uint64_t>(address) + size - 1U;
+  if (last > std::numeric_limits<std::uint32_t>::max()) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto mode = impl_->dispatch_privilege == cpu::PrivilegeMode::Kernel
+                          ? machine::PrivilegeMode::Kernel
+                          : machine::PrivilegeMode::User;
+    first = impl_->map.translate(address, mode);
+    final = impl_->map.translate(static_cast<std::uint32_t>(last), mode);
+  } catch (...) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  if (first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      first.cache_policy != machine::CachePolicy::Cached ||
+      final.cache_policy != machine::CachePolicy::Cached ||
+      final.physical_address != first.physical_address + size - 1U) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+
+  auto& cache = impl_->caches(state.core).data;
+  const auto line_number = static_cast<std::size_t>(first.physical_address) /
+                           cache.geometry.line_size;
+  const auto final_line = static_cast<std::size_t>(final.physical_address) /
+                          cache.geometry.line_size;
+  if (line_number != final_line || !clock_can_advance(cache.clock, size)) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  const auto set_index = line_number % cache.geometry.set_count;
+  const auto tag = static_cast<std::uint32_t>(
+      line_number / cache.geometry.set_count);
+  std::size_t way_index = 0U;
+
+  if (impl_->lease_retained) {
+    const auto& prior = lease_words(lease);
+    if (prior != impl_->retained_lease ||
+        prior[0] != (kCachedStoreLeaseMagic ^ pointer_word(&lease)) ||
+        prior[1] != pointer_word(this) || prior[2] != token_words(token)[2] ||
+        prior[3] != token_words(token)[3] ||
+        prior[4] != token_words(token)[4] ||
+        prior[5] != token_words(token)[5] ||
+        prior[6] != token_words(token)[6] ||
+        prior[15] != token_words(token)[7]) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto retained_line =
+        static_cast<std::size_t>(prior[8]) / cache.geometry.line_size;
+    const auto retained_set = static_cast<std::size_t>(prior[10]);
+    way_index = static_cast<std::size_t>(prior[11]);
+    if (retained_line != line_number || retained_set != set_index ||
+        retained_set >= cache.sets.size() ||
+        way_index >= cache.sets[retained_set].size() ||
+        prior[12] != tag || cache.set_generations[retained_set] == 0U ||
+        cache.set_generations[retained_set] != prior[13]) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+    const auto& line = cache.sets[retained_set][way_index];
+    if (!line.valid || line.tag != tag) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+  } else {
+    const auto& set = cache.sets[set_index];
+    const auto resident = std::find_if(
+        set.begin(), set.end(), [tag](const CacheLine& line) {
+          return line.valid && line.tag == tag;
+        });
+    if (resident == set.end() || cache.set_generations[set_index] == 0U) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+    way_index =
+        static_cast<std::size_t>(std::distance(set.cbegin(), resident));
+  }
+
+  const auto nonce = ++impl_->next_lease_nonce;
+  const auto& dispatch = token_words(token);
+  std::array<std::uint64_t, 16> encoded = {
+      kCachedStoreLeaseMagic ^ pointer_word(&lease),
+      pointer_word(this),
+      dispatch[2],
+      dispatch[3],
+      dispatch[4],
+      dispatch[5],
+      dispatch[6],
+      address,
+      first.physical_address,
+      size,
+      static_cast<std::uint64_t>(set_index),
+      static_cast<std::uint64_t>(way_index),
+      tag,
+      cache.set_generations[set_index],
+      nonce,
+      dispatch[7],
+  };
+  impl_->outstanding_lease = encoded;
+  impl_->lease_outstanding = true;
+  impl_->lease_retained = false;
+  impl_->retained_lease.fill(0U);
+  lease_words(lease) = encoded;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::commit_cached_store_lease(
+    const cpu::MemoryDispatchToken& token,
+    const cpu::CachedStoreLease& lease,
+    const std::uint32_t value) noexcept {
+  const auto reject = [this]() noexcept {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Rejected;
+  };
+  if (impl_->dispatch_owner == nullptr || !impl_->lease_outstanding) {
+    return reject();
+  }
+  const auto& dispatch = token_words(token);
+  const auto expected_cookie =
+      kDispatchTokenMagic ^ pointer_word(this) ^
+      pointer_word(impl_->dispatch_owner) ^
+      pointer_word(&token) ^ impl_->active_invocation_generation ^
+      impl_->active_dispatch_epoch;
+  if (dispatch[0] != kDispatchTokenMagic ||
+      dispatch[1] != pointer_word(this) ||
+      dispatch[2] != pointer_word(impl_->dispatch_owner) ||
+      dispatch[3] != impl_->active_invocation_generation ||
+      dispatch[4] != impl_->active_dispatch_epoch ||
+      dispatch[5] != static_cast<std::uint64_t>(impl_->dispatch_core) ||
+      dispatch[6] != privilege_word(impl_->dispatch_privilege) ||
+      dispatch[7] != expected_cookie) {
+    return reject();
+  }
+  const auto& encoded = lease_words(lease);
+  if (encoded != impl_->outstanding_lease ||
+      encoded[0] != (kCachedStoreLeaseMagic ^ pointer_word(&lease)) ||
+      encoded[1] != pointer_word(this) || encoded[2] != dispatch[2] ||
+      encoded[3] != dispatch[3] || encoded[4] != dispatch[4] ||
+      encoded[5] != dispatch[5] || encoded[6] != dispatch[6] ||
+      encoded[15] != dispatch[7]) {
+    return reject();
+  }
+
+  auto& cache = impl_->caches(impl_->dispatch_core).data;
+  const auto set_index = static_cast<std::size_t>(encoded[10]);
+  const auto way_index = static_cast<std::size_t>(encoded[11]);
+  const auto size = static_cast<std::uint32_t>(encoded[9]);
+  const auto guest = static_cast<std::uint32_t>(encoded[7]);
+  const auto canonical = static_cast<std::uint32_t>(encoded[8]);
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto mode = impl_->dispatch_privilege == cpu::PrivilegeMode::Kernel
+                          ? machine::PrivilegeMode::Kernel
+                          : machine::PrivilegeMode::User;
+    first = impl_->map.translate(guest, mode);
+    final = impl_->map.translate(guest + size - 1U, mode);
+  } catch (...) {
+    return reject();
+  }
+  const auto line_number = static_cast<std::size_t>(canonical) /
+                           cache.geometry.line_size;
+  if (set_index >= cache.sets.size() ||
+      way_index >= cache.sets[set_index].size() ||
+      (size != 1U && size != 2U && size != 4U) ||
+      (guest & (size - 1U)) != 0U ||
+      first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      first.cache_policy != machine::CachePolicy::Cached ||
+      final.cache_policy != machine::CachePolicy::Cached ||
+      first.physical_address != canonical ||
+      final.physical_address != canonical + size - 1U ||
+      set_index != line_number % cache.geometry.set_count ||
+      encoded[12] != line_number / cache.geometry.set_count ||
+      !clock_can_advance(cache.clock, size) ||
+      cache.set_generations[set_index] == 0U ||
+      cache.set_generations[set_index] != encoded[13]) {
+    return reject();
+  }
+  auto& line = cache.sets[set_index][way_index];
+  const auto offset = static_cast<std::size_t>(canonical) %
+                      cache.geometry.line_size;
+  if (!line.valid || line.tag != static_cast<std::uint32_t>(encoded[12]) ||
+      offset + size > line.bytes.size()) {
+    return reject();
+  }
+
+  // Consume authority before making the single authoritative cache effect.
+  impl_->lease_outstanding = false;
+  impl_->outstanding_lease.fill(0U);
+  Impl::write_resident_scalar(cache, line, canonical, value, size, true);
+  impl_->retained_lease = encoded;
+  impl_->lease_retained = true;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
+    const cpu::MemoryBarrierReason reason) noexcept {
+  impl_->revoke_dispatch();
+  switch (reason) {
+    case cpu::MemoryBarrierReason::CacheOperation:
+    case cpu::MemoryBarrierReason::DeviceAction:
+    case cpu::MemoryBarrierReason::ScheduledEvent:
+    case cpu::MemoryBarrierReason::InterruptAdmission:
+    case cpu::MemoryBarrierReason::Snapshot:
+      return cpu::MemoryCapabilityStatus::Success;
+    default:
+      return cpu::MemoryCapabilityStatus::Rejected;
+  }
 }
 
 bool MachineMemory::fetch_u32(const cpu::CpuState& state,
@@ -601,6 +1044,14 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  if (operation != CacheOperation::DataWriteback &&
+      operation != CacheOperation::DataInvalidate &&
+      operation != CacheOperation::DataWritebackInvalidate &&
+      operation != CacheOperation::InstructionInvalidate) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "cache operation selector is unsupported"};
+    return false;
+  }
   if (size == 0U) {
     fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
              "cache operation has an empty range"};
@@ -637,6 +1088,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
   auto& cache = operation == CacheOperation::InstructionInvalidate
                     ? caches.instruction
                     : caches.data;
+  impl_->revoke_dispatch();
   impl_->operate(cache, operation, first.physical_address, size);
   return true;
 }
@@ -650,7 +1102,16 @@ bool MachineMemory::cache_all(const cpu::CpuState& state,
   if (!impl_->core_supported(state, kMainRamPhysicalBase, fault)) {
     return false;
   }
+  if (operation != CacheOperation::DataWriteback &&
+      operation != CacheOperation::DataInvalidate &&
+      operation != CacheOperation::DataWritebackInvalidate &&
+      operation != CacheOperation::InstructionInvalidate) {
+    fault = {cpu::MemoryFaultKind::BusError, kMainRamPhysicalBase,
+             "cache operation selector is unsupported"};
+    return false;
+  }
   auto& caches = impl_->caches(state.core);
+  impl_->revoke_dispatch();
   if (operation == CacheOperation::InstructionInvalidate) {
     Impl::invalidate(caches.instruction);
     return true;
@@ -767,6 +1228,7 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
     }
     return false;
   }
+  impl_->revoke_dispatch();
   value = impl_->bus_read(canonical, size);
   return true;
 }
@@ -785,6 +1247,7 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
     }
     return false;
   }
+  impl_->revoke_dispatch();
   impl_->bus_write(canonical, value, size);
   return true;
 }
@@ -806,6 +1269,7 @@ bool MachineMemory::device_write_bytes(
                              fault)) {
     return false;
   }
+  impl_->revoke_dispatch();
   auto& backing = impl_->backing(canonical);
   const auto offset = Impl::backing_offset(canonical);
   std::copy(bytes.begin(), bytes.end(), backing.begin() + offset);
@@ -825,6 +1289,7 @@ std::uint64_t MachineMemory::drain_and_snapshot() {
     throw std::logic_error(
         "snapshot precedes LoadCore installation seal");
   }
+  impl_->revoke_dispatch();
   impl_->runtime_accessed = true;
   impl_->drain(impl_->main.data);
   if (impl_->media_engine != nullptr) {

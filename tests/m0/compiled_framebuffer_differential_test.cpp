@@ -18,6 +18,8 @@ extern "C" int psprecomp_generated_framebuffer_delay_taken(
     PspCompiledRuntime*, PspCompiledExitV1*);
 extern "C" int psprecomp_generated_framebuffer_delay_fallthrough(
     PspCompiledRuntime*, PspCompiledExitV1*);
+extern "C" int psprecomp_generated_store_burst(PspCompiledRuntime*,
+                                                 PspCompiledExitV1*);
 
 namespace {
 
@@ -33,6 +35,10 @@ constexpr std::uint32_t kUncachedVramAddress =
     pmem::kVramPhysicalBase | 0x40000000U;
 constexpr std::uint32_t kPixelCount = 480U * 272U;
 constexpr std::uint32_t kInitialPixel = 0xff000000U;
+constexpr std::uint32_t kStoreBurstCode =
+    pmem::kMainRamPhysicalBase + 0x2000U;
+constexpr std::uint32_t kStoreBurstData =
+    pmem::kMainRamPhysicalBase + 0x3000U;
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
@@ -77,6 +83,15 @@ std::vector<std::uint8_t> framebuffer_program() {
   return bytes;
 }
 
+std::vector<std::uint8_t> store_burst_program() {
+  std::vector<std::uint8_t> bytes;
+  for (const auto word : {sw(9U, 8U, 0), sw(10U, 8U, 4),
+                          sw(11U, 8U, 8), sw(12U, 8U, 12)}) {
+    append_word(bytes, word);
+  }
+  return bytes;
+}
+
 class ProbeMemory final : public pcpu::Memory {
  public:
   ProbeMemory() {
@@ -87,6 +102,91 @@ class ProbeMemory final : public pcpu::Memory {
       words[kProgramAddress + static_cast<std::uint32_t>(index * 4U)] =
           program[index];
     }
+  }
+
+  pcpu::MemoryCapabilityStatus begin_dispatch(
+      const void* owner, const std::uint64_t generation,
+      const pcpu::CpuState&, pcpu::MemoryDispatchToken& token) noexcept override {
+    if (!capability_enabled) {
+      return pcpu::MemoryCapabilityStatus::Unsupported;
+    }
+    if (owner == nullptr || capability_owner != nullptr || generation == 0U) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    capability_owner = owner;
+    capability_generation = generation;
+    token_words(token) = {kDispatchMagic,
+                          reinterpret_cast<std::uintptr_t>(owner), generation,
+                          0U, 0U, 0U, 0U, 0U};
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  bool dispatch_active(const void* owner,
+                       const pcpu::MemoryDispatchToken& token,
+                       const pcpu::CpuState&) const noexcept override {
+    const auto& encoded = token_words(token);
+    return capability_enabled && capability_owner == owner &&
+           encoded[0] == kDispatchMagic &&
+           encoded[1] == reinterpret_cast<std::uintptr_t>(owner) &&
+           encoded[2] == capability_generation;
+  }
+
+  pcpu::MemoryCapabilityStatus release_dispatch(
+      const void* owner,
+      const pcpu::MemoryDispatchToken& token) noexcept override {
+    pcpu::CpuState state(pcpu::CoreId::Main);
+    if (!dispatch_active(owner, token, state)) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    capability_owner = nullptr;
+    capability_generation = 0U;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus acquire_cached_store_lease(
+      const pcpu::MemoryDispatchToken& token, const pcpu::CpuState& state,
+      const std::uint32_t address, const std::uint32_t size,
+      pcpu::CachedStoreLease& lease) noexcept override {
+    if (!capability_enabled) {
+      return pcpu::MemoryCapabilityStatus::Unsupported;
+    }
+    if (!dispatch_active(capability_owner, token, state)) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    ++lease_acquires;
+    auto& encoded = lease_words(lease);
+    if (encoded[0] == kLeaseMagic &&
+        encoded[3] == capability_generation) {
+      ++lease_reuses;
+    } else {
+      ++lease_authorizations;
+    }
+    encoded = {kLeaseMagic, address, size, capability_generation,
+               0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus commit_cached_store_lease(
+      const pcpu::MemoryDispatchToken& token,
+      const pcpu::CachedStoreLease& lease,
+      const std::uint32_t value) noexcept override {
+    pcpu::CpuState state(pcpu::CoreId::Main);
+    const auto& encoded = lease_words(lease);
+    if (!dispatch_active(capability_owner, token, state) ||
+        encoded[0] != kLeaseMagic ||
+        encoded[3] != capability_generation) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    ++lease_commits;
+    words[static_cast<std::uint32_t>(encoded[1])] = value;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus dispatch_barrier(
+      pcpu::MemoryBarrierReason) noexcept override {
+    capability_owner = nullptr;
+    capability_generation = 0U;
+    return pcpu::MemoryCapabilityStatus::Success;
   }
 
   bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
@@ -148,6 +248,34 @@ class ProbeMemory final : public pcpu::Memory {
   bool throw_on_store{};
   std::uint32_t fetch_count{};
   std::uint32_t store_count{};
+  static constexpr std::uint64_t kDispatchMagic = UINT64_C(0x4453504252535431);
+  static constexpr std::uint64_t kLeaseMagic = UINT64_C(0x4c53454252535431);
+  bool capability_enabled{};
+  const void* capability_owner{};
+  std::uint64_t capability_generation{};
+  std::uint32_t lease_acquires{};
+  std::uint32_t lease_authorizations{};
+  std::uint32_t lease_reuses{};
+  std::uint32_t lease_commits{};
+};
+
+class AcceptingSchedulerHooks final : public pcpu::SchedulerHooks {
+ public:
+  bool before_barrier(const pcpu::BarrierReason reason, pcpu::CoreId,
+                      pcpu::CoreId,
+                      std::uint64_t) noexcept override {
+    reasons.push_back(reason);
+    return accept;
+  }
+
+  void deliver_event(const pcpu::ScheduledEvent&, pcpu::CpuState&,
+                     pcpu::CpuState&) noexcept override {
+    ++delivered;
+  }
+
+  std::vector<pcpu::BarrierReason> reasons;
+  std::uint32_t delivered{};
+  bool accept{true};
 };
 
 pcpu::CpuState framebuffer_state(const std::uint32_t pixels) {
@@ -690,6 +818,234 @@ void authoritative_machine_memory_classified_store() {
         "classified store bypassed authoritative D-cache semantics");
 }
 
+void generated_store_burst_uses_one_retained_authorization() {
+  constexpr std::array<std::uint32_t, 4> kStored = {
+      0x44332211U, 0x88776655U, 0xccbbaa99U, 0x0fedcba9U};
+  ProbeMemory memory;
+  memory.words.clear();
+  memory.capability_enabled = true;
+  const auto program = std::array<std::uint32_t, 4>{
+      sw(9U, 8U, 0), sw(10U, 8U, 4), sw(11U, 8U, 8), sw(12U, 8U, 12)};
+  for (std::size_t index = 0U; index < program.size(); ++index) {
+    memory.words[kStoreBurstCode +
+                 static_cast<std::uint32_t>(index * 4U)] = program[index];
+  }
+  auto state = framebuffer_state(0U);
+  state.pc = kStoreBurstCode;
+  state.next_pc = kStoreBurstCode + 4U;
+  state.in_delay_slot = false;
+  state.delay_slot_owner_pc = 0U;
+  state.write_gpr(8U, kStoreBurstData);
+  for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+    state.write_gpr(static_cast<std::uint8_t>(9U + lane), kStored[lane]);
+  }
+
+  PspCompiledRuntime runtime(state, memory, pcpu::InstructionTiming{}, 4U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_store_burst(&runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 4U &&
+            memory.lease_acquires == 4U &&
+            memory.lease_authorizations == 1U &&
+            memory.lease_reuses == 3U && memory.lease_commits == 4U &&
+            memory.store_count == 0U,
+        "generated store burst bypassed retained lease authorization");
+  for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+    const auto address =
+        kStoreBurstData + static_cast<std::uint32_t>(lane * 4U);
+    check(memory.words[address] == kStored[lane],
+          "generated retained-lease store wrote the wrong lane");
+  }
+}
+
+void generated_store_burst_matches_interpreter() {
+  constexpr std::array<std::uint32_t, 4> kInitial = {
+      0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
+  constexpr std::array<std::uint32_t, 4> kStored = {
+      0x44332211U, 0x88776655U, 0xccbbaa99U, 0x0fedcba9U};
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  pcpu::MemoryFault fault;
+
+  for (auto* memory : {&interpreted_memory, &compiled_memory}) {
+    check(memory->device_write_bytes(kStoreBurstCode, store_burst_program(),
+                                     fault),
+          fault.message);
+    for (std::size_t lane = 0U; lane < kInitial.size(); ++lane) {
+      check(memory->device_write(
+                kStoreBurstData + static_cast<std::uint32_t>(lane * 4U),
+                kInitial[lane], 4U, fault),
+            fault.message);
+    }
+  }
+
+  auto make_state = [&] {
+    auto state = framebuffer_state(0U);
+    state.pc = kStoreBurstCode;
+    state.next_pc = kStoreBurstCode + 4U;
+    state.in_delay_slot = false;
+    state.delay_slot_owner_pc = 0U;
+    state.write_gpr(8U, kStoreBurstData);
+    for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+      state.write_gpr(static_cast<std::uint8_t>(9U + lane), kStored[lane]);
+    }
+    return state;
+  };
+  auto interpreted = make_state();
+  auto compiled = make_state();
+
+  std::uint32_t primed = 0U;
+  check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                    kStoreBurstData, 4U, primed, fault) &&
+            primed == kInitial[0],
+        "interpreter store-burst target line did not pre-prime");
+  check(compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                 kStoreBurstData, 4U, primed, fault) &&
+            primed == kInitial[0],
+        "compiled store-burst target line did not pre-prime");
+
+  step_interpreter(interpreted, interpreted_memory, 4U);
+  PspCompiledRuntime runtime(compiled, compiled_memory,
+                             pcpu::InstructionTiming{}, 4U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_store_burst(&runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 4U &&
+            output.pc == kStoreBurstCode + 16U &&
+            compiled.pc == kStoreBurstCode + 16U &&
+            compiled.next_pc == kStoreBurstCode + 20U &&
+            compiled.retired_cycles == 4U,
+        "generated store burst returned the wrong exact retirement exit");
+  check(same_cpu_state(compiled, interpreted),
+        "generated store-burst CPU state differs from interpreter");
+
+  for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+    const auto address =
+        kStoreBurstData + static_cast<std::uint32_t>(lane * 4U);
+    std::uint32_t interpreted_cached = 0U;
+    std::uint32_t compiled_cached = 0U;
+    std::uint32_t interpreted_backing = 0U;
+    std::uint32_t compiled_backing = 0U;
+    check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                      address, 4U, interpreted_cached, fault) &&
+              compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                       address, 4U, compiled_cached, fault) &&
+              interpreted_cached == kStored[lane] &&
+              compiled_cached == kStored[lane],
+          "store-burst D-cache-visible lane differs from its exact value");
+    check(interpreted_memory.device_read(address, 4U, interpreted_backing,
+                                         fault) &&
+              compiled_memory.device_read(address, 4U, compiled_backing,
+                                          fault) &&
+              interpreted_backing == kInitial[lane] &&
+              compiled_backing == kInitial[lane],
+          "store-burst dirty line leaked to physical backing before writeback");
+  }
+}
+
+void scheduler_revokes_production_dispatch_before_effects() {
+  constexpr std::uint32_t kCode = pmem::kMainRamPhysicalBase + 0x4800U;
+  constexpr std::uint32_t kNop = 0U;
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  const auto make_block = [](const pcpu::CpuState& state) {
+    return PspCompiledBlockV1{
+        PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,
+        static_cast<std::uint32_t>(sizeof(PspCompiledBlockV1)),
+        state.pc,
+        state.next_pc,
+        state.delay_slot_owner_pc,
+        PSPRECOMP_COMPILED_PROFILE_MAIN,
+        state.in_delay_slot ? 1U : 0U,
+        0U,
+        state.provenance.instruction_visibility_epoch,
+        state.provenance.module.c_str(),
+        state.provenance.segment.c_str(),
+        state.provenance.edge.c_str(),
+        state.provenance.post_relocation_digest.c_str(),
+        state.provenance.last_executable_writer.c_str()};
+  };
+
+  {
+    pmem::MachineMemory memory(profile);
+    pcpu::MemoryFault fault;
+    check(memory.device_write(kCode, kNop, 4U, fault), fault.message);
+    pcpu::CpuState main(pcpu::CoreId::Main, kCode);
+    pcpu::CpuState media(pcpu::CoreId::MediaEngine);
+    media.runnable = false;
+    PspCompiledRuntime runtime(main, memory, timing, 1U);
+    const auto block = make_block(main);
+    PspCompiledExitV1 output{};
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "scheduled-event dispatch setup failed");
+
+    pcpu::CooperativeScheduler scheduler;
+    AcceptingSchedulerHooks hooks;
+    hooks.accept = false;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 1U);
+    const auto rejected = scheduler.run(main, media, memory, interpreter, 0U,
+                                        timing, &hooks);
+    check(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.events == 0U && hooks.delivered == 0U &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, kCode, kNop, &output) == 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER,
+          "rejected event hook lost the pre-effect dispatch barrier");
+    hooks.accept = true;
+    const auto retried = scheduler.run(main, media, memory, interpreter, 0U,
+                                       timing, &hooks);
+    check(retried.events == 1U && hooks.delivered == 1U &&
+              hooks.reasons ==
+                  std::vector<pcpu::BarrierReason>{
+                      pcpu::BarrierReason::ScheduledEvent,
+                      pcpu::BarrierReason::ScheduledEvent},
+          "rejected scheduled event did not remain pending for exact retry");
+  }
+
+  {
+    constexpr std::uint32_t kIe = 1U << 0U;
+    constexpr std::uint32_t kIp2 = 1U << 10U;
+    pmem::MachineMemory memory(profile);
+    pcpu::MemoryFault fault;
+    check(memory.device_write(kCode, kNop, 4U, fault), fault.message);
+    pcpu::CpuState main(pcpu::CoreId::Main, kCode);
+    main.cop0.status = kIe | kIp2;
+    main.cop0.cause = kIp2;
+    pcpu::CpuState media(pcpu::CoreId::MediaEngine);
+    media.runnable = false;
+    PspCompiledRuntime runtime(main, memory, timing, 1U);
+    const auto block = make_block(main);
+    PspCompiledExitV1 output{};
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "interrupt dispatch setup failed");
+
+    pcpu::CooperativeScheduler scheduler;
+    AcceptingSchedulerHooks hooks;
+    hooks.accept = false;
+    const auto rejected = scheduler.run(main, media, memory, interpreter, 0U,
+                                        timing, &hooks);
+    check(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.interrupts == 0U && !main.pending_exception &&
+              psprecomp_compiled_leave(&runtime, &output) == 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER,
+          "rejected interrupt hook crossed the pre-effect barrier");
+    hooks.accept = true;
+    const auto retried = scheduler.run(main, media, memory, interpreter, 0U,
+                                       timing, &hooks);
+    check(retried.interrupts == 1U && main.pending_exception &&
+              hooks.reasons ==
+                  std::vector<pcpu::BarrierReason>{
+                      pcpu::BarrierReason::InterruptAdmission,
+                      pcpu::BarrierReason::InterruptAdmission},
+          "rejected interrupt did not remain pending for exact retry");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -699,6 +1055,9 @@ int main() {
     event_recovery_matches_interpreter();
     generated_guard_and_fault_probes();
     authoritative_machine_memory_classified_store();
+    generated_store_burst_uses_one_retained_authorization();
+    generated_store_burst_matches_interpreter();
+    scheduler_revokes_production_dispatch_before_effects();
     std::cout << "compiled framebuffer differential passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception& exception) {

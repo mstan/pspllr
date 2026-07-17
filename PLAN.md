@@ -145,9 +145,7 @@ therefore retains the per-access site for one static access and selects a lease
 for four or sixteen proven same-line, barrier-free accesses under GCC. MSVC
 reverses the one-access timing while preserving the longer-block lease wins, so
 the policy is not portable evidence for an ABI freeze. P0 still requires
-shipping dispatcher/call/mapping/device/other-CPU barrier integration,
-runtime-owned cache lease/generation wiring beyond the now-authoritative
-compiled-runtime identity binding,
+a general shipping dispatcher plus call/mapping/other-CPU barrier integration,
 specialized uncached/scratchpad/VRAM/MMIO/boot-ROM paths, realistic emitted workloads, a
 code-size budget, the remaining compiler/LTO/tcc matrix, and a
 measurement-backed ABI choice. The crucible contracts do not freeze the ABI or
@@ -156,18 +154,28 @@ removes privilege, core, and canonical-address claims from generated C
 entirely. `PspCompiledRuntime` captures its runtime-owned dispatch core at construction,
 mints a nonzero invocation generation, snapshots the live
 `CpuState::effective_privilege` and complete execution provenance at entry,
-and rechecks all four before instruction, classification, retirement, and
-leave effects. An optional `Memory` capability lets `MachineMemory` prove a
-cached Main-RAM span through its live `CpuState`, pinned core profile, and
-authoritative `AddressMap`; eligible staged stores reclassify immediately
-before the unchanged generic `Memory::store` commit. Unknown cores, invalid or
-drifting KSU/EXL/ERL, provenance/visibility drift, stale or throwing
-classifiers, and capability absence reject or retain the generic path before
-architectural effects. A direct `MachineMemory` probe preserves D-cache
-visibility on the eligible path. This closes the generated-code parallel
-privilege/core ABI for the first compiled slice, but does not yet provide a
-general dispatcher, runtime-owned cache-line lease/generation API, or barrier
-wiring for calls, mappings, devices, events, and core handoff. M0
+and rechecks all four before instruction, authorization, retirement, and leave
+effects. An optional `Memory` capability now gives `PspCompiledRuntime`
+exclusive opaque ownership of a `MachineMemory` dispatch. Hit-only store
+authorization binds one resident Main-RAM D-cache line to the exact memory,
+owner, invocation, core, effective privilege, set, way, tag, and nonwrapping
+set generation. After each atomic scalar commit, the same opaque lease may
+authorize another exact same-line span without a second set/tag search.
+Unsupported spans and misses retain the authoritative generic store path;
+stale, foreign, malformed, or conflicting authority exits before staged CPU
+or memory effects. Generic and leased cached stores share byte writes,
+dirtying, and per-byte cache-age behavior. Cache operations, device actions,
+snapshots, scheduled events, and interrupt admission revoke production
+ownership before their effects; rejected scheduler hooks leave their source
+pending for exact retry. Runtime failure, clean leave, and destruction release
+ownership, and rejected clean release is terminal rather than completion.
+Unknown cores, invalid or drifting KSU/EXL/ERL, provenance/visibility drift,
+counter exhaustion, and capability absence fail closed or retain the generic
+path as appropriate. This closes the generated-code parallel privilege/core
+ABI and the first production scalar-store lease for the compiled slice, but
+does not yet provide a general dispatcher, call/mapping/core-handoff barriers,
+load or instruction-fetch leases, specialized non-RAM paths, or precise
+terminal replay. M0
 still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
 evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
 remaining scheduler boundaries, and execution of the authoritative corpus to
@@ -199,10 +207,17 @@ earlier test-owned state/store ABI, but remains an exact synthetic topology
 with empty fixture identity, interpreter fallback for unregistered interior
 entries, and no general dispatcher, exception/replay path, or final memory ABI.
 It therefore does not change the 14-PRX instruction burndown and does not claim
-M1 parity. The authoritative identity/classification follow-on likewise does
-not change that burndown: it hardens the already-generated store boundary and
-keeps every commit on `MachineMemory`, without claiming a shipping fast cache
-lease or general compiled dispatch.
+M1 parity. The authoritative identity/lease follow-on likewise does not change
+that burndown: a second exact generated artifact executes four contiguous
+same-line `SW` instructions through one runtime-owned authorization and three
+retained reuses. Instrumentation requires four lease commits and zero generic
+stores, while a separate real-`MachineMemory` differential matches complete
+CPU state, D-cache-visible values, dirty physical-backing isolation, and exact
+retirement. Ownership, stale generation, malformed capability, release,
+cache/device/snapshot, event/interrupt rejection-and-retry, budget, fault, host
+exception, and delay-resumption probes pass all 28 registered tests under both
+MinGW and MSVC. This is an architecturally valid compiled store block, not a
+general compiled dispatcher, full cosim campaign, P0, M0, or M1 claim.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

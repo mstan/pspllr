@@ -8,7 +8,9 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace {
 
@@ -20,6 +22,27 @@ static_assert(noexcept(std::declval<const pmem::MachineMemory&>()
                                std::declval<const pcpu::CpuState&>(), 0U,
                                1U)),
               "cached Main RAM capability must remain noexcept");
+static_assert(!std::is_copy_constructible_v<pcpu::MemoryDispatchToken> &&
+                  !std::is_move_constructible_v<pcpu::MemoryDispatchToken> &&
+                  !std::is_copy_constructible_v<pcpu::CachedStoreLease> &&
+                  !std::is_move_constructible_v<pcpu::CachedStoreLease>,
+              "memory authorities must remain opaque and non-copyable");
+
+class CapabilityDefaultMemory final : public pcpu::Memory {
+ public:
+  bool fetch_u32(const pcpu::CpuState&, std::uint32_t, std::uint32_t&,
+                 pcpu::MemoryFault&) override { return false; }
+  bool load(const pcpu::CpuState&, std::uint32_t, std::uint32_t,
+            std::uint32_t&, pcpu::MemoryFault&) override { return false; }
+  bool store(const pcpu::CpuState&, std::uint32_t, std::uint32_t,
+             std::uint32_t, pcpu::MemoryFault&) override { return false; }
+  bool load_u32x4(const pcpu::CpuState&, std::uint32_t,
+                  std::array<std::uint32_t, 4>&,
+                  pcpu::MemoryFault&) override { return false; }
+  bool store_u32x4(const pcpu::CpuState&, std::uint32_t,
+                   const std::array<std::uint32_t, 4>&,
+                   pcpu::MemoryFault&) override { return false; }
+};
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
@@ -71,6 +94,28 @@ void cache_op(pmem::MachineMemory& memory, const pcpu::CpuState& state,
   pcpu::MemoryFault fault;
   check(memory.cache_operation(state, operation, address, 4U, fault),
         fault.message);
+}
+
+void test_default_dispatch_capability_is_unsupported() {
+  CapabilityDefaultMemory memory;
+  pcpu::CpuState state(pcpu::CoreId::Main);
+  pcpu::MemoryDispatchToken token;
+  pcpu::CachedStoreLease lease;
+  const int owner = 0;
+  check(memory.begin_dispatch(&owner, 1U, state, token) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            !memory.dispatch_active(&owner, token, state) &&
+            memory.acquire_cached_store_lease(token, state, 0x08000000U,
+                                               4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.commit_cached_store_lease(token, lease, 0x12345678U) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.release_dispatch(&owner, token) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::ScheduledEvent) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "base Memory dispatch capability did not fail closed");
 }
 
 void test_data_alias_and_core_visibility() {
@@ -539,6 +584,366 @@ void test_cached_main_ram_classification_capability() {
         "classification changed authoritative physical backing");
 }
 
+void test_cached_store_dispatch_lease() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pmem::MachineMemory foreign(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x5000U;
+  constexpr std::uint32_t set_stride = 128U * 64U;
+  const int owner = 0;
+  const int other_owner = 0;
+
+  write_device(memory, address, 0x11223344U);
+  check(read_data(memory, main, address) == 0x11223344U,
+        "lease setup did not prime the D-cache line");
+
+  pcpu::MemoryDispatchToken token;
+  pcpu::MemoryDispatchToken busy_token;
+  pcpu::MemoryDispatchToken forged_token;
+  check(memory.begin_dispatch(&owner, 1U, main, token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_active(&owner, token, main) &&
+            !memory.dispatch_active(&other_owner, token, main) &&
+            memory.begin_dispatch(&other_owner, 2U, main, busy_token) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.release_dispatch(&owner, forged_token) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.dispatch_active(&owner, token, main),
+        "dispatch owner, busy, or forged-token checks diverged");
+
+  pcpu::CachedStoreLease lease;
+  check(memory.acquire_cached_store_lease(token, main, address, 4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            foreign.commit_cached_store_lease(token, lease, 0xdeadbeefU) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.commit_cached_store_lease(token, lease, 0xa1b2c3d4U) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(token, main, address + 4U, 4U,
+                                               lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.commit_cached_store_lease(token, lease, 0x55667788U) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(token, main, address + 64U,
+                                               4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.commit_cached_store_lease(token, lease, 0xdeadbeefU) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.dispatch_active(&owner, token, main) &&
+            read_data(memory, main, address) == 0xa1b2c3d4U &&
+            read_data(memory, main, address + 4U) == 0x55667788U,
+        "lease was not exact, same-line reusable, or cross-line fail-closed");
+  check(read_device(memory, address) == 0x11223344U,
+        "lease commit bypassed the authoritative dirty D-cache line");
+  check(!memory.dispatch_active(&owner, token, main),
+        "device read did not revoke compiled dispatch");
+  cache_op(memory, main, pmem::CacheOperation::DataWriteback, address);
+  check(read_device(memory, address) == 0xa1b2c3d4U,
+        "lease commit did not survive authoritative D-cache writeback");
+
+  pcpu::MemoryDispatchToken second;
+  check(memory.begin_dispatch(&owner, 1U, main, second) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "a new runtime could not start its nonzero invocation generation");
+  pcpu::CachedStoreLease released;
+  check(memory.acquire_cached_store_lease(second, main, address, 4U,
+                                           released) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, second) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.commit_cached_store_lease(second, released,
+                                              0x55667788U) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            read_data(memory, main, address) == 0xa1b2c3d4U,
+        "release did not consume the outstanding lease atomically");
+
+  // A hit-only miss must neither fill nor evict. Keep two same-set lines
+  // resident, reject a third, then prove the first still qualifies.
+  const auto second_address = address + set_stride;
+  const auto miss_address = second_address + set_stride;
+  check(read_data(memory, main, second_address) == 0U,
+        "same-set lease miss setup failed");
+  pcpu::MemoryDispatchToken hit_only;
+  check(memory.begin_dispatch(&owner, 3U, main, hit_only) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "hit-only dispatch setup failed");
+  pcpu::CachedStoreLease untouched;
+  check(memory.acquire_cached_store_lease(hit_only, main, miss_address, 4U,
+                                           untouched) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(hit_only, main, address, 4U,
+                                               untouched) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, hit_only) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "lease miss filled, evicted, or mutated replacement state");
+
+  // Ordinary CPU traffic is not an implicit barrier, but replacement changes
+  // the set identity generation and must stale the outstanding authority.
+  pcpu::MemoryDispatchToken conflict;
+  pcpu::CachedStoreLease stale;
+  check(memory.begin_dispatch(&owner, 4U, main, conflict) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(conflict, main, address, 4U,
+                                               stale) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            read_data(memory, main, miss_address) == 0U &&
+            memory.dispatch_active(&owner, conflict, main) &&
+            memory.commit_cached_store_lease(conflict, stale,
+                                              0x99999999U) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.release_dispatch(&owner, conflict) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "conflict replacement did not stale its outstanding lease");
+}
+
+void test_retained_lease_staleness_and_generic_lru_parity() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::CacheProfile one_way;
+  one_way.main_cpu = {64U, 1U, 1U};
+  pmem::MachineMemory generic(profile, one_way);
+  pmem::MachineMemory leased(profile, one_way);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t first = pmem::kMainRamPhysicalBase + 0x7000U;
+  constexpr std::uint32_t conflict = first + 64U;
+  constexpr std::uint32_t stored = 0xcafebabeU;
+  const int owner = 0;
+
+  for (auto* memory : {&generic, &leased}) {
+    write_device(*memory, first, 0x01020304U);
+    write_device(*memory, conflict, 0x11121314U);
+    check(read_data(*memory, main, first) == 0x01020304U,
+          "retained-lease parity setup failed");
+  }
+  check(generic.cpu_write(main, first, stored, 4U, fault), fault.message);
+
+  pcpu::MemoryDispatchToken token;
+  pcpu::CachedStoreLease lease;
+  check(leased.begin_dispatch(&owner, 1U, main, token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            leased.acquire_cached_store_lease(token, main, first, 4U,
+                                               lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            leased.commit_cached_store_lease(token, lease, stored) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "retained-lease parity commit failed");
+
+  check(read_data(generic, main, conflict) == 0x11121314U &&
+            read_data(leased, main, conflict) == 0x11121314U &&
+            leased.dispatch_active(&owner, token, main),
+        "ordinary conflict load diverged or became an implicit barrier");
+  check(leased.acquire_cached_store_lease(token, main, first, 4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            leased.commit_cached_store_lease(token, lease, 0xdeadbeefU) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            generic.physical_ram() == leased.physical_ram(),
+        "retained lease survived replacement or changed generic LRU effects");
+  check(leased.release_dispatch(&owner, token) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "retained-lease fallback prevented dispatch release");
+}
+
+void test_cached_store_lease_rejections_and_barriers() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x6400U;
+  const int owner = 0;
+  pcpu::MemoryFault fault;
+  write_device(memory, address, 0x01020304U);
+  check(read_data(memory, main, address) == 0x01020304U,
+        "lease rejection setup failed");
+
+  pcpu::MemoryDispatchToken token;
+  check(memory.begin_dispatch(&owner, 1U, main, token) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "lease rejection dispatch setup failed");
+  std::uint32_t rejected_device_value = 0xa5a5a5a5U;
+  check(!memory.device_read(0x20000000U, 4U, rejected_device_value, fault) &&
+            rejected_device_value == 0xa5a5a5a5U &&
+            !memory.cache_operation(main, pmem::CacheOperation::DataInvalidate,
+                                    0xffffffffU, 4U, fault) &&
+            !memory.cache_all(main, static_cast<pmem::CacheOperation>(255U),
+                              fault) &&
+            memory.dispatch_active(&owner, token, main),
+        "rejected device/cache request revoked unrelated dispatch");
+  pcpu::CachedStoreLease rejected;
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me(pcpu::CoreId::MediaEngine);
+  check(memory.acquire_cached_store_lease(token, main, address, 0U,
+                                           rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, main, address, 3U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, main, address + 1U, 2U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, main,
+                                               (address & ~63U) + 63U, 2U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, main,
+                                               address | 0x40000000U, 4U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, main,
+                                               pmem::kVramPhysicalBase, 4U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(token, user, address, 4U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.acquire_cached_store_lease(token, me, address, 4U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.acquire_cached_store_lease(token, main, address, 4U,
+                                               rejected) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "address, size, alignment, core, or privilege lease gate diverged");
+
+  check(memory.cache_operation(main, pmem::CacheOperation::DataInvalidate,
+                               address, 4U, fault) &&
+            !memory.dispatch_active(&owner, token, main) &&
+            memory.commit_cached_store_lease(token, rejected,
+                                              0xdeadbeefU) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "range cache operation did not revoke before its effect");
+  check(read_data(memory, main, address) == 0x01020304U,
+        "rejected stale lease changed the invalidated line");
+
+  pcpu::MemoryDispatchToken cache_all_token;
+  check(memory.begin_dispatch(&owner, 2U, main, cache_all_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.cache_all(main, pmem::CacheOperation::DataInvalidate,
+                             fault) &&
+            !memory.dispatch_active(&owner, cache_all_token, main),
+        "cache-all did not revoke compiled dispatch");
+
+  check(read_data(memory, main, address) == 0x01020304U,
+        "cache-all barrier setup did not refill");
+  pcpu::MemoryDispatchToken device_token;
+  check(memory.begin_dispatch(&owner, 3U, main, device_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.device_write(address, 0x55667788U, 4U, fault) &&
+            !memory.dispatch_active(&owner, device_token, main),
+        "device action did not revoke compiled dispatch");
+
+  pcpu::MemoryDispatchToken device_bytes_token;
+  check(memory.begin_dispatch(&owner, 31U, main, device_bytes_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.device_write_bytes(address + 4U,
+                                      std::vector<std::uint8_t>{0x5aU},
+                                      fault) &&
+            !memory.dispatch_active(&owner, device_bytes_token, main),
+        "device byte write did not revoke compiled dispatch");
+
+  pcpu::MemoryDispatchToken explicit_token;
+  check(memory.begin_dispatch(&owner, 4U, main, explicit_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::InterruptAdmission) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !memory.dispatch_active(&owner, explicit_token, main),
+        "explicit attributed barrier did not revoke compiled dispatch");
+
+  pcpu::MemoryDispatchToken malformed_barrier_token;
+  check(memory.begin_dispatch(&owner, 41U, main, malformed_barrier_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_barrier(
+                static_cast<pcpu::MemoryBarrierReason>(255U)) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            !memory.dispatch_active(&owner, malformed_barrier_token, main),
+        "malformed barrier reason did not reject after revocation");
+
+  pcpu::MemoryDispatchToken snapshot_token;
+  check(memory.begin_dispatch(&owner, 5U, main, snapshot_token) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "snapshot barrier setup failed");
+  static_cast<void>(memory.drain_and_snapshot());
+  check(!memory.dispatch_active(&owner, snapshot_token, main),
+        "snapshot did not revoke compiled dispatch before draining");
+
+  pcpu::CpuState user_dispatch(pcpu::CoreId::Main);
+  user_dispatch.set_base_privilege(pcpu::PrivilegeMode::User);
+  check(read_data(memory, user_dispatch, address) == 0x55667788U,
+        "user dispatch lease setup failed");
+  pcpu::MemoryDispatchToken user_token;
+  pcpu::CachedStoreLease privilege_lease;
+  check(memory.begin_dispatch(&owner, 6U, user_dispatch, user_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(
+                user_token, user_dispatch, address | 0x80000000U, 4U,
+                privilege_lease) == pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.acquire_cached_store_lease(user_token, user_dispatch,
+                                               address, 4U,
+                                               privilege_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, user_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "user dispatch accepted K0 or rejected its cached KU0 line");
+
+  pcpu::CpuState exl(pcpu::CoreId::Main);
+  exl.cop0.status = (1U << 3U) | (1U << 1U);
+  pcpu::MemoryDispatchToken exl_token;
+  check(memory.begin_dispatch(&owner, 7U, exl, exl_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(exl_token, exl,
+                                               address | 0x80000000U, 4U,
+                                               privilege_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, exl_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "EXL did not bind effective Kernel privilege to the lease");
+
+  pcpu::CpuState erl(pcpu::CoreId::Main);
+  erl.set_base_privilege(pcpu::PrivilegeMode::User);
+  erl.cop0.status |= 1U << 2U;
+  pcpu::MemoryDispatchToken erl_token;
+  check(memory.begin_dispatch(&owner, 8U, erl, erl_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(erl_token, erl,
+                                               address | 0x80000000U, 4U,
+                                               privilege_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, erl_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "ERL did not bind effective Kernel privilege to the lease");
+
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  check(read_data(memory, media_engine, address) == 0x55667788U,
+        "ME dispatch lease setup failed");
+  pcpu::MemoryDispatchToken me_token;
+  check(memory.begin_dispatch(&owner, 9U, media_engine, me_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(me_token, media_engine,
+                                               address, 4U,
+                                               privilege_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, me_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "pinned ME core could not acquire its own exact D-cache lease");
+
+  pcpu::CpuState invalid_ksu(pcpu::CoreId::Main);
+  invalid_ksu.cop0.status = 1U << 3U;
+  pcpu::CpuState unknown(static_cast<pcpu::CoreId>(255U));
+  pcpu::MemoryDispatchToken invalid;
+  check(memory.begin_dispatch(&owner, 10U, invalid_ksu, invalid) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.begin_dispatch(&owner, 10U, unknown, invalid) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.begin_dispatch(nullptr, 10U, main, invalid) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.begin_dispatch(&owner, 0U, main, invalid) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "invalid KSU/core/owner/generation gained dispatch authority");
+}
+
 void test_exception_vector_fetch_uses_kernel_mapping() {
   auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
   pmem::MachineMemory memory(profile);
@@ -628,10 +1033,50 @@ void test_invalid_ksu_rejects_before_memory_effects() {
         "invalid-KSU rejection corrupted the preexisting valid cache line");
 }
 
+void test_unknown_core_rejects_before_memory_effects() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x3800U;
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  check(memory.cpu_write(main, address, 0x55667788U, 4U, fault) &&
+            read_device(memory, address) == 0U,
+        "unknown-core setup did not remain dirty in Main D-cache");
+
+  for (const auto raw_core : {2U, 255U}) {
+    pcpu::CpuState invalid(static_cast<pcpu::CoreId>(raw_core));
+    std::uint32_t scalar = 0xa5a5a5a5U;
+    std::array<std::uint32_t, 4> quad = {
+        0xaaaaaaaaU, 0xbbbbbbbbU, 0xccccccccU, 0xddddddddU};
+    const auto quad_sentinel = quad;
+    check(!memory.fetch_u32(invalid, address, scalar, fault) &&
+              fault.kind == pcpu::MemoryFaultKind::BusError &&
+              !memory.cpu_read(invalid, pmem::CpuReadKind::Data, address, 4U,
+                               scalar, fault) &&
+              !memory.cpu_write(invalid, address, 0xdeadbeefU, 4U, fault) &&
+              !memory.load_u32x4(invalid, address, quad, fault) &&
+              !memory.store_u32x4(invalid, address, quad, fault) &&
+              !memory.cache_operation(
+                  invalid, pmem::CacheOperation::DataWriteback, address, 16U,
+                  fault) &&
+              !memory.cache_all(
+                  invalid, pmem::CacheOperation::DataWriteback, fault) &&
+              scalar == 0xa5a5a5a5U && quad == quad_sentinel &&
+              read_device(memory, address) == 0U,
+          "unknown core reached memory/cache state or changed outputs");
+  }
+  check(memory.cache_operation(main, pmem::CacheOperation::DataWriteback,
+                               address, 4U, fault) &&
+            read_device(memory, address) == 0x55667788U,
+        "unknown-core rejection corrupted the valid Main cache line");
+}
+
 }  // namespace
 
 int main() {
   try {
+    test_default_dispatch_capability_is_unsupported();
     test_data_alias_and_core_visibility();
     test_instruction_visibility_and_faults();
     test_vram_linear_views_and_visibility();
@@ -639,9 +1084,13 @@ int main() {
     test_snapshot_includes_dirty_vram();
     test_geometry_rejected_before_allocation();
     test_cached_main_ram_classification_capability();
+    test_cached_store_dispatch_lease();
+    test_retained_lease_staleness_and_generic_lru_parity();
+    test_cached_store_lease_rejections_and_barriers();
     test_cross_cpu_staleness_and_dirty_eviction();
     test_transactional_quad_access();
     test_invalid_ksu_rejects_before_memory_effects();
+    test_unknown_core_rejects_before_memory_effects();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";
     return 0;

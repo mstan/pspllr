@@ -104,6 +104,10 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     update_frontier();
     while (!events_.empty() && events_.front().deadline <= cycle_) {
       const auto event = events_.front();
+      if (memory.dispatch_barrier(MemoryBarrierReason::ScheduledEvent) !=
+          MemoryCapabilityStatus::Success) {
+        return false;
+      }
       if (!hooks->before_barrier(BarrierReason::ScheduledEvent, event.target,
                                  event.target, event.deadline)) {
         return false;
@@ -133,6 +137,10 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     for (auto* state : std::array<CpuState*, 2>{&main, &media_engine}) {
       if (!state->runnable || !interpreter.interrupt_eligible(*state)) {
         continue;
+      }
+      if (memory.dispatch_barrier(MemoryBarrierReason::InterruptAdmission) !=
+          MemoryCapabilityStatus::Success) {
+        return false;
       }
       if (!hooks->before_barrier(BarrierReason::InterruptAdmission,
                                  state->core, state->core,
