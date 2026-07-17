@@ -5,6 +5,7 @@
 #include <array>
 #include <cstring>
 #include <limits>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -26,12 +27,20 @@ struct PspCompiledRuntime::Impl final {
       : state(supplied_state),
         memory(supplied_memory),
         timing(std::move(supplied_timing)),
+        dispatch_core(supplied_state.core),
+        invocation_core(supplied_state.core),
         remaining_budget(supplied_budget) {}
 
   pcpu::CpuState& state;
   pcpu::Memory& memory;
   pcpu::InstructionTiming timing;
+  const pcpu::CoreId dispatch_core;
+  pcpu::CoreId invocation_core;
+  pcpu::PrivilegeMode invocation_privilege{pcpu::PrivilegeMode::Kernel};
+  pcpu::ExecutionProvenance invocation_provenance;
   std::size_t remaining_budget{};
+  std::uint64_t next_invocation_generation{1U};
+  std::uint64_t invocation_generation{};
   std::uint64_t invocation_retired{};
   bool entered{};
   bool instruction_active{};
@@ -46,6 +55,12 @@ struct PspCompiledRuntime::Impl final {
   std::uint32_t store_address{};
   std::uint32_t store_value{};
   std::uint32_t store_size{};
+  bool store_classified{};
+  std::uint32_t store_canonical_address{};
+  std::uint64_t store_invocation_generation{};
+  pcpu::CoreId store_core{pcpu::CoreId::Main};
+  pcpu::PrivilegeMode store_privilege{pcpu::PrivilegeMode::Kernel};
+  const pcpu::Memory* store_memory{};
 };
 
 namespace {
@@ -77,6 +92,12 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.store_address = 0U;
   runtime.store_value = 0U;
   runtime.store_size = 0U;
+  runtime.store_classified = false;
+  runtime.store_canonical_address = 0U;
+  runtime.store_invocation_generation = 0U;
+  runtime.store_core = pcpu::CoreId::Main;
+  runtime.store_privilege = pcpu::PrivilegeMode::Kernel;
+  runtime.store_memory = nullptr;
 }
 
 int fail(PspCompiledRuntime::Impl& runtime, PspCompiledExitV1& output,
@@ -95,6 +116,7 @@ int fail(PspCompiledRuntime::Impl& runtime, PspCompiledExitV1& output,
   output.retired_cycles = runtime.state.retired_cycles;
   discard_instruction(runtime);
   runtime.entered = false;
+  runtime.invocation_generation = 0U;
   return 0;
 }
 
@@ -194,11 +216,46 @@ bool ready(PspCompiledRuntime* runtime, PspCompiledExitV1* output) noexcept {
   return runtime != nullptr && runtime->valid() && output != nullptr;
 }
 
+std::optional<pcpu::PrivilegeMode> current_dispatch_privilege(
+    const PspCompiledRuntime::Impl& runtime) noexcept {
+  if ((runtime.state.core != pcpu::CoreId::Main &&
+       runtime.state.core != pcpu::CoreId::MediaEngine) ||
+      runtime.state.core != runtime.dispatch_core) {
+    return std::nullopt;
+  }
+  return runtime.state.effective_privilege();
+}
+
+bool same_provenance(const pcpu::ExecutionProvenance& left,
+                     const pcpu::ExecutionProvenance& right) noexcept {
+  return left.module == right.module && left.segment == right.segment &&
+         left.edge == right.edge &&
+         left.post_relocation_digest == right.post_relocation_digest &&
+         left.last_executable_writer == right.last_executable_writer &&
+         left.instruction_visibility_epoch ==
+             right.instruction_visibility_epoch;
+}
+
+bool active_dispatch_identity_matches(
+    const PspCompiledRuntime::Impl& runtime) noexcept {
+  const auto privilege = current_dispatch_privilege(runtime);
+  return runtime.entered && runtime.invocation_generation != 0U &&
+         privilege.has_value() &&
+         runtime.state.core == runtime.invocation_core &&
+         *privilege == runtime.invocation_privilege &&
+         same_provenance(runtime.state.provenance,
+                         runtime.invocation_provenance);
+}
+
 int require_active(PspCompiledRuntime::Impl& runtime,
                    PspCompiledExitV1& output) noexcept {
   if (!runtime.entered || !runtime.instruction_active) {
     return fail(runtime, output,
                 PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+  }
+  if (!active_dispatch_identity_matches(runtime)) {
+    return fail(runtime, output,
+                PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
   }
   return 1;
 }
@@ -220,6 +277,31 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
                 destination);
   }
   if (runtime.pending_store) {
+    if (runtime.store_classified) {
+      const auto privilege = current_dispatch_privilege(runtime);
+      if (!privilege.has_value() ||
+          runtime.store_invocation_generation !=
+              runtime.invocation_generation ||
+          runtime.store_core != runtime.state.core ||
+          runtime.store_privilege != *privilege ||
+          runtime.store_memory != &runtime.memory) {
+        return fail(runtime, output,
+                    PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+      }
+      const auto canonical = runtime.memory.cached_main_ram_span_offset(
+          runtime.state, runtime.store_address, runtime.store_size);
+      if (!active_dispatch_identity_matches(runtime)) {
+        return fail(runtime, output,
+                    PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+      }
+      if (!canonical.has_value() ||
+          *canonical != runtime.store_canonical_address) {
+        return fail(
+            runtime, output,
+            PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH, 0U,
+            runtime.store_address);
+      }
+    }
     // Faultable effects precede all architectural commits. Memory::store is
     // the authoritative generic path and must reject without a partial store.
     pcpu::MemoryFault memory_fault;
@@ -302,6 +384,11 @@ extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_DELAY_STATE_MISMATCH);
     }
+    const auto privilege = current_dispatch_privilege(impl);
+    if (!privilege.has_value()) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
     if (block->profile != profile_value(impl.state)) {
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
     }
@@ -309,12 +396,17 @@ extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROVENANCE_MISMATCH);
     }
-    if (!impl.state.runnable ||
-        !impl.state.effective_privilege().has_value() ||
-        impl.state.gpr[0] != 0U) {
+    if (!impl.state.runnable || impl.state.gpr[0] != 0U ||
+        impl.next_invocation_generation == 0U ||
+        impl.next_invocation_generation ==
+            std::numeric_limits<std::uint64_t>::max()) {
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
     }
+    impl.invocation_core = impl.state.core;
+    impl.invocation_privilege = *privilege;
+    impl.invocation_provenance = impl.state.provenance;
+    impl.invocation_generation = impl.next_invocation_generation++;
     impl.entered = true;
     initialize_exit(*output);
     return 1;
@@ -338,6 +430,10 @@ extern "C" int psprecomp_compiled_begin_instruction(
     if (!impl.entered || impl.instruction_active) {
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    if (!active_dispatch_identity_matches(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
     }
     if (pc != impl.state.pc) {
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_ENTRY_MISMATCH);
@@ -502,6 +598,20 @@ extern "C" int psprecomp_compiled_store(
     impl.store_address = address;
     impl.store_value = value;
     impl.store_size = size;
+    const auto canonical = impl.memory.cached_main_ram_span_offset(
+        impl.state, address, size);
+    if (!active_dispatch_identity_matches(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
+    if (canonical.has_value()) {
+      impl.store_classified = true;
+      impl.store_canonical_address = *canonical;
+      impl.store_invocation_generation = impl.invocation_generation;
+      impl.store_core = impl.state.core;
+      impl.store_privilege = *current_dispatch_privilege(impl);
+      impl.store_memory = &impl.memory;
+    }
     initialize_exit(*output);
     return 1;
   } catch (...) {
@@ -554,6 +664,10 @@ extern "C" int psprecomp_compiled_leave(PspCompiledRuntime* runtime,
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
+    if (!active_dispatch_identity_matches(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
     initialize_exit(*output);
     output->reason = PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE;
     output->pc = impl.state.pc;
@@ -561,6 +675,7 @@ extern "C" int psprecomp_compiled_leave(PspCompiledRuntime* runtime,
     output->retired_instructions = impl.invocation_retired;
     output->retired_cycles = impl.state.retired_cycles;
     impl.entered = false;
+    impl.invocation_generation = 0U;
     return 1;
   } catch (...) {
     return host_exception(runtime != nullptr && runtime->valid()

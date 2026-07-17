@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -33,6 +34,26 @@ namespace {
 
 class TestMemory final : public pcpu::Memory {
  public:
+  std::optional<std::uint32_t> cached_main_ram_span_offset(
+      const pcpu::CpuState&, const std::uint32_t address,
+      const std::uint32_t size) const override {
+    ++classification_count;
+    if (throw_on_classification ||
+        (throw_on_classification_call != 0U &&
+         classification_count == throw_on_classification_call)) {
+      throw std::runtime_error("throwing classification fixture");
+    }
+    if (state_to_mutate != nullptr && mutate_privilege_on_classification) {
+      state_to_mutate->cop0.status |= 1U << 1U;
+    }
+    if (!classification_enabled) return std::nullopt;
+    const auto offset = address - classification_guest_base;
+    if (classification_change_after_first && classification_count > 1U) {
+      return offset + size;
+    }
+    return offset;
+  }
+
   bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
                  std::uint32_t& value, pcpu::MemoryFault& fault) override {
     ++fetch_count;
@@ -95,6 +116,14 @@ class TestMemory final : public pcpu::Memory {
   bool reject_stores{};
   bool throw_on_fetch{};
   bool throw_on_store{};
+  bool throw_on_classification{};
+  bool classification_enabled{};
+  bool classification_change_after_first{};
+  std::uint32_t throw_on_classification_call{};
+  bool mutate_privilege_on_classification{};
+  pcpu::CpuState* state_to_mutate{};
+  std::uint32_t classification_guest_base{};
+  mutable std::uint32_t classification_count{};
   std::uint32_t fetch_count{};
   std::uint32_t store_count{};
   std::uint32_t last_store_size{};
@@ -697,6 +726,243 @@ void throwing_memory_is_contained() {
         "throwing fetch changed architectural state");
 }
 
+void authoritative_dispatch_classification_tests() {
+  constexpr std::uint32_t kStore = 0xac620000U;
+  constexpr std::uint32_t kPc = 0x4a00U;
+  constexpr std::uint32_t kAddress = 0x08001200U;
+  pcpu::InstructionTiming timing;
+  PspCompiledExitV1 output{};
+
+  TestMemory eligible_memory;
+  eligible_memory.words[kPc] = kStore;
+  eligible_memory.classification_enabled = true;
+  eligible_memory.classification_guest_base = 0x08000000U;
+  auto eligible_state = state_at(kPc);
+  PspCompiledRuntime eligible_runtime(eligible_state, eligible_memory, timing,
+                                      1U);
+  auto block = block_for(eligible_state);
+  check(psprecomp_compiled_enter(&eligible_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &eligible_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&eligible_runtime, kAddress,
+                                     0x11223344U, 4U, &output) != 0 &&
+            eligible_memory.store_count == 0U &&
+            psprecomp_compiled_retire_linear(&eligible_runtime, &output) !=
+                0 &&
+            psprecomp_compiled_leave(&eligible_runtime, &output) != 0,
+        "authoritative classified store path");
+  check(eligible_memory.classification_count == 2U &&
+            eligible_memory.store_count == 1U &&
+            eligible_memory.words[kAddress] == 0x11223344U,
+        "classified store did not revalidate then commit exactly once");
+
+  TestMemory default_memory;
+  default_memory.words[kPc] = kStore;
+  auto default_state = state_at(kPc);
+  PspCompiledRuntime default_runtime(default_state, default_memory, timing,
+                                     1U);
+  block = block_for(default_state);
+  check(psprecomp_compiled_enter(&default_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &default_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&default_runtime, kAddress,
+                                     0x55667788U, 4U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&default_runtime, &output) !=
+                0 &&
+            default_memory.classification_count == 1U &&
+            default_memory.store_count == 1U,
+        "default-unavailable memory did not preserve the generic store path");
+
+  TestMemory stale_memory;
+  stale_memory.words[kPc] = kStore;
+  stale_memory.classification_enabled = true;
+  stale_memory.classification_change_after_first = true;
+  stale_memory.classification_guest_base = 0x08000000U;
+  auto stale_state = state_at(kPc);
+  const auto stale_before = stale_state;
+  PspCompiledRuntime stale_runtime(stale_state, stale_memory, timing, 1U);
+  block = block_for(stale_state);
+  check(psprecomp_compiled_enter(&stale_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &stale_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_write_gpr(&stale_runtime, 2U, 0xabcdef01U,
+                                         &output) != 0 &&
+            psprecomp_compiled_store(&stale_runtime, kAddress,
+                                     0x99aabbccU, 4U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&stale_runtime, &output) == 0,
+        "changed cached-RAM proof was consumed");
+  expect_reason(output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                "changed classification exit");
+  check(stale_memory.classification_count == 2U &&
+            stale_memory.store_count == 0U &&
+            stale_memory.words.find(kAddress) == stale_memory.words.end() &&
+            same_architectural_state(stale_state, stale_before),
+        "changed classification exposed staged effects");
+
+  TestMemory second_throw_memory;
+  second_throw_memory.words[kPc] = kStore;
+  second_throw_memory.classification_enabled = true;
+  second_throw_memory.classification_guest_base = 0x08000000U;
+  second_throw_memory.throw_on_classification_call = 2U;
+  auto second_throw_state = state_at(kPc);
+  const auto second_throw_before = second_throw_state;
+  PspCompiledRuntime second_throw_runtime(
+      second_throw_state, second_throw_memory, timing, 1U);
+  block = block_for(second_throw_state);
+  check(psprecomp_compiled_enter(&second_throw_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &second_throw_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_write_gpr(
+                &second_throw_runtime, 2U, 0xabcdef01U, &output) != 0 &&
+            psprecomp_compiled_store(&second_throw_runtime, kAddress,
+                                     0xdeadbeefU, 4U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&second_throw_runtime,
+                                              &output) == 0,
+        "throwing classification revalidation escaped the C ABI");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+                "throwing classification revalidation exit");
+  check(second_throw_memory.classification_count == 2U &&
+            second_throw_memory.store_count == 0U &&
+            second_throw_memory.words.find(kAddress) ==
+                second_throw_memory.words.end() &&
+            same_architectural_state(second_throw_state,
+                                     second_throw_before),
+        "throwing classification revalidation exposed staged effects");
+
+  TestMemory throwing_memory;
+  throwing_memory.words[kPc] = kStore;
+  throwing_memory.throw_on_classification = true;
+  auto throwing_state = state_at(kPc);
+  const auto throwing_before = throwing_state;
+  PspCompiledRuntime throwing_runtime(throwing_state, throwing_memory, timing,
+                                      1U);
+  block = block_for(throwing_state);
+  check(psprecomp_compiled_enter(&throwing_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &throwing_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&throwing_runtime, kAddress,
+                                     0xdeadbeefU, 4U, &output) == 0,
+        "throwing classifier escaped the C ABI");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+                "throwing classification exit");
+  check(throwing_memory.classification_count == 1U &&
+            throwing_memory.store_count == 0U &&
+            same_architectural_state(throwing_state, throwing_before),
+        "throwing classification changed architectural state");
+
+  TestMemory reentrant_memory;
+  reentrant_memory.words[kPc] = kStore;
+  reentrant_memory.classification_enabled = true;
+  reentrant_memory.classification_guest_base = 0x08000000U;
+  auto reentrant_state = state_at(kPc);
+  reentrant_state.set_base_privilege(pcpu::PrivilegeMode::User);
+  reentrant_memory.state_to_mutate = &reentrant_state;
+  reentrant_memory.mutate_privilege_on_classification = true;
+  PspCompiledRuntime reentrant_runtime(reentrant_state, reentrant_memory,
+                                       timing, 1U);
+  block = block_for(reentrant_state);
+  check(psprecomp_compiled_enter(&reentrant_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &reentrant_runtime, kPc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&reentrant_runtime, kAddress,
+                                     0xdeadbeefU, 4U, &output) == 0,
+        "identity mutation inside classification was accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "reentrant classification identity exit");
+  check(reentrant_memory.classification_count == 1U &&
+            reentrant_memory.store_count == 0U &&
+            reentrant_memory.words.find(kAddress) ==
+                reentrant_memory.words.end() &&
+            reentrant_state.pc == kPc &&
+            reentrant_state.retired_cycles == 0U,
+        "reentrant classification exposed staged effects");
+
+  TestMemory core_memory;
+  core_memory.words[kPc] = kStore;
+  auto core_state = state_at(kPc);
+  PspCompiledRuntime core_runtime(core_state, core_memory, timing, 1U);
+  core_state.core = pcpu::CoreId::MediaEngine;
+  block = block_for(core_state);
+  check(psprecomp_compiled_enter(&core_runtime, &block, &output) == 0,
+        "mutated state core replaced dispatcher-owned core identity");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "dispatcher core mismatch exit");
+  check(core_memory.fetch_count == 0U && core_memory.store_count == 0U &&
+            core_memory.classification_count == 0U,
+        "dispatcher core mismatch reached memory");
+
+  TestMemory privilege_memory;
+  privilege_memory.words[kPc] = kStore;
+  auto privilege_state = state_at(kPc);
+  privilege_state.set_base_privilege(pcpu::PrivilegeMode::User);
+  PspCompiledRuntime privilege_runtime(privilege_state, privilege_memory,
+                                       timing, 1U);
+  block = block_for(privilege_state);
+  check(psprecomp_compiled_enter(&privilege_runtime, &block, &output) != 0,
+        "user invocation setup");
+  privilege_state.cop0.status |= 1U << 1U;
+  check(psprecomp_compiled_begin_instruction(
+            &privilege_runtime, kPc, kStore, &output) == 0,
+        "privilege drift remained inside an active invocation");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "privilege drift exit");
+  check(privilege_memory.fetch_count == 0U &&
+            privilege_memory.store_count == 0U &&
+            privilege_memory.classification_count == 0U,
+        "privilege drift reached memory");
+
+  TestMemory provenance_memory;
+  provenance_memory.words[kPc] = kStore;
+  auto provenance_state = state_at(kPc);
+  PspCompiledRuntime provenance_runtime(provenance_state, provenance_memory,
+                                        timing, 1U);
+  block = block_for(provenance_state);
+  check(psprecomp_compiled_enter(&provenance_runtime, &block, &output) != 0,
+        "provenance drift setup");
+  ++provenance_state.provenance.instruction_visibility_epoch;
+  check(psprecomp_compiled_begin_instruction(
+            &provenance_runtime, kPc, kStore, &output) == 0,
+        "provenance drift remained inside an active invocation");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "provenance drift exit");
+  check(provenance_memory.fetch_count == 0U &&
+            provenance_memory.store_count == 0U &&
+            provenance_memory.classification_count == 0U,
+        "provenance drift reached memory");
+
+  for (const auto raw_ksu : {1U, 3U}) {
+    TestMemory invalid_memory;
+    auto invalid_state = state_at(kPc);
+    invalid_state.cop0.status = raw_ksu << 3U;
+    PspCompiledRuntime invalid_runtime(invalid_state, invalid_memory, timing,
+                                       1U);
+    block = block_for(invalid_state);
+    check(psprecomp_compiled_enter(&invalid_runtime, &block, &output) == 0,
+          "unsupported KSU entered compiled invocation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                  "unsupported KSU exit");
+    check(invalid_memory.fetch_count == 0U &&
+              invalid_memory.classification_count == 0U,
+          "unsupported KSU reached memory");
+  }
+  for (const auto raw_core : {2U, 255U}) {
+    TestMemory invalid_memory;
+    auto invalid_state = state_at(kPc);
+    invalid_state.core = static_cast<pcpu::CoreId>(raw_core);
+    PspCompiledRuntime invalid_runtime(invalid_state, invalid_memory, timing,
+                                       1U);
+    block = block_for(invalid_state);
+    check(psprecomp_compiled_enter(&invalid_runtime, &block, &output) == 0,
+          "unknown core entered compiled invocation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                  "unknown core exit");
+    check(invalid_memory.fetch_count == 0U &&
+              invalid_memory.classification_count == 0U,
+          "unknown core reached memory");
+  }
+}
+
 void indirect_unaligned_target_is_deferred() {
   constexpr std::uint32_t kJr = 0x00200008U;   // jr at
   constexpr std::uint32_t kNop = 0x00000000U;
@@ -802,6 +1068,7 @@ int main() {
   exact_linear_and_store_tests();
   store_fault_is_atomic();
   throwing_memory_is_contained();
+  authoritative_dispatch_classification_tests();
   indirect_unaligned_target_is_deferred();
   branch_delay_resumption_matches_interpreter();
   return 0;

@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace psprecomp::cpu {
@@ -21,6 +22,15 @@ struct MemoryFault final {
 class Memory {
  public:
   virtual ~Memory() = default;
+  // Optional optimization capability. The default is deliberately
+  // unavailable: only an authoritative memory implementation may prove that
+  // a complete guest span is contiguous cached Main RAM for this exact CPU
+  // state. Callers must treat nullopt as an advisory slow-path result.
+  [[nodiscard]] virtual std::optional<std::uint32_t>
+  cached_main_ram_span_offset(const CpuState&, std::uint32_t,
+                              std::uint32_t) const {
+    return std::nullopt;
+  }
   virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;
   virtual bool load(const CpuState& state, std::uint32_t address,

@@ -81,8 +81,13 @@ void run_tests() {
                 std::string::npos &&
             first.source.find("psprecomp_generated_state") ==
                 std::string::npos &&
-            first.source.find("store_u32") == std::string::npos,
-        "emitted C omitted required execution operations");
+            first.source.find("store_u32") == std::string::npos &&
+            first.source.find("PSP_EMITTED_PRIVILEGE") ==
+                std::string::npos &&
+            first.source.find("psp_emitted_block_begin") ==
+                std::string::npos &&
+            first.source.find("effective_privilege") == std::string::npos,
+        "emitted C omitted required operations or leaked identity inputs");
 
   expect_rejection({0xffffffffU}, precomp::CEmitStatus::DecodeRejected,
                    "decode rejected");

@@ -91,10 +91,19 @@ at the same guest frontier; exact retry succeeds after the barrier is repaired.
 Cache writeback revokes without changing mapping generation, while invalidate
 also prevents stale reauthorization. The crucible models every remaining
 reason before its modeled effects. The AddressMap-differential classifier is
-now executable, but shipping dispatcher/call/mapping/device integration,
-specialized non-Main-RAM/uncached paths, realistic workloads,
-authoritative `CpuState::effective_privilege`/core binding, and the final
-measurement-backed ABI remain open. P0 is not claimed.
+now executable. The production compiled-runtime store boundary no longer
+accepts privilege, core, canonical address, or line size from generated C.
+It captures a runtime-owned dispatch core and invocation generation,
+snapshots the live effective privilege and execution provenance, and rechecks
+them around an optional authoritative `Memory` classification. `MachineMemory` implements
+that capability through its current `CpuState`, pinned core profile, and
+`AddressMap`; an eligible proof is reclassified immediately before the normal
+generic store commits, so this step does not expose cache-line pointers or
+bypass functional cache semantics. Capability absence remains the generic
+path. Shipping dispatcher/call/mapping/device barriers, runtime-owned cache
+lease generations, specialized non-Main-RAM/uncached paths, realistic
+workloads, and the final measurement-backed ABI remain open. P0 is not
+claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

@@ -48,6 +48,9 @@ class MachineMemory final : public cpu::Memory {
   MachineMemory(MachineMemory&&) = delete;
   MachineMemory& operator=(MachineMemory&&) = delete;
 
+  [[nodiscard]] std::optional<std::uint32_t> cached_main_ram_span_offset(
+      const cpu::CpuState& state, std::uint32_t address,
+      std::uint32_t size) const noexcept override;
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override;
   bool load(const cpu::CpuState& state, std::uint32_t address,

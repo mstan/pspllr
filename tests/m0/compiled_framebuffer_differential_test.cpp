@@ -640,6 +640,56 @@ void generated_guard_and_fault_probes() {
   }
 }
 
+void authoritative_machine_memory_classified_store() {
+  constexpr std::uint32_t kCode = pmem::kMainRamPhysicalBase + 0x2000U;
+  constexpr std::uint32_t kData = pmem::kMainRamPhysicalBase + 0x3000U;
+  constexpr std::uint32_t kStore = 0xac620000U;  // sw v0, 0(v1)
+  constexpr std::uint32_t kValue = 0x44332211U;
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile);
+  pcpu::MemoryFault fault;
+  check(memory.device_write(kCode, kStore, 4U, fault),
+        "classified-store code installation");
+
+  pcpu::CpuState state(pcpu::CoreId::Main, kCode);
+  check(memory.cached_main_ram_span_offset(state, kData, 4U) == 0x3000U,
+        "MachineMemory did not expose the eligible authoritative span");
+  const PspCompiledBlockV1 block = {
+      PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,
+      static_cast<std::uint32_t>(sizeof(PspCompiledBlockV1)),
+      state.pc,
+      state.next_pc,
+      state.delay_slot_owner_pc,
+      PSPRECOMP_COMPILED_PROFILE_MAIN,
+      0U,
+      0U,
+      0U,
+      "",
+      "",
+      "",
+      "",
+      ""};
+  PspCompiledRuntime runtime(state, memory, pcpu::InstructionTiming{}, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &runtime, kCode, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&runtime, kData, kValue, 4U, &output) !=
+                0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "compiled runtime rejected an authoritative MachineMemory span");
+  std::uint32_t cached = 0U;
+  std::uint32_t backing = 0U;
+  check(memory.cpu_read(state, pmem::CpuReadKind::Data, kData, 4U, cached,
+                        fault) &&
+            memory.device_read(kData, 4U, backing, fault) &&
+            cached == kValue && backing == 0U && state.pc == kCode + 4U &&
+            state.retired_cycles == 1U,
+        "classified store bypassed authoritative D-cache semantics");
+}
+
 }  // namespace
 
 int main() {
@@ -648,6 +698,7 @@ int main() {
     budget_recovery_matches_interpreter();
     event_recovery_matches_interpreter();
     generated_guard_and_fault_probes();
+    authoritative_machine_memory_classified_store();
     std::cout << "compiled framebuffer differential passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception& exception) {

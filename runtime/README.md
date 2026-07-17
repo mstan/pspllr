@@ -37,6 +37,13 @@ recompiler parity.
 versioned C ABI owns authoritative `CpuState`, `Memory`, instruction timing,
 budgets, immutable entry/provenance checks, per-instruction content guards,
 staged scalar writes/stores, delay-frontier retirement, and structured exits.
+Generated C supplies no privilege, core, or canonical-memory identity. The
+runtime captures its dispatcher core and per-entry invocation generation,
+snapshots live effective privilege and provenance, and rejects drift before
+effects. `MachineMemory` can optionally classify cached Main-RAM spans through
+the live `CpuState` and `AddressMap`; the runtime revalidates an eligible
+staged store before still committing it through the authoritative generic
+memory operation. No cache-line pointer or production lease is exposed yet.
 The generated framebuffer fixture now uses this boundary directly and matches
 the interpreter across the complete current CPU state and physical VRAM. It is
 not yet a general dispatcher: artifact identity is fixture-only, internal

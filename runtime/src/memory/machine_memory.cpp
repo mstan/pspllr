@@ -448,6 +448,23 @@ MachineMemory::MachineMemory(machine::MachineProfile profile,
 
 MachineMemory::~MachineMemory() = default;
 
+std::optional<std::uint32_t> MachineMemory::cached_main_ram_span_offset(
+    const cpu::CpuState& state, const std::uint32_t address,
+    const std::uint32_t size) const noexcept {
+  const auto privilege = state.effective_privilege();
+  if ((state.core != cpu::CoreId::Main &&
+       state.core != cpu::CoreId::MediaEngine) ||
+      !privilege.has_value() ||
+      (state.core == cpu::CoreId::MediaEngine &&
+       !impl_->media_engine_geometry_pinned)) {
+    return std::nullopt;
+  }
+  const auto mode = *privilege == cpu::PrivilegeMode::Kernel
+                        ? machine::PrivilegeMode::Kernel
+                        : machine::PrivilegeMode::User;
+  return impl_->map.cached_main_ram_span_offset(address, size, mode);
+}
+
 bool MachineMemory::fetch_u32(const cpu::CpuState& state,
                               const std::uint32_t address,
                               std::uint32_t& value,

@@ -5,13 +5,21 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 
 namespace pcpu = psprecomp::cpu;
 namespace pmem = psprecomp::memory;
+
+static_assert(noexcept(std::declval<const pmem::MachineMemory&>()
+                           .cached_main_ram_span_offset(
+                               std::declval<const pcpu::CpuState&>(), 0U,
+                               1U)),
+              "cached Main RAM capability must remain noexcept");
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
@@ -436,6 +444,101 @@ void test_geometry_rejected_before_allocation() {
         "invalid cache geometry reached allocation or was accepted");
 }
 
+void test_cached_main_ram_classification_capability() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory unpinned(profile);
+  pmem::MachineMemory pinned(profile, pinned_test_cache_profile());
+  constexpr std::uint32_t ku0 = pmem::kMainRamPhysicalBase + 0x1234U;
+  constexpr std::uint32_t k0 = ku0 | 0x80000000U;
+  constexpr std::uint32_t ku1 = ku0 | 0x40000000U;
+  constexpr std::uint32_t k1 = ku0 | 0xA0000000U;
+
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState kernel(pcpu::CoreId::Main);
+  const auto offset = std::optional<std::uint32_t>{0x1234U};
+  check(unpinned.cached_main_ram_span_offset(user, ku0, 1U) == offset &&
+            unpinned.cached_main_ram_span_offset(user, ku0, 2U) == offset &&
+            unpinned.cached_main_ram_span_offset(user, ku0, 4U) == offset &&
+            unpinned.cached_main_ram_span_offset(user, ku0, 64U) == offset &&
+            unpinned.cached_main_ram_span_offset(kernel, ku0, 4U) == offset &&
+            unpinned.cached_main_ram_span_offset(kernel, k0, 4U) == offset,
+        "authoritative KU0/K0 cached Main RAM aliases diverged");
+  check(!unpinned.cached_main_ram_span_offset(user, k0, 4U).has_value() &&
+            !unpinned.cached_main_ram_span_offset(user, ku1, 4U).has_value() &&
+            !unpinned.cached_main_ram_span_offset(kernel, k1, 4U).has_value(),
+        "user K0 or uncached aliases gained fast-path eligibility");
+
+  for (const auto address :
+       std::array<std::uint32_t, 8>{{0x00010000U, 0x04000000U,
+                                    0x04400000U, 0x1C000000U,
+                                    0x1FC00000U, 0x28000000U,
+                                    0x68000000U, 0xC8000000U}}) {
+    check(!unpinned.cached_main_ram_span_offset(kernel, address, 4U)
+               .has_value(),
+          "non-RAM or unsupported region gained fast-path eligibility");
+  }
+  check(unpinned.cached_main_ram_span_offset(
+            user, pmem::kMainRamPhysicalBase, 1U) == 0U &&
+            unpinned.cached_main_ram_span_offset(user, 0x09FFFFFFU, 1U) ==
+                0x01FFFFFFU &&
+            unpinned.cached_main_ram_span_offset(user, 0x09FFFFFCU, 4U) ==
+                0x01FFFFFCU &&
+            !unpinned.cached_main_ram_span_offset(user, ku0, 0U).has_value() &&
+            !unpinned.cached_main_ram_span_offset(user, 0x09FFFFFFU, 2U)
+                 .has_value() &&
+            !unpinned.cached_main_ram_span_offset(kernel, 0xFFFFFFFFU, 2U)
+                 .has_value(),
+        "cached Main RAM boundary or wrap classification diverged");
+
+  for (const auto raw_ksu : {1U, 3U}) {
+    pcpu::CpuState invalid(pcpu::CoreId::Main);
+    invalid.cop0.status = raw_ksu << 3U;
+    check(!invalid.effective_privilege().has_value() &&
+              !unpinned.cached_main_ram_span_offset(invalid, ku0, 4U)
+                   .has_value() &&
+              !unpinned.cached_main_ram_span_offset(invalid, k0, 4U)
+                   .has_value(),
+          "unsupported KSU gained classification eligibility");
+  }
+  pcpu::CpuState exl(pcpu::CoreId::Main);
+  exl.cop0.status = (1U << 3U) | (1U << 1U);
+  pcpu::CpuState erl(pcpu::CoreId::Main);
+  erl.set_base_privilege(pcpu::PrivilegeMode::User);
+  erl.cop0.status |= 1U << 2U;
+  check(exl.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
+            erl.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
+            unpinned.cached_main_ram_span_offset(exl, k0, 4U) == offset &&
+            unpinned.cached_main_ram_span_offset(erl, k0, 4U) == offset,
+        "EXL/ERL did not authoritatively elevate classification to Kernel");
+
+  pcpu::CpuState me(pcpu::CoreId::MediaEngine);
+  check(!unpinned.cached_main_ram_span_offset(me, ku0, 4U).has_value() &&
+            !unpinned.cached_main_ram_span_offset(me, k0, 4U).has_value() &&
+            pinned.cached_main_ram_span_offset(me, ku0, 4U) == offset &&
+            pinned.cached_main_ram_span_offset(me, k0, 4U) == offset,
+        "ME classification ignored its pinned cache-profile gate");
+  for (const auto raw_core : {2U, 255U}) {
+    pcpu::CpuState invalid(static_cast<pcpu::CoreId>(raw_core));
+    check(!unpinned.cached_main_ram_span_offset(invalid, ku0, 4U)
+               .has_value() &&
+              !pinned.cached_main_ram_span_offset(invalid, k0, 4U)
+                   .has_value(),
+          "unknown CPU core gained classification eligibility");
+  }
+
+  const auto ram_before = unpinned.physical_ram();
+  const auto vram_before = unpinned.physical_vram();
+  const int installation_owner = 0;
+  check(unpinned.claim_installation(&installation_owner),
+        "classification incorrectly counted as runtime memory access");
+  unpinned.abandon_installation(&installation_owner);
+  check(unpinned.physical_ram() == ram_before &&
+            unpinned.physical_vram() == vram_before,
+        "classification changed authoritative physical backing");
+}
+
 void test_exception_vector_fetch_uses_kernel_mapping() {
   auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
   pmem::MachineMemory memory(profile);
@@ -535,6 +638,7 @@ int main() {
     test_vram_rejection_boundaries_are_atomic();
     test_snapshot_includes_dirty_vram();
     test_geometry_rejected_before_allocation();
+    test_cached_main_ram_classification_capability();
     test_cross_cpu_staleness_and_dirty_eviction();
     test_transactional_quad_access();
     test_invalid_ksu_rejects_before_memory_effects();
