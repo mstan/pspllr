@@ -11,8 +11,9 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
-#include <vector>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 extern "C" int psprecomp_generated_framebuffer_block(
     PspCompiledRuntime*, PspCompiledExitV1*);
@@ -652,6 +653,71 @@ void generated_outer_dispatcher_matches_interpreter() {
                "outer-dispatched generated framebuffer differs from interpreter");
 }
 
+void generated_outer_dispatcher_resumes_exact_delay_aliases() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  for (const auto test_case :
+       {std::pair<std::uint32_t, pdispatch::CompiledImplementationId>{2U,
+                                                                     102U},
+        std::pair<std::uint32_t, pdispatch::CompiledImplementationId>{1U,
+                                                                     103U}}) {
+    pmem::MachineMemory interpreted_memory(profile);
+    pmem::MachineMemory compiled_memory(profile);
+    install_program(interpreted_memory);
+    install_program(compiled_memory);
+    auto interpreted = framebuffer_state(test_case.first);
+    auto compiled = framebuffer_state(test_case.first);
+    step_interpreter(interpreted, interpreted_memory, 6U);
+
+    pdispatch::CompiledBlockRegistry registry(
+        pdispatch::import_compiled_program_manifest(
+            psprecomp_generated_fixture_manifest));
+    GeneratedFixtureAdapter program;
+    pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+
+    const auto prefix = dispatcher.run(
+        compiled, media_engine, compiled_memory, pcpu::Interpreter{},
+        scheduler, 5U, pcpu::InstructionTiming{});
+    check(prefix.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              prefix.instructions == 5U && prefix.events == 0U &&
+              prefix.interrupts == 0U && prefix.implementation_id == 101U &&
+              prefix.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+              prefix.compiled_exit.retired_instructions == 5U &&
+              compiled.pc == kDelayAddress && compiled.in_delay_slot &&
+              compiled.delay_slot_owner_pc == kProgramAddress + 16U &&
+              program.calls == 1U,
+          "outer dispatcher lost the generated branch prefix frontier");
+
+    const auto expected_next_pc =
+        test_case.second == 102U ? kProgramAddress : kRegionExit;
+    check(compiled.next_pc == expected_next_pc,
+          "outer dispatcher recorded the wrong generated delay edge");
+
+    const auto resumed = dispatcher.run(
+        compiled, media_engine, compiled_memory, pcpu::Interpreter{},
+        scheduler, 1U, pcpu::InstructionTiming{});
+    check(resumed.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              resumed.instructions == 1U && resumed.events == 0U &&
+              resumed.interrupts == 0U &&
+              resumed.selection_status ==
+                  pdispatch::CompiledSelectionStatus::Found &&
+              resumed.implementation_id == test_case.second &&
+              resumed.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              resumed.compiled_exit.retired_instructions == 1U &&
+              program.calls == 2U,
+          "outer dispatcher did not select the exact generated delay alias");
+    check_parity(compiled, compiled_memory, interpreted, interpreted_memory,
+                 "outer-dispatched delay alias differs from interpreter");
+  }
+}
+
 void full_frame_matches_interpreter() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -1177,6 +1243,144 @@ void generated_store_burst_matches_interpreter() {
   }
 }
 
+void generated_outer_dispatcher_store_burst_matches_interpreter() {
+  constexpr std::array<std::uint32_t, 4> kInitial = {
+      0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
+  constexpr std::array<std::uint32_t, 4> kStored = {
+      0x44332211U, 0x88776655U, 0xccbbaa99U, 0x0fedcba9U};
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  pcpu::MemoryFault fault;
+
+  for (auto* memory : {&interpreted_memory, &compiled_memory}) {
+    check(memory->device_write_bytes(kStoreBurstCode, store_burst_program(),
+                                     fault),
+          fault.message);
+    for (std::size_t lane = 0U; lane < kInitial.size(); ++lane) {
+      check(memory->device_write(
+                kStoreBurstData + static_cast<std::uint32_t>(lane * 4U),
+                kInitial[lane], 4U, fault),
+            fault.message);
+    }
+  }
+
+  const auto make_state = [&] {
+    auto state = framebuffer_state(0U);
+    state.pc = kStoreBurstCode;
+    state.next_pc = kStoreBurstCode + 4U;
+    state.in_delay_slot = false;
+    state.delay_slot_owner_pc = 0U;
+    state.write_gpr(8U, kStoreBurstData);
+    for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+      state.write_gpr(static_cast<std::uint8_t>(9U + lane), kStored[lane]);
+    }
+    return state;
+  };
+  auto interpreted = make_state();
+  auto compiled = make_state();
+
+  std::uint32_t primed = 0U;
+  check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                    kStoreBurstData, 4U, primed, fault) &&
+            primed == kInitial[0],
+        "outer interpreter store-burst line did not pre-prime");
+  check(compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                 kStoreBurstData, 4U, primed, fault) &&
+            primed == kInitial[0],
+        "outer compiled store-burst line did not pre-prime");
+  step_interpreter(interpreted, interpreted_memory, 4U);
+
+  pdispatch::CompiledBlockRegistry registry(
+      pdispatch::import_compiled_program_manifest(
+          psprecomp_generated_fixture_manifest));
+  GeneratedFixtureAdapter program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  const auto dispatched = dispatcher.run(
+      compiled, media_engine, compiled_memory, pcpu::Interpreter{}, scheduler,
+      4U, pcpu::InstructionTiming{});
+  check(dispatched.reason ==
+            pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+            dispatched.instructions == 4U && dispatched.events == 0U &&
+            dispatched.interrupts == 0U &&
+            dispatched.selection_status ==
+                pdispatch::CompiledSelectionStatus::Found &&
+            dispatched.implementation_id == 201U &&
+            dispatched.compiled_exit.reason ==
+                PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            dispatched.compiled_exit.retired_instructions == 4U &&
+            program.calls == 1U,
+        "real generated store burst did not compose through outer dispatch");
+  check(same_cpu_state(compiled, interpreted),
+        "outer-dispatched store-burst CPU state differs from interpreter");
+  check(compiled_memory.physical_ram() == interpreted_memory.physical_ram() &&
+            compiled_memory.physical_vram() ==
+                interpreted_memory.physical_vram(),
+        "outer-dispatched store burst changed different physical memory");
+
+  for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+    const auto address =
+        kStoreBurstData + static_cast<std::uint32_t>(lane * 4U);
+    std::uint32_t interpreted_cached = 0U;
+    std::uint32_t compiled_cached = 0U;
+    std::uint32_t interpreted_backing = 0U;
+    std::uint32_t compiled_backing = 0U;
+    check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                      address, 4U, interpreted_cached, fault) &&
+              compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                       address, 4U, compiled_cached, fault) &&
+              interpreted_cached == kStored[lane] &&
+              compiled_cached == kStored[lane],
+          "outer-dispatched store burst changed D-cache visibility");
+    check(interpreted_memory.device_read(address, 4U, interpreted_backing,
+                                         fault) &&
+              compiled_memory.device_read(address, 4U, compiled_backing,
+                                          fault) &&
+              interpreted_backing == kInitial[lane] &&
+              compiled_backing == kInitial[lane],
+          "outer-dispatched store burst changed backing visibility");
+  }
+
+  check(interpreted_memory.cache_operation(
+            interpreted, pmem::CacheOperation::DataWritebackInvalidate,
+            kStoreBurstData, 16U, fault) &&
+            compiled_memory.cache_operation(
+                compiled, pmem::CacheOperation::DataWritebackInvalidate,
+                kStoreBurstData, 16U, fault),
+        "outer store-burst writeback-invalidate failed");
+  for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
+    const auto address =
+        kStoreBurstData + static_cast<std::uint32_t>(lane * 4U);
+    std::uint32_t interpreted_backing = 0U;
+    std::uint32_t compiled_backing = 0U;
+    std::uint32_t interpreted_reloaded = 0U;
+    std::uint32_t compiled_reloaded = 0U;
+    check(interpreted_memory.device_read(address, 4U, interpreted_backing,
+                                         fault) &&
+              compiled_memory.device_read(address, 4U, compiled_backing,
+                                          fault) &&
+              interpreted_backing == kStored[lane] &&
+              compiled_backing == kStored[lane],
+          "outer-dispatched store burst lost dirty writeback state");
+    check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                      address, 4U, interpreted_reloaded,
+                                      fault) &&
+              compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                       address, 4U, compiled_reloaded, fault) &&
+              interpreted_reloaded == kStored[lane] &&
+              compiled_reloaded == kStored[lane],
+          "outer-dispatched store burst did not reload written-back data");
+  }
+  check(compiled_memory.physical_ram() == interpreted_memory.physical_ram() &&
+            compiled_memory.physical_vram() ==
+                interpreted_memory.physical_vram(),
+        "outer-dispatched store burst diverged after visibility probes");
+}
+
 void scheduler_revokes_production_dispatch_before_effects() {
   constexpr std::uint32_t kCode = pmem::kMainRamPhysicalBase + 0x4800U;
   constexpr std::uint32_t kNop = 0U;
@@ -1284,6 +1488,7 @@ int main() {
   try {
     generated_manifest_is_registry_data_and_switch_authority();
     generated_outer_dispatcher_matches_interpreter();
+    generated_outer_dispatcher_resumes_exact_delay_aliases();
     full_frame_matches_interpreter();
     budget_recovery_matches_interpreter();
     event_recovery_matches_interpreter();
@@ -1291,6 +1496,7 @@ int main() {
     authoritative_machine_memory_classified_store();
     generated_store_burst_uses_one_retained_authorization();
     generated_store_burst_matches_interpreter();
+    generated_outer_dispatcher_store_burst_matches_interpreter();
     scheduler_revokes_production_dispatch_before_effects();
     std::cout << "compiled framebuffer differential passed\n";
     return EXIT_SUCCESS;

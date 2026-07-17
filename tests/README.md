@@ -30,7 +30,10 @@ scheduler boundaries, mixes compiled hits with exact one-instruction safe
 misses, and matches the interpreter over full CPU state and complete VRAM.
 Rejection probes cover miss faults, final-cycle events, malformed/fabricated
 compiled results, failed authority release, post-fetch no-replay, halted-ME
-mutation, and core handoff. The DEV_ORACLE corpus test also runs
+mutation, and core handoff. Separate budgeted runs prove exact generated
+taken/fallthrough delay aliases; the generated store burst also proves dirty
+D-cache writeback, invalidation, reload, and backing-memory parity through the
+outer dispatcher. The DEV_ORACLE corpus test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
 boundary, budget, provenance, and fault rejection. These are

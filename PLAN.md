@@ -247,8 +247,13 @@ compiled exit is terminal and unreplayed. The real generated framebuffer
 manifest and switch now compose through this dispatcher and `MachineMemory`
 with full CPU-state and complete-VRAM interpreter parity. Adversarial probes
 cover final-cycle event delivery, miss faults, malformed returns, fabricated
-retirement, failed release, halted-ME mutation, and core handoff. Both
-toolchains pass all 30 registered tests. This is not yet dual-core dispatch,
+retirement, failed release, halted-ME mutation, and core handoff. Expanded
+real-program cosim cuts the framebuffer block after its branch, then resumes
+the exact taken/fallthrough delay aliases through generated IDs 102/103 on a
+second dispatcher run. Generated ID 201 also carries the retained-lease store
+burst through the outer dispatcher; matched writeback-invalidate and reload
+prove all four dirty stores reach backing without collateral RAM/VRAM drift.
+Both toolchains pass all 30 registered tests. This is not yet dual-core dispatch,
 captured-fetch replay, call/import/mapping barrier integration, dynamic shard
 promotion, full compiled corpus cosim, or an M1 claim.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
