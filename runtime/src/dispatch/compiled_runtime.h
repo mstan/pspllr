@@ -1,0 +1,179 @@
+#ifndef PSPRECOMP_COMPILED_RUNTIME_H
+#define PSPRECOMP_COMPILED_RUNTIME_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#define PSPRECOMP_COMPILED_NOEXCEPT noexcept
+#else
+#define PSPRECOMP_COMPILED_NOEXCEPT
+#endif
+
+#define PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION UINT32_C(1)
+
+typedef struct PspCompiledRuntime PspCompiledRuntime;
+
+typedef enum PspCompiledProfile {
+  PSPRECOMP_COMPILED_PROFILE_MAIN = 1,
+  PSPRECOMP_COMPILED_PROFILE_MEDIA_ENGINE = 2
+} PspCompiledProfile;
+
+typedef enum PspCompiledExitReason {
+  PSPRECOMP_COMPILED_EXIT_NONE = 0,
+  PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE = 1,
+  PSPRECOMP_COMPILED_EXIT_ABI_MISMATCH = 2,
+  PSPRECOMP_COMPILED_EXIT_ENTRY_MISMATCH = 3,
+  PSPRECOMP_COMPILED_EXIT_DELAY_STATE_MISMATCH = 4,
+  PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH = 5,
+  PSPRECOMP_COMPILED_EXIT_PROVENANCE_MISMATCH = 6,
+  PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET = 7,
+  PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY = 8,
+  PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED = 9,
+  PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT = 10,
+  PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH = 11,
+  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION = 12,
+  PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT = 13,
+  PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT = 14,
+  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION = 15,
+  PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE = 16,
+  PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION = 17
+} PspCompiledExitReason;
+
+typedef struct PspCompiledBlockV1 {
+  uint32_t abi_version;
+  uint32_t struct_size;
+  uint32_t entry_pc;
+  uint32_t entry_next_pc;
+  uint32_t entry_delay_slot_owner_pc;
+  uint32_t profile;
+  uint32_t entry_in_delay_slot;
+  uint32_t reserved;
+  uint64_t instruction_visibility_epoch;
+  const char* module;
+  const char* segment;
+  const char* edge;
+  const char* post_relocation_digest;
+  const char* last_executable_writer;
+} PspCompiledBlockV1;
+
+typedef struct PspCompiledExitV1 {
+  uint32_t abi_version;
+  uint32_t struct_size;
+  uint32_t reason;
+  uint32_t detail;
+  uint32_t pc;
+  uint32_t next_pc;
+  uint32_t address;
+  uint32_t raw_word;
+  uint32_t expected_word;
+  uint32_t reserved;
+  uint64_t retired_instructions;
+  uint64_t retired_cycles;
+} PspCompiledExitV1;
+
+/*
+ * All operations return nonzero only when generated code may continue.
+ * A zero return carries a terminal, versioned exit and invalidates the
+ * current invocation. The sole exception is an attempted nested enter: it is
+ * rejected without disturbing the already-active invocation or its staged
+ * effects. Block entry validates the complete control/provenance identity
+ * before generated code can observe or change architectural state.
+ * Every operation requires non-null exit storage. Passing a null exit pointer
+ * is outside the callable ABI contract because no terminal record can be
+ * returned to the dispatcher.
+ *
+ * DATA_STORE_FAULT and HOST_EXCEPTION are safe compiled-tier exits. This ABI
+ * does not yet promise precise guest exception entry or exact fallback replay.
+ */
+int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
+                             const PspCompiledBlockV1* block,
+                             PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_begin_instruction(PspCompiledRuntime* runtime,
+                                         uint32_t pc,
+                                         uint32_t expected_word,
+                                         PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_read_gpr(PspCompiledRuntime* runtime, uint32_t index,
+                                uint32_t* value,
+                                PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+/* Writes and the single scalar store are staged until a retire call. */
+int psprecomp_compiled_write_gpr(PspCompiledRuntime* runtime, uint32_t index,
+                                 uint32_t value,
+                                 PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_store(PspCompiledRuntime* runtime, uint32_t address,
+                             uint32_t value, uint32_t size,
+                             PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_retire_linear(PspCompiledRuntime* runtime,
+                                     PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_retire_delayed_transfer(PspCompiledRuntime* runtime,
+                                               uint32_t destination,
+                                               PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_leave(PspCompiledRuntime* runtime,
+                             PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+
+#ifdef __cplusplus
+}
+#endif
+
+#if defined(__cplusplus)
+#define PSPRECOMP_COMPILED_STATIC_ASSERT(condition, message) \
+  static_assert(condition, message)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define PSPRECOMP_COMPILED_STATIC_ASSERT(condition, message) \
+  _Static_assert(condition, message)
+#else
+#define PSPRECOMP_COMPILED_STATIC_ASSERT(condition, message)
+#endif
+
+PSPRECOMP_COMPILED_STATIC_ASSERT(sizeof(uint32_t) == 4,
+                                 "compiled ABI requires 32-bit uint32_t");
+PSPRECOMP_COMPILED_STATIC_ASSERT(sizeof(uint64_t) == 8,
+                                 "compiled ABI requires 64-bit uint64_t");
+PSPRECOMP_COMPILED_STATIC_ASSERT(offsetof(PspCompiledBlockV1, abi_version) == 0,
+                                 "compiled block ABI drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    offsetof(PspCompiledBlockV1, instruction_visibility_epoch) == 32,
+    "compiled block scalar layout drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(offsetof(PspCompiledBlockV1, module) == 40,
+                                 "compiled block pointer layout drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    offsetof(PspCompiledBlockV1, last_executable_writer) ==
+        40 + 4 * sizeof(const char*),
+    "compiled block pointer sequence drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(offsetof(PspCompiledExitV1, reason) == 8,
+                                 "compiled exit enum layout drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    offsetof(PspCompiledExitV1, retired_instructions) == 40,
+    "compiled exit counter layout drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(sizeof(PspCompiledExitV1) == 56,
+                                 "compiled exit size drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(PSPRECOMP_COMPILED_PROFILE_MAIN == 1,
+                                 "compiled profile value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_PROFILE_MEDIA_ENGINE == 2,
+    "compiled profile value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(PSPRECOMP_COMPILED_EXIT_NONE == 0,
+                                 "compiled exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE == 1,
+    "compiled exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE == 16,
+    "compiled exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION == 17,
+    "compiled exit reason value drift");
+
+#undef PSPRECOMP_COMPILED_STATIC_ASSERT
+#undef PSPRECOMP_COMPILED_NOEXCEPT
+
+#endif

@@ -1,0 +1,40 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace psprecomp::recompiler {
+
+enum class CEmitStatus : std::uint8_t {
+  Success,
+  InvalidRequest,
+  DecodeRejected,
+  UnsupportedInstruction,
+  InvalidControlFlow,
+};
+
+struct CEmitDiagnostic final {
+  CEmitStatus status{CEmitStatus::InvalidRequest};
+  std::uint32_t pc{};
+  std::uint32_t raw_word{};
+  std::string message;
+};
+
+struct CEmitResult final {
+  CEmitStatus status{CEmitStatus::InvalidRequest};
+  std::string source;
+  CEmitDiagnostic diagnostic;
+
+  [[nodiscard]] bool succeeded() const noexcept {
+    return status == CEmitStatus::Success;
+  }
+};
+
+// Emits one closed Main-CPU code region. This first compiled-tier slice admits
+// only ADDIU, SW, and BNE with an architectural NOP delay slot. All branch
+// targets must remain inside the region and may not enter a delay slot.
+CEmitResult emit_closed_main_c(const std::vector<std::uint32_t>& words,
+                               std::uint32_t base_pc);
+
+}  // namespace psprecomp::recompiler

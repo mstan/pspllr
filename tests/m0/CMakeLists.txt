@@ -1,6 +1,6 @@
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   cmake_minimum_required(VERSION 3.24)
-  project(psprecomp_m0_spec_tests LANGUAGES CXX)
+  project(psprecomp_m0_spec_tests LANGUAGES C CXX)
   enable_testing()
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -8,8 +8,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/machine")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/isa"
                    "${CMAKE_CURRENT_BINARY_DIR}/isa")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/c_emitter"
+                   "${CMAKE_CURRENT_BINARY_DIR}/c_emitter")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cpu"
                    "${CMAKE_CURRENT_BINARY_DIR}/cpu")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch"
+                   "${CMAKE_CURRENT_BINARY_DIR}/dispatch")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/display"
@@ -87,6 +91,16 @@ target_link_libraries(psprecomp-machine-memory-test PRIVATE
 target_compile_features(psprecomp-machine-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-machine-memory-test)
 
+add_executable(psprecomp-compiled-runtime-test
+  compiled_runtime_test.cpp
+  compiled_runtime_c_header_test.c)
+target_link_libraries(psprecomp-compiled-runtime-test PRIVATE
+  psprecomp::compiled-runtime)
+target_compile_features(psprecomp-compiled-runtime-test PRIVATE
+  c_std_11
+  cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-compiled-runtime-test)
+
 add_executable(psprecomp-display-scanout-test display_scanout_test.cpp)
 target_link_libraries(psprecomp-display-scanout-test PRIVATE
   psprecomp::display-scanout)
@@ -100,6 +114,51 @@ target_link_libraries(psprecomp-display-pipeline-test PRIVATE
   psprecomp::display-scanout)
 target_compile_features(psprecomp-display-pipeline-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-display-pipeline-test)
+
+add_executable(psprecomp-c-emitter-test c_emitter_test.cpp)
+target_link_libraries(psprecomp-c-emitter-test PRIVATE
+  psprecomp::c-emitter)
+target_compile_features(psprecomp-c-emitter-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-c-emitter-test)
+
+add_executable(psprecomp-c-emitter-generate c_emitter_generate.cpp)
+target_link_libraries(psprecomp-c-emitter-generate PRIVATE
+  psprecomp::c-emitter)
+target_compile_features(psprecomp-c-emitter-generate PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-c-emitter-generate)
+
+set(PSPRECOMP_COMPILED_FRAMEBUFFER_DIR
+  "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE
+  "${PSPRECOMP_COMPILED_FRAMEBUFFER_DIR}/framebuffer_emitted.c")
+add_custom_command(
+  OUTPUT "${PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${PSPRECOMP_COMPILED_FRAMEBUFFER_DIR}"
+  COMMAND "$<TARGET_FILE:psprecomp-c-emitter-generate>"
+          "${PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE}"
+  DEPENDS psprecomp-c-emitter-generate
+  VERBATIM)
+set_source_files_properties("${PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE}"
+  PROPERTIES GENERATED TRUE)
+add_library(psprecomp-compiled-framebuffer-generated-c OBJECT
+  "${PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE}")
+target_include_directories(psprecomp-compiled-framebuffer-generated-c PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch")
+target_compile_features(psprecomp-compiled-framebuffer-generated-c PRIVATE
+  c_std_11)
+psprecomp_m0_test_warnings(psprecomp-compiled-framebuffer-generated-c)
+
+add_executable(psprecomp-compiled-framebuffer-differential-test
+  compiled_framebuffer_differential_test.cpp
+  $<TARGET_OBJECTS:psprecomp-compiled-framebuffer-generated-c>)
+target_link_libraries(psprecomp-compiled-framebuffer-differential-test PRIVATE
+  psprecomp::cpu-executor
+  psprecomp::machine-memory
+  psprecomp::compiled-runtime)
+target_compile_features(psprecomp-compiled-framebuffer-differential-test
+  PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-compiled-framebuffer-differential-test)
 
 add_executable(psprecomp-loadcore-memory-adapter-test
   loadcore_memory_adapter_test.cpp)
@@ -116,8 +175,13 @@ if(COMMAND psprecomp_register_target)
       psprecomp-prx-loader-test
       psprecomp-cpu-executor-test
       psprecomp-machine-memory-test
+      psprecomp-compiled-runtime-test
       psprecomp-display-scanout-test
       psprecomp-display-pipeline-test
+      psprecomp-c-emitter-test
+      psprecomp-c-emitter-generate
+      psprecomp-compiled-framebuffer-generated-c
+      psprecomp-compiled-framebuffer-differential-test
       psprecomp-loadcore-memory-adapter-test)
     psprecomp_register_target("${_target}" ROLE SHIPPING)
   endforeach()
@@ -139,8 +203,12 @@ add_test(
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
 add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
+add_test(NAME psprecomp-compiled-runtime COMMAND psprecomp-compiled-runtime-test)
 add_test(NAME psprecomp-display-scanout COMMAND psprecomp-display-scanout-test)
 add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test)
+add_test(NAME psprecomp-c-emitter COMMAND psprecomp-c-emitter-test)
+add_test(NAME psprecomp-compiled-framebuffer-differential
+  COMMAND psprecomp-compiled-framebuffer-differential-test)
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(

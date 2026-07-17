@@ -21,7 +21,9 @@ add_test(
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/test_cmake_configuration.py"
           "${CMAKE_COMMAND}"
-          "${PROJECT_SOURCE_DIR}")
+          "${PROJECT_SOURCE_DIR}"
+          "${CMAKE_GENERATOR}"
+          "${CMAKE_CXX_COMPILER_ID}")
 
 add_test(
   NAME psprecomp-hardware-result-record

@@ -1,0 +1,808 @@
+#include "compiled_runtime.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <unordered_map>
+
+namespace pcpu = psprecomp::cpu;
+namespace pallegrex = psprecomp::allegrex;
+
+static_assert(noexcept(psprecomp_compiled_enter(nullptr, nullptr, nullptr)));
+static_assert(
+    noexcept(psprecomp_compiled_begin_instruction(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_read_gpr(nullptr, 0U, nullptr, nullptr)));
+static_assert(
+    noexcept(psprecomp_compiled_write_gpr(nullptr, 0U, 0U, nullptr)));
+static_assert(
+    noexcept(psprecomp_compiled_store(nullptr, 0U, 0U, 0U, nullptr)));
+static_assert(noexcept(psprecomp_compiled_retire_linear(nullptr, nullptr)));
+static_assert(noexcept(psprecomp_compiled_retire_delayed_transfer(
+    nullptr, 0U, nullptr)));
+static_assert(noexcept(psprecomp_compiled_leave(nullptr, nullptr)));
+
+extern "C" std::uint32_t psprecomp_compiled_runtime_c_header_version(void);
+
+namespace {
+
+class TestMemory final : public pcpu::Memory {
+ public:
+  bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
+                 std::uint32_t& value, pcpu::MemoryFault& fault) override {
+    ++fetch_count;
+    if (throw_on_fetch) throw std::runtime_error("throwing fetch fixture");
+    const auto found = words.find(address);
+    if (found == words.end()) {
+      fault = {pcpu::MemoryFaultKind::BusError, address, "missing word"};
+      return false;
+    }
+    value = found->second;
+    return true;
+  }
+
+  bool load(const pcpu::CpuState&, const std::uint32_t address,
+            const std::uint32_t size, std::uint32_t& value,
+            pcpu::MemoryFault& fault) override {
+    if (size != 4U) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address, "bad size"};
+      return false;
+    }
+    const auto found = words.find(address);
+    if (found == words.end()) {
+      fault = {pcpu::MemoryFaultKind::BusError, address, "missing word"};
+      return false;
+    }
+    value = found->second;
+    return true;
+  }
+
+  bool store(const pcpu::CpuState&, const std::uint32_t address,
+             const std::uint32_t value, const std::uint32_t size,
+             pcpu::MemoryFault& fault) override {
+    ++store_count;
+    if (throw_on_store) throw std::runtime_error("throwing store fixture");
+    if (reject_stores || (address & (size - 1U)) != 0U) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address,
+               "rejected store"};
+      return false;
+    }
+    words[address] = value;
+    last_store_size = size;
+    return true;
+  }
+
+  bool load_u32x4(const pcpu::CpuState&, std::uint32_t,
+                  std::array<std::uint32_t, 4>&,
+                  pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::BusError, 0U, "unused quad load"};
+    return false;
+  }
+
+  bool store_u32x4(const pcpu::CpuState&, std::uint32_t,
+                   const std::array<std::uint32_t, 4>&,
+                   pcpu::MemoryFault& fault) override {
+    fault = {pcpu::MemoryFaultKind::BusError, 0U, "unused quad store"};
+    return false;
+  }
+
+  std::unordered_map<std::uint32_t, std::uint32_t> words;
+  bool reject_stores{};
+  bool throw_on_fetch{};
+  bool throw_on_store{};
+  std::uint32_t fetch_count{};
+  std::uint32_t store_count{};
+  std::uint32_t last_store_size{};
+};
+
+[[noreturn]] void fail(const std::string& message) {
+  std::cerr << "compiled runtime test failure: " << message << '\n';
+  std::exit(1);
+}
+
+void check(const bool condition, const std::string& message) {
+  if (!condition) fail(message);
+}
+
+pcpu::CpuState state_at(const std::uint32_t pc) {
+  pcpu::CpuState state(pcpu::CoreId::Main, pc);
+  state.provenance.module = "fixture.prx";
+  state.provenance.segment = "text";
+  state.provenance.edge = "entry";
+  state.provenance.post_relocation_digest = "sha256:fixture";
+  state.provenance.last_executable_writer = "loadcore";
+  state.provenance.instruction_visibility_epoch = 17U;
+  return state;
+}
+
+PspCompiledBlockV1 block_for(const pcpu::CpuState& state) {
+  return {PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,
+          static_cast<std::uint32_t>(sizeof(PspCompiledBlockV1)),
+          state.pc,
+          state.next_pc,
+          state.delay_slot_owner_pc,
+          static_cast<std::uint32_t>(
+              state.core == pcpu::CoreId::Main
+                  ? PSPRECOMP_COMPILED_PROFILE_MAIN
+                  : PSPRECOMP_COMPILED_PROFILE_MEDIA_ENGINE),
+          state.in_delay_slot ? 1U : 0U,
+          0U,
+          state.provenance.instruction_visibility_epoch,
+          state.provenance.module.c_str(),
+          state.provenance.segment.c_str(),
+          state.provenance.edge.c_str(),
+          state.provenance.post_relocation_digest.c_str(),
+          state.provenance.last_executable_writer.c_str()};
+}
+
+void expect_reason(const PspCompiledExitV1& output,
+                   const PspCompiledExitReason reason,
+                   const std::string& label) {
+  check(output.abi_version == PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION &&
+            output.struct_size == sizeof(PspCompiledExitV1) &&
+            output.reason == static_cast<std::uint32_t>(reason),
+        label);
+}
+
+bool same_architectural_state(const pcpu::CpuState& left,
+                              const pcpu::CpuState& right) {
+  const auto same_prefix = [](const pcpu::VfpuState::Prefix& first,
+                              const pcpu::VfpuState::Prefix& second) {
+    return first.raw == second.raw && first.valid == second.valid &&
+           first.pending == second.pending;
+  };
+  return left.core == right.core && left.gpr == right.gpr &&
+         left.hi == right.hi && left.lo == right.lo &&
+         left.pc == right.pc && left.next_pc == right.next_pc &&
+         left.in_delay_slot == right.in_delay_slot &&
+         left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
+         left.ll_valid == right.ll_valid &&
+         left.ll_address == right.ll_address &&
+         left.cop0.status == right.cop0.status &&
+         left.cop0.cause == right.cop0.cause &&
+         left.cop0.epc == right.cop0.epc &&
+         left.cop0.error_epc == right.cop0.error_epc &&
+         left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
+         left.cop0.exception_base == right.cop0.exception_base &&
+         left.cop0.sccode == right.cop0.sccode &&
+         left.cop1.fpr == right.cop1.fpr &&
+         left.cop1.fcr31 == right.cop1.fcr31 &&
+         left.vfpu.vpr == right.vfpu.vpr &&
+         left.vfpu.valid == right.vfpu.valid &&
+         same_prefix(left.vfpu.source_prefix, right.vfpu.source_prefix) &&
+         same_prefix(left.vfpu.target_prefix, right.vfpu.target_prefix) &&
+         same_prefix(left.vfpu.destination_prefix,
+                     right.vfpu.destination_prefix) &&
+         left.pending_exception == right.pending_exception &&
+         left.retired_cycles == right.retired_cycles &&
+         left.next_event_deadline == right.next_event_deadline &&
+         left.runnable == right.runnable &&
+         left.fault.kind == right.fault.kind &&
+         left.fault.pc == right.fault.pc &&
+         left.fault.address == right.fault.address &&
+         left.fault.raw_word == right.fault.raw_word &&
+         left.fault.message == right.fault.message &&
+         left.provenance.module == right.provenance.module &&
+         left.provenance.segment == right.provenance.segment &&
+         left.provenance.edge == right.provenance.edge &&
+         left.provenance.post_relocation_digest ==
+             right.provenance.post_relocation_digest &&
+         left.provenance.last_executable_writer ==
+             right.provenance.last_executable_writer &&
+         left.provenance.instruction_visibility_epoch ==
+             right.provenance.instruction_visibility_epoch;
+}
+
+void rejection_tests() {
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x1000U] = 0x24020007U;  // addiu v0, zero, 7
+  auto state = state_at(0x1000U);
+  PspCompiledRuntime runtime(state, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+
+  auto block = block_for(state);
+  block.abi_version = 2U;
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "wrong ABI accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_ABI_MISMATCH,
+                "wrong ABI exit");
+
+  block = block_for(state);
+  ++block.entry_pc;
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "wrong entry accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_ENTRY_MISMATCH,
+                "wrong entry exit");
+
+  auto unaligned_state = state_at(0x1001U);
+  TestMemory unaligned_memory;
+  PspCompiledRuntime unaligned_runtime(unaligned_state, unaligned_memory,
+                                       timing, 1U);
+  block = block_for(unaligned_state);
+  check(psprecomp_compiled_enter(&unaligned_runtime, &block, &output) == 0,
+        "unaligned architectural PC accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "unaligned PC exit");
+
+  auto incoherent_state = state_at(0x1004U);
+  incoherent_state.next_pc = 0x1100U;
+  incoherent_state.in_delay_slot = true;
+  incoherent_state.delay_slot_owner_pc = 0x0ff0U;
+  TestMemory incoherent_memory;
+  PspCompiledRuntime incoherent_runtime(incoherent_state, incoherent_memory,
+                                        timing, 1U);
+  block = block_for(incoherent_state);
+  check(psprecomp_compiled_enter(&incoherent_runtime, &block, &output) == 0,
+        "incoherent delay owner accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "incoherent delay owner exit");
+
+  block = block_for(state);
+  block.entry_in_delay_slot = 1U;
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "wrong delay state accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_DELAY_STATE_MISMATCH,
+                "wrong delay exit");
+
+  block = block_for(state);
+  block.profile = PSPRECOMP_COMPILED_PROFILE_MEDIA_ENGINE;
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "wrong profile accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                "wrong profile exit");
+
+  block = block_for(state);
+  block.instruction_visibility_epoch = 18U;
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "wrong provenance accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROVENANCE_MISMATCH,
+                "wrong provenance exit");
+
+  block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+        "valid entry rejected");
+  check(psprecomp_compiled_begin_instruction(&runtime, state.pc,
+                                             0x24020008U, &output) == 0,
+        "wrong content accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                "wrong content exit");
+  check(output.raw_word == 0x24020007U &&
+            output.expected_word == 0x24020008U && state.pc == 0x1000U &&
+            state.retired_cycles == 0U && state.read_gpr(2U) == 0U,
+        "content guard changed architectural state");
+
+  auto zero_state = state_at(0x1000U);
+  TestMemory zero_memory;
+  zero_memory.words = memory.words;
+  PspCompiledRuntime zero_runtime(zero_state, zero_memory, timing, 0U);
+  block = block_for(zero_state);
+  check(psprecomp_compiled_enter(&zero_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &zero_runtime, zero_state.pc, 0x24020007U, &output) == 0,
+        "zero budget accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+                "zero budget exit");
+  check(zero_memory.fetch_count == 0U,
+        "zero budget fetched instruction content");
+
+  auto cycle_state = state_at(0x1000U);
+  cycle_state.retired_cycles = std::numeric_limits<std::uint64_t>::max();
+  TestMemory cycle_memory;
+  cycle_memory.words = memory.words;
+  PspCompiledRuntime cycle_runtime(cycle_state, cycle_memory, timing, 1U);
+  block = block_for(cycle_state);
+  check(psprecomp_compiled_enter(&cycle_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &cycle_runtime, cycle_state.pc, 0x24020007U, &output) == 0,
+        "exhausted cycle counter accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED,
+                "cycle exhaustion exit");
+  check(cycle_memory.fetch_count == 0U,
+        "cycle exhaustion fetched instruction content");
+
+  auto event_state = state_at(0x1000U);
+  event_state.retired_cycles = 9U;
+  event_state.next_event_deadline = 9U;
+  TestMemory event_memory;
+  event_memory.words = memory.words;
+  PspCompiledRuntime event_runtime(event_state, event_memory, timing, 1U);
+  block = block_for(event_state);
+  check(psprecomp_compiled_enter(&event_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &event_runtime, event_state.pc, 0x24020007U, &output) == 0,
+        "due event boundary accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY,
+                "event boundary exit");
+  check(event_memory.fetch_count == 0U,
+        "due event fetched instruction content");
+
+  auto nested_state = state_at(0x1004U);
+  nested_state.next_pc = 0x1100U;
+  nested_state.in_delay_slot = true;
+  nested_state.delay_slot_owner_pc = 0x1000U;
+  TestMemory nested_memory;
+  nested_memory.words[0x1004U] = 0x1021003fU;
+  PspCompiledRuntime nested_runtime(nested_state, nested_memory, timing, 1U);
+  block = block_for(nested_state);
+  check(psprecomp_compiled_enter(&nested_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &nested_runtime, nested_state.pc, 0x1021003fU, &output) == 0,
+        "control transfer in delay slot accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT,
+                "control-in-delay exit");
+  check(nested_state.pc == 0x1004U && nested_state.next_pc == 0x1100U &&
+            nested_state.in_delay_slot &&
+            nested_state.delay_slot_owner_pc == 0x1000U &&
+            nested_state.retired_cycles == 0U,
+        "control-in-delay rejection changed state");
+
+  auto eret_state = state_at(0x1004U);
+  eret_state.next_pc = 0x1101U;
+  eret_state.in_delay_slot = true;
+  eret_state.delay_slot_owner_pc = 0x1000U;
+  TestMemory eret_memory;
+  eret_memory.words[0x1004U] = 0x42000018U;
+  PspCompiledRuntime eret_runtime(eret_state, eret_memory, timing, 1U);
+  block = block_for(eret_state);
+  check(psprecomp_compiled_enter(&eret_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &eret_runtime, eret_state.pc, 0x42000018U, &output) == 0,
+        "exception return was treated as a delayed branch");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                "exception-return classification exit");
+
+  auto shape_state = state_at(0x1000U);
+  TestMemory shape_memory;
+  shape_memory.words = memory.words;
+  PspCompiledRuntime shape_runtime(shape_state, shape_memory, timing, 1U);
+  block = block_for(shape_state);
+  check(psprecomp_compiled_enter(&shape_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &shape_runtime, shape_state.pc, 0x24020007U, &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(
+                &shape_runtime, 0x1100U, &output) == 0,
+        "linear instruction retired as delayed transfer");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                "retirement-shape exit");
+  check(shape_state.pc == 0x1000U && shape_state.retired_cycles == 0U,
+        "retirement-shape rejection changed state");
+}
+
+void likely_controls_fail_closed() {
+  constexpr std::uint32_t kBranchLikely =
+      0x50220001U;  // beql at, v0, +1
+  constexpr std::uint32_t kCallLikely =
+      0x04130001U;  // bgezall zero, +1
+  constexpr std::uint32_t kBranch = 0x10210001U;  // beq at, at, +1
+  constexpr std::uint32_t kCall = 0x04110001U;    // bgezal zero, +1
+  pcpu::InstructionTiming timing;
+
+  const auto reject_likely = [&](const std::uint32_t word,
+                                 const pallegrex::ControlFlow control,
+                                 const std::string& label) {
+    const auto decoded = pallegrex::decode_main(word);
+    check(decoded.status == pallegrex::DecodeStatus::kDecoded &&
+              decoded.instruction != nullptr &&
+              decoded.instruction->control == control,
+          label + " fixture does not decode as the intended likely control");
+    TestMemory memory;
+    memory.words[0x6000U] = word;
+    auto state = state_at(0x6000U);
+    state.write_gpr(1U, 0x11111111U);
+    state.write_gpr(2U, 0x22222222U);
+    state.hi = 0x33333333U;
+    state.lo = 0x44444444U;
+    state.ll_valid = true;
+    state.ll_address = 0x55555554U;
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, state.pc, word, &output) == 0,
+          label + " was admitted without an annul-delay ABI");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  label + " rejection reason");
+    check(output.expected_word == word && output.pc == before.pc &&
+              output.next_pc == before.next_pc && memory.fetch_count == 0U &&
+              same_architectural_state(state, before),
+          label + " rejection fetched content or changed architecture");
+  };
+
+  reject_likely(kBranchLikely, pallegrex::ControlFlow::kBranchLikely,
+                "branch-likely");
+  reject_likely(kCallLikely, pallegrex::ControlFlow::kCallLikely,
+                "call-likely");
+
+  TestMemory branch_memory;
+  branch_memory.words[0x6000U] = kBranch;
+  auto branch_state = state_at(0x6000U);
+  branch_state.write_gpr(1U, 1U);
+  PspCompiledRuntime branch_runtime(branch_state, branch_memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(branch_state);
+  check(psprecomp_compiled_enter(&branch_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &branch_runtime, branch_state.pc, kBranch, &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(
+                &branch_runtime, 0x6008U, &output) != 0 &&
+            psprecomp_compiled_leave(&branch_runtime, &output) != 0,
+        "ordinary branch stopped working while likely controls were gated");
+  check(branch_state.pc == 0x6004U &&
+            branch_state.next_pc == 0x6008U &&
+            branch_state.in_delay_slot &&
+            branch_state.delay_slot_owner_pc == 0x6000U &&
+            branch_state.retired_cycles == 1U &&
+            branch_memory.fetch_count == 1U,
+        "ordinary branch did not preserve delayed-control semantics");
+
+  TestMemory call_memory;
+  call_memory.words[0x7000U] = kCall;
+  auto call_state = state_at(0x7000U);
+  PspCompiledRuntime call_runtime(call_state, call_memory, timing, 1U);
+  block = block_for(call_state);
+  check(psprecomp_compiled_enter(&call_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &call_runtime, call_state.pc, kCall, &output) != 0 &&
+            psprecomp_compiled_write_gpr(&call_runtime, 31U, 0x7008U,
+                                         &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(
+                &call_runtime, 0x7008U, &output) != 0 &&
+            psprecomp_compiled_leave(&call_runtime, &output) != 0,
+        "ordinary call stopped working while likely controls were gated");
+  check(call_state.pc == 0x7004U && call_state.next_pc == 0x7008U &&
+            call_state.in_delay_slot &&
+            call_state.delay_slot_owner_pc == 0x7000U &&
+            call_state.read_gpr(31U) == 0x7008U &&
+            call_state.retired_cycles == 1U && call_memory.fetch_count == 1U,
+        "ordinary call did not preserve delayed-control semantics");
+}
+
+void malformed_read_is_terminal() {
+  constexpr std::uint32_t kAddiu = 0x24020007U;
+  TestMemory memory;
+  memory.words[0x6800U] = kAddiu;
+  auto state = state_at(0x6800U);
+  state.write_gpr(2U, 0x11111111U);
+  const auto before = state;
+  PspCompiledRuntime runtime(state, memory, pcpu::InstructionTiming{}, 1U);
+  PspCompiledExitV1 output{};
+  const auto block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &runtime, state.pc, kAddiu, &output) != 0 &&
+            psprecomp_compiled_write_gpr(
+                &runtime, 2U, 0x22222222U, &output) != 0 &&
+            psprecomp_compiled_read_gpr(
+                &runtime, 2U, nullptr, &output) == 0,
+        "null read destination did not terminate the active invocation");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                "null read destination exit");
+  check(memory.fetch_count == 1U && same_architectural_state(state, before) &&
+            state.read_gpr(2U) == 0x11111111U,
+        "null read destination exposed staged architectural effects");
+}
+
+void nested_enter_preserves_active_invocation() {
+  constexpr std::uint32_t kAddiu = 0x24020007U;
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x1800U] = kAddiu;
+  memory.words[0x1804U] = kAddiu;
+  auto state = state_at(0x1800U);
+  PspCompiledRuntime runtime(state, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x1800U, kAddiu,
+                                                 &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 2U, 7U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x1804U, kAddiu,
+                                                 &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 3U, 9U, &output) != 0,
+        "nested-enter preservation setup");
+
+  const auto nested_block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &nested_block, &output) == 0,
+        "nested enter accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                "nested enter exit");
+  check(output.retired_instructions == 1U && state.read_gpr(2U) == 7U &&
+            state.read_gpr(3U) == 0U,
+        "nested enter discarded invocation accounting or exposed staging");
+
+  std::uint32_t staged = 0U;
+  check(psprecomp_compiled_read_gpr(&runtime, 3U, &staged, &output) != 0 &&
+            staged == 9U &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "nested enter destroyed the active staged instruction");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE,
+                "nested enter eventual completion");
+  check(output.retired_instructions == 2U && state.pc == 0x1808U &&
+            state.read_gpr(3U) == 9U,
+        "nested enter reset invocation count or staged state");
+}
+
+void exact_linear_and_store_tests() {
+  constexpr std::uint32_t kAddiu = 0x24020007U;
+  constexpr std::uint32_t kStore = 0xac620000U;  // sw v0, 0(v1)
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  TestMemory expected_memory;
+  expected_memory.words[0x2000U] = kAddiu;
+  expected_memory.words[0x2004U] = kStore;
+  auto expected = state_at(0x2000U);
+  expected.write_gpr(3U, 0x3000U);
+
+  TestMemory compiled_memory;
+  compiled_memory.words = expected_memory.words;
+  auto compiled = expected;
+  PspCompiledRuntime runtime(compiled, compiled_memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(compiled);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+        "linear block entry");
+  check(psprecomp_compiled_begin_instruction(&runtime, 0x2000U, kAddiu,
+                                             &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 2U, 7U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0,
+        "compiled addiu");
+  std::uint32_t base = 0U;
+  std::uint32_t value = 0U;
+  check(psprecomp_compiled_begin_instruction(&runtime, 0x2004U, kStore,
+                                             &output) != 0 &&
+            psprecomp_compiled_read_gpr(&runtime, 3U, &base, &output) != 0 &&
+            psprecomp_compiled_read_gpr(&runtime, 2U, &value, &output) != 0 &&
+            psprecomp_compiled_store(&runtime, base, value, 4U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "compiled store");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE,
+                "block completion exit");
+
+  for (std::uint32_t count = 0U; count < 2U; ++count) {
+    const auto result = interpreter.step(expected, expected_memory);
+    check(result.status == pcpu::StepStatus::Retired,
+          "interpreter reference step");
+    expected.retired_cycles += timing.cost(result.instruction);
+  }
+  check(compiled.pc == expected.pc && compiled.next_pc == expected.next_pc &&
+            compiled.in_delay_slot == expected.in_delay_slot &&
+            compiled.delay_slot_owner_pc == expected.delay_slot_owner_pc &&
+            compiled.retired_cycles == expected.retired_cycles &&
+            compiled.gpr == expected.gpr &&
+            compiled_memory.words[0x3000U] ==
+                expected_memory.words[0x3000U] &&
+            compiled_memory.last_store_size == 4U &&
+            output.retired_instructions == 2U,
+        "compiled linear/store state differs from interpreter");
+}
+
+void store_fault_is_atomic() {
+  constexpr std::uint32_t kStore = 0xac620000U;
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x4000U] = kStore;
+  auto state = state_at(0x4000U);
+  state.write_gpr(2U, 0x11111111U);
+  const auto before_gpr = state.gpr;
+  PspCompiledRuntime runtime(state, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, state.pc, kStore,
+                                                 &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 2U, 0x22222222U,
+                                         &output) != 0 &&
+            psprecomp_compiled_store(&runtime, 0x4001U, 0xabcdef01U, 4U,
+                                     &output) == 0,
+        "misaligned store preflight path");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                "store fault exit");
+  check(state.pc == 0x4000U && state.next_pc == 0x4004U &&
+            state.retired_cycles == 0U && state.gpr == before_gpr &&
+            memory.words.find(0x4001U) == memory.words.end() &&
+            memory.store_count == 0U,
+        "misaligned store reached Memory or exposed partial effects");
+
+  TestMemory rejected_memory;
+  rejected_memory.words[0x4000U] = kStore;
+  rejected_memory.reject_stores = true;
+  auto rejected_state = state_at(0x4000U);
+  PspCompiledRuntime rejected_runtime(rejected_state, rejected_memory, timing,
+                                      1U);
+  block = block_for(rejected_state);
+  check(psprecomp_compiled_enter(&rejected_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &rejected_runtime, rejected_state.pc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&rejected_runtime, 0x5000U, 1U, 4U,
+                                     &output) != 0 &&
+            psprecomp_compiled_retire_linear(&rejected_runtime, &output) == 0,
+        "authoritative Memory rejection path");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                "Memory rejection exit");
+  check(rejected_memory.store_count == 1U &&
+            rejected_state.pc == 0x4000U &&
+            rejected_state.retired_cycles == 0U,
+        "Memory rejection changed architectural state");
+
+  TestMemory size_memory;
+  size_memory.words[0x4000U] = kStore;
+  auto size_state = state_at(0x4000U);
+  PspCompiledRuntime size_runtime(size_state, size_memory, timing, 1U);
+  block = block_for(size_state);
+  check(psprecomp_compiled_enter(&size_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &size_runtime, size_state.pc, kStore, &output) != 0 &&
+            psprecomp_compiled_store(&size_runtime, 0x5000U, 1U, 3U,
+                                     &output) == 0,
+        "invalid scalar store size reached Memory");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                "invalid scalar size exit");
+  check(size_memory.store_count == 0U && size_state.pc == 0x4000U &&
+            size_state.retired_cycles == 0U,
+        "invalid scalar store size changed state");
+}
+
+void throwing_memory_is_contained() {
+  constexpr std::uint32_t kStore = 0xac620000U;
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x4800U] = kStore;
+  memory.throw_on_store = true;
+  auto state = state_at(0x4800U);
+  const auto before_gpr = state.gpr;
+  PspCompiledRuntime runtime(state, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, state.pc, kStore,
+                                                 &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 2U, 0x12345678U,
+                                         &output) != 0 &&
+            psprecomp_compiled_store(&runtime, 0x5000U, 0xabcdef01U, 4U,
+                                     &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) == 0,
+        "throwing Memory escaped the C ABI");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+                "throwing Memory exit");
+  check(state.pc == 0x4800U && state.next_pc == 0x4804U &&
+            state.retired_cycles == 0U && state.gpr == before_gpr &&
+            memory.store_count == 1U &&
+            memory.words.find(0x5000U) == memory.words.end(),
+        "throwing Memory exposed staged architectural effects");
+
+  TestMemory fetch_memory;
+  fetch_memory.throw_on_fetch = true;
+  auto fetch_state = state_at(0x4900U);
+  PspCompiledRuntime fetch_runtime(fetch_state, fetch_memory, timing, 1U);
+  block = block_for(fetch_state);
+  check(psprecomp_compiled_enter(&fetch_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &fetch_runtime, fetch_state.pc, 0x24020007U, &output) == 0,
+        "throwing fetch escaped the C ABI");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+                "throwing fetch exit");
+  check(fetch_state.pc == 0x4900U && fetch_state.retired_cycles == 0U &&
+            fetch_memory.fetch_count == 1U,
+        "throwing fetch changed architectural state");
+}
+
+void indirect_unaligned_target_is_deferred() {
+  constexpr std::uint32_t kJr = 0x00200008U;   // jr at
+  constexpr std::uint32_t kNop = 0x00000000U;
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x5000U] = kJr;
+  memory.words[0x5004U] = kNop;
+  auto state = state_at(0x5000U);
+  state.write_gpr(1U, 0x6001U);
+  PspCompiledRuntime runtime(state, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x5000U, kJr,
+                                                 &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(
+                &runtime, 0x6001U, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "indirect unaligned target was rejected before its delay slot");
+  check(state.pc == 0x5004U && state.next_pc == 0x6001U &&
+            state.in_delay_slot && state.delay_slot_owner_pc == 0x5000U,
+        "indirect target delay frontier was not preserved");
+
+  block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x5004U, kNop,
+                                                 &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "delay slot before an unaligned indirect target did not retire");
+  check(state.pc == 0x6001U && !state.in_delay_slot,
+        "unaligned indirect target was not exposed after the delay slot");
+
+  block = block_for(state);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) == 0,
+        "unaligned target was accepted as a compiled block entry");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "deferred unaligned target exit");
+}
+
+void branch_delay_resumption_matches_interpreter() {
+  constexpr std::uint32_t kBranch = 0x1021003fU;  // beq at 0x1000 -> 0x1100
+  constexpr std::uint32_t kDelay = 0x24020009U;   // addiu v0, zero, 9
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  TestMemory expected_memory;
+  expected_memory.words[0x1000U] = kBranch;
+  expected_memory.words[0x1004U] = kDelay;
+  auto expected = state_at(0x1000U);
+  expected.write_gpr(1U, 4U);
+
+  TestMemory compiled_memory;
+  compiled_memory.words = expected_memory.words;
+  auto compiled = expected;
+  PspCompiledRuntime runtime(compiled, compiled_memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  auto branch_block = block_for(compiled);
+  check(psprecomp_compiled_enter(&runtime, &branch_block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x1000U, kBranch,
+                                                 &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(
+                &runtime, 0x1100U, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "branch block");
+  check(compiled.pc == 0x1004U && compiled.next_pc == 0x1100U &&
+            compiled.in_delay_slot &&
+            compiled.delay_slot_owner_pc == 0x1000U,
+        "branch did not expose resumable delay state");
+
+  auto delay_block = block_for(compiled);
+  check(psprecomp_compiled_enter(&runtime, &delay_block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, 0x1004U, kDelay,
+                                                 &output) != 0 &&
+            psprecomp_compiled_write_gpr(&runtime, 2U, 9U, &output) != 0 &&
+            psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "delay-slot resumed block");
+
+  for (std::uint32_t count = 0U; count < 2U; ++count) {
+    const auto result = interpreter.step(expected, expected_memory);
+    check(result.status == pcpu::StepStatus::Retired,
+          "branch interpreter reference");
+    expected.retired_cycles += timing.cost(result.instruction);
+  }
+  check(compiled.pc == expected.pc && compiled.next_pc == expected.next_pc &&
+            compiled.in_delay_slot == expected.in_delay_slot &&
+            compiled.delay_slot_owner_pc == expected.delay_slot_owner_pc &&
+            compiled.retired_cycles == expected.retired_cycles &&
+            compiled.gpr == expected.gpr && compiled.pc == 0x1100U,
+        "branch/delay compiled state differs from interpreter");
+}
+
+}  // namespace
+
+int main() {
+  check(psprecomp_compiled_runtime_c_header_version() ==
+            PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,
+        "C header ABI version");
+  rejection_tests();
+  likely_controls_fail_closed();
+  malformed_read_is_terminal();
+  nested_enter_preserves_active_invocation();
+  exact_linear_and_store_tests();
+  store_fault_is_atomic();
+  throwing_memory_is_contained();
+  indirect_unaligned_target_is_deferred();
+  branch_delay_resumption_matches_interpreter();
+  return 0;
+}

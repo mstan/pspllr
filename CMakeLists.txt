@@ -67,7 +67,9 @@ if(PSPRECOMP_BUILD_M0_SPEC)
   foreach(_component IN ITEMS
       runtime/src/machine
       recompiler/isa
+      recompiler/c_emitter
       runtime/src/cpu
+      runtime/src/dispatch
       runtime/src/memory
       runtime/src/display
       tools/baremetal

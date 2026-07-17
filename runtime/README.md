@@ -33,6 +33,16 @@ the interpreter and scans out its physical VRAM result. This does not claim a
 window presenter, display MMIO, vblank timing, GE rasterization, or compiled
 recompiler parity.
 
+`runtime/src/dispatch` contains the first compiled-runtime checkpoint. Its
+versioned C ABI owns authoritative `CpuState`, `Memory`, instruction timing,
+budgets, immutable entry/provenance checks, per-instruction content guards,
+staged scalar writes/stores, delay-frontier retirement, and structured exits.
+The generated framebuffer fixture now uses this boundary directly and matches
+the interpreter across the complete current CPU state and physical VRAM. It is
+not yet a general dispatcher: artifact identity is fixture-only, internal
+linear exits fall back to the interpreter, and precise guest exception entry,
+event delivery, exact replay, and the final P0 memory ABI remain open.
+
 `runtime/src/loadcore` provides the pre-execution bridge from relocated PRX
 images to that memory model. It validates physical aliases across every image,
 transfers segment ownership into `MachineMemory`, seals before execution, and

@@ -10,11 +10,12 @@ full-mode missing components, and in-source builds fail at configure time.
 
 `m0/` exercises the locked profile projection, valid Allegrex address
 segments and VRAM views, partial ISA generation/profile/readiness gates, and
-the PRX/corpus input boundary. It also executes bounded guest CPU slices and a
-synthetic framebuffer writer through the interpreter, then verifies exact
-linear-VRAM and ABGR8888 scanout output. These are executable-specification
-vertical slices, not a claim that the complete M0 corpus, compiled tier, or
-M4a display controller exists.
+the PRX/corpus input boundary. It executes a synthetic framebuffer writer both
+through the interpreter and through one narrowly generated C11 artifact using
+the authoritative compiled runtime, then verifies complete CPU-state and VRAM
+parity plus exact ABGR8888 scanout output. These are executable-specification
+vertical slices, not a claim that the complete M0 corpus, production compiled
+tier, or M4a display controller exists.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

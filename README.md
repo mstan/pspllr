@@ -162,6 +162,21 @@ VFPU control/prefix-consumer/arithmetic state, remaining ISA/COP state, devices,
 full expected-output execution are still absent, so the M0 exit gate remains
 open.
 
+The first pre-M1 compiled checkpoint emits that exact six-word loop as a real
+C11 object with immutable normal, delay-taken, and delay-fallthrough artifact
+entries. Generated code no longer owns a parallel CPU layout or memory
+callback: it performs checked calls into the compiled runtime, which stages and
+retires effects against authoritative `CpuState`, `MachineMemory`, instruction
+timing, budgets, content, and provenance. The complete frame matches the
+interpreter across current CPU/COP/FPU/VFPU state and physical VRAM. Rejection
+tests cover internal budget/event fallback, both delay resumptions, stale
+content and provenance, fetch/store faults and host exceptions, and malformed
+delay state under MSVC and MinGW. The artifact still recognizes only this
+synthetic `SW` + three `ADDIU` + `BNE` + NOP topology, uses empty fixture
+identity, and lacks a general dispatcher, compiled guest exceptions, exact
+replay, or the final P0 memory ABI. This does not change the interpreter census
+or claim M1.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

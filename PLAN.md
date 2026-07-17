@@ -139,7 +139,22 @@ still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
 evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
 remaining scheduler boundaries, and execution of the authoritative corpus to
 expected output. No P0 or M0 gate is claimed.
-Reviewed 2026-07-15: implementation checkpoint after the 2026-07-13 full
+The first pre-M1 compiled checkpoint now emits the exact six-word framebuffer
+loop as a separately compiled C11 object. Three immutable fixture descriptors
+admit only its normal entry and the taken/fallthrough delay-slot resumptions;
+all instruction fetches, GPR accesses, stores, timing, budgets, content and
+provenance guards, and retirement flow through the authoritative compiled
+runtime over `CpuState` and `MachineMemory`. The full 783,360-instruction frame
+matches the interpreter across complete current CPU/COP/FPU/VFPU state and
+physical VRAM. Budget/event boundaries, both delay edges, first/interior stale
+content, every provenance field, fetch/store faults and host exceptions, and
+malformed delay state fail closed under MSVC and MinGW. This removes the
+earlier test-owned state/store ABI, but remains an exact synthetic topology
+with empty fixture identity, interpreter fallback for unregistered interior
+entries, and no general dispatcher, exception/replay path, or final memory ABI.
+It therefore does not change the 14-PRX instruction burndown and does not claim
+M1 parity.
+Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced
 against uOFW, JPCSP, PPSSPP, pspautotests, PSP loader docs). The review's

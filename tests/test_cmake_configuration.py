@@ -19,9 +19,20 @@ def require(condition: bool, message: str, result: subprocess.CompletedProcess) 
         raise RuntimeError(message + "\nstdout:\n" + result.stdout + "\nstderr:\n" + result.stderr)
 
 
-def configure_role_case(cmake: Path, fixture: Path, module: Path, build: Path, case: str) -> subprocess.CompletedProcess:
+def nested_configure_flags(generator: str, compiler_id: str) -> list[str]:
+    flags = ["-G", generator]
+    if compiler_id == "MSVC":
+        for kind in ("EXE", "SHARED", "MODULE", "STATIC"):
+            for suffix in ("", "_DEBUG", "_RELEASE", "_RELWITHDEBINFO", "_MINSIZEREL"):
+                flags.append(f"-DCMAKE_{kind}_LINKER_FLAGS{suffix}:STRING=")
+    return flags
+
+
+def configure_role_case(cmake: Path, configure_flags: list[str], fixture: Path,
+                        module: Path, build: Path,
+                        case: str) -> subprocess.CompletedProcess:
     return run([
-        str(cmake), "-S", str(fixture), "-B", str(build),
+        str(cmake), *configure_flags, "-S", str(fixture), "-B", str(build),
         "-DPSPRECOMP_ROLE_MODULE=" + str(module),
         "-DPSPRECOMP_ROLE_CASE=" + case,
     ])
@@ -30,13 +41,15 @@ def configure_role_case(cmake: Path, fixture: Path, module: Path, build: Path, c
 def main() -> int:
     cmake = Path(sys.argv[1]).resolve()
     source = Path(sys.argv[2]).resolve()
+    configure_flags = nested_configure_flags(sys.argv[3], sys.argv[4])
     fixture = source / "tests" / "cmake" / "target_roles"
     module = source / "cmake" / "psprecomp_target_roles.cmake"
 
     with tempfile.TemporaryDirectory(prefix="psprecomp-cmake-policy-") as temporary:
         root = Path(temporary)
 
-        clean = configure_role_case(cmake, fixture, module, root / "clean", "clean")
+        clean = configure_role_case(cmake, configure_flags, fixture, module,
+                                    root / "clean", "clean")
         require(clean.returncode == 0, "clean classified closure was rejected", clean)
         clean_build = run([str(cmake), "--build", str(root / "clean")])
         require(clean_build.returncode == 0, "clean classified closure did not build", clean_build)
@@ -58,14 +71,16 @@ def main() -> int:
             "unclassified-custom": "no explicit PSPrecomp role",
         }
         for case, expected in closure_rejections.items():
-            result = configure_role_case(cmake, fixture, module, root / case, case)
+            result = configure_role_case(cmake, configure_flags, fixture,
+                                         module, root / case, case)
             require(result.returncode != 0, case + " forbidden closure was accepted", result)
             diagnostic = " ".join((result.stdout + result.stderr).split())
             require(" ".join(expected.split()) in diagnostic,
                     case + " closure failed without the expected policy diagnostic", result)
 
         full = run([
-            str(cmake), "-S", str(source), "-B", str(root / "full"),
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(root / "full"),
             "-DPSPRECOMP_FOUNDATION_ONLY=OFF",
             "-DPSPRECOMP_BUILD_CRUCIBLE=OFF",
         ])
@@ -76,7 +91,8 @@ def main() -> int:
 
         reused = root / "reused"
         foundation = run([
-            str(cmake), "-S", str(source), "-B", str(reused),
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(reused),
             "-DPSPRECOMP_FOUNDATION_ONLY=ON",
             "-DPSPRECOMP_BUILD_RECOMPILER=OFF",
             "-DPSPRECOMP_BUILD_RUNTIME=OFF",
@@ -84,7 +100,8 @@ def main() -> int:
         ])
         require(foundation.returncode == 0, "foundation cache fixture did not configure", foundation)
         reused_full = run([
-            str(cmake), "-S", str(source), "-B", str(reused),
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(reused),
             "-DPSPRECOMP_FOUNDATION_ONLY=OFF",
         ])
         require(reused_full.returncode != 0, "reused OFF cache entered full mode", reused_full)
@@ -93,7 +110,8 @@ def main() -> int:
                 "reused cache failed without the full-mode switch diagnostic", reused_full)
 
         forced_full = run([
-            str(cmake), "-S", str(source), "-B", str(reused),
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(reused),
             "-DPSPRECOMP_FOUNDATION_ONLY=OFF",
             "-DPSPRECOMP_BUILD_RECOMPILER=ON",
             "-DPSPRECOMP_BUILD_RUNTIME=ON",
@@ -107,7 +125,8 @@ def main() -> int:
         in_source = root / "in-source"
         in_source.mkdir()
         shutil.copy2(source / "CMakeLists.txt", in_source / "CMakeLists.txt")
-        rejected = run([str(cmake), "-S", str(in_source), "-B", str(in_source)])
+        rejected = run([str(cmake), *configure_flags, "-S", str(in_source),
+                        "-B", str(in_source)])
         require(rejected.returncode != 0, "in-source configure was accepted", rejected)
         require("in-source builds are forbidden" in (rejected.stdout + rejected.stderr).casefold(),
                 "in-source rejection lacked the expected diagnostic", rejected)
