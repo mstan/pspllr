@@ -1,5 +1,9 @@
+#define PSP_EMITTED_CANONICAL_BACKEND_API 1
 #include "crucible/cache.hpp"
 #include "crucible/emitted_workloads.h"
+
+#define psp_emitted_load_u32 psp_emitted_canonical_load_u32
+#define psp_emitted_store_u32 psp_emitted_canonical_store_u32
 
 #include <algorithm>
 #include <array>

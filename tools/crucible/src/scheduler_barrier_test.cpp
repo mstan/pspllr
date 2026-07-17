@@ -1,3 +1,4 @@
+#define PSP_EMITTED_CANONICAL_BACKEND_API 1
 #include "cpu_state.hpp"
 #include "crucible/cache.hpp"
 #include "interpreter.hpp"
@@ -8,10 +9,27 @@
 #include <cstdlib>
 #include <iostream>
 
+#define psp_emitted_load_u32 psp_emitted_canonical_load_u32
+
 namespace {
 
 namespace pc = psp::crucible;
 namespace pcpu = psprecomp::cpu;
+
+bool authorize_main(psp_emitted_context* context,
+                    const psp_emitted_site* site,
+                    psp_emitted_block* block,
+                    psp_emitted_lease* lease) {
+  psp_emitted_span span{};
+  return psp_emitted_classify_span(context, 0x100U, 4U, site->line_size,
+                                   PSP_EMITTED_PRIVILEGE_USER, &span) ==
+             PSP_EMITTED_FAST &&
+         psp_emitted_block_begin(context, 0U, &span, block) ==
+             PSP_EMITTED_FAST &&
+         psp_emitted_block_authorize(block, site, &span,
+                                     PSP_EMITTED_ACCESS_DATA, lease) ==
+             PSP_EMITTED_FAST;
+}
 
 class NopMemory final : public pcpu::Memory {
  public:
@@ -121,10 +139,7 @@ int main() {
   }
   psp_emitted_block block{};
   psp_emitted_lease lease{};
-  if (psp_emitted_block_begin(emitted->emitted_context(), &block) !=
-          PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &site, 0x100U, 4U, &lease) !=
-          PSP_EMITTED_FAST) {
+  if (!authorize_main(emitted->emitted_context(), &site, &block, &lease)) {
     std::cerr << "failed to authorize scheduler barrier lease\n";
     return EXIT_FAILURE;
   }
@@ -158,10 +173,7 @@ int main() {
     std::cerr << "scheduled event did not revoke the active lease before delivery\n";
     return EXIT_FAILURE;
   }
-  if (psp_emitted_block_begin(emitted->emitted_context(), &block) !=
-          PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &site, 0x100U, 4U, &lease) !=
-          PSP_EMITTED_FAST) {
+  if (!authorize_main(emitted->emitted_context(), &site, &block, &lease)) {
     std::cerr << "failed to authorize interrupt barrier lease\n";
     return EXIT_FAILURE;
   }
@@ -202,10 +214,8 @@ int main() {
       rejected->make_emitted_site(pc::Cpu::Main, pc::CacheKind::Data);
   if (psp_emitted_load_u32(rejected->emitted_context(), &rejected_site,
                            0x100U, &value) != PSP_EMITTED_REPLAYED ||
-      psp_emitted_block_begin(rejected->emitted_context(), &block) !=
-          PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &rejected_site, 0x100U, 4U,
-                                  &lease) != PSP_EMITTED_FAST) {
+      !authorize_main(rejected->emitted_context(), &rejected_site, &block,
+                      &lease)) {
     std::cerr << "failed to prepare rejected event barrier\n";
     return EXIT_FAILURE;
   }
@@ -243,10 +253,8 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  if (psp_emitted_block_begin(rejected->emitted_context(), &block) !=
-          PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &rejected_site, 0x100U, 4U,
-                                  &lease) != PSP_EMITTED_FAST) {
+  if (!authorize_main(rejected->emitted_context(), &rejected_site, &block,
+                      &lease)) {
     std::cerr << "failed to prepare rejected interrupt barrier\n";
     return EXIT_FAILURE;
   }

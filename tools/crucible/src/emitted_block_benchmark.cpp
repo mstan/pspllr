@@ -1,5 +1,8 @@
+#define PSP_EMITTED_CANONICAL_BACKEND_API 1
 #include "crucible/cache.hpp"
 #include "crucible/emitted_block_workloads.h"
+
+#define psp_emitted_load_u32 psp_emitted_canonical_load_u32
 
 #include <algorithm>
 #include <array>
@@ -605,7 +608,7 @@ int main() {
   std::cerr << "Benchmark requires a Release configuration.\n";
   return EXIT_FAILURE;
 #endif
-  std::cout << "NARROW / PROVISIONAL ABI-v3 block-lease benchmark\n"
+  std::cout << "NARROW / PROVISIONAL ABI-v4 block-lease benchmark\n"
                "This executable does not select or freeze an emitted ABI.\n";
   print_build();
   std::cout << "method: actual noinline C symbols with exactly N={1,4,16} "

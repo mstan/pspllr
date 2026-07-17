@@ -1,3 +1,4 @@
+#define PSP_EMITTED_CANONICAL_BACKEND_API 1
 #include "crucible/cache.hpp"
 #include "crucible/emitted.h"
 #include "crucible/emitted_block_workloads.h"
@@ -11,9 +12,56 @@
 #include <string>
 #include <vector>
 
+#define psp_emitted_load_u32 psp_emitted_canonical_load_u32
+#define psp_emitted_store_u32 psp_emitted_canonical_store_u32
+#define psp_emitted_load_scalar psp_emitted_canonical_load_scalar
+#define psp_emitted_store_scalar psp_emitted_canonical_store_scalar
+
 namespace pc = psp::crucible;
 
 namespace {
+
+psp_emitted_result test_block_begin(psp_emitted_context* context,
+                                    psp_emitted_block* block) {
+  if (!psp_emitted_context_supports_blocks(context) || block == nullptr ||
+      *context->active_block_token != 0U ||
+      *context->active_block_core != UINT8_MAX ||
+      *context->next_block_token == 0U ||
+      *context->next_block_token == UINT64_MAX) {
+    return PSP_EMITTED_ERROR;
+  }
+  *block = {};
+  block->context = context;
+  block->owner_cookie = context->owner_cookie;
+  return PSP_EMITTED_FAST;
+}
+
+psp_emitted_result test_block_authorize(
+    psp_emitted_block* block, const psp_emitted_site* site,
+    std::uint32_t address, std::uint32_t size, psp_emitted_lease* lease) {
+  psp_emitted_span span{};
+  const auto classified = psp_emitted_classify_span(
+      block != nullptr ? block->context : nullptr, address, size,
+      site != nullptr ? site->line_size : 0U,
+      PSP_EMITTED_PRIVILEGE_USER, &span);
+  if (classified != PSP_EMITTED_FAST) {
+    return classified;
+  }
+  const auto kind = site != nullptr && site->cache_kind == 1U
+                        ? PSP_EMITTED_ACCESS_INSTRUCTION_FETCH
+                        : PSP_EMITTED_ACCESS_DATA;
+  const auto core = site != nullptr ? site->cpu : UINT8_MAX;
+  if (psp_emitted_block_begin(block->context, core, &span, block) !=
+      PSP_EMITTED_FAST) {
+    return PSP_EMITTED_ERROR;
+  }
+  return psp_emitted_block_authorize(block, site, &span, kind, lease);
+}
+
+#define psp_emitted_block_begin(context, block) \
+  test_block_begin((context), (block))
+#define psp_emitted_block_authorize(block, site, address, size, lease) \
+  test_block_authorize((block), (site), (address), (size), (lease))
 
 pc::Action action(pc::ActionKind kind, std::uint32_t address,
                   std::uint32_t value = 0, std::uint32_t size = 4,
@@ -89,12 +137,30 @@ std::optional<pc::Observation> apply_leased(
   auto* context = model.emitted_context();
   psp_emitted_block block{};
   psp_emitted_lease lease{};
-  const auto authorized = psp_emitted_block_begin(context, &block);
+  psp_emitted_span span{};
+  const auto block_core = static_cast<std::uint8_t>(
+      action_value.cpu == pc::Cpu::MediaEngine ? 1U : 0U);
+  const auto privilege = PSP_EMITTED_PRIVILEGE_USER;
+  const auto classified = psp_emitted_classify_span(
+      context, action_value.address, action_value.size, site.line_size,
+      privilege, &span);
+  if (classified == PSP_EMITTED_DEOPT) {
+    return model.apply(action_value);
+  }
+  if (classified != PSP_EMITTED_FAST) {
+    throw std::runtime_error("leased random classification failed");
+  }
+  const auto authorized =
+      (psp_emitted_block_begin)(context, block_core, &span, &block);
   if (authorized != PSP_EMITTED_FAST) {
     throw std::runtime_error("leased random block begin failed");
   }
-  const auto guard = psp_emitted_block_authorize(
-      &block, &site, action_value.address, action_value.size, &lease);
+  const auto access_kind = instruction
+                               ? PSP_EMITTED_ACCESS_INSTRUCTION_FETCH
+                               : PSP_EMITTED_ACCESS_DATA;
+  const auto guard =
+      (psp_emitted_block_authorize)(&block, &site, &span, access_kind,
+                                    &lease);
   if (guard == PSP_EMITTED_ERROR) {
     throw std::runtime_error("leased random authorization failed");
   }
@@ -514,9 +580,16 @@ bool block_lease_probes() {
 
   psp_emitted_block first{};
   psp_emitted_block nested{};
-  if (psp_emitted_block_begin(context, &first) != PSP_EMITTED_FAST ||
-      psp_emitted_block_begin(context, &nested) != PSP_EMITTED_ERROR ||
-      psp_emitted_block_authorize(&first, &site, 0x100, 4, &lease) !=
+  psp_emitted_span nested_span{};
+  if (psp_emitted_classify_span(context, 0x100U, 4U, site.line_size,
+                                PSP_EMITTED_PRIVILEGE_USER, &nested_span) !=
+          PSP_EMITTED_FAST ||
+      (psp_emitted_block_begin)(context, 0U, &nested_span, &first) !=
+          PSP_EMITTED_FAST ||
+      (psp_emitted_block_begin)(context, 0U, &nested_span, &nested) !=
+          PSP_EMITTED_ERROR ||
+      (psp_emitted_block_authorize)(&first, &site, &nested_span,
+                                    PSP_EMITTED_ACCESS_DATA, &lease) !=
           PSP_EMITTED_ERROR) {
     std::cerr << "FAIL nested begin did not revoke the original lease\n";
     return false;
@@ -1023,6 +1096,8 @@ bool block_lru_probe() {
   psp_emitted_block block{};
   psp_emitted_lease lease_a{};
   psp_emitted_lease lease_b{};
+  psp_emitted_span span_a{};
+  psp_emitted_span span_b{};
   std::uint32_t value = 0;
 
   (void)strict->apply(action(K::CachedWrite, 0, UINT32_C(0x11111111)));
@@ -1041,10 +1116,19 @@ bool block_lru_probe() {
                             UINT32_C(0x22222222)) != PSP_EMITTED_REPLAYED ||
       psp_emitted_load_u32(context, &site_a, 0, &value) !=
           PSP_EMITTED_REPLAYED ||
-      psp_emitted_block_begin(context, &block) != PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &site_a, 0, 4, &lease_a) !=
+      psp_emitted_classify_span(context, 0U, 4U, site_a.line_size,
+                                PSP_EMITTED_PRIVILEGE_USER, &span_a) !=
           PSP_EMITTED_FAST ||
-      psp_emitted_block_authorize(&block, &site_b, stride, 4, &lease_b) !=
+      psp_emitted_classify_span(context, stride, 4U, site_b.line_size,
+                                PSP_EMITTED_PRIVILEGE_USER, &span_b) !=
+          PSP_EMITTED_FAST ||
+      (psp_emitted_block_begin)(context, 0U, &span_a, &block) !=
+          PSP_EMITTED_FAST ||
+      (psp_emitted_block_authorize)(
+          &block, &site_a, &span_a, PSP_EMITTED_ACCESS_DATA, &lease_a) !=
+          PSP_EMITTED_FAST ||
+      (psp_emitted_block_authorize)(
+          &block, &site_b, &span_b, PSP_EMITTED_ACCESS_DATA, &lease_b) !=
           PSP_EMITTED_FAST ||
       psp_emitted_block_load_u32(&block, &lease_a, 0, &value) !=
           PSP_EMITTED_FAST ||

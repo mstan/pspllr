@@ -57,7 +57,7 @@ physical regions, and use cache-aware bulk helpers. Cross-line accesses and
 uncertain claims leave the fast path without changing semantics. The final
 load/store ABI is not frozen until P0 measurements select it.
 
-The provisional emitted ABI v3 also experiments with a cooperative block lease:
+The provisional emitted ABI v4 also experiments with a cooperative block lease:
 authorization checks one already-resident line generation, after which only
 lexically dominated accesses may use the copied mapping. This is sound only
 while the runtime grants exclusive cooperative-dispatch ownership. Every call,
@@ -65,7 +65,19 @@ event check, cache or mapping operation, device action, and other-CPU action is
 a barrier that must end the active lease before effects. A failed authorization
 or access terminally exits the generated block; the dispatcher synchronizes
 complete guest CPU state and replays the faulting instruction exactly once.
-The C ABI now gives dispatcher exit, guest call, scheduled event, interrupt
+Before block begin, a pure classification step proves the entire original
+guest virtual span through the authoritative `AddressMap`. Only cached KU0
+Main RAM (`0x08000000..0x09ffffff`) for User or Kernel and cached K0 Main RAM
+(`0x88000000..0x89ffffff`) for Kernel are eligible. Both canonicalize to the
+same zero-based 32 MiB backing offsets. Uncached aliases, non-RAM regions,
+privilege/segment faults, wrapping spans, and cross-line spans leave the fast
+path without creating or revoking a token or changing cache evidence. Block
+begin and authorization revalidate the proof against a barrier-advanced epoch,
+so mutated or stale proofs fail closed. Begin binds Main or ME from the
+dispatcher; authorization must match that core,
+the site CPU, and the D-cache/data or I-cache/fetch access class.
+
+The C ABI gives dispatcher exit, guest call, scheduled event, interrupt
 admission, cache operation, mapping mutation, device action, core handoff, and
 slow path distinct reasoned barriers and saturating evidence counters. Active
 leases record their owning core, so Main-to-ME and ME-to-Main revoke exactly
@@ -78,9 +90,11 @@ semantic hook before effects. Rejection leaves the event or interrupt pending
 at the same guest frontier; exact retry succeeds after the barrier is repaired.
 Cache writeback revokes without changing mapping generation, while invalidate
 also prevents stale reauthorization. The crucible models every remaining
-reason before its modeled effects, but shipping dispatcher/call/mapping/device
-integration, virtual-alias and region classification, realistic workloads,
-and the final measurement-backed ABI remain open. P0 is not claimed.
+reason before its modeled effects. The AddressMap-differential classifier is
+now executable, but shipping dispatcher/call/mapping/device integration,
+specialized non-Main-RAM/uncached paths, realistic workloads,
+authoritative `CpuState::effective_privilege`/core binding, and the final
+measurement-backed ABI remain open. P0 is not claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

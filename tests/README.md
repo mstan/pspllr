@@ -9,8 +9,9 @@ direct/transitive developer-oracle and unclassified imported-binary closure,
 full-mode missing components, and in-source builds fail at configure time.
 
 `m0/` exercises the locked profile projection, valid Allegrex address
-segments and VRAM views, partial ISA generation/profile/readiness gates, and
-the PRX/corpus input boundary. It executes a synthetic framebuffer writer both
+segments and VRAM views, partial ISA generation/profile/readiness gates, the
+PRX/corpus input boundary, and an AddressMap-differential emitted-lease gate
+for cached KU0/K0 Main RAM. It executes a synthetic framebuffer writer both
 through the interpreter and through one narrowly generated C11 artifact using
 the authoritative compiled runtime, then verifies complete CPU-state and VRAM
 parity plus exact ABGR8888 scanout output. The DEV_ORACLE corpus test also runs

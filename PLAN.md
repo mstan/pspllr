@@ -123,9 +123,18 @@ invalidate expose replacement code. P0 now has C-compiled per-access
 inline sites
 plus a provisional cooperative block lease that performs one generation
 authorization for lexically dominated same-line accesses and terminally
-deoptimizes before effects. ABI v3 appends nine exact reasoned barriers while
-preserving the v2 prefix, records active lease-core ownership, saturates metric
-counters, and fails closed on semantic counter exhaustion. Event and interrupt
+deoptimizes before effects. ABI v4 retains the append-only v2 context prefix
+and the nine exact v3 reasoned barriers, then adds a classify-before-begin
+proof for complete guest virtual spans. The locked AddressMap admits only KU0
+cached Main RAM for User/Kernel and K0 cached Main RAM for Kernel, canonicalizes
+both to the same zero-based 32 MiB backing offsets, and rejects uncached,
+non-RAM, wrapping, cross-line, and backing-overflow spans before token, cache,
+memory, or CPU effects. Every semantic barrier advances a classification epoch;
+begin and authorization revalidate caller-held proofs, so mutation or reuse
+after mapping/privilege/event boundaries fails closed. Block begin binds the
+dispatcher-supplied core explicitly,
+and authorization binds the site CPU plus D- versus I-cache use. Barrier and
+metric counters saturate and fail closed on semantic exhaustion. Event and interrupt
 hooks can now reject before effects and retain their pending source for exact
 retry. Directed probes distinguish both core-handoff directions from same-core
 work, writeback from invalidate, every reason, malformed ownership, and a fixed
@@ -136,8 +145,9 @@ therefore retains the per-access site for one static access and selects a lease
 for four or sixteen proven same-line, barrier-free accesses under GCC. MSVC
 reverses the one-access timing while preserving the longer-block lease wins, so
 the policy is not portable evidence for an ABI freeze. P0 still requires
-shipping dispatcher/call/mapping/device/other-CPU barrier integration, region
-paths, realistic emitted workloads, a
+shipping dispatcher/call/mapping/device/other-CPU barrier integration,
+authoritative `CpuState::effective_privilege`/core wiring,
+specialized uncached/scratchpad/VRAM/MMIO/boot-ROM paths, realistic emitted workloads, a
 code-size budget, the remaining compiler/LTO/tcc matrix, and a
 measurement-backed ABI choice. The crucible contracts do not freeze the ABI or
 claim those shipping integrations. M0

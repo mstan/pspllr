@@ -1,12 +1,16 @@
 #include "address_map.hpp"
 #include "profile.hpp"
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <limits>
+#include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -23,6 +27,11 @@ using psprecomp::machine::PrivilegeMode;
 using psprecomp::machine::Sha256Digest;
 using psprecomp::machine::VirtualSegment;
 using psprecomp::machine::VramView;
+
+static_assert(noexcept(std::declval<const AddressMap&>()
+                           .cached_main_ram_span_offset(
+                               0U, 1U, PrivilegeMode::User)),
+              "cached Main RAM span classifier must remain noexcept");
 
 [[noreturn]] void fail(const char* const message) {
     std::cerr << "address-map test failure: " << message << '\n';
@@ -178,6 +187,165 @@ void test_rejection_paths(const AddressMap& map) {
                   AddressFault::UnsupportedSegment, "invalid KU1 repeated window rejection");
 }
 
+std::optional<std::uint32_t> reference_cached_main_ram_span(
+    const std::uint32_t address,
+    const std::uint32_t size,
+    const PrivilegeMode privilege) noexcept {
+    if (size == 0U) {
+        return std::nullopt;
+    }
+    const auto end_wide = static_cast<std::uint64_t>(address) + size - 1U;
+    if (end_wide > std::numeric_limits<std::uint32_t>::max()) {
+        return std::nullopt;
+    }
+    const auto end = static_cast<std::uint32_t>(end_wide);
+    const auto eligible = [privilege](const std::uint32_t value) noexcept {
+        if (value < 0x20000000U) {
+            return true;
+        }
+        return value >= 0x80000000U && value < 0xA0000000U &&
+               privilege == PrivilegeMode::Kernel;
+    };
+    if (!eligible(address) || !eligible(end)) {
+        return std::nullopt;
+    }
+    const auto physical_start = address & 0x1FFFFFFFU;
+    const auto physical_end = end & 0x1FFFFFFFU;
+    if (physical_start < 0x08000000U || physical_start >= 0x0A000000U ||
+        physical_end < 0x08000000U || physical_end >= 0x0A000000U ||
+        physical_end < physical_start ||
+        physical_end - physical_start != size - 1U) {
+        return std::nullopt;
+    }
+    return physical_start - 0x08000000U;
+}
+
+void require_span(const AddressMap& map,
+                  const std::uint32_t address,
+                  const std::uint32_t size,
+                  const PrivilegeMode privilege,
+                  const std::optional<std::uint32_t> expected,
+                  const char* const message) {
+    const auto actual =
+        map.cached_main_ram_span_offset(address, size, privilege);
+    require(actual == expected, message);
+}
+
+void test_cached_main_ram_span_directed(const AddressMap& map) {
+    constexpr std::array<std::uint32_t, 6> sizes{{0U, 1U, 2U, 4U, 32U, 64U}};
+    for (const auto size : sizes) {
+        const auto expected = size == 0U
+                                  ? std::optional<std::uint32_t>{}
+                                  : std::optional<std::uint32_t>{0x1234U};
+        require_span(map, 0x08001234U, size, PrivilegeMode::User, expected,
+                     "KU0 user cached RAM span");
+        require_span(map, 0x08001234U, size, PrivilegeMode::Kernel, expected,
+                     "KU0 kernel cached RAM span");
+        require_span(map, 0x88001234U, size, PrivilegeMode::Kernel, expected,
+                     "K0 kernel cached RAM alias span");
+        require_span(map, 0x88001234U, size, PrivilegeMode::User, std::nullopt,
+                     "K0 user span rejection");
+        require_span(map, 0x48001234U, size, PrivilegeMode::User, std::nullopt,
+                     "KU1 uncached span rejection");
+        require_span(map, 0xA8001234U, size, PrivilegeMode::Kernel,
+                     std::nullopt, "K1 uncached span rejection");
+    }
+
+    require_span(map, 0x08000000U, 1U, PrivilegeMode::User, 0U,
+                 "RAM first byte span");
+    require_span(map, 0x09FFFFFFU, 1U, PrivilegeMode::User, 0x01FFFFFFU,
+                 "RAM last byte span");
+    require_span(map, 0x09FFFFFCU, 4U, PrivilegeMode::User, 0x01FFFFFCU,
+                 "RAM last word span");
+    require_span(map, 0x09FFFFE0U, 32U, PrivilegeMode::User, 0x01FFFFE0U,
+                 "RAM last cache-line span");
+    require_span(map, 0x09FFFFFFU, 2U, PrivilegeMode::User, std::nullopt,
+                 "RAM exclusive-end crossing");
+    require_span(map, 0x09FFFFFCU, 5U, PrivilegeMode::User, std::nullopt,
+                 "RAM word-plus-one crossing");
+    require_span(map, 0x09FFFFE0U, 33U, PrivilegeMode::User, std::nullopt,
+                 "RAM cache-line-plus-one crossing");
+    require_span(map, 0x07FFFFFFU, 2U, PrivilegeMode::User, std::nullopt,
+                 "unmapped-to-RAM crossing");
+
+    for (const auto address :
+         std::array<std::uint32_t, 8>{{0x00010000U, 0x04000000U,
+                                      0x1C000000U, 0x1FC00000U,
+                                      0x80010000U, 0x84000000U,
+                                      0x9C000000U, 0x9FC00000U}}) {
+        require_span(map, address, 1U, PrivilegeMode::Kernel, std::nullopt,
+                     "cached non-RAM region rejection");
+    }
+    for (const auto address :
+         std::array<std::uint32_t, 4>{{0x28000000U, 0x68000000U,
+                                      0xC8000000U, 0xE8000000U}}) {
+        require_span(map, address, 4U, PrivilegeMode::Kernel, std::nullopt,
+                     "unsupported segment span rejection");
+    }
+    require_span(map, 0xFFFFFFFFU, 2U, PrivilegeMode::Kernel, std::nullopt,
+                 "uint32 two-byte wrap rejection");
+    require_span(map, 0xFFFFFFFCU, 4U, PrivilegeMode::Kernel, std::nullopt,
+                 "unsupported terminal word rejection");
+    require_span(map, 0xFFFFFFFCU, 5U, PrivilegeMode::Kernel, std::nullopt,
+                 "uint32 word-plus-one wrap rejection");
+    require_span(map, 0x88000000U, 0x20000000U, PrivilegeMode::Kernel,
+                 std::nullopt, "K0 cross-region span rejection");
+}
+
+std::uint32_t next_random(std::uint32_t& state) noexcept {
+    state ^= state << 13U;
+    state ^= state >> 17U;
+    state ^= state << 5U;
+    return state;
+}
+
+void test_cached_main_ram_span_differential(const AddressMap& map) {
+    constexpr std::array<std::uint32_t, 18> boundary_addresses{{
+        0U,          0x07FFFFFFU, 0x08000000U, 0x08000001U,
+        0x09FFFFDFU, 0x09FFFFE0U, 0x09FFFFFFU, 0x0A000000U,
+        0x1FFFFFFFU, 0x20000000U, 0x48000000U, 0x7FFFFFFFU,
+        0x87FFFFFFU, 0x88000000U, 0x89FFFFFFU, 0x8A000000U,
+        0x9FFFFFFFU, 0xFFFFFFFFU,
+    }};
+    constexpr std::array<std::uint32_t, 10> sizes{{
+        0U, 1U, 2U, 4U, 31U, 32U, 33U, 64U, 0x02000000U,
+        std::numeric_limits<std::uint32_t>::max(),
+    }};
+    for (const auto address : boundary_addresses) {
+        for (const auto size : sizes) {
+            for (const auto privilege :
+                 {PrivilegeMode::User, PrivilegeMode::Kernel}) {
+                require(map.cached_main_ram_span_offset(address, size,
+                                                        privilege) ==
+                            reference_cached_main_ram_span(address, size,
+                                                           privilege),
+                        "directed cached-RAM differential");
+            }
+        }
+    }
+
+    std::uint32_t random = 0x6D2B79F5U;
+    for (std::uint32_t iteration = 0U; iteration < 50000U; ++iteration) {
+        std::uint32_t address = next_random(random);
+        std::uint32_t size = next_random(random);
+        if ((iteration & 1U) != 0U) {
+            const auto alias = (iteration & 2U) == 0U ? 0x08000000U
+                                                       : 0x88000000U;
+            address = alias + (next_random(random) & 0x01FFFFFFU);
+            constexpr std::array<std::uint32_t, 8> focused_sizes{{
+                0U, 1U, 2U, 4U, 31U, 32U, 33U, 64U,
+            }};
+            size = focused_sizes[next_random(random) % focused_sizes.size()];
+        }
+        const auto privilege = (next_random(random) & 1U) == 0U
+                                   ? PrivilegeMode::User
+                                   : PrivilegeMode::Kernel;
+        require(map.cached_main_ram_span_offset(address, size, privilege) ==
+                    reference_cached_main_ram_span(address, size, privilege),
+                "deterministic cached-RAM differential");
+    }
+}
+
 void test_profile_extent_validation() {
     bool threw = false;
     try {
@@ -200,6 +368,8 @@ int main() {
     test_alias_equivalence_and_metadata(map);
     test_regions_and_boundaries(map);
     test_rejection_paths(map);
+    test_cached_main_ram_span_directed(map);
+    test_cached_main_ram_span_differential(map);
     test_profile_extent_validation();
     std::cout << "address-map tests passed\n";
     return EXIT_SUCCESS;

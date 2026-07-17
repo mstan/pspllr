@@ -104,6 +104,19 @@ if(TARGET psp-machine-memory)
     COMMAND psp-runtime-memory-differential-test)
 endif()
 
+if(TARGET psprecomp::machine-profile)
+  add_executable(psp-cache-emitted-address-map-test
+    src/emitted_address_map_test.cpp
+    src/emitted_block_workloads.c)
+  target_link_libraries(psp-cache-emitted-address-map-test PRIVATE
+    psp-cache-crucible
+    psprecomp::machine-profile
+    psprecomp::warnings)
+  target_compile_features(psp-cache-emitted-address-map-test PRIVATE cxx_std_17)
+  add_test(NAME psp-cache-emitted-address-map
+    COMMAND psp-cache-emitted-address-map-test)
+endif()
+
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-crucible ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-tests ROLE SHIPPING)
@@ -117,6 +130,9 @@ if(COMMAND psprecomp_register_target)
   endif()
   if(TARGET psp-runtime-memory-differential-test)
     psprecomp_register_target(psp-runtime-memory-differential-test ROLE SHIPPING)
+  endif()
+  if(TARGET psp-cache-emitted-address-map-test)
+    psprecomp_register_target(psp-cache-emitted-address-map-test ROLE SHIPPING)
   endif()
 endif()
 

@@ -5,8 +5,8 @@
 
 #include "crucible/emitted.h"
 
-#if PSP_EMITTED_ABI_VERSION != UINT32_C(3)
-#error "the provisional block workload is pinned to emitted ABI v3"
+#if PSP_EMITTED_ABI_VERSION != UINT32_C(4)
+#error "the provisional block workload is pinned to emitted ABI v4"
 #endif
 
 #ifdef __cplusplus
@@ -14,7 +14,7 @@ extern "C" {
 #endif
 
 /*
- * Narrow, provisional experiment for the ABI-v3 block lease.  Each exported
+ * Narrow, provisional experiment for the ABI-v4 block lease.  Each exported
  * function is a separately compiled, fixed-shape C symbol: the suffix is the
  * exact number of statically emitted guest memory accesses in the function.
  * There is deliberately no run-time access-count or workload dispatch.
@@ -58,6 +58,14 @@ psp_emitted_run_lease_guest_call_split_2(
     psp_emitted_context* context,
     const psp_emitted_site* authorization_site,
     uint32_t base_address, uint32_t seed);
+
+/* Each distinct guest expression is classified before its own lease segment;
+ * the second expression cannot fall through into the first raw lease. */
+psp_emitted_block_workload_report
+psp_emitted_run_lease_distinct_guest_loads(
+    psp_emitted_context* context,
+    const psp_emitted_site* authorization_site,
+    uint32_t first_guest_address, uint32_t second_guest_address);
 
 /*
  * Provisional compile-time hybrid selected from the GCC crossover probe:

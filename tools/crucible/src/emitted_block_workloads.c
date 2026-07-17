@@ -46,25 +46,35 @@ static int account_access(psp_emitted_block_workload_report* report,
 #define SITE_STORE(index, offset, value_expression)                         \
   do {                                                                      \
     const uint32_t block_value = (value_expression);                        \
-    const psp_emitted_result block_result = psp_emitted_store_u32(          \
-        context, &sites[index], base_address + UINT32_C(offset),            \
-        block_value);                                                       \
+    psp_emitted_span site_span = {0};                                       \
+    psp_emitted_result block_result = psp_emitted_classify_span(            \
+        context, base_address + UINT32_C(offset), sizeof(uint32_t),         \
+        sites[index].line_size, PSP_EMITTED_PRIVILEGE_USER, &site_span);    \
+    if (block_result == PSP_EMITTED_FAST)                                   \
+      block_result = psp_emitted_site_store_u32(                            \
+          context, &sites[index], &site_span, 0, block_value);              \
     if (!account_access(&report, block_result, block_value)) return report; \
   } while (0)
 
 #define SITE_LOAD(index, offset)                                            \
   do {                                                                      \
     uint32_t block_value = 0;                                               \
-    const psp_emitted_result block_result = psp_emitted_load_u32(           \
-        context, &sites[index], base_address + UINT32_C(offset),            \
-        &block_value);                                                      \
+    psp_emitted_span site_span = {0};                                       \
+    psp_emitted_result block_result = psp_emitted_classify_span(            \
+        context, base_address + UINT32_C(offset), sizeof(uint32_t),         \
+        sites[index].line_size, PSP_EMITTED_PRIVILEGE_USER, &site_span);    \
+    if (block_result == PSP_EMITTED_FAST)                                   \
+      block_result = psp_emitted_site_load_u32(                             \
+          context, &sites[index], &site_span, 0, &block_value);             \
     if (!account_access(&report, block_result, block_value)) return report; \
   } while (0)
 
-#define LEASE_BEGIN(span)                                                   \
+#define LEASE_BEGIN(byte_span)                                              \
   do {                                                                      \
-    psp_emitted_result block_result =                                      \
-        psp_emitted_block_begin(context, &block);                           \
+    psp_emitted_result block_result = psp_emitted_classify_span(            \
+        context, base_address, UINT32_C(byte_span),                         \
+        authorization_site->line_size,                                     \
+        PSP_EMITTED_PRIVILEGE_USER, &classification);                       \
     report.terminal_result = block_result;                                  \
     if (block_result != PSP_EMITTED_FAST) {                                 \
       if (block_result == PSP_EMITTED_DEOPT)                                \
@@ -73,9 +83,17 @@ static int account_access(psp_emitted_block_workload_report* report,
         ++report.errors;                                                    \
       return report;                                                        \
     }                                                                       \
+    block_result = psp_emitted_block_begin(                                 \
+        context, 0, &classification, &block);                               \
+    report.terminal_result = block_result;                                  \
+    if (block_result != PSP_EMITTED_FAST) {                                 \
+      ++report.errors;                                                      \
+      return report;                                                        \
+    }                                                                       \
     ++report.block_entries;                                                 \
     block_result = psp_emitted_block_authorize(                             \
-        &block, authorization_site, base_address, UINT32_C(span), &lease);  \
+        &block, authorization_site, &classification,                       \
+        PSP_EMITTED_ACCESS_DATA, &lease);                                   \
     report.terminal_result = block_result;                                  \
     if (block_result != PSP_EMITTED_FAST) {                                 \
       if (block_result == PSP_EMITTED_DEOPT)                                \
@@ -174,6 +192,7 @@ psp_emitted_run_lease_block_1(psp_emitted_context* context,
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   LEASE_BEGIN(4);
   LEASE_STORE(0, seed ^ UINT32_C(0x9e3779b9));
   psp_emitted_block_release(&block);
@@ -187,6 +206,7 @@ psp_emitted_run_lease_block_4(psp_emitted_context* context,
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   LEASE_BEGIN(12);
   LEASE_PAIR(0, 0x9e3779b9);
   LEASE_PAIR(8, 0x3c6ef372);
@@ -201,6 +221,7 @@ psp_emitted_run_lease_block_16(psp_emitted_context* context,
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   LEASE_BEGIN(60);
   LEASE_PAIR(0, 0x9e3779b9);
   LEASE_PAIR(8, 0x3c6ef372);
@@ -222,6 +243,7 @@ psp_emitted_run_lease_guest_call_split_2(
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   psp_emitted_result barrier_result;
   LEASE_BEGIN(4);
   LEASE_STORE(0, seed ^ UINT32_C(0x9e3779b9));
@@ -235,6 +257,51 @@ psp_emitted_run_lease_guest_call_split_2(
   LEASE_BEGIN(4);
   LEASE_LOAD(0);
   psp_emitted_block_release(&block);
+  return report;
+}
+
+PSP_BLOCK_NOINLINE psp_emitted_block_workload_report
+psp_emitted_run_lease_distinct_guest_loads(
+    psp_emitted_context* context,
+    const psp_emitted_site* authorization_site,
+    uint32_t first_guest_address, uint32_t second_guest_address) {
+  psp_emitted_block_workload_report report = block_report();
+  const uint32_t addresses[2] = {first_guest_address, second_guest_address};
+  uint32_t index;
+  for (index = 0; index < 2; ++index) {
+    psp_emitted_span classification = {0};
+    psp_emitted_block block = {0};
+    psp_emitted_lease lease = {0};
+    uint32_t value = 0;
+    psp_emitted_result result = psp_emitted_classify_span(
+        context, addresses[index], sizeof(uint32_t),
+        authorization_site->line_size, PSP_EMITTED_PRIVILEGE_KERNEL,
+        &classification);
+    report.terminal_result = result;
+    if (result != PSP_EMITTED_FAST) {
+      if (result == PSP_EMITTED_DEOPT)
+        ++report.deopts;
+      else
+        ++report.errors;
+      return report;
+    }
+    result = psp_emitted_block_begin(context, 0, &classification, &block);
+    if (result == PSP_EMITTED_FAST) {
+      ++report.block_entries;
+      result = psp_emitted_block_authorize(
+          &block, authorization_site, &classification,
+          PSP_EMITTED_ACCESS_DATA, &lease);
+    }
+    if (result == PSP_EMITTED_FAST) {
+      ++report.authorizations;
+      result = psp_emitted_lease_load_u32(&lease, 0, &value);
+    }
+    if (!account_access(&report, result, value)) {
+      (void)psp_emitted_block_exit(&block, result);
+      return report;
+    }
+    psp_emitted_block_release(&block);
+  }
   return report;
 }
 
@@ -254,6 +321,7 @@ psp_emitted_run_hybrid_block_4(psp_emitted_context* context,
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   LEASE_BEGIN(12);
   LEASE_PAIR(0, 0x9e3779b9);
   LEASE_PAIR(8, 0x3c6ef372);
@@ -268,6 +336,7 @@ psp_emitted_run_hybrid_block_16(psp_emitted_context* context,
   psp_emitted_block_workload_report report = block_report();
   psp_emitted_block block = {0};
   psp_emitted_lease lease = {0};
+  psp_emitted_span classification = {0};
   LEASE_BEGIN(60);
   LEASE_PAIR(0, 0x9e3779b9);
   LEASE_PAIR(8, 0x3c6ef372);

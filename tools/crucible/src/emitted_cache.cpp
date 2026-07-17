@@ -1,5 +1,13 @@
+#define PSP_EMITTED_CANONICAL_BACKEND_API 1
 #include "crucible/cache.hpp"
 #include "crucible/emitted.h"
+
+#define psp_emitted_load_u8 psp_emitted_canonical_load_u8
+#define psp_emitted_load_u16 psp_emitted_canonical_load_u16
+#define psp_emitted_load_u32 psp_emitted_canonical_load_u32
+#define psp_emitted_store_u8 psp_emitted_canonical_store_u8
+#define psp_emitted_store_u16 psp_emitted_canonical_store_u16
+#define psp_emitted_store_u32 psp_emitted_canonical_store_u32
 
 #include <algorithm>
 #include <array>
@@ -121,6 +129,9 @@ class EmittedModel final : public EmittedMemoryModel {
     context_.barrier_reason_counts = barrier_reason_counts_.data();
     context_.barrier_reason_count =
         static_cast<std::uint32_t>(barrier_reason_counts_.size());
+    context_.address_classifier_opaque = this;
+    context_.classify_address = &EmittedModel::classify_trace_address;
+    context_.address_epoch = &address_epoch_;
     context_.abi_version = PSP_EMITTED_ABI_VERSION;
     context_.address_limit = static_cast<std::uint32_t>(ram_.size());
     reset_sites();
@@ -231,6 +242,24 @@ class EmittedModel final : public EmittedMemoryModel {
   std::uint64_t active_block_token_{};
   std::uint8_t active_block_core_{UINT8_MAX};
   std::uint64_t next_block_token_{1};
+  std::uint64_t address_epoch_{1};
+
+  static psp_emitted_result classify_trace_address(
+      void* opaque, std::uint32_t address, std::uint32_t size,
+      psp_emitted_privilege privilege, std::uint32_t* canonical_address) {
+    auto* model = static_cast<EmittedModel*>(opaque);
+    if (model == nullptr || canonical_address == nullptr || size == 0U ||
+        (privilege != PSP_EMITTED_PRIVILEGE_USER &&
+         privilege != PSP_EMITTED_PRIVILEGE_KERNEL)) {
+      return PSP_EMITTED_ERROR;
+    }
+    if (size > model->ram_.size() ||
+        address > model->ram_.size() - size) {
+      return PSP_EMITTED_DEOPT;
+    }
+    *canonical_address = address;
+    return PSP_EMITTED_FAST;
+  }
 
   EmittedCpu& cpu(Cpu id) { return id == Cpu::Main ? main_ : me_; }
   EmittedCache& data(Cpu id) { return cpu(id).data; }

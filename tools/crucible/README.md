@@ -85,9 +85,20 @@ across randomized block partitions and directed generation, ownership, LRU,
 cross-line, CPU/cache independence, and fail-closed probes. A separate C99
 target proves that the public inline header compiles and executes as C.
 
-Provisional ABI v3 appends an explicit nine-reason barrier tail without moving
-the v2 prefix. It records active lease-core ownership, saturates diagnostic
-counters, and fails closed on token, revocation, or reason-counter exhaustion.
+Provisional ABI v4 preserves the v2 context prefix and v3 nine-reason barrier
+tail, then appends a guest-span classifier. Classification runs before block
+begin and accepts only privilege-valid cached KU0/K0 Main RAM according to the
+authoritative `AddressMap`; it canonicalizes legal aliases to the zero-based
+RAM backing and rejects uncached/non-RAM, wrapping, cross-line, and overflow
+spans without token or cache effects. Begin binds the dispatching core, and
+authorization requires the matching site CPU and D/I access class. It records
+active lease-core ownership, saturates diagnostic counters, and fails closed
+on token, revocation, or reason-counter exhaustion.
+Every semantic barrier advances the classification epoch; begin and
+authorization revalidate proof fields, preventing mutation or reuse across a
+mapping, privilege, event, or handoff boundary. Canonical-offset helpers are
+compiled only into explicit crucible/backend translation units; generated C
+uses the classified site or block surface.
 The semantic matrix distinguishes both core-handoff directions from same-core
 work, cache writeback from invalidate, device/slow/mapping/dispatcher paths,
 and malformed or duplicate ownership. A fixed C guest-call split proves that
@@ -106,6 +117,7 @@ contracts, not yet complete shipping integrations. Before an ABI can be frozen
 the provisional block lease still needs shipping dispatcher/call/mapping,
 device and other-CPU integration, specialized
 scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME emitted workloads,
+authoritative `CpuState::effective_privilege` and core wiring,
 hot/miss/reject/deopt timing splits, confidence intervals,
 code-size/register-pressure review, LTO and non-LTO measurements, and the
 shipping tcc path.

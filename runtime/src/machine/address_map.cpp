@@ -1,6 +1,7 @@
 #include "address_map.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -176,6 +177,38 @@ PhysicalRegion AddressMap::classify(const std::uint32_t physical_address) const 
         AddressFault::UnmappedPhysicalAddress,
         physical_address,
         "physical address is not in a region defined by the locked profile");
+}
+
+std::optional<std::uint32_t> AddressMap::cached_main_ram_span_offset(
+    const std::uint32_t virtual_address,
+    const std::uint32_t size,
+    const PrivilegeMode current_privilege) const noexcept {
+    if (size == 0U) {
+        return std::nullopt;
+    }
+    const auto end_wide = static_cast<std::uint64_t>(virtual_address) +
+                          static_cast<std::uint64_t>(size) - 1U;
+    if (end_wide > std::numeric_limits<std::uint32_t>::max()) {
+        return std::nullopt;
+    }
+
+    try {
+        const auto start = translate(virtual_address, current_privilege);
+        const auto end = translate(static_cast<std::uint32_t>(end_wide),
+                                   current_privilege);
+        if (start.cache_policy != CachePolicy::Cached ||
+            end.cache_policy != CachePolicy::Cached ||
+            start.region != PhysicalRegion::MainRam ||
+            end.region != PhysicalRegion::MainRam ||
+            start.segment != end.segment ||
+            end.physical_address < start.physical_address ||
+            end.physical_address - start.physical_address != size - 1U) {
+            return std::nullopt;
+        }
+        return start.physical_address - kMainRamBase;
+    } catch (...) {
+        return std::nullopt;
+    }
 }
 
 }  // namespace psprecomp::machine

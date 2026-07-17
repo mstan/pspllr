@@ -3,6 +3,7 @@
 #include "profile.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 
 namespace psprecomp::machine {
@@ -79,6 +80,15 @@ public:
         PrivilegeMode current_privilege) const;
 
     [[nodiscard]] PhysicalRegion classify(std::uint32_t physical_address) const;
+
+    // Returns a canonical zero-based 01g RAM offset only when every byte in
+    // the nonempty virtual span is one contiguous cached Main RAM mapping for
+    // the supplied privilege. Unsupported, uncached, wrapping, or
+    // cross-region spans fail closed.
+    [[nodiscard]] std::optional<std::uint32_t> cached_main_ram_span_offset(
+        std::uint32_t virtual_address,
+        std::uint32_t size,
+        PrivilegeMode current_privilege) const noexcept;
 
 private:
     MachineProfile profile_;
