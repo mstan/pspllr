@@ -59,7 +59,7 @@ struct PspCompiledRuntime::Impl final {
   bool dispatch_claimed{};
   bool captured_fetch_pending{};
   std::uint32_t captured_fetch_address{};
-  std::uint32_t captured_fetch_word{};
+  pcpu::CapturedFetchOutcome captured_fetch_outcome{};
   std::uint32_t captured_expected_word{};
   std::uint32_t captured_exit_reason{};
   bool entered{};
@@ -129,7 +129,7 @@ pcpu::MemoryCapabilityStatus release_dispatch(
         &runtime, runtime.captured_fetch_ticket));
     runtime.captured_fetch_pending = false;
     runtime.captured_fetch_address = 0U;
-    runtime.captured_fetch_word = 0U;
+    runtime.captured_fetch_outcome = {};
     runtime.captured_expected_word = 0U;
     runtime.captured_exit_reason = 0U;
   }
@@ -146,13 +146,15 @@ pcpu::MemoryCapabilityStatus release_dispatch(
   return status;
 }
 
-int captured_post_fetch_exit(PspCompiledRuntime::Impl& runtime,
-                             PspCompiledExitV1& output,
-                             const PspCompiledExitReason reason,
-                             const std::uint32_t address,
-                             const std::uint32_t expected_word) noexcept {
+int captured_fetch_exit(PspCompiledRuntime::Impl& runtime,
+                        PspCompiledExitV1& output,
+                        const PspCompiledExitReason reason,
+                        const std::uint32_t detail,
+                        const std::uint32_t address,
+                        const std::uint32_t expected_word) noexcept {
   initialize_exit(output);
   output.reason = static_cast<std::uint32_t>(reason);
+  output.detail = detail;
   output.pc = runtime.state.pc;
   output.next_pc = runtime.state.next_pc;
   output.address = address;
@@ -460,7 +462,7 @@ bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
          !impl.store_leased;
 }
 
-bool PspCompiledRuntime::consume_captured_post_fetch_exit(
+bool PspCompiledRuntime::consume_captured_fetch_exit(
     const PspCompiledExitV1& captured_exit,
     const pcpu::Interpreter& interpreter,
     pcpu::StepResult& output) {
@@ -473,6 +475,19 @@ bool PspCompiledRuntime::consume_captured_post_fetch_exit(
           PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION ||
       captured_exit.reason ==
           PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
+  const bool fetch_fault =
+      captured_exit.reason == PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT;
+  const auto attested_detail =
+      fetch_fault
+          ? static_cast<std::uint32_t>(impl.captured_fetch_outcome.fault_kind)
+          : 0U;
+  const auto attested_address =
+      fetch_fault ? impl.captured_fetch_outcome.fault_address
+                  : impl.captured_fetch_address;
+  const auto attested_raw_word =
+      impl.captured_fetch_outcome.fetched
+          ? impl.captured_fetch_outcome.word
+          : 0U;
   if (!impl.captured_fetch_pending || impl.entered ||
       impl.instruction_active || !impl.dispatch_claimed ||
       impl.invocation_generation == 0U ||
@@ -480,35 +495,46 @@ bool PspCompiledRuntime::consume_captured_post_fetch_exit(
       captured_exit.abi_version != PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION ||
       captured_exit.struct_size != sizeof(PspCompiledExitV1) ||
       captured_exit.reason != impl.captured_exit_reason ||
-      captured_exit.detail != 0U || captured_exit.pc != impl.state.pc ||
+      captured_exit.detail != attested_detail ||
+      captured_exit.pc != impl.state.pc ||
       captured_exit.next_pc != impl.state.next_pc ||
-      captured_exit.address != impl.captured_fetch_address ||
-      captured_exit.raw_word != impl.captured_fetch_word ||
+      captured_exit.address != attested_address ||
+      captured_exit.raw_word != attested_raw_word ||
       captured_exit.expected_word != impl.captured_expected_word ||
       captured_exit.retired_instructions != impl.invocation_retired ||
       captured_exit.retired_cycles != impl.state.retired_cycles ||
       captured_exit.reserved != 0U ||
-      (!content_mismatch && !equal_word_exit) ||
-      ((captured_exit.raw_word != captured_exit.expected_word) !=
-       content_mismatch)) {
+      (!content_mismatch && !equal_word_exit && !fetch_fault) ||
+      (fetch_fault == impl.captured_fetch_outcome.fetched) ||
+      (!fetch_fault &&
+       ((captured_exit.raw_word != captured_exit.expected_word) !=
+        content_mismatch))) {
     return false;
   }
-  std::uint32_t accepted_word{};
+  pcpu::CapturedFetchOutcome accepted_outcome{};
   const auto status = impl.memory.accept_captured_fetch(
       &impl, impl.dispatch_token, impl.captured_fetch_ticket, impl.state,
-      impl.captured_fetch_address, accepted_word);
+      impl.captured_fetch_address, accepted_outcome);
   if (status != pcpu::MemoryCapabilityStatus::Success ||
-      accepted_word != impl.captured_fetch_word) {
+      accepted_outcome.fetched != impl.captured_fetch_outcome.fetched ||
+      accepted_outcome.word != impl.captured_fetch_outcome.word ||
+      accepted_outcome.fault_kind != impl.captured_fetch_outcome.fault_kind ||
+      accepted_outcome.fault_address !=
+          impl.captured_fetch_outcome.fault_address) {
     return false;
   }
   impl.captured_fetch_pending = false;
   impl.captured_fetch_address = 0U;
-  impl.captured_fetch_word = 0U;
+  impl.captured_fetch_outcome = {};
   impl.captured_expected_word = 0U;
   impl.captured_exit_reason = 0U;
   impl.dispatch_claimed = false;
   impl.invocation_generation = 0U;
-  output = interpreter.execute_fetched(impl.state, impl.memory, accepted_word);
+  output = accepted_outcome.fetched
+               ? interpreter.execute_fetched(impl.state, impl.memory,
+                                             accepted_outcome.word)
+               : interpreter.execute_fetch_failure(
+                     impl.state, accepted_outcome.fault_kind);
   return true;
 }
 
@@ -659,7 +685,7 @@ extern "C" int psprecomp_compiled_begin_instruction(
                       PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
         case pcpu::MemoryCapabilityStatus::Success:
           capture_handled = true;
-          captured = fetched;
+          captured = true;
           break;
         default:
           return fail(impl, *output,
@@ -671,7 +697,20 @@ extern "C" int psprecomp_compiled_begin_instruction(
                                       memory_fault);
     }
     if (!fetched) {
-      impl.raw_word = fetched_word;
+      impl.raw_word = 0U;
+      if (captured) {
+        impl.captured_fetch_pending = true;
+        impl.captured_fetch_address = pc;
+        impl.captured_fetch_outcome = {
+            false, 0U, memory_fault.kind, memory_fault.address};
+        impl.captured_expected_word = expected_word;
+        impl.captured_exit_reason =
+            PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT;
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT,
+            static_cast<std::uint32_t>(memory_fault.kind),
+            memory_fault.address, expected_word);
+      }
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT,
                   static_cast<std::uint32_t>(memory_fault.kind),
@@ -681,11 +720,12 @@ extern "C" int psprecomp_compiled_begin_instruction(
     const auto retain_captured_exit = [&](const PspCompiledExitReason reason) {
       impl.captured_fetch_pending = true;
       impl.captured_fetch_address = pc;
-      impl.captured_fetch_word = fetched_word;
+      impl.captured_fetch_outcome = {true, fetched_word,
+                                     pcpu::MemoryFaultKind::AddressError, 0U};
       impl.captured_expected_word = expected_word;
       impl.captured_exit_reason = static_cast<std::uint32_t>(reason);
-      return captured_post_fetch_exit(impl, *output, reason, pc,
-                                      expected_word);
+      return captured_fetch_exit(impl, *output, reason, 0U, pc,
+                                 expected_word);
     };
     if (fetched_word != expected_word) {
       if (captured) {

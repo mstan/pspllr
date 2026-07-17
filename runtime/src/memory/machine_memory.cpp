@@ -187,7 +187,7 @@ struct MachineMemory::Impl final {
   std::array<std::uint64_t, 16> captured_fetch{};
   cpu::CpuState captured_fetch_state{cpu::CoreId::Main};
   std::uint32_t captured_fetch_address{};
-  std::uint32_t captured_fetch_word{};
+  cpu::CapturedFetchOutcome captured_fetch_outcome{};
   bool captured_fetch_pending{};
   bool capturing_fetch{};
 
@@ -203,7 +203,7 @@ struct MachineMemory::Impl final {
     captured_fetch.fill(0U);
     captured_fetch_state = cpu::CpuState(cpu::CoreId::Main);
     captured_fetch_address = 0U;
-    captured_fetch_word = 0U;
+    captured_fetch_outcome = {};
   }
 
   void revoke_dispatch() noexcept {
@@ -937,15 +937,14 @@ cpu::MemoryCapabilityStatus MachineMemory::capture_compiled_fetch(
     throw;
   }
   impl_->capturing_fetch = false;
-  if (!local_fetched) {
-    fetched = false;
-    value = local_value;
-    fault = std::move(local_fault);
-    return cpu::MemoryCapabilityStatus::Success;
-  }
-
   const auto nonce = ++impl_->next_fetch_nonce;
   const auto& dispatch = token_words(token);
+  const cpu::CapturedFetchOutcome local_outcome = {
+      local_fetched,
+      local_fetched ? local_value : 0U,
+      local_fault.kind,
+      local_fault.address,
+  };
   std::array<std::uint64_t, 16> encoded = {
       kCapturedFetchTicketMagic ^ pointer_word(&ticket),
       pointer_word(this),
@@ -955,31 +954,38 @@ cpu::MemoryCapabilityStatus MachineMemory::capture_compiled_fetch(
       dispatch[5],
       dispatch[6],
       address,
-      local_value,
+      local_outcome.fetched ? 1U : 0U,
+      local_outcome.fetched
+          ? local_outcome.word
+          : static_cast<std::uint64_t>(local_outcome.fault_kind),
+      local_outcome.fault_address,
       nonce,
       dispatch[7],
       pointer_word(&token),
       pointer_word(&state),
-      state.retired_cycles,
-      state.provenance.instruction_visibility_epoch,
-      kCapturedFetchTicketMagic ^ nonce ^ dispatch[7] ^ address ^ local_value,
+      kCapturedFetchTicketMagic ^ nonce ^ dispatch[7] ^ address ^
+          (local_outcome.fetched
+               ? local_outcome.word
+               : (static_cast<std::uint64_t>(local_outcome.fault_kind) << 32U) ^
+                     local_outcome.fault_address),
   };
   impl_->captured_fetch = encoded;
   impl_->captured_fetch_state = state;
   impl_->captured_fetch_address = address;
-  impl_->captured_fetch_word = local_value;
+  impl_->captured_fetch_outcome = local_outcome;
   impl_->captured_fetch_pending = true;
   captured_fetch_words(ticket) = encoded;
-  fetched = true;
+  fetched = local_fetched;
   value = local_value;
-  fault = {};
+  fault = std::move(local_fault);
   return cpu::MemoryCapabilityStatus::Success;
 }
 
 cpu::MemoryCapabilityStatus MachineMemory::accept_captured_fetch(
     const void* owner, const cpu::MemoryDispatchToken& token,
     const cpu::CapturedFetchTicket& ticket, const cpu::CpuState& state,
-    const std::uint32_t address, std::uint32_t& value) noexcept {
+    const std::uint32_t address,
+    cpu::CapturedFetchOutcome& outcome) noexcept {
   if (!impl_->captured_fetch_pending || owner == nullptr ||
       !dispatch_active(owner, token, state) || address != state.pc ||
       address != impl_->captured_fetch_address ||
@@ -993,18 +999,31 @@ cpu::MemoryCapabilityStatus MachineMemory::accept_captured_fetch(
       encoded[1] != pointer_word(this) || encoded[2] != pointer_word(owner) ||
       encoded[3] != dispatch[3] || encoded[4] != dispatch[4] ||
       encoded[5] != dispatch[5] || encoded[6] != dispatch[6] ||
-      encoded[7] != address || encoded[8] != impl_->captured_fetch_word ||
-      encoded[10] != dispatch[7] || encoded[11] != pointer_word(&token) ||
-      encoded[12] != pointer_word(&state) ||
-      encoded[15] != (kCapturedFetchTicketMagic ^ encoded[9] ^ dispatch[7] ^
-                      address ^ impl_->captured_fetch_word)) {
+      encoded[7] != address ||
+      encoded[8] != (impl_->captured_fetch_outcome.fetched ? 1U : 0U) ||
+      encoded[9] !=
+          (impl_->captured_fetch_outcome.fetched
+               ? impl_->captured_fetch_outcome.word
+               : static_cast<std::uint64_t>(
+                     impl_->captured_fetch_outcome.fault_kind)) ||
+      encoded[10] != impl_->captured_fetch_outcome.fault_address ||
+      encoded[12] != dispatch[7] || encoded[13] != pointer_word(&token) ||
+      encoded[14] != pointer_word(&state) ||
+      encoded[15] !=
+          (kCapturedFetchTicketMagic ^ encoded[11] ^ dispatch[7] ^ address ^
+           (impl_->captured_fetch_outcome.fetched
+                ? impl_->captured_fetch_outcome.word
+                : (static_cast<std::uint64_t>(
+                       impl_->captured_fetch_outcome.fault_kind)
+                   << 32U) ^
+                      impl_->captured_fetch_outcome.fault_address))) {
     return cpu::MemoryCapabilityStatus::Rejected;
   }
 
-  const auto accepted_word = impl_->captured_fetch_word;
-  // Consume both capabilities atomically before exposing the word.
+  const auto accepted_outcome = impl_->captured_fetch_outcome;
+  // Consume both capabilities atomically before exposing the outcome.
   impl_->revoke_dispatch();
-  value = accepted_word;
+  outcome = accepted_outcome;
   return cpu::MemoryCapabilityStatus::Success;
 }
 

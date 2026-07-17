@@ -77,7 +77,8 @@ class MachineMemory final : public cpu::Memory {
   [[nodiscard]] cpu::MemoryCapabilityStatus accept_captured_fetch(
       const void* owner, const cpu::MemoryDispatchToken& token,
       const cpu::CapturedFetchTicket& ticket, const cpu::CpuState& state,
-      std::uint32_t address, std::uint32_t& value) noexcept override;
+      std::uint32_t address,
+      cpu::CapturedFetchOutcome& outcome) noexcept override;
   [[nodiscard]] cpu::MemoryCapabilityStatus abandon_captured_fetch(
       const void* owner,
       const cpu::CapturedFetchTicket& ticket) noexcept override;

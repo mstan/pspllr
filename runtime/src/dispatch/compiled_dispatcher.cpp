@@ -279,16 +279,18 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
         return output;
       }
 
-      const bool captured_post_fetch =
+      const bool captured_fetch_exit =
+          compiled_exit.reason ==
+              PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT ||
           compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH ||
           compiled_exit.reason ==
               PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION ||
           compiled_exit.reason ==
               PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
-      if (captured_post_fetch) {
+      if (captured_fetch_exit) {
         cpu::StepResult replay;
-        if (runtime.consume_captured_post_fetch_exit(compiled_exit,
-                                                     interpreter, replay)) {
+        if (runtime.consume_captured_fetch_exit(compiled_exit, interpreter,
+                                                replay)) {
           if (!runtime.quiescent_for_handoff()) {
             output.reason =
                 CompiledDispatchStopReason::CompiledProtocolViolation;

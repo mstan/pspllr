@@ -77,6 +77,17 @@ struct MemoryFault final {
   std::string message;
 };
 
+// Fixed-size result returned when an opaque captured-fetch ticket is
+// atomically accepted. Failure messages are intentionally excluded: current
+// architectural fetch-fault completion depends only on the kind, while the
+// address remains part of the exact exit attestation.
+struct CapturedFetchOutcome final {
+  bool fetched{};
+  std::uint32_t word{};
+  MemoryFaultKind fault_kind{MemoryFaultKind::AddressError};
+  std::uint32_t fault_address{};
+};
+
 class Memory {
  public:
   virtual ~Memory() = default;
@@ -117,8 +128,9 @@ class Memory {
   }
   // Optional one-shot post-fetch handoff. Implementations that support it
   // perform the ordinary instruction fetch exactly once while retaining an
-  // opaque proof that the fetched word belongs to this dispatch and complete
-  // CPU frontier. Defaults are unsupported and leave outputs untouched.
+  // opaque proof that its complete success-or-failure outcome belongs to this
+  // dispatch and complete CPU frontier. Defaults are unsupported and leave
+  // outputs untouched.
   [[nodiscard]] virtual MemoryCapabilityStatus capture_compiled_fetch(
       const void*, const MemoryDispatchToken&, const CpuState&,
       std::uint32_t, CapturedFetchTicket&, bool&, std::uint32_t&,
@@ -127,7 +139,7 @@ class Memory {
   }
   [[nodiscard]] virtual MemoryCapabilityStatus accept_captured_fetch(
       const void*, const MemoryDispatchToken&, const CapturedFetchTicket&,
-      const CpuState&, std::uint32_t, std::uint32_t&) noexcept {
+      const CpuState&, std::uint32_t, CapturedFetchOutcome&) noexcept {
     return MemoryCapabilityStatus::Unsupported;
   }
   [[nodiscard]] virtual MemoryCapabilityStatus abandon_captured_fetch(
@@ -219,6 +231,8 @@ class Interpreter final {
   friend class CooperativeScheduler;
   friend struct ::PspCompiledRuntime;
   [[nodiscard]] StepResult admit_interrupt(CpuState& state) const;
+  [[nodiscard]] StepResult execute_fetch_failure(
+      CpuState& state, MemoryFaultKind kind) const;
   [[nodiscard]] StepResult execute_fetched(CpuState& state, Memory& memory,
                                            std::uint32_t word) const;
 };

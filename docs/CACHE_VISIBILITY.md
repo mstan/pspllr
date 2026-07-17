@@ -117,16 +117,17 @@ one authorization, three retained reuses, four lease commits, and zero generic
 stores, while its real-`MachineMemory` differential checks complete CPU state,
 D-cache values, dirty physical-backing isolation, and exact retirement on
 MinGW and MSVC. The single-Main dispatcher now has a narrow
-captured-instruction capability for successful content mismatches, equal-word
-unsupported controls, and equal-word controls in a delay slot. `MachineMemory`
-performs the fetch once, and atomic acceptance validates the reason-specific
-word relation and revokes the ticket, dispatch, and retained/outstanding store
-authority before interpreter post-fetch execution. Ordinary CPU/device/cache
+captured-instruction capability for supported-instruction fetch faults,
+successful content mismatches, equal-word unsupported controls, and equal-word
+controls in a delay slot. `MachineMemory` performs the fetch once, retains the
+complete success-or-failure outcome, and atomically validates and revokes the
+ticket, dispatch, and retained/outstanding store authority before interpreter
+fetch-failure or post-fetch execution. Ordinary CPU/device/cache
 access, snapshots, barriers, and cached-store capability activity revoke a
 pending ticket. A general dispatcher, guest-call/mapping/core-handoff barriers,
-load leases, fetch-fault and broader post-fetch outcomes, specialized
-non-Main-RAM paths, and the final measurement-backed ABI remain open. P0 is not
-claimed.
+load leases, universal fetch-before-decode precedence, broader post-fetch
+outcomes, specialized non-Main-RAM paths, and the final measurement-backed ABI
+remain open. P0 is not claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

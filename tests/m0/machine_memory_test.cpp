@@ -107,7 +107,9 @@ void test_default_dispatch_capability_is_unsupported() {
   bool fetched = true;
   std::uint32_t fetched_word = 0xa5a5a5a5U;
   pcpu::MemoryFault fetch_fault{pcpu::MemoryFaultKind::BusError, 0x1234U,
-                               "sentinel"};
+                                "sentinel"};
+  pcpu::CapturedFetchOutcome fetch_outcome{
+      true, 0xa5a5a5a5U, pcpu::MemoryFaultKind::BusError, 0x1234U};
   const int owner = 0;
   check(memory.begin_dispatch(&owner, 1U, state, token) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
@@ -124,8 +126,11 @@ void test_default_dispatch_capability_is_unsupported() {
             fetched && fetched_word == 0xa5a5a5a5U &&
             fetch_fault.address == 0x1234U &&
             memory.accept_captured_fetch(&owner, token, fetch_ticket, state,
-                                         state.pc, fetched_word) ==
+                                         state.pc, fetch_outcome) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
+            fetch_outcome.fetched &&
+            fetch_outcome.word == 0xa5a5a5a5U &&
+            fetch_outcome.fault_address == 0x1234U &&
             memory.abandon_captured_fetch(&owner, fetch_ticket) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
             memory.release_dispatch(&owner, token) ==
@@ -775,7 +780,8 @@ void test_captured_fetch_ticket_is_exact_and_one_shot() {
   pcpu::CpuState stale_provenance = state;
   ++stale_provenance.provenance.instruction_visibility_epoch;
   pcpu::MemoryDispatchToken wrong_token;
-  std::uint32_t untouched = 0xa5a5a5a5U;
+  pcpu::CapturedFetchOutcome untouched{
+      false, 0xa5a5a5a5U, pcpu::MemoryFaultKind::BusError, 0x1234U};
   check(memory.accept_captured_fetch(&other_owner, token, ticket, state,
                                      address, untouched) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
@@ -799,20 +805,23 @@ void test_captured_fetch_ticket_is_exact_and_one_shot() {
             foreign.accept_captured_fetch(&owner, token, ticket, state,
                                            address, untouched) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
-            untouched == 0xa5a5a5a5U &&
+            !untouched.fetched && untouched.word == 0xa5a5a5a5U &&
+            untouched.fault_address == 0x1234U &&
             memory.dispatch_active(&owner, token, state),
         "rejected captured-fetch accept was not atomic");
   check(memory.accept_captured_fetch(&owner, token, ticket, state, address,
                                      untouched) ==
                 pcpu::MemoryCapabilityStatus::Success &&
-            untouched == actual &&
+            untouched.fetched && untouched.word == actual &&
             !memory.dispatch_active(&owner, token, state),
         "exact captured-fetch accept did not atomically release dispatch");
-  untouched = 0x5a5a5a5aU;
+  untouched = {false, 0x5a5a5a5aU, pcpu::MemoryFaultKind::AddressError,
+               0x5678U};
   check(memory.accept_captured_fetch(&owner, token, ticket, state, address,
                                      untouched) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
-            untouched == 0x5a5a5a5aU,
+            !untouched.fetched && untouched.word == 0x5a5a5a5aU &&
+            untouched.fault_address == 0x5678U,
         "captured fetch was accepted twice");
 
   pcpu::MemoryDispatchToken revoked_token;
@@ -893,6 +902,46 @@ void test_captured_fetch_ticket_is_exact_and_one_shot() {
             memory.release_dispatch(&owner, intervening_lease_token) ==
                 pcpu::MemoryCapabilityStatus::Success,
         "intervening cached-store capability did not revoke captured fetch");
+
+  constexpr std::uint32_t unmapped = UINT32_C(0x04200000);
+  pcpu::CpuState fault_state(pcpu::CoreId::Main, unmapped);
+  pcpu::MemoryDispatchToken fault_token;
+  pcpu::CapturedFetchTicket fault_ticket;
+  bool fault_fetched = true;
+  std::uint32_t fault_word = 0xa5a5a5a5U;
+  pcpu::MemoryFault captured_fault;
+  pcpu::CapturedFetchOutcome fault_outcome{
+      true, 0x5a5a5a5aU, pcpu::MemoryFaultKind::AddressError, 0x1234U};
+  auto stale_fault_state = fault_state;
+  stale_fault_state.cop0.cause = 1U;
+  check(memory.begin_dispatch(&owner, 14U, fault_state, fault_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(
+                &owner, fault_token, fault_state, unmapped, fault_ticket,
+                fault_fetched, fault_word, captured_fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !fault_fetched &&
+            captured_fault.kind == pcpu::MemoryFaultKind::BusError &&
+            captured_fault.address == unmapped &&
+            memory.accept_captured_fetch(&owner, fault_token, fault_ticket,
+                                         stale_fault_state, unmapped,
+                                         fault_outcome) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            fault_outcome.fetched && fault_outcome.word == 0x5a5a5a5aU &&
+            fault_outcome.fault_address == 0x1234U &&
+            memory.accept_captured_fetch(&owner, fault_token, fault_ticket,
+                                         fault_state, unmapped,
+                                         fault_outcome) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !fault_outcome.fetched && fault_outcome.word == 0U &&
+            fault_outcome.fault_kind == pcpu::MemoryFaultKind::BusError &&
+            fault_outcome.fault_address == unmapped &&
+            !memory.dispatch_active(&owner, fault_token, fault_state) &&
+            memory.accept_captured_fetch(&owner, fault_token, fault_ticket,
+                                         fault_state, unmapped,
+                                         fault_outcome) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "failed MachineMemory fetch did not produce one exact one-shot ticket");
 }
 
 void test_retained_lease_staleness_and_generic_lru_parity() {

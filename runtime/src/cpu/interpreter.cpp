@@ -337,13 +337,18 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
                              state.pc, nullptr);
   }
   if (!memory.fetch_u32(state, state.pc, word, memory_fault)) {
-    const auto code = memory_fault.kind == MemoryFaultKind::BusError
-                          ? ExceptionCode::InstructionBusError
-                          : ExceptionCode::AddressErrorLoad;
-    return address_exception(state, code, 0U, state.pc, nullptr);
+    return execute_fetch_failure(state, memory_fault.kind);
   }
 
   return execute_fetched(state, memory, word);
+}
+
+StepResult Interpreter::execute_fetch_failure(
+    CpuState& state, const MemoryFaultKind kind) const {
+  const auto code = kind == MemoryFaultKind::BusError
+                        ? ExceptionCode::InstructionBusError
+                        : ExceptionCode::AddressErrorLoad;
+  return address_exception(state, code, 0U, state.pc, nullptr);
 }
 
 StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,

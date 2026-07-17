@@ -188,12 +188,12 @@ IDs, exact core/control frontiers, and complete execution provenance including
 the instruction-visibility epoch. Construction sorts deterministically and
 rejects malformed or ambiguous registrations atomically; selection is
 allocation-free, `noexcept`, and returns no callable authority. Consequently,
-a registry miss is a safe pre-fetch interpreter decision. A successful fetch
-can be replayed for exact content mismatches, equal-word unsupported controls,
-and equal-word controls encountered in a delay slot only when memory retains
-the fetched word as an opaque one-shot capability; a normal second interpreter
-fetch remains forbidden because it would change functional I-cache/LRU state
-again.
+a registry miss is a safe pre-fetch interpreter decision. A fetch outcome can
+be completed for supported-instruction fetch faults, exact content mismatches,
+equal-word unsupported controls, and equal-word controls encountered in a delay
+slot only when memory retains the complete success-or-failure result as an
+opaque one-shot capability; a normal second interpreter fetch remains forbidden
+because it would change functional I-cache/LRU state again.
 
 Generated artifacts now publish a versioned data-only manifest derived from
 the exact block descriptors used at entry, plus a generated integer-ID switch.
@@ -204,11 +204,12 @@ pre-fetch nonmatches, and invokes hits with fresh runtime authority. A hit may
 continue only after block completion, an event boundary, or exact budget
 exhaustion and only when the runtime proves that no instruction, lease, or
 memory-dispatch authority remains active. The narrow exception is an exact
-captured post-fetch handoff from capable memory: the dispatcher validates the
-runtime-emitted exit and reason-specific word relation, atomically consumes the
-captured word and all dispatch authority, executes the shared interpreter
-post-fetch body, accounts retirement/cost or a zero-retirement fault exactly,
-and only then pumps events. Unsupported memory, fetch faults, and pre-fetch
-decode/gate rejects remain terminal. Dual-core scheduling/handoff, broader
-captured outcomes, calls/imports/mapping barriers, and dynamic promotion remain
-separate open work.
+captured fetch handoff from capable memory: the dispatcher validates the
+runtime-emitted exit and reason-specific outcome, atomically consumes the
+captured result and all dispatch authority, executes the shared interpreter
+fetch-failure or post-fetch body, accounts retirement/cost or a zero-retirement
+fault exactly, and only then pumps events. Unsupported memory and pre-fetch
+decode/gate/likely rejects remain terminal. Therefore this is not yet universal
+fetch-fault precedence. Dual-core scheduling/handoff, broader captured
+outcomes, calls/imports/mapping barriers, and dynamic promotion remain separate
+open work.

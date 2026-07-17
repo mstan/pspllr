@@ -67,30 +67,31 @@ class TestMemory final : public pcpu::Memory {
     fetched = local_fetched;
     value = local;
     fault = local_fault;
-    if (local_fetched) {
-      capture_pending = true;
-      captured_owner = owner;
-      captured_ticket = &ticket;
-      captured_state = state;
-      captured_address = address;
-      captured_word = local;
-    }
+    capture_pending = true;
+    captured_owner = owner;
+    captured_ticket = &ticket;
+    captured_state = state;
+    captured_address = address;
+    captured_outcome = {local_fetched, local_fetched ? local : 0U,
+                        local_fault.kind, local_fault.address};
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
   pcpu::MemoryCapabilityStatus accept_captured_fetch(
       const void* owner, const pcpu::MemoryDispatchToken&,
       const pcpu::CapturedFetchTicket& ticket, const pcpu::CpuState& state,
-      const std::uint32_t address, std::uint32_t& value) noexcept override {
+      const std::uint32_t address,
+      pcpu::CapturedFetchOutcome& outcome) noexcept override {
     if (!capture_pending || owner != active_owner || owner != captured_owner ||
         &ticket != captured_ticket || address != captured_address ||
         !pcpu::same_cpu_state(state, captured_state)) {
       return pcpu::MemoryCapabilityStatus::Rejected;
     }
-    const auto accepted = captured_word;
+    const auto accepted = captured_outcome;
     capture_pending = false;
     active_owner = nullptr;
-    value = accepted;
+    outcome = accepted;
+    if (corrupt_accepted_outcome) outcome.word ^= 1U;
     ++accepted_fetches;
     return pcpu::MemoryCapabilityStatus::Success;
   }
@@ -110,6 +111,13 @@ class TestMemory final : public pcpu::Memory {
   bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
                  std::uint32_t& value, pcpu::MemoryFault& fault) override {
     ++fetches;
+    if (throw_on_fetch) throw std::runtime_error("captured fetch exception");
+    if (reject_fetch) {
+      fault = {fetch_fault_kind, fetch_fault_address == 0U ? address
+                                                           : fetch_fault_address,
+               "rejected fetch"};
+      return false;
+    }
     const auto found = words.find(address);
     if (found == words.end()) {
       fault = {pcpu::MemoryFaultKind::BusError, address, "missing word"};
@@ -172,13 +180,18 @@ class TestMemory final : public pcpu::Memory {
   bool dispatch_enabled{};
   bool reject_release{};
   bool throw_on_store{};
+  bool throw_on_fetch{};
+  bool reject_fetch{};
+  bool corrupt_accepted_outcome{};
+  pcpu::MemoryFaultKind fetch_fault_kind{pcpu::MemoryFaultKind::BusError};
+  std::uint32_t fetch_fault_address{};
   bool capture_enabled{};
   bool capture_pending{};
   const void* captured_owner{};
   const pcpu::CapturedFetchTicket* captured_ticket{};
   pcpu::CpuState captured_state{pcpu::CoreId::Main};
   std::uint32_t captured_address{};
-  std::uint32_t captured_word{};
+  pcpu::CapturedFetchOutcome captured_outcome{};
   std::size_t accepted_fetches{};
   std::size_t abandoned_fetches{};
 };
@@ -205,12 +218,13 @@ PspCompiledBlockV1 block(const std::uint32_t pc = kEntry) {
 }
 
 pdispatch::CompiledArtifactSpec artifact(
-    const pdispatch::CompiledImplementationId id = 1U) {
+    const pdispatch::CompiledImplementationId id = 1U,
+    const std::uint32_t entry_pc = kEntry) {
   return {"dispatch-test-artifact",
           pcpu::CoreId::Main,
           provenance(),
-          {{kEntry, kEntry + 8U}},
-          {{id, kEntry, kEntry + 4U, 0U, false}}};
+          {{entry_pc, entry_pc + 8U}},
+          {{id, entry_pc, entry_pc + 4U, 0U, false}}};
 }
 
 pdispatch::CompiledArtifactSpec delay_artifact(
@@ -227,6 +241,7 @@ enum class AdapterMode {
   EventAfterOne,
   ContentMismatch,
   MismatchAfterOne,
+  FetchFaultAfterOne,
   MutatedMismatch,
   UnsupportedSyscall,
   ControlInDelaySlot,
@@ -234,6 +249,12 @@ enum class AdapterMode {
   MutatedPostFetchDetail,
   MutatedPostFetchRaw,
   MutatedPostFetchExpected,
+  FetchFaultInDelaySlot,
+  MutatedFetchReason,
+  MutatedFetchDetail,
+  MutatedFetchAddress,
+  MutatedFetchRaw,
+  MutatedFetchExpected,
   PrefetchUnsupported,
   LyingActive,
   MalformedOutput,
@@ -246,14 +267,16 @@ enum class AdapterMode {
 class TestProgram final : public pdispatch::CompiledProgramAdapter {
  public:
   explicit TestProgram(const AdapterMode supplied_mode,
-                       const pdispatch::CompiledImplementationId id = 1U)
-      : mode(supplied_mode), descriptor(block()) {
-    if (mode == AdapterMode::ControlInDelaySlot) {
+                       const pdispatch::CompiledImplementationId id = 1U,
+                       const std::uint32_t entry_pc = kEntry)
+      : mode(supplied_mode), descriptor(block(entry_pc)) {
+    if (mode == AdapterMode::ControlInDelaySlot ||
+        mode == AdapterMode::FetchFaultInDelaySlot) {
       descriptor.entry_next_pc = kEntry + 0x100U;
       descriptor.entry_in_delay_slot = 1U;
       descriptor.entry_delay_slot_owner_pc = kEntry - 4U;
     }
-    spans[0] = {kEntry, kEntry + 8U};
+    spans[0] = {entry_pc, entry_pc + 8U};
     entries[0] = {id, 0U, &descriptor};
     artifacts[0] = {"dispatch-test-artifact",
                     PSPRECOMP_COMPILED_PROFILE_MAIN,
@@ -323,8 +346,9 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
     } else if (mode == AdapterMode::PrefetchUnsupported) {
       expected = UINT32_C(0x50000000);  // beql zero,zero,0
     }
-    if (psprecomp_compiled_begin_instruction(&runtime, kEntry, expected,
-                                             &output) == 0) {
+    if (psprecomp_compiled_begin_instruction(&runtime, descriptor.entry_pc,
+                                              expected,
+                                              &output) == 0) {
       if (mode == AdapterMode::MutatedMismatch &&
           output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH) {
         output.raw_word ^= 1U;
@@ -336,6 +360,16 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       } else if (mode == AdapterMode::MutatedPostFetchRaw) {
         output.raw_word ^= 1U;
       } else if (mode == AdapterMode::MutatedPostFetchExpected) {
+        output.expected_word ^= 1U;
+      } else if (mode == AdapterMode::MutatedFetchReason) {
+        output.reason = PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH;
+      } else if (mode == AdapterMode::MutatedFetchDetail) {
+        output.detail ^= 1U;
+      } else if (mode == AdapterMode::MutatedFetchAddress) {
+        output.address ^= 4U;
+      } else if (mode == AdapterMode::MutatedFetchRaw) {
+        output.raw_word ^= 1U;
+      } else if (mode == AdapterMode::MutatedFetchExpected) {
         output.expected_word ^= 1U;
       }
       return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
@@ -350,7 +384,8 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       }
       require(false, "event boundary was not observed by generated code");
     }
-    if (mode == AdapterMode::MismatchAfterOne) {
+    if (mode == AdapterMode::MismatchAfterOne ||
+        mode == AdapterMode::FetchFaultAfterOne) {
       if (psprecomp_compiled_begin_instruction(
               &runtime, kEntry + 4U, UINT32_C(0x24010001), &output) == 0) {
         return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
@@ -388,11 +423,19 @@ class TestHooks final : public pcpu::SchedulerHooks {
                      pcpu::CpuState& media_engine) noexcept override {
     ++events;
     delivered_main_gpr2 = main.read_gpr(2U);
+    delivered_main_pc = main.pc;
+    delivered_main_cause = main.cop0.cause;
+    delivered_main_epc = main.cop0.epc;
+    delivered_main_bad_virtual_address = main.cop0.bad_virtual_address;
     if (wake_media_engine) media_engine.runnable = true;
   }
 
   std::size_t events{};
   std::uint32_t delivered_main_gpr2{};
+  std::uint32_t delivered_main_pc{};
+  std::uint32_t delivered_main_cause{};
+  std::uint32_t delivered_main_epc{};
+  std::uint32_t delivered_main_bad_virtual_address{};
   bool wake_media_engine{};
 };
 
@@ -401,12 +444,15 @@ struct Fixture final {
                    const pdispatch::CompiledImplementationId id = 1U)
       : main(pcpu::CoreId::Main, kEntry),
         media_engine(pcpu::CoreId::MediaEngine),
-        registry({mode == AdapterMode::ControlInDelaySlot ? delay_artifact()
-                                                          : artifact()}),
+        registry({mode == AdapterMode::ControlInDelaySlot ||
+                           mode == AdapterMode::FetchFaultInDelaySlot
+                       ? delay_artifact()
+                       : artifact()}),
         program(mode, id),
         dispatcher(registry, program) {
     main.provenance = provenance();
-    if (mode == AdapterMode::ControlInDelaySlot) {
+    if (mode == AdapterMode::ControlInDelaySlot ||
+        mode == AdapterMode::FetchFaultInDelaySlot) {
       main.next_pc = kEntry + 0x100U;
       main.in_delay_slot = true;
       main.delay_slot_owner_pc = kEntry - 4U;
@@ -577,6 +623,207 @@ void test_captured_equal_word_control_in_delay_slot_matches_fault() {
           "captured delay-slot control did not preserve exact fault semantics");
 }
 
+void test_captured_fetch_fault_kinds_match_interpreter() {
+  for (const auto kind : {pcpu::MemoryFaultKind::AddressError,
+                          pcpu::MemoryFaultKind::BusError}) {
+    Fixture fixture(AdapterMode::OneInstruction);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.reject_fetch = true;
+    fixture.memory.fetch_fault_kind = kind;
+    fixture.memory.fetch_fault_address = kEntry + 0x44U;
+
+    auto expected = fixture.main;
+    TestMemory expected_memory;
+    expected_memory.reject_fetch = true;
+    expected_memory.fetch_fault_kind = kind;
+    expected_memory.fetch_fault_address = kEntry + 0x44U;
+    const auto expected_step =
+        fixture.interpreter.step(expected, expected_memory);
+    require(expected_step.status == pcpu::StepStatus::ExceptionEntered,
+            "fetch-fault parity setup did not enter an exception");
+    expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                result.instructions == 1U && result.cycle == 1U &&
+                pcpu::same_cpu_state(fixture.main, expected) &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT &&
+                result.compiled_exit.detail ==
+                    static_cast<std::uint32_t>(kind) &&
+                result.compiled_exit.address == kEntry + 0x44U &&
+                result.compiled_exit.raw_word == 0U &&
+                result.compiled_exit.expected_word == 0U &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr,
+            "captured fetch fault diverged from interpreter exception state");
+  }
+}
+
+void test_captured_fetch_fault_in_delay_slot_preserves_bd_epc() {
+  Fixture fixture(AdapterMode::FetchFaultInDelaySlot);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.reject_fetch = true;
+  fixture.memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.reject_fetch = true;
+  expected_memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+  const auto expected_step = fixture.interpreter.step(expected, expected_memory);
+  require(expected_step.status == pcpu::StepStatus::ExceptionEntered,
+          "delay-slot fetch-fault setup did not enter an exception");
+  expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              (fixture.main.cop0.cause & UINT32_C(0x80000000)) != 0U &&
+              fixture.main.cop0.epc == kEntry - 4U &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured delay-slot fetch fault lost BD/EPC semantics");
+}
+
+void test_captured_fetch_fault_retires_before_due_event() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.reject_fetch = true;
+  fixture.memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+  TestHooks hooks;
+  fixture.scheduler.schedule(1U, pcpu::CoreId::Main, 29U);
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing, &hooks);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && result.events == 1U &&
+              hooks.events == 1U && hooks.delivered_main_pc == fixture.main.pc &&
+              hooks.delivered_main_cause == fixture.main.cop0.cause &&
+              hooks.delivered_main_epc == fixture.main.cop0.epc &&
+              hooks.delivered_main_bad_virtual_address == kEntry &&
+              fixture.main.retired_cycles == 1U &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured fetch fault did not retire before cycle-one event delivery");
+}
+
+void test_captured_fetch_fault_preserves_compiled_prefix() {
+  Fixture fixture(AdapterMode::FetchFaultAfterOne);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  // Permit the first compiled NOP fetch and reject only the second frontier.
+  fixture.memory.words.erase(kEntry + 4U);
+
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.words[kEntry] = 0U;
+  const auto first = fixture.interpreter.step(expected, expected_memory);
+  require(first.status == pcpu::StepStatus::Retired,
+          "fetch-fault prefix setup did not retire its first instruction");
+  expected.retired_cycles += fixture.timing.cost(first.instruction);
+  const auto second = fixture.interpreter.step(expected, expected_memory);
+  require(second.status == pcpu::StepStatus::ExceptionEntered,
+          "fetch-fault prefix setup did not enter its second exception");
+  expected.retired_cycles += fixture.timing.cost(second.instruction);
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 2U, fixture.timing);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 2U && result.cycle == 2U &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              result.compiled_exit.retired_instructions == 1U &&
+              result.compiled_exit.retired_cycles == 1U &&
+              fixture.memory.fetches == 2U &&
+              fixture.memory.abandoned_fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured fetch fault lost its compiled retired prefix");
+}
+
+void test_captured_fetch_fault_attestation_mutations_are_rejected() {
+  for (const auto mode : {AdapterMode::MutatedFetchReason,
+                          AdapterMode::MutatedFetchDetail,
+                          AdapterMode::MutatedFetchAddress,
+                          AdapterMode::MutatedFetchRaw,
+                          AdapterMode::MutatedFetchExpected}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.reject_fetch = true;
+    fixture.memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+    const auto before = fixture.main;
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation &&
+                result.instructions == 0U &&
+                pcpu::same_cpu_state(fixture.main, before) &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 0U &&
+                fixture.memory.abandoned_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr,
+            "mutated captured fetch fault reached replay or leaked authority");
+  }
+}
+
+void test_captured_fetch_fault_accept_mismatch_is_protocol_error() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.reject_fetch = true;
+  fixture.memory.corrupt_accepted_outcome = true;
+  const auto before = fixture.main;
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation &&
+              result.instructions == 0U &&
+              pcpu::same_cpu_state(fixture.main, before) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U &&
+              !fixture.memory.capture_pending &&
+              fixture.memory.active_owner == nullptr,
+          "mismatched accepted fetch-fault outcome reached replay");
+}
+
+void test_fetch_fault_without_capture_stays_terminal() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.reject_fetch = true;
+  const auto before = fixture.main;
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+              result.instructions == 0U &&
+              pcpu::same_cpu_state(fixture.main, before) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 0U &&
+              fixture.memory.release_attempts == 1U &&
+              fixture.memory.active_owner == nullptr,
+          "capture-unsupported fetch fault lost legacy terminal behavior");
+}
+
 void test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal() {
   for (const auto mode : {AdapterMode::UnsupportedSyscall,
                           AdapterMode::ControlInDelaySlot}) {
@@ -678,6 +925,29 @@ void test_captured_replay_host_exception_is_terminal() {
           "throwing captured replay escaped or retained memory authority");
 }
 
+void test_throwing_captured_fetch_is_terminal_and_releases_dispatch() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.throw_on_fetch = true;
+  const auto before = fixture.main;
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+              result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION &&
+              result.instructions == 0U && result.cycle == 0U &&
+              pcpu::same_cpu_state(fixture.main, before) &&
+              fixture.main.retired_cycles == 0U &&
+              fixture.memory.fetches == 1U &&
+              !fixture.memory.capture_pending &&
+              fixture.memory.release_attempts == 1U &&
+              fixture.memory.active_owner == nullptr,
+          "throwing captured fetch escaped, changed state, or leaked dispatch");
+}
+
 void test_mutated_mismatch_attestation_is_rejected_and_abandoned() {
   Fixture fixture(AdapterMode::MutatedMismatch);
   fixture.memory.dispatch_enabled = true;
@@ -749,6 +1019,56 @@ void test_machine_memory_captured_replay_matches_interpreter() {
               compiled_memory.physical_vram()[2] == 0x56U &&
               compiled_memory.physical_vram()[3] == 0x78U,
           "MachineMemory captured replay diverged from interpreter state or backing");
+}
+
+void test_machine_memory_captured_fetch_fault_matches_interpreter() {
+  constexpr std::uint32_t fault_pc = UINT32_C(0x04200000);
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+
+  pcpu::CpuState interpreted(pcpu::CoreId::Main, fault_pc);
+  pcpu::CpuState interpreted_me(pcpu::CoreId::MediaEngine);
+  interpreted.provenance = provenance();
+  interpreted_me.runnable = false;
+  auto compiled = interpreted;
+  auto compiled_me = interpreted_me;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+
+  pcpu::CooperativeScheduler interpreted_scheduler;
+  const auto interpreted_result = interpreted_scheduler.run(
+      interpreted, interpreted_me, interpreted_memory, interpreter, 1U,
+      timing);
+
+  pdispatch::CompiledBlockRegistry registry({artifact(1U, fault_pc)});
+  TestProgram program(AdapterMode::OneInstruction, 1U, fault_pc);
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CooperativeScheduler compiled_scheduler;
+  const auto compiled_result = dispatcher.run(
+      compiled, compiled_me, compiled_memory, interpreter, compiled_scheduler,
+      1U, timing);
+
+  require(interpreted_result.reason == pcpu::StopReason::InstructionBudget &&
+              interpreted_result.instructions == 1U &&
+              interpreted_result.cycle == 1U &&
+              compiled_result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              compiled_result.instructions == 1U &&
+              compiled_result.cycle == 1U &&
+              compiled_result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT &&
+              compiled_result.compiled_exit.detail ==
+                  static_cast<std::uint32_t>(
+                      pcpu::MemoryFaultKind::BusError) &&
+              pcpu::same_cpu_state(compiled, interpreted) &&
+              pcpu::same_cpu_state(compiled_me, interpreted_me) &&
+              compiled_memory.physical_ram() ==
+                  interpreted_memory.physical_ram() &&
+              compiled_memory.physical_vram() ==
+                  interpreted_memory.physical_vram(),
+          "MachineMemory captured fetch fault diverged from interpreter state or backing");
 }
 
 void test_interpreter_miss_fault_keeps_fault_status() {
@@ -971,12 +1291,21 @@ int main() {
   test_captured_content_mismatch_fault_is_reported_as_cpu_fault();
   test_captured_equal_word_syscall_matches_interpreter_before_event();
   test_captured_equal_word_control_in_delay_slot_matches_fault();
+  test_captured_fetch_fault_kinds_match_interpreter();
+  test_captured_fetch_fault_in_delay_slot_preserves_bd_epc();
+  test_captured_fetch_fault_retires_before_due_event();
+  test_captured_fetch_fault_preserves_compiled_prefix();
+  test_captured_fetch_fault_attestation_mutations_are_rejected();
+  test_captured_fetch_fault_accept_mismatch_is_protocol_error();
+  test_fetch_fault_without_capture_stays_terminal();
   test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal();
   test_captured_equal_word_attestation_mutations_are_rejected();
   test_captured_equal_match_is_abandoned_then_compiled();
   test_captured_replay_host_exception_is_terminal();
+  test_throwing_captured_fetch_is_terminal_and_releases_dispatch();
   test_mutated_mismatch_attestation_is_rejected_and_abandoned();
   test_machine_memory_captured_replay_matches_interpreter();
+  test_machine_memory_captured_fetch_fault_matches_interpreter();
   test_interpreter_miss_fault_keeps_fault_status();
   test_invalid_registry_state_is_not_a_fallback();
   test_safe_registry_nonmatches_fallback_exactly_once();

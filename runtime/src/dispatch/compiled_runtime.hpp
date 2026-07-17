@@ -36,11 +36,11 @@ struct PspCompiledRuntime final {
  private:
   std::unique_ptr<Impl> impl_;
 
-  // Consumes the one authoritative fetched word retained by an eligible
-  // post-fetch exit and executes the interpreter's shared post-fetch body
-  // without fetching again. Only the hardened outer dispatcher may
-  // request this handoff; generated program adapters cannot.
-  [[nodiscard]] bool consume_captured_post_fetch_exit(
+  // Consumes the one authoritative success-or-failure fetch outcome retained
+  // by an eligible exit and executes the interpreter's shared completion path
+  // without fetching again. Only the hardened outer dispatcher may request
+  // this handoff; generated program adapters cannot.
+  [[nodiscard]] bool consume_captured_fetch_exit(
       const PspCompiledExitV1& captured_exit,
       const psprecomp::cpu::Interpreter& interpreter,
       psprecomp::cpu::StepResult& output);

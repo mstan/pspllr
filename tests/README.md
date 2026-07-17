@@ -30,22 +30,24 @@ scheduler boundaries, mixes compiled hits with exact one-instruction safe
 misses, and matches the interpreter over full CPU state and complete VRAM.
 Rejection probes cover miss faults, final-cycle events, malformed/fabricated
 compiled results, failed authority release, legacy post-fetch no-replay,
-captured content-mismatch, equal-word unsupported-control, and delay-control
-replay, halted-ME mutation, and core handoff. The captured path proves one
-fetch, exact reason/word/full-state binding, stale/foreign and double-use
+captured fetch-fault, content-mismatch, equal-word unsupported-control, and
+delay-control replay, halted-ME mutation, and core handoff. The captured path
+proves one fetch, exact reason/outcome/full-state binding, stale/foreign and double-use
 rejection, access/lease/barrier revocation, event ordering, replay fault and
-host-exception accounting, exact `SYSCALL` exception and delay-slot `JR` fault
-semantics, plus a non-vacuous uncached-VRAM store with complete CPU/RAM/VRAM
-parity. Separate budgeted runs prove exact generated
+host-exception accounting, exact instruction-bus/address, `SYSCALL`, and
+delay-slot `JR` semantics, plus authoritative `MachineMemory` fetch-fault and a
+non-vacuous uncached-VRAM store with complete CPU/RAM/VRAM parity. Separate
+budgeted runs prove exact generated
 taken/fallthrough delay aliases; the generated store burst also proves dirty
 D-cache writeback, invalidation, reload, and backing-memory parity through the
 outer dispatcher. The DEV_ORACLE corpus test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
 boundary, budget, provenance, and fault rejection. These are
-executable-specification vertical slices, not a claim that fetch-fault or
-general post-fetch replay, general dual-core dispatch, the complete M0 corpus,
-a production compiled tier, or an M4a display controller exists.
+executable-specification vertical slices, not a claim that universal
+fetch-before-decode precedence, general post-fetch replay, general dual-core
+dispatch, the complete M0 corpus, a production compiled tier, or an M4a display
+controller exists.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
