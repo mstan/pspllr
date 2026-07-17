@@ -111,7 +111,8 @@ psprecomp_m0_test_warnings(psprecomp-compiled-registry-test)
 
 add_executable(psprecomp-compiled-dispatcher-test compiled_dispatcher_test.cpp)
 target_link_libraries(psprecomp-compiled-dispatcher-test PRIVATE
-  psprecomp::compiled-runtime)
+  psprecomp::compiled-runtime
+  psprecomp::machine-memory)
 target_compile_features(psprecomp-compiled-dispatcher-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-dispatcher-test)
 

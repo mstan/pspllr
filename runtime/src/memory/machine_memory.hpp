@@ -69,6 +69,18 @@ class MachineMemory final : public cpu::Memory {
       const cpu::MemoryDispatchToken& token,
       const cpu::CachedStoreLease& lease,
       std::uint32_t value) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus capture_compiled_fetch(
+      const void* owner, const cpu::MemoryDispatchToken& token,
+      const cpu::CpuState& state, std::uint32_t address,
+      cpu::CapturedFetchTicket& ticket, bool& fetched,
+      std::uint32_t& value, cpu::MemoryFault& fault) override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus accept_captured_fetch(
+      const void* owner, const cpu::MemoryDispatchToken& token,
+      const cpu::CapturedFetchTicket& ticket, const cpu::CpuState& state,
+      std::uint32_t address, std::uint32_t& value) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus abandon_captured_fetch(
+      const void* owner,
+      const cpu::CapturedFetchTicket& ticket) noexcept override;
   [[nodiscard]] cpu::MemoryCapabilityStatus dispatch_barrier(
       cpu::MemoryBarrierReason reason) noexcept override;
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,

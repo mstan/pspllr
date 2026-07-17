@@ -25,7 +25,9 @@ static_assert(noexcept(std::declval<const pmem::MachineMemory&>()
 static_assert(!std::is_copy_constructible_v<pcpu::MemoryDispatchToken> &&
                   !std::is_move_constructible_v<pcpu::MemoryDispatchToken> &&
                   !std::is_copy_constructible_v<pcpu::CachedStoreLease> &&
-                  !std::is_move_constructible_v<pcpu::CachedStoreLease>,
+                  !std::is_move_constructible_v<pcpu::CachedStoreLease> &&
+                  !std::is_copy_constructible_v<pcpu::CapturedFetchTicket> &&
+                  !std::is_move_constructible_v<pcpu::CapturedFetchTicket>,
               "memory authorities must remain opaque and non-copyable");
 
 class CapabilityDefaultMemory final : public pcpu::Memory {
@@ -101,6 +103,11 @@ void test_default_dispatch_capability_is_unsupported() {
   pcpu::CpuState state(pcpu::CoreId::Main);
   pcpu::MemoryDispatchToken token;
   pcpu::CachedStoreLease lease;
+  pcpu::CapturedFetchTicket fetch_ticket;
+  bool fetched = true;
+  std::uint32_t fetched_word = 0xa5a5a5a5U;
+  pcpu::MemoryFault fetch_fault{pcpu::MemoryFaultKind::BusError, 0x1234U,
+                               "sentinel"};
   const int owner = 0;
   check(memory.begin_dispatch(&owner, 1U, state, token) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
@@ -109,6 +116,17 @@ void test_default_dispatch_capability_is_unsupported() {
                                                4U, lease) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
             memory.commit_cached_store_lease(token, lease, 0x12345678U) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.capture_compiled_fetch(
+                &owner, token, state, state.pc, fetch_ticket, fetched,
+                fetched_word, fetch_fault) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            fetched && fetched_word == 0xa5a5a5a5U &&
+            fetch_fault.address == 0x1234U &&
+            memory.accept_captured_fetch(&owner, token, fetch_ticket, state,
+                                         state.pc, fetched_word) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.abandon_captured_fetch(&owner, fetch_ticket) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
             memory.release_dispatch(&owner, token) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
@@ -698,6 +716,185 @@ void test_cached_store_dispatch_lease() {
         "conflict replacement did not stale its outstanding lease");
 }
 
+void test_captured_fetch_ticket_is_exact_and_one_shot() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pmem::MachineMemory foreign(profile, pinned_test_cache_profile());
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x5800U;
+  constexpr std::uint32_t actual = 0x2402002aU;
+  pcpu::CpuState state(pcpu::CoreId::Main, address);
+  const int owner = 0;
+  const int other_owner = 0;
+  write_device(memory, address, actual);
+  check(read_data(memory, state, address) == actual,
+        "captured-fetch lease setup did not prime D-cache");
+
+  pcpu::MemoryDispatchToken leased_token;
+  pcpu::CachedStoreLease outstanding_lease;
+  pcpu::CapturedFetchTicket lease_rejected_ticket;
+  bool lease_rejected_fetched = true;
+  std::uint32_t lease_rejected_word = 0xa5a5a5a5U;
+  pcpu::MemoryFault lease_rejected_fault{
+      pcpu::MemoryFaultKind::BusError, 0x1234U, "sentinel"};
+  check(memory.begin_dispatch(&owner, 6U, state, leased_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(leased_token, state, address,
+                                               4U, outstanding_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(
+                &owner, leased_token, state, address, lease_rejected_ticket,
+                lease_rejected_fetched, lease_rejected_word,
+                lease_rejected_fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            lease_rejected_fetched &&
+            lease_rejected_word == 0xa5a5a5a5U &&
+            lease_rejected_fault.address == 0x1234U &&
+            memory.release_dispatch(&owner, leased_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "uncommitted store lease did not reject fetch capture untouched");
+
+  pcpu::MemoryDispatchToken token;
+  pcpu::CapturedFetchTicket ticket;
+  bool fetched = false;
+  std::uint32_t word = 0U;
+  pcpu::MemoryFault fault;
+  check(memory.begin_dispatch(&owner, 7U, state, token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(&owner, token, state, address,
+                                          ticket, fetched, word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            fetched && word == actual &&
+            memory.begin_dispatch(&other_owner, 8U, state, token) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "captured fetch did not bind one ordinary fetch to its dispatch");
+
+  pcpu::CpuState stale = state;
+  stale.gpr[2] = 1U;
+  const pcpu::CpuState identical_clone = state;
+  pcpu::CpuState stale_provenance = state;
+  ++stale_provenance.provenance.instruction_visibility_epoch;
+  pcpu::MemoryDispatchToken wrong_token;
+  std::uint32_t untouched = 0xa5a5a5a5U;
+  check(memory.accept_captured_fetch(&other_owner, token, ticket, state,
+                                     address, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.accept_captured_fetch(&owner, wrong_token, ticket, state,
+                                         address, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.accept_captured_fetch(&owner, token, ticket,
+                                         identical_clone, address,
+                                         untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.accept_captured_fetch(&owner, token, ticket, state,
+                                         address + 4U, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.accept_captured_fetch(&owner, token, ticket, stale,
+                                         address, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.accept_captured_fetch(&owner, token, ticket,
+                                         stale_provenance, address,
+                                         untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            foreign.accept_captured_fetch(&owner, token, ticket, state,
+                                           address, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            untouched == 0xa5a5a5a5U &&
+            memory.dispatch_active(&owner, token, state),
+        "rejected captured-fetch accept was not atomic");
+  check(memory.accept_captured_fetch(&owner, token, ticket, state, address,
+                                     untouched) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            untouched == actual &&
+            !memory.dispatch_active(&owner, token, state),
+        "exact captured-fetch accept did not atomically release dispatch");
+  untouched = 0x5a5a5a5aU;
+  check(memory.accept_captured_fetch(&owner, token, ticket, state, address,
+                                     untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            untouched == 0x5a5a5a5aU,
+        "captured fetch was accepted twice");
+
+  pcpu::MemoryDispatchToken revoked_token;
+  pcpu::CapturedFetchTicket revoked_ticket;
+  check(memory.begin_dispatch(&owner, 9U, state, revoked_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(&owner, revoked_token, state,
+                                          address, revoked_ticket, fetched,
+                                          word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.fetch_u32(state, address, word, fault) &&
+            memory.accept_captured_fetch(&owner, revoked_token,
+                                         revoked_ticket, state, address,
+                                         untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.dispatch_active(&owner, revoked_token, state) &&
+            memory.release_dispatch(&owner, revoked_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "ordinary CPU access did not revoke only the speculative fetch");
+
+  pcpu::MemoryDispatchToken abandoned_token;
+  pcpu::CapturedFetchTicket abandoned_ticket;
+  check(memory.begin_dispatch(&owner, 10U, state, abandoned_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(&owner, abandoned_token, state,
+                                          address, abandoned_ticket, fetched,
+                                          word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.abandon_captured_fetch(&owner, abandoned_ticket) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, abandoned_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "generic captured-fetch abandonment retained authority");
+
+  pcpu::MemoryDispatchToken barrier_token;
+  pcpu::CapturedFetchTicket barrier_ticket;
+  check(memory.begin_dispatch(&owner, 11U, state, barrier_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(&owner, barrier_token, state,
+                                          address, barrier_ticket, fetched,
+                                          word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::ScheduledEvent) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.accept_captured_fetch(&owner, barrier_token,
+                                         barrier_ticket, state, address,
+                                         untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.begin_dispatch(&owner, 12U, state, barrier_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.release_dispatch(&owner, barrier_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "scheduler barrier did not revoke captured fetch and dispatch");
+
+  pcpu::MemoryDispatchToken intervening_lease_token;
+  pcpu::CapturedFetchTicket intervening_lease_ticket;
+  pcpu::CachedStoreLease intervening_lease;
+  check(memory.begin_dispatch(&owner, 13U, state,
+                              intervening_lease_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.capture_compiled_fetch(
+                &owner, intervening_lease_token, state, address,
+                intervening_lease_ticket, fetched, word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(
+                intervening_lease_token, state, address, 4U,
+                intervening_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.commit_cached_store_lease(
+                intervening_lease_token, intervening_lease,
+                UINT32_C(0xfeedbeef)) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.accept_captured_fetch(
+                &owner, intervening_lease_token, intervening_lease_ticket,
+                state, address, untouched) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.release_dispatch(&owner, intervening_lease_token) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "intervening cached-store capability did not revoke captured fetch");
+}
+
 void test_retained_lease_staleness_and_generic_lru_parity() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -1085,6 +1282,7 @@ int main() {
     test_geometry_rejected_before_allocation();
     test_cached_main_ram_classification_capability();
     test_cached_store_dispatch_lease();
+    test_captured_fetch_ticket_is_exact_and_one_shot();
     test_retained_lease_staleness_and_generic_lru_parity();
     test_cached_store_lease_rejections_and_barriers();
     test_cross_cpu_staleness_and_dirty_eviction();

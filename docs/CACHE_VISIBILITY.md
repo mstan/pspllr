@@ -116,10 +116,15 @@ release rejection is itself terminal. A generated four-`SW` artifact requires
 one authorization, three retained reuses, four lease commits, and zero generic
 stores, while its real-`MachineMemory` differential checks complete CPU state,
 D-cache values, dirty physical-backing isolation, and exact retirement on
-MinGW and MSVC. A general dispatcher, guest-call/mapping/core-handoff barriers,
-load and instruction-fetch leases, specialized non-Main-RAM paths, precise
-terminal replay, and the final measurement-backed ABI remain open. P0 is not
-claimed.
+MinGW and MSVC. The single-Main dispatcher now has a narrow
+captured-instruction capability for successful content mismatches:
+`MachineMemory` performs the fetch once, and atomic acceptance revokes the
+ticket, dispatch, and retained/outstanding store authority before interpreter
+post-fetch execution. Ordinary CPU/device/cache access, snapshots, barriers,
+and cached-store capability activity revoke a pending ticket. A general
+dispatcher, guest-call/mapping/core-handoff barriers, load leases, broader
+post-fetch outcomes, specialized non-Main-RAM paths, and the final
+measurement-backed ABI remain open. P0 is not claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

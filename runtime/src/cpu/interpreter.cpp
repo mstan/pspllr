@@ -343,6 +343,12 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
     return address_exception(state, code, 0U, state.pc, nullptr);
   }
 
+  return execute_fetched(state, memory, word);
+}
+
+StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
+                                        const std::uint32_t word) const {
+  MemoryFault memory_fault;
   const auto decoded =
       allegrex::decode(word, state.profile(), decode_context(state));
   if (decoded.status != allegrex::DecodeStatus::kDecoded ||

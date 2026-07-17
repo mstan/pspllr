@@ -7,6 +7,8 @@
 #include <optional>
 #include <string>
 
+struct PspCompiledRuntime;
+
 namespace psprecomp::cpu {
 
 class CooperativeScheduler;
@@ -50,6 +52,19 @@ class CachedStoreLease final {
   CachedStoreLease& operator=(const CachedStoreLease&) = delete;
   CachedStoreLease(CachedStoreLease&&) = delete;
   CachedStoreLease& operator=(CachedStoreLease&&) = delete;
+
+ private:
+  friend class Memory;
+  std::array<std::uint64_t, 16> words_{};
+};
+
+class CapturedFetchTicket final {
+ public:
+  CapturedFetchTicket() = default;
+  CapturedFetchTicket(const CapturedFetchTicket&) = delete;
+  CapturedFetchTicket& operator=(const CapturedFetchTicket&) = delete;
+  CapturedFetchTicket(CapturedFetchTicket&&) = delete;
+  CapturedFetchTicket& operator=(CapturedFetchTicket&&) = delete;
 
  private:
   friend class Memory;
@@ -100,6 +115,25 @@ class Memory {
       std::uint32_t) noexcept {
     return MemoryCapabilityStatus::Unsupported;
   }
+  // Optional one-shot post-fetch handoff. Implementations that support it
+  // perform the ordinary instruction fetch exactly once while retaining an
+  // opaque proof that the fetched word belongs to this dispatch and complete
+  // CPU frontier. Defaults are unsupported and leave outputs untouched.
+  [[nodiscard]] virtual MemoryCapabilityStatus capture_compiled_fetch(
+      const void*, const MemoryDispatchToken&, const CpuState&,
+      std::uint32_t, CapturedFetchTicket&, bool&, std::uint32_t&,
+      MemoryFault&) {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus accept_captured_fetch(
+      const void*, const MemoryDispatchToken&, const CapturedFetchTicket&,
+      const CpuState&, std::uint32_t, std::uint32_t&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus abandon_captured_fetch(
+      const void*, const CapturedFetchTicket&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
   [[nodiscard]] virtual MemoryCapabilityStatus dispatch_barrier(
       MemoryBarrierReason) noexcept {
     return MemoryCapabilityStatus::Success;
@@ -148,6 +182,14 @@ class Memory {
       const CachedStoreLease& lease) noexcept {
     return lease.words_;
   }
+  [[nodiscard]] static std::array<std::uint64_t, 16>& captured_fetch_words(
+      CapturedFetchTicket& ticket) noexcept {
+    return ticket.words_;
+  }
+  [[nodiscard]] static const std::array<std::uint64_t, 16>&
+  captured_fetch_words(const CapturedFetchTicket& ticket) noexcept {
+    return ticket.words_;
+  }
 };
 
 enum class StepStatus : std::uint8_t {
@@ -175,7 +217,10 @@ class Interpreter final {
 
  private:
   friend class CooperativeScheduler;
+  friend struct ::PspCompiledRuntime;
   [[nodiscard]] StepResult admit_interrupt(CpuState& state) const;
+  [[nodiscard]] StepResult execute_fetched(CpuState& state, Memory& memory,
+                                           std::uint32_t word) const;
 };
 
 }  // namespace psprecomp::cpu

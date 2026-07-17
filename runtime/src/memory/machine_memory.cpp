@@ -98,6 +98,8 @@ constexpr std::uint64_t kDispatchTokenMagic =
     UINT64_C(0x5053504449535031);
 constexpr std::uint64_t kCachedStoreLeaseMagic =
     UINT64_C(0x5053504c45415331);
+constexpr std::uint64_t kCapturedFetchTicketMagic =
+    UINT64_C(0x5053504645544331);
 
 constexpr std::uint64_t next_set_generation_value(
     const std::uint64_t generation) noexcept {
@@ -181,6 +183,13 @@ struct MachineMemory::Impl final {
   std::array<std::uint64_t, 16> retained_lease{};
   bool lease_outstanding{};
   bool lease_retained{};
+  std::uint64_t next_fetch_nonce{};
+  std::array<std::uint64_t, 16> captured_fetch{};
+  cpu::CpuState captured_fetch_state{cpu::CoreId::Main};
+  std::uint32_t captured_fetch_address{};
+  std::uint32_t captured_fetch_word{};
+  bool captured_fetch_pending{};
+  bool capturing_fetch{};
 
   void revoke_lease() noexcept {
     lease_outstanding = false;
@@ -189,11 +198,20 @@ struct MachineMemory::Impl final {
     retained_lease.fill(0U);
   }
 
+  void revoke_captured_fetch() noexcept {
+    captured_fetch_pending = false;
+    captured_fetch.fill(0U);
+    captured_fetch_state = cpu::CpuState(cpu::CoreId::Main);
+    captured_fetch_address = 0U;
+    captured_fetch_word = 0U;
+  }
+
   void revoke_dispatch() noexcept {
     dispatch_owner = nullptr;
     active_invocation_generation = 0U;
     active_dispatch_epoch = 0U;
     revoke_lease();
+    revoke_captured_fetch();
   }
 
   static void bump_set_generation(FunctionalCache& cache,
@@ -581,7 +599,7 @@ cpu::MemoryCapabilityStatus MachineMemory::begin_dispatch(
   const auto privilege = state.effective_privilege();
   if (owner == nullptr || invocation_generation == 0U ||
       invocation_generation == std::numeric_limits<std::uint64_t>::max() ||
-      impl_->dispatch_owner != nullptr ||
+      impl_->dispatch_owner != nullptr || impl_->captured_fetch_pending ||
       (state.core != cpu::CoreId::Main &&
        state.core != cpu::CoreId::MediaEngine) ||
       (state.core == cpu::CoreId::MediaEngine &&
@@ -674,6 +692,7 @@ cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_store_lease(
     const cpu::MemoryDispatchToken& token, const cpu::CpuState& state,
     const std::uint32_t address, const std::uint32_t size,
     cpu::CachedStoreLease& lease) noexcept {
+  impl_->revoke_captured_fetch();
   if (!dispatch_active(impl_->dispatch_owner, token, state) ||
       impl_->lease_outstanding) {
     impl_->revoke_lease();
@@ -807,6 +826,7 @@ cpu::MemoryCapabilityStatus MachineMemory::commit_cached_store_lease(
     const cpu::MemoryDispatchToken& token,
     const cpu::CachedStoreLease& lease,
     const std::uint32_t value) noexcept {
+  impl_->revoke_captured_fetch();
   const auto reject = [this]() noexcept {
     impl_->revoke_lease();
     return cpu::MemoryCapabilityStatus::Rejected;
@@ -893,6 +913,112 @@ cpu::MemoryCapabilityStatus MachineMemory::commit_cached_store_lease(
   return cpu::MemoryCapabilityStatus::Success;
 }
 
+cpu::MemoryCapabilityStatus MachineMemory::capture_compiled_fetch(
+    const void* owner, const cpu::MemoryDispatchToken& token,
+    const cpu::CpuState& state, const std::uint32_t address,
+    cpu::CapturedFetchTicket& ticket, bool& fetched, std::uint32_t& value,
+    cpu::MemoryFault& fault) {
+  if (impl_->captured_fetch_pending || impl_->lease_outstanding ||
+      owner == nullptr ||
+      !dispatch_active(owner, token, state) || address != state.pc ||
+      impl_->next_fetch_nonce >=
+          std::numeric_limits<std::uint64_t>::max() - 1U) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+
+  std::uint32_t local_value{};
+  cpu::MemoryFault local_fault;
+  impl_->capturing_fetch = true;
+  bool local_fetched{};
+  try {
+    local_fetched = fetch_u32(state, address, local_value, local_fault);
+  } catch (...) {
+    impl_->capturing_fetch = false;
+    throw;
+  }
+  impl_->capturing_fetch = false;
+  if (!local_fetched) {
+    fetched = false;
+    value = local_value;
+    fault = std::move(local_fault);
+    return cpu::MemoryCapabilityStatus::Success;
+  }
+
+  const auto nonce = ++impl_->next_fetch_nonce;
+  const auto& dispatch = token_words(token);
+  std::array<std::uint64_t, 16> encoded = {
+      kCapturedFetchTicketMagic ^ pointer_word(&ticket),
+      pointer_word(this),
+      pointer_word(owner),
+      dispatch[3],
+      dispatch[4],
+      dispatch[5],
+      dispatch[6],
+      address,
+      local_value,
+      nonce,
+      dispatch[7],
+      pointer_word(&token),
+      pointer_word(&state),
+      state.retired_cycles,
+      state.provenance.instruction_visibility_epoch,
+      kCapturedFetchTicketMagic ^ nonce ^ dispatch[7] ^ address ^ local_value,
+  };
+  impl_->captured_fetch = encoded;
+  impl_->captured_fetch_state = state;
+  impl_->captured_fetch_address = address;
+  impl_->captured_fetch_word = local_value;
+  impl_->captured_fetch_pending = true;
+  captured_fetch_words(ticket) = encoded;
+  fetched = true;
+  value = local_value;
+  fault = {};
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::accept_captured_fetch(
+    const void* owner, const cpu::MemoryDispatchToken& token,
+    const cpu::CapturedFetchTicket& ticket, const cpu::CpuState& state,
+    const std::uint32_t address, std::uint32_t& value) noexcept {
+  if (!impl_->captured_fetch_pending || owner == nullptr ||
+      !dispatch_active(owner, token, state) || address != state.pc ||
+      address != impl_->captured_fetch_address ||
+      !cpu::same_cpu_state(state, impl_->captured_fetch_state)) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  const auto& encoded = captured_fetch_words(ticket);
+  const auto& dispatch = token_words(token);
+  if (encoded != impl_->captured_fetch ||
+      encoded[0] != (kCapturedFetchTicketMagic ^ pointer_word(&ticket)) ||
+      encoded[1] != pointer_word(this) || encoded[2] != pointer_word(owner) ||
+      encoded[3] != dispatch[3] || encoded[4] != dispatch[4] ||
+      encoded[5] != dispatch[5] || encoded[6] != dispatch[6] ||
+      encoded[7] != address || encoded[8] != impl_->captured_fetch_word ||
+      encoded[10] != dispatch[7] || encoded[11] != pointer_word(&token) ||
+      encoded[12] != pointer_word(&state) ||
+      encoded[15] != (kCapturedFetchTicketMagic ^ encoded[9] ^ dispatch[7] ^
+                      address ^ impl_->captured_fetch_word)) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+
+  const auto accepted_word = impl_->captured_fetch_word;
+  // Consume both capabilities atomically before exposing the word.
+  impl_->revoke_dispatch();
+  value = accepted_word;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::abandon_captured_fetch(
+    const void* owner, const cpu::CapturedFetchTicket& ticket) noexcept {
+  if (!impl_->captured_fetch_pending || owner == nullptr ||
+      owner != impl_->dispatch_owner ||
+      captured_fetch_words(ticket) != impl_->captured_fetch) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  impl_->revoke_captured_fetch();
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
 cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
     const cpu::MemoryBarrierReason reason) noexcept {
   impl_->revoke_dispatch();
@@ -933,6 +1059,7 @@ bool MachineMemory::store(const cpu::CpuState& state,
 bool MachineMemory::load_u32x4(
     const cpu::CpuState& state, const std::uint32_t address,
     std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(address, fault) ||
@@ -963,6 +1090,7 @@ bool MachineMemory::load_u32x4(
 bool MachineMemory::store_u32x4(
     const cpu::CpuState& state, const std::uint32_t address,
     const std::array<std::uint32_t, 4>& values, cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(address, fault) ||
@@ -994,6 +1122,7 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
                              const std::uint32_t virtual_address,
                              const std::uint32_t size, std::uint32_t& value,
                              cpu::MemoryFault& fault) {
+  if (!impl_->capturing_fetch) impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
@@ -1018,6 +1147,7 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
                               const std::uint32_t value,
                               const std::uint32_t size,
                               cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
@@ -1040,6 +1170,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
                                     const std::uint32_t virtual_address,
                                     const std::uint32_t size,
                                     cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
@@ -1096,6 +1227,7 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
 bool MachineMemory::cache_all(const cpu::CpuState& state,
                               const CacheOperation operation,
                               cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
   if (!impl_->begin_runtime_access(kMainRamPhysicalBase, fault)) return false;
@@ -1218,6 +1350,7 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
                                 const std::uint32_t size,
                                 std::uint32_t& value,
                                 cpu::MemoryFault& fault) const {
+  impl_->revoke_captured_fetch();
   fault = {};
   std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address, size, canonical, fault) ||
@@ -1237,6 +1370,7 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
                                  const std::uint32_t value,
                                  const std::uint32_t size,
                                  cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   fault = {};
   std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address, size, canonical, fault) ||
@@ -1255,6 +1389,7 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
 bool MachineMemory::device_write_bytes(
     const std::uint32_t physical_address,
     const std::vector<std::uint8_t>& bytes, cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
   fault = {};
   if (bytes.empty()) return true;
   if (bytes.size() > std::numeric_limits<std::uint32_t>::max()) {
@@ -1277,14 +1412,17 @@ bool MachineMemory::device_write_bytes(
 }
 
 const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
+  impl_->revoke_captured_fetch();
   return impl_->ram;
 }
 
 const std::vector<std::uint8_t>& MachineMemory::physical_vram() const noexcept {
+  impl_->revoke_captured_fetch();
   return impl_->vram;
 }
 
 std::uint64_t MachineMemory::drain_and_snapshot() {
+  impl_->revoke_captured_fetch();
   if (impl_->installation_owner != nullptr && !impl_->installation_sealed) {
     throw std::logic_error(
         "snapshot precedes LoadCore installation seal");

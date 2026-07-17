@@ -23,6 +23,122 @@ void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
 }
 
+void test_exact_cpu_state_equality() {
+  const pcpu::CpuState baseline(pcpu::CoreId::Main, 0x1000U);
+  check(pcpu::same_cpu_state(baseline, baseline),
+        "identical CPU state did not compare equal");
+
+  const auto differs = [&](const auto& mutate, const char* field) {
+    auto changed = baseline;
+    mutate(changed);
+    check(!pcpu::same_cpu_state(baseline, changed),
+          std::string("CPU state equality omitted ") + field);
+  };
+
+  differs([](auto& state) { state.core = pcpu::CoreId::MediaEngine; }, "core");
+  differs([](auto& state) { state.gpr[31] = 1U; }, "gpr");
+  differs([](auto& state) { state.hi = 1U; }, "hi");
+  differs([](auto& state) { state.lo = 1U; }, "lo");
+  differs([](auto& state) { state.pc += 4U; }, "pc");
+  differs([](auto& state) { state.next_pc += 4U; }, "next_pc");
+  differs([](auto& state) { state.in_delay_slot = true; }, "in_delay_slot");
+  differs([](auto& state) { state.delay_slot_owner_pc = 1U; },
+          "delay_slot_owner_pc");
+  differs([](auto& state) { state.ll_valid = true; }, "ll_valid");
+  differs([](auto& state) { state.ll_address = 1U; }, "ll_address");
+
+  differs([](auto& state) { state.cop0.status = 1U; }, "cop0.status");
+  differs([](auto& state) { state.cop0.cause = 1U; }, "cop0.cause");
+  differs([](auto& state) { state.cop0.epc = 1U; }, "cop0.epc");
+  differs([](auto& state) { state.cop0.error_epc = 1U; }, "cop0.error_epc");
+  differs([](auto& state) { state.cop0.bad_virtual_address = 1U; },
+          "cop0.bad_virtual_address");
+  differs([](auto& state) { state.cop0.exception_base = 1U; },
+          "cop0.exception_base");
+  differs([](auto& state) { state.cop0.sccode = 1U; }, "cop0.sccode");
+
+  differs([](auto& state) { state.cop1.fpr[31] = 1U; }, "cop1.fpr");
+  differs([](auto& state) { state.cop1.fcr31 = 1U; }, "cop1.fcr31");
+  differs([](auto& state) { state.vfpu.vpr[127] = 1U; }, "vfpu.vpr");
+  differs([](auto& state) { state.vfpu.valid[127] = true; }, "vfpu.valid");
+  differs([](auto& state) { state.vfpu.source_prefix.raw = 1U; },
+          "vfpu.source_prefix.raw");
+  differs([](auto& state) { state.vfpu.source_prefix.valid = true; },
+          "vfpu.source_prefix.valid");
+  differs([](auto& state) { state.vfpu.source_prefix.pending = true; },
+          "vfpu.source_prefix.pending");
+  differs([](auto& state) { state.vfpu.target_prefix.raw = 1U; },
+          "vfpu.target_prefix.raw");
+  differs([](auto& state) { state.vfpu.target_prefix.valid = true; },
+          "vfpu.target_prefix.valid");
+  differs([](auto& state) { state.vfpu.target_prefix.pending = true; },
+          "vfpu.target_prefix.pending");
+  differs([](auto& state) { state.vfpu.destination_prefix.raw = 1U; },
+          "vfpu.destination_prefix.raw");
+  differs([](auto& state) { state.vfpu.destination_prefix.valid = true; },
+          "vfpu.destination_prefix.valid");
+  differs([](auto& state) { state.vfpu.destination_prefix.pending = true; },
+          "vfpu.destination_prefix.pending");
+
+  differs([](auto& state) { state.pending_exception = true; },
+          "pending_exception");
+  differs([](auto& state) { state.retired_cycles = 1U; }, "retired_cycles");
+  differs([](auto& state) { state.next_event_deadline = 1U; },
+          "next_event_deadline");
+  differs([](auto& state) { state.runnable = false; }, "runnable");
+
+  differs([](auto& state) { state.fault.kind = pcpu::FaultKind::DataLoad; },
+          "fault.kind");
+  differs([](auto& state) { state.fault.pc = 1U; }, "fault.pc");
+  differs([](auto& state) { state.fault.address = 1U; }, "fault.address");
+  differs([](auto& state) { state.fault.raw_word = 1U; }, "fault.raw_word");
+  differs([](auto& state) { state.fault.message = "fault"; },
+          "fault.message");
+  differs([](auto& state) {
+    state.fault.decode.status = psprecomp::allegrex::DecodeStatus::kDecoded;
+  }, "fault.decode.status");
+  differs([](auto& state) { state.fault.decode.pc = 1U; }, "fault.decode.pc");
+  differs([](auto& state) { state.fault.decode.raw_word = 1U; },
+          "fault.decode.raw_word");
+  differs([](auto& state) {
+    state.fault.decode.profile =
+        psprecomp::allegrex::CpuProfile::kMediaEngine;
+  }, "fault.decode.profile");
+  differs([](auto& state) { state.fault.decode.module = "module"; },
+          "fault.decode.module");
+  differs([](auto& state) { state.fault.decode.segment = "segment"; },
+          "fault.decode.segment");
+  differs([](auto& state) { state.fault.decode.edge_provenance = "edge"; },
+          "fault.decode.edge_provenance");
+  differs([](auto& state) {
+    state.fault.decode.post_relocation_digest = "digest";
+  }, "fault.decode.post_relocation_digest");
+  differs([](auto& state) {
+    state.fault.decode.last_executable_writer = "writer";
+  }, "fault.decode.last_executable_writer");
+  differs([](auto& state) {
+    state.fault.decode.instruction_visibility_epoch = 1U;
+  }, "fault.decode.instruction_visibility_epoch");
+  differs([](auto& state) { state.fault.decode.message = "diagnostic"; },
+          "fault.decode.message");
+
+  differs([](auto& state) { state.provenance.module = "module"; },
+          "provenance.module");
+  differs([](auto& state) { state.provenance.segment = "segment"; },
+          "provenance.segment");
+  differs([](auto& state) { state.provenance.edge = "edge"; },
+          "provenance.edge");
+  differs([](auto& state) {
+    state.provenance.post_relocation_digest = "digest";
+  }, "provenance.post_relocation_digest");
+  differs([](auto& state) {
+    state.provenance.last_executable_writer = "writer";
+  }, "provenance.last_executable_writer");
+  differs([](auto& state) {
+    state.provenance.instruction_visibility_epoch = 1U;
+  }, "provenance.instruction_visibility_epoch");
+}
+
 class SparseMemory final : public pcpu::Memory {
  public:
   void map(std::uint32_t address, const std::vector<std::uint8_t>& bytes) {
@@ -3346,6 +3462,7 @@ void test_vfpu_machine_memory_visibility() {
 
 int main() {
   try {
+    test_exact_cpu_state_equality();
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_executable_inventory_and_address_exceptions();

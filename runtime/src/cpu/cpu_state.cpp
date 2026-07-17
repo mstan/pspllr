@@ -1,6 +1,45 @@
 #include "cpu_state.hpp"
 
 namespace psprecomp::cpu {
+namespace {
+
+bool same_provenance(const ExecutionProvenance& left,
+                     const ExecutionProvenance& right) noexcept {
+  return left.module == right.module && left.segment == right.segment &&
+         left.edge == right.edge &&
+         left.post_relocation_digest == right.post_relocation_digest &&
+         left.last_executable_writer == right.last_executable_writer &&
+         left.instruction_visibility_epoch ==
+             right.instruction_visibility_epoch;
+}
+
+bool same_diagnostic(const allegrex::Diagnostic& left,
+                     const allegrex::Diagnostic& right) noexcept {
+  return left.status == right.status && left.pc == right.pc &&
+         left.raw_word == right.raw_word && left.profile == right.profile &&
+         left.module == right.module && left.segment == right.segment &&
+         left.edge_provenance == right.edge_provenance &&
+         left.post_relocation_digest == right.post_relocation_digest &&
+         left.last_executable_writer == right.last_executable_writer &&
+         left.instruction_visibility_epoch ==
+             right.instruction_visibility_epoch &&
+         left.message == right.message;
+}
+
+bool same_fault(const CpuFault& left, const CpuFault& right) noexcept {
+  return left.kind == right.kind && left.pc == right.pc &&
+         left.address == right.address && left.raw_word == right.raw_word &&
+         same_diagnostic(left.decode, right.decode) &&
+         left.message == right.message;
+}
+
+bool same_prefix(const VfpuState::Prefix& left,
+                 const VfpuState::Prefix& right) noexcept {
+  return left.raw == right.raw && left.valid == right.valid &&
+         left.pending == right.pending;
+}
+
+}  // namespace
 
 CpuState::CpuState(const CoreId core_id, const std::uint32_t entry,
                    const EntryContext entry_context)
@@ -68,6 +107,37 @@ void CpuState::write_vpr(const std::uint8_t index,
   const auto scalar = static_cast<std::uint8_t>(index & 127U);
   vfpu.vpr[scalar] = value;
   vfpu.valid[scalar] = true;
+}
+
+bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
+  return left.core == right.core && left.gpr == right.gpr &&
+         left.hi == right.hi && left.lo == right.lo &&
+         left.pc == right.pc && left.next_pc == right.next_pc &&
+         left.in_delay_slot == right.in_delay_slot &&
+         left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
+         left.ll_valid == right.ll_valid &&
+         left.ll_address == right.ll_address &&
+         left.cop0.status == right.cop0.status &&
+         left.cop0.cause == right.cop0.cause &&
+         left.cop0.epc == right.cop0.epc &&
+         left.cop0.error_epc == right.cop0.error_epc &&
+         left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
+         left.cop0.exception_base == right.cop0.exception_base &&
+         left.cop0.sccode == right.cop0.sccode &&
+         left.cop1.fpr == right.cop1.fpr &&
+         left.cop1.fcr31 == right.cop1.fcr31 &&
+         left.vfpu.vpr == right.vfpu.vpr &&
+         left.vfpu.valid == right.vfpu.valid &&
+         same_prefix(left.vfpu.source_prefix, right.vfpu.source_prefix) &&
+         same_prefix(left.vfpu.target_prefix, right.vfpu.target_prefix) &&
+         same_prefix(left.vfpu.destination_prefix,
+                     right.vfpu.destination_prefix) &&
+         left.pending_exception == right.pending_exception &&
+         left.retired_cycles == right.retired_cycles &&
+         left.next_event_deadline == right.next_event_deadline &&
+         left.runnable == right.runnable &&
+         same_fault(left.fault, right.fault) &&
+         same_provenance(left.provenance, right.provenance);
 }
 
 }  // namespace psprecomp::cpu

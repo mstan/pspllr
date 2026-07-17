@@ -242,9 +242,15 @@ to one runnable Main CPU with ME halted. At every frontier it pumps the
 authoritative scheduler with budget zero, interprets exactly one instruction
 only for safe pre-fetch registry nonmatches, invokes hits through a fresh
 compiled runtime, and requires a fully quiescent memory/runtime handoff.
-Block-complete, event-boundary, and exact budget exits redispatch; every other
-compiled exit is terminal and unreplayed. The real generated framebuffer
-manifest and switch now compose through this dispatcher and `MachineMemory`
+Block-complete, event-boundary, and exact budget exits redispatch. A successful
+`CONTENT_MISMATCH` fetch on capable memory now retains an opaque one-shot
+ticket, re-attests the exact exit and complete `CpuState`, atomically consumes
+the ticket plus dispatch/store authority, and executes the interpreter's
+shared post-fetch body without a second fetch or I-cache/LRU mutation. Replay
+retires before the next scheduler/event pump; unsupported memory retains the
+terminal behavior. Other post-fetch exits remain terminal. The real generated
+framebuffer manifest and switch now compose through this dispatcher and
+`MachineMemory`
 with full CPU-state and complete-VRAM interpreter parity. Adversarial probes
 cover final-cycle event delivery, miss faults, malformed returns, fabricated
 retirement, failed release, halted-ME mutation, and core handoff. Expanded
@@ -253,8 +259,15 @@ the exact taken/fallthrough delay aliases through generated IDs 102/103 on a
 second dispatcher run. Generated ID 201 also carries the retained-lease store
 burst through the outer dispatcher; matched writeback-invalidate and reload
 prove all four dirty stores reach backing without collateral RAM/VRAM drift.
-Both toolchains pass all 30 registered tests. This is not yet dual-core dispatch,
-captured-fetch replay, call/import/mapping barrier integration, dynamic shard
+The captured-fetch rejection matrix binds owner, token, original state object,
+every state/provenance value, address, actual/expected words, retirement, and
+cycles; barriers, ordinary access, cached-store capability activity, malformed
+attestation, double use, and destruction revoke or reject before replay.
+Unknown actual words preserve interpreter `CpuFault` semantics, throwing replay
+preserves the compiled cycle frontier, and a real captured `SW` changes uncached
+VRAM with complete CPU/RAM/VRAM parity. Both toolchains pass all 30 registered
+tests. This is not yet dual-core dispatch, replay for fetch faults or other
+post-fetch exits, call/import/mapping barrier integration, dynamic shard
 promotion, full compiled corpus cosim, or an M1 claim.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external

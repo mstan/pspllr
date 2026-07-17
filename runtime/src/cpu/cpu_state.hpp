@@ -130,4 +130,7 @@ struct CpuState final {
   ExecutionProvenance provenance;
 };
 
+[[nodiscard]] bool same_cpu_state(const CpuState& left,
+                                  const CpuState& right) noexcept;
+
 }  // namespace psprecomp::cpu

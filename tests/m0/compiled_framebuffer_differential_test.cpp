@@ -509,88 +509,12 @@ void step_interpreter(pcpu::CpuState& state, pcpu::Memory& memory,
   }
 }
 
-bool same_cpu_state(const pcpu::CpuState& compiled,
-                    const pcpu::CpuState& interpreted) {
-  const auto same_prefix = [](const pcpu::VfpuState::Prefix& left,
-                              const pcpu::VfpuState::Prefix& right) {
-    return left.raw == right.raw && left.valid == right.valid &&
-           left.pending == right.pending;
-  };
-  return compiled.gpr == interpreted.gpr &&
-         compiled.hi == interpreted.hi &&
-            compiled.lo == interpreted.lo && compiled.pc == interpreted.pc &&
-            compiled.next_pc == interpreted.next_pc &&
-            compiled.in_delay_slot == interpreted.in_delay_slot &&
-            compiled.delay_slot_owner_pc ==
-                interpreted.delay_slot_owner_pc &&
-            compiled.retired_cycles == interpreted.retired_cycles &&
-            compiled.ll_valid == interpreted.ll_valid &&
-            compiled.ll_address == interpreted.ll_address &&
-            compiled.core == interpreted.core &&
-            compiled.cop0.status == interpreted.cop0.status &&
-            compiled.cop0.cause == interpreted.cop0.cause &&
-            compiled.cop0.epc == interpreted.cop0.epc &&
-            compiled.cop0.error_epc == interpreted.cop0.error_epc &&
-            compiled.cop0.bad_virtual_address ==
-                interpreted.cop0.bad_virtual_address &&
-            compiled.cop0.exception_base ==
-                interpreted.cop0.exception_base &&
-            compiled.cop0.sccode == interpreted.cop0.sccode &&
-            compiled.cop1.fpr == interpreted.cop1.fpr &&
-            compiled.cop1.fcr31 == interpreted.cop1.fcr31 &&
-            compiled.vfpu.vpr == interpreted.vfpu.vpr &&
-            compiled.vfpu.valid == interpreted.vfpu.valid &&
-            same_prefix(compiled.vfpu.source_prefix,
-                        interpreted.vfpu.source_prefix) &&
-            same_prefix(compiled.vfpu.target_prefix,
-                        interpreted.vfpu.target_prefix) &&
-            same_prefix(compiled.vfpu.destination_prefix,
-                        interpreted.vfpu.destination_prefix) &&
-            compiled.pending_exception == interpreted.pending_exception &&
-            compiled.next_event_deadline == interpreted.next_event_deadline &&
-            compiled.runnable == interpreted.runnable &&
-            compiled.fault.kind == interpreted.fault.kind &&
-            compiled.fault.pc == interpreted.fault.pc &&
-            compiled.fault.address == interpreted.fault.address &&
-            compiled.fault.raw_word == interpreted.fault.raw_word &&
-            compiled.fault.decode.status == interpreted.fault.decode.status &&
-            compiled.fault.decode.pc == interpreted.fault.decode.pc &&
-            compiled.fault.decode.raw_word ==
-                interpreted.fault.decode.raw_word &&
-            compiled.fault.decode.profile ==
-                interpreted.fault.decode.profile &&
-            compiled.fault.decode.module ==
-                interpreted.fault.decode.module &&
-            compiled.fault.decode.segment ==
-                interpreted.fault.decode.segment &&
-            compiled.fault.decode.edge_provenance ==
-                interpreted.fault.decode.edge_provenance &&
-            compiled.fault.decode.post_relocation_digest ==
-                interpreted.fault.decode.post_relocation_digest &&
-            compiled.fault.decode.last_executable_writer ==
-                interpreted.fault.decode.last_executable_writer &&
-            compiled.fault.decode.instruction_visibility_epoch ==
-                interpreted.fault.decode.instruction_visibility_epoch &&
-            compiled.fault.decode.message ==
-                interpreted.fault.decode.message &&
-            compiled.fault.message == interpreted.fault.message &&
-            compiled.provenance.module == interpreted.provenance.module &&
-            compiled.provenance.segment == interpreted.provenance.segment &&
-            compiled.provenance.edge == interpreted.provenance.edge &&
-            compiled.provenance.post_relocation_digest ==
-                interpreted.provenance.post_relocation_digest &&
-            compiled.provenance.last_executable_writer ==
-                interpreted.provenance.last_executable_writer &&
-         compiled.provenance.instruction_visibility_epoch ==
-             interpreted.provenance.instruction_visibility_epoch;
-}
-
 void check_parity(const pcpu::CpuState& compiled,
                   const pmem::MachineMemory& compiled_memory,
                   const pcpu::CpuState& interpreted,
                   const pmem::MachineMemory& interpreted_memory,
                   const std::string& label) {
-  check(same_cpu_state(compiled, interpreted) &&
+  check(pcpu::same_cpu_state(compiled, interpreted) &&
             compiled_memory.physical_vram() ==
                 interpreted_memory.physical_vram(),
         label);
@@ -902,7 +826,7 @@ void generated_guard_and_fault_probes() {
     PspCompiledExitV1 output{};
     check(psprecomp_generated_framebuffer_block(&runtime, &output) == 0 &&
               output.reason == static_cast<std::uint32_t>(reason) &&
-              same_cpu_state(state, before),
+              pcpu::same_cpu_state(state, before),
           label);
   };
 
@@ -966,7 +890,7 @@ void generated_guard_and_fault_probes() {
               output.pc == kProgramAddress + 8U &&
               output.expected_word == kExpectedInterior &&
               output.raw_word == (kExpectedInterior ^ UINT32_C(1)) &&
-              same_cpu_state(state, expected) &&
+              pcpu::same_cpu_state(state, expected) &&
               memory.fetch_count == 3U && memory.store_count == 1U,
           "interior content mismatch lost its precise retired prefix");
   }
@@ -1041,7 +965,8 @@ void generated_guard_and_fault_probes() {
     PspCompiledExitV1 output{};
     check(psprecomp_generated_framebuffer_delay_taken(&runtime, &output) == 0 &&
               output.reason == PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE &&
-              same_cpu_state(state, before) && memory.fetch_count == 0U,
+              pcpu::same_cpu_state(state, before) &&
+                  memory.fetch_count == 0U,
           "generated delay entry accepted an incoherent owner");
   }
   {
@@ -1057,7 +982,8 @@ void generated_guard_and_fault_probes() {
     check(psprecomp_generated_framebuffer_delay_taken(&runtime, &output) == 0 &&
               output.reason ==
                   PSPRECOMP_COMPILED_EXIT_DELAY_STATE_MISMATCH &&
-              same_cpu_state(state, before) && memory.fetch_count == 0U,
+              pcpu::same_cpu_state(state, before) &&
+                  memory.fetch_count == 0U,
           "generated delay entry accepted an unregistered next PC");
   }
 }
@@ -1216,7 +1142,7 @@ void generated_store_burst_matches_interpreter() {
             compiled.next_pc == kStoreBurstCode + 20U &&
             compiled.retired_cycles == 4U,
         "generated store burst returned the wrong exact retirement exit");
-  check(same_cpu_state(compiled, interpreted),
+  check(pcpu::same_cpu_state(compiled, interpreted),
         "generated store-burst CPU state differs from interpreter");
 
   for (std::size_t lane = 0U; lane < kStored.size(); ++lane) {
@@ -1315,7 +1241,7 @@ void generated_outer_dispatcher_store_burst_matches_interpreter() {
             dispatched.compiled_exit.retired_instructions == 4U &&
             program.calls == 1U,
         "real generated store burst did not compose through outer dispatch");
-  check(same_cpu_state(compiled, interpreted),
+  check(pcpu::same_cpu_state(compiled, interpreted),
         "outer-dispatched store-burst CPU state differs from interpreter");
   check(compiled_memory.physical_ram() == interpreted_memory.physical_ram() &&
             compiled_memory.physical_vram() ==

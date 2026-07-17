@@ -188,9 +188,10 @@ IDs, exact core/control frontiers, and complete execution provenance including
 the instruction-visibility epoch. Construction sorts deterministically and
 rejects malformed or ambiguous registrations atomically; selection is
 allocation-free, `noexcept`, and returns no callable authority. Consequently,
-a registry miss is a safe pre-fetch interpreter decision, but a compiled exit
-after fetch is not replayable: compiled fetch already changes functional
-I-cache/LRU state.
+a registry miss is a safe pre-fetch interpreter decision. A successful content
+mismatch after fetch is replayable only when memory retains the exact fetch as
+an opaque one-shot capability; a normal second interpreter fetch remains
+forbidden because it would change functional I-cache/LRU state again.
 
 Generated artifacts now publish a versioned data-only manifest derived from
 the exact block descriptors used at entry, plus a generated integer-ID switch.
@@ -200,7 +201,11 @@ selection, falls back for exactly one interpreter instruction only on safe
 pre-fetch nonmatches, and invokes hits with fresh runtime authority. A hit may
 continue only after block completion, an event boundary, or exact budget
 exhaustion and only when the runtime proves that no instruction, lease, or
-memory-dispatch authority remains active. All other compiled exits are
-terminal and unreplayed. An opaque one-shot captured-fetch handoff, dual-core
-scheduling/handoff, calls/imports/mapping barriers, and dynamic promotion
-remain separate open work.
+memory-dispatch authority remains active. The one exception is an exact
+`CONTENT_MISMATCH` handoff from capable memory: the dispatcher validates the
+runtime-emitted exit, atomically consumes the captured word and all dispatch
+authority, executes the shared interpreter post-fetch body, accounts one
+retirement/cost when appropriate, and only then pumps events. Unsupported
+memory and all other post-fetch exits remain terminal. Dual-core
+scheduling/handoff, broader captured outcomes, calls/imports/mapping barriers,
+and dynamic promotion remain separate open work.

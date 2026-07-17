@@ -9,6 +9,10 @@
 #include <cstdint>
 #include <memory>
 
+namespace psprecomp::dispatch {
+class SingleMainCompiledDispatcher;
+}
+
 struct PspCompiledRuntime final {
  public:
   struct Impl;
@@ -29,9 +33,18 @@ struct PspCompiledRuntime final {
   // require this before handing the CpuState back to the scheduler or
   // interpreter.
   [[nodiscard]] bool quiescent_for_handoff() const noexcept;
-
  private:
   std::unique_ptr<Impl> impl_;
+
+  // Consumes the one authoritative fetched word retained by an eligible
+  // CONTENT_MISMATCH exit and executes the interpreter's shared post-fetch
+  // body without fetching again. Only the hardened outer dispatcher may
+  // request this handoff; generated program adapters cannot.
+  [[nodiscard]] bool consume_captured_content_mismatch(
+      const PspCompiledExitV1& mismatch,
+      const psprecomp::cpu::Interpreter& interpreter,
+      psprecomp::cpu::StepResult& output);
+  friend class psprecomp::dispatch::SingleMainCompiledDispatcher;
 
   friend int psprecomp_compiled_enter(PspCompiledRuntime*,
                                       const PspCompiledBlockV1*,

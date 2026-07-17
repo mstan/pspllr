@@ -209,10 +209,20 @@ uses one authoritative interpreter instruction only for safe pre-fetch
 nonmatches, invokes compiled hits with fresh runtime authority, and rejects
 any continuation that is malformed or not fully quiescent. The actual emitted
 framebuffer manifest/switch runs through this path over `MachineMemory` with
-full CPU-state and complete-VRAM parity. Post-fetch exits remain terminal and
-unreplayed. The 30-test registered suite passes under MinGW and MSVC; dual-CPU
-handoff, calls/imports/mapping barriers, captured-fetch replay, dynamic shards,
-and full compiled corpus cosim remain open.
+full CPU-state and complete-VRAM parity. Successful content mismatches on
+capable memory now retain one opaque fetch ticket and replay the actual word
+through the interpreter's shared post-fetch body without fetching twice.
+Acceptance atomically validates the exact output, owner/token, original full
+`CpuState`, address, provenance, retirement, and cycle frontier before
+releasing dispatch/store authority. Replay happens before the next event pump;
+unsupported memory and other post-fetch exits remain terminal. Rejection
+probes cover stale/foreign state, malformed output, intervening
+access/lease/barriers, double use, replay faults, and a throwing replay after
+an earlier compiled retirement. A real captured `SW` produces non-vacuous
+complete CPU/RAM/VRAM parity. The 30-test registered suite passes under MinGW
+and MSVC; dual-CPU handoff, remaining post-fetch exits,
+calls/imports/mapping barriers, dynamic shards, and full compiled corpus cosim
+remain open.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an

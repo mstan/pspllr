@@ -24,65 +24,6 @@ bool same_provenance(const cpu::ExecutionProvenance& left,
              right.instruction_visibility_epoch;
 }
 
-bool same_diagnostic(const allegrex::Diagnostic& left,
-                     const allegrex::Diagnostic& right) noexcept {
-  return left.status == right.status && left.pc == right.pc &&
-         left.raw_word == right.raw_word && left.profile == right.profile &&
-         left.module == right.module && left.segment == right.segment &&
-         left.edge_provenance == right.edge_provenance &&
-         left.post_relocation_digest == right.post_relocation_digest &&
-         left.last_executable_writer == right.last_executable_writer &&
-         left.instruction_visibility_epoch ==
-             right.instruction_visibility_epoch &&
-         left.message == right.message;
-}
-
-bool same_fault(const cpu::CpuFault& left,
-                const cpu::CpuFault& right) noexcept {
-  return left.kind == right.kind && left.pc == right.pc &&
-         left.address == right.address && left.raw_word == right.raw_word &&
-         same_diagnostic(left.decode, right.decode) &&
-         left.message == right.message;
-}
-
-bool same_prefix(const cpu::VfpuState::Prefix& left,
-                 const cpu::VfpuState::Prefix& right) noexcept {
-  return left.raw == right.raw && left.valid == right.valid &&
-         left.pending == right.pending;
-}
-
-bool same_cpu_state(const cpu::CpuState& left,
-                    const cpu::CpuState& right) noexcept {
-  return left.core == right.core && left.gpr == right.gpr &&
-         left.hi == right.hi && left.lo == right.lo &&
-         left.pc == right.pc && left.next_pc == right.next_pc &&
-         left.in_delay_slot == right.in_delay_slot &&
-         left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
-         left.ll_valid == right.ll_valid &&
-         left.ll_address == right.ll_address &&
-         left.cop0.status == right.cop0.status &&
-         left.cop0.cause == right.cop0.cause &&
-         left.cop0.epc == right.cop0.epc &&
-         left.cop0.error_epc == right.cop0.error_epc &&
-         left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
-         left.cop0.exception_base == right.cop0.exception_base &&
-         left.cop0.sccode == right.cop0.sccode &&
-         left.cop1.fpr == right.cop1.fpr &&
-         left.cop1.fcr31 == right.cop1.fcr31 &&
-         left.vfpu.vpr == right.vfpu.vpr &&
-         left.vfpu.valid == right.vfpu.valid &&
-         same_prefix(left.vfpu.source_prefix, right.vfpu.source_prefix) &&
-         same_prefix(left.vfpu.target_prefix, right.vfpu.target_prefix) &&
-         same_prefix(left.vfpu.destination_prefix,
-                     right.vfpu.destination_prefix) &&
-         left.pending_exception == right.pending_exception &&
-         left.retired_cycles == right.retired_cycles &&
-         left.next_event_deadline == right.next_event_deadline &&
-         left.runnable == right.runnable &&
-         same_fault(left.fault, right.fault) &&
-         same_provenance(left.provenance, right.provenance);
-}
-
 bool same_span(const GuestCodeSpan& left,
                const GuestCodeSpan& right) noexcept {
   return left.begin == right.begin && left.end == right.end;
@@ -285,8 +226,7 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
       output.compiled_exit = compiled_exit;
       output.cycle = main.retired_cycles;
 
-      if (!runtime.quiescent_for_handoff() ||
-          !same_cpu_state(media_engine, media_engine_before)) {
+      if (!cpu::same_cpu_state(media_engine, media_engine_before)) {
         output.reason =
             CompiledDispatchStopReason::CompiledProtocolViolation;
         return output;
@@ -338,6 +278,65 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
             CompiledDispatchStopReason::CompiledProtocolViolation;
         return output;
       }
+
+      if (compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH) {
+        if (invoked.callable_result != 0 || compiled_exit.detail != 0U ||
+            compiled_exit.address != compiled_exit.pc ||
+            compiled_exit.raw_word == compiled_exit.expected_word) {
+          output.reason =
+              CompiledDispatchStopReason::CompiledProtocolViolation;
+          return output;
+        }
+        cpu::StepResult replay;
+        if (runtime.consume_captured_content_mismatch(compiled_exit,
+                                                      interpreter, replay)) {
+          if (!runtime.quiescent_for_handoff()) {
+            output.reason =
+                CompiledDispatchStopReason::CompiledProtocolViolation;
+            return output;
+          }
+          if (replay.status == cpu::StepStatus::Faulted) {
+            output.reason = CompiledDispatchStopReason::CpuFault;
+            output.scheduler_reason = cpu::StopReason::CpuFault;
+            output.cycle = main.retired_cycles;
+            return output;
+          }
+          if (replay.status != cpu::StepStatus::Retired &&
+              replay.status != cpu::StepStatus::ExceptionEntered) {
+            output.reason =
+                CompiledDispatchStopReason::CompiledProtocolViolation;
+            return output;
+          }
+          const auto replay_cost = timing.cost(replay.instruction);
+          if (replay_cost == 0U ||
+              main.retired_cycles >
+                  std::numeric_limits<std::uint64_t>::max() - replay_cost ||
+              output.instructions >= instruction_budget) {
+            output.reason =
+                CompiledDispatchStopReason::CompiledProtocolViolation;
+            return output;
+          }
+          main.retired_cycles += replay_cost;
+          ++output.instructions;
+          output.cycle = main.retired_cycles;
+          continue;
+        }
+        // Memory implementations without the optional capture capability
+        // retain the historical terminal CONTENT_MISMATCH behavior. A failed
+        // accept on a claimed ticket is never silently downgraded.
+        if (!runtime.quiescent_for_handoff()) {
+          output.reason =
+              CompiledDispatchStopReason::CompiledProtocolViolation;
+          return output;
+        }
+        output.reason = CompiledDispatchStopReason::CompiledExit;
+        return output;
+      }
+
+      if (!runtime.quiescent_for_handoff()) {
+        output.reason = CompiledDispatchStopReason::CompiledProtocolViolation;
+        return output;
+      }
       if (!single_main_topology(main, media_engine)) {
         output.reason = CompiledDispatchStopReason::InvalidTopology;
         return output;
@@ -373,7 +372,7 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
     }
   } catch (...) {
     output.reason = CompiledDispatchStopReason::HostException;
-    output.cycle = scheduler.cycle();
+    output.cycle = main.retired_cycles;
     return output;
   }
 }
