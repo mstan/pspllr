@@ -1,0 +1,571 @@
+#include "compiled_dispatcher.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace pcpu = psprecomp::cpu;
+namespace pdispatch = psprecomp::dispatch;
+
+namespace {
+
+constexpr std::uint32_t kEntry = UINT32_C(0x00001000);
+
+void require(const bool condition, const char* const message) {
+  if (!condition) {
+    std::cerr << "compiled dispatcher test failed: " << message << '\n';
+    std::exit(1);
+  }
+}
+
+class TestMemory final : public pcpu::Memory {
+ public:
+  pcpu::MemoryCapabilityStatus begin_dispatch(
+      const void* owner, std::uint64_t, const pcpu::CpuState&,
+      pcpu::MemoryDispatchToken&) noexcept override {
+    if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    active_owner = owner;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  bool dispatch_active(const void* owner, const pcpu::MemoryDispatchToken&,
+                       const pcpu::CpuState&) const noexcept override {
+    return dispatch_enabled && owner == active_owner;
+  }
+
+  pcpu::MemoryCapabilityStatus release_dispatch(
+      const void* owner,
+      const pcpu::MemoryDispatchToken&) noexcept override {
+    ++release_attempts;
+    if (!dispatch_enabled || owner != active_owner || reject_release) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    active_owner = nullptr;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  bool fetch_u32(const pcpu::CpuState&, const std::uint32_t address,
+                 std::uint32_t& value, pcpu::MemoryFault& fault) override {
+    ++fetches;
+    const auto found = words.find(address);
+    if (found == words.end()) {
+      fault = {pcpu::MemoryFaultKind::BusError, address, "missing word"};
+      return false;
+    }
+    value = found->second;
+    return true;
+  }
+
+  bool load(const pcpu::CpuState&, const std::uint32_t address,
+            const std::uint32_t size, std::uint32_t& value,
+            pcpu::MemoryFault& fault) override {
+    if (size != 4U) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address, "bad size"};
+      return false;
+    }
+    return fetch_u32(pcpu::CpuState(pcpu::CoreId::Main), address, value,
+                     fault);
+  }
+
+  bool store(const pcpu::CpuState&, const std::uint32_t address,
+             const std::uint32_t value, const std::uint32_t size,
+             pcpu::MemoryFault& fault) override {
+    if (size != 4U || (address & 3U) != 0U) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address, "bad store"};
+      return false;
+    }
+    words[address] = value;
+    return true;
+  }
+
+  bool load_u32x4(const pcpu::CpuState& state, const std::uint32_t address,
+                  std::array<std::uint32_t, 4>& values,
+                  pcpu::MemoryFault& fault) override {
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if (!load(state, address + index * 4U, 4U, values[index], fault)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool store_u32x4(const pcpu::CpuState& state,
+                   const std::uint32_t address,
+                   const std::array<std::uint32_t, 4>& values,
+                   pcpu::MemoryFault& fault) override {
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if (!store(state, address + index * 4U, values[index], 4U, fault)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  std::unordered_map<std::uint32_t, std::uint32_t> words;
+  std::size_t fetches{};
+  const void* active_owner{};
+  std::size_t release_attempts{};
+  bool dispatch_enabled{};
+  bool reject_release{};
+};
+
+pcpu::ExecutionProvenance provenance() {
+  return {"dispatch-test", "text", "entry", "digest", "fixture", 7U};
+}
+
+PspCompiledBlockV1 block(const std::uint32_t pc = kEntry) {
+  return {PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,
+          sizeof(PspCompiledBlockV1),
+          pc,
+          pc + 4U,
+          0U,
+          PSPRECOMP_COMPILED_PROFILE_MAIN,
+          0U,
+          0U,
+          7U,
+          "dispatch-test",
+          "text",
+          "entry",
+          "digest",
+          "fixture"};
+}
+
+pdispatch::CompiledArtifactSpec artifact(
+    const pdispatch::CompiledImplementationId id = 1U) {
+  return {"dispatch-test-artifact",
+          pcpu::CoreId::Main,
+          provenance(),
+          {{kEntry, kEntry + 8U}},
+          {{id, kEntry, kEntry + 4U, 0U, false}}};
+}
+
+enum class AdapterMode {
+  OneInstruction,
+  EventAfterOne,
+  ContentMismatch,
+  LyingActive,
+  MalformedOutput,
+  WrongConvention,
+  FabricatedRetirement,
+  ZeroProgressEvent,
+  MutateMediaEngine,
+};
+
+class TestProgram final : public pdispatch::CompiledProgramAdapter {
+ public:
+  explicit TestProgram(const AdapterMode supplied_mode,
+                       const pdispatch::CompiledImplementationId id = 1U)
+      : mode(supplied_mode), descriptor(block()) {
+    spans[0] = {kEntry, kEntry + 8U};
+    entries[0] = {id, 0U, &descriptor};
+    artifacts[0] = {"dispatch-test-artifact",
+                    PSPRECOMP_COMPILED_PROFILE_MAIN,
+                    1U,
+                    spans.data(),
+                    1U,
+                    0U,
+                    entries.data()};
+    program_manifest = {PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION,
+                        sizeof(PspCompiledProgramManifestV1), 1U, 0U,
+                        artifacts.data()};
+  }
+
+  const PspCompiledProgramManifestV1* manifest() const noexcept override {
+    return &program_manifest;
+  }
+
+  pdispatch::CompiledInvocationResult invoke(
+      const pdispatch::CompiledImplementationId id,
+      PspCompiledRuntime& runtime, PspCompiledExitV1& output) noexcept override {
+    ++calls;
+    last_id = id;
+    if (mode == AdapterMode::MalformedOutput) {
+      output.reason = PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE;
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 1};
+    }
+    if (mode == AdapterMode::FabricatedRetirement ||
+        mode == AdapterMode::ZeroProgressEvent) {
+      output = {};
+      output.abi_version = PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION;
+      output.struct_size = sizeof(output);
+      output.reason = mode == AdapterMode::FabricatedRetirement
+                          ? PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE
+                          : PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY;
+      output.pc = kEntry;
+      output.next_pc = kEntry + 4U;
+      output.retired_instructions =
+          mode == AdapterMode::FabricatedRetirement ? 1U : 0U;
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED,
+              mode == AdapterMode::FabricatedRetirement ? 1 : 0};
+    }
+    if (psprecomp_compiled_enter(&runtime, &descriptor, &output) == 0) {
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+    }
+    if (mode == AdapterMode::LyingActive) {
+      output = {};
+      output.abi_version = PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION;
+      output.struct_size = sizeof(output);
+      output.reason = PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE;
+      output.pc = kEntry;
+      output.next_pc = kEntry + 4U;
+      output.retired_instructions = 1U;
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 1};
+    }
+    const auto expected = mode == AdapterMode::ContentMismatch
+                              ? UINT32_C(0x24010001)
+                              : UINT32_C(0);
+    if (psprecomp_compiled_begin_instruction(&runtime, kEntry, expected,
+                                             &output) == 0) {
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+    }
+    if (psprecomp_compiled_retire_linear(&runtime, &output) == 0) {
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+    }
+    if (mode == AdapterMode::EventAfterOne) {
+      if (psprecomp_compiled_begin_instruction(
+              &runtime, kEntry + 4U, UINT32_C(0), &output) == 0) {
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      require(false, "event boundary was not observed by generated code");
+    }
+    const auto result = psprecomp_compiled_leave(&runtime, &output);
+    if (mode == AdapterMode::MutateMediaEngine &&
+        media_engine_to_mutate != nullptr) {
+      media_engine_to_mutate->gpr[3] = 99U;
+    }
+    return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED,
+            mode == AdapterMode::WrongConvention ? 0 : result};
+  }
+
+  AdapterMode mode;
+  PspCompiledBlockV1 descriptor;
+  std::array<PspCompiledGuestSpanV1, 1> spans{};
+  std::array<PspCompiledManifestEntryV1, 1> entries{};
+  std::array<PspCompiledArtifactManifestV1, 1> artifacts{};
+  PspCompiledProgramManifestV1 program_manifest{};
+  std::size_t calls{};
+  pdispatch::CompiledImplementationId last_id{};
+  pcpu::CpuState* media_engine_to_mutate{};
+};
+
+class TestHooks final : public pcpu::SchedulerHooks {
+ public:
+  bool before_barrier(pcpu::BarrierReason, pcpu::CoreId, pcpu::CoreId,
+                      std::uint64_t) noexcept override {
+    return true;
+  }
+
+  void deliver_event(const pcpu::ScheduledEvent&, pcpu::CpuState&,
+                     pcpu::CpuState& media_engine) noexcept override {
+    ++events;
+    if (wake_media_engine) media_engine.runnable = true;
+  }
+
+  std::size_t events{};
+  bool wake_media_engine{};
+};
+
+struct Fixture final {
+  explicit Fixture(const AdapterMode mode,
+                   const pdispatch::CompiledImplementationId id = 1U)
+      : main(pcpu::CoreId::Main, kEntry),
+        media_engine(pcpu::CoreId::MediaEngine),
+        registry({artifact()}),
+        program(mode, id),
+        dispatcher(registry, program) {
+    main.provenance = provenance();
+    media_engine.runnable = false;
+    memory.words[kEntry] = 0U;
+    memory.words[kEntry + 4U] = 0U;
+    memory.words[kEntry + 8U] = 0U;
+  }
+
+  pcpu::CpuState main;
+  pcpu::CpuState media_engine;
+  TestMemory memory;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  pcpu::CooperativeScheduler scheduler;
+  pdispatch::CompiledBlockRegistry registry;
+  TestProgram program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher;
+};
+
+void test_compiled_then_exact_interpreter_miss() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 2U, fixture.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget,
+          "mixed compiled/interpreter run did not exhaust its budget");
+  require(result.instructions == 2U && fixture.main.pc == kEntry + 8U,
+          "mixed run did not retire exactly two instructions");
+  require(fixture.program.calls == 1U && fixture.program.last_id == 1U,
+          "registry ID was not invoked exactly once");
+  require(fixture.memory.fetches == 2U,
+          "compiled hit and exact one-instruction miss fetched incorrectly");
+}
+
+void test_event_exit_is_pumped_then_redispatched() {
+  Fixture fixture(AdapterMode::EventAfterOne);
+  TestHooks hooks;
+  fixture.scheduler.schedule(1U, pcpu::CoreId::Main, 9U);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 2U, fixture.timing, &hooks);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget,
+          "event continuation did not reach the budget");
+  require(result.instructions == 2U && result.events == 1U &&
+              hooks.events == 1U,
+          "compiled event boundary was not serviced exactly once");
+  require(fixture.program.calls == 1U && fixture.main.pc == kEntry + 8U,
+          "event boundary was not resumed at the authoritative frontier");
+}
+
+void test_post_fetch_exit_is_terminal_and_unreplayed() {
+  Fixture fixture(AdapterMode::ContentMismatch);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledExit,
+          "post-fetch content mismatch was not terminal");
+  require(result.compiled_exit.reason ==
+              PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+          "terminal compiled reason was not preserved");
+  require(result.instructions == 0U && fixture.main.pc == kEntry &&
+              fixture.memory.fetches == 1U,
+          "post-fetch exit was incorrectly interpreter-replayed");
+}
+
+void test_interpreter_miss_fault_keeps_fault_status() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.main.pc = kEntry + 4U;
+  fixture.main.next_pc = kEntry + 8U;
+  fixture.memory.words[kEntry + 4U] = UINT32_C(0xffffffff);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CpuFault &&
+              result.scheduler_reason == pcpu::StopReason::CpuFault &&
+              result.selection_status ==
+                  pdispatch::CompiledSelectionStatus::NoEntry &&
+              result.instructions == 0U && fixture.memory.fetches == 1U &&
+              fixture.program.calls == 0U,
+          "interpreter miss fault was hidden by its halted topology");
+}
+
+void test_invalid_registry_state_is_not_a_fallback() {
+  Fixture fixture(AdapterMode::OneInstruction);
+  fixture.main.gpr[0] = 1U;
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::RegistryRejected &&
+              result.selection_status ==
+                  pdispatch::CompiledSelectionStatus::InvalidCpuState,
+          "invalid registry state fell through to the interpreter");
+  require(fixture.memory.fetches == 0U && result.instructions == 0U,
+          "invalid registry state produced an architectural effect");
+}
+
+void test_safe_registry_nonmatches_fallback_exactly_once() {
+  Fixture provenance_miss(AdapterMode::OneInstruction);
+  provenance_miss.main.provenance.post_relocation_digest = "new-digest";
+  auto result = provenance_miss.dispatcher.run(
+      provenance_miss.main, provenance_miss.media_engine,
+      provenance_miss.memory, provenance_miss.interpreter,
+      provenance_miss.scheduler, 1U, provenance_miss.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.selection_status ==
+                  pdispatch::CompiledSelectionStatus::ProvenanceMismatch &&
+              result.instructions == 1U && provenance_miss.memory.fetches == 1U &&
+              provenance_miss.program.calls == 0U,
+          "provenance miss did not take exactly one interpreter step");
+
+  Fixture delay_miss(AdapterMode::OneInstruction);
+  delay_miss.main.in_delay_slot = true;
+  delay_miss.main.delay_slot_owner_pc = kEntry - 4U;
+  delay_miss.main.next_pc = kEntry + 0x100U;
+  result = delay_miss.dispatcher.run(
+      delay_miss.main, delay_miss.media_engine, delay_miss.memory,
+      delay_miss.interpreter, delay_miss.scheduler, 1U, delay_miss.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.selection_status ==
+                  pdispatch::CompiledSelectionStatus::DelayFrontierMismatch &&
+              result.instructions == 1U && delay_miss.memory.fetches == 1U &&
+              delay_miss.program.calls == 0U,
+          "delay-frontier miss did not take exactly one interpreter step");
+}
+
+void test_budget_boundaries_still_pump_scheduler() {
+  Fixture compiled_budget_exit(AdapterMode::EventAfterOne);
+  auto result = compiled_budget_exit.dispatcher.run(
+      compiled_budget_exit.main, compiled_budget_exit.media_engine,
+      compiled_budget_exit.memory, compiled_budget_exit.interpreter,
+      compiled_budget_exit.scheduler, 1U, compiled_budget_exit.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+              result.instructions == 1U && compiled_budget_exit.program.calls == 1U,
+          "compiled instruction-budget exit was not top-pumped and preserved");
+
+  Fixture zero_budget(AdapterMode::OneInstruction);
+  TestHooks zero_hooks;
+  zero_budget.scheduler.schedule(0U, pcpu::CoreId::Main, 11U);
+  result = zero_budget.dispatcher.run(
+      zero_budget.main, zero_budget.media_engine, zero_budget.memory,
+      zero_budget.interpreter, zero_budget.scheduler, 0U,
+      zero_budget.timing, &zero_hooks);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 0U && result.events == 1U &&
+              zero_hooks.events == 1U && zero_budget.program.calls == 0U,
+          "budget-zero entry did not service the due scheduler boundary");
+
+  Fixture final_cycle(AdapterMode::OneInstruction);
+  TestHooks final_hooks;
+  final_cycle.scheduler.schedule(1U, pcpu::CoreId::Main, 12U);
+  result = final_cycle.dispatcher.run(
+      final_cycle.main, final_cycle.media_engine, final_cycle.memory,
+      final_cycle.interpreter, final_cycle.scheduler, 1U,
+      final_cycle.timing, &final_hooks);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && result.events == 1U &&
+              final_hooks.events == 1U,
+          "event due at the final compiled cycle was skipped");
+}
+
+void test_program_binding_and_callable_lies_are_rejected() {
+  Fixture bad_binding(AdapterMode::OneInstruction, 2U);
+  auto result = bad_binding.dispatcher.run(
+      bad_binding.main, bad_binding.media_engine, bad_binding.memory,
+      bad_binding.interpreter, bad_binding.scheduler, 1U,
+      bad_binding.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::ProgramBindingMismatch,
+          "registry/program ID mismatch was accepted");
+
+  Fixture active_lie(AdapterMode::LyingActive);
+  result = active_lie.dispatcher.run(
+      active_lie.main, active_lie.media_engine, active_lie.memory,
+      active_lie.interpreter, active_lie.scheduler, 1U, active_lie.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "active compiled runtime was handed back to the scheduler");
+
+  Fixture malformed(AdapterMode::MalformedOutput);
+  result = malformed.dispatcher.run(
+      malformed.main, malformed.media_engine, malformed.memory,
+      malformed.interpreter, malformed.scheduler, 1U, malformed.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "malformed output ABI was accepted");
+
+  Fixture wrong_convention(AdapterMode::WrongConvention);
+  result = wrong_convention.dispatcher.run(
+      wrong_convention.main, wrong_convention.media_engine,
+      wrong_convention.memory, wrong_convention.interpreter,
+      wrong_convention.scheduler, 1U, wrong_convention.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "callable bool/reason disagreement was accepted");
+
+  Fixture fabricated(AdapterMode::FabricatedRetirement);
+  result = fabricated.dispatcher.run(
+      fabricated.main, fabricated.media_engine, fabricated.memory,
+      fabricated.interpreter, fabricated.scheduler, 1U, fabricated.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "retirement without a live cycle advance was accepted");
+
+  Fixture zero_event(AdapterMode::ZeroProgressEvent);
+  result = zero_event.dispatcher.run(
+      zero_event.main, zero_event.media_engine, zero_event.memory,
+      zero_event.interpreter, zero_event.scheduler, 1U, zero_event.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "zero-progress compiled event exit was accepted");
+
+  Fixture release_failure(AdapterMode::OneInstruction);
+  release_failure.memory.dispatch_enabled = true;
+  release_failure.memory.reject_release = true;
+  result = release_failure.dispatcher.run(
+      release_failure.main, release_failure.media_engine,
+      release_failure.memory, release_failure.interpreter,
+      release_failure.scheduler, 1U, release_failure.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation &&
+              release_failure.memory.release_attempts >= 1U,
+          "failed dispatch release was handed to the scheduler");
+
+  Fixture media_mutation(AdapterMode::MutateMediaEngine);
+  media_mutation.program.media_engine_to_mutate =
+      &media_mutation.media_engine;
+  result = media_mutation.dispatcher.run(
+      media_mutation.main, media_mutation.media_engine,
+      media_mutation.memory, media_mutation.interpreter,
+      media_mutation.scheduler, 1U, media_mutation.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+          "compiled adapter mutation of halted ME state was accepted");
+}
+
+void test_dual_runnable_and_event_core_handoff_are_rejected() {
+  Fixture dual(AdapterMode::OneInstruction);
+  dual.media_engine.runnable = true;
+  auto result = dual.dispatcher.run(
+      dual.main, dual.media_engine, dual.memory, dual.interpreter,
+      dual.scheduler, 1U, dual.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InvalidTopology,
+          "dual-runnable topology was accepted");
+
+  Fixture halted(AdapterMode::OneInstruction);
+  halted.main.runnable = false;
+  result = halted.dispatcher.run(
+      halted.main, halted.media_engine, halted.memory, halted.interpreter,
+      halted.scheduler, 1U, halted.timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::NoRunnableCpu,
+          "both-halted topology was not distinguished");
+
+  Fixture handoff(AdapterMode::OneInstruction);
+  TestHooks hooks;
+  hooks.wake_media_engine = true;
+  handoff.scheduler.schedule(0U, pcpu::CoreId::Main, 10U);
+  result = handoff.dispatcher.run(
+      handoff.main, handoff.media_engine, handoff.memory,
+      handoff.interpreter, handoff.scheduler, 1U, handoff.timing, &hooks);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+              result.events == 1U && handoff.program.calls == 0U,
+          "event-driven core handoff reached compiled code");
+}
+
+}  // namespace
+
+int main() {
+  test_compiled_then_exact_interpreter_miss();
+  test_event_exit_is_pumped_then_redispatched();
+  test_post_fetch_exit_is_terminal_and_unreplayed();
+  test_interpreter_miss_fault_keeps_fault_status();
+  test_invalid_registry_state_is_not_a_fallback();
+  test_safe_registry_nonmatches_fallback_exactly_once();
+  test_budget_boundaries_still_pump_scheduler();
+  test_program_binding_and_callable_lies_are_rejected();
+  test_dual_runnable_and_event_core_handoff_are_rejected();
+  std::cout << "compiled dispatcher tests passed\n";
+  return 0;
+}

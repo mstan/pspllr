@@ -24,6 +24,11 @@ struct PspCompiledRuntime final {
   PspCompiledRuntime(PspCompiledRuntime&&) noexcept;
   PspCompiledRuntime& operator=(PspCompiledRuntime&&) noexcept;
   [[nodiscard]] bool valid() const noexcept;
+  // True only after an invocation has completely relinquished its staged
+  // instruction and authoritative memory-dispatch state. Dispatchers must
+  // require this before handing the CpuState back to the scheduler or
+  // interpreter.
+  [[nodiscard]] bool quiescent_for_handoff() const noexcept;
 
  private:
   std::unique_ptr<Impl> impl_;

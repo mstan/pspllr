@@ -1,0 +1,79 @@
+#pragma once
+
+#include "compiled_program.h"
+#include "compiled_registry.hpp"
+#include "compiled_runtime.hpp"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace psprecomp::dispatch {
+
+struct CompiledInvocationResult final {
+  PspCompiledInvokeStatus status{PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID};
+  int callable_result{};
+};
+
+// Game-owned generated code implements this integer-only boundary. The
+// registry remains data-only and never receives callable host authority.
+class CompiledProgramAdapter {
+ public:
+  virtual ~CompiledProgramAdapter() = default;
+  // The immutable manifest is the proof that this adapter's integer switch
+  // is bound to the exact descriptors used to construct the registry.
+  [[nodiscard]] virtual const PspCompiledProgramManifestV1* manifest()
+      const noexcept = 0;
+  [[nodiscard]] virtual CompiledInvocationResult invoke(
+      CompiledImplementationId implementation_id,
+      PspCompiledRuntime& runtime, PspCompiledExitV1& exit) noexcept = 0;
+};
+
+enum class CompiledDispatchStopReason : std::uint8_t {
+  InstructionBudget,
+  NoRunnableCpu,
+  CpuFault,
+  SchedulerBarrierRejected,
+  SchedulerStop,
+  InvalidTopology,
+  RegistryRejected,
+  ProgramBindingMismatch,
+  CompiledExit,
+  CompiledProtocolViolation,
+  HostException,
+};
+
+struct CompiledDispatchSummary final {
+  CompiledDispatchStopReason reason{
+      CompiledDispatchStopReason::InstructionBudget};
+  std::size_t instructions{};
+  std::size_t events{};
+  std::size_t interrupts{};
+  std::uint64_t cycle{};
+  cpu::StopReason scheduler_reason{cpu::StopReason::InstructionBudget};
+  CompiledSelectionStatus selection_status{CompiledSelectionStatus::NoEntry};
+  CompiledImplementationId implementation_id{};
+  PspCompiledExitV1 compiled_exit{};
+};
+
+// This first outer dispatcher deliberately supports one runnable Main CPU
+// only. ME scheduling/core handoff and precise post-fetch replay remain
+// outside this contract.
+class SingleMainCompiledDispatcher final {
+ public:
+  SingleMainCompiledDispatcher(const CompiledBlockRegistry& registry,
+                               CompiledProgramAdapter& program) noexcept;
+
+  [[nodiscard]] CompiledDispatchSummary run(
+      cpu::CpuState& main, cpu::CpuState& media_engine, cpu::Memory& memory,
+      const cpu::Interpreter& interpreter, cpu::CooperativeScheduler& scheduler,
+      std::size_t instruction_budget, const cpu::InstructionTiming& timing,
+      cpu::SchedulerHooks* hooks = nullptr) const noexcept;
+
+ private:
+  [[nodiscard]] bool exact_bindings() const noexcept;
+
+  const CompiledBlockRegistry& registry_;
+  CompiledProgramAdapter& program_;
+};
+
+}  // namespace psprecomp::dispatch

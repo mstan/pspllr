@@ -411,6 +411,15 @@ PspCompiledRuntime& PspCompiledRuntime::operator=(
 
 bool PspCompiledRuntime::valid() const noexcept { return impl_ != nullptr; }
 
+bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
+  if (impl_ == nullptr) return false;
+  const auto& impl = *impl_;
+  return !impl.entered && !impl.instruction_active &&
+         !impl.dispatch_claimed && impl.invocation_generation == 0U &&
+         impl.pending_gpr_mask == 0U && !impl.pending_store &&
+         !impl.store_leased;
+}
+
 extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
                                          const PspCompiledBlockV1* block,
                                          PspCompiledExitV1* output) noexcept {

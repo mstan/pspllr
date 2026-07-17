@@ -49,14 +49,21 @@ event/interrupt barriers revoke before effects. The generated framebuffer and
 four-store fixtures use this boundary directly and match the interpreter over
 complete current CPU state plus VRAM or D-cache/backing visibility.
 
-The same directory also contains a sealed selection-only compiled registry.
-It deep-copies and deterministically sorts artifact spans, integer
-implementation IDs, exact control frontiers, and full provenance. Explicit
-same-artifact delay aliases are legal; malformed or ambiguous cross-artifact
-registrations reject atomically. It stores no callable and performs no
-invocation yet. The runtime is therefore not a general dispatcher: precise
-post-fetch replay, compiled guest exception entry, call/mapping/core-handoff
-barriers, and the final P0 memory ABI remain open.
+The same directory also contains a sealed compiled registry, a versioned
+data-only generated-program manifest, and the first outer dispatcher. Registry
+selection deep-copies and deterministically sorts artifact spans, integer IDs,
+exact control frontiers, and full provenance while storing no callable. The
+manifest is derived from the same immutable block descriptors used at runtime
+entry and exact binding rejects any artifact/core/provenance/span/frontier/ID
+drift. Generated code owns the integer invocation switch. The outer dispatcher
+currently admits one runnable Main CPU with ME halted: it pumps scheduler
+boundaries before fetch, interprets one instruction for safe registry
+nonmatches, uses a fresh compiled runtime for hits, and requires complete
+quiescence before continuation. Post-fetch compiled exits are preserved and
+never replayed through the interpreter. This is therefore not yet general
+dual-core dispatch: captured-fetch replay, compiled guest exception entry,
+call/import/mapping/core-handoff barriers, dynamic promotion, and the final P0
+memory ABI remain open.
 
 `runtime/src/loadcore` provides the pre-execution bridge from relocated PRX
 images to that memory model. It validates physical aliases across every image,

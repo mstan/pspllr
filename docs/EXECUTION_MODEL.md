@@ -189,6 +189,18 @@ the instruction-visibility epoch. Construction sorts deterministically and
 rejects malformed or ambiguous registrations atomically; selection is
 allocation-free, `noexcept`, and returns no callable authority. Consequently,
 a registry miss is a safe pre-fetch interpreter decision, but a compiled exit
-after fetch is not yet replayable: compiled fetch already changes functional
-I-cache/LRU state. Invocation and an opaque one-shot captured-fetch handoff
+after fetch is not replayable: compiled fetch already changes functional
+I-cache/LRU state.
+
+Generated artifacts now publish a versioned data-only manifest derived from
+the exact block descriptors used at entry, plus a generated integer-ID switch.
+The first outer dispatcher supports one runnable Main CPU with ME halted. It
+uses a zero-budget scheduler run as the event/interrupt pump before every
+selection, falls back for exactly one interpreter instruction only on safe
+pre-fetch nonmatches, and invokes hits with fresh runtime authority. A hit may
+continue only after block completion, an event boundary, or exact budget
+exhaustion and only when the runtime proves that no instruction, lease, or
+memory-dispatch authority remains active. All other compiled exits are
+terminal and unreplayed. An opaque one-shot captured-fetch handoff, dual-core
+scheduling/handoff, calls/imports/mapping barriers, and dynamic promotion
 remain separate open work.

@@ -62,6 +62,76 @@ int main(const int argc, const char* const argv[]) {
                static_cast<std::streamsize>(result.source.size()));
   output.write(store_burst.source.data(),
                static_cast<std::streamsize>(store_burst.source.size()));
+  output << R"MANIFEST(
+
+/* Fixture-owned, data-only registration manifest and integer switch. */
+#include "compiled_program.h"
+
+static const PspCompiledGuestSpanV1 psprecomp_framebuffer_spans[] = {
+  {UINT32_C(0x08001000), UINT32_C(0x08001018)}
+};
+static const PspCompiledManifestEntryV1 psprecomp_framebuffer_entries[] = {
+  {UINT32_C(101), UINT32_C(0), &psprecomp_framebuffer_block},
+  {UINT32_C(102), UINT32_C(0), &psprecomp_framebuffer_delay_taken},
+  {UINT32_C(103), UINT32_C(0), &psprecomp_framebuffer_delay_fallthrough}
+};
+static const PspCompiledGuestSpanV1 psprecomp_store_burst_spans[] = {
+  {UINT32_C(0x08002000), UINT32_C(0x08002010)}
+};
+static const PspCompiledManifestEntryV1 psprecomp_store_burst_entries[] = {
+  {UINT32_C(201), UINT32_C(0), &psprecomp_store_burst_block}
+};
+static const PspCompiledArtifactManifestV1 psprecomp_fixture_artifacts[] = {
+  {
+    "framebuffer", PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(1),
+    psprecomp_framebuffer_spans, UINT32_C(3), UINT32_C(0),
+    psprecomp_framebuffer_entries
+  },
+  {
+    "store-burst", PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(1),
+    psprecomp_store_burst_spans, UINT32_C(1), UINT32_C(0),
+    psprecomp_store_burst_entries
+  }
+};
+
+const PspCompiledProgramManifestV1 psprecomp_generated_fixture_manifest = {
+  PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION,
+  (uint32_t)sizeof(PspCompiledProgramManifestV1),
+  UINT32_C(2), UINT32_C(0), psprecomp_fixture_artifacts
+};
+
+uint32_t psprecomp_generated_fixture_invoke(
+    uint32_t implementation_id, PspCompiledRuntime *runtime,
+    PspCompiledExitV1 *exit, int *generated_result) {
+  switch (implementation_id) {
+    case UINT32_C(101):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result =
+          psprecomp_generated_framebuffer_block(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    case UINT32_C(102):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result =
+          psprecomp_generated_framebuffer_delay_taken(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    case UINT32_C(103):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result =
+          psprecomp_generated_framebuffer_delay_fallthrough(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    case UINT32_C(201):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result = psprecomp_generated_store_burst(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    default:
+      return PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID;
+  }
+}
+)MANIFEST";
   if (!output.good()) {
     std::cerr << "could not write complete generated C source\n";
     return EXIT_FAILURE;

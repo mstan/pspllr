@@ -109,6 +109,12 @@ target_link_libraries(psprecomp-compiled-registry-test PRIVATE
 target_compile_features(psprecomp-compiled-registry-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-registry-test)
 
+add_executable(psprecomp-compiled-dispatcher-test compiled_dispatcher_test.cpp)
+target_link_libraries(psprecomp-compiled-dispatcher-test PRIVATE
+  psprecomp::compiled-runtime)
+target_compile_features(psprecomp-compiled-dispatcher-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-compiled-dispatcher-test)
+
 add_executable(psprecomp-display-scanout-test display_scanout_test.cpp)
 target_link_libraries(psprecomp-display-scanout-test PRIVATE
   psprecomp::display-scanout)
@@ -196,6 +202,7 @@ if(COMMAND psprecomp_register_target)
       psprecomp-machine-memory-test
       psprecomp-compiled-runtime-test
       psprecomp-compiled-registry-test
+      psprecomp-compiled-dispatcher-test
       psprecomp-display-scanout-test
       psprecomp-display-pipeline-test
       psprecomp-c-emitter-test
@@ -226,6 +233,8 @@ add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
 add_test(NAME psprecomp-compiled-runtime COMMAND psprecomp-compiled-runtime-test)
 add_test(NAME psprecomp-compiled-registry COMMAND psprecomp-compiled-registry-test)
+add_test(NAME psprecomp-compiled-dispatcher
+  COMMAND psprecomp-compiled-dispatcher-test)
 add_test(NAME psprecomp-display-scanout COMMAND psprecomp-display-scanout-test)
 add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test)
 add_test(NAME psprecomp-c-emitter COMMAND psprecomp-c-emitter-test)

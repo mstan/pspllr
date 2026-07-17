@@ -200,6 +200,20 @@ floor before fetch; post-fetch compiled exits remain structured and unreplayed
 until a one-shot captured-fetch handoff preserves exact I-cache/LRU behavior.
 The resulting 29-test registered suite passes under both MinGW and MSVC.
 
+The next dispatcher slice adds a versioned data-only generated manifest and a
+generated integer-ID invocation switch. Manifest import and binding require
+the exact artifact, core, provenance, spans, entry frontiers, and IDs used by
+the runtime entry descriptors; the registry itself remains pointer- and
+callable-free. A single-Main outer dispatcher now pumps scheduler boundaries,
+uses one authoritative interpreter instruction only for safe pre-fetch
+nonmatches, invokes compiled hits with fresh runtime authority, and rejects
+any continuation that is malformed or not fully quiescent. The actual emitted
+framebuffer manifest/switch runs through this path over `MachineMemory` with
+full CPU-state and complete-VRAM parity. Post-fetch exits remain terminal and
+unreplayed. The 30-test registered suite passes under MinGW and MSVC; dual-CPU
+handoff, calls/imports/mapping barriers, captured-fetch replay, dynamic shards,
+and full compiled corpus cosim remain open.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

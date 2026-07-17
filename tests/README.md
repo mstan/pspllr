@@ -23,14 +23,20 @@ privilege, execution provenance, invocation generation, cache identity, and
 scheduler boundaries remain authoritative. A sealed selection-only registry
 then checks exact identity/frontier routing, explicit delay-entry aliases,
 deterministic deep-copy ownership, and atomic rejection of malformed or
-ambiguous registrations without storing a callable. The DEV_ORACLE corpus
-test also runs
+ambiguous registrations without storing a callable. The generated framebuffer
+fixture also publishes a data-only manifest and an integer switch; a
+single-Main outer dispatcher imports that manifest, pumps
+scheduler boundaries, mixes compiled hits with exact one-instruction safe
+misses, and matches the interpreter over full CPU state and complete VRAM.
+Rejection probes cover miss faults, final-cycle events, malformed/fabricated
+compiled results, failed authority release, post-fetch no-replay, halted-ME
+mutation, and core handoff. The DEV_ORACLE corpus test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
 boundary, budget, provenance, and fault rejection. These are
-executable-specification vertical slices, not a claim that registry selection
-can invoke or replay compiled code, or that the complete M0 corpus, production
-compiled tier, or M4a display controller exists.
+executable-specification vertical slices, not a claim that post-fetch replay,
+general dual-core dispatch, the complete M0 corpus, a production compiled
+tier, or an M4a display controller exists.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

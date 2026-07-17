@@ -232,6 +232,25 @@ particular, post-fetch compiled exits cannot yet be replayed by calling the
 interpreter: the compiled fetch has already changed functional I-cache/LRU
 state, so exact replay needs an opaque one-shot captured-fetch handoff.
 The complete registered suite passes 29/29 under both MinGW and MSVC.
+A versioned, data-only generated-program manifest now connects selection to
+invocation without giving callable authority to the registry. The manifest
+references the exact immutable `PspCompiledBlockV1` descriptors used at
+entry; import deep-copies their artifact/core/provenance/span/frontier/ID
+metadata, exact binding rejects drift, and a generated integer switch reports
+unknown IDs distinctly. The first outer dispatcher is intentionally limited
+to one runnable Main CPU with ME halted. At every frontier it pumps the
+authoritative scheduler with budget zero, interprets exactly one instruction
+only for safe pre-fetch registry nonmatches, invokes hits through a fresh
+compiled runtime, and requires a fully quiescent memory/runtime handoff.
+Block-complete, event-boundary, and exact budget exits redispatch; every other
+compiled exit is terminal and unreplayed. The real generated framebuffer
+manifest and switch now compose through this dispatcher and `MachineMemory`
+with full CPU-state and complete-VRAM interpreter parity. Adversarial probes
+cover final-cycle event delivery, miss faults, malformed returns, fabricated
+retirement, failed release, halted-ME mutation, and core handoff. Both
+toolchains pass all 30 registered tests. This is not yet dual-core dispatch,
+captured-fetch replay, call/import/mapping barrier integration, dynamic shard
+promotion, full compiled corpus cosim, or an M1 claim.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

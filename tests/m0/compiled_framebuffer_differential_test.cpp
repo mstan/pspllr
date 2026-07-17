@@ -1,3 +1,5 @@
+#include "compiled_dispatcher.hpp"
+#include "compiled_program.hpp"
 #include "compiled_runtime.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
@@ -20,11 +22,17 @@ extern "C" int psprecomp_generated_framebuffer_delay_fallthrough(
     PspCompiledRuntime*, PspCompiledExitV1*);
 extern "C" int psprecomp_generated_store_burst(PspCompiledRuntime*,
                                                  PspCompiledExitV1*);
+extern "C" const PspCompiledProgramManifestV1
+    psprecomp_generated_fixture_manifest;
+extern "C" std::uint32_t psprecomp_generated_fixture_invoke(
+    std::uint32_t implementation_id, PspCompiledRuntime* runtime,
+    PspCompiledExitV1* exit, int* generated_result);
 
 namespace {
 
 namespace pallegrex = psprecomp::allegrex;
 namespace pcpu = psprecomp::cpu;
+namespace pdispatch = psprecomp::dispatch;
 namespace pmem = psprecomp::memory;
 
 constexpr std::uint32_t kProgramAddress =
@@ -322,6 +330,165 @@ pcpu::CpuState framebuffer_state(const std::uint32_t pixels) {
   return state;
 }
 
+void generated_manifest_is_registry_data_and_switch_authority() {
+  check(psprecomp_generated_fixture_manifest.abi_version ==
+            PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION &&
+            psprecomp_generated_fixture_manifest.artifact_count == 2U,
+        "generated fixture manifest identity changed");
+  auto specs = pdispatch::import_compiled_program_manifest(
+      psprecomp_generated_fixture_manifest);
+  pdispatch::CompiledBlockRegistry registry(std::move(specs));
+  check(registry.artifact_count() == 2U && registry.entry_count() == 4U,
+        "generated manifest did not import every fixture route");
+  pdispatch::CompiledProgramBinding binding(
+      registry, psprecomp_generated_fixture_manifest);
+  check(binding.implementation_count() == 4U && binding.contains(101U) &&
+            binding.contains(102U) && binding.contains(103U) &&
+            binding.contains(201U) && !binding.contains(999U),
+        "sealed integer binding lost or invented implementation IDs");
+
+  auto state = framebuffer_state(1U);
+  auto selected = registry.select(state);
+  check(selected.found() && selected.implementation_id == 101U,
+        "generated framebuffer manifest selected the wrong integer ID");
+  state.pc = kDelayAddress;
+  state.next_pc = kProgramAddress;
+  state.in_delay_slot = true;
+  state.delay_slot_owner_pc = kProgramAddress + 16U;
+  selected = registry.select(state);
+  check(selected.found() && selected.implementation_id == 102U,
+        "generated delay alias selected the wrong integer ID");
+  state = pcpu::CpuState(pcpu::CoreId::Main, kStoreBurstCode);
+  selected = registry.select(state);
+  check(selected.found() && selected.implementation_id == 201U,
+        "generated store-burst manifest selected the wrong integer ID");
+
+  PspCompiledExitV1 untouched{};
+  untouched.reason = PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION;
+  int generated_result = 73;
+  check(psprecomp_generated_fixture_invoke(
+            0xf0000000U, nullptr, nullptr, &generated_result) ==
+            PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID &&
+            generated_result == 73 &&
+            untouched.reason == PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+        "unknown generated implementation ID had side effects");
+  check(psprecomp_generated_fixture_invoke(
+            101U, nullptr, &untouched, &generated_result) ==
+            PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT &&
+            generated_result == 73 &&
+            untouched.reason == PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+        "invalid invocation arguments reached generated code");
+
+  const auto expect_binding_mismatch = [&](auto mutate,
+                                           const char* message) {
+    auto changed = pdispatch::import_compiled_program_manifest(
+        psprecomp_generated_fixture_manifest);
+    mutate(changed);
+    try {
+      pdispatch::CompiledBlockRegistry changed_registry(std::move(changed));
+      pdispatch::CompiledProgramBinding changed_binding(
+          changed_registry, psprecomp_generated_fixture_manifest);
+      static_cast<void>(changed_binding);
+    } catch (const pdispatch::ManifestImportError& error) {
+      check(error.kind() ==
+                pdispatch::ManifestImportErrorKind::RegistryMismatch,
+            message);
+      return;
+    }
+    throw std::runtime_error(message);
+  };
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].entries.pop_back(); },
+      "manifest binding accepted a missing registry entry");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        changed[1].entries.push_back(
+            {901U, kStoreBurstCode + 4U, kStoreBurstCode + 8U, 0U, false});
+      },
+      "manifest binding accepted an extra registry entry");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        std::swap(changed[0].entries[0].implementation_id,
+                  changed[1].entries[0].implementation_id);
+      },
+      "manifest binding accepted swapped implementation IDs");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].artifact_id += "-renamed"; },
+      "manifest binding accepted a different artifact ID");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].core = pcpu::CoreId::MediaEngine; },
+      "manifest binding accepted a different core");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].provenance.module = "stale"; },
+      "manifest binding accepted a different provenance module");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].provenance.segment = "stale"; },
+      "manifest binding accepted a different provenance segment");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[0].provenance.edge = "stale"; },
+      "manifest binding accepted a different provenance edge");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        changed[0].provenance.post_relocation_digest = "stale";
+      },
+      "manifest binding accepted a different provenance digest");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        changed[0].provenance.last_executable_writer = "stale";
+      },
+      "manifest binding accepted a different provenance writer");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        ++changed[0].provenance.instruction_visibility_epoch;
+      },
+      "manifest binding accepted a different provenance epoch");
+  expect_binding_mismatch(
+      [](auto& changed) {
+        changed[1].entries[0].pc += 4U;
+        changed[1].entries[0].next_pc += 4U;
+      },
+      "manifest binding accepted a different entry frontier");
+  expect_binding_mismatch(
+      [](auto& changed) { changed[1].code_spans[0].end -= 4U; },
+      "manifest binding accepted a different guest code span");
+
+  std::vector<PspCompiledArtifactManifestV1> duplicate_artifacts(
+      psprecomp_generated_fixture_manifest.artifacts,
+      psprecomp_generated_fixture_manifest.artifacts +
+          psprecomp_generated_fixture_manifest.artifact_count);
+  std::vector<PspCompiledManifestEntryV1> duplicate_entries(
+      duplicate_artifacts[0].entries,
+      duplicate_artifacts[0].entries + duplicate_artifacts[0].entry_count);
+  duplicate_entries[1].implementation_id =
+      duplicate_entries[0].implementation_id;
+  duplicate_artifacts[0].entries = duplicate_entries.data();
+  auto duplicate_manifest = psprecomp_generated_fixture_manifest;
+  duplicate_manifest.artifacts = duplicate_artifacts.data();
+  bool duplicate_rejected = false;
+  try {
+    pdispatch::CompiledProgramBinding duplicate_binding(registry,
+                                                        duplicate_manifest);
+    static_cast<void>(duplicate_binding);
+  } catch (const pdispatch::RegistryBuildError& error) {
+    duplicate_rejected =
+        error.kind() ==
+        pdispatch::RegistryBuildErrorKind::DuplicateImplementationId;
+  }
+  check(duplicate_rejected,
+        "manifest binding accepted duplicate implementation IDs");
+
+  auto bad_abi = psprecomp_generated_fixture_manifest;
+  ++bad_abi.abi_version;
+  try {
+    static_cast<void>(pdispatch::import_compiled_program_manifest(bad_abi));
+  } catch (const pdispatch::ManifestImportError& error) {
+    check(error.kind() == pdispatch::ManifestImportErrorKind::AbiMismatch,
+          "manifest ABI mismatch returned the wrong rejection");
+    return;
+  }
+  throw std::runtime_error("manifest ABI mismatch was accepted");
+}
+
 void install_program(pmem::MachineMemory& memory) {
   pcpu::MemoryFault fault;
   check(memory.device_write_bytes(kProgramAddress, framebuffer_program(),
@@ -428,6 +595,63 @@ void check_parity(const pcpu::CpuState& compiled,
         label);
 }
 
+class GeneratedFixtureAdapter final
+    : public pdispatch::CompiledProgramAdapter {
+ public:
+  const PspCompiledProgramManifestV1* manifest() const noexcept override {
+    return &psprecomp_generated_fixture_manifest;
+  }
+
+  pdispatch::CompiledInvocationResult invoke(
+      const pdispatch::CompiledImplementationId implementation_id,
+      PspCompiledRuntime& runtime,
+      PspCompiledExitV1& output) noexcept override {
+    int generated_result = 0;
+    const auto status = psprecomp_generated_fixture_invoke(
+        implementation_id, &runtime, &output, &generated_result);
+    ++calls;
+    return {static_cast<PspCompiledInvokeStatus>(status), generated_result};
+  }
+
+  std::size_t calls{};
+};
+
+void generated_outer_dispatcher_matches_interpreter() {
+  constexpr std::uint32_t kOuterPixels = 4U;
+  constexpr std::size_t kBudget =
+      static_cast<std::size_t>(kOuterPixels) * 6U;
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  install_program(interpreted_memory);
+  install_program(compiled_memory);
+  auto interpreted = framebuffer_state(kOuterPixels);
+  auto compiled = framebuffer_state(kOuterPixels);
+  step_interpreter(interpreted, interpreted_memory, kBudget);
+
+  pdispatch::CompiledBlockRegistry registry(
+      pdispatch::import_compiled_program_manifest(
+          psprecomp_generated_fixture_manifest));
+  GeneratedFixtureAdapter program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  const auto result = dispatcher.run(
+      compiled, media_engine, compiled_memory, pcpu::Interpreter{}, scheduler,
+      kBudget, pcpu::InstructionTiming{});
+  check(result.reason ==
+            pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+            result.instructions == kBudget && result.events == 0U &&
+            result.interrupts == 0U && program.calls == kOuterPixels &&
+            result.compiled_exit.reason ==
+                PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE,
+        "real generated program did not compose through outer dispatch");
+  check_parity(compiled, compiled_memory, interpreted, interpreted_memory,
+               "outer-dispatched generated framebuffer differs from interpreter");
+}
+
 void full_frame_matches_interpreter() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -445,8 +669,12 @@ void full_frame_matches_interpreter() {
   PspCompiledExitV1 output{};
   std::uint32_t invocations = 0U;
   while (compiled.pc != kRegionExit) {
-    check(psprecomp_generated_framebuffer_block(&runtime, &output) != 0,
-          "generated framebuffer block rejected authoritative execution");
+    int generated_result = 0;
+    check(psprecomp_generated_fixture_invoke(
+              101U, &runtime, &output, &generated_result) ==
+                  PSPRECOMP_COMPILED_INVOKE_DISPATCHED &&
+              generated_result != 0,
+          "integer adapter rejected authoritative framebuffer execution");
     check(output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
               output.retired_instructions == 6U,
           "generated framebuffer block returned the wrong dispatch exit");
@@ -910,7 +1138,11 @@ void generated_store_burst_matches_interpreter() {
   PspCompiledRuntime runtime(compiled, compiled_memory,
                              pcpu::InstructionTiming{}, 4U);
   PspCompiledExitV1 output{};
-  check(psprecomp_generated_store_burst(&runtime, &output) != 0 &&
+  int generated_result = 0;
+  check(psprecomp_generated_fixture_invoke(
+            201U, &runtime, &output, &generated_result) ==
+            PSPRECOMP_COMPILED_INVOKE_DISPATCHED &&
+            generated_result != 0 &&
             output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
             output.retired_instructions == 4U &&
             output.pc == kStoreBurstCode + 16U &&
@@ -1050,6 +1282,8 @@ void scheduler_revokes_production_dispatch_before_effects() {
 
 int main() {
   try {
+    generated_manifest_is_registry_data_and_switch_authority();
+    generated_outer_dispatcher_matches_interpreter();
     full_frame_matches_interpreter();
     budget_recovery_matches_interpreter();
     event_recovery_matches_interpreter();
