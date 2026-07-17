@@ -121,35 +121,43 @@ it is not used as a cache-hardware oracle. A separate executable hardware-order
 probe preserves dirty D-cache isolation until D writeback/invalidate and then I
 invalidate expose replacement code. P0 now has C-compiled per-access
 inline sites
-plus a provisional
-cooperative block lease that performs one generation authorization for
-lexically dominated same-line accesses and terminally deoptimizes before
-effects. A narrow fixed-symbol benchmark demonstrates the expected crossover,
+plus a provisional cooperative block lease that performs one generation
+authorization for lexically dominated same-line accesses and terminally
+deoptimizes before effects. ABI v3 appends nine exact reasoned barriers while
+preserving the v2 prefix, records active lease-core ownership, saturates metric
+counters, and fails closed on semantic counter exhaustion. Event and interrupt
+hooks can now reject before effects and retain their pending source for exact
+retry. Directed probes distinguish both core-handoff directions from same-core
+work, writeback from invalidate, every reason, malformed ownership, and a fixed
+generated-C guest-call split that requires a fresh post-barrier authorization.
+A narrow fixed-symbol benchmark demonstrates the expected crossover,
 including a one-access loss and material code growth. Its provisional hybrid
 therefore retains the per-access site for one static access and selects a lease
 for four or sixteen proven same-line, barrier-free accesses under GCC. MSVC
 reverses the one-access timing while preserving the longer-block lease wins, so
 the policy is not portable evidence for an ABI freeze. P0 still requires
-the remaining dispatcher/call/cache/mapping/other-CPU barriers, region paths,
-realistic emitted workloads, a
+shipping dispatcher/call/mapping/device/other-CPU barrier integration, region
+paths, realistic emitted workloads, a
 code-size budget, the remaining compiler/LTO/tcc matrix, and a
-measurement-backed ABI choice. Its scheduled-event path now revokes active
-leases before event delivery, but the other required barriers remain open. M0
+measurement-backed ABI choice. The crucible contracts do not freeze the ABI or
+claim those shipping integrations. M0
 still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
 evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
 remaining scheduler boundaries, and execution of the authoritative corpus to
 expected output. No P0 or M0 gate is claimed.
-The first direct corpus execution lane now hash-pins the stripped `lsu.prx`
-test-main and runs it through the authoritative interpreter, scheduler, PRX
-loader, and `MachineMemory`. Two exact internal formatting entries form a
-DEV_ORACLE-only semihost transcript boundary; every import, other format or
-character, fault, stale instruction fingerprint, and budget exit fails closed.
-The lane reaches its aligned return sentinel deterministically with no reached
-ISA rejection. Its raw 1,836-byte transcript is the checked-in 1,835-byte
-oracle plus one final LF emitted by the PRX's twelfth separator call. That
-artifact-pair mismatch is preserved rather than normalized, so this is
-harness-assisted CPU/memory reachability evidence, not an expected-output pass
-and not an M0 claim.
+Two direct corpus execution lanes now select compiled immutable descriptors and
+run through the authoritative interpreter, scheduler, PRX loader, and
+`MachineMemory`. Bounded raw size/SHA, canonical post-relocation image SHA,
+entry/formatter fingerprints, and exact per-fixture format addresses and bytes
+establish identity; live formatter fingerprints are rechecked at every call.
+Imports have priority, and malformed frontier, stale code/provenance, output,
+host exception, and budget paths fail closed before transcript/CPU effects.
+The stripped `lsu.prx` test-main still produces the preserved 1,835-byte oracle
+plus one final LF in exactly 2,557 instructions. The independent
+`cpu_branch.prx` test-main reaches its sentinel in 191 instructions/cycles and
+nine calls, matching its 239-byte oracle exactly without CRT, imports, or an
+ISA rejection. These remain harness-assisted CPU/control/memory reachability
+evidence, not full corpus execution and not an M0 claim.
 The first pre-M1 compiled checkpoint now emits the exact six-word framebuffer
 loop as a separately compiled C11 object. Three immutable fixture descriptors
 admit only its normal entry and the taken/fallthrough delay-slot resumptions;

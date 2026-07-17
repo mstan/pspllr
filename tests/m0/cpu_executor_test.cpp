@@ -2425,11 +2425,12 @@ void test_jump_and_link_ordering() {
 
 class RecordingHooks final : public pcpu::SchedulerHooks {
  public:
-  void before_barrier(const pcpu::BarrierReason reason,
+  bool before_barrier(const pcpu::BarrierReason reason,
                       const pcpu::CoreId from, const pcpu::CoreId to,
                       const std::uint64_t cycle) noexcept override {
     barriers.emplace_back(reason, cycle);
     barrier_cores.emplace_back(from, to);
+    return true;
   }
 
   void deliver_event(const pcpu::ScheduledEvent& event, pcpu::CpuState& main,

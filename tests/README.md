@@ -13,9 +13,12 @@ segments and VRAM views, partial ISA generation/profile/readiness gates, and
 the PRX/corpus input boundary. It executes a synthetic framebuffer writer both
 through the interpreter and through one narrowly generated C11 artifact using
 the authoritative compiled runtime, then verifies complete CPU-state and VRAM
-parity plus exact ABGR8888 scanout output. These are executable-specification
-vertical slices, not a claim that the complete M0 corpus, production compiled
-tier, or M4a display controller exists.
+parity plus exact ABGR8888 scanout output. The DEV_ORACLE corpus test also runs
+immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
+mismatch while requiring byte-exact branch output and adversarial identity,
+boundary, budget, provenance, and fault rejection. These are
+executable-specification vertical slices, not a claim that the complete M0
+corpus, production compiled tier, or M4a display controller exists.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

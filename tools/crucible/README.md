@@ -85,15 +85,26 @@ across randomized block partitions and directed generation, ownership, LRU,
 cross-line, CPU/cache independence, and fail-closed probes. A separate C99
 target proves that the public inline header compiles and executes as C.
 
+Provisional ABI v3 appends an explicit nine-reason barrier tail without moving
+the v2 prefix. It records active lease-core ownership, saturates diagnostic
+counters, and fails closed on token, revocation, or reason-counter exhaustion.
+The semantic matrix distinguishes both core-handoff directions from same-core
+work, cache writeback from invalidate, device/slow/mapping/dispatcher paths,
+and malformed or duplicate ownership. A fixed C guest-call split proves that
+dominated lease access cannot continue across a barrier without a new
+begin+authorize segment. Scheduler tests cover successful and rejected/retried
+event and interrupt barriers before effects.
+
 A tool-side adapter also drives the shipping Main-RAM memory target through
 100,000 randomized strict-model actions, comparing every read/fetch observation
 and the final drained physical RAM. Runtime code has no dependency on this
 developer oracle; the dependency points from this crucible into runtime.
 
-P0 remains open. Scheduled-event delivery now has a narrow integration test
-that revokes an active lease before the event hook. Before an ABI can be frozen
-the provisional block lease still needs dispatcher/call/cache/mapping and
-other-CPU barrier integration, specialized
+P0 remains open. Scheduled events and interrupt admission now integrate the
+reasoned barrier contract; the other reasons are crucible-side executable
+contracts, not yet complete shipping integrations. Before an ABI can be frozen
+the provisional block lease still needs shipping dispatcher/call/mapping,
+device and other-CPU integration, specialized
 scratchpad/VRAM/MMIO/uncached paths, GE/audio/ME emitted workloads,
 hot/miss/reject/deopt timing splits, confidence intervals,
 code-size/register-pressure review, LTO and non-LTO measurements, and the

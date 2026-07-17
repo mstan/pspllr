@@ -60,30 +60,49 @@ class NopMemory final : public pcpu::Memory {
 
 class LeaseRevokingHooks final : public pcpu::SchedulerHooks {
  public:
-  explicit LeaseRevokingHooks(psp_emitted_context* context)
-      : context_(context) {}
+  LeaseRevokingHooks(psp_emitted_context* context,
+                     pcpu::BarrierReason expected_reason,
+                     std::uint64_t expected_cycle)
+      : context_(context), expected_reason_(expected_reason),
+        expected_cycle_(expected_cycle) {}
 
-  void before_barrier(pcpu::BarrierReason reason, pcpu::CoreId,
+  bool before_barrier(pcpu::BarrierReason reason, pcpu::CoreId,
                       pcpu::CoreId, std::uint64_t cycle) noexcept override {
-    if (reason != pcpu::BarrierReason::ScheduledEvent || cycle != 0U) {
+    if (reason != expected_reason_ || cycle != expected_cycle_) {
       valid_ = false;
     }
-    psp_emitted_context_revoke_block(context_);
+    const auto emitted_reason =
+        reason == pcpu::BarrierReason::ScheduledEvent
+            ? PSP_EMITTED_BARRIER_SCHEDULED_EVENT
+            : PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION;
+    if (psp_emitted_context_barrier(context_, emitted_reason) !=
+            PSP_EMITTED_FAST ||
+        *context_->active_block_token != 0U) {
+      valid_ = false;
+    }
     ++barriers_;
+    return valid_;
   }
 
   void deliver_event(const pcpu::ScheduledEvent& event, pcpu::CpuState&,
                      pcpu::CpuState&) noexcept override {
-    if (event.kind != 0x51U || barriers_ != 1U) valid_ = false;
+    if (expected_reason_ != pcpu::BarrierReason::ScheduledEvent ||
+        event.kind != 0x51U || barriers_ != 1U) {
+      valid_ = false;
+    }
     ++events_;
   }
 
-  [[nodiscard]] bool valid() const noexcept {
-    return valid_ && barriers_ == 1U && events_ == 1U;
+  [[nodiscard]] bool valid(std::size_t expected_events) const noexcept {
+    return valid_ && barriers_ == 1U && events_ == expected_events;
   }
+  [[nodiscard]] std::size_t barriers() const noexcept { return barriers_; }
+  [[nodiscard]] std::size_t events() const noexcept { return events_; }
 
  private:
   psp_emitted_context* context_;
+  pcpu::BarrierReason expected_reason_;
+  std::uint64_t expected_cycle_{};
   std::size_t barriers_{};
   std::size_t events_{};
   bool valid_{true};
@@ -119,19 +138,160 @@ int main() {
   pcpu::Interpreter interpreter;
   pcpu::InstructionTiming timing;
   NopMemory memory;
-  LeaseRevokingHooks hooks(emitted->emitted_context());
+  const auto scheduled_before = emitted->emitted_context()
+                                    ->barrier_reason_counts
+                                        [PSP_EMITTED_BARRIER_SCHEDULED_EVENT];
+  LeaseRevokingHooks hooks(emitted->emitted_context(),
+                           pcpu::BarrierReason::ScheduledEvent, 0U);
   const auto result = scheduler.run(main, media_engine, memory, interpreter,
                                     1U, timing, &hooks);
   const auto after = emitted->emitted_stats();
   if (result.reason != pcpu::StopReason::InstructionBudget ||
-      result.events != 1U || !hooks.valid() ||
+      result.events != 1U || !hooks.valid(1U) ||
       *emitted->emitted_context()->active_block_token != 0U ||
       after.block_revocations != before.block_revocations + 1U ||
+      emitted->emitted_context()
+              ->barrier_reason_counts[PSP_EMITTED_BARRIER_SCHEDULED_EVENT] !=
+          scheduled_before + 1U ||
       psp_emitted_block_load_u32(&block, &lease, 0x100U, &value) !=
           PSP_EMITTED_DEOPT) {
     std::cerr << "scheduled event did not revoke the active lease before delivery\n";
     return EXIT_FAILURE;
   }
-  std::cout << "PASS scheduler event revokes block lease before delivery\n";
+  if (psp_emitted_block_begin(emitted->emitted_context(), &block) !=
+          PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&block, &site, 0x100U, 4U, &lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "failed to authorize interrupt barrier lease\n";
+    return EXIT_FAILURE;
+  }
+  constexpr std::uint32_t kInterruptEnable = 1U << 0U;
+  constexpr std::uint32_t kInterruptPending2 = 1U << 10U;
+  pcpu::CpuState interrupt_main(pcpu::CoreId::Main, 0x2000U);
+  pcpu::CpuState interrupt_me(pcpu::CoreId::MediaEngine);
+  interrupt_me.runnable = false;
+  interrupt_main.cop0.status = kInterruptEnable | kInterruptPending2;
+  interrupt_main.cop0.cause = kInterruptPending2;
+  interrupt_main.cop0.exception_base = 0x1000U;
+  pcpu::CooperativeScheduler interrupt_scheduler;
+  LeaseRevokingHooks interrupt_hooks(
+      emitted->emitted_context(), pcpu::BarrierReason::InterruptAdmission,
+      0U);
+  const auto interrupt_before =
+      emitted->emitted_context()
+          ->barrier_reason_counts[PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION];
+  const auto interrupt_result = interrupt_scheduler.run(
+      interrupt_main, interrupt_me, memory, interpreter, 0U, timing,
+      &interrupt_hooks);
+  if (interrupt_result.reason != pcpu::StopReason::InstructionBudget ||
+      interrupt_result.interrupts != 1U || interrupt_result.instructions != 0U ||
+      !interrupt_hooks.valid(0U) || interrupt_main.pc != 0x1000U ||
+      *emitted->emitted_context()->active_block_token != 0U ||
+      emitted->emitted_context()
+              ->barrier_reason_counts
+                  [PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION] !=
+          interrupt_before + 1U ||
+      psp_emitted_block_load_u32(&block, &lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "interrupt admission did not revoke lease before entry\n";
+    return EXIT_FAILURE;
+  }
+
+  auto rejected = pc::make_emitted_model();
+  auto rejected_site =
+      rejected->make_emitted_site(pc::Cpu::Main, pc::CacheKind::Data);
+  if (psp_emitted_load_u32(rejected->emitted_context(), &rejected_site,
+                           0x100U, &value) != PSP_EMITTED_REPLAYED ||
+      psp_emitted_block_begin(rejected->emitted_context(), &block) !=
+          PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&block, &rejected_site, 0x100U, 4U,
+                                  &lease) != PSP_EMITTED_FAST) {
+    std::cerr << "failed to prepare rejected event barrier\n";
+    return EXIT_FAILURE;
+  }
+  auto* rejected_counts = rejected->emitted_context()->barrier_reason_counts;
+  rejected_counts[PSP_EMITTED_BARRIER_SCHEDULED_EVENT] = UINT64_MAX;
+  pcpu::CpuState rejected_main(pcpu::CoreId::Main, 0x1000U);
+  pcpu::CpuState rejected_me(pcpu::CoreId::MediaEngine);
+  rejected_me.runnable = false;
+  pcpu::CooperativeScheduler rejected_scheduler;
+  rejected_scheduler.schedule(0U, pcpu::CoreId::Main, 0x51U);
+  LeaseRevokingHooks rejected_hooks(
+      rejected->emitted_context(), pcpu::BarrierReason::ScheduledEvent, 0U);
+  const auto rejected_event = rejected_scheduler.run(
+      rejected_main, rejected_me, memory, interpreter, 0U, timing,
+      &rejected_hooks);
+  if (rejected_event.reason != pcpu::StopReason::BarrierRejected ||
+      rejected_event.events != 0U || rejected_hooks.barriers() != 1U ||
+      rejected_hooks.events() != 0U || rejected_main.pc != 0x1000U ||
+      rejected_main.retired_cycles != 0U ||
+      rejected_main.gpr != pcpu::CpuState(pcpu::CoreId::Main).gpr ||
+      *rejected->emitted_context()->active_block_token != 0U ||
+      rejected_counts[PSP_EMITTED_BARRIER_SCHEDULED_EVENT] != UINT64_MAX) {
+    std::cerr << "rejected event crossed its pre-delivery frontier\n";
+    return EXIT_FAILURE;
+  }
+  rejected_counts[PSP_EMITTED_BARRIER_SCHEDULED_EVENT] = 0U;
+  LeaseRevokingHooks retry_event_hooks(
+      rejected->emitted_context(), pcpu::BarrierReason::ScheduledEvent, 0U);
+  const auto retried_event = rejected_scheduler.run(
+      rejected_main, rejected_me, memory, interpreter, 0U, timing,
+      &retry_event_hooks);
+  if (retried_event.reason != pcpu::StopReason::InstructionBudget ||
+      retried_event.events != 1U || !retry_event_hooks.valid(1U)) {
+    std::cerr << "rejected event did not remain pending for exact retry\n";
+    return EXIT_FAILURE;
+  }
+
+  if (psp_emitted_block_begin(rejected->emitted_context(), &block) !=
+          PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&block, &rejected_site, 0x100U, 4U,
+                                  &lease) != PSP_EMITTED_FAST) {
+    std::cerr << "failed to prepare rejected interrupt barrier\n";
+    return EXIT_FAILURE;
+  }
+  rejected_counts[PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION] = UINT64_MAX;
+  pcpu::CpuState rejected_interrupt(pcpu::CoreId::Main, 0x2000U);
+  pcpu::CpuState rejected_interrupt_me(pcpu::CoreId::MediaEngine);
+  rejected_interrupt_me.runnable = false;
+  rejected_interrupt.cop0.status = kInterruptEnable | kInterruptPending2;
+  rejected_interrupt.cop0.cause = kInterruptPending2;
+  rejected_interrupt.cop0.exception_base = 0x1000U;
+  const auto original_status = rejected_interrupt.cop0.status;
+  const auto original_cause = rejected_interrupt.cop0.cause;
+  pcpu::CooperativeScheduler rejected_interrupt_scheduler;
+  LeaseRevokingHooks rejected_interrupt_hooks(
+      rejected->emitted_context(), pcpu::BarrierReason::InterruptAdmission,
+      0U);
+  const auto rejected_interrupt_result = rejected_interrupt_scheduler.run(
+      rejected_interrupt, rejected_interrupt_me, memory, interpreter, 0U,
+      timing, &rejected_interrupt_hooks);
+  if (rejected_interrupt_result.reason !=
+          pcpu::StopReason::BarrierRejected ||
+      rejected_interrupt_result.interrupts != 0U ||
+      rejected_interrupt_hooks.barriers() != 1U ||
+      rejected_interrupt.pc != 0x2000U ||
+      rejected_interrupt.cop0.status != original_status ||
+      rejected_interrupt.cop0.cause != original_cause ||
+      rejected_interrupt.pending_exception ||
+      *rejected->emitted_context()->active_block_token != 0U) {
+    std::cerr << "rejected interrupt crossed its pre-admission frontier\n";
+    return EXIT_FAILURE;
+  }
+  rejected_counts[PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION] = 0U;
+  LeaseRevokingHooks retry_interrupt_hooks(
+      rejected->emitted_context(), pcpu::BarrierReason::InterruptAdmission,
+      0U);
+  const auto retried_interrupt = rejected_interrupt_scheduler.run(
+      rejected_interrupt, rejected_interrupt_me, memory, interpreter, 0U,
+      timing, &retry_interrupt_hooks);
+  if (retried_interrupt.reason != pcpu::StopReason::InstructionBudget ||
+      retried_interrupt.interrupts != 1U ||
+      !retry_interrupt_hooks.valid(0U) || rejected_interrupt.pc != 0x1000U) {
+    std::cerr << "rejected interrupt did not remain pending for exact retry\n";
+    return EXIT_FAILURE;
+  }
+  std::cout << "PASS scheduler event and interrupt barriers revoke leases "
+               "before effects and reject atomically\n";
   return EXIT_SUCCESS;
 }

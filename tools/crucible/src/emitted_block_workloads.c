@@ -215,6 +215,30 @@ psp_emitted_run_lease_block_16(psp_emitted_context* context,
 }
 
 PSP_BLOCK_NOINLINE psp_emitted_block_workload_report
+psp_emitted_run_lease_guest_call_split_2(
+    psp_emitted_context* context,
+    const psp_emitted_site* authorization_site,
+    uint32_t base_address, uint32_t seed) {
+  psp_emitted_block_workload_report report = block_report();
+  psp_emitted_block block = {0};
+  psp_emitted_lease lease = {0};
+  psp_emitted_result barrier_result;
+  LEASE_BEGIN(4);
+  LEASE_STORE(0, seed ^ UINT32_C(0x9e3779b9));
+  barrier_result = psp_emitted_block_barrier(
+      &block, PSP_EMITTED_BARRIER_GUEST_CALL);
+  report.terminal_result = barrier_result;
+  if (barrier_result != PSP_EMITTED_FAST) {
+    ++report.errors;
+    return report;
+  }
+  LEASE_BEGIN(4);
+  LEASE_LOAD(0);
+  psp_emitted_block_release(&block);
+  return report;
+}
+
+PSP_BLOCK_NOINLINE psp_emitted_block_workload_report
 psp_emitted_run_hybrid_block_1(psp_emitted_context* context,
                                psp_emitted_site sites[1],
                                uint32_t base_address, uint32_t seed) {

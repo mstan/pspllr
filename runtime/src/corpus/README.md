@@ -3,29 +3,39 @@
 This directory is a `DEV_ORACLE`, never a shipping runtime dependency. It
 executes hash-pinned test bodies through the authoritative `PrxImage`,
 `MemoryAdapter`, `MachineMemory`, `CpuState`, interpreter, and scheduler. It
-does not patch import stubs or model PSP kernel services.
+does not patch import stubs or model PSP kernel services. Callers select an
+exact canonical ID from a compiled immutable fixture registry; they cannot
+supply addresses, fingerprints, or formatter policy. File size is checked
+against a 4 MiB ceiling and the registered size before allocation, then raw
+SHA-256, full canonical post-relocation image SHA-256, and instruction-visible
+fingerprints establish identity.
 
-The first lane pins `pspautotests/cpu/lsu/lsu.prx` by SHA-256, checks
-instruction-visible fingerprints after relocation, and enters its stripped
-test-main at relative address `0x1a3c`. Two statically linked formatter entries
-are typed semihost transcript boundaries: the exact `printf` entry accepts
-only literals and at most four `%08X` words using this artifact's PSP EABI, and
-the exact `putchar` entry accepts only LF. Any other format, character, import,
-fault, instruction-budget exit, or changed artifact fails closed.
+The first lane pins `pspautotests/cpu/lsu/lsu.prx` and enters its stripped
+test-main at relative address `0x1a3c`. Its exact 48 format-string addresses
+and NUL-inclusive bytes admit one or four uppercase `%08X` register arguments;
+the exact internal `putchar` entry admits only LF. The second lane pins
+`cpu_alu/cpu_branch.prx`, enters relative address `0x063c`, and admits only its
+nine exact single-argument lowercase `%08x` strings at the one internal
+formatter boundary. It has no synthetic putchar target. These are separate
+typed policies, not a configurable or general-purpose `printf` host service.
 
 The return sentinel is aligned and outside every installed segment, import,
 and semihost boundary. Imports win boundary classification. Semihost entry and
 return states require coherent PC/next-PC/delay state and an aligned,
-instruction-visible guest return address. Transcript bytes are staged per call
-and published only after the complete format or character call validates. The
-locked lane retires exactly 2,557 guest instructions: that exact budget and any
-larger budget recognize completion, while 2,556 stops at the budget frontier.
+instruction-visible guest return address. Each boundary rechecks its live
+instruction fingerprint; changed code after preflight loses authorization.
+Transcript bytes and `v0`/PC/delay effects are staged and committed only after
+the complete policy validates. Host exceptions and rejected scheduler barriers
+have typed, pre-effect exits. The LSU lane retires exactly 2,557 instructions;
+the branch lane retires exactly 191 instructions/cycles, makes nine output
+calls, and matches its 239-byte expected artifact byte for byte. Their N-1
+budgets stop before completion and N/N+1 results are identical.
 
-The resolved test-main control-flow closure reaches an aligned return sentinel
-without an ISA rejection. This is CPU/memory execution evidence, not full PRX
+Both resolved test-main closures reach an aligned return sentinel without an
+import or ISA rejection. This is CPU/memory execution evidence, not full PRX
 execution: startup, threads, imports, kernel behavior, and the rest of `.text`
-do not run. In particular, gated MFIC/MTIC words elsewhere in this PRX are not
-reachable from the lane and receive no coverage from it.
+do not run. In particular, gated MFIC/MTIC words elsewhere in LSU are not
+reachable and receive no coverage from these lanes.
 
 The pinned PRX emits 1,836 transcript bytes. Its paired 1,835-byte
 `lsu.expected` is an exact prefix, followed by one additional LF from the

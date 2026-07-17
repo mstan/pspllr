@@ -57,7 +57,7 @@ physical regions, and use cache-aware bulk helpers. Cross-line accesses and
 uncertain claims leave the fast path without changing semantics. The final
 load/store ABI is not frozen until P0 measurements select it.
 
-The provisional emitted ABI also experiments with a cooperative block lease:
+The provisional emitted ABI v3 also experiments with a cooperative block lease:
 authorization checks one already-resident line generation, after which only
 lexically dominated accesses may use the copied mapping. This is sound only
 while the runtime grants exclusive cooperative-dispatch ownership. Every call,
@@ -65,10 +65,22 @@ event check, cache or mapping operation, device action, and other-CPU action is
 a barrier that must end the active lease before effects. A failed authorization
 or access terminally exits the generated block; the dispatcher synchronizes
 complete guest CPU state and replays the faulting instruction exactly once.
-A narrow integration test now proves that scheduled-event delivery revokes an
-active lease before the event hook observes state. This experiment does not
-yet prove virtual-alias classification, dispatcher/call/cache/mapping and
-other-CPU barriers, region handling, or the final ABI.
+The C ABI now gives dispatcher exit, guest call, scheduled event, interrupt
+admission, cache operation, mapping mutation, device action, core handoff, and
+slow path distinct reasoned barriers and saturating evidence counters. Active
+leases record their owning core, so Main-to-ME and ME-to-Main revoke exactly
+once while same-core work does not invent a handoff. A fixed generated-C
+workload proves that a guest-call barrier terminally ends one lexical lease
+segment and a second dominated access requires a fresh begin and authorization.
+
+Scheduler event delivery and interrupt admission now accept or reject their
+semantic hook before effects. Rejection leaves the event or interrupt pending
+at the same guest frontier; exact retry succeeds after the barrier is repaired.
+Cache writeback revokes without changing mapping generation, while invalidate
+also prevents stale reauthorization. The crucible models every remaining
+reason before its modeled effects, but shipping dispatcher/call/mapping/device
+integration, virtual-alias and region classification, realistic workloads,
+and the final measurement-backed ABI remain open. P0 is not claimed.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

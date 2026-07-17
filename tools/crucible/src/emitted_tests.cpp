@@ -2,6 +2,7 @@
 #include "crucible/emitted.h"
 #include "crucible/emitted_block_workloads.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -572,6 +573,443 @@ bool block_lease_probes() {
   return true;
 }
 
+bool reasoned_barrier_matrix() {
+  using B = psp_emitted_barrier_reason;
+  using C = pc::CacheOp;
+  using K = pc::ActionKind;
+  auto model = pc::make_emitted_model();
+  auto* context = model->emitted_context();
+  auto site = model->make_emitted_site(pc::Cpu::Main, pc::CacheKind::Data);
+  std::uint32_t value = 0U;
+  if (!psp_emitted_context_supports_barriers(context) ||
+      psp_emitted_store_u32(context, &site, 0x100U,
+                            UINT32_C(0x44332211)) != PSP_EMITTED_REPLAYED) {
+    std::cerr << "FAIL reasoned barrier setup\n";
+    return false;
+  }
+
+  constexpr std::array<B, PSP_EMITTED_BARRIER_REASON_COUNT> kReasons = {
+      PSP_EMITTED_BARRIER_DISPATCHER_EXIT,
+      PSP_EMITTED_BARRIER_GUEST_CALL,
+      PSP_EMITTED_BARRIER_SCHEDULED_EVENT,
+      PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION,
+      PSP_EMITTED_BARRIER_CACHE_OPERATION,
+      PSP_EMITTED_BARRIER_MAPPING_MUTATION,
+      PSP_EMITTED_BARRIER_DEVICE_ACTION,
+      PSP_EMITTED_BARRIER_CORE_HANDOFF,
+      PSP_EMITTED_BARRIER_SLOW_PATH};
+  for (const auto reason : kReasons) {
+    psp_emitted_block block{};
+    psp_emitted_lease lease{};
+    const auto count_before = context->barrier_reason_counts[reason];
+    const auto revocations_before = model->emitted_stats().block_revocations;
+    if (psp_emitted_block_begin(context, &block) != PSP_EMITTED_FAST ||
+        psp_emitted_block_authorize(&block, &site, 0x100U, 4U, &lease) !=
+            PSP_EMITTED_FAST ||
+        psp_emitted_block_barrier(&block, reason) != PSP_EMITTED_FAST ||
+        *context->active_block_token != 0U ||
+        context->barrier_reason_counts[reason] != count_before + 1U ||
+        model->emitted_stats().block_revocations != revocations_before + 1U ||
+        psp_emitted_block_load_u32(&block, &lease, 0x100U, &value) !=
+            PSP_EMITTED_ERROR) {
+      std::cerr << "FAIL reasoned barrier did not terminally end reason "
+                << static_cast<unsigned>(reason) << '\n';
+      return false;
+    }
+    const auto duplicate_count = context->barrier_reason_counts[reason];
+    if (psp_emitted_block_barrier(&block, reason) != PSP_EMITTED_ERROR ||
+        context->barrier_reason_counts[reason] != duplicate_count ||
+        *context->active_block_token != 0U) {
+      std::cerr << "FAIL duplicate block barrier was not fail closed\n";
+      return false;
+    }
+  }
+
+  const auto split_guest_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL];
+  const auto split = psp_emitted_run_lease_guest_call_split_2(
+      context, &site, 0x100U, UINT32_C(0x13579bdf));
+  if (split.terminal_result != PSP_EMITTED_FAST || split.accesses != 2U ||
+      split.fast != 2U || split.block_entries != 2U ||
+      split.authorizations != 2U || split.deopts != 0U ||
+      split.errors != 0U || *context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL] !=
+          split_guest_before + 1U) {
+    std::cerr << "FAIL fixed generated C fell through or omitted split authorization\n";
+    return false;
+  }
+
+  psp_emitted_block live{};
+  psp_emitted_lease live_lease{};
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL malformed barrier ownership setup\n";
+    return false;
+  }
+  auto forged = live;
+  ++forged.token;
+  const auto forged_count =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL];
+  if (psp_emitted_block_barrier(&forged, PSP_EMITTED_BARRIER_GUEST_CALL) !=
+          PSP_EMITTED_ERROR ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL] !=
+          forged_count ||
+      *context->active_block_token != 0U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL forged barrier ownership did not revoke without attribution\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL copied context barrier setup\n";
+    return false;
+  }
+  auto copied_context = *context;
+  const auto malformed_count =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_MAPPING_MUTATION];
+  if (psp_emitted_context_barrier(
+          &copied_context, PSP_EMITTED_BARRIER_MAPPING_MUTATION) !=
+          PSP_EMITTED_ERROR ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_MAPPING_MUTATION] !=
+          malformed_count ||
+      *context->active_block_token != 0U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL copied barrier context retained an active lease\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL invalid reason barrier setup\n";
+    return false;
+  }
+  const auto counts_before_invalid = std::array<std::uint64_t,
+                                                PSP_EMITTED_BARRIER_REASON_COUNT>{
+      context->barrier_reason_counts[0], context->barrier_reason_counts[1],
+      context->barrier_reason_counts[2], context->barrier_reason_counts[3],
+      context->barrier_reason_counts[4], context->barrier_reason_counts[5],
+      context->barrier_reason_counts[6], context->barrier_reason_counts[7],
+      context->barrier_reason_counts[8]};
+  if (psp_emitted_context_barrier(
+          context, static_cast<B>(PSP_EMITTED_BARRIER_REASON_COUNT)) !=
+          PSP_EMITTED_ERROR ||
+      *context->active_block_token != 0U ||
+      !std::equal(counts_before_invalid.begin(), counts_before_invalid.end(),
+                  context->barrier_reason_counts)) {
+    std::cerr << "FAIL invalid barrier reason mutated attribution or stayed live\n";
+    return false;
+  }
+
+  const auto physical_before_reject = model->physical_ram();
+  const auto device_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_DEVICE_ACTION];
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL rejected device barrier setup\n";
+    return false;
+  }
+  bool device_rejected = false;
+  try {
+    (void)model->apply(
+        action(K::DeviceWrite, static_cast<std::uint32_t>(pc::kDefaultRamSize),
+               UINT32_C(0xaabbccdd)));
+  } catch (const std::out_of_range&) {
+    device_rejected = true;
+  }
+  if (!device_rejected || model->physical_ram() != physical_before_reject ||
+      *context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_DEVICE_ACTION] !=
+          device_before + 1U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL rejected device action crossed its pre-effect barrier\n";
+    return false;
+  }
+
+  const auto generation_before_writeback = site.generation;
+  const auto cache_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION];
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL reasoned writeback setup\n";
+    return false;
+  }
+  (void)model->apply(op(C::DWriteback, 0x100U));
+  if (*context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION] !=
+          cache_before + 1U ||
+      site.generation != generation_before_writeback ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT ||
+      psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL writeback barrier changed mapping or could not reauthorize\n";
+    return false;
+  }
+  const auto cache_before_invalidate =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION];
+  (void)model->apply(op(C::DInvalidate, 0x100U));
+  psp_emitted_block probe{};
+  if (*context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION] !=
+          cache_before_invalidate + 1U ||
+      psp_emitted_block_begin(context, &probe) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&probe, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL invalidate barrier retained stale authorization\n";
+    return false;
+  }
+
+  site = model->make_emitted_site(pc::Cpu::Main, pc::CacheKind::Data);
+  if (psp_emitted_load_u32(context, &site, 0x100U, &value) !=
+      PSP_EMITTED_REPLAYED) {
+    std::cerr << "FAIL core-handoff barrier setup fill\n";
+    return false;
+  }
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL core-handoff barrier setup\n";
+    return false;
+  }
+  const auto handoff_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF];
+  bool handoff_rejected = false;
+  try {
+    (void)model->apply(action(
+        K::CachedRead, static_cast<std::uint32_t>(pc::kDefaultRamSize), 0U, 4U,
+        pc::Cpu::MediaEngine));
+  } catch (const std::out_of_range&) {
+    handoff_rejected = true;
+  }
+  if (!handoff_rejected || *context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF] !=
+          handoff_before + 1U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL rejected core handoff crossed its pre-effect barrier\n";
+    return false;
+  }
+
+  const auto same_core_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF];
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL same-core barrier setup\n";
+    return false;
+  }
+  try {
+    (void)model->apply(action(
+        K::CachedRead, static_cast<std::uint32_t>(pc::kDefaultRamSize), 0U, 4U,
+        pc::Cpu::Main));
+  } catch (const std::out_of_range&) {
+  }
+  if (context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF] !=
+          same_core_before ||
+      *context->active_block_token != 0U) {
+    std::cerr << "FAIL same-core boundary emitted a false handoff\n";
+    return false;
+  }
+
+  auto me_site =
+      model->make_emitted_site(pc::Cpu::MediaEngine, pc::CacheKind::Data);
+  if (psp_emitted_load_u32(context, &me_site, 0x180U, &value) !=
+      PSP_EMITTED_REPLAYED) {
+    std::cerr << "FAIL ME handoff setup fill\n";
+    return false;
+  }
+  const auto me_same_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF];
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &me_site, 0x180U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL ME same-core barrier setup\n";
+    return false;
+  }
+  try {
+    (void)model->apply(action(
+        K::CachedRead, static_cast<std::uint32_t>(pc::kDefaultRamSize), 0U, 4U,
+        pc::Cpu::MediaEngine));
+  } catch (const std::out_of_range&) {
+  }
+  if (context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF] !=
+          me_same_before ||
+      *context->active_block_token != 0U) {
+    std::cerr << "FAIL ME-to-ME boundary emitted a false handoff\n";
+    return false;
+  }
+
+  const auto reverse_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF];
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &me_site, 0x180U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL reverse handoff barrier setup\n";
+    return false;
+  }
+  try {
+    (void)model->apply(action(
+        K::CachedRead, static_cast<std::uint32_t>(pc::kDefaultRamSize), 0U, 4U,
+        pc::Cpu::Main));
+  } catch (const std::out_of_range&) {
+  }
+  if (context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF] !=
+          reverse_before + 1U ||
+      *context->active_block_token != 0U) {
+    std::cerr << "FAIL ME-to-Main handoff was not attributed exactly once\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL ME cache barrier setup\n";
+    return false;
+  }
+  const auto me_handoff_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF];
+  const auto me_cache_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION];
+  (void)model->apply(op(C::DWriteback, 0x200U, pc::Cpu::MediaEngine));
+  if (*context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CORE_HANDOFF] !=
+          me_handoff_before + 1U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_CACHE_OPERATION] !=
+          me_cache_before + 1U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL ME cache operation omitted handoff or cache barrier\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL slow-path action barrier setup\n";
+    return false;
+  }
+  const auto slow_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_SLOW_PATH];
+  bool slow_rejected = false;
+  try {
+    (void)model->apply(
+        action(K::UncachedRead,
+               static_cast<std::uint32_t>(pc::kDefaultRamSize)));
+  } catch (const std::out_of_range&) {
+    slow_rejected = true;
+  }
+  if (!slow_rejected || *context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_SLOW_PATH] !=
+          slow_before + 1U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL uncached slow path crossed its pre-effect barrier\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL dispatcher action barrier setup\n";
+    return false;
+  }
+  const auto dispatcher_before =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_DISPATCHER_EXIT];
+  bool dispatcher_rejected = false;
+  try {
+    (void)model->apply(
+        action(K::CachedRead,
+               static_cast<std::uint32_t>(pc::kDefaultRamSize)));
+  } catch (const std::out_of_range&) {
+    dispatcher_rejected = true;
+  }
+  if (!dispatcher_rejected || *context->active_block_token != 0U ||
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_DISPATCHER_EXIT] !=
+          dispatcher_before + 1U ||
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) !=
+          PSP_EMITTED_DEOPT) {
+    std::cerr << "FAIL dispatcher action crossed its pre-effect barrier\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL saturated barrier counter setup\n";
+    return false;
+  }
+  auto& saturated =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_MAPPING_MUTATION];
+  const auto saved_mapping_count = saturated;
+  saturated = std::numeric_limits<std::uint64_t>::max();
+  const bool saturation_rejected =
+      psp_emitted_context_barrier(
+          context, PSP_EMITTED_BARRIER_MAPPING_MUTATION) == PSP_EMITTED_ERROR &&
+      *context->active_block_token == 0U &&
+      saturated == std::numeric_limits<std::uint64_t>::max() &&
+      psp_emitted_block_load_u32(&live, &live_lease, 0x100U, &value) ==
+          PSP_EMITTED_DEOPT;
+  saturated = saved_mapping_count;
+  if (!saturation_rejected) {
+    std::cerr << "FAIL saturated barrier counter wrapped or retained lease\n";
+    return false;
+  }
+
+  if (psp_emitted_block_begin(context, &live) != PSP_EMITTED_FAST ||
+      psp_emitted_block_authorize(&live, &site, 0x100U, 4U, &live_lease) !=
+          PSP_EMITTED_FAST) {
+    std::cerr << "FAIL saturated revocation setup\n";
+    return false;
+  }
+  const auto saved_revocations = *context->block_revocations;
+  const auto guest_before_saturated_revoke =
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL];
+  *context->block_revocations = std::numeric_limits<std::uint64_t>::max();
+  const bool revocation_saturated =
+      psp_emitted_context_barrier(context,
+                                  PSP_EMITTED_BARRIER_GUEST_CALL) ==
+          PSP_EMITTED_ERROR &&
+      *context->active_block_token == 0U &&
+      *context->active_block_core == UINT8_MAX &&
+      *context->block_revocations ==
+          std::numeric_limits<std::uint64_t>::max() &&
+      context->barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL] ==
+          guest_before_saturated_revoke;
+  *context->block_revocations = saved_revocations;
+  if (!revocation_saturated) {
+    std::cerr << "FAIL saturated revocation counter wrapped or admitted effects\n";
+    return false;
+  }
+
+  for (auto* metric : {context->block_entries, context->block_authorizations,
+                       context->block_fast_hits, context->block_deopts,
+                       context->fast_hits, context->guard_misses,
+                       context->generation_rejects}) {
+    const auto saved = *metric;
+    *metric = std::numeric_limits<std::uint64_t>::max();
+    psp_emitted_increment_metric(metric);
+    if (*metric != std::numeric_limits<std::uint64_t>::max()) {
+      std::cerr << "FAIL diagnostic metric wrapped at saturation\n";
+      return false;
+    }
+    *metric = saved;
+  }
+
+  std::cout << "PASS explicit barrier reasons, ownership, atomic rejection, "
+               "and cache distinctions\n";
+  return true;
+}
+
 bool block_lru_probe() {
   using K = pc::ActionKind;
   constexpr std::uint32_t stride = 128 * pc::kPspLineSize;
@@ -704,6 +1142,7 @@ int main() {
   ok &= invalid_config_rejected_before_allocation();
   ok &= direct_lru_probe();
   ok &= block_lease_probes();
+  ok &= reasoned_barrier_matrix();
   ok &= block_lru_probe();
   ok &= hybrid_fixed_shape_probe();
 

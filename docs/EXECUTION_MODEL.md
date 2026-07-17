@@ -117,6 +117,9 @@ set, EXL/ERL clear, and Status.IM must intersect Cause.IP. Entry preserves IP
 and BadVAddr, uses the common EPC/BD/BEV/EBase path with ExcCode 0, and consumes
 neither instruction budget nor retired cycles. Admission requires a semantic
 barrier hook and fails closed before mutating CPU state when none is present.
+The hook can also reject explicitly; scheduled delivery or interrupt admission
+then returns `BarrierRejected` before guest effects, retains the pending source,
+and permits exact retry after the runtime barrier is repaired.
 That preflight covers raw IE/IM/IP requests deferred by EXL/ERL, because ERET
 can expose them during the run.
 Persistent lines remain pending until an external controller/guest
@@ -157,13 +160,16 @@ Real-PSP questions in this contract—including `HW-IRQ-001`, `HW-IRQ-002`, and
 with explicit software fallbacks and blocker thresholds in
 `HARDWARE_ORACLE.md`.
 
-A DEV_ORACLE-only corpus runner now executes the hash-pinned `lsu.prx`
-test-main for 2,557 retired instructions through this interpreter and the
-authoritative runtime memory stack. It reaches no import or instruction fault
-on that resolved path. Exact internal formatting boundaries capture 1,836 raw
-bytes; the paired expected capture is the exact first 1,835 bytes and omits the
-final separator LF. The mismatch remains visible, so this is harness-assisted
-reachability evidence and does not close the M0 expected-output gate.
+A DEV_ORACLE-only corpus runner now selects exact fixtures from an immutable
+registry, checks bounded raw input identity plus a canonical post-relocation
+image digest, and rechecks live instruction fingerprints at every typed output
+boundary. The hash-pinned `lsu.prx` test-main runs 2,557 instructions and
+captures 1,836 raw bytes; its paired capture is the first 1,835 bytes and omits
+the final separator LF. The independent `cpu_branch.prx` test-main runs 191
+instructions/cycles and its nine pinned lowercase-hex calls match the 239-byte
+oracle exactly. Neither resolved closure reaches an import or instruction
+fault. These are direct, harness-assisted reachability lanes without CRT or
+kernel execution, so they do not close M0.
 
 ## Discovery and misses
 

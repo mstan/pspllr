@@ -52,9 +52,10 @@ uses direct whole-cache primitives for `all` calls, preserves D-only callback
 semantics, and latches impossible callback faults before later dispatch.
 
 `runtime/src/corpus` is a developer-oracle-only, harness-assisted corpus lane.
-Its first hash-pinned LSU test-main executes through the interpreter while two
-exact statically linked formatting entries feed a strict transcript boundary.
-It performs no import or kernel emulation and is excluded from shipping
-closures. The paired PRX emits one more final LF than its checked-in expected
-capture; that raw mismatch is preserved. This advances CPU/memory corpus
-coverage but does not satisfy the full M0 corpus gate.
+An immutable registry owns exact artifact identity, relocated-image digest,
+live code fingerprints, entries, and fixture-specific output policies. LSU
+reaches its sentinel with the preserved expected-plus-final-LF mismatch;
+`cpu_branch` reaches its sentinel in 191 instructions and matches its 239-byte
+oracle exactly. Neither lane emulates imports, CRT, or kernel services, and the
+runner is excluded from shipping closures. This advances CPU/control/memory
+corpus coverage but does not satisfy the full M0 corpus gate.

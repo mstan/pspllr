@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-#define PSP_EMITTED_ABI_VERSION UINT32_C(2)
+#define PSP_EMITTED_ABI_VERSION UINT32_C(3)
 
 typedef enum psp_emitted_result {
   PSP_EMITTED_FAST = 0,
@@ -15,6 +15,19 @@ typedef enum psp_emitted_result {
   PSP_EMITTED_DEOPT = 2,
   PSP_EMITTED_ERROR = 3
 } psp_emitted_result;
+
+typedef enum psp_emitted_barrier_reason {
+  PSP_EMITTED_BARRIER_DISPATCHER_EXIT = 0,
+  PSP_EMITTED_BARRIER_GUEST_CALL = 1,
+  PSP_EMITTED_BARRIER_SCHEDULED_EVENT = 2,
+  PSP_EMITTED_BARRIER_INTERRUPT_ADMISSION = 3,
+  PSP_EMITTED_BARRIER_CACHE_OPERATION = 4,
+  PSP_EMITTED_BARRIER_MAPPING_MUTATION = 5,
+  PSP_EMITTED_BARRIER_DEVICE_ACTION = 6,
+  PSP_EMITTED_BARRIER_CORE_HANDOFF = 7,
+  PSP_EMITTED_BARRIER_SLOW_PATH = 8,
+  PSP_EMITTED_BARRIER_REASON_COUNT = 9
+} psp_emitted_barrier_reason;
 
 typedef struct psp_emitted_site {
   const struct psp_emitted_context* owner;
@@ -57,6 +70,10 @@ typedef struct psp_emitted_context {
   uint64_t* block_revocations;
   uint32_t abi_version;
   uint32_t address_limit;
+  uint8_t* active_block_core;
+  const struct psp_emitted_context* barrier_owner;
+  uint64_t* barrier_reason_counts;
+  uint32_t barrier_reason_count;
 } psp_emitted_context;
 
 /*
@@ -99,6 +116,13 @@ typedef struct psp_emitted_lease {
   uint32_t authorized_size;
 } psp_emitted_lease;
 
+/* Diagnostic counters saturate; they never wrap into false evidence. */
+static inline void psp_emitted_increment_metric(uint64_t* value) {
+  if (value != 0 && *value != UINT64_MAX) {
+    ++*value;
+  }
+}
+
 static inline int psp_emitted_same_line(const psp_emitted_site* site,
                                         uint32_t address, uint32_t size) {
   return site != 0 && site->line_size != 0 && size != 0 &&
@@ -128,16 +152,61 @@ static inline int psp_emitted_context_supports_blocks(
          context->owner_cookie != 0 && context->active_block_token != 0 &&
          context->next_block_token != 0 && context->block_entries != 0 &&
          context->block_authorizations != 0 && context->block_fast_hits != 0 &&
-         context->block_deopts != 0 && context->block_revocations != 0;
+         context->block_deopts != 0 && context->block_revocations != 0 &&
+         context->active_block_core != 0;
 }
 
-static inline void psp_emitted_context_revoke_block(
+static inline psp_emitted_result psp_emitted_context_revoke_block(
     psp_emitted_context* context) {
   if (psp_emitted_context_supports_blocks(context) &&
       *context->active_block_token != 0) {
     *context->active_block_token = 0;
+    *context->active_block_core = UINT8_MAX;
+    if (*context->block_revocations == UINT64_MAX) {
+      return PSP_EMITTED_ERROR;
+    }
     ++*context->block_revocations;
+  } else if (psp_emitted_context_supports_blocks(context)) {
+    *context->active_block_core = UINT8_MAX;
+  } else {
+    return PSP_EMITTED_ERROR;
   }
+  return PSP_EMITTED_FAST;
+}
+
+static inline int psp_emitted_context_supports_barriers(
+    const psp_emitted_context* context) {
+  return psp_emitted_context_supports_blocks(context) &&
+         context->barrier_owner == context &&
+         context->barrier_reason_counts != 0 &&
+         context->barrier_reason_count == PSP_EMITTED_BARRIER_REASON_COUNT;
+}
+
+/*
+ * Runtime boundaries use this operation before their effects. A malformed
+ * context or reason still revokes any structurally reachable active token,
+ * then fails closed without attributing the boundary to a valid reason.
+ */
+static inline psp_emitted_result psp_emitted_context_barrier(
+    psp_emitted_context* context, psp_emitted_barrier_reason reason) {
+  uint64_t* count;
+  psp_emitted_result revoked;
+  if (context == 0 || reason < PSP_EMITTED_BARRIER_DISPATCHER_EXIT ||
+      reason >= PSP_EMITTED_BARRIER_REASON_COUNT ||
+      !psp_emitted_context_supports_barriers(context)) {
+    psp_emitted_context_revoke_block(context);
+    return PSP_EMITTED_ERROR;
+  }
+  count = &context->barrier_reason_counts[(uint32_t)reason];
+  revoked = psp_emitted_context_revoke_block(context);
+  if (revoked != PSP_EMITTED_FAST) {
+    return PSP_EMITTED_ERROR;
+  }
+  if (*count == UINT64_MAX) {
+    return PSP_EMITTED_ERROR;
+  }
+  ++*count;
+  return PSP_EMITTED_FAST;
 }
 
 static inline psp_emitted_result psp_emitted_block_begin(
@@ -148,6 +217,9 @@ static inline psp_emitted_result psp_emitted_block_begin(
   }
   if (*context->active_block_token != 0) {
     psp_emitted_context_revoke_block(context);
+    return PSP_EMITTED_ERROR;
+  }
+  if (*context->active_block_core != UINT8_MAX) {
     return PSP_EMITTED_ERROR;
   }
   if (*context->next_block_token == 0 ||
@@ -161,7 +233,7 @@ static inline psp_emitted_result psp_emitted_block_begin(
   block->owner_cookie = context->owner_cookie;
   block->token = token;
   block->active = 1;
-  ++*context->block_entries;
+  psp_emitted_increment_metric(context->block_entries);
   return PSP_EMITTED_FAST;
 }
 
@@ -175,6 +247,7 @@ static inline void psp_emitted_block_release(psp_emitted_block* block) {
     if (block->owner_cookie == context->owner_cookie &&
         *context->active_block_token == block->token) {
       *context->active_block_token = 0;
+      *context->active_block_core = UINT8_MAX;
     } else {
       psp_emitted_context_revoke_block(context);
     }
@@ -187,11 +260,43 @@ static inline psp_emitted_result psp_emitted_block_exit(
     psp_emitted_block* block, psp_emitted_result result) {
   psp_emitted_context* context = block != 0 ? block->context : 0;
   if (psp_emitted_context_supports_blocks(context) && block != 0) {
-    if (result == PSP_EMITTED_DEOPT) ++*context->block_deopts;
+    if (result == PSP_EMITTED_DEOPT) {
+      psp_emitted_increment_metric(context->block_deopts);
+    }
     psp_emitted_context_revoke_block(context);
   }
   psp_emitted_block_release(block);
   return result;
+}
+
+/*
+ * Generated code uses the block form when a barrier terminates an authorized
+ * lease segment. Unlike a context barrier, a duplicate or forged block is an
+ * ownership error; it revokes any real token reachable through the context
+ * and does not increment a reason counter.
+ */
+static inline psp_emitted_result psp_emitted_block_barrier(
+    psp_emitted_block* block, psp_emitted_barrier_reason reason) {
+  psp_emitted_context* context = block != 0 ? block->context : 0;
+  if (block == 0 || block->active == 0 ||
+      !psp_emitted_context_supports_barriers(context) ||
+      block->owner_cookie != context->owner_cookie || block->token == 0 ||
+      *context->active_block_token != block->token) {
+    psp_emitted_context_revoke_block(context);
+    if (block != 0) {
+      block->active = 0;
+      block->token = 0;
+    }
+    return PSP_EMITTED_ERROR;
+  }
+  if (psp_emitted_context_barrier(context, reason) != PSP_EMITTED_FAST) {
+    block->active = 0;
+    block->token = 0;
+    return PSP_EMITTED_ERROR;
+  }
+  block->active = 0;
+  block->token = 0;
+  return PSP_EMITTED_FAST;
 }
 
 static inline psp_emitted_result psp_emitted_block_authorize(
@@ -216,6 +321,10 @@ static inline psp_emitted_result psp_emitted_block_authorize(
       site->cpu > 1 || site->cache_kind > 1 || site->line_size == 0) {
     return psp_emitted_block_exit(block, PSP_EMITTED_ERROR);
   }
+  if (*context->active_block_core != UINT8_MAX &&
+      *context->active_block_core != site->cpu) {
+    return psp_emitted_block_exit(block, PSP_EMITTED_ERROR);
+  }
   if (!psp_emitted_same_line(site, address, size) ||
       !psp_emitted_site_hits(context, site, address)) {
     if (site->owner == context && site->owner_cookie == context->owner_cookie &&
@@ -223,9 +332,9 @@ static inline psp_emitted_result psp_emitted_block_authorize(
         site->set_generation != 0 &&
         (site->generation == 0 || *site->set_generation == 0 ||
          site->generation != *site->set_generation)) {
-      ++*context->generation_rejects;
+      psp_emitted_increment_metric(context->generation_rejects);
     }
-    ++*context->guard_misses;
+    psp_emitted_increment_metric(context->guard_misses);
     return psp_emitted_block_exit(block, PSP_EMITTED_DEOPT);
   }
   lease->owner = context;
@@ -240,7 +349,8 @@ static inline psp_emitted_result psp_emitted_block_authorize(
   lease->line_size = site->line_size;
   lease->line_offset = address % site->line_size;
   lease->authorized_size = size;
-  ++*context->block_authorizations;
+  *context->active_block_core = site->cpu;
+  psp_emitted_increment_metric(context->block_authorizations);
   return PSP_EMITTED_FAST;
 }
 
@@ -304,7 +414,7 @@ static inline psp_emitted_result psp_emitted_block_load_scalar(
               << (index * 8u);
   }
   *value = result;
-  ++*block->context->block_fast_hits;
+  psp_emitted_increment_metric(block->context->block_fast_hits);
   return PSP_EMITTED_FAST;
 }
 
@@ -328,7 +438,7 @@ static inline psp_emitted_result psp_emitted_block_store_scalar(
         (uint8_t)(value >> (index * 8u));
   }
   *lease->dirty = 1;
-  ++*block->context->block_fast_hits;
+  psp_emitted_increment_metric(block->context->block_fast_hits);
   return PSP_EMITTED_FAST;
 }
 
@@ -398,7 +508,7 @@ static inline psp_emitted_result psp_emitted_lease_load_scalar(
               << (index * 8u);
   }
   *value = result;
-  ++*lease->block_fast_hits;
+  psp_emitted_increment_metric(lease->block_fast_hits);
   return PSP_EMITTED_FAST;
 }
 
@@ -424,7 +534,7 @@ static inline psp_emitted_result psp_emitted_lease_store_scalar(
         (uint8_t)(value >> (index * 8u));
   }
   *lease->dirty = 1;
-  ++*lease->block_fast_hits;
+  psp_emitted_increment_metric(lease->block_fast_hits);
   return PSP_EMITTED_FAST;
 }
 
@@ -471,7 +581,8 @@ static inline psp_emitted_result psp_emitted_load_scalar(
   }
   if (context->active_block_token == 0 ||
       *context->active_block_token != 0) {
-    psp_emitted_context_revoke_block(context);
+    (void)psp_emitted_context_barrier(context,
+                                      PSP_EMITTED_BARRIER_SLOW_PATH);
     return PSP_EMITTED_ERROR;
   }
   if (site->owner != context || context->owner_cookie == 0 ||
@@ -487,17 +598,17 @@ static inline psp_emitted_result psp_emitted_load_scalar(
     return PSP_EMITTED_DEOPT;
   }
   if (!psp_emitted_site_hits(context, site, address)) {
-    ++*context->guard_misses;
+    psp_emitted_increment_metric(context->guard_misses);
     if (site->line_bytes != 0 && site->set_generation != 0 &&
         site->line_number == address / site->line_size &&
         (site->generation == 0 || *site->set_generation == 0 ||
          site->generation != *site->set_generation)) {
-      ++*context->generation_rejects;
+      psp_emitted_increment_metric(context->generation_rejects);
     }
     return context->slow_load(context, site, address, size, value);
   }
   if (*site->clock == UINT64_MAX) {
-    ++*context->guard_misses;
+    psp_emitted_increment_metric(context->guard_misses);
     return context->slow_load(context, site, address, size, value);
   }
   *site->age = ++*site->clock;
@@ -506,7 +617,7 @@ static inline psp_emitted_result psp_emitted_load_scalar(
               << (index * 8u);
   }
   *value = result;
-  ++*context->fast_hits;
+  psp_emitted_increment_metric(context->fast_hits);
   return PSP_EMITTED_FAST;
 }
 
@@ -523,7 +634,8 @@ static inline psp_emitted_result psp_emitted_store_scalar(
   }
   if (context->active_block_token == 0 ||
       *context->active_block_token != 0) {
-    psp_emitted_context_revoke_block(context);
+    (void)psp_emitted_context_barrier(context,
+                                      PSP_EMITTED_BARRIER_SLOW_PATH);
     return PSP_EMITTED_ERROR;
   }
   if (site->owner != context || context->owner_cookie == 0 ||
@@ -539,17 +651,17 @@ static inline psp_emitted_result psp_emitted_store_scalar(
     return PSP_EMITTED_DEOPT;
   }
   if (!psp_emitted_site_hits(context, site, address)) {
-    ++*context->guard_misses;
+    psp_emitted_increment_metric(context->guard_misses);
     if (site->line_bytes != 0 && site->set_generation != 0 &&
         site->line_number == address / site->line_size &&
         (site->generation == 0 || *site->set_generation == 0 ||
          site->generation != *site->set_generation)) {
-      ++*context->generation_rejects;
+      psp_emitted_increment_metric(context->generation_rejects);
     }
     return context->slow_store(context, site, address, size, value);
   }
   if (*site->clock == UINT64_MAX) {
-    ++*context->guard_misses;
+    psp_emitted_increment_metric(context->guard_misses);
     return context->slow_store(context, site, address, size, value);
   }
   *site->age = ++*site->clock;
@@ -558,7 +670,7 @@ static inline psp_emitted_result psp_emitted_store_scalar(
         (uint8_t)(value >> (index * 8u));
   }
   *site->dirty = 1;
-  ++*context->fast_hits;
+  psp_emitted_increment_metric(context->fast_hits);
   return PSP_EMITTED_FAST;
 }
 

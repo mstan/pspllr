@@ -175,7 +175,9 @@ target_link_libraries(psprecomp-corpus-runner-test PRIVATE
   psprecomp::corpus-runner)
 target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
   PSP_LSU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.prx"
-  PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected")
+  PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected"
+  PSP_CPU_BRANCH_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.prx"
+  PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected")
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
 

@@ -2,7 +2,6 @@
 
 #include "cpu_state.hpp"
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -10,33 +9,9 @@
 
 namespace psprecomp::corpus {
 
-struct CodeFingerprint final {
-  std::uint32_t relative_address{};
-  std::array<std::uint32_t, 4> words{};
-};
-
-// A corpus lane is intentionally narrower than a PSP process. Every host
-// boundary and executable entry must be pinned to one exact input artifact.
-struct ExecutionManifest final {
-  std::string artifact_id;
-  std::string artifact_sha256;
-  std::uint64_t artifact_size{};
-  std::uint32_t load_address{};
-  std::uint32_t test_main_relative_address{};
-  std::uint32_t semihost_output_relative_address{};
-  std::uint32_t semihost_putchar_relative_address{};
-  CodeFingerprint test_main_fingerprint;
-  CodeFingerprint semihost_output_fingerprint;
-  CodeFingerprint semihost_putchar_fingerprint;
-  std::uint32_t initial_stack_pointer{0x09fff000U};
-  std::uint32_t return_sentinel{0x0badf00cU};
-  std::uint8_t semihost_putchar_value{'\n'};
-  std::size_t maximum_format_bytes{256U};
-  std::size_t maximum_transcript_bytes{4096U};
-};
-
 enum class RunStatus : std::uint8_t {
   HarnessAssistedComplete,
+  UnknownFixture,
   ManifestMismatch,
   InstructionBudget,
   CpuFault,
@@ -44,6 +19,27 @@ enum class RunStatus : std::uint8_t {
   OutputRejected,
   ReturnRejected,
   NoRunnableCpu,
+  HostFailure,
+};
+
+// Fixed adversarial mutations of the private fixture registry. This is a
+// DEV_ORACLE test seam, not a caller-configurable execution manifest.
+enum class RejectionProbe : std::uint8_t {
+  None,
+  LiveFingerprintMismatch,
+  LiveBoundaryFingerprintMismatch,
+  UnalignedEntry,
+  EntryAtImport,
+  EntryAtGatedInstruction,
+  InvalidOutputReturnAddress,
+  DelaySlotOutputEntry,
+  DisallowedFormatAddress,
+  FormatContentMismatch,
+  InvalidPutcharValue,
+  OutputAtImport,
+  DuplicateBoundary,
+  SentinelInImage,
+  HostException,
 };
 
 struct RunResult final {
@@ -61,13 +57,21 @@ struct RunResult final {
 [[nodiscard]] std::string sha256_hex(
     const std::vector<std::uint8_t>& bytes);
 
-// Executes a hash-pinned test-main directly. The only modeled service is the
-// manifest-pinned semihost transcript entry (the artifact's statically linked
-// formatter), and that boundary accepts literals plus %08X only. Imports and
-// every other boundary fail closed. HarnessAssistedComplete is a development
-// oracle result, not evidence that the PRX or PSP kernel ran end to end.
-[[nodiscard]] RunResult run_strict(const std::string& artifact_path,
-                                   const ExecutionManifest& manifest,
-                                   std::size_t instruction_budget);
+// canonical_artifact_id is an exact lookup key into a compiled immutable
+// fixture registry. The host path supplies bytes only; size, SHA-256,
+// relocated fingerprints, and the registered policy establish identity. No
+// caller-provided semihost policy is accepted.
+[[nodiscard]] RunResult run_registered(
+    const std::string& artifact_path,
+    const std::string& canonical_artifact_id,
+    std::size_t instruction_budget,
+    std::size_t transcript_budget = 4096U);
+
+[[nodiscard]] RunResult run_rejection_probe(
+    const std::string& artifact_path,
+    const std::string& canonical_artifact_id,
+    std::size_t instruction_budget,
+    RejectionProbe probe,
+    std::size_t transcript_budget = 4096U);
 
 }  // namespace psprecomp::corpus

@@ -116,6 +116,11 @@ class EmittedModel final : public EmittedMemoryModel {
     context_.block_fast_hits = &stats_.block_fast_hits;
     context_.block_deopts = &stats_.block_deopts;
     context_.block_revocations = &stats_.block_revocations;
+    context_.active_block_core = &active_block_core_;
+    context_.barrier_owner = &context_;
+    context_.barrier_reason_counts = barrier_reason_counts_.data();
+    context_.barrier_reason_count =
+        static_cast<std::uint32_t>(barrier_reason_counts_.size());
     context_.abi_version = PSP_EMITTED_ABI_VERSION;
     context_.address_limit = static_cast<std::uint32_t>(ram_.size());
     reset_sites();
@@ -124,7 +129,7 @@ class EmittedModel final : public EmittedMemoryModel {
  public:
 
   std::optional<Observation> apply(const Action& action) override {
-    revoke_active_block();
+    barrier_for_action(action);
     validate_action(action);
     switch (action.kind) {
       case ActionKind::CachedRead:
@@ -173,7 +178,7 @@ class EmittedModel final : public EmittedMemoryModel {
   }
 
   std::uint64_t drain_and_snapshot() override {
-    revoke_active_block();
+    barrier(PSP_EMITTED_BARRIER_CACHE_OPERATION);
     drain(main_.data);
     drain(me_.data);
     invalidate_all(main_.data);
@@ -191,7 +196,7 @@ class EmittedModel final : public EmittedMemoryModel {
   std::string name() const override { return "emitted-inline-accessor"; }
 
   void begin_emitted_block() override {
-    revoke_active_block();
+    barrier(PSP_EMITTED_BARRIER_DISPATCHER_EXIT);
     reset_sites();
     ++stats_.blocks;
   }
@@ -221,7 +226,10 @@ class EmittedModel final : public EmittedMemoryModel {
   EmittedStats stats_{};
   psp_emitted_context context_{};
   std::array<psp_emitted_site, 4> sites_{};
+  std::array<std::uint64_t, PSP_EMITTED_BARRIER_REASON_COUNT>
+      barrier_reason_counts_{};
   std::uint64_t active_block_token_{};
+  std::uint8_t active_block_core_{UINT8_MAX};
   std::uint64_t next_block_token_{1};
 
   EmittedCpu& cpu(Cpu id) { return id == Cpu::Main ? main_ : me_; }
@@ -272,11 +280,40 @@ class EmittedModel final : public EmittedMemoryModel {
     return cache.bytes.data() + slot * cache.geometry.line_size;
   }
 
-  void revoke_active_block() {
-    if (active_block_token_ != 0) {
-      active_block_token_ = 0;
-      ++stats_.block_revocations;
+  void barrier(const psp_emitted_barrier_reason reason) {
+    if (psp_emitted_context_barrier(&context_, reason) != PSP_EMITTED_FAST) {
+      throw std::runtime_error("emitted cache barrier failed closed");
     }
+  }
+
+  void barrier_for_action(const Action& action) {
+    if (active_block_token_ != 0U && active_block_core_ != UINT8_MAX &&
+        action.kind != ActionKind::DeviceRead &&
+        action.kind != ActionKind::DeviceWrite &&
+        active_block_core_ !=
+            static_cast<std::uint8_t>(action.cpu == Cpu::MediaEngine ? 1U
+                                                                     : 0U)) {
+      barrier(PSP_EMITTED_BARRIER_CORE_HANDOFF);
+    }
+    switch (action.kind) {
+      case ActionKind::CachedRead:
+      case ActionKind::CachedWrite:
+      case ActionKind::InstructionFetch:
+        barrier(PSP_EMITTED_BARRIER_DISPATCHER_EXIT);
+        return;
+      case ActionKind::UncachedRead:
+      case ActionKind::UncachedWrite:
+        barrier(PSP_EMITTED_BARRIER_SLOW_PATH);
+        return;
+      case ActionKind::DeviceRead:
+      case ActionKind::DeviceWrite:
+        barrier(PSP_EMITTED_BARRIER_DEVICE_ACTION);
+        return;
+      case ActionKind::CacheOperation:
+        barrier(PSP_EMITTED_BARRIER_CACHE_OPERATION);
+        return;
+    }
+    barrier(PSP_EMITTED_BARRIER_SLOW_PATH);
   }
 
   static void rebase_clock(EmittedCache& cache) {
@@ -320,7 +357,6 @@ class EmittedModel final : public EmittedMemoryModel {
   }
 
   std::size_t acquire(EmittedCache& cache, std::uint32_t address) {
-    revoke_active_block();
     if (cache.clock == std::numeric_limits<std::uint64_t>::max()) {
       rebase_clock(cache);
     }
@@ -389,7 +425,10 @@ class EmittedModel final : public EmittedMemoryModel {
       psp_emitted_context* context, psp_emitted_site* site_value,
       std::uint32_t address, std::uint32_t size, std::uint32_t* value) {
     auto& self = *static_cast<EmittedModel*>(context->opaque);
-    self.revoke_active_block();
+    if (psp_emitted_context_barrier(context, PSP_EMITTED_BARRIER_SLOW_PATH) !=
+        PSP_EMITTED_FAST) {
+      return PSP_EMITTED_ERROR;
+    }
     if (site_value->owner != context ||
         site_value->owner_cookie != context->owner_cookie ||
         site_value->cpu > 1 ||
@@ -413,7 +452,10 @@ class EmittedModel final : public EmittedMemoryModel {
       psp_emitted_context* context, psp_emitted_site* site_value,
       std::uint32_t address, std::uint32_t size, std::uint32_t value) {
     auto& self = *static_cast<EmittedModel*>(context->opaque);
-    self.revoke_active_block();
+    if (psp_emitted_context_barrier(context, PSP_EMITTED_BARRIER_SLOW_PATH) !=
+        PSP_EMITTED_FAST) {
+      return PSP_EMITTED_ERROR;
+    }
     if (site_value->owner != context ||
         site_value->owner_cookie != context->owner_cookie ||
         site_value->cpu > 1 ||

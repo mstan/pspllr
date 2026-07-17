@@ -28,10 +28,12 @@ class SchedulerHooks {
   // These are semantic runtime hooks, not optional tracing callbacks. Any
   // queued event requires an implementation so cache/native leases are
   // revoked before the event and the event itself cannot disappear. A hook
-  // failure is process-fatal rather than a recoverable partial event.
+  // rejection stops the scheduler at the pre-effect frontier; the event or
+  // interrupt remains pending and receives no partial delivery.
   virtual ~SchedulerHooks() = default;
-  virtual void before_barrier(BarrierReason reason, CoreId from, CoreId to,
-                              std::uint64_t cycle) noexcept = 0;
+  [[nodiscard]] virtual bool before_barrier(
+      BarrierReason reason, CoreId from, CoreId to,
+      std::uint64_t cycle) noexcept = 0;
   virtual void deliver_event(const ScheduledEvent& event, CpuState& main,
                              CpuState& media_engine) noexcept = 0;
 };
@@ -54,6 +56,7 @@ enum class StopReason : std::uint8_t {
   NoRunnableCpu,
   CpuFault,
   InstructionBoundary,
+  BarrierRejected,
 };
 
 struct RunSummary final {

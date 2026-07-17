@@ -42,6 +42,8 @@ int main(void) {
   uint64_t block_fast_hits = 0;
   uint64_t block_deopts = 0;
   uint64_t block_revocations = 0;
+  uint8_t active_block_core = UINT8_MAX;
+  uint64_t barrier_reason_counts[PSP_EMITTED_BARRIER_REASON_COUNT] = {0};
   uint32_t value = 0;
   psp_emitted_context context = {
       .owner_cookie = 11,
@@ -57,8 +59,12 @@ int main(void) {
       .block_fast_hits = &block_fast_hits,
       .block_deopts = &block_deopts,
       .block_revocations = &block_revocations,
+      .active_block_core = &active_block_core,
       .abi_version = PSP_EMITTED_ABI_VERSION,
-      .address_limit = 64};
+      .address_limit = 64,
+      .barrier_owner = &context,
+      .barrier_reason_counts = barrier_reason_counts,
+      .barrier_reason_count = PSP_EMITTED_BARRIER_REASON_COUNT};
   psp_emitted_site site = {&context, 11,   line, &dirty, &age, &clock,
                            &generation, 7, 0,    64,     0,    0, {0, 0}};
   psp_emitted_block block = {0};
@@ -81,18 +87,23 @@ int main(void) {
       block_authorizations != 1 || block_fast_hits != 2) {
     return 2;
   }
-  psp_emitted_block_release(&block);
-  if (psp_emitted_load_u32(&context, &site, 4, 0) != PSP_EMITTED_ERROR) {
+  if (psp_emitted_block_barrier(&block, PSP_EMITTED_BARRIER_GUEST_CALL) !=
+          PSP_EMITTED_FAST ||
+      active_block_token != 0 || active_block_core != UINT8_MAX ||
+      barrier_reason_counts[PSP_EMITTED_BARRIER_GUEST_CALL] != 1) {
     return 3;
+  }
+  if (psp_emitted_load_u32(&context, &site, 4, 0) != PSP_EMITTED_ERROR) {
+    return 4;
   }
   context.abi_version = 0;
   if (psp_emitted_load_u32(&context, &site, 4, &value) != PSP_EMITTED_ERROR) {
-    return 4;
+    return 5;
   }
   context.abi_version = PSP_EMITTED_ABI_VERSION;
   site.cpu = 2;
   if (psp_emitted_load_u32(&context, &site, 4, &value) != PSP_EMITTED_ERROR) {
-    return 5;
+    return 6;
   }
   return 0;
 }

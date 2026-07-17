@@ -605,7 +605,7 @@ int main() {
   std::cerr << "Benchmark requires a Release configuration.\n";
   return EXIT_FAILURE;
 #endif
-  std::cout << "NARROW / PROVISIONAL ABI-v2 block-lease benchmark\n"
+  std::cout << "NARROW / PROVISIONAL ABI-v3 block-lease benchmark\n"
                "This executable does not select or freeze an emitted ABI.\n";
   print_build();
   std::cout << "method: actual noinline C symbols with exactly N={1,4,16} "
