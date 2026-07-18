@@ -62,6 +62,8 @@ struct PspCompiledRuntime::Impl final {
   pcpu::CapturedFetchOutcome captured_fetch_outcome{};
   std::uint32_t captured_expected_word{};
   std::uint32_t captured_exit_reason{};
+  std::uint32_t captured_exit_detail{};
+  std::uint32_t captured_exit_address{};
   bool entered{};
   bool instruction_active{};
   std::uint32_t instruction_pc{};
@@ -122,16 +124,33 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.store_memory = nullptr;
 }
 
+void clear_captured_fetch(PspCompiledRuntime::Impl& runtime) noexcept {
+  runtime.captured_fetch_pending = false;
+  runtime.captured_fetch_address = 0U;
+  runtime.captured_fetch_outcome = {};
+  runtime.captured_expected_word = 0U;
+  runtime.captured_exit_reason = 0U;
+  runtime.captured_exit_detail = 0U;
+  runtime.captured_exit_address = 0U;
+}
+
+bool abandon_captured_fetch(PspCompiledRuntime::Impl& runtime) noexcept {
+  if (!runtime.captured_fetch_pending) return true;
+  if (runtime.memory.abandon_captured_fetch(
+          &runtime, runtime.captured_fetch_ticket) !=
+      pcpu::MemoryCapabilityStatus::Success) {
+    return false;
+  }
+  clear_captured_fetch(runtime);
+  return true;
+}
+
 pcpu::MemoryCapabilityStatus release_dispatch(
     PspCompiledRuntime::Impl& runtime) noexcept {
   if (runtime.captured_fetch_pending) {
     static_cast<void>(runtime.memory.abandon_captured_fetch(
         &runtime, runtime.captured_fetch_ticket));
-    runtime.captured_fetch_pending = false;
-    runtime.captured_fetch_address = 0U;
-    runtime.captured_fetch_outcome = {};
-    runtime.captured_expected_word = 0U;
-    runtime.captured_exit_reason = 0U;
+    clear_captured_fetch(runtime);
   }
   if (!runtime.dispatch_claimed) {
     return pcpu::MemoryCapabilityStatus::Unsupported;
@@ -152,6 +171,9 @@ int captured_fetch_exit(PspCompiledRuntime::Impl& runtime,
                         const std::uint32_t detail,
                         const std::uint32_t address,
                         const std::uint32_t expected_word) noexcept {
+  runtime.captured_exit_reason = static_cast<std::uint32_t>(reason);
+  runtime.captured_exit_detail = detail;
+  runtime.captured_exit_address = address;
   initialize_exit(output);
   output.reason = static_cast<std::uint32_t>(reason);
   output.detail = detail;
@@ -344,6 +366,24 @@ int require_active(PspCompiledRuntime::Impl& runtime,
   return require_dispatch_identity(runtime, output);
 }
 
+bool captured_misaligned_sw_matches(
+    const PspCompiledRuntime::Impl& runtime, const std::uint32_t address,
+    const std::uint32_t size) noexcept {
+  if (!runtime.captured_fetch_pending || runtime.instruction == nullptr ||
+      runtime.instruction->id != pallegrex::InstructionId::kSw ||
+      size != 4U) {
+    return false;
+  }
+  const auto base_index =
+      static_cast<std::uint8_t>((runtime.raw_word >> 21U) & 31U);
+  const auto displacement = static_cast<std::uint32_t>(
+      static_cast<std::int32_t>(
+          static_cast<std::int16_t>(runtime.raw_word & UINT32_C(0xffff))));
+  const auto expected_address =
+      runtime.state.read_gpr(base_index) + displacement;
+  return address == expected_address && (address & 3U) != 0U;
+}
+
 int commit_instruction(PspCompiledRuntime::Impl& runtime,
                        PspCompiledExitV1& output, const bool delayed,
                        const std::uint32_t destination) {
@@ -359,6 +399,10 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
     return fail(runtime, output,
                 PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, 0U,
                 destination);
+  }
+  if (!abandon_captured_fetch(runtime)) {
+    return fail(runtime, output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
   }
   if (runtime.pending_store) {
     if (runtime.store_leased) {
@@ -477,13 +521,10 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
           PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
   const bool fetch_fault =
       captured_exit.reason == PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT;
-  const auto attested_detail =
-      fetch_fault
-          ? static_cast<std::uint32_t>(impl.captured_fetch_outcome.fault_kind)
-          : 0U;
-  const auto attested_address =
-      fetch_fault ? impl.captured_fetch_outcome.fault_address
-                  : impl.captured_fetch_address;
+  const bool data_store_fault =
+      captured_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT;
+  const auto attested_detail = impl.captured_exit_detail;
+  const auto attested_address = impl.captured_exit_address;
   const auto attested_raw_word =
       impl.captured_fetch_outcome.fetched
           ? impl.captured_fetch_outcome.word
@@ -504,11 +545,16 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       captured_exit.retired_instructions != impl.invocation_retired ||
       captured_exit.retired_cycles != impl.state.retired_cycles ||
       captured_exit.reserved != 0U ||
-      (!content_mismatch && !equal_word_exit && !fetch_fault) ||
+      (!content_mismatch && !equal_word_exit && !fetch_fault &&
+       !data_store_fault) ||
       (fetch_fault == impl.captured_fetch_outcome.fetched) ||
       (!fetch_fault &&
        ((captured_exit.raw_word != captured_exit.expected_word) !=
-        content_mismatch))) {
+        content_mismatch)) ||
+      (data_store_fault &&
+       (captured_exit.detail != static_cast<std::uint32_t>(
+                                      pcpu::MemoryFaultKind::AddressError) ||
+        (captured_exit.address & 3U) == 0U))) {
     return false;
   }
   pcpu::CapturedFetchOutcome accepted_outcome{};
@@ -523,11 +569,7 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
           impl.captured_fetch_outcome.fault_address) {
     return false;
   }
-  impl.captured_fetch_pending = false;
-  impl.captured_fetch_address = 0U;
-  impl.captured_fetch_outcome = {};
-  impl.captured_expected_word = 0U;
-  impl.captured_exit_reason = 0U;
+  clear_captured_fetch(impl);
   impl.dispatch_claimed = false;
   impl.invocation_generation = 0U;
   output = accepted_outcome.fetched
@@ -672,6 +714,8 @@ extern "C" int psprecomp_compiled_begin_instruction(
               memory_fault.kind, memory_fault.address};
           impl.captured_expected_word = expected_word;
           impl.captured_exit_reason = 0U;
+          impl.captured_exit_detail = 0U;
+          impl.captured_exit_address = 0U;
           break;
         default:
           return fail(impl, *output,
@@ -699,23 +743,8 @@ extern "C" int psprecomp_compiled_begin_instruction(
     }
     impl.raw_word = fetched_word;
     const auto retain_captured_exit = [&](const PspCompiledExitReason reason) {
-      impl.captured_exit_reason = static_cast<std::uint32_t>(reason);
       return captured_fetch_exit(impl, *output, reason, 0U, pc,
                                  expected_word);
-    };
-    const auto abandon_captured_fetch = [&]() {
-      if (!captured) return true;
-      if (impl.memory.abandon_captured_fetch(
-              &impl, impl.captured_fetch_ticket) !=
-          pcpu::MemoryCapabilityStatus::Success) {
-        return false;
-      }
-      impl.captured_fetch_pending = false;
-      impl.captured_fetch_address = 0U;
-      impl.captured_fetch_outcome = {};
-      impl.captured_expected_word = 0U;
-      impl.captured_exit_reason = 0U;
-      return true;
     };
     if (fetched_word != expected_word) {
       if (captured) {
@@ -744,7 +773,7 @@ extern "C" int psprecomp_compiled_begin_instruction(
     const auto cost = impl.timing.cost(decoded.instruction);
     if (cost == 0U || impl.state.retired_cycles >
                           std::numeric_limits<std::uint64_t>::max() - cost) {
-      if (!abandon_captured_fetch()) {
+      if (captured && !abandon_captured_fetch(impl)) {
         return fail(impl, *output,
                     PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
       }
@@ -769,10 +798,6 @@ extern "C" int psprecomp_compiled_begin_instruction(
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT, 0U, pc,
                   expected_word);
-    }
-    if (!abandon_captured_fetch()) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
     }
     impl.instruction_active = true;
     impl.instruction_pc = impl.state.pc;
@@ -866,10 +891,25 @@ extern "C" int psprecomp_compiled_store(
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, size, address);
     }
     if ((address & (size - 1U)) != 0U) {
+      if (captured_misaligned_sw_matches(impl, address, size)) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+            static_cast<std::uint32_t>(
+                pcpu::MemoryFaultKind::AddressError),
+            address, impl.captured_expected_word);
+      }
+      if (!abandon_captured_fetch(impl)) {
+        return fail(impl, *output,
+                    PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+      }
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
                   static_cast<std::uint32_t>(
                       pcpu::MemoryFaultKind::AddressError),
                   address);
+    }
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
     }
     impl.pending_store = true;
     impl.store_address = address;

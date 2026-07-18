@@ -141,7 +141,13 @@ class TestMemory final : public pcpu::Memory {
   bool store(const pcpu::CpuState&, const std::uint32_t address,
              const std::uint32_t value, const std::uint32_t size,
              pcpu::MemoryFault& fault) override {
+    ++stores;
     if (throw_on_store) throw std::runtime_error("replay store exception");
+    if (fail_first_store && stores == 1U) {
+      fault = {pcpu::MemoryFaultKind::BusError, address,
+               "first store rejected"};
+      return false;
+    }
     if (size != 4U || (address & 3U) != 0U) {
       fault = {pcpu::MemoryFaultKind::AddressError, address, "bad store"};
       return false;
@@ -175,11 +181,13 @@ class TestMemory final : public pcpu::Memory {
 
   std::unordered_map<std::uint32_t, std::uint32_t> words;
   std::size_t fetches{};
+  std::size_t stores{};
   const void* active_owner{};
   std::size_t release_attempts{};
   bool dispatch_enabled{};
   bool reject_release{};
   bool throw_on_store{};
+  bool fail_first_store{};
   bool throw_on_fetch{};
   bool reject_fetch{};
   bool corrupt_accepted_outcome{};
@@ -257,6 +265,16 @@ enum class AdapterMode {
   MutatedFetchExpected,
   UnsupportedLikely,
   UnsupportedUnknown,
+  MisalignedStore,
+  MisalignedStoreInDelaySlot,
+  MismatchedStoreCall,
+  MismatchedStoreSize,
+  AlignedStoreFailure,
+  MutatedStoreReason,
+  MutatedStoreDetail,
+  MutatedStoreAddress,
+  MutatedStoreRaw,
+  MutatedStoreExpected,
   LyingActive,
   MalformedOutput,
   WrongConvention,
@@ -272,7 +290,8 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
                        const std::uint32_t entry_pc = kEntry)
       : mode(supplied_mode), descriptor(block(entry_pc)) {
     if (mode == AdapterMode::ControlInDelaySlot ||
-        mode == AdapterMode::FetchFaultInDelaySlot) {
+        mode == AdapterMode::FetchFaultInDelaySlot ||
+        mode == AdapterMode::MisalignedStoreInDelaySlot) {
       descriptor.entry_next_pc = kEntry + 0x100U;
       descriptor.entry_in_delay_slot = 1U;
       descriptor.entry_delay_slot_owner_pc = kEntry - 4U;
@@ -348,6 +367,20 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       expected = UINT32_C(0x50000000);  // beql zero,zero,0
     } else if (mode == AdapterMode::UnsupportedUnknown) {
       expected = UINT32_C(0xffffffff);
+    } else if (mode == AdapterMode::MisalignedStore ||
+               mode == AdapterMode::MisalignedStoreInDelaySlot ||
+               mode == AdapterMode::MismatchedStoreCall ||
+               mode == AdapterMode::MismatchedStoreSize ||
+               mode == AdapterMode::AlignedStoreFailure ||
+               mode == AdapterMode::MutatedStoreReason ||
+               mode == AdapterMode::MutatedStoreDetail ||
+               mode == AdapterMode::MutatedStoreAddress ||
+               mode == AdapterMode::MutatedStoreRaw ||
+               mode == AdapterMode::MutatedStoreExpected) {
+      expected = UINT32_C(0xac220001);  // sw v0,1(at)
+    }
+    if (mode == AdapterMode::AlignedStoreFailure) {
+      expected = UINT32_C(0xac220000);  // sw v0,0(at)
     }
     if (psprecomp_compiled_begin_instruction(&runtime, descriptor.entry_pc,
                                               expected,
@@ -376,6 +409,54 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
         output.expected_word ^= 1U;
       }
       return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+    }
+    if (mode == AdapterMode::MisalignedStore ||
+        mode == AdapterMode::MisalignedStoreInDelaySlot ||
+        mode == AdapterMode::MismatchedStoreCall ||
+        mode == AdapterMode::MismatchedStoreSize ||
+        mode == AdapterMode::MutatedStoreReason ||
+        mode == AdapterMode::MutatedStoreDetail ||
+        mode == AdapterMode::MutatedStoreAddress ||
+        mode == AdapterMode::MutatedStoreRaw ||
+        mode == AdapterMode::MutatedStoreExpected) {
+      if (psprecomp_compiled_write_gpr(
+              &runtime, 7U, UINT32_C(0x77777777), &output) == 0) {
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      const auto store_address =
+          mode == AdapterMode::MismatchedStoreCall
+              ? UINT32_C(0x2005)
+              : UINT32_C(0x2001);
+      const auto store_size =
+          mode == AdapterMode::MismatchedStoreSize ? 2U : 4U;
+      if (psprecomp_compiled_store(
+              &runtime, store_address, 0U, store_size, &output) == 0) {
+        if (mode == AdapterMode::MutatedStoreReason) {
+          output.reason = PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH;
+        } else if (mode == AdapterMode::MutatedStoreDetail) {
+          output.detail = static_cast<std::uint32_t>(
+              pcpu::MemoryFaultKind::BusError);
+        } else if (mode == AdapterMode::MutatedStoreAddress) {
+          output.address ^= 4U;
+        } else if (mode == AdapterMode::MutatedStoreRaw) {
+          output.raw_word ^= 1U;
+        } else if (mode == AdapterMode::MutatedStoreExpected) {
+          output.expected_word ^= 1U;
+        }
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      require(false, "misaligned generated store did not exit");
+    }
+    if (mode == AdapterMode::AlignedStoreFailure) {
+      if (psprecomp_compiled_store(
+              &runtime, UINT32_C(0x2000), UINT32_C(0x12345678), 4U,
+              &output) == 0) {
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      if (psprecomp_compiled_retire_linear(&runtime, &output) == 0) {
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      require(false, "rejected aligned generated store retired");
     }
     if (psprecomp_compiled_retire_linear(&runtime, &output) == 0) {
       return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
@@ -448,14 +529,27 @@ struct Fixture final {
       : main(pcpu::CoreId::Main, kEntry),
         media_engine(pcpu::CoreId::MediaEngine),
         registry({mode == AdapterMode::ControlInDelaySlot ||
-                           mode == AdapterMode::FetchFaultInDelaySlot
+                           mode == AdapterMode::FetchFaultInDelaySlot ||
+                           mode == AdapterMode::MisalignedStoreInDelaySlot
                        ? delay_artifact()
                        : artifact()}),
         program(mode, id),
         dispatcher(registry, program) {
     main.provenance = provenance();
+    if (mode == AdapterMode::MisalignedStore ||
+        mode == AdapterMode::MisalignedStoreInDelaySlot ||
+        mode == AdapterMode::MismatchedStoreCall ||
+        mode == AdapterMode::MismatchedStoreSize ||
+        mode == AdapterMode::MutatedStoreReason ||
+        mode == AdapterMode::MutatedStoreDetail ||
+        mode == AdapterMode::MutatedStoreAddress ||
+        mode == AdapterMode::MutatedStoreRaw ||
+        mode == AdapterMode::MutatedStoreExpected) {
+      main.write_gpr(1U, UINT32_C(0x2000));
+    }
     if (mode == AdapterMode::ControlInDelaySlot ||
-        mode == AdapterMode::FetchFaultInDelaySlot) {
+        mode == AdapterMode::FetchFaultInDelaySlot ||
+        mode == AdapterMode::MisalignedStoreInDelaySlot) {
       main.next_pc = kEntry + 0x100U;
       main.in_delay_slot = true;
       main.delay_slot_owner_pc = kEntry - 4U;
@@ -960,6 +1054,222 @@ void test_captured_fetch_and_content_precede_expected_decode() {
   }
 }
 
+void test_captured_misaligned_sw_matches_interpreter() {
+  constexpr std::uint32_t kMisalignedSw = UINT32_C(0xac220001);
+  for (const auto mode : {AdapterMode::MisalignedStore,
+                          AdapterMode::MisalignedStoreInDelaySlot}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = kMisalignedSw;
+
+    auto expected = fixture.main;
+    TestMemory expected_memory;
+    expected_memory.words[kEntry] = kMisalignedSw;
+    const auto expected_step =
+        fixture.interpreter.step(expected, expected_memory);
+    require(expected_step.status == pcpu::StepStatus::ExceptionEntered,
+            "misaligned SW oracle did not enter an exception");
+    expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    const bool delay = mode == AdapterMode::MisalignedStoreInDelaySlot;
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                result.instructions == 1U && result.cycle == 1U &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT &&
+                result.compiled_exit.detail == static_cast<std::uint32_t>(
+                                                   pcpu::MemoryFaultKind::AddressError) &&
+                result.compiled_exit.address == UINT32_C(0x2001) &&
+                result.compiled_exit.raw_word == kMisalignedSw &&
+                result.compiled_exit.expected_word == kMisalignedSw &&
+                pcpu::same_cpu_state(fixture.main, expected) &&
+                fixture.main.read_gpr(7U) == 0U &&
+                fixture.memory.fetches == 1U && fixture.memory.stores == 0U &&
+                expected_memory.stores == 0U &&
+                fixture.memory.accepted_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr &&
+                (!delay ||
+                 ((fixture.main.cop0.cause & UINT32_C(0x80000000)) != 0U &&
+                  fixture.main.cop0.epc == kEntry - 4U)),
+            "captured misaligned SW diverged from interpreter exception state");
+  }
+}
+
+void test_captured_misaligned_sw_retires_before_due_event() {
+  Fixture fixture(AdapterMode::MisalignedStore);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.words[kEntry] = UINT32_C(0xac220001);
+  TestHooks hooks;
+  fixture.scheduler.schedule(1U, pcpu::CoreId::Main, 41U);
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing, &hooks);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && result.events == 1U &&
+              hooks.events == 1U &&
+              hooks.delivered_main_pc == fixture.main.pc &&
+              hooks.delivered_main_cause == fixture.main.cop0.cause &&
+              hooks.delivered_main_epc == fixture.main.cop0.epc &&
+              hooks.delivered_main_bad_virtual_address == UINT32_C(0x2001) &&
+              fixture.main.retired_cycles == 1U &&
+              fixture.memory.fetches == 1U && fixture.memory.stores == 0U &&
+              fixture.memory.accepted_fetches == 1U,
+          "captured misaligned SW did not fault before cycle-one event delivery");
+}
+
+void test_misaligned_sw_requires_exact_generated_semantics() {
+  constexpr std::uint32_t kMisalignedSw = UINT32_C(0xac220001);
+  for (const auto mode : {AdapterMode::MismatchedStoreCall,
+                          AdapterMode::MismatchedStoreSize}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = kMisalignedSw;
+    const auto before = fixture.main;
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::CompiledExit &&
+                result.instructions == 0U &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT &&
+                pcpu::same_cpu_state(fixture.main, before) &&
+                fixture.memory.fetches == 1U && fixture.memory.stores == 0U &&
+                fixture.memory.accepted_fetches == 0U &&
+                fixture.memory.abandoned_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr,
+            "mismatched generated store call reached captured replay");
+  }
+}
+
+void test_captured_store_fault_attestation_mutations_are_rejected() {
+  constexpr std::uint32_t kMisalignedSw = UINT32_C(0xac220001);
+  for (const auto mode : {AdapterMode::MutatedStoreReason,
+                          AdapterMode::MutatedStoreDetail,
+                          AdapterMode::MutatedStoreAddress,
+                          AdapterMode::MutatedStoreRaw,
+                          AdapterMode::MutatedStoreExpected}) {
+    Fixture fixture(mode);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = kMisalignedSw;
+    const auto before = fixture.main;
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation &&
+                result.instructions == 0U &&
+                pcpu::same_cpu_state(fixture.main, before) &&
+                fixture.memory.fetches == 1U && fixture.memory.stores == 0U &&
+                fixture.memory.accepted_fetches == 0U &&
+                fixture.memory.abandoned_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr,
+            "mutated store-fault attestation reached replay or leaked authority");
+  }
+}
+
+void test_misaligned_sw_without_capture_stays_terminal() {
+  Fixture fixture(AdapterMode::MisalignedStore);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.words[kEntry] = UINT32_C(0xac220001);
+  const auto before = fixture.main;
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+              result.instructions == 0U &&
+              pcpu::same_cpu_state(fixture.main, before) &&
+              fixture.memory.fetches == 1U && fixture.memory.stores == 0U &&
+              fixture.memory.accepted_fetches == 0U &&
+              fixture.memory.release_attempts == 1U &&
+              fixture.memory.active_owner == nullptr,
+          "capture-unsupported misaligned SW lost terminal behavior");
+}
+
+void test_aligned_store_failure_is_never_retried() {
+  Fixture fixture(AdapterMode::AlignedStoreFailure);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.fail_first_store = true;
+  fixture.memory.words[kEntry] = UINT32_C(0xac220000);
+  fixture.main.write_gpr(1U, UINT32_C(0x2000));
+  fixture.main.write_gpr(2U, UINT32_C(0x12345678));
+  const auto before = fixture.main;
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
+              result.instructions == 0U &&
+              result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT &&
+              result.compiled_exit.detail == static_cast<std::uint32_t>(
+                                                 pcpu::MemoryFaultKind::BusError) &&
+              pcpu::same_cpu_state(fixture.main, before) &&
+              fixture.memory.stores == 1U &&
+              fixture.memory.words.find(UINT32_C(0x2000)) ==
+                  fixture.memory.words.end() &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 0U &&
+              fixture.memory.abandoned_fetches == 1U &&
+              !fixture.memory.capture_pending &&
+              fixture.memory.active_owner == nullptr,
+          "aligned store failure was replayed or attempted twice");
+}
+
+void test_machine_memory_captured_misaligned_sw_matches_interpreter() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t kMisalignedSw = UINT32_C(0xac220001);
+  require(interpreted_memory.device_write(kEntry, kMisalignedSw, 4U, fault) &&
+              compiled_memory.device_write(kEntry, kMisalignedSw, 4U, fault),
+          "MachineMemory misaligned-SW setup failed");
+
+  pcpu::CpuState interpreted(pcpu::CoreId::Main, kEntry);
+  pcpu::CpuState interpreted_me(pcpu::CoreId::MediaEngine);
+  interpreted.provenance = provenance();
+  interpreted.write_gpr(1U, UINT32_C(0x2000));
+  interpreted_me.runnable = false;
+  auto compiled = interpreted;
+  auto compiled_me = interpreted_me;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  pcpu::CooperativeScheduler interpreted_scheduler;
+  const auto interpreted_result = interpreted_scheduler.run(
+      interpreted, interpreted_me, interpreted_memory, interpreter, 1U,
+      timing);
+
+  pdispatch::CompiledBlockRegistry registry({artifact()});
+  TestProgram program(AdapterMode::MisalignedStore);
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CooperativeScheduler compiled_scheduler;
+  const auto compiled_result = dispatcher.run(
+      compiled, compiled_me, compiled_memory, interpreter, compiled_scheduler,
+      1U, timing);
+  require(interpreted_result.reason == pcpu::StopReason::InstructionBudget &&
+              compiled_result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              compiled_result.instructions == 1U &&
+              pcpu::same_cpu_state(compiled, interpreted) &&
+              pcpu::same_cpu_state(compiled_me, interpreted_me) &&
+              compiled_memory.cosim_checkpoint() ==
+                  interpreted_memory.cosim_checkpoint(),
+          "MachineMemory captured misaligned SW diverged from interpreter");
+}
+
 void test_captured_equal_word_attestation_mutations_are_rejected() {
   for (const auto mode : {AdapterMode::MutatedPostFetchReason,
                           AdapterMode::MutatedPostFetchDetail,
@@ -1404,12 +1714,19 @@ int main() {
   test_fetch_fault_without_capture_stays_terminal();
   test_equal_word_capture_unsupported_and_likely_replays();
   test_captured_fetch_and_content_precede_expected_decode();
+  test_captured_misaligned_sw_matches_interpreter();
+  test_captured_misaligned_sw_retires_before_due_event();
+  test_misaligned_sw_requires_exact_generated_semantics();
+  test_captured_store_fault_attestation_mutations_are_rejected();
+  test_misaligned_sw_without_capture_stays_terminal();
+  test_aligned_store_failure_is_never_retried();
   test_captured_equal_word_attestation_mutations_are_rejected();
   test_captured_equal_match_is_abandoned_then_compiled();
   test_captured_replay_host_exception_is_terminal();
   test_throwing_captured_fetch_is_terminal_and_releases_dispatch();
   test_mutated_mismatch_attestation_is_rejected_and_abandoned();
   test_machine_memory_captured_replay_matches_interpreter();
+  test_machine_memory_captured_misaligned_sw_matches_interpreter();
   test_machine_memory_captured_fetch_fault_matches_interpreter();
   test_interpreter_miss_fault_keeps_fault_status();
   test_invalid_registry_state_is_not_a_fallback();

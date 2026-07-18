@@ -68,6 +68,13 @@ admission. They cross invalid expected words with mapped mismatch, missing, and
 throwing fetches; replay equal unknown and taken likely words through a one-shot
 capture; and preserve zero-fetch protocol/provenance/budget/event rejection.
 
+That dispatcher test also replays an exactly attested pre-memory misaligned
+`SW` in normal and delay-slot state. It compares complete interpreter CPU and
+canonical `MachineMemory` state, cycle-one event observation, zero data-store
+attempts, staged-write discard, captureless fallback, and mutated exit fields.
+A wrong generated address or size is barred from replay, while an aligned
+fail-once store proves generic data faults make one attempt and remain terminal.
+
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
 Reviewed, lawful PSP captures from `../docs/HARDWARE_ORACLE.md` become

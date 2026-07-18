@@ -87,8 +87,10 @@ typedef struct PspCompiledExitV1 {
  * is outside the callable ABI contract because no terminal record can be
  * returned to the dispatcher.
  *
- * DATA_STORE_FAULT and HOST_EXCEPTION are safe compiled-tier exits. This ABI
- * does not yet promise precise guest exception entry or exact fallback replay.
+ * DATA_STORE_FAULT and HOST_EXCEPTION are safe compiled-tier exits. The outer
+ * dispatcher can precisely replay only an attested pre-memory misaligned SW
+ * fault retained by capable memory; other data faults and host exceptions do
+ * not promise precise guest exception entry or fallback replay.
  */
 int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
                              const PspCompiledBlockV1* block,

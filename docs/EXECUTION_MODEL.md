@@ -227,3 +227,12 @@ memory can replay an equal unsupported word without fetching twice. Dual-core
 scheduling/handoff, broader captured
 outcomes, calls/imports/mapping barriers, and dynamic promotion remain separate
 open work.
+
+One generated-body exit is also eligible: a decoded `SW` with an exactly
+attested generated size/effective address that is misaligned before any
+data-memory operation. The fetch ticket remains live through pure GPR
+reads/staging, the runtime discards staging, and accepted replay enters the
+interpreter's precise AddressErrorStore path without refetching. Every aligned
+store abandons capture before lease, classification, or store activity. Thus a
+generic store failure is never retried; it and all protocol, authority,
+classification, barrier, and host failures remain terminal.

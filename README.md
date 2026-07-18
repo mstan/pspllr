@@ -276,6 +276,16 @@ cleanup, and branch-likely replay probes. This closes universal semantic
 fetch-before-decode ordering, not general post-fetch replay, dual-core
 dispatch, call/import/mapping barriers, full corpus cosim, or M1.
 
+The captured handoff now reaches one generated-body fault: a misaligned `SW`
+detected before any data-memory access. Replay is admitted only when the store
+size and effective address exactly match the fetched instruction and live base
+register. Staged generated writes are discarded, the interpreter consumes the
+retained word without another fetch, and normal/delay-slot exception state plus
+canonical cache/memory state matches exactly. Captureless memory remains
+terminal. A fail-once aligned-store probe makes exactly one store attempt and
+never replays, so this is not a claim for generic data faults or arbitrary body
+rollback. Both toolchains continue to pass all 32 registered tests.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

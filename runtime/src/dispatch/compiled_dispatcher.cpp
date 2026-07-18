@@ -286,7 +286,8 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
           compiled_exit.reason ==
               PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION ||
           compiled_exit.reason ==
-              PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT;
+              PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT ||
+          compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT;
       if (captured_fetch_exit) {
         cpu::StepResult replay;
         if (runtime.consume_captured_fetch_exit(compiled_exit, interpreter,

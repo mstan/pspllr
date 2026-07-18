@@ -77,6 +77,14 @@ and cleanup cannot double-fetch or leak dispatch authority. Protocol,
 identity/provenance, PC, budget, exhausted-cycle, and due-event checks remain
 pre-fetch by design.
 
+The first eligible generated-body exit is an attested misaligned `SW`. Its
+captured ticket survives only pure register reads/staging, and only when the
+generated size/address equals the fetched instruction's live effective address.
+The AddressError exit occurs before any memory capability or data access; replay
+discards staging and preserves exact normal/delay exception state. Aligned
+stores abandon the ticket before memory work, so generic store faults, host
+failures, and protocol/authority exits remain terminal and are never retried.
+
 `runtime/src/cosim` contains the first cycle-keyed same-process checkpoint
 protocol. It compares complete current Main/ME CPU state and a non-destructive
 canonical `MachineMemory` observation after the interpreter and compiled engine

@@ -334,6 +334,22 @@ frontier while preserving zero-fetch budget/event/provenance rejection. Both
 MinGW and MSVC pass all 32 registered tests. Remaining post-fetch body exits,
 dual-core dispatch, calls/imports/mapping barriers, full corpus cosim, and M1
 remain open.
+The first post-fetch body replay now covers only an equal decoded `SW` whose
+generated size and effective address exactly match the fetched encoding and
+whose address is misaligned. Capable memory retains the fetch ticket through
+side-effect-free GPR reads/staging; the runtime detects this AddressError before
+any lease, classification, or data-memory call, discards staging, and hands the
+word to the interpreter without a second instruction fetch. Normal and
+delay-slot exceptions match complete CPU state, including BadVAddr, EPC/BD,
+cycle-one event order, and canonical `MachineMemory` RAM/VRAM/cache/control
+state. Mutated reason/detail/address/word attestations reject atomically, and a
+wrong generated size or effective address cannot request replay. An aligned
+store that
+fails once is attempted exactly once and remains terminal, proving generic
+store faults cannot be accidentally retried. Both MinGW and MSVC pass all 32
+registered tests. Other data faults, remaining post-fetch body exits, precise
+compiled guest exceptions, dual-core dispatch, general calls, full corpus
+cosim, and M1 remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

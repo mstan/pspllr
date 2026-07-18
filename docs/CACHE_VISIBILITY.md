@@ -137,6 +137,13 @@ replay. Protocol, provenance, budget, cycle, and event admission remain
 pre-fetch, and generic memory without capture retains a terminal post-fetch
 exit.
 
+For the narrow misaligned-`SW` replay, the ticket may survive generated GPR
+staging only because the runtime verifies the fetched encoding's exact size and
+effective address and exits before a D-cache lease, classification, or store.
+Successful retirement and every aligned store abandon capture first. Exact
+MachineMemory comparison proves the interpreter's single I-cache transition and
+no D-cache/backing change; generic data faults remain non-replayable.
+
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and
 `HW-CACHE-002` in
