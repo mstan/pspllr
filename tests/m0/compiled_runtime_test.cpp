@@ -581,9 +581,9 @@ void likely_controls_fail_closed() {
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
                   label + " rejection reason");
     check(output.expected_word == word && output.pc == before.pc &&
-              output.next_pc == before.next_pc && memory.fetch_count == 0U &&
+              output.next_pc == before.next_pc && memory.fetch_count == 1U &&
               same_architectural_state(state, before),
-          label + " rejection fetched content or changed architecture");
+          label + " rejection did not fetch exactly once before decode");
   };
 
   reject_likely(kBranchLikely, pallegrex::ControlFlow::kBranchLikely,
@@ -633,6 +633,90 @@ void likely_controls_fail_closed() {
             call_state.read_gpr(31U) == 0x7008U &&
             call_state.retired_cycles == 1U && call_memory.fetch_count == 1U,
         "ordinary call did not preserve delayed-control semantics");
+}
+
+void fetch_precedes_decode_and_gate() {
+  constexpr std::uint32_t kAddiu = 0x24020007U;
+  constexpr std::uint32_t kUnknown = 0xffffffffU;
+  constexpr std::uint32_t kMetadataOnly = 0x01095020U;
+  pcpu::InstructionTiming timing;
+
+  const auto reject_equal_after_fetch = [&](const std::uint32_t word,
+                                            const std::string& label) {
+    auto state = state_at(0x6400U);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, state.pc, word, &output) == 0,
+          label + " was admitted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  label + " exit");
+    check(memory.fetch_count == 1U && output.raw_word == word &&
+              output.expected_word == word &&
+              same_architectural_state(state, before),
+          label + " did not reject after one authoritative fetch");
+  };
+
+  reject_equal_after_fetch(kUnknown, "unknown instruction");
+  reject_equal_after_fetch(kMetadataOnly, "metadata-only instruction");
+
+  auto mismatch_state = state_at(0x6500U);
+  const auto mismatch_before = mismatch_state;
+  TestMemory mismatch_memory;
+  mismatch_memory.words[mismatch_state.pc] = kAddiu;
+  PspCompiledRuntime mismatch_runtime(mismatch_state, mismatch_memory, timing,
+                                      1U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(mismatch_state);
+  check(psprecomp_compiled_enter(&mismatch_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &mismatch_runtime, mismatch_state.pc, kUnknown, &output) == 0,
+        "unknown expected word outranked live content mismatch");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                "decode-after-mismatch exit");
+  check(mismatch_memory.fetch_count == 1U && output.raw_word == kAddiu &&
+            output.expected_word == kUnknown &&
+            same_architectural_state(mismatch_state, mismatch_before),
+        "content mismatch did not precede expected-word decode");
+
+  auto fault_state = state_at(0x6600U);
+  const auto fault_before = fault_state;
+  TestMemory fault_memory;
+  PspCompiledRuntime fault_runtime(fault_state, fault_memory, timing, 1U);
+  block = block_for(fault_state);
+  check(psprecomp_compiled_enter(&fault_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &fault_runtime, fault_state.pc, kUnknown, &output) == 0,
+        "unknown expected word outranked instruction fetch fault");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT,
+                "fetch-before-decode fault exit");
+  check(fault_memory.fetch_count == 1U && output.raw_word == 0U &&
+            output.address == fault_state.pc &&
+            output.expected_word == kUnknown &&
+            same_architectural_state(fault_state, fault_before),
+        "fetch fault did not precede expected-word decode");
+
+  auto throwing_state = state_at(0x6700U);
+  const auto throwing_before = throwing_state;
+  TestMemory throwing_memory;
+  throwing_memory.throw_on_fetch = true;
+  PspCompiledRuntime throwing_runtime(throwing_state, throwing_memory, timing,
+                                      1U);
+  block = block_for(throwing_state);
+  check(psprecomp_compiled_enter(&throwing_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &throwing_runtime, throwing_state.pc, kUnknown, &output) == 0,
+        "unknown expected word outranked throwing instruction fetch");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+                "throwing fetch-before-decode exit");
+  check(throwing_memory.fetch_count == 1U &&
+            same_architectural_state(throwing_state, throwing_before),
+        "throwing fetch-before-decode changed architectural state");
 }
 
 void malformed_read_is_terminal() {
@@ -1418,6 +1502,7 @@ int main() {
         "C header ABI version");
   rejection_tests();
   likely_controls_fail_closed();
+  fetch_precedes_decode_and_gate();
   malformed_read_is_terminal();
   nested_enter_preserves_active_invocation();
   exact_linear_and_store_tests();

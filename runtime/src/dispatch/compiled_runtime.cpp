@@ -647,27 +647,6 @@ extern "C" int psprecomp_compiled_begin_instruction(
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY);
     }
-    const auto decoded = pallegrex::decode(expected_word,
-                                           impl.state.profile(),
-                                           decode_context(impl.state));
-    pallegrex::Diagnostic diagnostic;
-    if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
-        decoded.instruction == nullptr ||
-        !pallegrex::execution_gate(decoded, diagnostic)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION, 0U, pc,
-                  expected_word);
-    }
-    if (requires_delay_annul(decoded.instruction->control)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION, 0U, pc,
-                  expected_word);
-    }
-    const auto cost = impl.timing.cost(decoded.instruction);
-    if (cost == 0U || impl.state.retired_cycles >
-                          std::numeric_limits<std::uint64_t>::max() - cost) {
-      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED);
-    }
     pcpu::MemoryFault memory_fault;
     std::uint32_t fetched_word = 0U;
     bool fetched = false;
@@ -686,6 +665,13 @@ extern "C" int psprecomp_compiled_begin_instruction(
         case pcpu::MemoryCapabilityStatus::Success:
           capture_handled = true;
           captured = true;
+          impl.captured_fetch_pending = true;
+          impl.captured_fetch_address = pc;
+          impl.captured_fetch_outcome = {
+              fetched, fetched ? fetched_word : 0U,
+              memory_fault.kind, memory_fault.address};
+          impl.captured_expected_word = expected_word;
+          impl.captured_exit_reason = 0U;
           break;
         default:
           return fail(impl, *output,
@@ -699,11 +685,6 @@ extern "C" int psprecomp_compiled_begin_instruction(
     if (!fetched) {
       impl.raw_word = 0U;
       if (captured) {
-        impl.captured_fetch_pending = true;
-        impl.captured_fetch_address = pc;
-        impl.captured_fetch_outcome = {
-            false, 0U, memory_fault.kind, memory_fault.address};
-        impl.captured_expected_word = expected_word;
         impl.captured_exit_reason =
             PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT;
         return captured_fetch_exit(
@@ -718,14 +699,23 @@ extern "C" int psprecomp_compiled_begin_instruction(
     }
     impl.raw_word = fetched_word;
     const auto retain_captured_exit = [&](const PspCompiledExitReason reason) {
-      impl.captured_fetch_pending = true;
-      impl.captured_fetch_address = pc;
-      impl.captured_fetch_outcome = {true, fetched_word,
-                                     pcpu::MemoryFaultKind::AddressError, 0U};
-      impl.captured_expected_word = expected_word;
       impl.captured_exit_reason = static_cast<std::uint32_t>(reason);
       return captured_fetch_exit(impl, *output, reason, 0U, pc,
                                  expected_word);
+    };
+    const auto abandon_captured_fetch = [&]() {
+      if (!captured) return true;
+      if (impl.memory.abandon_captured_fetch(
+              &impl, impl.captured_fetch_ticket) !=
+          pcpu::MemoryCapabilityStatus::Success) {
+        return false;
+      }
+      impl.captured_fetch_pending = false;
+      impl.captured_fetch_address = 0U;
+      impl.captured_fetch_outcome = {};
+      impl.captured_expected_word = 0U;
+      impl.captured_exit_reason = 0U;
+      return true;
     };
     if (fetched_word != expected_word) {
       if (captured) {
@@ -734,6 +724,31 @@ extern "C" int psprecomp_compiled_begin_instruction(
       }
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
                   0U, pc, expected_word);
+    }
+    const auto decoded = pallegrex::decode(fetched_word,
+                                           impl.state.profile(),
+                                           decode_context(impl.state));
+    pallegrex::Diagnostic diagnostic;
+    if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
+        decoded.instruction == nullptr ||
+        !pallegrex::execution_gate(decoded, diagnostic) ||
+        requires_delay_annul(decoded.instruction->control)) {
+      if (captured) {
+        return retain_captured_exit(
+            PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION, 0U, pc,
+                  expected_word);
+    }
+    const auto cost = impl.timing.cost(decoded.instruction);
+    if (cost == 0U || impl.state.retired_cycles >
+                          std::numeric_limits<std::uint64_t>::max() - cost) {
+      if (!abandon_captured_fetch()) {
+        return fail(impl, *output,
+                    PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+      }
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED);
     }
     const auto control = decoded.instruction->control;
     if (control != pallegrex::ControlFlow::kLinear &&
@@ -755,13 +770,9 @@ extern "C" int psprecomp_compiled_begin_instruction(
                   PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT, 0U, pc,
                   expected_word);
     }
-    if (captured) {
-      if (impl.memory.abandon_captured_fetch(
-              &impl, impl.captured_fetch_ticket) !=
-          pcpu::MemoryCapabilityStatus::Success) {
-        return fail(impl, *output,
-                    PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
-      }
+    if (!abandon_captured_fetch()) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
     }
     impl.instruction_active = true;
     impl.instruction_pc = impl.state.pc;

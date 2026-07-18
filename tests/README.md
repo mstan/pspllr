@@ -58,10 +58,15 @@ memory/cache state. It also rejects stale provenance, distinguishes all stack
 store sources, and replays a live relocated-JAL content mismatch exactly. They
 remain
 executable-specification vertical slices, not a claim that incremental cosim,
-external checkpoint transport, universal
-fetch-before-decode precedence, general post-fetch replay, general dual-core
+external checkpoint transport, general post-fetch replay, general dual-core
 dispatch, the complete M0 corpus, a production compiled tier, or an M4a display
 controller exists.
+
+The shipping compiled-runtime/dispatcher probes now require the single live
+fetch and exact comparison to precede decode, gate, likely-control, and timing
+admission. They cross invalid expected words with mapped mismatch, missing, and
+throwing fetches; replay equal unknown and taken likely words through a one-shot
+capture; and preserve zero-fetch protocol/provenance/budget/event rejection.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

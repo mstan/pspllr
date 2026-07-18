@@ -318,6 +318,22 @@ actual `0x00000000` versus expected relocated `0x0e2010d0` after six retires
 and replays it exactly. Both toolchains pass all 32 registered tests. The later
 callee blocks, semihost boundary integration, whole 191-instruction/9-call
 compiled transcript, general calls, full corpus cosim, and M1 remain open.
+Compiled instruction entry now performs its single live fetch/capture and
+exact content comparison before decoding, execution-gating, likely-control
+rejection, or timing lookup. Protocol, dispatch identity/provenance, exact PC,
+budget, exhausted-cycle, and due-event guards remain intentionally pre-fetch.
+Consequently a live fetch fault outranks an invalid expected word, and a live
+content mismatch outranks expected-word semantic admission. Capable memory can
+hand equal unknown/gated/likely words or mismatched actual words to the
+interpreter through the existing one-shot ticket without a second fetch;
+noncapturing memory remains terminal after its one fetch. Ticket ownership is
+recorded immediately so post-capture exceptions cannot leak dispatch authority.
+Adversarial runtime/dispatcher probes cover unknown and metadata-only words,
+throwing and failed fetches, captured mismatch replay, and a taken branch-likely
+frontier while preserving zero-fetch budget/event/provenance rejection. Both
+MinGW and MSVC pass all 32 registered tests. Remaining post-fetch body exits,
+dual-core dispatch, calls/imports/mapping barriers, full corpus cosim, and M1
+remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

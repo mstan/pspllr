@@ -125,9 +125,17 @@ ticket, dispatch, and retained/outstanding store authority before interpreter
 fetch-failure or post-fetch execution. Ordinary CPU/device/cache
 access, snapshots, barriers, and cached-store capability activity revoke a
 pending ticket. A general dispatcher, guest-call/mapping/core-handoff barriers,
-load leases, universal fetch-before-decode precedence, broader post-fetch
+load leases, broader post-fetch
 outcomes, specialized non-Main-RAM paths, and the final measurement-backed ABI
 remain open. P0 is not claimed.
+
+Semantic admission of every selected compiled instruction now occurs after its
+single live fetch/capture and exact content check. Equal compiled-admissible
+words abandon the ticket before compiled effects. Equal semantic exits such as
+unsupported/likely controls retain it, as do content mismatches, for exact
+replay. Protocol, provenance, budget, cycle, and event admission remain
+pre-fetch, and generic memory without capture retains a terminal post-fetch
+exit.
 
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and

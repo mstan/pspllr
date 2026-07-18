@@ -217,7 +217,13 @@ runtime-emitted exit and reason-specific outcome, atomically consumes the
 captured result and all dispatch authority, executes the shared interpreter
 fetch-failure or post-fetch body, accounts retirement/cost or a zero-retirement
 fault exactly, and only then pumps events. Unsupported memory and pre-fetch
-decode/gate/likely rejects remain terminal. Therefore this is not yet universal
-fetch-fault precedence. Dual-core scheduling/handoff, broader captured
+semantic exits remain terminal. Selected compiled instruction entry now
+performs the single live fetch and content comparison before decode, execution
+gate, likely-control rejection, and timing lookup. Protocol, exact dispatch
+identity/provenance, PC, budget, exhausted-cycle, and due-event admission stay
+pre-fetch. Thus fetch faults and content mismatches have interpreter-consistent
+precedence even when the generated expected word is invalid, while capable
+memory can replay an equal unsupported word without fetching twice. Dual-core
+scheduling/handoff, broader captured
 outcomes, calls/imports/mapping barriers, and dynamic promotion remain separate
 open work.

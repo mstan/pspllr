@@ -255,7 +255,8 @@ enum class AdapterMode {
   MutatedFetchAddress,
   MutatedFetchRaw,
   MutatedFetchExpected,
-  PrefetchUnsupported,
+  UnsupportedLikely,
+  UnsupportedUnknown,
   LyingActive,
   MalformedOutput,
   WrongConvention,
@@ -343,8 +344,10 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       expected = UINT32_C(0x0000000c);
     } else if (mode == AdapterMode::ControlInDelaySlot) {
       expected = UINT32_C(0x03e00008);
-    } else if (mode == AdapterMode::PrefetchUnsupported) {
+    } else if (mode == AdapterMode::UnsupportedLikely) {
       expected = UINT32_C(0x50000000);  // beql zero,zero,0
+    } else if (mode == AdapterMode::UnsupportedUnknown) {
+      expected = UINT32_C(0xffffffff);
     }
     if (psprecomp_compiled_begin_instruction(&runtime, descriptor.entry_pc,
                                               expected,
@@ -824,7 +827,7 @@ void test_fetch_fault_without_capture_stays_terminal() {
           "capture-unsupported fetch fault lost legacy terminal behavior");
 }
 
-void test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal() {
+void test_equal_word_capture_unsupported_and_likely_replays() {
   for (const auto mode : {AdapterMode::UnsupportedSyscall,
                           AdapterMode::ControlInDelaySlot}) {
     Fixture fixture(mode);
@@ -842,18 +845,119 @@ void test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal() {
             "capture-Unsupported equal-word exit lost legacy terminal behavior");
   }
 
-  Fixture prefetch(AdapterMode::PrefetchUnsupported);
-  prefetch.memory.dispatch_enabled = true;
-  prefetch.memory.capture_enabled = true;
-  prefetch.memory.words[kEntry] = UINT32_C(0x50000000);
-  const auto result = prefetch.dispatcher.run(
-      prefetch.main, prefetch.media_engine, prefetch.memory,
-      prefetch.interpreter, prefetch.scheduler, 1U, prefetch.timing);
-  require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit &&
-              result.instructions == 0U && prefetch.memory.fetches == 0U &&
-              prefetch.memory.accepted_fetches == 0U &&
-              !prefetch.memory.capture_pending,
-          "prefetch unsupported exit was misclassified as a captured protocol error");
+  Fixture likely(AdapterMode::UnsupportedLikely);
+  likely.memory.dispatch_enabled = true;
+  likely.memory.capture_enabled = true;
+  likely.memory.words[kEntry] = UINT32_C(0x50000000);
+  const auto result = likely.dispatcher.run(
+      likely.main, likely.media_engine, likely.memory,
+      likely.interpreter, likely.scheduler, 1U, likely.timing);
+  require(result.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 1U && likely.memory.fetches == 1U &&
+              likely.memory.accepted_fetches == 1U &&
+              !likely.memory.capture_pending &&
+              likely.memory.active_owner == nullptr &&
+              likely.main.pc == kEntry + 4U &&
+              likely.main.next_pc == kEntry + 4U &&
+              likely.main.in_delay_slot &&
+              likely.main.delay_slot_owner_pc == kEntry,
+          "captured branch-likely did not replay after fetch-before-decode");
+}
+
+void test_captured_fetch_and_content_precede_expected_decode() {
+  {
+    Fixture fixture(AdapterMode::UnsupportedUnknown);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = UINT32_C(0xffffffff);
+    auto expected = fixture.main;
+    TestMemory expected_memory;
+    expected_memory.words[kEntry] = UINT32_C(0xffffffff);
+    const auto expected_step =
+        fixture.interpreter.step(expected, expected_memory);
+    require(expected_step.status == pcpu::StepStatus::Faulted,
+            "equal unknown oracle did not fault");
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason == pdispatch::CompiledDispatchStopReason::CpuFault &&
+                result.instructions == 0U &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION &&
+                result.compiled_exit.raw_word == UINT32_C(0xffffffff) &&
+                result.compiled_exit.expected_word == UINT32_C(0xffffffff) &&
+                pcpu::same_cpu_state(fixture.main, expected) &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 1U &&
+                !fixture.memory.capture_pending &&
+                fixture.memory.active_owner == nullptr,
+            "equal unknown word was not fetched then replayed exactly");
+  }
+
+  {
+    constexpr std::uint32_t kActualAddiu = UINT32_C(0x24020007);
+    Fixture fixture(AdapterMode::UnsupportedUnknown);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.words[kEntry] = kActualAddiu;
+    auto expected = fixture.main;
+    TestMemory expected_memory;
+    expected_memory.words[kEntry] = kActualAddiu;
+    const auto expected_step =
+        fixture.interpreter.step(expected, expected_memory);
+    require(expected_step.status == pcpu::StepStatus::Retired,
+            "mismatch oracle did not retire actual instruction");
+    expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                result.instructions == 1U &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+                result.compiled_exit.raw_word == kActualAddiu &&
+                result.compiled_exit.expected_word == UINT32_C(0xffffffff) &&
+                pcpu::same_cpu_state(fixture.main, expected) &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 1U,
+            "live mismatch did not outrank expected-word decode");
+  }
+
+  {
+    Fixture fixture(AdapterMode::UnsupportedUnknown);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    fixture.memory.reject_fetch = true;
+    fixture.memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+    auto expected = fixture.main;
+    TestMemory expected_memory;
+    expected_memory.reject_fetch = true;
+    expected_memory.fetch_fault_kind = pcpu::MemoryFaultKind::BusError;
+    const auto expected_step =
+        fixture.interpreter.step(expected, expected_memory);
+    require(expected_step.status == pcpu::StepStatus::ExceptionEntered,
+            "fetch-fault oracle did not enter an exception");
+    expected.retired_cycles += fixture.timing.cost(expected_step.instruction);
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                result.instructions == 1U &&
+                result.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT &&
+                result.compiled_exit.raw_word == 0U &&
+                result.compiled_exit.expected_word == UINT32_C(0xffffffff) &&
+                pcpu::same_cpu_state(fixture.main, expected) &&
+                fixture.memory.fetches == 1U &&
+                fixture.memory.accepted_fetches == 1U,
+            "fetch fault did not outrank expected-word decode");
+  }
 }
 
 void test_captured_equal_word_attestation_mutations_are_rejected() {
@@ -1298,7 +1402,8 @@ int main() {
   test_captured_fetch_fault_attestation_mutations_are_rejected();
   test_captured_fetch_fault_accept_mismatch_is_protocol_error();
   test_fetch_fault_without_capture_stays_terminal();
-  test_equal_word_capture_unsupported_and_prefetch_exit_stay_terminal();
+  test_equal_word_capture_unsupported_and_likely_replays();
+  test_captured_fetch_and_content_precede_expected_decode();
   test_captured_equal_word_attestation_mutations_are_rejected();
   test_captured_equal_match_is_abandoned_then_compiled();
   test_captured_replay_host_exception_is_terminal();

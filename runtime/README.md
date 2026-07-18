@@ -64,10 +64,18 @@ nonmatches, uses a fresh compiled runtime for hits, and requires complete
 quiescence before continuation. Selected post-fetch compiled exits use an
 opaque one-shot captured-fetch handoff to finish the interpreter's shared
 fetch-failure or post-fetch body without a second fetch. This is therefore not
-yet general dual-core dispatch: universal fetch-before-decode precedence,
-remaining post-fetch replay, compiled guest exception entry,
+yet general dual-core dispatch: remaining post-fetch replay, compiled guest
+exception entry,
 call/import/mapping/core-handoff barriers, dynamic promotion, and the final P0
 memory ABI remain open.
+
+Within that selected-instruction path, the compiled runtime now always performs
+the one live fetch and exact word comparison before decode, execution gate,
+likely-control rejection, or timing lookup. A retained ticket is owned before
+any post-fetch semantic work, so faults, mismatches, unsupported equal words,
+and cleanup cannot double-fetch or leak dispatch authority. Protocol,
+identity/provenance, PC, budget, exhausted-cycle, and due-event checks remain
+pre-fetch by design.
 
 `runtime/src/cosim` contains the first cycle-keyed same-process checkpoint
 protocol. It compares complete current Main/ME CPU state and a non-destructive

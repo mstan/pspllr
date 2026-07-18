@@ -263,6 +263,19 @@ captured-fetch replay. Both toolchains pass all 32 registered tests. This is one
 real basic block, not the full 191-instruction/9-output-call compiled fixture,
 general call dispatch, full corpus cosim, or M1.
 
+Selected compiled instructions now fetch/capture and compare the live word
+before semantic decode, execution gating, likely-control rejection, or timing
+lookup. Fetch faults therefore beat malformed expected words, and live content
+mismatches beat expected-word decode decisions. With capable memory, the
+existing one-shot handoff replays the exact fetched outcome without a second
+I-cache access, including equal unknown/gated/likely words; without capture,
+the post-fetch semantic exit remains terminal. Entry identity/provenance,
+budget, exhausted-cycle, and due-event checks deliberately remain pre-fetch.
+Both toolchains pass all 32 tests, including explicit precedence, ticket
+cleanup, and branch-likely replay probes. This closes universal semantic
+fetch-before-decode ordering, not general post-fetch replay, dual-core
+dispatch, call/import/mapping barriers, full corpus cosim, or M1.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses
