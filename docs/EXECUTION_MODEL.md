@@ -246,3 +246,11 @@ and linear retirement so a successful cache-mutating read cannot be separated
 from its architectural commit by another generated ABI call. This proves the
 one exact topology only, not a host call edge, complete function, general
 delay-slot lowering, or general load-fault rollback.
+
+The following block `[0x08804378,0x08804398)` is another independently
+selected guest block. It restores the saved guest link, overwrites the cached
+result word with `2`, materializes the relocation-adjusted format address,
+reloads the cached argument, and executes a JAL plus linear ADDU delay slot.
+Retirement 27 lands on `0x08808028`, which remains an external typed corpus
+boundary. Generated execution stops there; it neither calls a host formatter
+nor consumes or emits transcript data.

@@ -154,6 +154,11 @@ the captured instruction without another I-cache access. In the second
 `0xffffffff` store while physical backing remains zero, and the complete
 canonical cache snapshot matches the interpreter.
 
+The third block writes `2` back to that same dirty cached stack word and later
+loads it as the output argument. Exact cycle-keyed checkpoints cover the store
+and later load ages as part of the canonical cache snapshot while device-visible
+backing remains zero. No special forwarding path is used.
+
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and
 `HW-CACHE-002` in

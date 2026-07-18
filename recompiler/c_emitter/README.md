@@ -44,3 +44,10 @@ delay slot is fetched and guarded normally, then overwrites `ra` before block
 leave. Other loads, other delay instructions, early control, missing or extra
 words, and noncanonical encodings reject atomically. This is not general call,
 load, delay-slot, or whole-function lowering.
+
+The third exact consumer, `[0x08804378,0x08804398)`, adds canonical `LUI` to
+the linear body and uses the already supported scalar `ADDU` form as the JAL
+delay instruction. LUI writes its decoded 16-bit immediate shifted into the
+high half through the normal staged GPR ABI; it is not routed through the ADDU
+fallback. This admits the relocation-pinned output-call setup only. Other
+immediate operations and delay-slot forms remain rejected.

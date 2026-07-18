@@ -370,6 +370,20 @@ never retried. This establishes 19 compiled prefix instructions across two
 blocks. The target continuation, first output boundary, remaining calls and
 returns, full 191-instruction transcript, general load/call lowering, full
 corpus cosim, and M1 remain open.
+The next exact continuation adds implementation 303 for the eight instructions
+at `[0x08804378,0x08804398)`, bringing the compiled prefix to 27
+instructions across three blocks. The emitter adds only canonical `LUI` and
+the already scalar `ADDU` form in a JAL delay slot; relocation-pinned high/low
+address materialization produces `a0=0x0881bb20`, cached `LW` produces `a1=2`,
+and the final relocated JAL reaches the first output boundary at `0x08808028`.
+Cumulative budgets 22, 23, 25, 26, and 27 match complete CPU and canonical
+memory/cache state, including the dirty stack word changing to `2` while
+backing remains zero. LUI, low ADDIU, JAL, and an observable delay-slot
+mutation each mismatch and replay at the exact captured-fetch frontier. This
+block stops before servicing the output boundary: it emits no transcript bytes
+and claims no semihost integration. The output call, continuation at
+`0x08804398`, remaining 164 instructions, later calls/returns, full compiled
+transcript, and M1 remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

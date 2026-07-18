@@ -173,6 +173,11 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
         instruction.rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
         instruction.rd = static_cast<std::uint8_t>(decoded.operands[2].raw);
         break;
+      case pisa::InstructionId::kLui:
+        instruction.rt = static_cast<std::uint8_t>(decoded.operands[0].raw);
+        instruction.immediate =
+            static_cast<std::int32_t>(decoded.operands[1].raw);
+        break;
       case pisa::InstructionId::kJal:
         instruction.transfer_target =
             ((pc + 4U) & 0xf0000000U) | (decoded.operands[0].raw << 2U);
@@ -198,6 +203,7 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
     if (id == pisa::InstructionId::kAddiu ||
         id == pisa::InstructionId::kSw ||
         id == pisa::InstructionId::kLw ||
+        id == pisa::InstructionId::kLui ||
         id == pisa::InstructionId::kAddu) {
       continue;
     }
@@ -222,11 +228,13 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
       instructions[delay_index].id == pisa::InstructionId::kSll;
   const bool linear_addiu =
       instructions[delay_index].id == pisa::InstructionId::kAddiu;
-  if (!canonical_nop && !linear_addiu) {
+  const bool linear_addu =
+      instructions[delay_index].id == pisa::InstructionId::kAddu;
+  if (!canonical_nop && !linear_addiu && !linear_addu) {
     return reject(CEmitStatus::InvalidControlFlow, delay_pc,
                   words[delay_index],
                   "terminal JAL delay slot must be the canonical NOP or one "
-                  "linear ADDIU");
+                  "linear ADDIU or ADDU");
   }
 
   const auto descriptor_symbol =
@@ -293,6 +301,13 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
              << "U, left + "
              << hex32(static_cast<std::uint32_t>(instruction.immediate))
              << ", exit)) return 0;\n";
+    } else if (instruction.id == pisa::InstructionId::kLui) {
+      source << "  if (!psprecomp_compiled_write_gpr(\n"
+             << "          runtime, "
+             << static_cast<unsigned>(instruction.rt) << "U, "
+             << hex32(static_cast<std::uint32_t>(instruction.immediate)
+                      << 16U)
+             << ", exit)) return 0;\n";
     } else {
       source << "  if (!psprecomp_compiled_read_gpr(runtime, "
              << static_cast<unsigned>(instruction.rs)
@@ -334,6 +349,17 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
            << "U, left + "
            << hex32(static_cast<std::uint32_t>(delay.immediate))
            << ", exit)) return 0;\n";
+  } else if (linear_addu) {
+    const auto& delay = instructions[delay_index];
+    source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+           << static_cast<unsigned>(delay.rs)
+           << "U, &left, exit)) return 0;\n"
+           << "  if (!psprecomp_compiled_read_gpr(runtime, "
+           << static_cast<unsigned>(delay.rt)
+           << "U, &right, exit)) return 0;\n"
+           << "  if (!psprecomp_compiled_write_gpr(\n"
+           << "          runtime, " << static_cast<unsigned>(delay.rd)
+           << "U, left + right, exit)) return 0;\n";
   }
   source << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) return 0;\n"
          << "  return psprecomp_compiled_leave(runtime, exit);\n"

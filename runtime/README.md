@@ -129,5 +129,12 @@ second JAL delay frontier exposes its nominal link before the delay writes
 `ra=2`, and execution returns to dispatch at `0x08804378`. Misaligned scalar
 loads may replay only when the retained fetch and exact AddressErrorLoad
 effective address attest before any data-memory access. Other load faults are
-terminal. The remaining 172 instructions and all semihost output remain
-interpreted.
+terminal.
+
+Implementation 303 adds the eight-instruction continuation at
+`0x08804378..0x08804398`. Existing scalar write/store/load/retire operations
+execute its relocated LUI/low ADDIU setup, cached argument load, output JAL,
+and ADDU delay slot. The three-block prefix reaches `0x08808028` after 27
+instructions with `a0=0x0881bb20`, `a1=2`, and `ra=0x08804398`. It does not
+invoke the corpus runner's typed output boundary; the remaining 164
+instructions and all semihost output remain interpreted.

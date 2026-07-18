@@ -70,6 +70,8 @@ struct FixtureDescriptor final {
   std::vector<std::uint32_t> first_compiled_block_words;
   std::uint32_t second_compiled_block_relative_address{};
   std::vector<std::uint32_t> second_compiled_block_words;
+  std::uint32_t third_compiled_block_relative_address{};
+  std::vector<std::uint32_t> third_compiled_block_words;
   bool inject_boundary_mutation{};
 };
 
@@ -654,6 +656,11 @@ FixtureDescriptor cpu_branch_fixture() {
       0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
       0x24080000U, 0x0e2010deU, 0x241f0002U,
   };
+  fixture.third_compiled_block_relative_address = 0x0378U;
+  fixture.third_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
   return fixture;
 }
 
@@ -697,6 +704,14 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
              (fixture.second_compiled_block_relative_address & 3U) != 0U ||
              fixture.second_compiled_block_relative_address >
                  std::numeric_limits<std::uint32_t>::max() - 44U) {
+    return false;
+  }
+  if (fixture.third_compiled_block_words.empty()) {
+    if (fixture.third_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.third_compiled_block_words.size() != 8U ||
+             (fixture.third_compiled_block_relative_address & 3U) != 0U ||
+             fixture.third_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
     return false;
   }
   for (std::size_t index = 0; index < fixture.formats.size(); ++index) {
@@ -757,6 +772,8 @@ struct PreparedFixture final {
   std::vector<std::uint32_t> first_compiled_block_words;
   std::uint32_t second_compiled_block{};
   std::vector<std::uint32_t> second_compiled_block_words;
+  std::uint32_t third_compiled_block{};
+  std::vector<std::uint32_t> third_compiled_block_words;
 };
 
 struct PreparedMemoryLifetime final {
@@ -811,6 +828,7 @@ InternalPreparation prepare_registered_fixture(
   std::uint32_t output = 0U;
   std::uint32_t putchar = 0U;
   std::uint32_t second_compiled_block = 0U;
+  std::uint32_t third_compiled_block = 0U;
   if (!checked_add(fixture.load_address,
                    fixture.test_main_relative_address, test_main) ||
       !checked_add(fixture.load_address,
@@ -822,6 +840,10 @@ InternalPreparation prepare_registered_fixture(
        !checked_add(fixture.load_address,
                     fixture.second_compiled_block_relative_address,
                     second_compiled_block)) ||
+      (!fixture.third_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.third_compiled_block_relative_address,
+                    third_compiled_block)) ||
       (fixture.load_address & 3U) != 0U || (test_main & 3U) != 0U ||
       (output & 3U) != 0U ||
       (fixture.has_putchar && (putchar & 3U) != 0U) ||
@@ -843,7 +865,12 @@ InternalPreparation prepare_registered_fixture(
        second_compiled_block >
            std::numeric_limits<std::uint32_t>::max() -
                static_cast<std::uint32_t>(
-                   fixture.second_compiled_block_words.size() * 4U))) {
+                   fixture.second_compiled_block_words.size() * 4U)) ||
+      (!fixture.third_compiled_block_words.empty() &&
+       third_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.third_compiled_block_words.size() * 4U))) {
     return reject_preparation("registered corpus runtime addresses are invalid");
   }
 
@@ -917,6 +944,21 @@ InternalPreparation prepare_registered_fixture(
     }
     second_compiled_block_words.push_back(actual);
   }
+  std::vector<std::uint32_t> third_compiled_block_words;
+  third_compiled_block_words.reserve(
+      fixture.third_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.third_compiled_block_words.size(); ++index) {
+    const auto address =
+        third_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.third_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered third compiled block changed after relocation");
+    }
+    third_compiled_block_words.push_back(actual);
+  }
 
   auto memory = std::make_shared<pmm::MachineMemory>(
       pm::MachineProfile::locked_01g_661(0U));
@@ -968,6 +1010,9 @@ InternalPreparation prepare_registered_fixture(
   prepared->second_compiled_block = second_compiled_block;
   prepared->second_compiled_block_words =
       std::move(second_compiled_block_words);
+  prepared->third_compiled_block = third_compiled_block;
+  prepared->third_compiled_block_words =
+      std::move(third_compiled_block_words);
   InternalPreparation result;
   result.fixture = std::move(prepared);
   return result;
@@ -1004,6 +1049,13 @@ PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
                                4U);
     result.second_words =
         std::move(prepared->second_compiled_block_words);
+    result.third_begin_pc = prepared->third_compiled_block;
+    result.third_end_pc = prepared->third_compiled_block +
+                          static_cast<std::uint32_t>(
+                              prepared->third_compiled_block_words.size() *
+                              4U);
+    result.third_words =
+        std::move(prepared->third_compiled_block_words);
     const auto memory_lifetime = std::make_shared<PreparedMemoryLifetime>(
         PreparedMemoryLifetime{prepared->memory, prepared->loaded.memory});
     result.memory = std::shared_ptr<pmm::MachineMemory>(

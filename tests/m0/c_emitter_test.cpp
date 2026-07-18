@@ -93,6 +93,11 @@ std::vector<std::uint32_t> cpu_branch_jal_entry_block() {
           0x24080000U, 0x0e2010deU, 0x241f0002U};
 }
 
+std::vector<std::uint32_t> cpu_branch_output_call_block() {
+  return {0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+          0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U};
+}
+
 void expect_call_rejection(const precomp::CMainCallBlockRequest& request,
                            const precomp::CEmitStatus status,
                            const std::string& diagnostic_fragment) {
@@ -188,8 +193,51 @@ void test_main_call_block_emitter() {
             count_occurrences(entry.source, "psprecomp_compiled_store") == 3U,
         "test_jal entry C lost its exact LW or non-NOP delay semantics");
 
+  auto output_identity = cpu_branch_identity();
+  output_identity.symbol_stem = "cpu_branch_test_jal_output_call";
+  const precomp::CMainCallBlockRequest output_request{
+      cpu_branch_output_call_block(), 0x08804378U, output_identity};
+  const auto output_call = precomp::emit_main_call_block_c(output_request);
+  check(output_call.succeeded(), output_call.diagnostic.message);
+  check(output_call.source.find(
+            "psprecomp_cpu_branch_test_jal_output_call_block") !=
+                std::string::npos &&
+            output_call.source.find(
+                "runtime, 2U, UINT32_C(0x08820000)") !=
+                std::string::npos &&
+            output_call.source.find(
+                "runtime, 29U, left + right, exit") !=
+                std::string::npos &&
+            output_call.source.find(
+                "runtime, UINT32_C(0x08808028), exit") !=
+                std::string::npos &&
+            output_call.source.find(
+                "runtime, 31U, UINT32_C(0x08804398)") !=
+                std::string::npos &&
+            count_occurrences(output_call.source,
+                              "psprecomp_compiled_begin_instruction") == 8U &&
+            count_occurrences(output_call.source,
+                              "psprecomp_compiled_retire_linear") == 6U &&
+            count_occurrences(output_call.source,
+                              "psprecomp_compiled_load_word_and_retire") == 1U &&
+            count_occurrences(output_call.source,
+                              "psprecomp_compiled_store") == 1U,
+        "output-call block C lost its relocated LUI or ADDU delay semantics");
+
+  auto unsupported_lui_replacement = output_request;
+  unsupported_lui_replacement.words[3] = 0x34420882U;
+  expect_call_rejection(unsupported_lui_replacement,
+                        precomp::CEmitStatus::UnsupportedInstruction,
+                        "outside the Main call-block slice");
+
+  auto unsupported_output_delay = output_request;
+  unsupported_output_delay.words.back() = 0x37ff0001U;
+  expect_call_rejection(unsupported_output_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "linear ADDIU or ADDU");
+
   auto unsupported_delay = entry_request;
-  unsupported_delay.words.back() = 0x03e0f821U;
+  unsupported_delay.words.back() = 0x37ff0001U;
   expect_call_rejection(unsupported_delay,
                         precomp::CEmitStatus::InvalidControlFlow,
                         "canonical NOP or one linear ADDIU");
@@ -256,7 +304,7 @@ void test_main_call_block_emitter() {
                         "must end in one direct JAL");
 
   auto non_nop = request;
-  non_nop.words[7] = 0x03e0f821U;
+  non_nop.words[7] = 0x37ff0001U;
   expect_call_rejection(non_nop, precomp::CEmitStatus::InvalidControlFlow,
                         "canonical NOP or one linear ADDIU");
 

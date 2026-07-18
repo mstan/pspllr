@@ -300,6 +300,15 @@ misaligned AddressErrorLoad path to replay. This does not compile the target at
 `0x08804378`, the first output call, the remaining 172 instructions, general
 calls/delay slots/loads, or M1.
 
+An eight-instruction third block now continues from `0x08804378` through the
+JAL delay slot at `0x08804394`, reaching the first output boundary at
+`0x08808028` after 27 cumulative retires. Exact relocated `LUI`/low-ADDIU
+address materialization, the cached `a1=2` load, and the linear `ADDU` delay
+slot use the existing runtime operations. Strong checkpoints at budgets
+22/23/25/26/27 and live LUI/ADDIU/JAL/delay mutations match the interpreter.
+The block deliberately stops at the boundary: no output bytes or semihost call
+are serviced by the compiled dispatcher, and 164 fixture instructions remain.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

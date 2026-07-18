@@ -75,13 +75,26 @@ int main(const int argc, const char* const argv[]) {
               << second_emitted.diagnostic.message << '\n';
     return EXIT_FAILURE;
   }
+  psprecomp::recompiler::CMainCallBlockRequest third_request;
+  third_request.words = prepared.third_words;
+  third_request.base_pc = prepared.third_begin_pc;
+  third_request.identity = first_request.identity;
+  third_request.identity.symbol_stem = "cpu_branch_test_jal_output_call";
+  const auto third_emitted =
+      psprecomp::recompiler::emit_main_call_block_c(third_request);
+  if (!third_emitted.succeeded()) {
+    std::cerr << "cpu_branch third-block C emission failed: "
+              << third_emitted.diagnostic.message << '\n';
+    return EXIT_FAILURE;
+  }
 
   std::ofstream output(argv[2], std::ios::binary | std::ios::trunc);
   if (!output) {
     std::cerr << "could not open generated cpu_branch C output\n";
     return EXIT_FAILURE;
   }
-  output << first_emitted.source << '\n' << second_emitted.source << R"MANIFEST(
+  output << first_emitted.source << '\n' << second_emitted.source << '\n'
+         << third_emitted.source << R"MANIFEST(
 
 /* DEV_ORACLE-derived, data-only registration and integer invocation switch. */
 #include "compiled_program.h"
@@ -91,6 +104,9 @@ static const PspCompiledGuestSpanV1 psprecomp_cpu_branch_spans[] = {
          << "  {UINT32_C(0x" << std::hex << std::setfill('0')
          << std::setw(8) << prepared.second_begin_pc << "), UINT32_C(0x"
          << std::setw(8) << prepared.second_end_pc << ")},\n"
+         << "  {UINT32_C(0x" << std::setw(8) << prepared.third_begin_pc
+         << "), UINT32_C(0x" << std::setw(8) << prepared.third_end_pc
+         << ")},\n"
          << "  {UINT32_C(0x" << std::setw(8) << prepared.begin_pc
          << "), UINT32_C(0x" << std::setw(8) << prepared.end_pc << ")}\n"
          << R"MANIFEST(};
@@ -98,14 +114,16 @@ static const PspCompiledManifestEntryV1 psprecomp_cpu_branch_entries[] = {
   {UINT32_C(301), UINT32_C(0),
    &psprecomp_cpu_branch_test_main_entry_block},
   {UINT32_C(302), UINT32_C(0),
-   &psprecomp_cpu_branch_test_jal_entry_block}
+   &psprecomp_cpu_branch_test_jal_entry_block},
+  {UINT32_C(303), UINT32_C(0),
+   &psprecomp_cpu_branch_test_jal_output_call_block}
 };
 static const PspCompiledArtifactManifestV1 psprecomp_cpu_branch_artifacts[] = {
   {
 )MANIFEST"
          << "    \"" << provenance.module << "\",\n"
-         << R"MANIFEST(    PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(2),
-    psprecomp_cpu_branch_spans, UINT32_C(2), UINT32_C(0),
+         << R"MANIFEST(    PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(3),
+    psprecomp_cpu_branch_spans, UINT32_C(3), UINT32_C(0),
     psprecomp_cpu_branch_entries
   }
 };
@@ -131,6 +149,12 @@ uint32_t psprecomp_generated_cpu_branch_invoke(
         return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
       *generated_result =
           psprecomp_generated_cpu_branch_test_jal_entry(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    case UINT32_C(303):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result =
+          psprecomp_generated_cpu_branch_test_jal_output_call(runtime, exit);
       return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
     default:
       return PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID;

@@ -27,6 +27,13 @@ against the unattached relocated image before either is exposed, then checked
 again through live sealed memory. They share one artifact identity and
 provenance; the second projection is not a complete callee or function.
 
+A third atomic projection pins the eight relocated words at
+`0x08804378..0x08804398`. It covers the `test_jal` continuation through the
+delay slot of its first output call. Preparation validates all three vectors
+before exposing any of them; failure leaves every public range and word vector
+empty. The output target itself is a boundary and is not included in the
+projection.
+
 The first lane pins `pspautotests/cpu/lsu/lsu.prx` and enters its stripped
 test-main at relative address `0x1a3c`. Its exact 48 format-string addresses
 and NUL-inclusive bytes admit one or four uppercase `%08X` register arguments;

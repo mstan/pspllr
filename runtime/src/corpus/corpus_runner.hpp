@@ -79,6 +79,11 @@ struct PreparedCpuBranchFirstBlock final {
   std::uint32_t second_begin_pc{};
   std::uint32_t second_end_pc{};
   std::vector<std::uint32_t> second_words;
+  // The fixed continuation from test_jal through its first output boundary.
+  // It is a projection boundary, not a claim that the function is complete.
+  std::uint32_t third_begin_pc{};
+  std::uint32_t third_end_pc{};
+  std::vector<std::uint32_t> third_words;
   std::shared_ptr<memory::MachineMemory> memory;
   cpu::CpuState main{cpu::CoreId::Main};
   cpu::CpuState media_engine{cpu::CoreId::MediaEngine};

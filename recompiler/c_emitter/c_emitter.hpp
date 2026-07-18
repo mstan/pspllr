@@ -48,8 +48,9 @@ struct CMainCallBlockRequest final {
 };
 
 // Emits one ordinary Main-CPU basic block whose decoded body consists of
-// linear ADDIU, SW, LW, and ADDU instructions followed by one terminal direct
-// JAL and either its canonical zero-word NOP or one linear ADDIU delay slot.
+// linear ADDIU, SW, LW, LUI, and ADDU instructions followed by one terminal
+// direct JAL and either its canonical zero-word NOP or one linear ADDIU/ADDU
+// delay slot.
 // LW is emitted through the combined load-and-retire runtime operation. The generated descriptor
 // carries the caller-supplied immutable artifact identity verbatim, and the C
 // body uses only the authoritative compiled-runtime ABI. The direct call is a

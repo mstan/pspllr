@@ -89,6 +89,14 @@ capture-unavailable terminal behavior with zero data-load calls. A retained-
 capture aligned BusError probe makes exactly one load, abandons the ticket, and
 stays terminal without replay.
 
+The third generated `cpu_branch` span adds implementation 303 and stops at the
+first output boundary after 27 cumulative instructions. Strong checkpoints at
+22/23/25/26/27 cover the dirty cached result store, relocated LUI/low ADDIU,
+cached argument load, JAL delay frontier, and target. Live mutations of each
+new relocation/control frontier replay exactly; the delay mutation changes
+`sp` observably. Sequential direct invocation proves IDs 301, 302, and 303
+retire 8, 11, and 8 instructions without crossing into output service.
+
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
 Reviewed, lawful PSP captures from `../docs/HARDWARE_ORACLE.md` become

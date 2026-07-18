@@ -156,6 +156,10 @@ void test_cpu_branch_first_block_preparation() {
       0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
       0x24080000U, 0x0e2010deU, 0x241f0002U,
   };
+  const std::vector<std::uint32_t> expected_third_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
   check(prepared.ready() && prepared.detail.empty() &&
             prepared.begin_pc == 0x0880463cU &&
             prepared.end_pc == 0x0880465cU &&
@@ -163,6 +167,9 @@ void test_cpu_branch_first_block_preparation() {
             prepared.second_begin_pc == 0x08804340U &&
             prepared.second_end_pc == 0x0880436cU &&
             prepared.second_words == expected_second_words &&
+            prepared.third_begin_pc == 0x08804378U &&
+            prepared.third_end_pc == 0x08804398U &&
+            prepared.third_words == expected_third_words &&
             prepared.memory != nullptr,
         "cpu_branch first compiled block preparation failed: " +
             prepared.detail);
@@ -207,6 +214,17 @@ void test_cpu_branch_first_block_preparation() {
               actual == expected_second_words[index],
           "prepared cpu_branch memory differs from its second block");
   }
+  for (std::size_t index = 0U; index < expected_third_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.third_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_third_words[index],
+          "prepared cpu_branch memory differs from its third block");
+  }
   auto retained_memory = prepared.memory;
   const auto retained_state = prepared.main;
   prepared = pcorpus::PreparedCpuBranchFirstBlock{};
@@ -227,6 +245,8 @@ void test_cpu_branch_first_block_preparation() {
             rejected.begin_pc == 0U && rejected.end_pc == 0U &&
             rejected.words.empty() && rejected.second_begin_pc == 0U &&
             rejected.second_end_pc == 0U && rejected.second_words.empty() &&
+            rejected.third_begin_pc == 0U && rejected.third_end_pc == 0U &&
+            rejected.third_words.empty() &&
             rejected.memory == nullptr,
         "mutated cpu_branch artifact escaped fixed preparation identity");
 }

@@ -28,6 +28,7 @@ namespace pmemory = psprecomp::memory;
 
 constexpr std::uint32_t kImplementationId = 301U;
 constexpr std::uint32_t kSecondImplementationId = 302U;
+constexpr std::uint32_t kThirdImplementationId = 303U;
 constexpr std::uint32_t kEntry = 0x0880463cU;
 constexpr std::uint32_t kJal = 0x08804654U;
 constexpr std::uint32_t kDelay = 0x08804658U;
@@ -39,6 +40,15 @@ constexpr std::uint32_t kSecondJal = 0x08804364U;
 constexpr std::uint32_t kSecondDelay = 0x08804368U;
 constexpr std::uint32_t kSecondTarget = 0x08804378U;
 constexpr std::uint32_t kSecondLink = 0x0880436cU;
+constexpr std::uint32_t kThirdEntry = 0x08804378U;
+constexpr std::uint32_t kThirdLui = 0x08804384U;
+constexpr std::uint32_t kThirdAddiu = 0x08804388U;
+constexpr std::uint32_t kThirdLw = 0x0880438cU;
+constexpr std::uint32_t kThirdJal = 0x08804390U;
+constexpr std::uint32_t kThirdDelay = 0x08804394U;
+constexpr std::uint32_t kThirdTarget = 0x08808028U;
+constexpr std::uint32_t kThirdLink = 0x08804398U;
+constexpr std::uint32_t kOutputArgument = 0x0881bb20U;
 constexpr std::uint32_t kInitialStack = 0x09fff000U;
 constexpr std::uint32_t kStack = kInitialStack - 16U;
 constexpr std::uint32_t kSecondStack = kStack - 16U;
@@ -122,7 +132,8 @@ PairSummary run_pair(PreparedPair& pair, const std::size_t budget) {
                   pdispatch::CompiledSelectionStatus::Found &&
               result.compiled.implementation_id ==
                   (budget <= 8U ? kImplementationId
-                                : kSecondImplementationId) &&
+                   : budget <= 19U ? kSecondImplementationId
+                                   : kThirdImplementationId) &&
               result.interpreted.cycle == result.compiled.cycle,
           "cpu_branch engines did not stop at the exact requested frontier");
 
@@ -147,12 +158,13 @@ PairSummary run_pair(PreparedPair& pair, const std::size_t budget) {
 }
 
 void require_second_block_stack_state(
-    pcorpus::PreparedCpuBranchFirstBlock& prepared) {
-  constexpr std::array<std::uint32_t, 4> kExpected{{
-      0xffffffffU, 0U, kStack, kLink,
+    pcorpus::PreparedCpuBranchFirstBlock& prepared,
+    const std::uint32_t first_word = 0xffffffffU) {
+  const std::array<std::uint32_t, 4> expected{{
+      first_word, 0U, kStack, kLink,
   }};
   pcpu::MemoryFault fault;
-  for (std::size_t index = 0U; index < kExpected.size(); ++index) {
+  for (std::size_t index = 0U; index < expected.size(); ++index) {
     const auto address =
         kSecondStack + static_cast<std::uint32_t>(index * 4U);
     std::uint32_t backing = 1U;
@@ -163,7 +175,7 @@ void require_second_block_stack_state(
     require(prepared.memory->cpu_read(prepared.main,
                                       pmemory::CpuReadKind::Data, address, 4U,
                                       cached, fault) &&
-                cached == kExpected[index],
+                cached == expected[index],
             "cpu_branch second block produced the wrong D-cache stack word");
   }
 }
@@ -196,11 +208,13 @@ void manifest_is_exact_hash_pinned_data() {
   const auto& artifact = manifest.artifacts[0];
   require(std::string(artifact.artifact_id) == kArtifactId &&
               artifact.profile == PSPRECOMP_COMPILED_PROFILE_MAIN &&
-              artifact.span_count == 2U && artifact.spans != nullptr &&
+              artifact.span_count == 3U && artifact.spans != nullptr &&
               artifact.spans[0].begin == kSecondEntry &&
               artifact.spans[0].end == kSecondLink &&
-              artifact.spans[1].begin == kEntry &&
-              artifact.spans[1].end == kLink && artifact.entry_count == 2U &&
+              artifact.spans[1].begin == kThirdEntry &&
+              artifact.spans[1].end == kThirdLink &&
+              artifact.spans[2].begin == kEntry &&
+              artifact.spans[2].end == kLink && artifact.entry_count == 3U &&
               artifact.entries != nullptr &&
               artifact.entries[0].implementation_id == kImplementationId &&
               artifact.entries[0].block != nullptr,
@@ -237,6 +251,25 @@ void manifest_is_exact_hash_pinned_data() {
               std::string(second_block.last_executable_writer) ==
                   "PrxImage+MemoryAdapter",
           "generated cpu_branch second block lost exact prepared identity");
+  const auto& third_entry = artifact.entries[2];
+  require(third_entry.implementation_id == kThirdImplementationId &&
+              third_entry.block != nullptr,
+          "generated cpu_branch output-call entry routing changed");
+  const auto& third_block = *third_entry.block;
+  require(third_block.entry_pc == kThirdEntry &&
+              third_block.entry_next_pc == kThirdEntry + 4U &&
+              third_block.entry_in_delay_slot == 0U &&
+              third_block.entry_delay_slot_owner_pc == 0U &&
+              third_block.profile == PSPRECOMP_COMPILED_PROFILE_MAIN &&
+              third_block.instruction_visibility_epoch == 1U &&
+              std::string(third_block.module) == kArtifactId &&
+              std::string(third_block.segment) == ".text" &&
+              std::string(third_block.edge) == "hash-pinned test-main" &&
+              std::string(third_block.post_relocation_digest) ==
+                  kRelocatedDigest &&
+              std::string(third_block.last_executable_writer) ==
+                  "PrxImage+MemoryAdapter",
+          "generated cpu_branch third block lost exact prepared identity");
 
   PspCompiledExitV1 untouched{};
   untouched.reason = PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION;
@@ -260,6 +293,13 @@ void manifest_is_exact_hash_pinned_data() {
               generated_result == 71 &&
               untouched.reason == PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
           "invalid second-block invocation arguments reached generated code");
+  require(psprecomp_generated_cpu_branch_invoke(
+              kThirdImplementationId, nullptr, &untouched,
+              &generated_result) ==
+                  PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT &&
+              generated_result == 71 &&
+              untouched.reason == PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION,
+          "invalid third-block invocation arguments reached generated code");
 }
 
 void exact_second_block_frontiers_match() {
@@ -360,6 +400,103 @@ void exact_second_block_frontiers_match() {
             "compiled cpu_branch second block lost its eleven-retire target");
     require_second_block_stack_state(pair.interpreted);
     require_second_block_stack_state(pair.compiled);
+  }
+}
+
+void exact_third_block_frontiers_match() {
+  {
+    PreparedPair pair;
+    const auto summary = run_pair(pair, 22U);
+    require(pair.compiled.main.pc == kThirdLui &&
+                pair.compiled.main.next_pc == kThirdLui + 4U &&
+                !pair.compiled.main.in_delay_slot &&
+                pair.compiled.main.delay_slot_owner_pc == 0U &&
+                pair.compiled.main.read_gpr(2U) == 2U &&
+                pair.compiled.main.read_gpr(31U) == kLink &&
+                pair.compiled.main.read_gpr(29U) == kSecondStack &&
+                pair.compiled.main.read_gpr(30U) == kSecondStack &&
+                summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+                summary.compiled.compiled_exit.retired_instructions == 3U,
+            "compiled cpu_branch third block lost its post-store frontier");
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
+  }
+  {
+    PreparedPair pair;
+    const auto summary = run_pair(pair, 23U);
+    require(pair.compiled.main.pc == kThirdAddiu &&
+                pair.compiled.main.next_pc == kThirdAddiu + 4U &&
+                !pair.compiled.main.in_delay_slot &&
+                pair.compiled.main.delay_slot_owner_pc == 0U &&
+                pair.compiled.main.read_gpr(2U) == 0x08820000U &&
+                pair.compiled.main.read_gpr(31U) == kLink &&
+                pair.compiled.main.read_gpr(29U) == kSecondStack &&
+                pair.compiled.main.read_gpr(30U) == kSecondStack &&
+                summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+                summary.compiled.compiled_exit.retired_instructions == 4U,
+            "compiled cpu_branch third block lost its post-LUI frontier");
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
+  }
+  {
+    PreparedPair pair;
+    const auto summary = run_pair(pair, 25U);
+    require(pair.compiled.main.pc == kThirdJal &&
+                pair.compiled.main.next_pc == kThirdJal + 4U &&
+                !pair.compiled.main.in_delay_slot &&
+                pair.compiled.main.delay_slot_owner_pc == 0U &&
+                pair.compiled.main.read_gpr(2U) == 0x08820000U &&
+                pair.compiled.main.read_gpr(4U) == kOutputArgument &&
+                pair.compiled.main.read_gpr(5U) == 2U &&
+                pair.compiled.main.read_gpr(31U) == kLink &&
+                pair.compiled.main.read_gpr(29U) == kSecondStack &&
+                pair.compiled.main.read_gpr(30U) == kSecondStack &&
+                summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+                summary.compiled.compiled_exit.retired_instructions == 6U,
+            "compiled cpu_branch third block lost its pre-output-call frontier");
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
+  }
+  {
+    PreparedPair pair;
+    const auto summary = run_pair(pair, 26U);
+    require(pair.compiled.main.pc == kThirdDelay &&
+                pair.compiled.main.next_pc == kThirdTarget &&
+                pair.compiled.main.in_delay_slot &&
+                pair.compiled.main.delay_slot_owner_pc == kThirdJal &&
+                pair.compiled.main.read_gpr(4U) == kOutputArgument &&
+                pair.compiled.main.read_gpr(5U) == 2U &&
+                pair.compiled.main.read_gpr(31U) == kThirdLink &&
+                pair.compiled.main.read_gpr(29U) == kSecondStack &&
+                pair.compiled.main.read_gpr(30U) == kSecondStack &&
+                summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+                summary.compiled.compiled_exit.retired_instructions == 7U,
+            "compiled cpu_branch third block lost its output-call delay frontier");
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
+  }
+  {
+    PreparedPair pair;
+    const auto summary = run_pair(pair, 27U);
+    require(pair.compiled.main.pc == kThirdTarget &&
+                pair.compiled.main.next_pc == kThirdTarget + 4U &&
+                !pair.compiled.main.in_delay_slot &&
+                pair.compiled.main.delay_slot_owner_pc == 0U &&
+                pair.compiled.main.read_gpr(4U) == kOutputArgument &&
+                pair.compiled.main.read_gpr(5U) == 2U &&
+                pair.compiled.main.read_gpr(31U) == kThirdLink &&
+                pair.compiled.main.read_gpr(29U) == kSecondStack &&
+                pair.compiled.main.read_gpr(30U) == kSecondStack &&
+                summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+                summary.compiled.compiled_exit.retired_instructions == 8U,
+            "compiled cpu_branch third block crossed the first output boundary");
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
   }
 }
 
@@ -470,9 +607,9 @@ void live_second_delay_content_mismatch_replays_exactly() {
   require_second_block_stack_state(pair.compiled);
 }
 
-void replace_second_word(pcorpus::PreparedCpuBranchFirstBlock& prepared,
-                         const std::uint32_t address,
-                         const std::uint32_t word) {
+void replace_live_word(pcorpus::PreparedCpuBranchFirstBlock& prepared,
+                       const std::uint32_t address,
+                       const std::uint32_t word) {
   pcpu::MemoryFault fault;
   require(prepared.memory->cpu_write(prepared.main, address, word, 4U, fault) &&
               prepared.memory->cache_operation(
@@ -483,14 +620,14 @@ void replace_second_word(pcorpus::PreparedCpuBranchFirstBlock& prepared,
                   prepared.main,
                   pmemory::CacheOperation::InstructionInvalidate, address,
                   4U, fault),
-          "could not expose a live cpu_branch second-block mutation");
+          "could not expose a live cpu_branch mutation");
 }
 
 void live_second_lw_and_jal_mismatches_replay_exactly() {
   {
     PreparedPair pair;
-    replace_second_word(pair.interpreted, kSecondLw, 0U);
-    replace_second_word(pair.compiled, kSecondLw, 0U);
+    replace_live_word(pair.interpreted, kSecondLw, 0U);
+    replace_live_word(pair.compiled, kSecondLw, 0U);
     const auto summary = run_pair(pair, 15U);
     require(pair.compiled.main.pc == kSecondLw + 4U &&
                 pair.compiled.main.next_pc == kSecondLw + 8U &&
@@ -506,8 +643,8 @@ void live_second_lw_and_jal_mismatches_replay_exactly() {
   }
   {
     PreparedPair pair;
-    replace_second_word(pair.interpreted, kSecondJal, 0U);
-    replace_second_word(pair.compiled, kSecondJal, 0U);
+    replace_live_word(pair.interpreted, kSecondJal, 0U);
+    replace_live_word(pair.compiled, kSecondJal, 0U);
     const auto summary = run_pair(pair, 18U);
     require(pair.compiled.main.pc == kSecondDelay &&
                 pair.compiled.main.next_pc == kSecondLink &&
@@ -522,6 +659,67 @@ void live_second_lw_and_jal_mismatches_replay_exactly() {
             "live second-block JAL mutation lost exact captured replay");
     require_second_block_stack_state(pair.interpreted);
     require_second_block_stack_state(pair.compiled);
+  }
+}
+
+void live_third_block_mismatches_replay_exactly() {
+  struct Mutation final {
+    std::uint32_t address;
+    std::uint32_t replacement_word;
+    std::uint32_t expected_word;
+    std::size_t budget;
+    std::uint32_t retired;
+  };
+  constexpr std::array<Mutation, 4> kMutations{{
+      {kThirdLui, 0U, 0x3c020882U, 23U, 3U},
+      {kThirdAddiu, 0U, 0x2444bb20U, 24U, 4U},
+      {kThirdJal, 0U, 0x0e20200aU, 26U, 6U},
+      {kThirdDelay, 0x27dd0004U, 0x03c0e821U, 27U, 7U},
+  }};
+  for (const auto& mutation : kMutations) {
+    PreparedPair pair;
+    replace_live_word(pair.interpreted, mutation.address,
+                      mutation.replacement_word);
+    replace_live_word(pair.compiled, mutation.address,
+                      mutation.replacement_word);
+    const auto summary = run_pair(pair, mutation.budget);
+    require(summary.compiled.compiled_exit.reason ==
+                    PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+                summary.compiled.compiled_exit.retired_instructions ==
+                    mutation.retired &&
+                summary.compiled.compiled_exit.raw_word ==
+                    mutation.replacement_word &&
+                summary.compiled.compiled_exit.expected_word ==
+                    mutation.expected_word,
+            "live third-block mutation lost exact captured-fetch replay");
+    if (mutation.address == kThirdLui) {
+      require(pair.compiled.main.pc == kThirdAddiu &&
+                  pair.compiled.main.next_pc == kThirdAddiu + 4U &&
+                  pair.compiled.main.read_gpr(2U) == 2U,
+              "mutated third-block LUI replay produced the wrong frontier");
+    } else if (mutation.address == kThirdAddiu) {
+      require(pair.compiled.main.pc == kThirdLw &&
+                  pair.compiled.main.next_pc == kThirdLw + 4U &&
+                  pair.compiled.main.read_gpr(4U) == 0U,
+              "mutated third-block ADDIU replay produced the wrong frontier");
+    } else if (mutation.address == kThirdJal) {
+      require(pair.compiled.main.pc == kThirdDelay &&
+                  pair.compiled.main.next_pc == kThirdLink &&
+                  !pair.compiled.main.in_delay_slot &&
+                  pair.compiled.main.delay_slot_owner_pc == 0U &&
+                  pair.compiled.main.read_gpr(31U) == kLink,
+              "mutated third-block JAL replay produced the wrong frontier");
+    } else {
+      require(pair.compiled.main.pc == kThirdTarget &&
+                  pair.compiled.main.next_pc == kThirdTarget + 4U &&
+                  !pair.compiled.main.in_delay_slot &&
+                  pair.compiled.main.delay_slot_owner_pc == 0U &&
+                  pair.compiled.main.read_gpr(31U) == kThirdLink &&
+                  pair.compiled.main.read_gpr(29U) == kSecondStack + 4U,
+              "mutated third-block delay replay produced the wrong frontier");
+    }
+    require_second_block_stack_state(pair.interpreted, 2U);
+    require_second_block_stack_state(pair.compiled, 2U);
   }
 }
 
@@ -593,8 +791,10 @@ void direct_invocation_and_provenance_rejection() {
     require(prepared.ready(), prepared.detail);
     PspCompiledExitV1 first_output{};
     PspCompiledExitV1 second_output{};
+    PspCompiledExitV1 third_output{};
     int first_result = 0;
     int second_result = 0;
+    int third_result = 0;
     {
       PspCompiledRuntime runtime(prepared.main, *prepared.memory,
                                  pcpu::InstructionTiming{}, 12U);
@@ -625,7 +825,26 @@ void direct_invocation_and_provenance_rejection() {
                   runtime.quiescent_for_handoff(),
               "direct cpu_branch second block did not stop after eleven retires");
     }
-    require_second_block_stack_state(prepared);
+    {
+      PspCompiledRuntime runtime(prepared.main, *prepared.memory,
+                                 pcpu::InstructionTiming{}, 9U);
+      const auto status = psprecomp_generated_cpu_branch_invoke(
+          kThirdImplementationId, &runtime, &third_output, &third_result);
+      require(status == PSPRECOMP_COMPILED_INVOKE_DISPATCHED &&
+                  third_result != 0 &&
+                  third_output.reason ==
+                      PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+                  third_output.retired_instructions == 8U &&
+                  prepared.main.retired_cycles == 27U &&
+                  prepared.main.pc == kThirdTarget &&
+                  prepared.main.next_pc == kThirdTarget + 4U &&
+                  prepared.main.read_gpr(4U) == kOutputArgument &&
+                  prepared.main.read_gpr(5U) == 2U &&
+                  prepared.main.read_gpr(31U) == kThirdLink &&
+                  runtime.quiescent_for_handoff(),
+              "direct cpu_branch third block crossed the output boundary");
+    }
+    require_second_block_stack_state(prepared, 2U);
   }
   {
     auto prepared =
@@ -654,6 +873,33 @@ void direct_invocation_and_provenance_rejection() {
                 prepared.memory->cosim_checkpoint() == memory_before,
             "rejected cpu_branch second-block provenance changed CPU or memory");
   }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    require(prepared.ready(), prepared.detail);
+    prepared.main.pc = kThirdEntry;
+    prepared.main.next_pc = kThirdEntry + 4U;
+    prepared.main.provenance.edge = "stale third-block edge";
+    const auto state_before = prepared.main;
+    const auto memory_before = prepared.memory->cosim_checkpoint();
+    PspCompiledExitV1 output{};
+    int generated_result = 1;
+    {
+      PspCompiledRuntime runtime(prepared.main, *prepared.memory,
+                                 pcpu::InstructionTiming{}, 8U);
+      const auto status = psprecomp_generated_cpu_branch_invoke(
+          kThirdImplementationId, &runtime, &output, &generated_result);
+      require(status == PSPRECOMP_COMPILED_INVOKE_DISPATCHED &&
+                  generated_result == 0 &&
+                  output.reason ==
+                      PSPRECOMP_COMPILED_EXIT_PROVENANCE_MISMATCH &&
+                  output.retired_instructions == 0U,
+              "stale cpu_branch third-block provenance reached generated code");
+    }
+    require(pcpu::same_cpu_state(prepared.main, state_before) &&
+                prepared.memory->cosim_checkpoint() == memory_before,
+            "rejected cpu_branch third-block provenance changed CPU or memory");
+  }
 }
 
 }  // namespace
@@ -663,15 +909,17 @@ int main() {
     manifest_is_exact_hash_pinned_data();
     exact_call_and_delay_frontiers_match();
     exact_second_block_frontiers_match();
+    exact_third_block_frontiers_match();
     live_jal_content_mismatch_replays_exactly();
     live_second_delay_content_mismatch_replays_exactly();
     live_second_lw_and_jal_mismatches_replay_exactly();
+    live_third_block_mismatches_replay_exactly();
     distinct_store_sources_match();
     direct_invocation_and_provenance_rejection();
-    std::cout << "compiled cpu_branch two-block prefix tests passed\n";
+    std::cout << "compiled cpu_branch three-block prefix tests passed\n";
     return EXIT_SUCCESS;
   } catch (const std::exception& exception) {
-    std::cerr << "compiled cpu_branch two-block prefix test failed: "
+    std::cerr << "compiled cpu_branch three-block prefix test failed: "
               << exception.what() << '\n';
     return EXIT_FAILURE;
   }
