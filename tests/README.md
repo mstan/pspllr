@@ -14,7 +14,9 @@ PRX/corpus input boundary, and an AddressMap-differential emitted-lease gate
 for cached KU0/K0 Main RAM. It executes synthetic framebuffer and four-store
 bursts through narrowly generated C11 artifacts using the authoritative
 compiled runtime. The framebuffer path verifies complete CPU-state and VRAM
-parity plus exact ABGR8888 scanout output. The store burst requires one
+parity plus exact ABGR8888 scanout output. Its test executable accepts an
+optional PPM path, written from compiled VRAM only after all later rejection
+probes succeed; argument-free CTest writes nothing. The store burst requires one
 authorization, three retained-lease reuses, four authoritative commits, and
 zero generic-store fallbacks while preserving exact interpreter D-cache and
 backing-memory visibility. Compiled-runtime rejection probes also prove that

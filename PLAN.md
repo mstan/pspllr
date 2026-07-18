@@ -199,8 +199,11 @@ admit only its normal entry and the taken/fallthrough delay-slot resumptions;
 all instruction fetches, GPR accesses, stores, timing, budgets, content and
 provenance guards, and retirement flow through the authoritative compiled
 runtime over `CpuState` and `MachineMemory`. The full 783,360-instruction frame
-matches the interpreter across complete current CPU/COP/FPU/VFPU state and
-physical VRAM. Budget/event boundaries, both delay edges, first/interior stale
+matches the interpreter across complete current CPU/COP/FPU/VFPU state,
+physical VRAM, and exact deterministic binary PPM scanout bytes. The compiled
+PPM can be written explicitly as a validated artifact after the complete test
+passes, while the registered no-argument test remains side-effect free.
+Budget/event boundaries, both delay edges, first/interior stale
 content, every provenance field, fetch/store faults and host exceptions, and
 malformed delay state fail closed under MSVC and MinGW. This removes the
 earlier test-owned state/store ABI, but remains an exact synthetic topology

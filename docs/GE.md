@@ -33,6 +33,8 @@ The current pre-M4a implementation owns a 2 MiB VRAM backing with primary and
 second linear views, while both swizzled views reject before effects. A narrow
 ABGR8888 scanout turns the 480x272 visible area into deterministic binary PPM
 bytes. The integration fixture fills that buffer by executing guest Allegrex
-stores through the interpreter. Display registers, framebuffer latching,
+stores through the interpreter; the exact six-word compiled slice now matches
+the resulting PPM byte-for-byte and can export it after validation. Display
+registers, framebuffer latching,
 vblank/hblank timing, other pixel formats, GE commands, and a native window
 presenter remain unimplemented, so this checkpoint does not satisfy M4a.

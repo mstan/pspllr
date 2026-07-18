@@ -168,8 +168,11 @@ entries. Generated code no longer owns a parallel CPU layout or memory
 callback: it performs checked calls into the compiled runtime, which stages and
 retires effects against authoritative `CpuState`, `MachineMemory`, instruction
 timing, budgets, content, and provenance. The complete frame matches the
-interpreter across current CPU/COP/FPU/VFPU state and physical VRAM. Rejection
-tests cover internal budget/event fallback, both delay resumptions, stale
+interpreter across current CPU/COP/FPU/VFPU state, physical VRAM, and exact
+deterministic binary PPM scanout bytes. The differential executable optionally
+writes the compiled PPM only after every rejection probe passes; its no-argument
+CTest remains side-effect free. Rejection tests cover internal budget/event
+fallback, both delay resumptions, stale
 content and provenance, fetch/store faults and host exceptions, and malformed
 delay state under MSVC and MinGW. The artifact still recognizes only this
 synthetic `SW` + three `ADDIU` + `BNE` + NOP topology, uses empty fixture

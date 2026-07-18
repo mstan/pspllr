@@ -29,9 +29,11 @@ other resynchronization barriers are still outstanding.
 `runtime/src/display` contains the first display vertical slice: a pure,
 deterministic 480x272 ABGR8888-to-binary-PPM scanout with strict stride and
 bounds validation. A test executes a tiny Allegrex framebuffer writer through
-the interpreter and scans out its physical VRAM result. This does not claim a
-window presenter, display MMIO, vblank timing, GE rasterization, or compiled
-recompiler parity.
+the interpreter and scans out its physical VRAM result. The exact generated
+six-word compiled slice now produces byte-identical PPM output and can export
+that validated artifact on explicit request. This does not claim a window
+presenter, display MMIO, vblank timing, general compiled corpus parity, or GE
+rasterization.
 
 `runtime/src/dispatch` contains the first compiled-runtime checkpoint. Its
 versioned C ABI owns authoritative `CpuState`, `Memory`, instruction timing,

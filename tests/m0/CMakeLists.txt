@@ -174,7 +174,8 @@ add_executable(psprecomp-compiled-framebuffer-differential-test
 target_link_libraries(psprecomp-compiled-framebuffer-differential-test PRIVATE
   psprecomp::cpu-executor
   psprecomp::machine-memory
-  psprecomp::compiled-runtime)
+  psprecomp::compiled-runtime
+  psprecomp::display-scanout)
 target_compile_features(psprecomp-compiled-framebuffer-differential-test
   PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-framebuffer-differential-test)

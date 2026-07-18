@@ -3,10 +3,12 @@
 #include "compiled_runtime.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
+#include "scanout.hpp"
 
 #include <array>
 #include <cstdint>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -34,6 +36,7 @@ namespace {
 namespace pallegrex = psprecomp::allegrex;
 namespace pcpu = psprecomp::cpu;
 namespace pdispatch = psprecomp::dispatch;
+namespace pdisplay = psprecomp::display;
 namespace pmem = psprecomp::memory;
 
 constexpr std::uint32_t kProgramAddress =
@@ -51,6 +54,15 @@ constexpr std::uint32_t kStoreBurstData =
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
+}
+
+std::uint64_t fnv1a64(const std::vector<std::uint8_t>& bytes) {
+  std::uint64_t hash = UINT64_C(14695981039346656037);
+  for (const auto byte : bytes) {
+    hash ^= static_cast<std::uint64_t>(byte);
+    hash *= UINT64_C(1099511628211);
+  }
+  return hash;
 }
 
 constexpr std::uint32_t addiu(const std::uint8_t rt,
@@ -642,7 +654,7 @@ void generated_outer_dispatcher_resumes_exact_delay_aliases() {
   }
 }
 
-void full_frame_matches_interpreter() {
+std::vector<std::uint8_t> full_frame_matches_interpreter() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
   pmem::MachineMemory interpreted_memory(profile);
@@ -676,6 +688,32 @@ void full_frame_matches_interpreter() {
         "generated framebuffer dispatch count changed");
   check_parity(compiled, compiled_memory, interpreted, interpreted_memory,
                "compiled framebuffer differs from interpreter");
+
+  const auto& interpreted_vram = interpreted_memory.physical_vram();
+  const auto& compiled_vram = compiled_memory.physical_vram();
+  const pdisplay::FramebufferDescriptor descriptor;
+  const auto interpreted_ppm = pdisplay::encode_binary_ppm(
+      {interpreted_vram.data(), interpreted_vram.size()}, descriptor);
+  const auto compiled_ppm = pdisplay::encode_binary_ppm(
+      {compiled_vram.data(), compiled_vram.size()}, descriptor);
+  constexpr std::size_t kPpmHeaderBytes = 15U;
+  check(compiled_ppm == interpreted_ppm,
+        "compiled framebuffer PPM differs from interpreter scanout");
+  check(compiled_ppm.size() ==
+            kPpmHeaderBytes + static_cast<std::size_t>(kPixelCount) * 3U,
+        "compiled framebuffer PPM has the wrong exact extent");
+  check(fnv1a64(compiled_ppm) == UINT64_C(0x78f6db123da104c9),
+        "compiled framebuffer PPM diagnostic hash changed");
+  return compiled_ppm;
+}
+
+void write_output(const std::string& path,
+                  const std::vector<std::uint8_t>& bytes) {
+  std::ofstream output(path, std::ios::binary | std::ios::trunc);
+  check(output.good(), "could not open requested compiled PPM output");
+  output.write(reinterpret_cast<const char*>(bytes.data()),
+               static_cast<std::streamsize>(bytes.size()));
+  check(output.good(), "could not write complete compiled PPM output");
 }
 
 void budget_recovery_matches_interpreter() {
@@ -1410,12 +1448,15 @@ void scheduler_revokes_production_dispatch_before_effects() {
 
 }  // namespace
 
-int main() {
+int main(const int argc, const char* const argv[]) {
   try {
+    check(argc == 1 || argc == 2,
+          "usage: psprecomp-compiled-framebuffer-differential-test "
+          "[output.ppm]");
     generated_manifest_is_registry_data_and_switch_authority();
     generated_outer_dispatcher_matches_interpreter();
     generated_outer_dispatcher_resumes_exact_delay_aliases();
-    full_frame_matches_interpreter();
+    const auto ppm = full_frame_matches_interpreter();
     budget_recovery_matches_interpreter();
     event_recovery_matches_interpreter();
     generated_guard_and_fault_probes();
@@ -1424,7 +1465,10 @@ int main() {
     generated_store_burst_matches_interpreter();
     generated_outer_dispatcher_store_burst_matches_interpreter();
     scheduler_revokes_production_dispatch_before_effects();
-    std::cout << "compiled framebuffer differential passed\n";
+    if (argc == 2) write_output(argv[1], ppm);
+    std::cout << "compiled framebuffer differential passed; ppm_bytes="
+              << ppm.size() << "; fnv1a64=0x" << std::hex << fnv1a64(ppm)
+              << '\n';
     return EXIT_SUCCESS;
   } catch (const std::exception& exception) {
     std::cerr << "compiled framebuffer differential failed: "
