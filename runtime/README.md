@@ -59,11 +59,24 @@ drift. Generated code owns the integer invocation switch. The outer dispatcher
 currently admits one runnable Main CPU with ME halted: it pumps scheduler
 boundaries before fetch, interprets one instruction for safe registry
 nonmatches, uses a fresh compiled runtime for hits, and requires complete
-quiescence before continuation. Post-fetch compiled exits are preserved and
-never replayed through the interpreter. This is therefore not yet general
-dual-core dispatch: captured-fetch replay, compiled guest exception entry,
+quiescence before continuation. Selected post-fetch compiled exits use an
+opaque one-shot captured-fetch handoff to finish the interpreter's shared
+fetch-failure or post-fetch body without a second fetch. This is therefore not
+yet general dual-core dispatch: universal fetch-before-decode precedence,
+remaining post-fetch replay, compiled guest exception entry,
 call/import/mapping/core-handoff barriers, dynamic promotion, and the final P0
 memory ABI remain open.
+
+`runtime/src/cosim` contains the first cycle-keyed same-process checkpoint
+protocol. It compares complete current Main/ME CPU state and a non-destructive
+canonical `MachineMemory` observation after the interpreter and compiled engine
+reach the same sequence and Main-CPU cycle. The memory snapshot covers physical
+RAM, VRAM, every configured functional cache, and profile/control identity;
+domain-separated SHA-256 digests accelerate mismatch classification, while the
+checkpoint retains exact bytes for equality and localization. The protocol is
+deliberately fail-closed and latches its first divergence.
+Incremental dirty-memory hashing, external schema transport/coordinator work,
+dual-core frontiers, and full compiled corpus cosim remain open.
 
 `runtime/src/loadcore` provides the pre-execution bridge from relocated PRX
 images to that memory model. It validates physical aliases across every image,

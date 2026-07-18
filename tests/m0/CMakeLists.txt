@@ -14,8 +14,12 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/cpu")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch"
                    "${CMAKE_CURRENT_BINARY_DIR}/dispatch")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/crypto"
+                   "${CMAKE_CURRENT_BINARY_DIR}/crypto")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cosim"
+                   "${CMAKE_CURRENT_BINARY_DIR}/cosim")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/display"
                    "${CMAKE_CURRENT_BINARY_DIR}/display")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
@@ -175,6 +179,16 @@ target_compile_features(psprecomp-compiled-framebuffer-differential-test
   PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-framebuffer-differential-test)
 
+add_executable(psprecomp-cosim-checkpoint-test
+  cosim_checkpoint_test.cpp
+  $<TARGET_OBJECTS:psprecomp-compiled-framebuffer-generated-c>)
+target_link_libraries(psprecomp-cosim-checkpoint-test PRIVATE
+  psprecomp::cosim-checkpoint
+  psprecomp::compiled-runtime
+  psprecomp::machine-memory)
+target_compile_features(psprecomp-cosim-checkpoint-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-cosim-checkpoint-test)
+
 add_executable(psprecomp-loadcore-memory-adapter-test
   loadcore_memory_adapter_test.cpp)
 target_link_libraries(psprecomp-loadcore-memory-adapter-test PRIVATE
@@ -210,8 +224,13 @@ if(COMMAND psprecomp_register_target)
       psprecomp-c-emitter-generate
       psprecomp-compiled-framebuffer-generated-c
       psprecomp-compiled-framebuffer-differential-test
+      psprecomp-cosim-checkpoint-test
       psprecomp-loadcore-memory-adapter-test)
-    psprecomp_register_target("${_target}" ROLE SHIPPING)
+    if(_target STREQUAL "psprecomp-cosim-checkpoint-test")
+      psprecomp_register_target("${_target}" ROLE DEV_ORACLE)
+    else()
+      psprecomp_register_target("${_target}" ROLE SHIPPING)
+    endif()
   endforeach()
   psprecomp_register_target(psprecomp-corpus-runner-test ROLE DEV_ORACLE)
 endif()
@@ -241,6 +260,8 @@ add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test
 add_test(NAME psprecomp-c-emitter COMMAND psprecomp-c-emitter-test)
 add_test(NAME psprecomp-compiled-framebuffer-differential
   COMMAND psprecomp-compiled-framebuffer-differential-test)
+add_test(NAME psprecomp-cosim-checkpoint
+  COMMAND psprecomp-cosim-checkpoint-test)
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)

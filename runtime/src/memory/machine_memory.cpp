@@ -146,12 +146,80 @@ std::uint64_t privilege_word(const cpu::PrivilegeMode privilege) noexcept {
   return static_cast<std::uint64_t>(privilege);
 }
 
+void append_u8(std::vector<std::uint8_t>& output,
+               const std::uint8_t value) {
+  output.push_back(value);
+}
+
+void append_u32(std::vector<std::uint8_t>& output,
+                std::uint32_t value) {
+  for (unsigned int byte = 0U; byte < 4U; ++byte) {
+    output.push_back(static_cast<std::uint8_t>(value));
+    value >>= 8U;
+  }
+}
+
+void append_u64(std::vector<std::uint8_t>& output,
+                std::uint64_t value) {
+  for (unsigned int byte = 0U; byte < 8U; ++byte) {
+    output.push_back(static_cast<std::uint8_t>(value));
+    value >>= 8U;
+  }
+}
+
+crypto::Sha256Digest domain_digest(const char* domain,
+                                   const std::vector<std::uint8_t>& bytes) {
+  crypto::Sha256 digest;
+  const auto length = std::char_traits<char>::length(domain);
+  digest.update(reinterpret_cast<const std::uint8_t*>(domain), length);
+  const std::uint8_t separator = 0U;
+  digest.update(&separator, 1U);
+  digest.update(bytes);
+  return digest.finish();
+}
+
+std::vector<std::uint8_t> serialize_cache(const FunctionalCache& cache) {
+  std::vector<std::uint8_t> output;
+  const auto line_count = cache.geometry.set_count * cache.geometry.way_count;
+  output.reserve(48U + cache.geometry.set_count * 8U +
+                 line_count * (24U + cache.geometry.line_size));
+  append_u32(output, 1U);
+  append_u64(output, cache.geometry.line_size);
+  append_u64(output, cache.geometry.set_count);
+  append_u64(output, cache.geometry.way_count);
+  append_u64(output, cache.clock);
+  append_u64(output, cache.set_generations.size());
+  for (const auto generation : cache.set_generations) {
+    append_u64(output, generation);
+  }
+  append_u64(output, cache.sets.size());
+  for (std::size_t set_index = 0U; set_index < cache.sets.size(); ++set_index) {
+    const auto& set = cache.sets[set_index];
+    append_u64(output, set_index);
+    append_u64(output, set.size());
+    for (std::size_t way_index = 0U; way_index < set.size(); ++way_index) {
+      const auto& line = set[way_index];
+      append_u64(output, way_index);
+      append_u32(output, line.tag);
+      append_u64(output, line.age);
+      append_u8(output, line.valid ? 1U : 0U);
+      append_u8(output, line.dirty ? 1U : 0U);
+      append_u64(output, line.bytes.size());
+      output.insert(output.end(), line.bytes.begin(), line.bytes.end());
+    }
+  }
+  return output;
+}
+
 }  // namespace
 
 struct MachineMemory::Impl final {
   Impl(const machine::MachineProfile& profile,
        const CacheProfile& cache_profile)
       : map(profile),
+        machine_profile_digest(
+            profile.identity().machine_profile_digest.bytes()),
+        boot_rom_size_bytes(profile.boot_rom_size_bytes()),
         ram(profile.identity().ram_size_bytes, 0U),
         vram(kVramSizeBytes, 0U),
         main(cache_profile.main_cpu),
@@ -164,6 +232,8 @@ struct MachineMemory::Impl final {
   }
 
   machine::AddressMap map;
+  std::array<std::uint8_t, 32> machine_profile_digest;
+  std::uint32_t boot_rom_size_bytes{};
   std::vector<std::uint8_t> ram;
   std::vector<std::uint8_t> vram;
   CpuCaches main;
@@ -574,6 +644,35 @@ MachineMemory::MachineMemory(machine::MachineProfile profile,
 }
 
 MachineMemory::~MachineMemory() = default;
+
+bool operator==(const CosimMemoryCheckpoint& left,
+                const CosimMemoryCheckpoint& right) noexcept {
+  return left.aggregate_digest == right.aggregate_digest &&
+         left.physical_ram_digest == right.physical_ram_digest &&
+         left.physical_vram_digest == right.physical_vram_digest &&
+         left.main_data_cache_digest == right.main_data_cache_digest &&
+         left.main_instruction_cache_digest ==
+             right.main_instruction_cache_digest &&
+         left.media_engine_data_cache_digest ==
+             right.media_engine_data_cache_digest &&
+         left.media_engine_instruction_cache_digest ==
+             right.media_engine_instruction_cache_digest &&
+         left.control_state_digest == right.control_state_digest &&
+         left.physical_ram == right.physical_ram &&
+         left.physical_vram == right.physical_vram &&
+         left.main_data_cache == right.main_data_cache &&
+         left.main_instruction_cache == right.main_instruction_cache &&
+         left.media_engine_data_cache == right.media_engine_data_cache &&
+         left.media_engine_instruction_cache ==
+             right.media_engine_instruction_cache &&
+         left.control_state == right.control_state &&
+         left.media_engine_present == right.media_engine_present;
+}
+
+bool operator!=(const CosimMemoryCheckpoint& left,
+                const CosimMemoryCheckpoint& right) noexcept {
+  return !(left == right);
+}
 
 std::optional<std::uint32_t> MachineMemory::cached_main_ram_span_offset(
     const cpu::CpuState& state, const std::uint32_t address,
@@ -1438,6 +1537,72 @@ const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
 const std::vector<std::uint8_t>& MachineMemory::physical_vram() const noexcept {
   impl_->revoke_captured_fetch();
   return impl_->vram;
+}
+
+CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
+  if ((impl_->installation_owner != nullptr && !impl_->installation_sealed) ||
+      impl_->dispatch_owner != nullptr || impl_->lease_outstanding ||
+      impl_->lease_retained || impl_->captured_fetch_pending ||
+      impl_->capturing_fetch) {
+    throw std::logic_error(
+        "cosim observation requires quiescent authoritative memory");
+  }
+
+  CosimMemoryCheckpoint result;
+  result.physical_ram = impl_->ram;
+  result.physical_vram = impl_->vram;
+  result.main_data_cache = serialize_cache(impl_->main.data);
+  result.main_instruction_cache = serialize_cache(impl_->main.instruction);
+  result.media_engine_present = impl_->media_engine != nullptr;
+  if (impl_->media_engine != nullptr) {
+    result.media_engine_data_cache =
+        serialize_cache(impl_->media_engine->data);
+    result.media_engine_instruction_cache =
+        serialize_cache(impl_->media_engine->instruction);
+  }
+  append_u32(result.control_state, 1U);
+  result.control_state.insert(result.control_state.end(),
+                              impl_->machine_profile_digest.begin(),
+                              impl_->machine_profile_digest.end());
+  append_u32(result.control_state, impl_->boot_rom_size_bytes);
+  append_u8(result.control_state,
+            impl_->installation_owner != nullptr ? 1U : 0U);
+  append_u8(result.control_state, impl_->installation_sealed ? 1U : 0U);
+  append_u8(result.control_state, impl_->runtime_accessed ? 1U : 0U);
+
+  result.physical_ram_digest =
+      domain_digest("psprecomp.cosim.ram.v1", result.physical_ram);
+  result.physical_vram_digest =
+      domain_digest("psprecomp.cosim.vram.v1", result.physical_vram);
+  result.main_data_cache_digest = domain_digest(
+      "psprecomp.cosim.main-dcache.v1", result.main_data_cache);
+  result.main_instruction_cache_digest = domain_digest(
+      "psprecomp.cosim.main-icache.v1", result.main_instruction_cache);
+  result.media_engine_data_cache_digest = domain_digest(
+      "psprecomp.cosim.me-dcache.v1", result.media_engine_data_cache);
+  result.media_engine_instruction_cache_digest = domain_digest(
+      "psprecomp.cosim.me-icache.v1",
+      result.media_engine_instruction_cache);
+  result.control_state_digest = domain_digest(
+      "psprecomp.cosim.memory-control.v1", result.control_state);
+
+  crypto::Sha256 aggregate;
+  static constexpr char kDomain[] = "psprecomp.cosim.memory.v1";
+  aggregate.update(reinterpret_cast<const std::uint8_t*>(kDomain),
+                   sizeof(kDomain) - 1U);
+  const std::uint8_t present = result.media_engine_present ? 1U : 0U;
+  aggregate.update(&present, 1U);
+  for (const auto* digest :
+       {&result.physical_ram_digest, &result.physical_vram_digest,
+        &result.main_data_cache_digest,
+        &result.main_instruction_cache_digest,
+        &result.media_engine_data_cache_digest,
+        &result.media_engine_instruction_cache_digest,
+        &result.control_state_digest}) {
+    aggregate.update(digest->bytes.data(), digest->bytes.size());
+  }
+  result.aggregate_digest = aggregate.finish();
+  return result;
 }
 
 std::uint64_t MachineMemory::drain_and_snapshot() {

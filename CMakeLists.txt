@@ -70,7 +70,9 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       recompiler/c_emitter
       runtime/src/cpu
       runtime/src/dispatch
+      runtime/src/crypto
       runtime/src/memory
+      runtime/src/cosim
       runtime/src/display
       tools/baremetal
       runtime/src/loadcore

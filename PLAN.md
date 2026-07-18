@@ -277,6 +277,25 @@ parity. Both toolchains pass all 30 registered tests. This is not yet dual-core
 dispatch, universal fetch-before-decode precedence, every post-fetch exit,
 call/import/mapping barrier integration, dynamic shard promotion, full compiled
 corpus cosim, or an M1 claim.
+A cycle-keyed same-process checkpoint protocol now establishes the first
+executable portion of the M1 cosim gate without claiming the full campaign. At
+each strictly advancing frontier the interpreter must submit first, followed by
+the compiled engine at the identical sequence and Main-CPU cycle. Comparison
+covers complete
+current Main/ME `CpuState` plus non-destructive canonical physical RAM, VRAM,
+functional I/D-cache, and memory-control/profile state. Domain-separated
+SHA-256 digests accelerate mismatch classification; exact retained canonical
+bytes decide equality and localize the first physical or serialized difference,
+including size drift.
+The protocol latches its first divergence and rejects compiled-first,
+out-of-order, repeated, mismatched-cycle, and malformed checkpoints. The four
+required admission gates pass: known equal, injected register difference,
+injected memory difference, and protocol/order failure. Quiescence probes also
+prove observation rejects an open installation or live dispatch authority
+without mutating or revoking it. Both MinGW and MSVC pass all 31
+registered tests. Incremental dirty-memory hashing, an external shared schema
+and coordinator, dual-core scheduling frontiers, the full compiled corpus, and
+M1 remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

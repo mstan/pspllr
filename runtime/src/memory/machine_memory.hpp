@@ -2,6 +2,7 @@
 
 #include "address_map.hpp"
 #include "interpreter.hpp"
+#include "sha256.hpp"
 
 #include <array>
 #include <cstddef>
@@ -27,6 +28,34 @@ struct CacheProfile final {
   CacheGeometry media_engine{};
   bool media_engine_geometry_pinned{};
 };
+
+// Owned, canonical, read-only observation used by interpreter/compiled cosim.
+// The byte vectors make a strong-digest mismatch inspectable without touching
+// the live memory object. Cache vectors include geometry, clocks, generations,
+// tags, ages, validity/dirty state, and every line byte.
+struct CosimMemoryCheckpoint final {
+  crypto::Sha256Digest aggregate_digest;
+  crypto::Sha256Digest physical_ram_digest;
+  crypto::Sha256Digest physical_vram_digest;
+  crypto::Sha256Digest main_data_cache_digest;
+  crypto::Sha256Digest main_instruction_cache_digest;
+  crypto::Sha256Digest media_engine_data_cache_digest;
+  crypto::Sha256Digest media_engine_instruction_cache_digest;
+  crypto::Sha256Digest control_state_digest;
+  std::vector<std::uint8_t> physical_ram;
+  std::vector<std::uint8_t> physical_vram;
+  std::vector<std::uint8_t> main_data_cache;
+  std::vector<std::uint8_t> main_instruction_cache;
+  std::vector<std::uint8_t> media_engine_data_cache;
+  std::vector<std::uint8_t> media_engine_instruction_cache;
+  std::vector<std::uint8_t> control_state;
+  bool media_engine_present{};
+};
+
+[[nodiscard]] bool operator==(const CosimMemoryCheckpoint& left,
+                              const CosimMemoryCheckpoint& right) noexcept;
+[[nodiscard]] bool operator!=(const CosimMemoryCheckpoint& left,
+                              const CosimMemoryCheckpoint& right) noexcept;
 
 enum class CacheOperation : std::uint8_t {
   DataWriteback,
@@ -135,6 +164,13 @@ class MachineMemory final : public cpu::Memory {
 
   [[nodiscard]] const std::vector<std::uint8_t>& physical_ram() const noexcept;
   [[nodiscard]] const std::vector<std::uint8_t>& physical_vram() const noexcept;
+  // Observation is deliberately non-destructive. It rejects an open install,
+  // dispatch, store lease, or captured fetch instead of revoking authority.
+  // Immutable profile identity plus quiescent installation/runtime flags are
+  // included because they affect future translation and access. Dispatch
+  // epochs and capability nonces are excluded: the compiled engine alone
+  // advances them and no guest operation observes them.
+  [[nodiscard]] CosimMemoryCheckpoint cosim_checkpoint() const;
   std::uint64_t drain_and_snapshot();
 
  private:

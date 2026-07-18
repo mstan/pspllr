@@ -40,11 +40,17 @@ non-vacuous uncached-VRAM store with complete CPU/RAM/VRAM parity. Separate
 budgeted runs prove exact generated
 taken/fallthrough delay aliases; the generated store burst also proves dirty
 D-cache writeback, invalidation, reload, and backing-memory parity through the
-outer dispatcher. The DEV_ORACLE corpus test also runs
+outer dispatcher. A cycle-keyed cosim test submits the interpreter before the
+compiled engine and compares complete current Main/ME CPU state plus canonical
+physical RAM, VRAM, functional caches, and memory-control/profile state. It
+exercises all four admission gates, first-failure latching, byte/address or
+serialized-offset localization, and non-destructive quiescence rejection. The
+DEV_ORACLE corpus test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
 boundary, budget, provenance, and fault rejection. These are
-executable-specification vertical slices, not a claim that universal
+executable-specification vertical slices, not a claim that incremental cosim,
+external checkpoint transport, universal
 fetch-before-decode precedence, general post-fetch replay, general dual-core
 dispatch, the complete M0 corpus, a production compiled tier, or an M4a display
 controller exists.

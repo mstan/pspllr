@@ -5,16 +5,33 @@ is allowed to claim more than its independence and modeled surface support.
 
 ## Interpreter versus compiled tier
 
-Cycle-keyed lockstep compares complete structured CPU state and a strong
-incremental digest over dirty memory, followed by byte inspection on mismatch.
+The first implemented same-process protocol compares complete structured CPU
+state at strictly advancing, cycle-keyed checkpoints. The interpreter submits
+first and the compiled engine must follow at the identical sequence and Main
+CPU cycle. The protocol latches its first failure so a later match cannot hide
+an earlier divergence.
+
+Memory observation is non-destructive and requires a quiescent authoritative
+`MachineMemory`. The current checkpoint retains canonical bytes for physical
+RAM, VRAM, configured Main/ME functional I/D caches, and memory-control/profile
+identity. Domain-separated SHA-256 digests accelerate mismatch classification;
+exact byte comparison decides equality and identifies the first physical address
+or canonical cache/control offset on mismatch. This deliberately hashes the
+complete modeled state today.
+Dirty-region incremental hashing remains a performance follow-on and must
+preserve the same canonical comparison surface.
+
 Both engines share decoded semantics and timing tables, so agreement proves C
-emission parity but cannot prove PSP accuracy.
+emission parity but cannot prove PSP accuracy. The current protocol is an
+in-process checkpoint contract; external transport, schema negotiation, and
+the full corpus coordinator remain open.
 
 Admission requires four validation gates: known-equal success, injected
 register divergence detection, injected memory divergence detection, and
-protocol/checkpoint ordering failure detection. The shared state schema is
-compiled into both sides. Undefined fields require explicit masks backed by
-hardware evidence.
+protocol/checkpoint ordering failure detection. Those gates are now executable
+alongside the first framebuffer-derived compiled slice. A future cross-process
+shared state schema must retain them. Undefined fields require explicit masks
+backed by hardware evidence.
 
 ## Independent instruments
 

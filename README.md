@@ -230,6 +230,20 @@ fetch-before-decode precedence, remaining post-fetch replay,
 calls/imports/mapping barriers, dynamic shards, and full compiled corpus cosim
 remain open.
 
+The first cycle-keyed same-process cosimulation checkpoint now compares the
+interpreter before the compiled engine at each exact Main-CPU cycle frontier.
+It covers complete current Main/ME CPU state and a non-destructive canonical
+snapshot of physical RAM, VRAM, all configured functional cache state, and
+memory-control/profile identity. Domain-separated SHA-256 digests accelerate
+mismatch classification, while exact retained canonical bytes decide equality
+and identify the first differing physical address or serialized cache/control
+offset. Known-equal, injected
+register, injected memory, and protocol-order gates are all exercised;
+the first failure latches. Both toolchains pass all 31 registered tests. This
+is the initial in-process checkpoint contract, not yet incremental dirty-memory
+hashing, an external coordinator/schema transport, full compiled corpus cosim,
+or an M1 claim.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

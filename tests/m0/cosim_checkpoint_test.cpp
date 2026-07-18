@@ -1,0 +1,456 @@
+#include "checkpoint.hpp"
+#include "compiled_dispatcher.hpp"
+#include "compiled_program.hpp"
+#include "machine_memory.hpp"
+#include "sha256.hpp"
+
+#include <array>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+extern "C" const PspCompiledProgramManifestV1
+    psprecomp_generated_fixture_manifest;
+extern "C" std::uint32_t psprecomp_generated_fixture_invoke(
+    std::uint32_t implementation_id, PspCompiledRuntime* runtime,
+    PspCompiledExitV1* exit, int* generated_result);
+
+namespace {
+
+namespace pcosim = psprecomp::cosim;
+namespace pcrypto = psprecomp::crypto;
+namespace pcpu = psprecomp::cpu;
+namespace pdispatch = psprecomp::dispatch;
+namespace pmachine = psprecomp::machine;
+namespace pmemory = psprecomp::memory;
+
+constexpr std::uint32_t kProgramAddress =
+    pmemory::kMainRamPhysicalBase + 0x1000U;
+constexpr std::uint32_t kUncachedVramAddress =
+    pmemory::kVramPhysicalBase | 0x40000000U;
+constexpr std::uint32_t kCachedCode = 0x88004000U;
+constexpr std::uint32_t kCachedData = 0x88008000U;
+
+void require(const bool condition, const std::string& message) {
+  if (!condition) throw std::runtime_error(message);
+}
+
+constexpr std::uint32_t addiu(const std::uint8_t rt,
+                              const std::uint8_t rs,
+                              const std::int16_t immediate) {
+  return UINT32_C(0x24000000) |
+         (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t sw(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return UINT32_C(0xac000000) |
+         (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bne(const std::uint8_t rs, const std::uint8_t rt,
+                            const std::int16_t immediate) {
+  return UINT32_C(0x14000000) |
+         (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+void append_word(std::vector<std::uint8_t>& bytes,
+                 const std::uint32_t word) {
+  for (std::uint32_t shift = 0U; shift < 32U; shift += 8U) {
+    bytes.push_back(static_cast<std::uint8_t>(word >> shift));
+  }
+}
+
+std::vector<std::uint8_t> framebuffer_program() {
+  std::vector<std::uint8_t> bytes;
+  for (const auto word :
+       {sw(9U, 8U, 0), addiu(8U, 8U, 4), addiu(9U, 9U, 0x0101),
+        addiu(10U, 10U, -1), bne(10U, 0U, -5), 0U}) {
+    append_word(bytes, word);
+  }
+  return bytes;
+}
+
+pcpu::CpuState framebuffer_state(const std::uint32_t pixels) {
+  pcpu::CpuState state(pcpu::CoreId::Main, kProgramAddress);
+  state.write_gpr(8U, kUncachedVramAddress);
+  state.write_gpr(9U, UINT32_C(0xff000000));
+  state.write_gpr(10U, pixels);
+  return state;
+}
+
+void install_framebuffer_program(pmemory::MachineMemory& memory) {
+  pcpu::MemoryFault fault;
+  require(memory.device_write_bytes(kProgramAddress, framebuffer_program(),
+                                    fault),
+          fault.message);
+}
+
+class GeneratedAdapter final : public pdispatch::CompiledProgramAdapter {
+ public:
+  const PspCompiledProgramManifestV1* manifest() const noexcept override {
+    return &psprecomp_generated_fixture_manifest;
+  }
+
+  pdispatch::CompiledInvocationResult invoke(
+      const pdispatch::CompiledImplementationId implementation_id,
+      PspCompiledRuntime& runtime,
+      PspCompiledExitV1& output) noexcept override {
+    int generated_result = 0;
+    const auto status = psprecomp_generated_fixture_invoke(
+        implementation_id, &runtime, &output, &generated_result);
+    return {static_cast<PspCompiledInvokeStatus>(status), generated_result};
+  }
+};
+
+struct EnginePair final {
+  explicit EnginePair(const std::uint32_t pixels)
+      : profile(pmachine::MachineProfile::locked_01g_661(0U)),
+        interpreted_memory(profile),
+        compiled_memory(profile),
+        interpreted(framebuffer_state(pixels)),
+        compiled(framebuffer_state(pixels)),
+        registry(pdispatch::import_compiled_program_manifest(
+            psprecomp_generated_fixture_manifest)),
+        dispatcher(registry, adapter) {
+    install_framebuffer_program(interpreted_memory);
+    install_framebuffer_program(compiled_memory);
+    interpreted_me.runnable = false;
+    compiled_me.runnable = false;
+  }
+
+  pmachine::MachineProfile profile;
+  pmemory::MachineMemory interpreted_memory;
+  pmemory::MachineMemory compiled_memory;
+  pcpu::CpuState interpreted;
+  pcpu::CpuState compiled;
+  pcpu::CpuState interpreted_me{pcpu::CoreId::MediaEngine};
+  pcpu::CpuState compiled_me{pcpu::CoreId::MediaEngine};
+  pdispatch::CompiledBlockRegistry registry;
+  GeneratedAdapter adapter;
+  pdispatch::SingleMainCompiledDispatcher dispatcher;
+  pcpu::CooperativeScheduler interpreted_scheduler;
+  pcpu::CooperativeScheduler compiled_scheduler;
+};
+
+void run_pair(EnginePair& pair, const std::size_t budget) {
+  const pcpu::Interpreter interpreter;
+  const pcpu::InstructionTiming timing;
+  const auto interpreted = pair.interpreted_scheduler.run(
+      pair.interpreted, pair.interpreted_me, pair.interpreted_memory,
+      interpreter, budget, timing);
+  const auto compiled = pair.dispatcher.run(
+      pair.compiled, pair.compiled_me, pair.compiled_memory, interpreter,
+      pair.compiled_scheduler, budget, timing);
+  require(interpreted.reason == pcpu::StopReason::InstructionBudget &&
+              interpreted.instructions == budget &&
+              compiled.reason ==
+                  pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              compiled.instructions == budget &&
+              interpreted.cycle == compiled.cycle,
+          "engines did not reach the same exact cycle frontier");
+}
+
+void sha256_known_vectors_and_chunking() {
+  const std::vector<std::uint8_t> empty;
+  const std::vector<std::uint8_t> abc{'a', 'b', 'c'};
+  require(pcrypto::sha256(empty).lower_hex() ==
+              "e3b0c44298fc1c149afbf4c8996fb924"
+              "27ae41e4649b934ca495991b7852b855",
+          "SHA-256 empty vector changed");
+  require(pcrypto::sha256(abc).lower_hex() ==
+              "ba7816bf8f01cfea414140de5dae2223"
+              "b00361a396177a9cb410ff61f20015ad",
+          "SHA-256 abc vector changed");
+  pcrypto::Sha256 chunked;
+  chunked.update(abc.data(), 1U);
+  chunked.update(abc.data() + 1U, 2U);
+  require(chunked.finish() == pcrypto::sha256(abc) &&
+              chunked.finish() == chunked.finish(),
+          "streaming SHA-256 is not stable or chunk-independent");
+
+  const std::array<std::pair<std::size_t, const char*>, 5> boundaries{{
+      {55U, "463eb28e72f82e0a96c0a4cc53690c571281131f672aa229e0d45ae59b598b59"},
+      {56U, "da2ae4d6b36748f2a318f23e7ab1dfdf45acdc9d049bd80e59de82a60895f562"},
+      {63U, "29af2686fd53374a36b0846694cc342177e428d1647515f078784d69cdb9e488"},
+      {64U, "fdeab9acf3710362bd2658cdc9a29e8f9c757fcf9811603a8c447cd1d9151108"},
+      {65U, "4bfd2c8b6f1eec7a2afeb48b934ee4b2694182027e6d0fc075074f2fabb31781"},
+  }};
+  for (const auto& boundary : boundaries) {
+    std::vector<std::uint8_t> bytes(boundary.first);
+    for (std::size_t index = 0U; index < bytes.size(); ++index) {
+      bytes[index] = static_cast<std::uint8_t>(index);
+    }
+    require(pcrypto::sha256(bytes).lower_hex() == boundary.second,
+            "SHA-256 padding-boundary vector changed");
+  }
+}
+
+void known_equal_and_register_injection_gate() {
+  EnginePair pair(4U);
+  run_pair(pair, 24U);
+  auto interpreted = pcosim::make_checkpoint(
+      0U, pair.interpreted.retired_cycles, pair.interpreted,
+      pair.interpreted_me, pair.interpreted_memory);
+  auto compiled = pcosim::make_checkpoint(
+      0U, pair.compiled.retired_cycles, pair.compiled, pair.compiled_me,
+      pair.compiled_memory);
+
+  pcosim::Protocol equal_protocol;
+  require(equal_protocol.submit(pcosim::Engine::Interpreter, interpreted)
+              .waiting(),
+          "interpreter half-checkpoint was not pending");
+  require(equal_protocol.submit(pcosim::Engine::Compiled, compiled).equal() &&
+              !equal_protocol.failed() &&
+              equal_protocol.next_sequence() == 1U,
+          "known-equal generated framebuffer checkpoint diverged");
+
+  compiled.main.gpr[7] ^= 1U;
+  pcosim::Protocol injected_protocol;
+  static_cast<void>(injected_protocol.submit(pcosim::Engine::Interpreter,
+                                             std::move(interpreted)));
+  const auto difference = injected_protocol.submit(
+      pcosim::Engine::Compiled, std::move(compiled));
+  require(difference.kind == pcosim::DifferenceKind::CpuField &&
+              difference.field == "main.gpr[7]" &&
+              injected_protocol.failed(),
+          "register injection did not identify the exact CPU field");
+}
+
+void memory_injection_and_profile_gate() {
+  const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
+  pmemory::MachineMemory left_memory(profile);
+  pmemory::MachineMemory right_memory(profile);
+  pcpu::CpuState left(pcpu::CoreId::Main);
+  pcpu::CpuState right(left);
+  pcpu::CpuState left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState right_me(left_me);
+  pcpu::MemoryFault fault;
+  require(right_memory.device_write(pmemory::kVramPhysicalBase + 19U,
+                                    0x5aU, 1U, fault),
+          fault.message);
+  pcosim::Protocol protocol;
+  static_cast<void>(protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, left, left_me, left_memory)));
+  const auto difference = protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, right, right_me, right_memory));
+  require(difference.kind == pcosim::DifferenceKind::MemoryByte &&
+              difference.field == "memory.physical_vram" &&
+              difference.physical_address ==
+                  pmemory::kVramPhysicalBase + 19U &&
+              difference.interpreter_byte == 0U &&
+              difference.compiled_byte == 0x5aU,
+          "memory injection did not identify the exact VRAM byte");
+
+  pmemory::MachineMemory zero_boot(profile);
+  pmemory::MachineMemory boot_rom(
+      pmachine::MachineProfile::locked_01g_661(4096U));
+  pcosim::Protocol profile_protocol;
+  static_cast<void>(profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, left, left_me, zero_boot)));
+  const auto profile_difference = profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, right, right_me, boot_rom));
+  require(profile_difference.kind == pcosim::DifferenceKind::MemoryByte &&
+              profile_difference.field == "memory.control_state" &&
+              profile_difference.serialized_offset.has_value(),
+          "immutable machine-profile mismatch escaped cosim");
+
+  pmemory::MachineMemory cold_cache(profile);
+  pmemory::MachineMemory populated_cache(profile);
+  require(cold_cache.device_write(pmemory::kMainRamPhysicalBase + 0x8000U,
+                                  UINT32_C(0x11223344), 4U, fault) &&
+              populated_cache.device_write(
+                  pmemory::kMainRamPhysicalBase + 0x8000U,
+                  UINT32_C(0x11223344), 4U, fault),
+          fault.message);
+  std::uint32_t cached = 0U;
+  require(populated_cache.cpu_read(right, pmemory::CpuReadKind::Data,
+                                   kCachedData, 4U, cached, fault) &&
+              cached == UINT32_C(0x11223344),
+          "cache divergence setup failed");
+  pcosim::Protocol cache_protocol;
+  static_cast<void>(cache_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, left, left_me, cold_cache)));
+  const auto cache_difference = cache_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, right, right_me, populated_cache));
+  require(cache_difference.kind == pcosim::DifferenceKind::MemoryByte &&
+              cache_difference.field == "memory.main_data_cache" &&
+              cache_difference.serialized_offset.has_value() &&
+              cache_difference.interpreter_size ==
+                  cache_difference.compiled_size,
+          "cache divergence lost its canonical byte offset");
+
+  auto short_checkpoint =
+      pcosim::make_checkpoint(0U, 0U, right, right_me, cold_cache);
+  short_checkpoint.memory.main_instruction_cache.pop_back();
+  pcosim::Protocol size_protocol;
+  static_cast<void>(size_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, left, left_me, cold_cache)));
+  const auto size_difference = size_protocol.submit(
+      pcosim::Engine::Compiled, std::move(short_checkpoint));
+  require(size_difference.kind == pcosim::DifferenceKind::MemoryRegion &&
+              size_difference.field == "memory.main_instruction_cache" &&
+              size_difference.serialized_offset.has_value() &&
+              size_difference.interpreter_size ==
+                  size_difference.compiled_size + 1U,
+          "cache size divergence lost its canonical boundary");
+}
+
+void protocol_order_and_first_failure_gate() {
+  const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
+  pmemory::MachineMemory memory(profile);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::CpuState media(pcpu::CoreId::MediaEngine);
+  auto checkpoint = pcosim::make_checkpoint(0U, 0U, main, media, memory);
+
+  pcosim::Protocol protocol;
+  const auto first = protocol.submit(pcosim::Engine::Compiled, checkpoint);
+  require(first.kind == pcosim::DifferenceKind::Protocol &&
+              first.field == "compiled checkpoint preceded interpreter",
+          "compiled-first protocol violation was accepted");
+  checkpoint.sequence = 99U;
+  checkpoint.cycle = 77U;
+  checkpoint.main.retired_cycles = 77U;
+  const auto latched = protocol.submit(pcosim::Engine::Interpreter,
+                                       std::move(checkpoint));
+  require(latched.kind == first.kind && latched.field == first.field &&
+              latched.sequence == first.sequence &&
+              latched.cycle == first.cycle,
+          "later submission overwrote the first protocol failure");
+
+  auto malformed = pcosim::make_checkpoint(0U, 0U, main, media, memory);
+  malformed.cycle = 1U;
+  pcosim::Protocol malformed_protocol;
+  const auto rejected = malformed_protocol.submit(
+      pcosim::Engine::Interpreter, std::move(malformed));
+  require(rejected.kind == pcosim::DifferenceKind::Protocol &&
+              rejected.field ==
+                  "checkpoint has an invalid cycle/core frontier",
+          "manually malformed checkpoint bypassed frontier validation");
+}
+
+void observation_is_non_destructive_and_requires_quiescence() {
+  const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
+  pmemory::MachineMemory observed(profile);
+  pmemory::MachineMemory control(profile);
+  pcpu::CpuState observed_cpu(pcpu::CoreId::Main, kCachedCode);
+  pcpu::CpuState control_cpu(observed_cpu);
+  pcpu::MemoryFault fault;
+  std::vector<std::uint8_t> code(128U, 0U);
+  for (auto* memory : {&observed, &control}) {
+    require(memory->device_write_bytes(pmemory::kMainRamPhysicalBase + 0x4000U,
+                                       code, fault),
+            fault.message);
+    require(memory->device_write(pmemory::kMainRamPhysicalBase + 0x8000U,
+                                 UINT32_C(0x11223344), 4U, fault),
+            fault.message);
+  }
+
+  const auto prime = [&](pmemory::MachineMemory& memory,
+                         pcpu::CpuState& state) {
+    std::uint32_t value = 0U;
+    require(memory.fetch_u32(state, kCachedCode, value, fault) &&
+                memory.cpu_read(state, pmemory::CpuReadKind::Data,
+                                kCachedData, 4U, value, fault) &&
+                memory.cpu_write(state, kCachedData,
+                                 UINT32_C(0xaabbccdd), 4U, fault),
+            fault.message);
+  };
+  prime(observed, observed_cpu);
+  prime(control, control_cpu);
+
+  std::uint32_t backing = 0U;
+  require(observed.device_read(pmemory::kMainRamPhysicalBase + 0x8000U, 4U,
+                               backing, fault) &&
+              backing == UINT32_C(0x11223344),
+          "dirty D-cache unexpectedly reached backing before observation");
+  const auto before = observed.cosim_checkpoint();
+  const auto repeated = observed.cosim_checkpoint();
+  require(before == repeated,
+          "repeated cosim observation mutated authoritative memory");
+
+  const auto continue_execution = [&](pmemory::MachineMemory& memory,
+                                      pcpu::CpuState& state) {
+    std::uint32_t value = 0U;
+    require(memory.fetch_u32(state, kCachedCode + 64U, value, fault) &&
+                memory.cpu_read(state, pmemory::CpuReadKind::Data,
+                                kCachedData, 4U, value, fault) &&
+                value == UINT32_C(0xaabbccdd),
+            fault.message);
+  };
+  continue_execution(observed, observed_cpu);
+  continue_execution(control, control_cpu);
+  require(observed.cosim_checkpoint() == control.cosim_checkpoint(),
+          "cosim observation changed later cache replacement/visibility");
+  require(observed.device_read(pmemory::kMainRamPhysicalBase + 0x8000U, 4U,
+                               backing, fault) &&
+              backing == UINT32_C(0x11223344),
+          "cosim observation wrote a dirty line back to physical RAM");
+
+  pcpu::MemoryDispatchToken token;
+  const int owner = 1;
+  require(observed.begin_dispatch(&owner, 1U, observed_cpu, token) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          "active-authority rejection setup failed");
+  bool rejected = false;
+  try {
+    static_cast<void>(observed.cosim_checkpoint());
+  } catch (const std::logic_error&) {
+    rejected = true;
+  }
+  require(rejected,
+          "cosim observation revoked or ignored active dispatch authority");
+  require(observed.release_dispatch(&owner, token) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          "active dispatch was not preserved for explicit release");
+
+  pmemory::MachineMemory installing(profile);
+  const int installation_owner = 2;
+  require(installing.claim_installation(&installation_owner),
+          "open-installation rejection setup failed");
+  rejected = false;
+  try {
+    static_cast<void>(installing.cosim_checkpoint());
+  } catch (const std::logic_error&) {
+    rejected = true;
+  }
+  require(rejected,
+          "cosim observation accepted a partially installed image");
+  installing.abandon_installation(&installation_owner);
+  static_cast<void>(installing.cosim_checkpoint());
+}
+
+}  // namespace
+
+int main() {
+  try {
+    sha256_known_vectors_and_chunking();
+    known_equal_and_register_injection_gate();
+    memory_injection_and_profile_gate();
+    protocol_order_and_first_failure_gate();
+    observation_is_non_destructive_and_requires_quiescence();
+    std::cout << "cycle-keyed cosim checkpoint gates passed\n";
+    return EXIT_SUCCESS;
+  } catch (const std::exception& exception) {
+    std::cerr << "cycle-keyed cosim checkpoint gates failed: "
+              << exception.what() << '\n';
+    return EXIT_FAILURE;
+  }
+}
