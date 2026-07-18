@@ -12,6 +12,7 @@ namespace {
 namespace precomp = psprecomp::recompiler;
 
 constexpr std::uint32_t kBasePc = 0x08001000U;
+constexpr std::uint32_t kCpuBranchBasePc = 0x0880463cU;
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
@@ -60,6 +61,163 @@ std::vector<std::uint32_t> store_burst_program() {
           sw(12U, 8U, 12)};
 }
 
+precomp::CBlockIdentity cpu_branch_identity() {
+  return {
+      "cpu_branch_test_main_entry",
+      "pspautotests/cpu/cpu_alu/cpu_branch.prx",
+      ".text",
+      "hash-pinned test-main",
+      "sha256:relocated-image-v1:2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35",
+      "PrxImage+MemoryAdapter",
+      1U,
+  };
+}
+
+std::vector<std::uint32_t> cpu_branch_call_block() {
+  // Exact post-relocation words at [0x0880463c, 0x0880465c). The R_MIPS_26
+  // JAL relocation resolves from raw 0x0c0000d0 to 0x0e2010d0.
+  return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+          0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U};
+}
+
+void expect_call_rejection(const precomp::CMainCallBlockRequest& request,
+                           const precomp::CEmitStatus status,
+                           const std::string& diagnostic_fragment) {
+  const auto result = precomp::emit_main_call_block_c(request);
+  check(!result.succeeded(), "invalid Main call block unexpectedly emitted C");
+  check(result.status == status,
+        "invalid Main call block returned the wrong status");
+  check(result.source.empty(),
+        "failed Main call-block emission exposed partial C source");
+  check(result.diagnostic.message.find(diagnostic_fragment) !=
+            std::string::npos,
+        "Main call-block rejection lost its stable reason");
+}
+
+void test_main_call_block_emitter() {
+  const precomp::CMainCallBlockRequest request{
+      cpu_branch_call_block(), kCpuBranchBasePc, cpu_branch_identity()};
+  const auto first = precomp::emit_main_call_block_c(request);
+  const auto second = precomp::emit_main_call_block_c(request);
+  check(first.succeeded(), first.diagnostic.message);
+  check(first.source == second.source,
+        "identical Main call block did not emit byte-identical C");
+  check(first.source.find(
+            "static const PspCompiledBlockV1 "
+            "psprecomp_cpu_branch_test_main_entry_block") !=
+                std::string::npos &&
+            first.source.find(
+                "int psprecomp_generated_cpu_branch_test_main_entry(") !=
+                std::string::npos &&
+            first.source.find(
+                "UINT32_C(0x0880463c), UINT32_C(0x08804640)") !=
+                std::string::npos &&
+            first.source.find(
+                "\"pspautotests/cpu/cpu_alu/cpu_branch.prx\", \".text\", "
+                "\"hash-pinned test-main\"") != std::string::npos &&
+            first.source.find(
+                "\"sha256:relocated-image-v1:"
+                "2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35\"") !=
+                std::string::npos &&
+            first.source.find("UINT64_C(1)") != std::string::npos &&
+            first.source.find("UINT32_C(0x0e2010d0)") !=
+                std::string::npos &&
+            first.source.find(
+                "runtime, 31U, UINT32_C(0x0880465c)") !=
+                std::string::npos &&
+            first.source.find(
+                "runtime, UINT32_C(0x08804340), exit") !=
+                std::string::npos &&
+            count_occurrences(first.source,
+                              "psprecomp_compiled_begin_instruction") == 8U &&
+            count_occurrences(first.source,
+                              "psprecomp_compiled_retire_linear") == 7U &&
+            count_occurrences(
+                first.source,
+                "psprecomp_compiled_retire_delayed_transfer") == 1U &&
+            count_occurrences(first.source, "psprecomp_compiled_store") == 4U &&
+            first.source.find("psprecomp_generated_state") ==
+                std::string::npos &&
+            first.source.find("store_u32") == std::string::npos &&
+            first.source.find("effective_privilege") == std::string::npos,
+        "real Main call-block C lost exact content, identity, or runtime calls");
+
+  auto empty = request;
+  empty.words.clear();
+  expect_call_rejection(empty, precomp::CEmitStatus::InvalidRequest,
+                        "linear body, terminal JAL");
+
+  auto missing_delay = request;
+  missing_delay.words.pop_back();
+  expect_call_rejection(missing_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "no architectural delay slot");
+
+  auto trailing = request;
+  trailing.words.push_back(addiu(2U, 2U, 1));
+  expect_call_rejection(trailing, precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal JAL");
+
+  auto unaligned = request;
+  unaligned.base_pc += 2U;
+  expect_call_rejection(unaligned, precomp::CEmitStatus::InvalidRequest,
+                        "unaligned or its exclusive end wraps");
+
+  auto wrapping = request;
+  wrapping.base_pc = 0xffffffe4U;
+  expect_call_rejection(wrapping, precomp::CEmitStatus::InvalidRequest,
+                        "exclusive end wraps");
+
+  auto unsupported = request;
+  unsupported.words[3] = 0x8fc20000U;
+  expect_call_rejection(unsupported,
+                        precomp::CEmitStatus::UnsupportedInstruction,
+                        "outside the Main call-block slice");
+
+  auto early_control = request;
+  early_control.words[3] = 0x0e2010d0U;
+  expect_call_rejection(early_control,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal JAL");
+
+  auto non_jal = request;
+  non_jal.words[6] = bne(8U, 0U, 1);
+  expect_call_rejection(non_jal, precomp::CEmitStatus::InvalidControlFlow,
+                        "must end in one direct JAL");
+
+  auto non_nop = request;
+  non_nop.words[7] = addiu(2U, 2U, 1);
+  expect_call_rejection(non_nop, precomp::CEmitStatus::InvalidControlFlow,
+                        "delay slot must be the canonical NOP");
+
+  auto invalid_symbol = request;
+  invalid_symbol.identity.symbol_stem = "cpu-branch";
+  expect_call_rejection(invalid_symbol, precomp::CEmitStatus::InvalidRequest,
+                        "symbol or immutable artifact identity");
+
+  auto empty_identity = request;
+  empty_identity.identity.post_relocation_digest.clear();
+  expect_call_rejection(empty_identity, precomp::CEmitStatus::InvalidRequest,
+                        "symbol or immutable artifact identity");
+
+  auto control_identity = request;
+  control_identity.identity.edge.push_back('\n');
+  expect_call_rejection(control_identity, precomp::CEmitStatus::InvalidRequest,
+                        "symbol or immutable artifact identity");
+
+  auto escaped_identity = request;
+  escaped_identity.identity.edge = "quoted\" slash\\ questions";
+  escaped_identity.identity.edge.push_back('?');
+  escaped_identity.identity.edge.push_back('?');
+  escaped_identity.identity.edge.push_back('/');
+  const auto escaped = precomp::emit_main_call_block_c(escaped_identity);
+  check(escaped.succeeded() &&
+            escaped.source.find(
+                "\"quoted\\042 slash\\134 questions\\077\\077/\"") !=
+                std::string::npos,
+        "Main call-block identity was not escaped byte-exactly and safely");
+}
+
 void expect_rejection(const std::vector<std::uint32_t>& words,
                       const precomp::CEmitStatus status,
                       const std::string& diagnostic_fragment,
@@ -74,6 +232,7 @@ void expect_rejection(const std::vector<std::uint32_t>& words,
 }
 
 void run_tests() {
+  test_main_call_block_emitter();
   const auto first =
       precomp::emit_closed_main_c(framebuffer_program(), kBasePc);
   const auto second =

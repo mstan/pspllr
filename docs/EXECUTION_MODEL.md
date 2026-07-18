@@ -171,6 +171,14 @@ oracle exactly. Neither resolved closure reaches an import or instruction
 fault. These are direct, harness-assisted reachability lanes without CRT or
 kernel execution, so they do not close M0.
 
+The first compiled real-program admission is the complete eight-instruction
+`cpu_branch` entry block, including its relocated direct JAL and architectural
+delay-slot NOP. Its descriptor inherits the corpus registry's canonical
+artifact/relocated-image identity, and comparison occurs at exact seven- and
+eight-cycle frontiers over complete current CPU and functional memory/cache
+state. Execution returns to dispatch at the guest call target; no generated
+host-to-host call edge is inferred.
+
 ## Discovery and misses
 
 One classifier accepts authoritative, high-confidence, or speculative entry

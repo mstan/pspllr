@@ -201,13 +201,60 @@ psprecomp_m0_test_warnings(psprecomp-loadcore-memory-adapter-test)
 add_executable(psprecomp-corpus-runner-test corpus_runner_test.cpp)
 target_link_libraries(psprecomp-corpus-runner-test PRIVATE
   psprecomp::corpus-runner)
+set(PSPRECOMP_CPU_BRANCH_PRX_PATH
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.prx")
 target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
   PSP_LSU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.prx"
   PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected"
-  PSP_CPU_BRANCH_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.prx"
+  PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
   PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected")
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
+
+add_executable(psprecomp-cpu-branch-c-emitter-generate
+  cpu_branch_c_emitter_generate.cpp)
+target_link_libraries(psprecomp-cpu-branch-c-emitter-generate PRIVATE
+  psprecomp::c-emitter
+  psprecomp::corpus-runner)
+target_compile_features(psprecomp-cpu-branch-c-emitter-generate
+  PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-cpu-branch-c-emitter-generate)
+
+set(PSPRECOMP_COMPILED_CPU_BRANCH_DIR
+  "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(PSPRECOMP_COMPILED_CPU_BRANCH_SOURCE
+  "${PSPRECOMP_COMPILED_CPU_BRANCH_DIR}/cpu_branch_emitted.c")
+add_custom_command(
+  OUTPUT "${PSPRECOMP_COMPILED_CPU_BRANCH_SOURCE}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${PSPRECOMP_COMPILED_CPU_BRANCH_DIR}"
+  COMMAND "$<TARGET_FILE:psprecomp-cpu-branch-c-emitter-generate>"
+          "${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
+          "${PSPRECOMP_COMPILED_CPU_BRANCH_SOURCE}"
+  DEPENDS psprecomp-cpu-branch-c-emitter-generate
+          "${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
+  VERBATIM)
+set_source_files_properties("${PSPRECOMP_COMPILED_CPU_BRANCH_SOURCE}"
+  PROPERTIES GENERATED TRUE)
+add_library(psprecomp-compiled-cpu-branch-generated-c OBJECT
+  "${PSPRECOMP_COMPILED_CPU_BRANCH_SOURCE}")
+target_include_directories(psprecomp-compiled-cpu-branch-generated-c PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch")
+target_compile_features(psprecomp-compiled-cpu-branch-generated-c PRIVATE
+  c_std_11)
+psprecomp_m0_test_warnings(psprecomp-compiled-cpu-branch-generated-c)
+
+add_executable(psprecomp-compiled-cpu-branch-test
+  cpu_branch_compiled_test.cpp
+  $<TARGET_OBJECTS:psprecomp-compiled-cpu-branch-generated-c>)
+target_link_libraries(psprecomp-compiled-cpu-branch-test PRIVATE
+  psprecomp::compiled-runtime
+  psprecomp::corpus-runner
+  psprecomp::cosim-checkpoint)
+target_compile_definitions(psprecomp-compiled-cpu-branch-test PRIVATE
+  PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}")
+target_compile_features(psprecomp-compiled-cpu-branch-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-compiled-cpu-branch-test)
 
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
@@ -227,13 +274,20 @@ if(COMMAND psprecomp_register_target)
       psprecomp-compiled-framebuffer-differential-test
       psprecomp-cosim-checkpoint-test
       psprecomp-loadcore-memory-adapter-test)
-    if(_target STREQUAL "psprecomp-cosim-checkpoint-test")
+    if(_target STREQUAL "psprecomp-cosim-checkpoint-test" OR
+       _target STREQUAL "psprecomp-c-emitter-test")
       psprecomp_register_target("${_target}" ROLE DEV_ORACLE)
     else()
       psprecomp_register_target("${_target}" ROLE SHIPPING)
     endif()
   endforeach()
   psprecomp_register_target(psprecomp-corpus-runner-test ROLE DEV_ORACLE)
+  foreach(_target IN ITEMS
+      psprecomp-cpu-branch-c-emitter-generate
+      psprecomp-compiled-cpu-branch-generated-c
+      psprecomp-compiled-cpu-branch-test)
+    psprecomp_register_target("${_target}" ROLE DEV_ORACLE)
+  endforeach()
 endif()
 
 add_test(NAME psprecomp-address-map COMMAND psprecomp-address-map-test)
@@ -266,6 +320,8 @@ add_test(NAME psprecomp-cosim-checkpoint
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
+add_test(NAME psprecomp-compiled-cpu-branch
+  COMMAND psprecomp-compiled-cpu-branch-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"

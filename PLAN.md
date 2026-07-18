@@ -299,6 +299,25 @@ without mutating or revoking it. Both MinGW and MSVC pass all 31
 registered tests. Incremental dirty-memory hashing, an external shared schema
 and coordinator, dual-core scheduling frontiers, the full compiled corpus, and
 M1 remain open.
+The first real hash-pinned compiled corpus block now covers the complete
+eight-instruction `cpu_branch.prx` test-main entry block. Its fixed DEV_ORACLE
+preparation path accepts only the artifact path and shares the corpus runner's
+registered size/raw SHA-256, PRX relocation, complete canonical relocated-image
+SHA-256, install/seal, initial state/provenance, and fingerprint checks. It
+returns no caller-selected ID, address, extent, words, or policy. The shipping
+C emitter decodes and canonically gates the block's `ADDIU`, four `SW`, `ADDU`,
+relocated direct `JAL 0x08804340`, and architectural NOP delay slot, then emits
+only existing compiled-runtime ABI calls plus an exact identity descriptor. A
+separate DEV_ORACLE manifest/switch registers the span
+`[0x0880463c,0x0880465c)` as implementation 301. Budget seven preserves
+`ra=0x0880465c` at the exact JAL delay frontier; budget eight reaches
+`0x08804340`. Both match the interpreter over complete current Main/ME CPU and
+canonical RAM/VRAM/cache/control state, including distinct `a0`/`a1`/old-`fp`
+stack stores with dirty-backing isolation. A live JAL replacement detects
+actual `0x00000000` versus expected relocated `0x0e2010d0` after six retires
+and replays it exactly. Both toolchains pass all 32 registered tests. The later
+callee blocks, semihost boundary integration, whole 191-instruction/9-call
+compiled transcript, general calls, full corpus cosim, and M1 remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

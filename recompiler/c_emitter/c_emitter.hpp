@@ -31,6 +31,31 @@ struct CEmitResult final {
   }
 };
 
+struct CBlockIdentity final {
+  std::string symbol_stem;
+  std::string module;
+  std::string segment;
+  std::string edge;
+  std::string post_relocation_digest;
+  std::string last_executable_writer;
+  std::uint64_t instruction_visibility_epoch{};
+};
+
+struct CMainCallBlockRequest final {
+  std::vector<std::uint32_t> words;
+  std::uint32_t base_pc{};
+  CBlockIdentity identity;
+};
+
+// Emits one ordinary Main-CPU basic block whose decoded body consists of
+// linear ADDIU, SW, and ADDU instructions followed by one terminal direct
+// JAL and its canonical zero-word delay-slot NOP. The generated descriptor
+// carries the caller-supplied immutable artifact identity verbatim, and the C
+// body uses only the authoritative compiled-runtime ABI. The direct call is a
+// guest transfer back to dispatch; generated C never calls another generated
+// host function directly.
+CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request);
+
 // Emits one closed Main-CPU code region. This first compiled-tier slice admits
 // only ADDIU, SW, and BNE with an architectural NOP delay slot. All branch
 // targets must remain inside the region and may not enter a delay slot.

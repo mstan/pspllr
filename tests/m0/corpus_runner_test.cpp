@@ -1,4 +1,5 @@
 #include "corpus_runner.hpp"
+#include "machine_memory.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -142,6 +143,71 @@ class MutatedArtifact final {
   std::string bytes_;
   std::filesystem::path path_;
 };
+
+void test_cpu_branch_first_block_preparation() {
+  auto prepared =
+      pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+  const std::vector<std::uint32_t> expected_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U,
+  };
+  check(prepared.ready() && prepared.detail.empty() &&
+            prepared.begin_pc == 0x0880463cU &&
+            prepared.end_pc == 0x0880465cU &&
+            prepared.words == expected_words && prepared.memory != nullptr,
+        "cpu_branch first compiled block preparation failed: " +
+            prepared.detail);
+  check(prepared.main.core == pcpu::CoreId::Main &&
+            prepared.main.pc == prepared.begin_pc &&
+            prepared.main.next_pc == prepared.begin_pc + 4U &&
+            !prepared.main.in_delay_slot &&
+            prepared.main.delay_slot_owner_pc == 0U &&
+            prepared.main.read_gpr(4U) == 0U &&
+            prepared.main.read_gpr(5U) == 0U &&
+            prepared.main.read_gpr(29U) == 0x09fff000U &&
+            prepared.main.read_gpr(31U) == kSentinel &&
+            prepared.main.provenance.module == kBranchId &&
+            prepared.main.provenance.segment == ".text" &&
+            prepared.main.provenance.edge == "hash-pinned test-main" &&
+            prepared.main.provenance.post_relocation_digest ==
+                "sha256:relocated-image-v1:2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35" &&
+            prepared.main.provenance.last_executable_writer ==
+                "PrxImage+MemoryAdapter" &&
+            prepared.main.provenance.instruction_visibility_epoch == 1U &&
+            prepared.media_engine.core == pcpu::CoreId::MediaEngine &&
+            !prepared.media_engine.runnable,
+        "prepared cpu_branch initial state or provenance changed");
+  for (std::size_t index = 0U; index < expected_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.begin_pc + static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_words[index],
+          "prepared cpu_branch memory differs from its relocated block");
+  }
+  auto retained_memory = prepared.memory;
+  const auto retained_state = prepared.main;
+  prepared = pcorpus::PreparedCpuBranchFirstBlock{};
+  pcpu::MemoryFault retained_fault;
+  std::uint32_t retained_word = 0U;
+  check(retained_memory->fetch_u32(retained_state, 0x08804654U,
+                                   retained_word, retained_fault) &&
+            retained_word == 0x0e2010d0U,
+        "prepared memory outlived its sealed installation authority");
+
+  MutatedArtifact mutated(PSP_CPU_BRANCH_PRX,
+                          "psprecomp-cpu-branch-prepare-mutated");
+  auto rejected =
+      pcorpus::prepare_cpu_branch_first_block(mutated.path());
+  check(!rejected.ready() &&
+            rejected.status == pcorpus::PreparationStatus::ManifestMismatch &&
+            rejected.detail.find("SHA-256") != std::string::npos &&
+            rejected.begin_pc == 0U && rejected.end_pc == 0U &&
+            rejected.words.empty() && rejected.memory == nullptr,
+        "mutated cpu_branch artifact escaped fixed preparation identity");
+}
 
 void test_registry_and_input_rejections() {
   for (const auto& id : std::vector<std::string>{
@@ -289,6 +355,7 @@ void test_cpu_branch_policy_rejections() {
 int main() {
   try {
     test_registered_fixtures();
+    test_cpu_branch_first_block_preparation();
     test_registry_and_input_rejections();
     test_descriptor_and_boundary_rejections();
     test_cpu_branch_policy_rejections();

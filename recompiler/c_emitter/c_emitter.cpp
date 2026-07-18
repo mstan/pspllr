@@ -8,6 +8,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -18,10 +19,13 @@ namespace pisa = psprecomp::allegrex;
 
 struct ValidatedInstruction final {
   pisa::InstructionId id{};
+  pisa::ControlFlow control{pisa::ControlFlow::kLinear};
   std::uint8_t rs{};
   std::uint8_t rt{};
+  std::uint8_t rd{};
   std::int32_t immediate{};
   std::size_t branch_target{};
+  std::uint32_t transfer_target{};
 };
 
 CEmitResult reject(const CEmitStatus status, const std::uint32_t pc,
@@ -39,7 +43,281 @@ std::string hex32(const std::uint32_t value) {
   return output.str();
 }
 
+bool valid_symbol_stem(const std::string_view value) noexcept {
+  if (value.empty() || value.size() > 127U || value.front() < 'a' ||
+      value.front() > 'z') {
+    return false;
+  }
+  for (const char character : value) {
+    const bool lowercase = character >= 'a' && character <= 'z';
+    const bool digit = character >= '0' && character <= '9';
+    if (!lowercase && !digit && character != '_') return false;
+  }
+  return true;
+}
+
+bool valid_identity_text(const std::string_view value) noexcept {
+  if (value.empty()) return false;
+  for (const unsigned char character : value) {
+    if (character < 0x20U || character > 0x7eU) return false;
+  }
+  return true;
+}
+
+std::string c_string_literal(const std::string_view value) {
+  std::string output;
+  output.reserve(value.size() + 2U);
+  output.push_back('"');
+  for (const unsigned char character : value) {
+    const bool alphanumeric =
+        (character >= static_cast<unsigned char>('a') &&
+         character <= static_cast<unsigned char>('z')) ||
+        (character >= static_cast<unsigned char>('A') &&
+         character <= static_cast<unsigned char>('Z')) ||
+        (character >= static_cast<unsigned char>('0') &&
+         character <= static_cast<unsigned char>('9'));
+    const bool stable_punctuation =
+        character == static_cast<unsigned char>(' ') ||
+        character == static_cast<unsigned char>('.') ||
+        character == static_cast<unsigned char>('/') ||
+        character == static_cast<unsigned char>(':') ||
+        character == static_cast<unsigned char>('-') ||
+        character == static_cast<unsigned char>('_') ||
+        character == static_cast<unsigned char>('+');
+    if (alphanumeric || stable_punctuation) {
+      output.push_back(static_cast<char>(character));
+      continue;
+    }
+    // Fixed-width octal escapes cannot absorb a following source character,
+    // and avoid C translation-phase trigraph or source-encoding surprises.
+    output.push_back('\\');
+    output.push_back(static_cast<char>('0' + ((character >> 6U) & 7U)));
+    output.push_back(static_cast<char>('0' + ((character >> 3U) & 7U)));
+    output.push_back(static_cast<char>('0' + (character & 7U)));
+  }
+  output.push_back('"');
+  return output;
+}
+
 }  // namespace
+
+CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
+  constexpr std::size_t kMinimumInstructionCount = 3U;
+  const auto& words = request.words;
+  const auto base_pc = request.base_pc;
+  const auto& identity = request.identity;
+  if (words.size() < kMinimumInstructionCount) {
+    return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
+                  "Main call-block emission requires a linear body, terminal "
+                  "JAL, and architectural delay slot");
+  }
+  if ((base_pc & 3U) != 0U ||
+      words.size() >
+          (static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max()) -
+           base_pc) /
+              4U) {
+    return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
+                  "Main call-block region is unaligned or its exclusive end "
+                  "wraps the guest address space");
+  }
+  if (!valid_symbol_stem(identity.symbol_stem) ||
+      !valid_identity_text(identity.module) ||
+      !valid_identity_text(identity.segment) ||
+      !valid_identity_text(identity.edge) ||
+      !valid_identity_text(identity.post_relocation_digest) ||
+      !valid_identity_text(identity.last_executable_writer)) {
+    return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
+                  "Main call-block symbol or immutable artifact identity is "
+                  "invalid");
+  }
+
+  std::vector<ValidatedInstruction> instructions(words.size());
+  for (std::size_t index = 0U; index < words.size(); ++index) {
+    const auto pc = base_pc + static_cast<std::uint32_t>(index * 4U);
+    pisa::DecodeContext context;
+    context.pc = pc;
+    context.module = identity.module;
+    context.segment = identity.segment;
+    context.edge_provenance = identity.edge;
+    context.post_relocation_digest = identity.post_relocation_digest;
+    context.last_executable_writer = identity.last_executable_writer;
+    context.instruction_visibility_epoch =
+        identity.instruction_visibility_epoch;
+    const auto decoded = pisa::decode_main(words[index], context);
+    if (decoded.status != pisa::DecodeStatus::kDecoded ||
+        decoded.instruction == nullptr) {
+      return reject(CEmitStatus::DecodeRejected, pc, words[index],
+                    "Main-profile decode rejected call-block instruction");
+    }
+    pisa::Diagnostic gate_diagnostic;
+    if (!pisa::execution_gate(decoded, gate_diagnostic) ||
+        pisa::canonical_encoding(decoded) != words[index]) {
+      return reject(CEmitStatus::DecodeRejected, pc, words[index],
+                    "call-block instruction failed the executable canonical "
+                    "decode gate");
+    }
+
+    auto& instruction = instructions[index];
+    instruction.id = decoded.instruction->id;
+    instruction.control = decoded.instruction->control;
+    switch (instruction.id) {
+      case pisa::InstructionId::kAddiu:
+      case pisa::InstructionId::kSw:
+        instruction.rs = static_cast<std::uint8_t>(decoded.operands[0].raw);
+        instruction.rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
+        instruction.immediate = decoded.operands[2].signed_value;
+        break;
+      case pisa::InstructionId::kAddu:
+        instruction.rs = static_cast<std::uint8_t>(decoded.operands[0].raw);
+        instruction.rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
+        instruction.rd = static_cast<std::uint8_t>(decoded.operands[2].raw);
+        break;
+      case pisa::InstructionId::kJal:
+        instruction.transfer_target =
+            ((pc + 4U) & 0xf0000000U) | (decoded.operands[0].raw << 2U);
+        break;
+      case pisa::InstructionId::kSll:
+        break;
+      default:
+        break;
+    }
+  }
+
+  const auto transfer_index = words.size() - 2U;
+  const auto delay_index = words.size() - 1U;
+  if (instructions[delay_index].id == pisa::InstructionId::kJal) {
+    return reject(CEmitStatus::InvalidControlFlow,
+                  base_pc + static_cast<std::uint32_t>(delay_index * 4U),
+                  words[delay_index],
+                  "terminal JAL has no architectural delay slot");
+  }
+  for (std::size_t index = 0U; index < transfer_index; ++index) {
+    const auto pc = base_pc + static_cast<std::uint32_t>(index * 4U);
+    const auto id = instructions[index].id;
+    if (id == pisa::InstructionId::kAddiu ||
+        id == pisa::InstructionId::kSw ||
+        id == pisa::InstructionId::kAddu) {
+      continue;
+    }
+    if (instructions[index].control != pisa::ControlFlow::kLinear) {
+      return reject(CEmitStatus::InvalidControlFlow, pc, words[index],
+                    "control transfer appears before the terminal JAL");
+    }
+    return reject(CEmitStatus::UnsupportedInstruction, pc, words[index],
+                  "linear instruction is outside the Main call-block slice");
+  }
+  const auto transfer_pc =
+      base_pc + static_cast<std::uint32_t>(transfer_index * 4U);
+  if (instructions[transfer_index].id != pisa::InstructionId::kJal) {
+    return reject(CEmitStatus::InvalidControlFlow, transfer_pc,
+                  words[transfer_index],
+                  "Main call block must end in one direct JAL");
+  }
+  const auto delay_pc =
+      base_pc + static_cast<std::uint32_t>(delay_index * 4U);
+  if (words[delay_index] != 0U ||
+      instructions[delay_index].id != pisa::InstructionId::kSll) {
+    return reject(CEmitStatus::InvalidControlFlow, delay_pc,
+                  words[delay_index],
+                  "terminal JAL delay slot must be the canonical NOP");
+  }
+
+  const auto descriptor_symbol =
+      "psprecomp_" + identity.symbol_stem + "_block";
+  const auto function_symbol =
+      "psprecomp_generated_" + identity.symbol_stem;
+  std::ostringstream source;
+  source << "/* Deterministically generated Main call block by PSPrecomp; do "
+            "not edit. */\n"
+         << "#include <stdint.h>\n"
+         << "#include \"compiled_runtime.h\"\n\n"
+         << "static const PspCompiledBlockV1 " << descriptor_symbol << " = {\n"
+         << "  PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,\n"
+         << "  (uint32_t)sizeof(PspCompiledBlockV1),\n"
+         << "  " << hex32(base_pc) << ", " << hex32(base_pc + 4U)
+         << ", UINT32_C(0),\n"
+         << "  PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(0), UINT32_C(0),\n"
+         << "  UINT64_C(" << identity.instruction_visibility_epoch << "), "
+         << c_string_literal(identity.module) << ", "
+         << c_string_literal(identity.segment) << ", "
+         << c_string_literal(identity.edge) << ", "
+         << c_string_literal(identity.post_relocation_digest) << ", "
+         << c_string_literal(identity.last_executable_writer) << "\n"
+         << "};\n\n"
+         << "int " << function_symbol
+         << "(PspCompiledRuntime *runtime, PspCompiledExitV1 *exit) {\n"
+         << "  uint32_t left = UINT32_C(0);\n"
+         << "  uint32_t right = UINT32_C(0);\n"
+         << "  if (!psprecomp_compiled_enter(runtime, &" << descriptor_symbol
+         << ", exit)) return 0;\n";
+
+  for (std::size_t index = 0U; index < transfer_index; ++index) {
+    const auto& instruction = instructions[index];
+    const auto pc = base_pc + static_cast<std::uint32_t>(index * 4U);
+    source << "  if (!psprecomp_compiled_begin_instruction(\n"
+           << "          runtime, " << hex32(pc) << ", "
+           << hex32(words[index]) << ", exit)) return 0;\n";
+    if (instruction.id == pisa::InstructionId::kSw) {
+      source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rs)
+             << "U, &left, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rt)
+             << "U, &right, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_store(\n"
+             << "          runtime, left + "
+             << hex32(static_cast<std::uint32_t>(instruction.immediate))
+             << ", right, UINT32_C(4), exit)) return 0;\n";
+    } else if (instruction.id == pisa::InstructionId::kAddiu) {
+      source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rs)
+             << "U, &left, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_write_gpr(\n"
+             << "          runtime, "
+             << static_cast<unsigned>(instruction.rt)
+             << "U, left + "
+             << hex32(static_cast<std::uint32_t>(instruction.immediate))
+             << ", exit)) return 0;\n";
+    } else {
+      source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rs)
+             << "U, &left, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rt)
+             << "U, &right, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_write_gpr(\n"
+             << "          runtime, "
+             << static_cast<unsigned>(instruction.rd)
+             << "U, left + right, exit)) return 0;\n";
+    }
+    source << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) "
+              "return 0;\n";
+  }
+
+  const auto& transfer = instructions[transfer_index];
+  source << "  if (!psprecomp_compiled_begin_instruction(\n"
+         << "          runtime, " << hex32(transfer_pc) << ", "
+         << hex32(words[transfer_index]) << ", exit)) return 0;\n"
+         << "  if (!psprecomp_compiled_write_gpr(\n"
+         << "          runtime, 31U, " << hex32(transfer_pc + 8U)
+         << ", exit)) return 0;\n"
+         << "  if (!psprecomp_compiled_retire_delayed_transfer(\n"
+         << "          runtime, " << hex32(transfer.transfer_target)
+         << ", exit)) return 0;\n"
+         << "  if (!psprecomp_compiled_begin_instruction(\n"
+         << "          runtime, " << hex32(delay_pc) << ", "
+         << hex32(words[delay_index]) << ", exit)) return 0;\n"
+         << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) return 0;\n"
+         << "  return psprecomp_compiled_leave(runtime, exit);\n"
+         << "}\n";
+
+  CEmitResult result;
+  result.status = CEmitStatus::Success;
+  result.source = source.str();
+  result.diagnostic = {CEmitStatus::Success, base_pc, 0U,
+                       "Main direct-call C block emitted"};
+  return result;
+}
 
 CEmitResult emit_closed_main_c(const std::vector<std::uint32_t>& words,
                                const std::uint32_t base_pc) {

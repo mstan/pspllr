@@ -247,6 +247,22 @@ is the initial in-process checkpoint contract, not yet incremental dirty-memory
 hashing, an external coordinator/schema transport, full compiled corpus cosim,
 or an M1 claim.
 
+The first real hash-pinned compiled corpus block now comes from
+`cpu_branch.prx`, not a synthetic word array. A DEV_ORACLE preparation seam
+accepts only the artifact path, verifies the registry's exact size/raw SHA-256,
+loads and relocates the PRX, pins the complete canonical relocated-image
+SHA-256, installs/seals `MachineMemory`, and returns only the registered
+eight-word test-main block and exact initial provenance. The shipping emitter
+lowers its decoded `ADDIU`/`SW`/`ADDU` body, relocated `JAL 0x08804340`, and
+architectural NOP delay slot through the existing compiled-runtime ABI. At
+budget seven, compiled and interpreter states agree on the live delay frontier
+and link register; at budget eight they agree at the call target across complete
+CPU and canonical RAM/VRAM/cache/control state. Distinct input registers prove
+all four dirty stack stores, and a live relocated-JAL mutation proves exact
+captured-fetch replay. Both toolchains pass all 32 registered tests. This is one
+real basic block, not the full 191-instruction/9-output-call compiled fixture,
+general call dispatch, full corpus cosim, or M1.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

@@ -50,7 +50,13 @@ serialized-offset localization, and non-destructive quiescence rejection. The
 DEV_ORACLE corpus test also runs
 immutable LSU and `cpu_branch` test-main fixtures, preserving LSU's raw oracle
 mismatch while requiring byte-exact branch output and adversarial identity,
-boundary, budget, provenance, and fault rejection. These are
+boundary, budget, provenance, and fault rejection. A separate DEV_ORACLE target
+derives the first eight-word `cpu_branch` block from that same registry, emits
+and dispatches a real C object, and compares the seven-retire delay frontier and
+eight-retire call target against the interpreter over complete CPU and canonical
+memory/cache state. It also rejects stale provenance, distinguishes all stack
+store sources, and replays a live relocated-JAL content mismatch exactly. They
+remain
 executable-specification vertical slices, not a claim that incremental cosim,
 external checkpoint transport, universal
 fetch-before-decode precedence, general post-fetch replay, general dual-core

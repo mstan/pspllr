@@ -96,3 +96,12 @@ reaches its sentinel with the preserved expected-plus-final-LF mismatch;
 oracle exactly. Neither lane emulates imports, CRT, or kernel services, and the
 runner is excluded from shipping closures. This advances CPU/control/memory
 corpus coverage but does not satisfy the full M0 corpus gate.
+
+That registry now also exposes one fixed DEV_ORACLE preparation for the first
+compiled `cpu_branch` block. It shares the normal raw/canonical identity,
+relocation, installation, provenance, and fingerprint preflight and returns
+only the exact eight relocated entry words plus sealed memory and initial CPU
+states. A generated call block reaches the same JAL delay and target frontiers
+as the interpreter with complete canonical cache/memory parity. The remaining
+183 interpreted instructions and nine semihost output calls are not compiled
+by this checkpoint.

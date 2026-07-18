@@ -10,6 +10,16 @@ against a 4 MiB ceiling and the registered size before allocation, then raw
 SHA-256, full canonical post-relocation image SHA-256, and instruction-visible
 fingerprints establish identity.
 
+The same private preflight supplies a fixed preparation seam for the first
+compiled `cpu_branch` block. Callers provide only the artifact path: they
+cannot choose an ID, address, extent, words, or provenance. Preparation
+returns the sealed memory and initial Main/ME states plus exactly eight
+post-relocation words spanning `0x0880463c..0x0880465c`. The final pair is the
+relocated `JAL 0x08804340` (`0x0e2010d0`) and its architectural NOP delay
+slot. Both registered fixtures pin their complete canonical relocated-image
+digest; the branch preparation additionally pins all eight block words. This
+is DEV_ORACLE input to generated-code tests, not a shipping corpus dependency.
+
 The first lane pins `pspautotests/cpu/lsu/lsu.prx` and enters its stripped
 test-main at relative address `0x1a3c`. Its exact 48 format-string addresses
 and NUL-inclusive bytes admit one or four uppercase `%08X` register arguments;

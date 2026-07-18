@@ -1,4 +1,4 @@
-# Narrow C emitter spike
+# Narrow C emitter checkpoints
 
 This component proves that the shared Main Allegrex decoder can produce
 deterministic C for the six-instruction framebuffer loop. It admits only
@@ -25,3 +25,13 @@ This spike does not provide general block discovery/registration, nonempty
 artifact identity, precise guest exception entry, general delay slots, or the
 final emitted memory fast path. Those boundaries remain required before this
 can be claimed as general M1 coverage.
+
+The first real-program extension emits one ordinary Main call block with exact
+nonempty identity. It admits a canonically decoded linear body of `ADDIU`,
+`SW`, and `ADDU`, followed by exactly one terminal direct `JAL` and its
+zero-word NOP delay slot. The link write, delayed transfer, delay instruction,
+and block exit all use the same compiled-runtime ABI above; generated C never
+calls another generated host function directly. The first consumer is the
+eight-word hash-pinned `cpu_branch.prx` test-main block, prepared and registered
+by DEV_ORACLE test infrastructure. This remains a deliberately narrow
+instruction/control topology, not a general basic-block emitter.

@@ -51,6 +51,7 @@ struct FormatRule final {
 struct FixtureDescriptor final {
   std::string artifact_id;
   std::string artifact_sha256;
+  std::string relocated_image_digest;
   std::uint64_t artifact_size{};
   std::uint32_t load_address{};
   std::uint32_t test_main_relative_address{};
@@ -66,6 +67,7 @@ struct FixtureDescriptor final {
   std::size_t maximum_format_bytes{256U};
   std::size_t default_transcript_bytes{4096U};
   std::vector<FormatRule> formats;
+  std::vector<std::uint32_t> first_compiled_block_words;
   bool inject_boundary_mutation{};
 };
 
@@ -122,6 +124,14 @@ bool valid_lower_sha256(const std::string& value) noexcept {
   return true;
 }
 
+bool valid_relocated_image_digest(const std::string& value) {
+  static constexpr char kPrefix[] = "sha256:relocated-image-v1:";
+  const std::string prefix(kPrefix);
+  return value.size() == prefix.size() + 64U &&
+         value.compare(0U, prefix.size(), prefix) == 0 &&
+         valid_lower_sha256(value.substr(prefix.size()));
+}
+
 bool in_import_stub(const pb::LoadedPrx& image,
                     const std::uint32_t address) noexcept {
   for (const auto& library : image.imports) {
@@ -160,6 +170,27 @@ bool range_overlaps_segment(const pb::LoadedPrx& image,
         static_cast<std::uint64_t>(segment.runtime_address);
     const auto segment_end = segment_begin + segment.size();
     if (begin < segment_end && segment_begin < end) return true;
+  }
+  return false;
+}
+
+bool read_unattached_image_word(const pb::LoadedPrx& image,
+                                const std::uint32_t address,
+                                std::uint32_t& value) noexcept {
+  for (const auto& segment : image.segments) {
+    if (address < segment.runtime_address) continue;
+    const auto offset = static_cast<std::uint64_t>(address) -
+                        static_cast<std::uint64_t>(segment.runtime_address);
+    if (offset > segment.bytes.size() ||
+        segment.bytes.size() - static_cast<std::size_t>(offset) < 4U) {
+      continue;
+    }
+    const auto at = static_cast<std::size_t>(offset);
+    value = static_cast<std::uint32_t>(segment.bytes[at]) |
+            (static_cast<std::uint32_t>(segment.bytes[at + 1U]) << 8U) |
+            (static_cast<std::uint32_t>(segment.bytes[at + 2U]) << 16U) |
+            (static_cast<std::uint32_t>(segment.bytes[at + 3U]) << 24U);
+    return true;
   }
   return false;
 }
@@ -516,6 +547,8 @@ FixtureDescriptor lsu_fixture() {
   fixture.artifact_id = "pspautotests/cpu/lsu/lsu.prx";
   fixture.artifact_sha256 =
       "3f3e9816d516432291d40d6bcfc72f2b6def9526c14f23bcd8a7ec4411cafcd5";
+  fixture.relocated_image_digest =
+      "sha256:relocated-image-v1:1df86226ec3f09053017a667886fb385aa4ae3fe5d8bd6a1cf0798bfd8d9cbaa";
   fixture.artifact_size = 130362U;
   fixture.load_address = 0x08804000U;
   fixture.test_main_relative_address = 0x1a3cU;
@@ -587,6 +620,8 @@ FixtureDescriptor cpu_branch_fixture() {
   fixture.artifact_id = "pspautotests/cpu/cpu_alu/cpu_branch.prx";
   fixture.artifact_sha256 =
       "d35f1f38efce70594d7ad207fab2fdc4ad22cf4bc386b85df1ff4db6a6ef954d";
+  fixture.relocated_image_digest =
+      "sha256:relocated-image-v1:2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35";
   fixture.artifact_size = 138762U;
   fixture.load_address = 0x08804000U;
   fixture.test_main_relative_address = 0x063cU;
@@ -607,12 +642,17 @@ FixtureDescriptor cpu_branch_fixture() {
       lower_rule(0x17bd0U, "bgezal: ra order: %08x\n"),
       lower_rule(0x17be8U, "bgezall: ra order: %08x\n"),
   };
+  fixture.first_compiled_block_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U,
+  };
   return fixture;
 }
 
 bool descriptor_well_formed(const FixtureDescriptor& fixture) {
   if (!valid_artifact_id(fixture.artifact_id) ||
       !valid_lower_sha256(fixture.artifact_sha256) ||
+      !valid_relocated_image_digest(fixture.relocated_image_digest) ||
       fixture.artifact_size == 0U ||
       fixture.artifact_size > kMaximumRegisteredArtifactBytes ||
       fixture.maximum_format_bytes == 0U ||
@@ -628,6 +668,20 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
        (fixture.semihost_putchar_relative_address != 0U ||
         fixture.semihost_putchar_fingerprint.relative_address != 0U))) {
     return false;
+  }
+  if (!fixture.first_compiled_block_words.empty()) {
+    if (fixture.first_compiled_block_words.size() != 8U ||
+        fixture.test_main_relative_address >
+            std::numeric_limits<std::uint32_t>::max() - 32U) {
+      return false;
+    }
+    for (std::size_t index = 0U;
+         index < fixture.test_main_fingerprint.words.size(); ++index) {
+      if (fixture.first_compiled_block_words[index] !=
+          fixture.test_main_fingerprint.words[index]) {
+        return false;
+      }
+    }
   }
   for (std::size_t index = 0; index < fixture.formats.size(); ++index) {
     const auto& rule = fixture.formats[index];
@@ -676,40 +730,63 @@ RunResult reject_manifest(const std::string& detail) {
   return result;
 }
 
-}  // namespace
+struct PreparedFixture final {
+  pb::LoadedPrx loaded;
+  std::shared_ptr<pmm::MachineMemory> memory;
+  pc::CpuState main{pc::CoreId::Main};
+  pc::CpuState media_engine{pc::CoreId::MediaEngine};
+  std::uint32_t test_main{};
+  std::uint32_t output{};
+  std::uint32_t putchar{};
+  std::vector<std::uint32_t> first_compiled_block_words;
+};
 
-std::string sha256_hex(const std::vector<std::uint8_t>& bytes) {
-  return calculate_sha256(bytes);
+struct PreparedMemoryLifetime final {
+  std::shared_ptr<pmm::MachineMemory> memory;
+  std::shared_ptr<pb::LoadedPrxMemory> installation_owner;
+};
+
+struct InternalPreparation final {
+  std::string detail;
+  std::unique_ptr<PreparedFixture> fixture;
+
+  [[nodiscard]] bool ready() const noexcept { return fixture != nullptr; }
+};
+
+InternalPreparation reject_preparation(std::string detail) {
+  InternalPreparation result;
+  result.detail = std::move(detail);
+  return result;
 }
 
-static RunResult run_internal(const std::string& artifact_path,
-                              const FixtureDescriptor& fixture,
-                              const std::size_t instruction_budget,
-                              const std::size_t transcript_budget) {
+InternalPreparation prepare_registered_fixture(
+    const std::string& artifact_path, const FixtureDescriptor& fixture) {
   if (!descriptor_well_formed(fixture)) {
-    return reject_manifest("registered corpus descriptor is inconsistent");
-  }
-  if (transcript_budget == 0U ||
-      transcript_budget > fixture.default_transcript_bytes) {
-    return reject_manifest("corpus transcript budget is outside its fixture");
+    return reject_preparation("registered corpus descriptor is inconsistent");
   }
   std::error_code size_error;
   const auto host_size = std::filesystem::file_size(artifact_path, size_error);
-  if (size_error) return reject_manifest("corpus artifact could not be sized");
+  if (size_error) {
+    return reject_preparation("corpus artifact could not be sized");
+  }
   if (host_size != fixture.artifact_size ||
       host_size > kMaximumRegisteredArtifactBytes) {
-    return reject_manifest("corpus artifact size does not match its registry");
+    return reject_preparation(
+        "corpus artifact size does not match its registry");
   }
   std::ifstream stream(artifact_path, std::ios::binary);
-  if (!stream) return reject_manifest("corpus artifact could not be opened");
+  if (!stream) {
+    return reject_preparation("corpus artifact could not be opened");
+  }
   std::vector<std::uint8_t> bytes(static_cast<std::size_t>(host_size));
   stream.read(reinterpret_cast<char*>(bytes.data()),
               static_cast<std::streamsize>(bytes.size()));
   if (!stream || stream.peek() != std::ifstream::traits_type::eof()) {
-    return reject_manifest("corpus artifact could not be read exactly");
+    return reject_preparation("corpus artifact could not be read exactly");
   }
   if (calculate_sha256(bytes) != fixture.artifact_sha256) {
-    return reject_manifest("corpus artifact SHA-256 does not match its registry");
+    return reject_preparation(
+        "corpus artifact SHA-256 does not match its registry");
   }
 
   std::uint32_t test_main = 0U;
@@ -718,12 +795,10 @@ static RunResult run_internal(const std::string& artifact_path,
   if (!checked_add(fixture.load_address,
                    fixture.test_main_relative_address, test_main) ||
       !checked_add(fixture.load_address,
-                   fixture.semihost_output_relative_address,
-                   output) ||
+                   fixture.semihost_output_relative_address, output) ||
       (fixture.has_putchar &&
        !checked_add(fixture.load_address,
-                   fixture.semihost_putchar_relative_address,
-                   putchar)) ||
+                    fixture.semihost_putchar_relative_address, putchar)) ||
       (fixture.load_address & 3U) != 0U || (test_main & 3U) != 0U ||
       (output & 3U) != 0U ||
       (fixture.has_putchar && (putchar & 3U) != 0U) ||
@@ -736,28 +811,35 @@ static RunResult run_internal(const std::string& artifact_path,
       (fixture.has_putchar &&
        (fixture.return_sentinel == putchar || output == putchar ||
         putchar == test_main)) ||
-      output == test_main) {
-    return reject_manifest("registered corpus runtime addresses are invalid");
+      output == test_main ||
+      (!fixture.first_compiled_block_words.empty() &&
+       test_main > std::numeric_limits<std::uint32_t>::max() -
+                       static_cast<std::uint32_t>(
+                           fixture.first_compiled_block_words.size() * 4U))) {
+    return reject_preparation("registered corpus runtime addresses are invalid");
   }
 
   pb::LoadedPrx loaded;
   try {
     loaded = pb::PrxImage::parse(std::move(bytes)).load(fixture.load_address);
   } catch (const std::exception& error) {
-    return reject_manifest(std::string("corpus PRX rejected: ") + error.what());
+    return reject_preparation(std::string("corpus PRX rejected: ") +
+                              error.what());
   }
   if (!range_inside_segment(loaded, test_main, 16U) ||
       !range_inside_segment(loaded, output, 16U) ||
       (fixture.has_putchar && !range_inside_segment(loaded, putchar, 16U))) {
-    return reject_manifest("corpus executable boundary is outside its image");
+    return reject_preparation(
+        "corpus executable boundary is outside its image");
   }
   if (in_import_stub(loaded, output) ||
       (fixture.has_putchar && in_import_stub(loaded, putchar))) {
-    return reject_manifest("semihost boundary overlaps an imported stub");
+    return reject_preparation(
+        "semihost boundary overlaps an imported stub");
   }
   if (in_import_stub(loaded, fixture.return_sentinel) ||
       range_overlaps_segment(loaded, fixture.return_sentinel, 4U)) {
-    return reject_manifest(
+    return reject_preparation(
         "corpus return sentinel overlaps its image or an import");
   }
   for (const auto& rule : fixture.formats) {
@@ -767,10 +849,32 @@ static RunResult run_internal(const std::string& artifact_path,
         !range_inside_segment(
             loaded, format_address,
             static_cast<std::uint32_t>(rule.bytes.size() + 1U))) {
-      return reject_manifest("registered format is outside the corpus image");
+      return reject_preparation(
+          "registered format is outside the corpus image");
     }
   }
+
   const auto post_relocation_digest = relocated_image_digest(loaded);
+  if (post_relocation_digest != fixture.relocated_image_digest) {
+    return reject_preparation(
+        "corpus relocated-image SHA-256 does not match its registry");
+  }
+  std::vector<std::uint32_t> first_compiled_block_words;
+  first_compiled_block_words.reserve(
+      fixture.first_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.first_compiled_block_words.size(); ++index) {
+    const auto address =
+        test_main + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.first_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered first compiled block changed after relocation");
+    }
+    first_compiled_block_words.push_back(actual);
+  }
+
   auto memory = std::make_shared<pmm::MachineMemory>(
       pm::MachineProfile::locked_01g_661(0U));
   try {
@@ -778,8 +882,8 @@ static RunResult run_internal(const std::string& artifact_path,
     adapter->attach(loaded);
     adapter->seal();
   } catch (const std::exception& error) {
-    return reject_manifest(std::string("corpus installation rejected: ") +
-                           error.what());
+    return reject_preparation(std::string("corpus installation rejected: ") +
+                              error.what());
   }
 
   pc::CpuState main(pc::CoreId::Main, test_main,
@@ -805,8 +909,87 @@ static RunResult run_internal(const std::string& artifact_path,
        !verify_fingerprint(*memory, main, fixture.load_address,
                            fixture.semihost_putchar_fingerprint,
                            verification_detail))) {
-    return reject_manifest(verification_detail);
+    return reject_preparation(verification_detail);
   }
+
+  auto prepared = std::make_unique<PreparedFixture>();
+  prepared->loaded = std::move(loaded);
+  prepared->memory = std::move(memory);
+  prepared->main = std::move(main);
+  prepared->media_engine.runnable = false;
+  prepared->test_main = test_main;
+  prepared->output = output;
+  prepared->putchar = putchar;
+  prepared->first_compiled_block_words =
+      std::move(first_compiled_block_words);
+  InternalPreparation result;
+  result.fixture = std::move(prepared);
+  return result;
+}
+
+}  // namespace
+
+std::string sha256_hex(const std::vector<std::uint8_t>& bytes) {
+  return calculate_sha256(bytes);
+}
+
+PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
+    const std::string& artifact_path) {
+  PreparedCpuBranchFirstBlock result;
+  try {
+    const auto descriptor = cpu_branch_fixture();
+    auto preparation = prepare_registered_fixture(artifact_path, descriptor);
+    if (!preparation.ready()) {
+      result.status = PreparationStatus::ManifestMismatch;
+      result.detail = std::move(preparation.detail);
+      return result;
+    }
+    auto prepared = std::move(preparation.fixture);
+    result.begin_pc = prepared->test_main;
+    result.end_pc =
+        prepared->test_main + static_cast<std::uint32_t>(
+                                  prepared->first_compiled_block_words.size() *
+                                  4U);
+    result.words = std::move(prepared->first_compiled_block_words);
+    const auto memory_lifetime = std::make_shared<PreparedMemoryLifetime>(
+        PreparedMemoryLifetime{prepared->memory, prepared->loaded.memory});
+    result.memory = std::shared_ptr<pmm::MachineMemory>(
+        memory_lifetime, prepared->memory.get());
+    result.main = std::move(prepared->main);
+    result.media_engine = std::move(prepared->media_engine);
+    result.status = PreparationStatus::Ready;
+    return result;
+  } catch (const std::exception& error) {
+    PreparedCpuBranchFirstBlock failure;
+    failure.status = PreparationStatus::HostFailure;
+    failure.detail = error.what();
+    return failure;
+  } catch (...) {
+    PreparedCpuBranchFirstBlock failure;
+    failure.status = PreparationStatus::HostFailure;
+    failure.detail = "unknown host exception during corpus preparation";
+    return failure;
+  }
+}
+
+static RunResult run_internal(const std::string& artifact_path,
+                               const FixtureDescriptor& fixture,
+                               const std::size_t instruction_budget,
+                               const std::size_t transcript_budget) {
+  if (transcript_budget == 0U ||
+      transcript_budget > fixture.default_transcript_bytes) {
+    return reject_manifest("corpus transcript budget is outside its fixture");
+  }
+  auto preparation = prepare_registered_fixture(artifact_path, fixture);
+  if (!preparation.ready()) return reject_manifest(preparation.detail);
+  auto prepared = std::move(preparation.fixture);
+  auto& loaded = prepared->loaded;
+  auto& memory = prepared->memory;
+  auto& main = prepared->main;
+  auto& media_engine = prepared->media_engine;
+  const auto output = prepared->output;
+  const auto putchar = prepared->putchar;
+  std::string verification_detail;
   if (fixture.inject_boundary_mutation) {
     std::uint32_t original = 0U;
     pc::MemoryFault fault;
@@ -823,8 +1006,6 @@ static RunResult run_internal(const std::string& artifact_path,
     }
   }
 
-  pc::CpuState media_engine(pc::CoreId::MediaEngine);
-  media_engine.runnable = false;
   pc::Interpreter interpreter;
   pc::InstructionTiming timing;
   pc::CooperativeScheduler scheduler;

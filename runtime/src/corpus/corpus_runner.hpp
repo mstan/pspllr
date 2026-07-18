@@ -4,8 +4,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
+
+namespace psprecomp::memory {
+class MachineMemory;
+}
 
 namespace psprecomp::corpus {
 
@@ -54,8 +59,43 @@ struct RunResult final {
   cpu::CpuState final_state{cpu::CoreId::Main};
 };
 
+enum class PreparationStatus : std::uint8_t {
+  Ready,
+  ManifestMismatch,
+  HostFailure,
+};
+
+// A fixed DEV_ORACLE projection of the registered cpu_branch test-main. The
+// caller supplies bytes only: the registry owns its identity, entry, extent,
+// relocated words, initial state, and provenance policy.
+struct PreparedCpuBranchFirstBlock final {
+  PreparationStatus status{PreparationStatus::ManifestMismatch};
+  std::string detail;
+  std::uint32_t begin_pc{};
+  std::uint32_t end_pc{};
+  std::vector<std::uint32_t> words;
+  std::shared_ptr<memory::MachineMemory> memory;
+  cpu::CpuState main{cpu::CoreId::Main};
+  cpu::CpuState media_engine{cpu::CoreId::MediaEngine};
+
+  PreparedCpuBranchFirstBlock() = default;
+  PreparedCpuBranchFirstBlock(const PreparedCpuBranchFirstBlock&) = delete;
+  PreparedCpuBranchFirstBlock& operator=(
+      const PreparedCpuBranchFirstBlock&) = delete;
+  PreparedCpuBranchFirstBlock(PreparedCpuBranchFirstBlock&&) noexcept = default;
+  PreparedCpuBranchFirstBlock& operator=(
+      PreparedCpuBranchFirstBlock&&) noexcept = default;
+
+  [[nodiscard]] bool ready() const noexcept {
+    return status == PreparationStatus::Ready;
+  }
+};
+
 [[nodiscard]] std::string sha256_hex(
     const std::vector<std::uint8_t>& bytes);
+
+[[nodiscard]] PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
+    const std::string& artifact_path);
 
 // canonical_artifact_id is an exact lookup key into a compiled immutable
 // fixture registry. The host path supplies bytes only; size, SHA-256,
