@@ -316,7 +316,7 @@ canonical RAM/VRAM/cache/control state, including distinct `a0`/`a1`/old-`fp`
 stack stores with dirty-backing isolation. A live JAL replacement detects
 actual `0x00000000` versus expected relocated `0x0e2010d0` after six retires
 and replays it exactly. Both toolchains pass all 32 registered tests. The later
-callee blocks, semihost boundary integration, whole 191-instruction/9-call
+`test_jal` continuation, semihost boundary integration, whole 191-instruction/9-call
 compiled transcript, general calls, full corpus cosim, and M1 remain open.
 Compiled instruction entry now performs its single live fetch/capture and
 exact content comparison before decoding, execution-gating, likely-control
@@ -350,6 +350,26 @@ store faults cannot be accidentally retried. Both MinGW and MSVC pass all 32
 registered tests. Other data faults, remaining post-fetch body exits, precise
 compiled guest exceptions, dual-core dispatch, general calls, full corpus
 cosim, and M1 remain open.
+The same hash-pinned preparation now projects a second fixed basic-block
+prefix, the 11 instructions at `[0x08804340,0x0880436c)` from the `test_jal`
+entry. One artifact manifest owns two sorted nonoverlapping spans and routes
+implementations 301 and 302 without inventing a host-to-host call edge. The
+emitter's narrow extension admits scalar `LW` through one combined
+load-and-retire ABI operation and admits this block's linear `ADDIU` delay
+slot. Cumulative budgets 14 and 15 isolate the cached `LW` transition; budgets
+17, 18, and 19 match the interpreter before the second `JAL`, in its live delay
+slot with `ra=0x0880436c`, and at `0x08804378` after
+the delay overwrites `ra=2`. Comparison covers complete current Main/ME state
+and canonical RAM/VRAM/cache/control state, including three dirty second-frame
+stores and the `LW` observing cached `0xffffffff`. Live `LW`, JAL, and delay
+mutations mismatch at their exact generated frontiers and replay the captured
+words; the delay mutation sets `ra=3` after ten new retires. Misaligned `LW`
+gains the same exact pre-memory AddressErrorLoad replay
+discipline as `SW`; aligned and generic load failures remain terminal and are
+never retried. This establishes 19 compiled prefix instructions across two
+blocks. The target continuation, first output boundary, remaining calls and
+returns, full 191-instruction transcript, general load/call lowering, full
+corpus cosim, and M1 remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

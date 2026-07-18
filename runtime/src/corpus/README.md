@@ -20,6 +20,13 @@ slot. Both registered fixtures pin their complete canonical relocated-image
 digest; the branch preparation additionally pins all eight block words. This
 is DEV_ORACLE input to generated-code tests, not a shipping corpus dependency.
 
+That same caller-parameter-free preparation also returns the exact second
+compiled prefix at `0x08804340..0x0880436c`: 11 post-relocation words from the
+`test_jal` entry through its non-NOP delay slot. Both word vectors are checked
+against the unattached relocated image before either is exposed, then checked
+again through live sealed memory. They share one artifact identity and
+provenance; the second projection is not a complete callee or function.
+
 The first lane pins `pspautotests/cpu/lsu/lsu.prx` and enters its stripped
 test-main at relative address `0x1a3c`. Its exact 48 format-string addresses
 and NUL-inclusive bytes admit one or four uppercase `%08X` register arguments;

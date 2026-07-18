@@ -117,7 +117,17 @@ That registry now also exposes one fixed DEV_ORACLE preparation for the first
 compiled `cpu_branch` block. It shares the normal raw/canonical identity,
 relocation, installation, provenance, and fingerprint preflight and returns
 only the exact eight relocated entry words plus sealed memory and initial CPU
-states. A generated call block reaches the same JAL delay and target frontiers
-as the interpreter with complete canonical cache/memory parity. The remaining
-183 interpreted instructions and nine semihost output calls are not compiled
-by this checkpoint.
+states. The initial generated call block reaches the same JAL delay and target
+frontiers as the interpreter with complete canonical cache/memory parity.
+
+The fixed preparation and generated manifest now include the next 11-word
+`test_jal` entry block as implementation 302, sharing the exact artifact
+identity with implementation 301. A combined `LW` data access and linear
+retirement preserves cache-access ordering without forwarding a test-owned
+value. Together the blocks cover the first 19 executed instructions; the
+second JAL delay frontier exposes its nominal link before the delay writes
+`ra=2`, and execution returns to dispatch at `0x08804378`. Misaligned scalar
+loads may replay only when the retained fetch and exact AddressErrorLoad
+effective address attest before any data-memory access. Other load faults are
+terminal. The remaining 172 instructions and all semihost output remain
+interpreted.

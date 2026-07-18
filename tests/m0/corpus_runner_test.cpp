@@ -151,10 +151,19 @@ void test_cpu_branch_first_block_preparation() {
       0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
       0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U,
   };
+  const std::vector<std::uint32_t> expected_second_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x0e2010deU, 0x241f0002U,
+  };
   check(prepared.ready() && prepared.detail.empty() &&
             prepared.begin_pc == 0x0880463cU &&
             prepared.end_pc == 0x0880465cU &&
-            prepared.words == expected_words && prepared.memory != nullptr,
+            prepared.words == expected_words &&
+            prepared.second_begin_pc == 0x08804340U &&
+            prepared.second_end_pc == 0x0880436cU &&
+            prepared.second_words == expected_second_words &&
+            prepared.memory != nullptr,
         "cpu_branch first compiled block preparation failed: " +
             prepared.detail);
   check(prepared.main.core == pcpu::CoreId::Main &&
@@ -187,6 +196,17 @@ void test_cpu_branch_first_block_preparation() {
               actual == expected_words[index],
           "prepared cpu_branch memory differs from its relocated block");
   }
+  for (std::size_t index = 0U; index < expected_second_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.second_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_second_words[index],
+          "prepared cpu_branch memory differs from its second block");
+  }
   auto retained_memory = prepared.memory;
   const auto retained_state = prepared.main;
   prepared = pcorpus::PreparedCpuBranchFirstBlock{};
@@ -205,7 +225,9 @@ void test_cpu_branch_first_block_preparation() {
             rejected.status == pcorpus::PreparationStatus::ManifestMismatch &&
             rejected.detail.find("SHA-256") != std::string::npos &&
             rejected.begin_pc == 0U && rejected.end_pc == 0U &&
-            rejected.words.empty() && rejected.memory == nullptr,
+            rejected.words.empty() && rejected.second_begin_pc == 0U &&
+            rejected.second_end_pc == 0U && rejected.second_words.empty() &&
+            rejected.memory == nullptr,
         "mutated cpu_branch artifact escaped fixed preparation identity");
 }
 

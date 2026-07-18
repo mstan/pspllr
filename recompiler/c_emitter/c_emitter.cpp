@@ -163,6 +163,7 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
     switch (instruction.id) {
       case pisa::InstructionId::kAddiu:
       case pisa::InstructionId::kSw:
+      case pisa::InstructionId::kLw:
         instruction.rs = static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
         instruction.immediate = decoded.operands[2].signed_value;
@@ -196,6 +197,7 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
     const auto id = instructions[index].id;
     if (id == pisa::InstructionId::kAddiu ||
         id == pisa::InstructionId::kSw ||
+        id == pisa::InstructionId::kLw ||
         id == pisa::InstructionId::kAddu) {
       continue;
     }
@@ -215,11 +217,16 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
   }
   const auto delay_pc =
       base_pc + static_cast<std::uint32_t>(delay_index * 4U);
-  if (words[delay_index] != 0U ||
-      instructions[delay_index].id != pisa::InstructionId::kSll) {
+  const bool canonical_nop =
+      words[delay_index] == 0U &&
+      instructions[delay_index].id == pisa::InstructionId::kSll;
+  const bool linear_addiu =
+      instructions[delay_index].id == pisa::InstructionId::kAddiu;
+  if (!canonical_nop && !linear_addiu) {
     return reject(CEmitStatus::InvalidControlFlow, delay_pc,
                   words[delay_index],
-                  "terminal JAL delay slot must be the canonical NOP");
+                  "terminal JAL delay slot must be the canonical NOP or one "
+                  "linear ADDIU");
   }
 
   const auto descriptor_symbol =
@@ -268,6 +275,14 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
              << "          runtime, left + "
              << hex32(static_cast<std::uint32_t>(instruction.immediate))
              << ", right, UINT32_C(4), exit)) return 0;\n";
+    } else if (instruction.id == pisa::InstructionId::kLw) {
+      source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+             << static_cast<unsigned>(instruction.rs)
+             << "U, &left, exit)) return 0;\n"
+             << "  if (!psprecomp_compiled_load_word_and_retire(\n"
+             << "          runtime, left + "
+             << hex32(static_cast<std::uint32_t>(instruction.immediate))
+             << ", exit)) return 0;\n";
     } else if (instruction.id == pisa::InstructionId::kAddiu) {
       source << "  if (!psprecomp_compiled_read_gpr(runtime, "
              << static_cast<unsigned>(instruction.rs)
@@ -290,8 +305,10 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
              << static_cast<unsigned>(instruction.rd)
              << "U, left + right, exit)) return 0;\n";
     }
-    source << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) "
-              "return 0;\n";
+    if (instruction.id != pisa::InstructionId::kLw) {
+      source << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) "
+                "return 0;\n";
+    }
   }
 
   const auto& transfer = instructions[transfer_index];
@@ -306,8 +323,19 @@ CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {
          << ", exit)) return 0;\n"
          << "  if (!psprecomp_compiled_begin_instruction(\n"
          << "          runtime, " << hex32(delay_pc) << ", "
-         << hex32(words[delay_index]) << ", exit)) return 0;\n"
-         << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) return 0;\n"
+         << hex32(words[delay_index]) << ", exit)) return 0;\n";
+  if (linear_addiu) {
+    const auto& delay = instructions[delay_index];
+    source << "  if (!psprecomp_compiled_read_gpr(runtime, "
+           << static_cast<unsigned>(delay.rs)
+           << "U, &left, exit)) return 0;\n"
+           << "  if (!psprecomp_compiled_write_gpr(\n"
+           << "          runtime, " << static_cast<unsigned>(delay.rt)
+           << "U, left + "
+           << hex32(static_cast<std::uint32_t>(delay.immediate))
+           << ", exit)) return 0;\n";
+  }
+  source << "  if (!psprecomp_compiled_retire_linear(runtime, exit)) return 0;\n"
          << "  return psprecomp_compiled_leave(runtime, exit);\n"
          << "}\n";
 

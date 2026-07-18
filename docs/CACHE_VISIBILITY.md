@@ -144,6 +144,16 @@ Successful retirement and every aligned store abandon capture first. Exact
 MachineMemory comparison proves the interpreter's single I-cache transition and
 no D-cache/backing change; generic data faults remain non-replayable.
 
+Scalar compiled `LW` uses one combined load-and-retire operation. An aligned
+load abandons the captured instruction ticket before its data-cache access; a
+generic failure is terminal because the cache effect cannot be replayed or
+rolled back. Only an exactly derived misaligned address can retain the ticket:
+AddressErrorLoad is detected before any data load, then the interpreter consumes
+the captured instruction without another I-cache access. In the second
+`cpu_branch` block, the aligned `LW` observes the preceding dirty cached
+`0xffffffff` store while physical backing remains zero, and the complete
+canonical cache snapshot matches the interpreter.
+
 The PSP-1000 probe queue for cache geometry, replacement, alias visibility,
 dynamic code, and Main/ME handoffs is maintained as `HW-CACHE-001` and
 `HW-CACHE-002` in

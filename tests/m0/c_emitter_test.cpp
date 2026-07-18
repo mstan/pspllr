@@ -44,6 +44,13 @@ constexpr std::uint32_t sw(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return 0x8c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
 constexpr std::uint32_t bne(const std::uint8_t rs, const std::uint8_t rt,
                             const std::int16_t immediate) {
   return 0x14000000U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -78,6 +85,12 @@ std::vector<std::uint32_t> cpu_branch_call_block() {
   // JAL relocation resolves from raw 0x0c0000d0 to 0x0e2010d0.
   return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
           0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jal_entry_block() {
+  return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+          0x2402ffffU, 0xafc20000U, lw(2U, 30U, 0), 0x03e05021U,
+          0x24080000U, 0x0e2010deU, 0x241f0002U};
 }
 
 void expect_call_rejection(const precomp::CMainCallBlockRequest& request,
@@ -142,6 +155,63 @@ void test_main_call_block_emitter() {
             first.source.find("effective_privilege") == std::string::npos,
         "real Main call-block C lost exact content, identity, or runtime calls");
 
+  auto entry_identity = cpu_branch_identity();
+  entry_identity.symbol_stem = "cpu_branch_test_jal_entry";
+  const precomp::CMainCallBlockRequest entry_request{
+      cpu_branch_jal_entry_block(), 0x08804340U, entry_identity};
+  const auto entry = precomp::emit_main_call_block_c(entry_request);
+  check(entry.succeeded(), entry.diagnostic.message);
+  check(entry.source.find(
+            "static const PspCompiledBlockV1 "
+            "psprecomp_cpu_branch_test_jal_entry_block") !=
+                std::string::npos &&
+            entry.source.find(
+                "int psprecomp_generated_cpu_branch_test_jal_entry(") !=
+                std::string::npos &&
+            entry.source.find(
+                "psprecomp_compiled_load_word_and_retire") !=
+                std::string::npos &&
+            entry.source.find(
+                "runtime, 31U, left + UINT32_C(0x00000002)") !=
+                std::string::npos &&
+            entry.source.find(
+                "runtime, UINT32_C(0x08804378), exit") !=
+                std::string::npos &&
+            count_occurrences(entry.source,
+                              "psprecomp_compiled_begin_instruction") == 11U &&
+            count_occurrences(entry.source,
+                              "psprecomp_compiled_retire_linear") == 9U &&
+            count_occurrences(entry.source,
+                              "psprecomp_compiled_load_word_and_retire") == 1U &&
+            count_occurrences(entry.source,
+                              "psprecomp_compiled_retire_delayed_transfer") == 1U &&
+            count_occurrences(entry.source, "psprecomp_compiled_store") == 3U,
+        "test_jal entry C lost its exact LW or non-NOP delay semantics");
+
+  auto unsupported_delay = entry_request;
+  unsupported_delay.words.back() = 0x03e0f821U;
+  expect_call_rejection(unsupported_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "canonical NOP or one linear ADDIU");
+
+  auto missing_entry_delay = entry_request;
+  missing_entry_delay.words.pop_back();
+  expect_call_rejection(missing_entry_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "no architectural delay slot");
+
+  auto early_entry_control = entry_request;
+  early_entry_control.words[6] = 0x0e2010deU;
+  expect_call_rejection(early_entry_control,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal JAL");
+
+  auto extra_entry_word = entry_request;
+  extra_entry_word.words.push_back(0U);
+  expect_call_rejection(extra_entry_word,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal JAL");
+
   auto empty = request;
   empty.words.clear();
   expect_call_rejection(empty, precomp::CEmitStatus::InvalidRequest,
@@ -169,7 +239,7 @@ void test_main_call_block_emitter() {
                         "exclusive end wraps");
 
   auto unsupported = request;
-  unsupported.words[3] = 0x8fc20000U;
+  unsupported.words[3] = 0x34020001U;
   expect_call_rejection(unsupported,
                         precomp::CEmitStatus::UnsupportedInstruction,
                         "outside the Main call-block slice");
@@ -186,9 +256,9 @@ void test_main_call_block_emitter() {
                         "must end in one direct JAL");
 
   auto non_nop = request;
-  non_nop.words[7] = addiu(2U, 2U, 1);
+  non_nop.words[7] = 0x03e0f821U;
   expect_call_rejection(non_nop, precomp::CEmitStatus::InvalidControlFlow,
-                        "delay slot must be the canonical NOP");
+                        "canonical NOP or one linear ADDIU");
 
   auto invalid_symbol = request;
   invalid_symbol.identity.symbol_stem = "cpu-branch";

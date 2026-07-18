@@ -286,6 +286,20 @@ terminal. A fail-once aligned-store probe makes exactly one store attempt and
 never replays, so this is not a claim for generic data faults or arbitrary body
 rollback. Both toolchains continue to pass all 32 registered tests.
 
+The real `cpu_branch` compiled prefix now continues through the exact
+11-instruction `test_jal` entry block at `0x08804340..0x0880436c`, for 19
+compiled instructions across two independently registered guest blocks. Its
+three stack stores, cached `LW`, relocated `JAL`, and non-NOP `ADDIU` delay
+slot match the interpreter at cumulative budgets 14, 15, 17, 18, and 19 over
+complete CPU and canonical memory/cache state. The delay slot intentionally overwrites
+the architectural link with `ra=2`; a live mutation to `ra=3` proves exact
+captured-word replay after ten new compiled retires; live `LW` and JAL
+mutations localize their earlier replay frontiers. The combined scalar-LW
+runtime operation also permits only the precisely attested pre-memory
+misaligned AddressErrorLoad path to replay. This does not compile the target at
+`0x08804378`, the first output call, the remaining 172 instructions, general
+calls/delay slots/loads, or M1.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

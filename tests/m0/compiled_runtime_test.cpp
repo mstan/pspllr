@@ -23,6 +23,8 @@ static_assert(
     noexcept(psprecomp_compiled_write_gpr(nullptr, 0U, 0U, nullptr)));
 static_assert(
     noexcept(psprecomp_compiled_store(nullptr, 0U, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_load_word_and_retire(nullptr, 0U, nullptr)));
 static_assert(noexcept(psprecomp_compiled_retire_linear(nullptr, nullptr)));
 static_assert(noexcept(psprecomp_compiled_retire_delayed_transfer(
     nullptr, 0U, nullptr)));
@@ -189,6 +191,7 @@ class TestMemory final : public pcpu::Memory {
   bool load(const pcpu::CpuState&, const std::uint32_t address,
             const std::uint32_t size, std::uint32_t& value,
             pcpu::MemoryFault& fault) override {
+    ++load_count;
     if (size != 4U) {
       fault = {pcpu::MemoryFaultKind::AddressError, address, "bad size"};
       return false;
@@ -244,6 +247,7 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t classification_guest_base{};
   mutable std::uint32_t classification_count{};
   std::uint32_t fetch_count{};
+  std::uint32_t load_count{};
   std::uint32_t store_count{};
   std::uint32_t last_store_size{};
   static constexpr std::uint64_t kDispatchMagic = UINT64_C(0x4453505445535431);
@@ -717,6 +721,86 @@ void fetch_precedes_decode_and_gate() {
   check(throwing_memory.fetch_count == 1U &&
             same_architectural_state(throwing_state, throwing_before),
         "throwing fetch-before-decode changed architectural state");
+}
+
+void load_word_and_retire_tests() {
+  constexpr std::uint32_t kLw = UINT32_C(0x8c220004);  // lw v0,4(at)
+  constexpr std::uint32_t kData = UINT32_C(0x12345678);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto expected = state_at(0x6a00U);
+  expected.write_gpr(1U, UINT32_C(0x2000));
+  TestMemory expected_memory;
+  expected_memory.words[expected.pc] = kLw;
+  expected_memory.words[UINT32_C(0x2004)] = kData;
+  const auto expected_step = interpreter.step(expected, expected_memory);
+  check(expected_step.status == pcpu::StepStatus::Retired,
+        "LW interpreter reference did not retire");
+  expected.retired_cycles += timing.cost(expected_step.instruction);
+
+  auto compiled = state_at(0x6a00U);
+  compiled.write_gpr(1U, UINT32_C(0x2000));
+  TestMemory compiled_memory;
+  compiled_memory.words[compiled.pc] = kLw;
+  compiled_memory.words[UINT32_C(0x2004)] = kData;
+  PspCompiledRuntime runtime(compiled, compiled_memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  auto block = block_for(compiled);
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &runtime, compiled.pc, kLw, &output) != 0 &&
+            psprecomp_compiled_load_word_and_retire(
+                &runtime, UINT32_C(0x2004), &output) != 0 &&
+            psprecomp_compiled_leave(&runtime, &output) != 0,
+        "compiled LW did not load and retire");
+  check(same_architectural_state(compiled, expected) &&
+            compiled_memory.fetch_count == 1U &&
+            compiled_memory.load_count == 1U &&
+            compiled.read_gpr(2U) == kData,
+        "compiled LW diverged from interpreter state or access count");
+
+  auto wrong = state_at(0x6b00U);
+  wrong.write_gpr(1U, UINT32_C(0x2000));
+  const auto wrong_before = wrong;
+  TestMemory wrong_memory;
+  wrong_memory.words[wrong.pc] = kLw;
+  wrong_memory.words[UINT32_C(0x2004)] = kData;
+  PspCompiledRuntime wrong_runtime(wrong, wrong_memory, timing, 1U);
+  block = block_for(wrong);
+  check(psprecomp_compiled_enter(&wrong_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &wrong_runtime, wrong.pc, kLw, &output) != 0 &&
+            psprecomp_compiled_load_word_and_retire(
+                &wrong_runtime, UINT32_C(0x2008), &output) == 0,
+        "wrong generated LW address was accepted");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                "wrong generated LW address exit");
+  check(same_architectural_state(wrong, wrong_before) &&
+            wrong_memory.load_count == 0U,
+        "wrong generated LW address reached data memory");
+
+  auto faulted = state_at(0x6c00U);
+  faulted.write_gpr(1U, UINT32_C(0x2000));
+  const auto faulted_before = faulted;
+  TestMemory faulted_memory;
+  faulted_memory.words[faulted.pc] = kLw;
+  PspCompiledRuntime faulted_runtime(faulted, faulted_memory, timing, 1U);
+  block = block_for(faulted);
+  check(psprecomp_compiled_enter(&faulted_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &faulted_runtime, faulted.pc, kLw, &output) != 0 &&
+            psprecomp_compiled_load_word_and_retire(
+                &faulted_runtime, UINT32_C(0x2004), &output) == 0,
+        "missing compiled LW data did not fault");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                "compiled LW data fault exit");
+  check(same_architectural_state(faulted, faulted_before) &&
+            faulted_memory.load_count == 1U &&
+            output.detail == static_cast<std::uint32_t>(
+                                 pcpu::MemoryFaultKind::BusError) &&
+            output.address == UINT32_C(0x2004),
+        "compiled LW data fault changed architecture or lost detail");
 }
 
 void malformed_read_is_terminal() {
@@ -1503,6 +1587,7 @@ int main() {
   rejection_tests();
   likely_controls_fail_closed();
   fetch_precedes_decode_and_gate();
+  load_word_and_retire_tests();
   malformed_read_is_terminal();
   nested_enter_preserves_active_invocation();
   exact_linear_and_store_tests();

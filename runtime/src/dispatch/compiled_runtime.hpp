@@ -60,6 +60,8 @@ struct PspCompiledRuntime final {
   friend int psprecomp_compiled_store(PspCompiledRuntime*, std::uint32_t,
                                       std::uint32_t, std::uint32_t,
                                       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_load_word_and_retire(
+      PspCompiledRuntime*, std::uint32_t, PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_retire_linear(PspCompiledRuntime*,
                                               PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_retire_delayed_transfer(PspCompiledRuntime*,

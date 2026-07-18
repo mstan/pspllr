@@ -523,6 +523,8 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       captured_exit.reason == PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT;
   const bool data_store_fault =
       captured_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT;
+  const bool data_load_fault =
+      captured_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT;
   const auto attested_detail = impl.captured_exit_detail;
   const auto attested_address = impl.captured_exit_address;
   const auto attested_raw_word =
@@ -546,12 +548,12 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       captured_exit.retired_cycles != impl.state.retired_cycles ||
       captured_exit.reserved != 0U ||
       (!content_mismatch && !equal_word_exit && !fetch_fault &&
-       !data_store_fault) ||
+       !data_store_fault && !data_load_fault) ||
       (fetch_fault == impl.captured_fetch_outcome.fetched) ||
       (!fetch_fault &&
        ((captured_exit.raw_word != captured_exit.expected_word) !=
         content_mismatch)) ||
-      (data_store_fault &&
+      ((data_store_fault || data_load_fault) &&
        (captured_exit.detail != static_cast<std::uint32_t>(
                                       pcpu::MemoryFaultKind::AddressError) ||
         (captured_exit.address & 3U) == 0U))) {
@@ -953,6 +955,70 @@ extern "C" int psprecomp_compiled_store(
     }
     initialize_exit(*output);
     return 1;
+  } catch (...) {
+    return host_exception(runtime != nullptr && runtime->valid()
+                              ? runtime->impl_.get()
+                              : nullptr,
+                          output);
+  }
+}
+
+extern "C" int psprecomp_compiled_load_word_and_retire(
+    PspCompiledRuntime* runtime, const std::uint32_t address,
+    PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (require_active(impl, *output) == 0) return 0;
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kLw ||
+        impl.pending_gpr_mask != 0U || impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, 0U, address);
+    }
+    const auto base_index =
+        static_cast<std::uint8_t>((impl.raw_word >> 21U) & 31U);
+    const auto destination =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto displacement = static_cast<std::uint32_t>(
+        static_cast<std::int32_t>(
+            static_cast<std::int16_t>(impl.raw_word & UINT32_C(0xffff))));
+    if (address != impl.state.read_gpr(base_index) + displacement) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, 0U, address);
+    }
+    if ((address & 3U) != 0U) {
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+            static_cast<std::uint32_t>(
+                pcpu::MemoryFaultKind::AddressError),
+            address, impl.captured_expected_word);
+      }
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(
+                      pcpu::MemoryFaultKind::AddressError),
+                  address);
+    }
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    pcpu::MemoryFault memory_fault;
+    std::uint32_t value = 0U;
+    if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(memory_fault.kind),
+                  memory_fault.address);
+    }
+    if (require_active(impl, *output) == 0) return 0;
+    if (destination != 0U) {
+      impl.pending_gpr[destination] = value;
+      impl.pending_gpr_mask |= UINT32_C(1) << destination;
+    }
+    return commit_instruction(impl, *output, false, 0U);
   } catch (...) {
     return host_exception(runtime != nullptr && runtime->valid()
                               ? runtime->impl_.get()

@@ -41,7 +41,8 @@ typedef enum PspCompiledExitReason {
   PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION = 17,
   PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH = 18,
   PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED = 19,
-  PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER = 20
+  PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER = 20,
+  PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT = 21
 } PspCompiledExitReason;
 
 typedef struct PspCompiledBlockV1 {
@@ -87,10 +88,10 @@ typedef struct PspCompiledExitV1 {
  * is outside the callable ABI contract because no terminal record can be
  * returned to the dispatcher.
  *
- * DATA_STORE_FAULT and HOST_EXCEPTION are safe compiled-tier exits. The outer
- * dispatcher can precisely replay only an attested pre-memory misaligned SW
- * fault retained by capable memory; other data faults and host exceptions do
- * not promise precise guest exception entry or fallback replay.
+ * DATA_STORE_FAULT, DATA_LOAD_FAULT, and HOST_EXCEPTION are safe compiled-tier
+ * exits. The outer dispatcher can precisely replay only attested pre-memory
+ * misaligned SW and LW faults retained by capable memory; other data faults and
+ * host exceptions do not promise precise guest exception entry or fallback.
  */
 int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
                              const PspCompiledBlockV1* block,
@@ -113,6 +114,11 @@ int psprecomp_compiled_write_gpr(PspCompiledRuntime* runtime, uint32_t index,
 int psprecomp_compiled_store(PspCompiledRuntime* runtime, uint32_t address,
                              uint32_t value, uint32_t size,
                              PspCompiledExitV1* exit)
+    PSPRECOMP_COMPILED_NOEXCEPT;
+/* A validated LW data access and its linear architectural retirement. */
+int psprecomp_compiled_load_word_and_retire(PspCompiledRuntime* runtime,
+                                            uint32_t address,
+                                            PspCompiledExitV1* exit)
     PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_retire_linear(PspCompiledRuntime* runtime,
                                      PspCompiledExitV1* exit)
@@ -186,6 +192,9 @@ PSPRECOMP_COMPILED_STATIC_ASSERT(
 PSPRECOMP_COMPILED_STATIC_ASSERT(
     PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER == 20,
     "compiled runtime barrier exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT == 21,
+    "compiled data-load exit reason value drift");
 
 #undef PSPRECOMP_COMPILED_STATIC_ASSERT
 #undef PSPRECOMP_COMPILED_NOEXCEPT

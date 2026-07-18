@@ -44,10 +44,10 @@ int main(const int argc, const char* const argv[]) {
     return EXIT_FAILURE;
   }
 
-  psprecomp::recompiler::CMainCallBlockRequest request;
-  request.words = prepared.words;
-  request.base_pc = prepared.begin_pc;
-  request.identity = {
+  psprecomp::recompiler::CMainCallBlockRequest first_request;
+  first_request.words = prepared.words;
+  first_request.base_pc = prepared.begin_pc;
+  first_request.identity = {
       "cpu_branch_test_main_entry",
       provenance.module,
       provenance.segment,
@@ -56,11 +56,23 @@ int main(const int argc, const char* const argv[]) {
       provenance.last_executable_writer,
       provenance.instruction_visibility_epoch,
   };
-  const auto emitted =
-      psprecomp::recompiler::emit_main_call_block_c(request);
-  if (!emitted.succeeded()) {
+  const auto first_emitted =
+      psprecomp::recompiler::emit_main_call_block_c(first_request);
+  if (!first_emitted.succeeded()) {
     std::cerr << "cpu_branch C emission failed: "
-              << emitted.diagnostic.message << '\n';
+              << first_emitted.diagnostic.message << '\n';
+    return EXIT_FAILURE;
+  }
+  psprecomp::recompiler::CMainCallBlockRequest second_request;
+  second_request.words = prepared.second_words;
+  second_request.base_pc = prepared.second_begin_pc;
+  second_request.identity = first_request.identity;
+  second_request.identity.symbol_stem = "cpu_branch_test_jal_entry";
+  const auto second_emitted =
+      psprecomp::recompiler::emit_main_call_block_c(second_request);
+  if (!second_emitted.succeeded()) {
+    std::cerr << "cpu_branch second-block C emission failed: "
+              << second_emitted.diagnostic.message << '\n';
     return EXIT_FAILURE;
   }
 
@@ -69,7 +81,7 @@ int main(const int argc, const char* const argv[]) {
     std::cerr << "could not open generated cpu_branch C output\n";
     return EXIT_FAILURE;
   }
-  output << emitted.source << R"MANIFEST(
+  output << first_emitted.source << '\n' << second_emitted.source << R"MANIFEST(
 
 /* DEV_ORACLE-derived, data-only registration and integer invocation switch. */
 #include "compiled_program.h"
@@ -77,19 +89,23 @@ int main(const int argc, const char* const argv[]) {
 static const PspCompiledGuestSpanV1 psprecomp_cpu_branch_spans[] = {
 )MANIFEST"
          << "  {UINT32_C(0x" << std::hex << std::setfill('0')
-         << std::setw(8) << prepared.begin_pc << "), UINT32_C(0x"
-         << std::setw(8) << prepared.end_pc << ")}\n"
+         << std::setw(8) << prepared.second_begin_pc << "), UINT32_C(0x"
+         << std::setw(8) << prepared.second_end_pc << ")},\n"
+         << "  {UINT32_C(0x" << std::setw(8) << prepared.begin_pc
+         << "), UINT32_C(0x" << std::setw(8) << prepared.end_pc << ")}\n"
          << R"MANIFEST(};
 static const PspCompiledManifestEntryV1 psprecomp_cpu_branch_entries[] = {
   {UINT32_C(301), UINT32_C(0),
-   &psprecomp_cpu_branch_test_main_entry_block}
+   &psprecomp_cpu_branch_test_main_entry_block},
+  {UINT32_C(302), UINT32_C(0),
+   &psprecomp_cpu_branch_test_jal_entry_block}
 };
 static const PspCompiledArtifactManifestV1 psprecomp_cpu_branch_artifacts[] = {
   {
 )MANIFEST"
          << "    \"" << provenance.module << "\",\n"
-         << R"MANIFEST(    PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(1),
-    psprecomp_cpu_branch_spans, UINT32_C(1), UINT32_C(0),
+         << R"MANIFEST(    PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(2),
+    psprecomp_cpu_branch_spans, UINT32_C(2), UINT32_C(0),
     psprecomp_cpu_branch_entries
   }
 };
@@ -109,6 +125,12 @@ uint32_t psprecomp_generated_cpu_branch_invoke(
         return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
       *generated_result =
           psprecomp_generated_cpu_branch_test_main_entry(runtime, exit);
+      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
+    case UINT32_C(302):
+      if (runtime == NULL || exit == NULL || generated_result == NULL)
+        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;
+      *generated_result =
+          psprecomp_generated_cpu_branch_test_jal_entry(runtime, exit);
       return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;
     default:
       return PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID;

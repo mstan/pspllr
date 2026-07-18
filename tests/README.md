@@ -75,6 +75,20 @@ attempts, staged-write discard, captureless fallback, and mutated exit fields.
 A wrong generated address or size is barred from replay, while an aligned
 fail-once store proves generic data faults make one attempt and remain terminal.
 
+The real-program target now registers two exact `cpu_branch` spans. Strong
+cycle-keyed comparison covers cumulative budgets 14/15/17/18/19 through the
+11-instruction `test_jal` entry prefix, including cached `LW`, three additional
+dirty stores, the live second-JAL delay frontier, and the delay's `ra=2` result.
+Direct invocation proves IDs 301 then 302 retire exactly 8 then 11
+instructions. Live `LW`, JAL, and delay mutations prove content mismatch plus
+single-fetch replay at each new semantic/control frontier; the delay immediate
+mutation to `3` preserves the staged JAL state. Shipping dispatcher probes
+also cover normal and delay-slot misaligned `LW`, exact AddressErrorLoad
+attestation, wrong generated addresses, mutated exit records, and
+capture-unavailable terminal behavior with zero data-load calls. A retained-
+capture aligned BusError probe makes exactly one load, abandons the ticket, and
+stays terminal without replay.
+
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
 Reviewed, lawful PSP captures from `../docs/HARDWARE_ORACLE.md` become

@@ -236,3 +236,13 @@ interpreter's precise AddressErrorStore path without refetching. Every aligned
 store abandons capture before lease, classification, or store activity. Thus a
 generic store failure is never retried; it and all protocol, authority,
 classification, barrier, and host failures remain terminal.
+
+The next admitted real block is only the `test_jal` entry prefix
+`[0x08804340,0x0880436c)`. It is selected independently after the original
+entry block returns to dispatch. Its terminal JAL first stages the nominal
+link `0x0880436c`; the fetched linear ADDIU delay slot then writes `ra=2` and
+retires to `0x08804378`. Scalar `LW` is represented by a combined data access
+and linear retirement so a successful cache-mutating read cannot be separated
+from its architectural commit by another generated ABI call. This proves the
+one exact topology only, not a host call edge, complete function, general
+delay-slot lowering, or general load-fault rollback.

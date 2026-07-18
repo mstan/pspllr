@@ -35,3 +35,12 @@ calls another generated host function directly. The first consumer is the
 eight-word hash-pinned `cpu_branch.prx` test-main block, prepared and registered
 by DEV_ORACLE test infrastructure. This remains a deliberately narrow
 instruction/control topology, not a general basic-block emitter.
+
+The second real-program consumer is the exact 11-word `test_jal` entry prefix
+at `[0x08804340,0x0880436c)`. The narrow topology adds one canonical scalar
+`LW` in the linear body and one linear `ADDIU` as the terminal JAL delay slot.
+`LW` uses the combined runtime load-and-retire operation exactly once; the
+delay slot is fetched and guarded normally, then overwrites `ra` before block
+leave. Other loads, other delay instructions, early control, missing or extra
+words, and noncanonical encodings reject atomically. This is not general call,
+load, delay-slot, or whole-function lowering.

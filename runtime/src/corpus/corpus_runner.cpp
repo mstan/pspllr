@@ -68,6 +68,8 @@ struct FixtureDescriptor final {
   std::size_t default_transcript_bytes{4096U};
   std::vector<FormatRule> formats;
   std::vector<std::uint32_t> first_compiled_block_words;
+  std::uint32_t second_compiled_block_relative_address{};
+  std::vector<std::uint32_t> second_compiled_block_words;
   bool inject_boundary_mutation{};
 };
 
@@ -646,6 +648,12 @@ FixtureDescriptor cpu_branch_fixture() {
       0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
       0xafc40000U, 0xafc50004U, 0x0e2010d0U, 0x00000000U,
   };
+  fixture.second_compiled_block_relative_address = 0x0340U;
+  fixture.second_compiled_block_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x0e2010deU, 0x241f0002U,
+  };
   return fixture;
 }
 
@@ -682,6 +690,14 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
         return false;
       }
     }
+  }
+  if (fixture.second_compiled_block_words.empty()) {
+    if (fixture.second_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.second_compiled_block_words.size() != 11U ||
+             (fixture.second_compiled_block_relative_address & 3U) != 0U ||
+             fixture.second_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 44U) {
+    return false;
   }
   for (std::size_t index = 0; index < fixture.formats.size(); ++index) {
     const auto& rule = fixture.formats[index];
@@ -739,6 +755,8 @@ struct PreparedFixture final {
   std::uint32_t output{};
   std::uint32_t putchar{};
   std::vector<std::uint32_t> first_compiled_block_words;
+  std::uint32_t second_compiled_block{};
+  std::vector<std::uint32_t> second_compiled_block_words;
 };
 
 struct PreparedMemoryLifetime final {
@@ -792,6 +810,7 @@ InternalPreparation prepare_registered_fixture(
   std::uint32_t test_main = 0U;
   std::uint32_t output = 0U;
   std::uint32_t putchar = 0U;
+  std::uint32_t second_compiled_block = 0U;
   if (!checked_add(fixture.load_address,
                    fixture.test_main_relative_address, test_main) ||
       !checked_add(fixture.load_address,
@@ -799,6 +818,10 @@ InternalPreparation prepare_registered_fixture(
       (fixture.has_putchar &&
        !checked_add(fixture.load_address,
                     fixture.semihost_putchar_relative_address, putchar)) ||
+      (!fixture.second_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.second_compiled_block_relative_address,
+                    second_compiled_block)) ||
       (fixture.load_address & 3U) != 0U || (test_main & 3U) != 0U ||
       (output & 3U) != 0U ||
       (fixture.has_putchar && (putchar & 3U) != 0U) ||
@@ -815,7 +838,12 @@ InternalPreparation prepare_registered_fixture(
       (!fixture.first_compiled_block_words.empty() &&
        test_main > std::numeric_limits<std::uint32_t>::max() -
                        static_cast<std::uint32_t>(
-                           fixture.first_compiled_block_words.size() * 4U))) {
+                           fixture.first_compiled_block_words.size() * 4U)) ||
+      (!fixture.second_compiled_block_words.empty() &&
+       second_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.second_compiled_block_words.size() * 4U))) {
     return reject_preparation("registered corpus runtime addresses are invalid");
   }
 
@@ -874,6 +902,21 @@ InternalPreparation prepare_registered_fixture(
     }
     first_compiled_block_words.push_back(actual);
   }
+  std::vector<std::uint32_t> second_compiled_block_words;
+  second_compiled_block_words.reserve(
+      fixture.second_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.second_compiled_block_words.size(); ++index) {
+    const auto address =
+        second_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.second_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered second compiled block changed after relocation");
+    }
+    second_compiled_block_words.push_back(actual);
+  }
 
   auto memory = std::make_shared<pmm::MachineMemory>(
       pm::MachineProfile::locked_01g_661(0U));
@@ -922,6 +965,9 @@ InternalPreparation prepare_registered_fixture(
   prepared->putchar = putchar;
   prepared->first_compiled_block_words =
       std::move(first_compiled_block_words);
+  prepared->second_compiled_block = second_compiled_block;
+  prepared->second_compiled_block_words =
+      std::move(second_compiled_block_words);
   InternalPreparation result;
   result.fixture = std::move(prepared);
   return result;
@@ -951,6 +997,13 @@ PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
                                   prepared->first_compiled_block_words.size() *
                                   4U);
     result.words = std::move(prepared->first_compiled_block_words);
+    result.second_begin_pc = prepared->second_compiled_block;
+    result.second_end_pc = prepared->second_compiled_block +
+                           static_cast<std::uint32_t>(
+                               prepared->second_compiled_block_words.size() *
+                               4U);
+    result.second_words =
+        std::move(prepared->second_compiled_block_words);
     const auto memory_lifetime = std::make_shared<PreparedMemoryLifetime>(
         PreparedMemoryLifetime{prepared->memory, prepared->loaded.memory});
     result.memory = std::shared_ptr<pmm::MachineMemory>(

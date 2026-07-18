@@ -74,6 +74,11 @@ struct PreparedCpuBranchFirstBlock final {
   std::uint32_t begin_pc{};
   std::uint32_t end_pc{};
   std::vector<std::uint32_t> words;
+  // The fixed test_jal entry prefix reached by the block above. These fields
+  // extend the projection without changing the established first-block view.
+  std::uint32_t second_begin_pc{};
+  std::uint32_t second_end_pc{};
+  std::vector<std::uint32_t> second_words;
   std::shared_ptr<memory::MachineMemory> memory;
   cpu::CpuState main{cpu::CoreId::Main};
   cpu::CpuState media_engine{cpu::CoreId::MediaEngine};
