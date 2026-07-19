@@ -384,6 +384,25 @@ block stops before servicing the output boundary: it emits no transcript bytes
 and claims no semihost integration. The output call, continuation at
 `0x08804398`, remaining 164 instructions, later calls/returns, full compiled
 transcript, and M1 remain open.
+The first-output integration now gives the compiled dispatcher the same typed
+instruction-boundary stop used by the interpreter, after due event and
+interrupt admission but before selection, fetch, or generated execution.
+The sealed DEV_ORACLE authority retains the exact loaded image, memory
+installation, provenance, live output fingerprint, first format, 24-byte
+extent, and return address. Once the boundary at `0x08808028` has actually
+been observed, its one-shot service formats exactly 24 bytes from the pinned
+first format and live guest arguments; the canonical state emits
+`jal: ra order: 00000002\n`, sets `v0=24`, and resumes at `0x08804398`
+without retiring an instruction or advancing cycle 27. Strong
+interpreter/compiled checkpoints match CPU plus canonical memory/cache state
+before service, after service, and after the first resumed instruction. Exact
+budget exhaustion still wins when retirement 27 merely lands on the target;
+a later zero-retire dispatch must observe the boundary before service is
+authorized. Boundaries are observed between compiled invocations, not inside
+a generated multi-instruction block. This is a fixture-specific harness
+bridge, not general semihost or import emulation. The continuation, remaining
+164 instructions, later calls/returns, full compiled transcript, and M1 remain
+open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

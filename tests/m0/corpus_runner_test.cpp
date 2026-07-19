@@ -1,5 +1,6 @@
 #include "corpus_runner.hpp"
 #include "machine_memory.hpp"
+#include "scheduler.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -9,12 +10,14 @@
 #include <iterator>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
 
 namespace pcorpus = psprecomp::corpus;
 namespace pcpu = psprecomp::cpu;
+namespace pmemory = psprecomp::memory;
 
 constexpr char kLsuId[] = "pspautotests/cpu/lsu/lsu.prx";
 constexpr char kBranchId[] =
@@ -251,6 +254,196 @@ void test_cpu_branch_first_block_preparation() {
         "mutated cpu_branch artifact escaped fixed preparation identity");
 }
 
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_first_output() {
+  auto prepared =
+      pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+  check(prepared.ready(), "cpu_branch output preparation failed: " +
+                              prepared.detail);
+  const pcpu::Interpreter interpreter;
+  const pcpu::InstructionTiming timing;
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory, interpreter, 27U,
+      timing);
+  check(summary.reason == pcpu::StopReason::InstructionBudget &&
+            summary.instructions == 27U && summary.cycle == 27U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            prepared.main.read_gpr(4U) == 0x0881bb20U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(31U) == 0x08804398U,
+        "interpreter did not reach the exact first cpu_branch output");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr &&
+            boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+        "sealed cpu_branch first-output boundary was not exposed");
+  return prepared;
+}
+
+void test_cpu_branch_first_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    check(pcorpus::cpu_branch_first_output_boundary(empty) == nullptr,
+          "unready preparation exposed a cpu_branch output boundary");
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.output_calls == 0U &&
+              result.transcript.empty(),
+          "unready cpu_branch output service was accepted");
+  }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    check(prepared.ready(), prepared.detail);
+    const auto state_before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, state_before) &&
+              result.transcript.empty(),
+          "cpu_branch output was serviced before its boundary was observed");
+  }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    check(prepared.ready(), prepared.detail);
+    auto* retained_boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    auto moved = std::move(prepared);
+    check(retained_boundary != nullptr &&
+              retained_boundary ==
+                  pcorpus::cpu_branch_first_output_boundary(moved),
+          "moving prepared cpu_branch state changed its sealed boundary");
+    const pcpu::Interpreter interpreter;
+    const pcpu::InstructionTiming timing;
+    pcpu::CooperativeScheduler scheduler;
+    const auto summary = scheduler.run(moved.main, moved.media_engine,
+                                       *moved.memory, interpreter, 27U, timing);
+    check(summary.instructions == 27U &&
+              retained_boundary->stop_before(pcpu::CoreId::Main, moved.main),
+          "retained cpu_branch boundary failed after prepared-state move");
+    const auto before = moved.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_first_output(moved);
+    auto expected = before;
+    expected.write_gpr(2U, 24U);
+    expected.pc = 0x08804398U;
+    expected.next_pc = 0x0880439cU;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript ==
+                  "jal: ra order: 00000002\n" &&
+              serviced.transcript.size() == 24U &&
+              pcpu::same_cpu_state(moved.main, expected),
+          "fixed cpu_branch first output was not serviced exactly: " +
+              serviced.detail);
+    const auto after = moved.main;
+    const auto duplicate =
+        pcorpus::service_cpu_branch_first_output(moved);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.output_calls == 0U && duplicate.transcript.empty() &&
+              pcpu::same_cpu_state(moved.main, after),
+          "cpu_branch first output was serviced more than once");
+  }
+}
+
+void test_cpu_branch_first_output_rejections() {
+  for (std::size_t mutation = 0U; mutation < 4U; ++mutation) {
+    auto prepared = prepared_at_first_output();
+    if (mutation == 0U) {
+      prepared.main.next_pc += 4U;
+    } else if (mutation == 1U) {
+      prepared.main.in_delay_slot = true;
+      prepared.main.delay_slot_owner_pc = 0x08804390U;
+    } else if (mutation == 2U) {
+      prepared.main.write_gpr(31U, 0x0880439cU);
+    } else {
+      prepared.main.write_gpr(4U, 0x0881bb38U);
+    }
+    const auto before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              result.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "mutated cpu_branch first-output frontier was accepted");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    prepared.main.provenance.instruction_visibility_epoch += 1U;
+    const auto before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              result.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "stale cpu_branch output provenance retained authority");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    prepared.memory.reset();
+    const auto before = prepared.main;
+    check(pcorpus::cpu_branch_first_output_boundary(prepared) == nullptr,
+          "replaced prepared memory retained its output boundary");
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              result.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "replaced prepared memory retained output service authority");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    pcpu::MemoryFault fault;
+    std::uint32_t original = 0U;
+    check(prepared.memory->fetch_u32(prepared.main, 0x08808028U, original,
+                                     fault) &&
+              prepared.memory->cpu_write(prepared.main, 0x08808028U,
+                                         original ^ 1U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  0x08808028U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate,
+                  0x08808028U, 4U, fault),
+          "could not expose a live cpu_branch output-code mutation");
+    const auto before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::
+                               LiveFingerprintMismatch &&
+              result.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "live cpu_branch output fingerprint mutation was authorized");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    pcpu::MemoryFault fault;
+    check(prepared.memory->cpu_write(prepared.main, 0x0881bb20U,
+                                     static_cast<std::uint32_t>('x'), 1U,
+                                     fault),
+          "could not expose a cpu_branch first-format mutation");
+    const auto before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              result.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "mutated cpu_branch first format was authorized");
+  }
+}
+
 void test_registry_and_input_rejections() {
   for (const auto& id : std::vector<std::string>{
            "", "PSPAUTOTESTS/cpu/lsu/lsu.prx", "/absolute/lsu.prx",
@@ -398,6 +591,8 @@ int main() {
   try {
     test_registered_fixtures();
     test_cpu_branch_first_block_preparation();
+    test_cpu_branch_first_output_service();
+    test_cpu_branch_first_output_rejections();
     test_registry_and_input_rejections();
     test_descriptor_and_boundary_rejections();
     test_cpu_branch_policy_rejections();

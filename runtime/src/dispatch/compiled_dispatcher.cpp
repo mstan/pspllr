@@ -130,7 +130,8 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
     cpu::CooperativeScheduler& scheduler,
     const std::size_t instruction_budget,
     const cpu::InstructionTiming& timing,
-    cpu::SchedulerHooks* hooks) const noexcept {
+    cpu::SchedulerHooks* hooks,
+    cpu::InstructionBoundary* instruction_boundary) const noexcept {
   CompiledDispatchSummary output;
   output.cycle = scheduler.cycle();
   if (!exact_bindings()) {
@@ -177,6 +178,12 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
       }
       if (output.instructions > instruction_budget) {
         output.reason = CompiledDispatchStopReason::CompiledProtocolViolation;
+        return output;
+      }
+      if (instruction_boundary != nullptr &&
+          instruction_boundary->stop_before(cpu::CoreId::Main, main)) {
+        output.reason = CompiledDispatchStopReason::InstructionBoundary;
+        output.scheduler_reason = cpu::StopReason::InstructionBoundary;
         return output;
       }
 

@@ -309,6 +309,17 @@ slot use the existing runtime operations. Strong checkpoints at budgets
 The block deliberately stops at the boundary: no output bytes or semihost call
 are serviced by the compiled dispatcher, and 164 fixture instructions remain.
 
+The next dispatcher/corpus integration services that exact first boundary
+without broadening it into a caller-controlled host policy. Due events,
+interrupts, topology checks, and exact budget exhaustion retain precedence;
+an observed `0x08808028` boundary then formats 24 bytes from the pinned first
+format and live arguments. The canonical state emits
+`jal: ra order: 00000002\n` once and resumes at `0x08804398` with
+`v0=24` at the unchanged cumulative cycle 27. Full CPU and canonical
+memory/cache cosim matches before service, after service, and after one resumed
+instruction. The remaining 164 instructions and later output calls are still
+open.
+
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an
 already-resident cache span once, then permits lexically dominated accesses

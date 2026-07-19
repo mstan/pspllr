@@ -254,3 +254,11 @@ reloads the cached argument, and executes a JAL plus linear ADDU delay slot.
 Retirement 27 lands on `0x08808028`, which remains an external typed corpus
 boundary. Generated execution stops there; it neither calls a host formatter
 nor consumes or emits transcript data.
+
+Dispatcher integration observes that typed boundary only after due
+event/interrupt admission and exact-budget handling. A sealed fixture
+authority may then service the registered first call exactly once: it emits
+24 bytes, sets `v0=24`, clears the call frontier, and resumes at `0x08804398`
+without another guest retirement or cycle. This fixed DEV_ORACLE handoff does
+not authorize general imports, semihost calls, or boundaries inside a
+generated block.

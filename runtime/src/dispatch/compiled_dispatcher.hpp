@@ -40,6 +40,7 @@ enum class CompiledDispatchStopReason : std::uint8_t {
   CompiledExit,
   CompiledProtocolViolation,
   HostException,
+  InstructionBoundary,
 };
 
 struct CompiledDispatchSummary final {
@@ -68,7 +69,8 @@ class SingleMainCompiledDispatcher final {
       cpu::CpuState& main, cpu::CpuState& media_engine, cpu::Memory& memory,
       const cpu::Interpreter& interpreter, cpu::CooperativeScheduler& scheduler,
       std::size_t instruction_budget, const cpu::InstructionTiming& timing,
-      cpu::SchedulerHooks* hooks = nullptr) const noexcept;
+      cpu::SchedulerHooks* hooks = nullptr,
+      cpu::InstructionBoundary* boundary = nullptr) const noexcept;
 
  private:
   [[nodiscard]] bool exact_bindings() const noexcept;

@@ -97,6 +97,16 @@ new relocation/control frontier replay exactly; the delay mutation changes
 `sp` observably. Sequential direct invocation proves IDs 301, 302, and 303
 retire 8, 11, and 8 instructions without crossing into output service.
 
+The compiled dispatcher integration now stops at that same typed boundary and
+the sealed corpus authority formats the canonical first 24-byte line once
+before resuming at `0x08804398`. Tests preserve event/interrupt/topology/budget
+precedence, reject service before actual observation, and compare full CPU and
+canonical memory/cache state with the interpreter before service, after
+service, and after the first resumed instruction. Identity, live-code, format,
+call-frontier, retained-memory, move-lifetime, and duplicate-service rejection
+probes remain transcript/CPU atomic; modeled cache metadata is compared where
+the validation path performs memory reads.
+
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.
 Reviewed, lawful PSP captures from `../docs/HARDWARE_ORACLE.md` become

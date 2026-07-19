@@ -563,7 +563,7 @@ class TestHooks final : public pcpu::SchedulerHooks {
  public:
   bool before_barrier(pcpu::BarrierReason, pcpu::CoreId, pcpu::CoreId,
                       std::uint64_t) noexcept override {
-    return true;
+    return accept_barriers;
   }
 
   void deliver_event(const pcpu::ScheduledEvent&, pcpu::CpuState& main,
@@ -574,6 +574,7 @@ class TestHooks final : public pcpu::SchedulerHooks {
     delivered_main_cause = main.cop0.cause;
     delivered_main_epc = main.cop0.epc;
     delivered_main_bad_virtual_address = main.cop0.bad_virtual_address;
+    if (raise_main_interrupt) main.cop0.cause |= UINT32_C(1) << 10U;
     if (wake_media_engine) media_engine.runnable = true;
   }
 
@@ -584,6 +585,24 @@ class TestHooks final : public pcpu::SchedulerHooks {
   std::uint32_t delivered_main_epc{};
   std::uint32_t delivered_main_bad_virtual_address{};
   bool wake_media_engine{};
+  bool raise_main_interrupt{};
+  bool accept_barriers{true};
+};
+
+class StopAtPcBoundary final : public pcpu::InstructionBoundary {
+ public:
+  explicit StopAtPcBoundary(const std::uint32_t pc) : pc_(pc) {}
+
+  bool stop_before(const pcpu::CoreId core,
+                   const pcpu::CpuState& state) noexcept override {
+    ++calls;
+    return core == pcpu::CoreId::Main && state.pc == pc_;
+  }
+
+  std::size_t calls{};
+
+ private:
+  std::uint32_t pc_{};
 };
 
 struct Fixture final {
@@ -661,6 +680,150 @@ void test_compiled_then_exact_interpreter_miss() {
           "registry ID was not invoked exactly once");
   require(fixture.memory.fetches == 2U,
           "compiled hit and exact one-instruction miss fetched incorrectly");
+}
+
+void test_instruction_boundary_precedes_selection_and_fetch() {
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 0U, fixture.timing, nullptr,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                boundary.calls == 0U && fixture.program.calls == 0U &&
+                fixture.memory.fetches == 0U,
+            "zero budget did not precede compiled instruction boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry);
+    TestHooks hooks;
+    fixture.scheduler.schedule(0U, pcpu::CoreId::Main, 41U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, &hooks,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                result.scheduler_reason ==
+                    pcpu::StopReason::InstructionBoundary &&
+                result.instructions == 0U && result.events == 1U &&
+                hooks.events == 1U && boundary.calls == 1U &&
+                fixture.program.calls == 0U && fixture.memory.fetches == 0U &&
+                fixture.main.pc == kEntry,
+            "compiled boundary did not follow event pumping or stop pre-fetch");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry + 4U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 2U, fixture.timing, nullptr,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                result.instructions == 1U && boundary.calls == 2U &&
+                fixture.program.calls == 1U && fixture.memory.fetches == 1U &&
+                fixture.main.pc == kEntry + 4U,
+            "compiled block completion crossed its instruction boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry + 4U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, nullptr,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                result.instructions == 1U && boundary.calls == 1U &&
+                fixture.main.pc == kEntry + 4U,
+            "exact final budget did not precede the landed boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    fixture.main.pc = kEntry + 4U;
+    fixture.main.next_pc = kEntry + 8U;
+    StopAtPcBoundary boundary(kEntry + 4U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, nullptr,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                result.selection_status ==
+                    pdispatch::CompiledSelectionStatus::NoEntry &&
+                boundary.calls == 1U && fixture.program.calls == 0U &&
+                fixture.memory.fetches == 0U,
+            "registry-miss boundary was selected or fetched before handoff");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry);
+    TestHooks hooks;
+    hooks.accept_barriers = false;
+    fixture.scheduler.schedule(0U, pcpu::CoreId::Main, 42U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, &hooks,
+        &boundary);
+    require(result.reason == pdispatch::CompiledDispatchStopReason::SchedulerBarrierRejected &&
+                boundary.calls == 0U && fixture.program.calls == 0U &&
+                fixture.memory.fetches == 0U,
+            "rejected scheduler barrier reached the instruction boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    constexpr std::uint32_t kHandler = kEntry + 0x100U;
+    constexpr std::uint32_t kIp2 = UINT32_C(1) << 10U;
+    fixture.main.cop0.status = UINT32_C(1) | kIp2;
+    fixture.main.cop0.exception_base = kHandler;
+    StopAtPcBoundary boundary(kHandler);
+    TestHooks hooks;
+    hooks.raise_main_interrupt = true;
+    fixture.scheduler.schedule(0U, pcpu::CoreId::Main, 43U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, &hooks,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                result.events == 1U && result.interrupts == 1U &&
+                boundary.calls == 1U && fixture.main.pc == kHandler &&
+                fixture.program.calls == 0U && fixture.memory.fetches == 0U,
+            "interrupt admission did not precede the instruction boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    StopAtPcBoundary boundary(kEntry);
+    TestHooks hooks;
+    hooks.wake_media_engine = true;
+    fixture.scheduler.schedule(0U, pcpu::CoreId::MediaEngine, 44U);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, &hooks,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+                result.events == 1U && boundary.calls == 0U &&
+                fixture.program.calls == 0U,
+            "event-driven topology change reached the instruction boundary");
+  }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    fixture.media_engine.runnable = true;
+    StopAtPcBoundary boundary(kEntry);
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing, nullptr,
+        &boundary);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+                boundary.calls == 0U,
+            "invalid topology reached the instruction boundary");
+  }
 }
 
 void test_event_exit_is_pumped_then_redispatched() {
@@ -1922,6 +2085,7 @@ void test_dual_runnable_and_event_core_handoff_are_rejected() {
 
 int main() {
   test_compiled_then_exact_interpreter_miss();
+  test_instruction_boundary_precedes_selection_and_fetch();
   test_event_exit_is_pumped_then_redispatched();
   test_post_fetch_exit_is_terminal_and_unreplayed();
   test_captured_content_mismatch_replays_actual_word_before_event();

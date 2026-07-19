@@ -500,6 +500,148 @@ void exact_third_block_frontiers_match() {
   }
 }
 
+void first_output_boundary_services_and_resumes_exactly() {
+  {
+    PreparedPair pair;
+    auto* interpreted_boundary =
+        pcorpus::cpu_branch_first_output_boundary(pair.interpreted);
+    auto* compiled_boundary =
+        pcorpus::cpu_branch_first_output_boundary(pair.compiled);
+    require(interpreted_boundary != nullptr && compiled_boundary != nullptr,
+            "prepared cpu_branch did not expose its first output boundary");
+    const auto interpreted = pair.interpreted_scheduler.run(
+        pair.interpreted.main, pair.interpreted.media_engine,
+        *pair.interpreted.memory, pcpu::Interpreter{}, 28U,
+        pcpu::InstructionTiming{}, nullptr, interpreted_boundary);
+    const auto compiled = pair.dispatcher.run(
+        pair.compiled.main, pair.compiled.media_engine, *pair.compiled.memory,
+        pcpu::Interpreter{}, pair.compiled_scheduler, 28U,
+        pcpu::InstructionTiming{}, nullptr, compiled_boundary);
+    require(interpreted.reason == pcpu::StopReason::InstructionBoundary &&
+                interpreted.instructions == 27U && interpreted.cycle == 27U &&
+                compiled.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                compiled.scheduler_reason ==
+                    pcpu::StopReason::InstructionBoundary &&
+                compiled.instructions == 27U && compiled.cycle == 27U &&
+                pair.compiled.main.pc == kThirdTarget &&
+                pair.compiled.main.next_pc == kThirdTarget + 4U,
+            "compiled cpu_branch crossed or missed its first output boundary");
+
+    pcosim::Protocol before_service;
+    require(before_service
+                .submit(pcosim::Engine::Interpreter,
+                        pcosim::make_checkpoint(
+                            0U, 27U, pair.interpreted.main,
+                            pair.interpreted.media_engine,
+                            *pair.interpreted.memory))
+                .waiting(),
+            "pre-output interpreter checkpoint was not admitted");
+    const auto before_comparison = before_service.submit(
+        pcosim::Engine::Compiled,
+        pcosim::make_checkpoint(0U, 27U, pair.compiled.main,
+                                pair.compiled.media_engine,
+                                *pair.compiled.memory));
+    require(before_comparison.equal(),
+            "compiled first-output frontier diverged at " +
+                before_comparison.field);
+
+    const auto interpreted_output =
+        pcorpus::service_cpu_branch_first_output(pair.interpreted);
+    const auto compiled_output =
+        pcorpus::service_cpu_branch_first_output(pair.compiled);
+    constexpr char kFirstLine[] = "jal: ra order: 00000002\n";
+    require(interpreted_output.serviced() && compiled_output.serviced() &&
+                interpreted_output.output_calls == 1U &&
+                compiled_output.output_calls == 1U &&
+                interpreted_output.transcript == kFirstLine &&
+                compiled_output.transcript == kFirstLine &&
+                pair.compiled.main.pc == kThirdLink &&
+                pair.compiled.main.next_pc == kThirdLink + 4U &&
+                pair.compiled.main.read_gpr(2U) == 24U &&
+                pair.compiled.main.retired_cycles == 27U,
+            "compiled cpu_branch first output was not serviced exactly");
+
+    pcosim::Protocol after_service;
+    require(after_service
+                .submit(pcosim::Engine::Interpreter,
+                        pcosim::make_checkpoint(
+                            0U, 27U, pair.interpreted.main,
+                            pair.interpreted.media_engine,
+                            *pair.interpreted.memory))
+                .waiting(),
+            "post-output interpreter checkpoint was not admitted");
+    const auto after_comparison = after_service.submit(
+        pcosim::Engine::Compiled,
+        pcosim::make_checkpoint(0U, 27U, pair.compiled.main,
+                                pair.compiled.media_engine,
+                                *pair.compiled.memory));
+    require(after_comparison.equal(),
+            "compiled first-output service diverged at " +
+                after_comparison.field);
+
+    const auto interpreted_resume = pair.interpreted_scheduler.run(
+        pair.interpreted.main, pair.interpreted.media_engine,
+        *pair.interpreted.memory, pcpu::Interpreter{}, 1U,
+        pcpu::InstructionTiming{}, nullptr, interpreted_boundary);
+    const auto compiled_resume = pair.dispatcher.run(
+        pair.compiled.main, pair.compiled.media_engine, *pair.compiled.memory,
+        pcpu::Interpreter{}, pair.compiled_scheduler, 1U,
+        pcpu::InstructionTiming{}, nullptr, compiled_boundary);
+    require(interpreted_resume.reason == pcpu::StopReason::InstructionBudget &&
+                interpreted_resume.instructions == 1U &&
+                compiled_resume.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                compiled_resume.instructions == 1U &&
+                pair.compiled.main.pc == kThirdLink + 4U,
+            "compiled dispatcher did not resume after first output service");
+    pcosim::Protocol resumed;
+    require(resumed
+                .submit(pcosim::Engine::Interpreter,
+                        pcosim::make_checkpoint(
+                            0U, 28U, pair.interpreted.main,
+                            pair.interpreted.media_engine,
+                            *pair.interpreted.memory))
+                .waiting(),
+            "resumed interpreter checkpoint was not admitted");
+    const auto resumed_comparison = resumed.submit(
+        pcosim::Engine::Compiled,
+        pcosim::make_checkpoint(0U, 28U, pair.compiled.main,
+                                pair.compiled.media_engine,
+                                *pair.compiled.memory));
+    require(resumed_comparison.equal(),
+            "compiled post-output resume diverged at " +
+                resumed_comparison.field);
+  }
+  {
+    PreparedPair pair;
+    auto* boundary = pcorpus::cpu_branch_first_output_boundary(pair.compiled);
+    require(boundary != nullptr, "exact-budget output boundary was unavailable");
+    const auto exact_budget = pair.dispatcher.run(
+        pair.compiled.main, pair.compiled.media_engine, *pair.compiled.memory,
+        pcpu::Interpreter{}, pair.compiled_scheduler, 27U,
+        pcpu::InstructionTiming{}, nullptr, boundary);
+    const auto premature =
+        pcorpus::service_cpu_branch_first_output(pair.compiled);
+    require(exact_budget.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+                exact_budget.instructions == 27U &&
+                premature.status ==
+                    pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+            "exact budget incorrectly serviced the landed output boundary");
+    const auto observed = pair.dispatcher.run(
+        pair.compiled.main, pair.compiled.media_engine, *pair.compiled.memory,
+        pcpu::Interpreter{}, pair.compiled_scheduler, 1U,
+        pcpu::InstructionTiming{}, nullptr, boundary);
+    const auto serviced =
+        pcorpus::service_cpu_branch_first_output(pair.compiled);
+    require(observed.reason ==
+                    pdispatch::CompiledDispatchStopReason::InstructionBoundary &&
+                observed.instructions == 0U && serviced.serviced(),
+            "resumed dispatcher did not observe the landed output boundary");
+  }
+}
+
 void exact_call_and_delay_frontiers_match() {
   {
     PreparedPair pair;
@@ -910,6 +1052,7 @@ int main() {
     exact_call_and_delay_frontiers_match();
     exact_second_block_frontiers_match();
     exact_third_block_frontiers_match();
+    first_output_boundary_services_and_resumes_exactly();
     live_jal_content_mismatch_replays_exactly();
     live_second_delay_content_mismatch_replays_exactly();
     live_second_lw_and_jal_mismatches_replay_exactly();

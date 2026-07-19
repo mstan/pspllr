@@ -776,11 +776,6 @@ struct PreparedFixture final {
   std::vector<std::uint32_t> third_compiled_block_words;
 };
 
-struct PreparedMemoryLifetime final {
-  std::shared_ptr<pmm::MachineMemory> memory;
-  std::shared_ptr<pb::LoadedPrxMemory> installation_owner;
-};
-
 struct InternalPreparation final {
   std::string detail;
   std::unique_ptr<PreparedFixture> fixture;
@@ -1020,6 +1015,42 @@ InternalPreparation prepare_registered_fixture(
 
 }  // namespace
 
+class PreparedCpuBranchAuthority final {
+ public:
+  PreparedCpuBranchAuthority(
+      baremetal::LoadedPrx image,
+      std::shared_ptr<memory::MachineMemory> machine_memory,
+      FixtureDescriptor registered_fixture,
+      cpu::ExecutionProvenance registered_provenance,
+      const std::uint32_t output_address,
+      const std::uint32_t first_format_address,
+      const std::uint32_t resume_address)
+      : memory(std::move(machine_memory)),
+        loaded(std::move(image)),
+        installation_owner(loaded.memory.get()),
+        fixture(std::move(registered_fixture)),
+        provenance(std::move(registered_provenance)),
+        output(output_address),
+        first_format(first_format_address),
+        resume(resume_address),
+        boundary(loaded, output, 0U, false, fixture.return_sentinel) {}
+
+  PreparedCpuBranchAuthority(const PreparedCpuBranchAuthority&) = delete;
+  PreparedCpuBranchAuthority& operator=(
+      const PreparedCpuBranchAuthority&) = delete;
+
+  std::shared_ptr<memory::MachineMemory> memory;
+  baremetal::LoadedPrx loaded;
+  const baremetal::LoadedPrxMemory* installation_owner{};
+  FixtureDescriptor fixture;
+  cpu::ExecutionProvenance provenance;
+  std::uint32_t output{};
+  std::uint32_t first_format{};
+  std::uint32_t resume{};
+  StrictBoundary boundary;
+  bool serviced{};
+};
+
 std::string sha256_hex(const std::vector<std::uint8_t>& bytes) {
   return calculate_sha256(bytes);
 }
@@ -1056,10 +1087,21 @@ PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
                               4U);
     result.third_words =
         std::move(prepared->third_compiled_block_words);
-    const auto memory_lifetime = std::make_shared<PreparedMemoryLifetime>(
-        PreparedMemoryLifetime{prepared->memory, prepared->loaded.memory});
+    std::uint32_t first_format = 0U;
+    if (descriptor.formats.empty() ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats.front().relative_address,
+                     first_format)) {
+      throw std::logic_error(
+          "registered cpu_branch first-output policy is inconsistent");
+    }
+    const auto resume = result.third_end_pc;
+    auto authority = std::make_shared<PreparedCpuBranchAuthority>(
+        std::move(prepared->loaded), prepared->memory, descriptor,
+        prepared->main.provenance, prepared->output, first_format, resume);
     result.memory = std::shared_ptr<pmm::MachineMemory>(
-        memory_lifetime, prepared->memory.get());
+        authority, authority->memory.get());
+    result.authority_ = std::move(authority);
     result.main = std::move(prepared->main);
     result.media_engine = std::move(prepared->media_engine);
     result.status = PreparationStatus::Ready;
@@ -1074,6 +1116,115 @@ PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
     failure.status = PreparationStatus::HostFailure;
     failure.detail = "unknown host exception during corpus preparation";
     return failure;
+  }
+}
+
+cpu::InstructionBoundary* cpu_branch_first_output_boundary(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto& authority = prepared.authority_;
+  if (!prepared.ready() || authority == nullptr || prepared.memory == nullptr ||
+      prepared.memory.get() != authority->memory.get() ||
+      authority->loaded.memory.get() != authority->installation_owner) {
+    return nullptr;
+  }
+  return &authority->boundary;
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_first_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch first-output authority is not ready");
+    }
+    if (authority->serviced) {
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch first output was already serviced");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch first-output prepared identity changed");
+    }
+    if (authority->boundary.kind() != BoundaryKind::FormatOutput) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch first output boundary was not observed");
+    }
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.read_gpr(31U) != authority->resume ||
+        prepared.main.read_gpr(4U) != authority->first_format) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch first output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kFirstOutputBytes = 24U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kFirstOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kFirstOutputBytes ||
+        staged_state.pc != authority->resume ||
+        staged_state.next_pc != authority->resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kFirstOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch first output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
   }
 }
 

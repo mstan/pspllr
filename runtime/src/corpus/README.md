@@ -34,6 +34,19 @@ before exposing any of them; failure leaves every public range and word vector
 empty. The output target itself is a boundary and is not included in the
 projection.
 
+The prepared value privately retains a sealed first-output authority owning
+the actual loaded image/import topology, machine-memory installation,
+descriptor, provenance, live output fingerprint, first format address, exact
+24-byte extent, and resume PC. Its move-stable instruction boundary must be
+observed at the coherent first call frontier before one-shot service is
+allowed. Successful service commits only the 24-byte transcript formatted from
+the pinned format and live arguments plus `v0` and PC/delay return state,
+retires no guest instruction, and rejects stale identity, mutated code or
+format data, altered call state, and duplicate service. Callers cannot supply
+an alternate format or transcript policy.
+Rejected validation preserves CPU and transcript state; instruction/data reads
+may still update architecturally modeled cache metadata.
+
 The first lane pins `pspautotests/cpu/lsu/lsu.prx` and enters its stripped
 test-main at relative address `0x1a3c`. Its exact 48 format-string addresses
 and NUL-inclusive bytes admit one or four uppercase `%08X` register arguments;

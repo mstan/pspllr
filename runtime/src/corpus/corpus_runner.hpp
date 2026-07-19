@@ -12,7 +12,13 @@ namespace psprecomp::memory {
 class MachineMemory;
 }
 
+namespace psprecomp::cpu {
+class InstructionBoundary;
+}
+
 namespace psprecomp::corpus {
+
+class PreparedCpuBranchAuthority;
 
 enum class RunStatus : std::uint8_t {
   HarnessAssistedComplete,
@@ -65,6 +71,28 @@ enum class PreparationStatus : std::uint8_t {
   HostFailure,
 };
 
+enum class CpuBranchFirstOutputStatus : std::uint8_t {
+  Serviced,
+  NotReady,
+  BoundaryNotObserved,
+  IdentityMismatch,
+  LiveFingerprintMismatch,
+  OutputRejected,
+  AlreadyServiced,
+  HostFailure,
+};
+
+struct CpuBranchFirstOutputResult final {
+  CpuBranchFirstOutputStatus status{CpuBranchFirstOutputStatus::NotReady};
+  std::size_t output_calls{};
+  std::string transcript;
+  std::string detail;
+
+  [[nodiscard]] bool serviced() const noexcept {
+    return status == CpuBranchFirstOutputStatus::Serviced;
+  }
+};
+
 // A fixed DEV_ORACLE projection of the registered cpu_branch test-main. The
 // caller supplies bytes only: the registry owns its identity, entry, extent,
 // relocated words, initial state, and provenance policy.
@@ -99,6 +127,16 @@ struct PreparedCpuBranchFirstBlock final {
   [[nodiscard]] bool ready() const noexcept {
     return status == PreparationStatus::Ready;
   }
+
+ private:
+  std::shared_ptr<PreparedCpuBranchAuthority> authority_;
+
+  friend PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
+      const std::string& artifact_path);
+  friend cpu::InstructionBoundary* cpu_branch_first_output_boundary(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_first_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
 };
 
 [[nodiscard]] std::string sha256_hex(
@@ -106,6 +144,21 @@ struct PreparedCpuBranchFirstBlock final {
 
 [[nodiscard]] PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
     const std::string& artifact_path);
+
+// A fixed DEV_ORACLE bridge for the first registered cpu_branch output call.
+// The prepared authority owns the LoadedPrx/import topology, fingerprint,
+// format rule, transcript extent, and return address. Callers provide no host
+// policy. The returned boundary remains valid across moves of `prepared` but
+// not after the prepared value and every retained prepared-memory alias die.
+[[nodiscard]] cpu::InstructionBoundary* cpu_branch_first_output_boundary(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services at most one boundary previously observed through the boundary
+// above. Success formats exactly 24 bytes from the pinned first format and
+// live guest arguments, then resumes at the exact registered link without
+// retiring a guest instruction.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_first_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
 
 // canonical_artifact_id is an exact lookup key into a compiled immutable
 // fixture registry. The host path supplies bytes only; size, SHA-256,

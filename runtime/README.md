@@ -138,3 +138,15 @@ and ADDU delay slot. The three-block prefix reaches `0x08808028` after 27
 instructions with `a0=0x0881bb20`, `a1=2`, and `ra=0x08804398`. It does not
 invoke the corpus runner's typed output boundary; the remaining 164
 instructions and all semihost output remain interpreted.
+
+The dispatcher now accepts an optional interpreter-compatible instruction
+boundary and reports a dedicated boundary stop only after event, interrupt,
+topology, and exact-budget precedence checks. The fixed corpus preparation
+seals the actual loaded image and memory installation with its provenance,
+live output fingerprint, first format, fixed 24-byte extent, and resume PC.
+After the first boundary has been observed, one-shot service formats exactly
+24 bytes from the registered format and live guest arguments, sets `v0=24`,
+and resumes at `0x08804398` without a guest retirement. The optional boundary
+is observed between compiled invocations, not inside a generated block. This
+remains a DEV_ORACLE fixture bridge rather than a shipping semihost ABI; later
+calls and the remaining 164 instructions remain uncompiled.
