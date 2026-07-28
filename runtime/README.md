@@ -14,7 +14,7 @@ Shipping dependency graphs exclude developer oracle implementations. Every
 first-party compiled target links `psprecomp::warnings`.
 
 The currently buildable M0 CPU library is deliberately narrower than the
-future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 115
+future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 119
 generated execution bindings, and a deterministic two-timeline scheduled-event
 loop. Its initial shipping memory target provides one 32 MiB Main-RAM backing
 and one 2 MiB VRAM backing, AddressMap-driven cached/uncached aliases, physical
@@ -75,15 +75,34 @@ likely-control rejection, or timing lookup. A retained ticket is owned before
 any post-fetch semantic work, so faults, mismatches, unsupported equal words,
 and cleanup cannot double-fetch or leak dispatch authority. Protocol,
 identity/provenance, PC, budget, exhausted-cycle, and due-event checks remain
-pre-fetch by design.
+pre-fetch by design. `SYNC` is deliberately unsupported by the generic
+compiled begin/linear-retire pair until a dedicated barrier ABI exists;
+captured dispatcher fallback executes its already-fetched body through the
+interpreter.
 
-The first eligible generated-body exit is an attested misaligned `SW`. Its
-captured ticket survives only pure register reads/staging, and only when the
-generated size/address equals the fetched instruction's live effective address.
-The AddressError exit occurs before any memory capability or data access; replay
-discards staging and preserves exact normal/delay exception state. Aligned
-stores abandon the ticket before memory work, so generic store faults, host
-failures, and protocol/authority exits remain terminal and are never retried.
+The ordinary Main transfer-block path now has exact guarded `LW` and `SW`
+operations that own each complete lowered scalar memory instruction. They
+derive both register indices, the signed displacement, effective address,
+transferred value, and fixed four-byte width from the live word retained by
+the runtime; generated transfer-block C supplies only the PC and expected
+word. The captured ticket survives an attested misaligned access until the
+AddressError exit, before any data-memory access, so replay preserves exact
+normal/delay exception state. Aligned accesses abandon the ticket before
+memory work, so generic data faults, host failures, and protocol/authority
+exits remain terminal and are never retried. Calling an exact memory operation
+for another ordinarily admitted opcode abandons its ticket and quiesces rather
+than retaining generated-code protocol authority; fetch, content, decode, and
+gate rejections keep their existing precedence. The older framebuffer and fixed
+store-burst checkpoints still use their deliberately narrow staged memory ABI;
+this slice does not retroactively generalize those emitters.
+
+One parallel exact Main control operation owns non-likely `J`, `JAL`, `JR`,
+`JALR`, `BEQ`, and `BNE`. It derives the comparison, direct/indirect target,
+fallthrough, and link from the guarded live word and current CPU state, with
+JALR source captured before a possibly aliasing link write. Success commits
+the architectural delay frontier atomically; generated general-block C
+supplies no condition, destination, or link. Unaligned indirect targets remain
+deferred until after the delay, matching the interpreter.
 
 `runtime/src/cosim` contains the first cycle-keyed same-process checkpoint
 protocol. It compares complete current Main/ME CPU state and a non-destructive
@@ -108,8 +127,10 @@ semantics, and latches impossible callback faults before later dispatch.
 An immutable registry owns exact artifact identity, relocated-image digest,
 live code fingerprints, entries, and fixture-specific output policies. LSU
 reaches its sentinel with the preserved expected-plus-final-LF mismatch;
+`cpu_alu` reaches its sentinel in 106,273 instructions, makes 2,763 typed
+output calls, and matches its 33,489-byte, 83-line oracle exactly; and
 `cpu_branch` reaches its sentinel in 191 instructions and matches its 239-byte
-oracle exactly. Neither lane emulates imports, CRT, or kernel services, and the
+oracle exactly. None of the lanes emulates imports, CRT, or kernel services, and the
 runner is excluded from shipping closures. This advances CPU/control/memory
 corpus coverage but does not satisfy the full M0 corpus gate.
 
@@ -122,9 +143,9 @@ frontiers as the interpreter with complete canonical cache/memory parity.
 
 The fixed preparation and generated manifest now include the next 11-word
 `test_jal` entry block as implementation 302, sharing the exact artifact
-identity with implementation 301. A combined `LW` data access and linear
-retirement preserves cache-access ordering without forwarding a test-owned
-value. Together the blocks cover the first 19 executed instructions; the
+identity with implementation 301. Its exact `LW` operation owns data access
+and linear retirement without forwarding generated address or destination
+claims. Together the blocks cover the first 19 executed instructions; the
 second JAL delay frontier exposes its nominal link before the delay writes
 `ra=2`, and execution returns to dispatch at `0x08804378`. Misaligned scalar
 loads may replay only when the retained fetch and exact AddressErrorLoad
@@ -147,6 +168,107 @@ live output fingerprint, first format, fixed 24-byte extent, and resume PC.
 After the first boundary has been observed, one-shot service formats exactly
 24 bytes from the registered format and live guest arguments, sets `v0=24`,
 and resumes at `0x08804398` without a guest retirement. The optional boundary
-is observed between compiled invocations, not inside a generated block. This
+is observed between compiled invocations, not inside a generated block.
+Only the scheduler and compiled dispatcher can mint the cycle-keyed exact-state
+observation receipt; direct predicate calls cannot arm it, and every service
+attempt consumes it. Snapshot failure leaves no receipt. This
 remains a DEV_ORACLE fixture bridge rather than a shipping semihost ABI; later
-calls and the remaining 164 instructions remain uncompiled.
+calls and, at that frontier, the remaining 164 instructions are uncompiled.
+
+Implementation 304 compiles the five-word return block
+`0x08804398..0x088043ac`. It restores `ra`/`fp` through authoritative cached
+loads, retires a register-indirect `JR`, and executes the stack-adjusting delay
+slot before returning to the caller at cumulative cycle 32. The generated
+transfer reads the live register target and never writes a link. The shared
+word at `0x088043a8` will require a distinct normal-entry route when the
+`test_jalr` callee lands; an exact-budget delay resumption currently uses the
+interpreter floor, and overlapping artifact spans remain invalid. Later
+calls and, at that frontier, the remaining 159 instructions are uncompiled.
+
+The normal `test_jalr` route now lands through implementation 305's two-word
+caller and implementation 306's 12-word callee entry. Merged artifact spans
+distinguish the shared normal/delay frontier without overlap. The JALR path
+captures its register target before the link write, preserves the cycle-45
+delay state, and reaches `0x088043e4` with `ra=2` at cycle 46. The new cached
+frame remains dirty and isolated from physical backing. The next 145
+instructions remain uncompiled.
+
+Implementation 307 extends the same route through the eight-word
+`0x088043e4..0x08804404` second-output call. The cached third-frame result is
+stored and reloaded without leaking to backing memory, and the terminal JAL
+lands at `0x08808028` on cycle 54. A fresh exact-state receipt authorizes only
+the pinned 25-byte `jalr: ra order: 00000002\n` service and resume at
+`0x08804404`; wrong endpoints and rejected validation consume the receipt.
+Coverage is 54 of 191 instructions, with 137 remaining.
+
+Implementations 308 and 309 carry the post-second-output route through a
+non-`ra` JALR and the third output call. The JALR writes its link to `v0`,
+not `ra`; its skipped link path remains outside the five artifact spans.
+The normal target begins with a true linear NOP and reaches the formatter at
+cycle 69 with cached `a1=0x08804420` while physical backing remains zero.
+The ordered third service emits the pinned 23-byte non-`ra` line and resumes
+at `0x08804448`. Coverage is 69 of 191 instructions, with 122 remaining.
+
+Implementations 310 and 311 extend the same frame through the ordered
+non-`ra` JALR and fourth output. The JALR source is captured before its
+decoded `v0` link write, and the ADDIU delay then overwrites that link with
+one. The normal target stores and reloads one while the dirty frame remains
+isolated from backing memory. A fresh cycle-84 receipt authorizes only the
+pinned 29-byte `jalr: non-ra order: 00000001\n` service and resume at
+`0x0880448c`. Coverage is 84 of 191 instructions, with 107 remaining.
+
+Implementations 312 and 313 extend the frame through `jalr t0,t0` and the
+fifth output. The runtime-visible transfer captures the old `t0` target
+before writing its link to the same GPR, skips the unowned link path, and
+stores/reloads result two from the dirty frame. The output delay restores
+`sp=fp` without changing `v0`. A fresh cycle-99 receipt authorizes only the
+pinned fifth format with `a1=2`, exact 28-byte
+`jalr: rs/rd match: 00000002\n` service, and resume at
+`0x088044d4`. Coverage is 99 of 191 instructions, with 92 remaining.
+
+Implementations 314 through 317 extend the runtime through the sixth output.
+The word at `0x088044e4` first retires as ID314's `JR` delay and later as
+ID316's normal entry after ID315 returns through the caller. Delay-context
+selection fails closed instead of aliasing that normal entry. ID316 reads
+signed `t0`, stages the `BLTZAL` link unconditionally, selects taken target or
+fallthrough dynamically, and executes the delay before handoff; the real route
+is taken and its delay overwrites `ra=2`. The untaken three-word path remains
+unowned. A fresh cycle-125 receipt authorizes only the pinned sixth format
+with `a1=2`, exact 27-byte `bltzal: ra order: 00000002\n` service, and
+resume at `0x0880453c`. Coverage is 125 of 191 instructions, with 66
+remaining.
+
+Implementations 318 and 319 extend the runtime through the seventh output.
+ID318 uses an exact-BLTZALL atomic operation that owns guarded fetch/decode,
+unconditional linking, and the taken-delay versus untaken-annul state change.
+Ordinary instruction begin still rejects every likely control. Generated code
+executes its ADDIU delay only when the helper reports the taken path; a
+nonnegative synthetic probe confirms the delay is not fetched or retired.
+The three-word untaken path remains unowned. A fresh cycle-139 receipt
+authorizes only the pinned seventh format with `a1=2`, exact 28-byte
+`bltzall: ra order: 00000002\n` service, and resume at `0x08804580`.
+Coverage is 139 of 191 instructions, with 52 remaining.
+
+Implementations 320 through 323 extend the runtime through the eighth output.
+The shared `0x08804590` word executes first as a `JR` delay and later as a
+normal ID322 entry. No runtime ABI addition is required for terminal
+non-likely `BGEZAL`: the ordinary guarded begin/read/staged-link/delayed-retire
+operations capture the source before the unconditional link, select the
+nonnegative route, and execute the delay on either outcome. The real route is
+taken and the delay overwrites `ra=2`; the three-word untaken path remains
+unowned. A fresh cycle-165 receipt authorizes only the pinned eighth format
+with `v0=0xffffffff`, `a1=2`, exact 27-byte
+`bgezal: ra order: 00000002\n` service, and resume at `0x088045e8`.
+Coverage is 165 of 191 instructions, with 26 remaining.
+
+Implementations 324 through 327 close the remaining route. The compiled
+runtime now has an exact `BGEZALL` atomic operation parallel to `BLTZALL`: it
+guards branch fetch/decode, reads the old source, writes the unconditional
+link, and commits either taken-delay or untaken-annul state without exposing a
+partial likely branch. The real route takes its delay and writes `ra=2`; the
+three-word untaken hole remains unowned. Cycle 179 authorizes only the ninth
+pinned format with `v0=0x08820000`, `a1=2`, exact 28-byte
+`bgezall: ra order: 00000002\n` service, and resume at `0x0880462c`.
+The final nested and main returns reach the return sentinel at cycle 191.
+Coverage is 191 of 191 instructions and all nine output calls are closed over
+ten spans and twenty-seven generated entries.

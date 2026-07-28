@@ -30,6 +30,26 @@ add_test(
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/hardware_result_record_test.py")
 
+add_test(
+  NAME psprecomp-metadata-handshake
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/metadata_handshake_test.py")
+
+add_test(
+  NAME psprecomp-llsc-local-probe
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/llsc_local_probe_test.py")
+
+add_test(
+  NAME psprecomp-llsc-cross-thread-probe
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/llsc_cross_thread_probe_test.py")
+
+add_test(
+  NAME psprecomp-div-edge-probe
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/div_edge_probe_test.py")
+
 if(PSPRECOMP_BUILD_M0_SPEC)
   add_subdirectory(m0)
 endif()

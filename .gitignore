@@ -4,6 +4,7 @@
 # User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).
 /dumps/
 *.prx
+*.elf
 *.bin
 *.iso
 *.cso

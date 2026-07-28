@@ -8,6 +8,10 @@
 #include <limits>
 #include <vector>
 
+namespace psprecomp::dispatch {
+class SingleMainCompiledDispatcher;
+}
+
 namespace psprecomp::cpu {
 
 enum class BarrierReason : std::uint8_t {
@@ -49,6 +53,14 @@ class InstructionBoundary {
   virtual ~InstructionBoundary() = default;
   [[nodiscard]] virtual bool stop_before(CoreId core,
                                          const CpuState& state) noexcept = 0;
+
+ private:
+  virtual void record_observation(CoreId core,
+                                  const CpuState& state,
+                                  std::uint64_t scheduler_cycle) noexcept;
+
+  friend class CooperativeScheduler;
+  friend class psprecomp::dispatch::SingleMainCompiledDispatcher;
 };
 
 enum class StopReason : std::uint8_t {

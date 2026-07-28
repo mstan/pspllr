@@ -76,7 +76,8 @@ void test_callback_visibility() {
       pm::MachineProfile::locked_01g_661(0U));
   pb::LoadedPrx image;
   image.segments.push_back(
-      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x100U)});
+      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x100U),
+                        0U, 0U, 0U, std::nullopt});
   put32(image.segments[0].bytes, 0U, 0x11111111U);
   put32(image.segments[0].bytes, 0x80U, 0x22222222U);
   auto adapter = attach_image(memory, image);
@@ -136,7 +137,8 @@ void test_static_range_and_attach_rejections() {
       pm::MachineProfile::locked_01g_661(0U));
   pb::LoadedPrx image;
   image.segments.push_back(
-      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x100U)});
+      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x100U),
+                        0U, 0U, 0U, std::nullopt});
   put32(image.segments[0].bytes, 0U, 0x10101010U);
   put32(image.segments[0].bytes, 0x80U, 0x20202020U);
   auto adapter = attach_image(memory, image,
@@ -179,7 +181,8 @@ void test_static_range_and_attach_rejections() {
 
   pb::LoadedPrx late;
   late.segments.push_back(pb::LoadedSegment{
-      kVirtual + 0x1000U, std::vector<std::uint8_t>(0x20U)});
+      kVirtual + 0x1000U, std::vector<std::uint8_t>(0x20U),
+      0U, 0U, 0U, std::nullopt});
   bool rejected_late = false;
   try {
     adapter->attach(late);
@@ -210,9 +213,11 @@ void test_static_range_and_attach_rejections() {
         "MachineMemory accepted a second installation authority");
   pb::LoadedPrx invalid;
   invalid.segments.push_back(pb::LoadedSegment{
-      0x08803000U, std::vector<std::uint8_t>(0x20U, 0x5aU)});
+      0x08803000U, std::vector<std::uint8_t>(0x20U, 0x5aU),
+      0U, 0U, 0U, std::nullopt});
   invalid.segments.push_back(pb::LoadedSegment{
-      0x04000000U, std::vector<std::uint8_t>(0x20U, 0xa5U)});
+      0x04000000U, std::vector<std::uint8_t>(0x20U, 0xa5U),
+      0U, 0U, 0U, std::nullopt});
   const auto ram_before = rejection_memory->physical_ram();
   bool rejected_invalid = false;
   try {
@@ -228,12 +233,14 @@ void test_static_range_and_attach_rejections() {
 
   pb::LoadedPrx kernel_alias;
   kernel_alias.segments.push_back(pb::LoadedSegment{
-      0x88005000U, std::vector<std::uint8_t>(0x20U, 0x11U)});
+      0x88005000U, std::vector<std::uint8_t>(0x20U, 0x11U),
+      0U, 0U, 0U, std::nullopt});
   rejection_adapter->attach(kernel_alias);
   const auto alias_ram_before = rejection_memory->physical_ram();
   pb::LoadedPrx user_alias;
   user_alias.segments.push_back(pb::LoadedSegment{
-      0x08005000U, std::vector<std::uint8_t>(0x20U, 0x22U)});
+      0x08005000U, std::vector<std::uint8_t>(0x20U, 0x22U),
+      0U, 0U, 0U, std::nullopt});
   bool rejected_alias = false;
   try {
     rejection_adapter->attach(user_alias);
@@ -276,7 +283,8 @@ void test_registry_uses_authoritative_memory() {
       pm::MachineProfile::locked_01g_661(0U));
   auto importer = std::make_shared<pb::LoadedPrx>();
   importer->segments.push_back(
-      pb::LoadedSegment{kBase, std::vector<std::uint8_t>(0x100U)});
+      pb::LoadedSegment{kBase, std::vector<std::uint8_t>(0x100U),
+                        0U, 0U, 0U, std::nullopt});
   put32(importer->segments[0].bytes, 0U, 0x03e00008U);
   put32(importer->segments[0].bytes, 4U, 0U);
   pb::ImportLibrary imports;
@@ -347,7 +355,8 @@ void test_uncached_kernel_backing() {
       pm::MachineProfile::locked_01g_661(0U));
   pb::LoadedPrx image;
   image.segments.push_back(
-      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x20U)});
+      pb::LoadedSegment{kVirtual, std::vector<std::uint8_t>(0x20U),
+                        0U, 0U, 0U, std::nullopt});
   put32(image.segments[0].bytes, 0U, 0x12345678U);
   auto adapter = attach_image(memory, image);
   adapter->write_u32(kVirtual, 0x89abcdefU);

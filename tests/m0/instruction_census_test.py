@@ -31,8 +31,8 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["readiness"], {
             "executable": 351614,
             "metadata_only": 0,
-            "recognized_unimplemented": 415,
-            "unknown": 867,
+            "recognized_unimplemented": 1282,
+            "unknown": 0,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
@@ -47,12 +47,42 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["mnemonics"]["vwbq"], 4)
         self.assertEqual(report["mnemonics"]["movs"], 292)
         self.assertEqual(report["mnemonics"]["ctc1_fcr31"], 5)
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("adds", "subs", "muls", "divs", "sqrts",
+                          "abss", "negs", "truncws", "ceilws",
+                          "floorws", "cvtws", "cvtsw")},
+            {"adds": 49, "subs": 56, "muls": 80, "divs": 16,
+             "sqrts": 2, "abss": 1, "negs": 1, "truncws": 15,
+             "ceilws": 1, "floorws": 1, "cvtws": 1, "cvtsw": 28})
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("cfs", "cuns", "ceqs", "cueqs", "colts",
+                          "cults", "coles", "cules", "csfs", "cngles",
+                          "cseqs", "cngls", "clts", "cnges", "cles",
+                          "cngts")},
+            {"cfs": 1, "cuns": 1, "ceqs": 16, "cueqs": 1,
+             "colts": 1, "cults": 1, "coles": 1, "cules": 1,
+             "csfs": 1, "cngles": 1, "cseqs": 1, "cngls": 1,
+             "clts": 12, "cnges": 1, "cles": 4, "cngts": 1})
         self.assertEqual(report["mnemonics"]["mfic"], 14)
         self.assertEqual(report["mnemonics"]["mtic"], 28)
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("vpfxs", "vpfxt", "vpfxd")},
             {"vpfxs": 55, "vpfxt": 7, "vpfxd": 6})
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("mfvc", "mtvc", "vadd", "vmul", "vcmp",
+                          "vmov", "viim", "vfim", "vmmul",
+                          "vmzero", "vrot")},
+            {"mfvc": 16, "mtvc": 1, "vadd": 9, "vmul": 26,
+             "vcmp": 17, "vmov": 58, "viim": 12, "vfim": 13,
+             "vmmul": 14, "vmzero": 67, "vrot": 33})
+        self.assertEqual(
+            sum(report["mnemonics"]["vcst_%02u" % selector]
+                for selector in range(1, 20)),
+            19)
         self.assertTrue(
             all(name not in report["mnemonics"] for name in (
                 "mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",

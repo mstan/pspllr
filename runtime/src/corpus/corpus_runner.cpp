@@ -5,6 +5,7 @@
 #include "machine_memory.hpp"
 #include "memory_adapter.hpp"
 #include "profile.hpp"
+#include "prx_image_identity.hpp"
 #include "prx_loader.hpp"
 #include "scheduler.hpp"
 #include "sha256.hpp"
@@ -41,11 +42,24 @@ struct CodeFingerprint final {
 
 enum class HexCase : std::uint8_t { Upper, Lower };
 
+enum class FormatKind : std::uint8_t {
+  Hex32,
+  LeftAlignedStaticString8,
+  Unsigned64Decimal,
+  Hex64Lower16,
+};
+
 struct FormatRule final {
   std::uint32_t relative_address{};
   std::string bytes;
+  FormatKind kind{FormatKind::Hex32};
   HexCase hex_case{HexCase::Upper};
   std::uint8_t argument_count{};
+};
+
+struct StaticStringRule final {
+  std::uint32_t relative_address{};
+  std::string bytes;
 };
 
 struct FixtureDescriptor final {
@@ -65,13 +79,62 @@ struct FixtureDescriptor final {
   bool has_putchar{};
   std::uint8_t semihost_putchar_value{'\n'};
   std::size_t maximum_format_bytes{256U};
-  std::size_t default_transcript_bytes{4096U};
+  std::size_t maximum_transcript_bytes{4096U};
   std::vector<FormatRule> formats;
+  std::vector<StaticStringRule> static_strings;
   std::vector<std::uint32_t> first_compiled_block_words;
   std::uint32_t second_compiled_block_relative_address{};
   std::vector<std::uint32_t> second_compiled_block_words;
   std::uint32_t third_compiled_block_relative_address{};
   std::vector<std::uint32_t> third_compiled_block_words;
+  std::uint32_t fourth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> fourth_compiled_block_words;
+  std::uint32_t fifth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> fifth_compiled_block_words;
+  std::uint32_t sixth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> sixth_compiled_block_words;
+  std::uint32_t seventh_compiled_block_relative_address{};
+  std::vector<std::uint32_t> seventh_compiled_block_words;
+  std::uint32_t eighth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> eighth_compiled_block_words;
+  std::uint32_t ninth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> ninth_compiled_block_words;
+  std::uint32_t tenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> tenth_compiled_block_words;
+  std::uint32_t eleventh_compiled_block_relative_address{};
+  std::vector<std::uint32_t> eleventh_compiled_block_words;
+  std::uint32_t twelfth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twelfth_compiled_block_words;
+  std::uint32_t thirteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> thirteenth_compiled_block_words;
+  std::uint32_t fourteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> fourteenth_compiled_block_words;
+  std::uint32_t fifteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> fifteenth_compiled_block_words;
+  std::uint32_t sixteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> sixteenth_compiled_block_words;
+  std::uint32_t seventeenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> seventeenth_compiled_block_words;
+  std::uint32_t eighteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> eighteenth_compiled_block_words;
+  std::uint32_t nineteenth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> nineteenth_compiled_block_words;
+  std::uint32_t twentieth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twentieth_compiled_block_words;
+  std::uint32_t twenty_first_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_first_compiled_block_words;
+  std::uint32_t twenty_second_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_second_compiled_block_words;
+  std::uint32_t twenty_third_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_third_compiled_block_words;
+  std::uint32_t twenty_fourth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_fourth_compiled_block_words;
+  std::uint32_t twenty_fifth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_fifth_compiled_block_words;
+  std::uint32_t twenty_sixth_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_sixth_compiled_block_words;
+  std::uint32_t twenty_seventh_compiled_block_relative_address{};
+  std::vector<std::uint32_t> twenty_seventh_compiled_block_words;
   bool inject_boundary_mutation{};
 };
 
@@ -199,47 +262,6 @@ bool read_unattached_image_word(const pb::LoadedPrx& image,
   return false;
 }
 
-void append_u32_le(std::vector<std::uint8_t>& bytes,
-                   const std::uint32_t value) {
-  for (unsigned int shift = 0U; shift < 32U; shift += 8U) {
-    bytes.push_back(static_cast<std::uint8_t>(value >> shift));
-  }
-}
-
-std::string relocated_image_digest(const pb::LoadedPrx& image) {
-  static constexpr char kDomain[] = "psprecomp.relocated-image.v1";
-  std::vector<const pb::LoadedSegment*> ordered;
-  ordered.reserve(image.segments.size());
-  std::size_t total = sizeof(kDomain);
-  for (const auto& segment : image.segments) {
-    if (segment.bytes.size() >
-        std::numeric_limits<std::size_t>::max() - total - 8U) {
-      throw std::length_error("relocated corpus image is too large to hash");
-    }
-    total += 8U + segment.bytes.size();
-    ordered.push_back(&segment);
-  }
-  std::sort(ordered.begin(), ordered.end(), [](const auto* left,
-                                               const auto* right) {
-    return left->runtime_address < right->runtime_address;
-  });
-  std::vector<std::uint8_t> canonical;
-  canonical.reserve(total);
-  canonical.insert(canonical.end(), kDomain, kDomain + sizeof(kDomain));
-  for (const auto* segment : ordered) {
-    if (segment->bytes.size() >
-        static_cast<std::size_t>(std::numeric_limits<std::uint32_t>::max())) {
-      throw std::length_error("relocated corpus segment is too large to hash");
-    }
-    append_u32_le(canonical, segment->runtime_address);
-    append_u32_le(canonical,
-                  static_cast<std::uint32_t>(segment->bytes.size()));
-    canonical.insert(canonical.end(), segment->bytes.begin(),
-                     segment->bytes.end());
-  }
-  return "sha256:relocated-image-v1:" + calculate_sha256(canonical);
-}
-
 enum class BoundaryKind : std::uint8_t {
   None,
   FormatOutput,
@@ -262,27 +284,7 @@ class StrictBoundary final : public pc::InstructionBoundary {
 
   bool stop_before(const pc::CoreId core,
                    const pc::CpuState& state) noexcept override {
-    kind_ = BoundaryKind::None;
-    if (core != pc::CoreId::Main) return false;
-    // Imports have priority even if a future caller supplies an invalid
-    // overlapping manifest. They can never be reclassified as semihost I/O.
-    if (imports_.stop_before(core, state)) {
-      kind_ = BoundaryKind::Import;
-      return true;
-    }
-    if (state.pc == output_) {
-      kind_ = BoundaryKind::FormatOutput;
-      return true;
-    }
-    if (has_putchar_ && state.pc == putchar_) {
-      kind_ = BoundaryKind::CharacterOutput;
-      return true;
-    }
-    if (state.pc == sentinel_) {
-      kind_ = BoundaryKind::Returned;
-      return true;
-    }
-    return false;
+    return classify(core, state) != BoundaryKind::None;
   }
 
   [[nodiscard]] BoundaryKind kind() const noexcept { return kind_; }
@@ -290,13 +292,71 @@ class StrictBoundary final : public pc::InstructionBoundary {
     return imports_;
   }
 
+  bool consume_observation(const BoundaryKind expected,
+                           const pc::CpuState& state,
+                           const std::uint64_t scheduler_cycle) noexcept {
+    const bool accepted =
+        observation_pending_ && kind_ == expected &&
+        observed_cycle_ == scheduler_cycle &&
+        scheduler_cycle == state.retired_cycles &&
+        pc::same_cpu_state(observed_state_, state);
+    observation_pending_ = false;
+    kind_ = BoundaryKind::None;
+    return accepted;
+  }
+
+  void discard_observation() noexcept {
+    observation_pending_ = false;
+    kind_ = BoundaryKind::None;
+  }
+
  private:
+  [[nodiscard]] BoundaryKind classify(
+      const pc::CoreId core, const pc::CpuState& state) noexcept {
+    if (core != pc::CoreId::Main) return BoundaryKind::None;
+    // Imports have priority even if a future caller supplies an invalid
+    // overlapping manifest. They can never be reclassified as semihost I/O.
+    if (imports_.stop_before(core, state)) {
+      return BoundaryKind::Import;
+    }
+    if (state.pc == output_) {
+      return BoundaryKind::FormatOutput;
+    }
+    if (has_putchar_ && state.pc == putchar_) {
+      return BoundaryKind::CharacterOutput;
+    }
+    if (state.pc == sentinel_) {
+      return BoundaryKind::Returned;
+    }
+    return BoundaryKind::None;
+  }
+
+  void record_observation(const pc::CoreId core,
+                          const pc::CpuState& state,
+                          const std::uint64_t scheduler_cycle) noexcept override {
+    observation_pending_ = false;
+    kind_ = BoundaryKind::None;
+    if (scheduler_cycle != state.retired_cycles) return;
+    kind_ = classify(core, state);
+    if (kind_ == BoundaryKind::None) return;
+    try {
+      observed_state_ = state;
+      observed_cycle_ = scheduler_cycle;
+      observation_pending_ = true;
+    } catch (...) {
+      kind_ = BoundaryKind::None;
+    }
+  }
+
   pb::PrxImportBoundary imports_;
   std::uint32_t output_{};
   std::uint32_t putchar_{};
   bool has_putchar_{};
   std::uint32_t sentinel_{};
   BoundaryKind kind_{BoundaryKind::None};
+  pc::CpuState observed_state_{pc::CoreId::Main};
+  std::uint64_t observed_cycle_{};
+  bool observation_pending_{};
 };
 
 bool fetch_word(pmm::MachineMemory& memory, const pc::CpuState& state,
@@ -358,6 +418,75 @@ bool append_hex8(std::string& output, const std::uint32_t value,
   for (unsigned int shift = 28U;; shift -= 4U) {
     output.push_back(digits[(value >> shift) & 0xfU]);
     if (shift == 0U) break;
+  }
+  return true;
+}
+
+bool append_hex16_lower(std::string& output, const std::uint64_t value,
+                        const std::size_t maximum) {
+  if (output.size() > maximum || maximum - output.size() < 16U) return false;
+  constexpr char kDigits[] = "0123456789abcdef";
+  for (unsigned int shift = 60U;; shift -= 4U) {
+    output.push_back(kDigits[(value >> shift) & 0xfU]);
+    if (shift == 0U) break;
+  }
+  return true;
+}
+
+bool append_unsigned_decimal(std::string& output, std::uint64_t value,
+                             const std::size_t maximum) {
+  std::array<char, 20> reversed{};
+  std::size_t count = 0U;
+  do {
+    reversed[count++] = static_cast<char>('0' + value % 10U);
+    value /= 10U;
+  } while (value != 0U);
+  if (output.size() > maximum || maximum - output.size() < count) {
+    return false;
+  }
+  while (count != 0U) output.push_back(reversed[--count]);
+  return true;
+}
+
+bool append_bytes(std::string& output, const std::string& bytes,
+                  const std::size_t maximum) {
+  if (output.size() > maximum || maximum - output.size() < bytes.size()) {
+    return false;
+  }
+  output.append(bytes);
+  return true;
+}
+
+const StaticStringRule* find_static_string_rule(
+    const FixtureDescriptor& fixture, const std::uint32_t address) {
+  if (address < fixture.load_address) return nullptr;
+  const auto relative = address - fixture.load_address;
+  for (const auto& rule : fixture.static_strings) {
+    if (rule.relative_address == relative) return &rule;
+  }
+  return nullptr;
+}
+
+bool verify_static_string(pmm::MachineMemory& memory,
+                          const pc::CpuState& state,
+                          const std::uint32_t address,
+                          const StaticStringRule& rule,
+                          std::string& detail) {
+  for (std::size_t index = 0U; index <= rule.bytes.size(); ++index) {
+    std::uint8_t actual = 0U;
+    if (address > std::numeric_limits<std::uint32_t>::max() - index ||
+        !read_byte(memory, state,
+                   address + static_cast<std::uint32_t>(index), actual,
+                   detail)) {
+      return false;
+    }
+    const auto expected = index == rule.bytes.size()
+                              ? 0U
+                              : static_cast<std::uint8_t>(rule.bytes[index]);
+    if (actual != expected) {
+      detail = "registered static string bytes changed at runtime";
+      return false;
+    }
   }
   return true;
 }
@@ -443,53 +572,160 @@ bool format_output_call(pmm::MachineMemory& memory, pc::CpuState& state,
     }
   }
 
+  if (transcript.size() > transcript_budget) {
+    detail = "transcript limit reached";
+    return false;
+  }
+  const auto staged_budget = transcript_budget - transcript.size();
   std::string staged;
-  std::size_t argument = 0U;
-  for (std::size_t index = 0; index < rule->bytes.size(); ++index) {
-    const auto character = static_cast<std::uint8_t>(rule->bytes[index]);
-    if (character != static_cast<std::uint8_t>('%')) {
-      if (staged.size() >= transcript_budget ||
-          transcript.size() > transcript_budget - staged.size() - 1U) {
+  switch (rule->kind) {
+    case FormatKind::Hex32: {
+      std::size_t argument = 0U;
+      for (std::size_t index = 0; index < rule->bytes.size(); ++index) {
+        const auto character =
+            static_cast<std::uint8_t>(rule->bytes[index]);
+        if (character != static_cast<std::uint8_t>('%')) {
+          if (staged.size() == staged_budget) {
+            detail = "transcript limit reached";
+            return false;
+          }
+          staged.push_back(static_cast<char>(character));
+          continue;
+        }
+        std::array<std::uint8_t, 3> suffix{};
+        for (std::size_t suffix_index = 0; suffix_index < suffix.size();
+             ++suffix_index) {
+          ++index;
+          if (index >= rule->bytes.size()) {
+            detail = "registered output policy has a truncated token";
+            return false;
+          }
+          suffix[suffix_index] =
+              static_cast<std::uint8_t>(rule->bytes[index]);
+        }
+        const auto expected_case =
+            rule->hex_case == HexCase::Upper ? 'X' : 'x';
+        if (suffix != std::array<std::uint8_t, 3>{
+                          {'0', '8',
+                           static_cast<std::uint8_t>(expected_case)}}) {
+          detail = "registered output policy contains an invalid token";
+          return false;
+        }
+        if (argument >= 4U) {
+          detail = "output format exceeds the pinned four-word PSP EABI lane";
+          return false;
+        }
+        const auto value =
+            state.read_gpr(static_cast<std::uint8_t>(5U + argument));
+        if (!append_hex8(staged, value, staged_budget, rule->hex_case)) {
+          detail = "transcript limit reached";
+          return false;
+        }
+        ++argument;
+      }
+      if (argument != rule->argument_count) {
+        detail = "registered output policy argument count is inconsistent";
+        return false;
+      }
+      break;
+    }
+    case FormatKind::LeftAlignedStaticString8: {
+      static constexpr char kToken[] = "%-8s";
+      const auto token = rule->bytes.find(kToken);
+      if (token == std::string::npos ||
+          rule->bytes.find('%') != token ||
+          rule->bytes.find('%', token + sizeof(kToken) - 1U) !=
+              std::string::npos ||
+          rule->argument_count != 1U) {
+        detail = "registered string output policy is inconsistent";
+        return false;
+      }
+      const auto string_address = state.read_gpr(5U);
+      const auto* string_rule =
+          find_static_string_rule(fixture, string_address);
+      if (string_rule == nullptr ||
+          !verify_static_string(memory, state, string_address, *string_rule,
+                                detail)) {
+        if (string_rule == nullptr) {
+          detail = "static string argument is outside the registered allowlist";
+        }
+        return false;
+      }
+      if (!append_bytes(staged, rule->bytes.substr(0U, token),
+                        staged_budget) ||
+          !append_bytes(staged, string_rule->bytes, staged_budget)) {
         detail = "transcript limit reached";
         return false;
       }
-      staged.push_back(static_cast<char>(character));
-      continue;
-    }
-    std::array<std::uint8_t, 3> suffix{};
-    for (std::size_t suffix_index = 0; suffix_index < suffix.size();
-         ++suffix_index) {
-      ++index;
-      if (index >= rule->bytes.size()) {
-        detail = "registered output policy has a truncated token";
+      for (std::size_t width = string_rule->bytes.size(); width < 8U;
+           ++width) {
+        if (staged.size() == staged_budget) {
+          detail = "transcript limit reached";
+          return false;
+        }
+        staged.push_back(' ');
+      }
+      if (!append_bytes(
+              staged,
+              rule->bytes.substr(token + sizeof(kToken) - 1U),
+              staged_budget)) {
+        detail = "transcript limit reached";
         return false;
       }
-      suffix[suffix_index] =
-          static_cast<std::uint8_t>(rule->bytes[index]);
+      break;
     }
-    const auto expected_case = rule->hex_case == HexCase::Upper ? 'X' : 'x';
-    if (suffix != std::array<std::uint8_t, 3>{
-                      {'0', '8', static_cast<std::uint8_t>(expected_case)}}) {
-      detail = "registered output policy contains an invalid token";
-      return false;
+    case FormatKind::Unsigned64Decimal: {
+      static constexpr char kToken[] = "%llu";
+      const auto token = rule->bytes.find(kToken);
+      if (token == std::string::npos ||
+          rule->bytes.find('%') != token ||
+          rule->bytes.find('%', token + sizeof(kToken) - 1U) !=
+              std::string::npos ||
+          rule->argument_count != 1U ||
+          !append_bytes(staged, rule->bytes.substr(0U, token),
+                        staged_budget)) {
+        detail = "registered decimal output policy is inconsistent";
+        return false;
+      }
+      const auto value =
+          static_cast<std::uint64_t>(state.read_gpr(6U)) |
+          (static_cast<std::uint64_t>(state.read_gpr(7U)) << 32U);
+      if (!append_unsigned_decimal(staged, value, staged_budget) ||
+          !append_bytes(
+              staged,
+              rule->bytes.substr(token + sizeof(kToken) - 1U),
+              staged_budget)) {
+        detail = "transcript limit reached";
+        return false;
+      }
+      break;
     }
-    if (argument >= 4U) {
-      detail = "output format exceeds the pinned four-word PSP EABI lane";
-      return false;
+    case FormatKind::Hex64Lower16: {
+      static constexpr char kToken[] = "%016llx";
+      const auto token = rule->bytes.find(kToken);
+      if (token == std::string::npos ||
+          rule->bytes.find('%') != token ||
+          rule->bytes.find('%', token + sizeof(kToken) - 1U) !=
+              std::string::npos ||
+          rule->argument_count != 1U ||
+          !append_bytes(staged, rule->bytes.substr(0U, token),
+                        staged_budget)) {
+        detail = "registered 64-bit hexadecimal output policy is inconsistent";
+        return false;
+      }
+      const auto value =
+          static_cast<std::uint64_t>(state.read_gpr(6U)) |
+          (static_cast<std::uint64_t>(state.read_gpr(7U)) << 32U);
+      if (!append_hex16_lower(staged, value, staged_budget) ||
+          !append_bytes(
+              staged,
+              rule->bytes.substr(token + sizeof(kToken) - 1U),
+              staged_budget)) {
+        detail = "transcript limit reached";
+        return false;
+      }
+      break;
     }
-    const auto value =
-        state.read_gpr(static_cast<std::uint8_t>(5U + argument));
-    if (transcript.size() > transcript_budget ||
-        !append_hex8(staged, value, transcript_budget - transcript.size(),
-                     rule->hex_case)) {
-      detail = "transcript limit reached";
-      return false;
-    }
-    ++argument;
-  }
-  if (argument != rule->argument_count) {
-    detail = "registered output policy argument count is inconsistent";
-    return false;
   }
   const auto call_size = staged.size();
   if (call_size > static_cast<std::size_t>(
@@ -539,11 +775,24 @@ bool append_character_call(pmm::MachineMemory& memory, pc::CpuState& state,
 
 FormatRule upper_rule(const std::uint32_t rva, const char* bytes,
                       const std::uint8_t arguments) {
-  return {rva, bytes, HexCase::Upper, arguments};
+  return {rva, bytes, FormatKind::Hex32, HexCase::Upper, arguments};
 }
 
 FormatRule lower_rule(const std::uint32_t rva, const char* bytes) {
-  return {rva, bytes, HexCase::Lower, 1U};
+  return {rva, bytes, FormatKind::Hex32, HexCase::Lower, 1U};
+}
+
+FormatRule static_string_rule(const std::uint32_t rva, const char* bytes) {
+  return {rva, bytes, FormatKind::LeftAlignedStaticString8, HexCase::Upper,
+          1U};
+}
+
+FormatRule decimal64_rule(const std::uint32_t rva, const char* bytes) {
+  return {rva, bytes, FormatKind::Unsigned64Decimal, HexCase::Lower, 1U};
+}
+
+FormatRule hex64_rule(const std::uint32_t rva, const char* bytes) {
+  return {rva, bytes, FormatKind::Hex64Lower16, HexCase::Lower, 1U};
 }
 
 FixtureDescriptor lsu_fixture() {
@@ -619,6 +868,62 @@ FixtureDescriptor lsu_fixture() {
   return fixture;
 }
 
+FixtureDescriptor cpu_alu_fixture() {
+  FixtureDescriptor fixture;
+  fixture.artifact_id = "pspautotests/cpu/cpu_alu/cpu_alu.prx";
+  fixture.artifact_sha256 =
+      "352c0741f3b0fbf9ea286c5367b771ee834047a8175cbf9facdc68db7c40a6c3";
+  fixture.relocated_image_digest =
+      "sha256:relocated-image-v1:86886a7cd75663ab43488504798566ad411933ac7b9f2f3bc7dee54b60660a0c";
+  fixture.artifact_size = 168250U;
+  fixture.load_address = 0x08804000U;
+  fixture.test_main_relative_address = 0x20e8U;
+  fixture.semihost_output_relative_address = 0x8da8U;
+  fixture.semihost_putchar_relative_address = 0x8e3cU;
+  fixture.test_main_fingerprint = {
+      0x20e8U, {{0x27bdff40U, 0xafbf00bcU, 0xafbe00b8U, 0x03a0f021U}}};
+  fixture.semihost_output_fingerprint = {
+      0x8da8U, {{0x27bdffd0U, 0xafa60018U, 0x00803021U, 0x3c040882U}}};
+  fixture.semihost_putchar_fingerprint = {
+      0x8e3cU, {{0x00802821U, 0x3c040882U, 0x8c84305cU, 0x0a20508fU}}};
+  fixture.has_putchar = true;
+  fixture.maximum_format_bytes = 32U;
+  fixture.maximum_transcript_bytes = 33489U;
+  fixture.formats = {
+      lower_rule(0x1cb20U, "%08x\n"),
+      decimal64_rule(0x1cb28U, "%llu\n"),
+      lower_rule(0x1cc10U, "test_ins: %08x\n"),
+      lower_rule(0x1cc20U, "test_ext: %08x\n"),
+      decimal64_rule(0x1cc30U, "test_madd: %llu\n"),
+      decimal64_rule(0x1cc44U, "test_maddu: %llu\n"),
+      decimal64_rule(0x1cc58U, "test_msub: %llu\n"),
+      decimal64_rule(0x1cc6cU, "test_msubu: %llu\n"),
+      static_string_rule(0x1cc80U, "%-8s: "),
+      upper_rule(0x1cc90U, "0x%08X, ", 1U),
+      hex64_rule(0x1cd48U, "test_div: %016llx\n"),
+      hex64_rule(0x1cd5cU, "test_divu: %016llx\n"),
+  };
+  fixture.static_strings = {
+      {0x1cc88U, "addu"},   {0x1cc9cU, "subu"},
+      {0x1cca4U, "addiu"},  {0x1ccacU, "and"},
+      {0x1ccb0U, "or"},     {0x1ccb4U, "xor"},
+      {0x1ccb8U, "nor"},    {0x1ccbcU, "andi"},
+      {0x1ccc4U, "ori"},    {0x1ccc8U, "xori"},
+      {0x1ccd0U, "sll"},    {0x1ccd4U, "sra"},
+      {0x1ccd8U, "srl"},    {0x1ccdcU, "ror"},
+      {0x1cce0U, "sllv"},   {0x1cce8U, "srav"},
+      {0x1ccf0U, "rotrv"},  {0x1ccf8U, "slt"},
+      {0x1ccfcU, "sltu"},   {0x1cd04U, "slti"},
+      {0x1cd0cU, "sltiu"},  {0x1cd14U, "lui"},
+      {0x1cd18U, "seb"},    {0x1cd1cU, "seh"},
+      {0x1cd20U, "bitrev"}, {0x1cd28U, "max"},
+      {0x1cd2cU, "min"},    {0x1cd30U, "clo"},
+      {0x1cd34U, "clz"},    {0x1cd38U, "wsbh"},
+      {0x1cd40U, "wsbw"},
+  };
+  return fixture;
+}
+
 FixtureDescriptor cpu_branch_fixture() {
   FixtureDescriptor fixture;
   fixture.artifact_id = "pspautotests/cpu/cpu_alu/cpu_branch.prx";
@@ -661,6 +966,122 @@ FixtureDescriptor cpu_branch_fixture() {
       0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
       0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
   };
+  fixture.fourth_compiled_block_relative_address = 0x0398U;
+  fixture.fourth_compiled_block_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  fixture.fifth_compiled_block_relative_address = 0x065cU;
+  fixture.fifth_compiled_block_words = {
+      0x0e2010eaU, 0x00000000U,
+  };
+  fixture.sixth_compiled_block_relative_address = 0x03a8U;
+  fixture.sixth_compiled_block_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x3c080880U, 0x250843e4U, 0x0100f809U, 0x241f0002U,
+  };
+  fixture.seventh_compiled_block_relative_address = 0x03e4U;
+  fixture.seventh_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb38U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  fixture.eighth_compiled_block_relative_address = 0x0404U;
+  fixture.eighth_compiled_block_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+      0x25294428U, 0x01201009U, 0x00000000U,
+  };
+  fixture.ninth_compiled_block_relative_address = 0x0428U;
+  fixture.ninth_compiled_block_words = {
+      0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb50U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  fixture.tenth_compiled_block_relative_address = 0x0448U;
+  fixture.tenth_compiled_block_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+      0x2529446cU, 0x01201009U, 0x24020001U,
+  };
+  fixture.eleventh_compiled_block_relative_address = 0x046cU;
+  fixture.eleventh_compiled_block_words = {
+      0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb64U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  fixture.twelfth_compiled_block_relative_address = 0x048cU;
+  fixture.twelfth_compiled_block_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c080880U,
+      0x250844b4U, 0x01004009U, 0x00000000U,
+  };
+  fixture.thirteenth_compiled_block_relative_address = 0x04b4U;
+  fixture.thirteenth_compiled_block_words = {
+      0x24020002U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb80U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  fixture.fourteenth_compiled_block_relative_address = 0x04d4U;
+  fixture.fourteenth_compiled_block_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  fixture.fifteenth_compiled_block_relative_address = 0x0664U;
+  fixture.fifteenth_compiled_block_words = {
+      0x0e201139U, 0x00000000U,
+  };
+  fixture.sixteenth_compiled_block_relative_address = 0x04e4U;
+  fixture.sixteenth_compiled_block_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x2408ffffU, 0x05100004U, 0x241f0002U,
+  };
+  fixture.seventeenth_compiled_block_relative_address = 0x051cU;
+  fixture.seventeenth_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb9cU, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  fixture.eighteenth_compiled_block_relative_address = 0x053cU;
+  fixture.eighteenth_compiled_block_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x2408ffffU, 0x05120004U, 0x241f0002U,
+  };
+  fixture.nineteenth_compiled_block_relative_address = 0x0560U;
+  fixture.nineteenth_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbb4U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  fixture.twentieth_compiled_block_relative_address = 0x0580U;
+  fixture.twentieth_compiled_block_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  fixture.twenty_first_compiled_block_relative_address = 0x066cU;
+  fixture.twenty_first_compiled_block_words = {
+      0x0e201164U, 0x00000000U,
+  };
+  fixture.twenty_second_compiled_block_relative_address = 0x0590U;
+  fixture.twenty_second_compiled_block_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x05110004U, 0x241f0002U,
+  };
+  fixture.twenty_third_compiled_block_relative_address = 0x05c8U;
+  fixture.twenty_third_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbd0U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  fixture.twenty_fourth_compiled_block_relative_address = 0x05e8U;
+  fixture.twenty_fourth_compiled_block_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x05130004U, 0x241f0002U,
+  };
+  fixture.twenty_fifth_compiled_block_relative_address = 0x060cU;
+  fixture.twenty_fifth_compiled_block_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbe8U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  fixture.twenty_sixth_compiled_block_relative_address = 0x062cU;
+  fixture.twenty_sixth_compiled_block_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  fixture.twenty_seventh_compiled_block_relative_address = 0x0674U;
+  fixture.twenty_seventh_compiled_block_words = {
+      0x00001021U, 0x03c0e821U, 0x8fbf000cU, 0x8fbe0008U,
+      0x27bd0010U, 0x03e00008U, 0x00000000U,
+  };
   return fixture;
 }
 
@@ -671,7 +1092,7 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
       fixture.artifact_size == 0U ||
       fixture.artifact_size > kMaximumRegisteredArtifactBytes ||
       fixture.maximum_format_bytes == 0U ||
-      fixture.default_transcript_bytes == 0U || fixture.formats.empty() ||
+      fixture.maximum_transcript_bytes == 0U || fixture.formats.empty() ||
       fixture.test_main_fingerprint.relative_address !=
           fixture.test_main_relative_address ||
       fixture.semihost_output_fingerprint.relative_address !=
@@ -714,6 +1135,226 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
                  std::numeric_limits<std::uint32_t>::max() - 32U) {
     return false;
   }
+  if (fixture.fourth_compiled_block_words.empty()) {
+    if (fixture.fourth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.fourth_compiled_block_words.size() != 5U ||
+             (fixture.fourth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.fourth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 20U) {
+    return false;
+  }
+  if (fixture.fifth_compiled_block_words.empty()) {
+    if (fixture.fifth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.fifth_compiled_block_words.size() != 2U ||
+             (fixture.fifth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.fifth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 8U) {
+    return false;
+  }
+  if (fixture.sixth_compiled_block_words.empty()) {
+    if (fixture.sixth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.sixth_compiled_block_words.size() != 12U ||
+             (fixture.sixth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.sixth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 48U) {
+    return false;
+  }
+  if (fixture.seventh_compiled_block_words.empty()) {
+    if (fixture.seventh_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.seventh_compiled_block_words.size() != 8U ||
+             (fixture.seventh_compiled_block_relative_address & 3U) != 0U ||
+             fixture.seventh_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.eighth_compiled_block_words.empty()) {
+    if (fixture.eighth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.eighth_compiled_block_words.size() != 7U ||
+             (fixture.eighth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.eighth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 28U) {
+    return false;
+  }
+  if (fixture.ninth_compiled_block_words.empty()) {
+    if (fixture.ninth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.ninth_compiled_block_words.size() != 8U ||
+             (fixture.ninth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.ninth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.tenth_compiled_block_words.empty()) {
+    if (fixture.tenth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.tenth_compiled_block_words.size() != 7U ||
+             (fixture.tenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.tenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 28U) {
+    return false;
+  }
+  if (fixture.eleventh_compiled_block_words.empty()) {
+    if (fixture.eleventh_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.eleventh_compiled_block_words.size() != 8U ||
+             (fixture.eleventh_compiled_block_relative_address & 3U) != 0U ||
+             fixture.eleventh_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.twelfth_compiled_block_words.empty()) {
+    if (fixture.twelfth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.twelfth_compiled_block_words.size() != 7U ||
+             (fixture.twelfth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.twelfth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 28U) {
+    return false;
+  }
+  if (fixture.thirteenth_compiled_block_words.empty()) {
+    if (fixture.thirteenth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.thirteenth_compiled_block_words.size() != 8U ||
+             (fixture.thirteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.thirteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.fourteenth_compiled_block_words.empty()) {
+    if (fixture.fourteenth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.fourteenth_compiled_block_words.size() != 5U ||
+             (fixture.fourteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.fourteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 20U) {
+    return false;
+  }
+  if (fixture.fifteenth_compiled_block_words.empty()) {
+    if (fixture.fifteenth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.fifteenth_compiled_block_words.size() != 2U ||
+             (fixture.fifteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.fifteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 8U) {
+    return false;
+  }
+  if (fixture.sixteenth_compiled_block_words.empty()) {
+    if (fixture.sixteenth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.sixteenth_compiled_block_words.size() != 11U ||
+             (fixture.sixteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.sixteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 44U) {
+    return false;
+  }
+  if (fixture.seventeenth_compiled_block_words.empty()) {
+    if (fixture.seventeenth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.seventeenth_compiled_block_words.size() != 8U ||
+             (fixture.seventeenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.seventeenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.eighteenth_compiled_block_words.empty()) {
+    if (fixture.eighteenth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.eighteenth_compiled_block_words.size() != 6U ||
+             (fixture.eighteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.eighteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 24U) {
+    return false;
+  }
+  if (fixture.nineteenth_compiled_block_words.empty()) {
+    if (fixture.nineteenth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.nineteenth_compiled_block_words.size() != 8U ||
+             (fixture.nineteenth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.nineteenth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.twentieth_compiled_block_words.empty()) {
+    if (fixture.twentieth_compiled_block_relative_address != 0U) return false;
+  } else if (fixture.twentieth_compiled_block_words.size() != 5U ||
+             (fixture.twentieth_compiled_block_relative_address & 3U) != 0U ||
+             fixture.twentieth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 20U) {
+    return false;
+  }
+  if (fixture.twenty_first_compiled_block_words.empty()) {
+    if (fixture.twenty_first_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_first_compiled_block_words.size() != 2U ||
+             (fixture.twenty_first_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_first_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 8U) {
+    return false;
+  }
+  if (fixture.twenty_second_compiled_block_words.empty()) {
+    if (fixture.twenty_second_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_second_compiled_block_words.size() != 11U ||
+             (fixture.twenty_second_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_second_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 44U) {
+    return false;
+  }
+  if (fixture.twenty_third_compiled_block_words.empty()) {
+    if (fixture.twenty_third_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_third_compiled_block_words.size() != 8U ||
+             (fixture.twenty_third_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_third_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.twenty_fourth_compiled_block_words.empty()) {
+    if (fixture.twenty_fourth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_fourth_compiled_block_words.size() != 6U ||
+             (fixture.twenty_fourth_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_fourth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 24U) {
+    return false;
+  }
+  if (fixture.twenty_fifth_compiled_block_words.empty()) {
+    if (fixture.twenty_fifth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_fifth_compiled_block_words.size() != 8U ||
+             (fixture.twenty_fifth_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_fifth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 32U) {
+    return false;
+  }
+  if (fixture.twenty_sixth_compiled_block_words.empty()) {
+    if (fixture.twenty_sixth_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_sixth_compiled_block_words.size() != 5U ||
+             (fixture.twenty_sixth_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_sixth_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 20U) {
+    return false;
+  }
+  if (fixture.twenty_seventh_compiled_block_words.empty()) {
+    if (fixture.twenty_seventh_compiled_block_relative_address != 0U) {
+      return false;
+    }
+  } else if (fixture.twenty_seventh_compiled_block_words.size() != 7U ||
+             (fixture.twenty_seventh_compiled_block_relative_address & 3U) !=
+                 0U ||
+             fixture.twenty_seventh_compiled_block_relative_address >
+                 std::numeric_limits<std::uint32_t>::max() - 28U) {
+    return false;
+  }
+  bool needs_static_strings = false;
   for (std::size_t index = 0; index < fixture.formats.size(); ++index) {
     const auto& rule = fixture.formats[index];
     if (rule.bytes.empty() || rule.bytes.size() + 1U >
@@ -721,23 +1362,63 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
         rule.argument_count > 4U) {
       return false;
     }
-    std::size_t parsed_arguments = 0U;
-    for (std::size_t byte = 0; byte < rule.bytes.size(); ++byte) {
-      if (rule.bytes[byte] == '\0') return false;
-      if (rule.bytes[byte] != '%') continue;
-      const auto token_case = rule.hex_case == HexCase::Upper ? 'X' : 'x';
-      if (byte + 3U >= rule.bytes.size() || rule.bytes[byte + 1U] != '0' ||
-          rule.bytes[byte + 2U] != '8' ||
-          rule.bytes[byte + 3U] != token_case) {
+    for (const auto byte : rule.bytes) {
+      if (byte == '\0') return false;
+    }
+    if (rule.kind == FormatKind::Hex32) {
+      std::size_t parsed_arguments = 0U;
+      for (std::size_t byte = 0; byte < rule.bytes.size(); ++byte) {
+        if (rule.bytes[byte] != '%') continue;
+        const auto token_case = rule.hex_case == HexCase::Upper ? 'X' : 'x';
+        if (byte + 3U >= rule.bytes.size() || rule.bytes[byte + 1U] != '0' ||
+            rule.bytes[byte + 2U] != '8' ||
+            rule.bytes[byte + 3U] != token_case) {
+          return false;
+        }
+        ++parsed_arguments;
+        byte += 3U;
+      }
+      if (parsed_arguments != rule.argument_count) return false;
+    } else {
+      const char* token = nullptr;
+      if (rule.kind == FormatKind::LeftAlignedStaticString8) {
+        token = "%-8s";
+        needs_static_strings = true;
+      } else if (rule.kind == FormatKind::Unsigned64Decimal) {
+        token = "%llu";
+      } else if (rule.kind == FormatKind::Hex64Lower16) {
+        token = "%016llx";
+      }
+      if (token == nullptr || rule.argument_count != 1U) return false;
+      const auto token_at = rule.bytes.find(token);
+      if (token_at == std::string::npos ||
+          rule.bytes.find('%') != token_at ||
+          rule.bytes.find('%', token_at + std::strlen(token)) !=
+              std::string::npos) {
         return false;
       }
-      ++parsed_arguments;
-      byte += 3U;
     }
-    if (parsed_arguments != rule.argument_count) return false;
     for (std::size_t other = index + 1U; other < fixture.formats.size();
          ++other) {
       if (fixture.formats[other].relative_address == rule.relative_address) {
+        return false;
+      }
+    }
+  }
+  if (needs_static_strings != !fixture.static_strings.empty()) return false;
+  for (std::size_t index = 0U; index < fixture.static_strings.size(); ++index) {
+    const auto& rule = fixture.static_strings[index];
+    if (rule.bytes.empty() || rule.bytes.size() + 1U >
+                                  fixture.maximum_format_bytes) {
+      return false;
+    }
+    for (const auto byte : rule.bytes) {
+      if (byte == '\0') return false;
+    }
+    for (std::size_t other = index + 1U;
+         other < fixture.static_strings.size(); ++other) {
+      if (fixture.static_strings[other].relative_address ==
+          rule.relative_address) {
         return false;
       }
     }
@@ -748,6 +1429,9 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
 std::optional<FixtureDescriptor> registered_fixture(
     const std::string& artifact_id) {
   if (artifact_id == "pspautotests/cpu/lsu/lsu.prx") return lsu_fixture();
+  if (artifact_id == "pspautotests/cpu/cpu_alu/cpu_alu.prx") {
+    return cpu_alu_fixture();
+  }
   if (artifact_id == "pspautotests/cpu/cpu_alu/cpu_branch.prx") {
     return cpu_branch_fixture();
   }
@@ -774,6 +1458,54 @@ struct PreparedFixture final {
   std::vector<std::uint32_t> second_compiled_block_words;
   std::uint32_t third_compiled_block{};
   std::vector<std::uint32_t> third_compiled_block_words;
+  std::uint32_t fourth_compiled_block{};
+  std::vector<std::uint32_t> fourth_compiled_block_words;
+  std::uint32_t fifth_compiled_block{};
+  std::vector<std::uint32_t> fifth_compiled_block_words;
+  std::uint32_t sixth_compiled_block{};
+  std::vector<std::uint32_t> sixth_compiled_block_words;
+  std::uint32_t seventh_compiled_block{};
+  std::vector<std::uint32_t> seventh_compiled_block_words;
+  std::uint32_t eighth_compiled_block{};
+  std::vector<std::uint32_t> eighth_compiled_block_words;
+  std::uint32_t ninth_compiled_block{};
+  std::vector<std::uint32_t> ninth_compiled_block_words;
+  std::uint32_t tenth_compiled_block{};
+  std::vector<std::uint32_t> tenth_compiled_block_words;
+  std::uint32_t eleventh_compiled_block{};
+  std::vector<std::uint32_t> eleventh_compiled_block_words;
+  std::uint32_t twelfth_compiled_block{};
+  std::vector<std::uint32_t> twelfth_compiled_block_words;
+  std::uint32_t thirteenth_compiled_block{};
+  std::vector<std::uint32_t> thirteenth_compiled_block_words;
+  std::uint32_t fourteenth_compiled_block{};
+  std::vector<std::uint32_t> fourteenth_compiled_block_words;
+  std::uint32_t fifteenth_compiled_block{};
+  std::vector<std::uint32_t> fifteenth_compiled_block_words;
+  std::uint32_t sixteenth_compiled_block{};
+  std::vector<std::uint32_t> sixteenth_compiled_block_words;
+  std::uint32_t seventeenth_compiled_block{};
+  std::vector<std::uint32_t> seventeenth_compiled_block_words;
+  std::uint32_t eighteenth_compiled_block{};
+  std::vector<std::uint32_t> eighteenth_compiled_block_words;
+  std::uint32_t nineteenth_compiled_block{};
+  std::vector<std::uint32_t> nineteenth_compiled_block_words;
+  std::uint32_t twentieth_compiled_block{};
+  std::vector<std::uint32_t> twentieth_compiled_block_words;
+  std::uint32_t twenty_first_compiled_block{};
+  std::vector<std::uint32_t> twenty_first_compiled_block_words;
+  std::uint32_t twenty_second_compiled_block{};
+  std::vector<std::uint32_t> twenty_second_compiled_block_words;
+  std::uint32_t twenty_third_compiled_block{};
+  std::vector<std::uint32_t> twenty_third_compiled_block_words;
+  std::uint32_t twenty_fourth_compiled_block{};
+  std::vector<std::uint32_t> twenty_fourth_compiled_block_words;
+  std::uint32_t twenty_fifth_compiled_block{};
+  std::vector<std::uint32_t> twenty_fifth_compiled_block_words;
+  std::uint32_t twenty_sixth_compiled_block{};
+  std::vector<std::uint32_t> twenty_sixth_compiled_block_words;
+  std::uint32_t twenty_seventh_compiled_block{};
+  std::vector<std::uint32_t> twenty_seventh_compiled_block_words;
 };
 
 struct InternalPreparation final {
@@ -824,6 +1556,30 @@ InternalPreparation prepare_registered_fixture(
   std::uint32_t putchar = 0U;
   std::uint32_t second_compiled_block = 0U;
   std::uint32_t third_compiled_block = 0U;
+  std::uint32_t fourth_compiled_block = 0U;
+  std::uint32_t fifth_compiled_block = 0U;
+  std::uint32_t sixth_compiled_block = 0U;
+  std::uint32_t seventh_compiled_block = 0U;
+  std::uint32_t eighth_compiled_block = 0U;
+  std::uint32_t ninth_compiled_block = 0U;
+  std::uint32_t tenth_compiled_block = 0U;
+  std::uint32_t eleventh_compiled_block = 0U;
+  std::uint32_t twelfth_compiled_block = 0U;
+  std::uint32_t thirteenth_compiled_block = 0U;
+  std::uint32_t fourteenth_compiled_block = 0U;
+  std::uint32_t fifteenth_compiled_block = 0U;
+  std::uint32_t sixteenth_compiled_block = 0U;
+  std::uint32_t seventeenth_compiled_block = 0U;
+  std::uint32_t eighteenth_compiled_block = 0U;
+  std::uint32_t nineteenth_compiled_block = 0U;
+  std::uint32_t twentieth_compiled_block = 0U;
+  std::uint32_t twenty_first_compiled_block = 0U;
+  std::uint32_t twenty_second_compiled_block = 0U;
+  std::uint32_t twenty_third_compiled_block = 0U;
+  std::uint32_t twenty_fourth_compiled_block = 0U;
+  std::uint32_t twenty_fifth_compiled_block = 0U;
+  std::uint32_t twenty_sixth_compiled_block = 0U;
+  std::uint32_t twenty_seventh_compiled_block = 0U;
   if (!checked_add(fixture.load_address,
                    fixture.test_main_relative_address, test_main) ||
       !checked_add(fixture.load_address,
@@ -839,6 +1595,102 @@ InternalPreparation prepare_registered_fixture(
        !checked_add(fixture.load_address,
                     fixture.third_compiled_block_relative_address,
                     third_compiled_block)) ||
+      (!fixture.fourth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.fourth_compiled_block_relative_address,
+                    fourth_compiled_block)) ||
+      (!fixture.fifth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.fifth_compiled_block_relative_address,
+                    fifth_compiled_block)) ||
+      (!fixture.sixth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.sixth_compiled_block_relative_address,
+                    sixth_compiled_block)) ||
+      (!fixture.seventh_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.seventh_compiled_block_relative_address,
+                    seventh_compiled_block)) ||
+      (!fixture.eighth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.eighth_compiled_block_relative_address,
+                    eighth_compiled_block)) ||
+      (!fixture.ninth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.ninth_compiled_block_relative_address,
+                    ninth_compiled_block)) ||
+      (!fixture.tenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.tenth_compiled_block_relative_address,
+                    tenth_compiled_block)) ||
+      (!fixture.eleventh_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.eleventh_compiled_block_relative_address,
+                    eleventh_compiled_block)) ||
+      (!fixture.twelfth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twelfth_compiled_block_relative_address,
+                    twelfth_compiled_block)) ||
+      (!fixture.thirteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.thirteenth_compiled_block_relative_address,
+                    thirteenth_compiled_block)) ||
+      (!fixture.fourteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.fourteenth_compiled_block_relative_address,
+                    fourteenth_compiled_block)) ||
+      (!fixture.fifteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.fifteenth_compiled_block_relative_address,
+                    fifteenth_compiled_block)) ||
+      (!fixture.sixteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.sixteenth_compiled_block_relative_address,
+                    sixteenth_compiled_block)) ||
+      (!fixture.seventeenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.seventeenth_compiled_block_relative_address,
+                    seventeenth_compiled_block)) ||
+      (!fixture.eighteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.eighteenth_compiled_block_relative_address,
+                    eighteenth_compiled_block)) ||
+      (!fixture.nineteenth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.nineteenth_compiled_block_relative_address,
+                    nineteenth_compiled_block)) ||
+      (!fixture.twentieth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twentieth_compiled_block_relative_address,
+                    twentieth_compiled_block)) ||
+      (!fixture.twenty_first_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_first_compiled_block_relative_address,
+                    twenty_first_compiled_block)) ||
+      (!fixture.twenty_second_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_second_compiled_block_relative_address,
+                    twenty_second_compiled_block)) ||
+      (!fixture.twenty_third_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_third_compiled_block_relative_address,
+                    twenty_third_compiled_block)) ||
+      (!fixture.twenty_fourth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_fourth_compiled_block_relative_address,
+                    twenty_fourth_compiled_block)) ||
+      (!fixture.twenty_fifth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_fifth_compiled_block_relative_address,
+                    twenty_fifth_compiled_block)) ||
+      (!fixture.twenty_sixth_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_sixth_compiled_block_relative_address,
+                    twenty_sixth_compiled_block)) ||
+      (!fixture.twenty_seventh_compiled_block_words.empty() &&
+       !checked_add(fixture.load_address,
+                    fixture.twenty_seventh_compiled_block_relative_address,
+                    twenty_seventh_compiled_block)) ||
       (fixture.load_address & 3U) != 0U || (test_main & 3U) != 0U ||
       (output & 3U) != 0U ||
       (fixture.has_putchar && (putchar & 3U) != 0U) ||
@@ -865,7 +1717,127 @@ InternalPreparation prepare_registered_fixture(
        third_compiled_block >
            std::numeric_limits<std::uint32_t>::max() -
                static_cast<std::uint32_t>(
-                   fixture.third_compiled_block_words.size() * 4U))) {
+                   fixture.third_compiled_block_words.size() * 4U)) ||
+      (!fixture.fourth_compiled_block_words.empty() &&
+       fourth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.fourth_compiled_block_words.size() * 4U)) ||
+      (!fixture.fifth_compiled_block_words.empty() &&
+       fifth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.fifth_compiled_block_words.size() * 4U)) ||
+      (!fixture.sixth_compiled_block_words.empty() &&
+       sixth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.sixth_compiled_block_words.size() * 4U)) ||
+      (!fixture.seventh_compiled_block_words.empty() &&
+       seventh_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.seventh_compiled_block_words.size() * 4U)) ||
+      (!fixture.eighth_compiled_block_words.empty() &&
+       eighth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.eighth_compiled_block_words.size() * 4U)) ||
+      (!fixture.ninth_compiled_block_words.empty() &&
+       ninth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.ninth_compiled_block_words.size() * 4U)) ||
+      (!fixture.tenth_compiled_block_words.empty() &&
+       tenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.tenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.eleventh_compiled_block_words.empty() &&
+       eleventh_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.eleventh_compiled_block_words.size() * 4U)) ||
+      (!fixture.twelfth_compiled_block_words.empty() &&
+       twelfth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twelfth_compiled_block_words.size() * 4U)) ||
+      (!fixture.thirteenth_compiled_block_words.empty() &&
+       thirteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.thirteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.fourteenth_compiled_block_words.empty() &&
+       fourteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.fourteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.fifteenth_compiled_block_words.empty() &&
+       fifteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.fifteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.sixteenth_compiled_block_words.empty() &&
+       sixteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.sixteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.seventeenth_compiled_block_words.empty() &&
+       seventeenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.seventeenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.eighteenth_compiled_block_words.empty() &&
+       eighteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.eighteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.nineteenth_compiled_block_words.empty() &&
+       nineteenth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.nineteenth_compiled_block_words.size() * 4U)) ||
+      (!fixture.twentieth_compiled_block_words.empty() &&
+       twentieth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twentieth_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_first_compiled_block_words.empty() &&
+       twenty_first_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_first_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_second_compiled_block_words.empty() &&
+       twenty_second_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_second_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_third_compiled_block_words.empty() &&
+       twenty_third_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_third_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_fourth_compiled_block_words.empty() &&
+       twenty_fourth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_fourth_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_fifth_compiled_block_words.empty() &&
+       twenty_fifth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_fifth_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_sixth_compiled_block_words.empty() &&
+       twenty_sixth_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_sixth_compiled_block_words.size() * 4U)) ||
+      (!fixture.twenty_seventh_compiled_block_words.empty() &&
+       twenty_seventh_compiled_block >
+           std::numeric_limits<std::uint32_t>::max() -
+               static_cast<std::uint32_t>(
+                   fixture.twenty_seventh_compiled_block_words.size() * 4U))) {
     return reject_preparation("registered corpus runtime addresses are invalid");
   }
 
@@ -903,9 +1875,22 @@ InternalPreparation prepare_registered_fixture(
           "registered format is outside the corpus image");
     }
   }
+  for (const auto& rule : fixture.static_strings) {
+    std::uint32_t string_address = 0U;
+    if (!checked_add(fixture.load_address, rule.relative_address,
+                     string_address) ||
+        !range_inside_segment(
+            loaded, string_address,
+            static_cast<std::uint32_t>(rule.bytes.size() + 1U))) {
+      return reject_preparation(
+          "registered static string is outside the corpus image");
+    }
+  }
 
-  const auto post_relocation_digest = relocated_image_digest(loaded);
-  if (post_relocation_digest != fixture.relocated_image_digest) {
+  const auto post_relocation_identity =
+      pb::relocated_prx_image_identity(loaded);
+  if (!post_relocation_identity.succeeded() ||
+      post_relocation_identity.digest != fixture.relocated_image_digest) {
     return reject_preparation(
         "corpus relocated-image SHA-256 does not match its registry");
   }
@@ -954,6 +1939,366 @@ InternalPreparation prepare_registered_fixture(
     }
     third_compiled_block_words.push_back(actual);
   }
+  std::vector<std::uint32_t> fourth_compiled_block_words;
+  fourth_compiled_block_words.reserve(
+      fixture.fourth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.fourth_compiled_block_words.size(); ++index) {
+    const auto address =
+        fourth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.fourth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered fourth compiled block changed after relocation");
+    }
+    fourth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> fifth_compiled_block_words;
+  fifth_compiled_block_words.reserve(
+      fixture.fifth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.fifth_compiled_block_words.size(); ++index) {
+    const auto address =
+        fifth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.fifth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered fifth compiled block changed after relocation");
+    }
+    fifth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> sixth_compiled_block_words;
+  sixth_compiled_block_words.reserve(
+      fixture.sixth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.sixth_compiled_block_words.size(); ++index) {
+    const auto address =
+        sixth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.sixth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered sixth compiled block changed after relocation");
+    }
+    sixth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> seventh_compiled_block_words;
+  seventh_compiled_block_words.reserve(
+      fixture.seventh_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.seventh_compiled_block_words.size(); ++index) {
+    const auto address =
+        seventh_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.seventh_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered seventh compiled block changed after relocation");
+    }
+    seventh_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> eighth_compiled_block_words;
+  eighth_compiled_block_words.reserve(
+      fixture.eighth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.eighth_compiled_block_words.size(); ++index) {
+    const auto address =
+        eighth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.eighth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered eighth compiled block changed after relocation");
+    }
+    eighth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> ninth_compiled_block_words;
+  ninth_compiled_block_words.reserve(
+      fixture.ninth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.ninth_compiled_block_words.size(); ++index) {
+    const auto address =
+        ninth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.ninth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered ninth compiled block changed after relocation");
+    }
+    ninth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> tenth_compiled_block_words;
+  tenth_compiled_block_words.reserve(
+      fixture.tenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.tenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        tenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.tenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered tenth compiled block changed after relocation");
+    }
+    tenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> eleventh_compiled_block_words;
+  eleventh_compiled_block_words.reserve(
+      fixture.eleventh_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.eleventh_compiled_block_words.size(); ++index) {
+    const auto address =
+        eleventh_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.eleventh_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered eleventh compiled block changed after relocation");
+    }
+    eleventh_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twelfth_compiled_block_words;
+  twelfth_compiled_block_words.reserve(
+      fixture.twelfth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twelfth_compiled_block_words.size(); ++index) {
+    const auto address =
+        twelfth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twelfth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twelfth compiled block changed after relocation");
+    }
+    twelfth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> thirteenth_compiled_block_words;
+  thirteenth_compiled_block_words.reserve(
+      fixture.thirteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.thirteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        thirteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.thirteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered thirteenth compiled block changed after relocation");
+    }
+    thirteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> fourteenth_compiled_block_words;
+  fourteenth_compiled_block_words.reserve(
+      fixture.fourteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.fourteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        fourteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.fourteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered fourteenth compiled block changed after relocation");
+    }
+    fourteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> fifteenth_compiled_block_words;
+  fifteenth_compiled_block_words.reserve(
+      fixture.fifteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.fifteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        fifteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.fifteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered fifteenth compiled block changed after relocation");
+    }
+    fifteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> sixteenth_compiled_block_words;
+  sixteenth_compiled_block_words.reserve(
+      fixture.sixteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.sixteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        sixteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.sixteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered sixteenth compiled block changed after relocation");
+    }
+    sixteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> seventeenth_compiled_block_words;
+  seventeenth_compiled_block_words.reserve(
+      fixture.seventeenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.seventeenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        seventeenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.seventeenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered seventeenth compiled block changed after relocation");
+    }
+    seventeenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> eighteenth_compiled_block_words;
+  eighteenth_compiled_block_words.reserve(
+      fixture.eighteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.eighteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        eighteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.eighteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered eighteenth compiled block changed after relocation");
+    }
+    eighteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> nineteenth_compiled_block_words;
+  nineteenth_compiled_block_words.reserve(
+      fixture.nineteenth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.nineteenth_compiled_block_words.size(); ++index) {
+    const auto address =
+        nineteenth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.nineteenth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered nineteenth compiled block changed after relocation");
+    }
+    nineteenth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twentieth_compiled_block_words;
+  twentieth_compiled_block_words.reserve(
+      fixture.twentieth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twentieth_compiled_block_words.size(); ++index) {
+    const auto address =
+        twentieth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twentieth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twentieth compiled block changed after relocation");
+    }
+    twentieth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_first_compiled_block_words;
+  twenty_first_compiled_block_words.reserve(
+      fixture.twenty_first_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_first_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_first_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_first_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-first compiled block changed after relocation");
+    }
+    twenty_first_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_second_compiled_block_words;
+  twenty_second_compiled_block_words.reserve(
+      fixture.twenty_second_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_second_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_second_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_second_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-second compiled block changed after relocation");
+    }
+    twenty_second_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_third_compiled_block_words;
+  twenty_third_compiled_block_words.reserve(
+      fixture.twenty_third_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_third_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_third_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_third_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-third compiled block changed after relocation");
+    }
+    twenty_third_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_fourth_compiled_block_words;
+  twenty_fourth_compiled_block_words.reserve(
+      fixture.twenty_fourth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_fourth_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_fourth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_fourth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-fourth compiled block changed after relocation");
+    }
+    twenty_fourth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_fifth_compiled_block_words;
+  twenty_fifth_compiled_block_words.reserve(
+      fixture.twenty_fifth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_fifth_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_fifth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_fifth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-fifth compiled block changed after relocation");
+    }
+    twenty_fifth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_sixth_compiled_block_words;
+  twenty_sixth_compiled_block_words.reserve(
+      fixture.twenty_sixth_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_sixth_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_sixth_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_sixth_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-sixth compiled block changed after relocation");
+    }
+    twenty_sixth_compiled_block_words.push_back(actual);
+  }
+  std::vector<std::uint32_t> twenty_seventh_compiled_block_words;
+  twenty_seventh_compiled_block_words.reserve(
+      fixture.twenty_seventh_compiled_block_words.size());
+  for (std::size_t index = 0U;
+       index < fixture.twenty_seventh_compiled_block_words.size(); ++index) {
+    const auto address =
+        twenty_seventh_compiled_block + static_cast<std::uint32_t>(index * 4U);
+    std::uint32_t actual = 0U;
+    if (!read_unattached_image_word(loaded, address, actual) ||
+        actual != fixture.twenty_seventh_compiled_block_words[index]) {
+      return reject_preparation(
+          "registered twenty-seventh compiled block changed after relocation");
+    }
+    twenty_seventh_compiled_block_words.push_back(actual);
+  }
 
   auto memory = std::make_shared<pmm::MachineMemory>(
       pm::MachineProfile::locked_01g_661(0U));
@@ -975,7 +2320,7 @@ InternalPreparation prepare_registered_fixture(
   main.provenance = {fixture.artifact_id,
                      ".text",
                      "hash-pinned test-main",
-                     post_relocation_digest,
+                     post_relocation_identity.digest,
                      "PrxImage+MemoryAdapter",
                      1U};
   std::string verification_detail;
@@ -1008,6 +2353,78 @@ InternalPreparation prepare_registered_fixture(
   prepared->third_compiled_block = third_compiled_block;
   prepared->third_compiled_block_words =
       std::move(third_compiled_block_words);
+  prepared->fourth_compiled_block = fourth_compiled_block;
+  prepared->fourth_compiled_block_words =
+      std::move(fourth_compiled_block_words);
+  prepared->fifth_compiled_block = fifth_compiled_block;
+  prepared->fifth_compiled_block_words =
+      std::move(fifth_compiled_block_words);
+  prepared->sixth_compiled_block = sixth_compiled_block;
+  prepared->sixth_compiled_block_words =
+      std::move(sixth_compiled_block_words);
+  prepared->seventh_compiled_block = seventh_compiled_block;
+  prepared->seventh_compiled_block_words =
+      std::move(seventh_compiled_block_words);
+  prepared->eighth_compiled_block = eighth_compiled_block;
+  prepared->eighth_compiled_block_words =
+      std::move(eighth_compiled_block_words);
+  prepared->ninth_compiled_block = ninth_compiled_block;
+  prepared->ninth_compiled_block_words =
+      std::move(ninth_compiled_block_words);
+  prepared->tenth_compiled_block = tenth_compiled_block;
+  prepared->tenth_compiled_block_words =
+      std::move(tenth_compiled_block_words);
+  prepared->eleventh_compiled_block = eleventh_compiled_block;
+  prepared->eleventh_compiled_block_words =
+      std::move(eleventh_compiled_block_words);
+  prepared->twelfth_compiled_block = twelfth_compiled_block;
+  prepared->twelfth_compiled_block_words =
+      std::move(twelfth_compiled_block_words);
+  prepared->thirteenth_compiled_block = thirteenth_compiled_block;
+  prepared->thirteenth_compiled_block_words =
+      std::move(thirteenth_compiled_block_words);
+  prepared->fourteenth_compiled_block = fourteenth_compiled_block;
+  prepared->fourteenth_compiled_block_words =
+      std::move(fourteenth_compiled_block_words);
+  prepared->fifteenth_compiled_block = fifteenth_compiled_block;
+  prepared->fifteenth_compiled_block_words =
+      std::move(fifteenth_compiled_block_words);
+  prepared->sixteenth_compiled_block = sixteenth_compiled_block;
+  prepared->sixteenth_compiled_block_words =
+      std::move(sixteenth_compiled_block_words);
+  prepared->seventeenth_compiled_block = seventeenth_compiled_block;
+  prepared->seventeenth_compiled_block_words =
+      std::move(seventeenth_compiled_block_words);
+  prepared->eighteenth_compiled_block = eighteenth_compiled_block;
+  prepared->eighteenth_compiled_block_words =
+      std::move(eighteenth_compiled_block_words);
+  prepared->nineteenth_compiled_block = nineteenth_compiled_block;
+  prepared->nineteenth_compiled_block_words =
+      std::move(nineteenth_compiled_block_words);
+  prepared->twentieth_compiled_block = twentieth_compiled_block;
+  prepared->twentieth_compiled_block_words =
+      std::move(twentieth_compiled_block_words);
+  prepared->twenty_first_compiled_block = twenty_first_compiled_block;
+  prepared->twenty_first_compiled_block_words =
+      std::move(twenty_first_compiled_block_words);
+  prepared->twenty_second_compiled_block = twenty_second_compiled_block;
+  prepared->twenty_second_compiled_block_words =
+      std::move(twenty_second_compiled_block_words);
+  prepared->twenty_third_compiled_block = twenty_third_compiled_block;
+  prepared->twenty_third_compiled_block_words =
+      std::move(twenty_third_compiled_block_words);
+  prepared->twenty_fourth_compiled_block = twenty_fourth_compiled_block;
+  prepared->twenty_fourth_compiled_block_words =
+      std::move(twenty_fourth_compiled_block_words);
+  prepared->twenty_fifth_compiled_block = twenty_fifth_compiled_block;
+  prepared->twenty_fifth_compiled_block_words =
+      std::move(twenty_fifth_compiled_block_words);
+  prepared->twenty_sixth_compiled_block = twenty_sixth_compiled_block;
+  prepared->twenty_sixth_compiled_block_words =
+      std::move(twenty_sixth_compiled_block_words);
+  prepared->twenty_seventh_compiled_block = twenty_seventh_compiled_block;
+  prepared->twenty_seventh_compiled_block_words =
+      std::move(twenty_seventh_compiled_block_words);
   InternalPreparation result;
   result.fixture = std::move(prepared);
   return result;
@@ -1024,7 +2441,23 @@ class PreparedCpuBranchAuthority final {
       cpu::ExecutionProvenance registered_provenance,
       const std::uint32_t output_address,
       const std::uint32_t first_format_address,
-      const std::uint32_t resume_address)
+      const std::uint32_t first_resume_address,
+      const std::uint32_t second_format_address,
+      const std::uint32_t second_resume_address,
+      const std::uint32_t third_format_address,
+      const std::uint32_t third_resume_address,
+      const std::uint32_t fourth_format_address,
+      const std::uint32_t fourth_resume_address,
+      const std::uint32_t fifth_format_address,
+      const std::uint32_t fifth_resume_address,
+      const std::uint32_t sixth_format_address,
+      const std::uint32_t sixth_resume_address,
+      const std::uint32_t seventh_format_address,
+      const std::uint32_t seventh_resume_address,
+      const std::uint32_t eighth_format_address,
+      const std::uint32_t eighth_resume_address,
+      const std::uint32_t ninth_format_address,
+      const std::uint32_t ninth_resume_address)
       : memory(std::move(machine_memory)),
         loaded(std::move(image)),
         installation_owner(loaded.memory.get()),
@@ -1032,7 +2465,23 @@ class PreparedCpuBranchAuthority final {
         provenance(std::move(registered_provenance)),
         output(output_address),
         first_format(first_format_address),
-        resume(resume_address),
+        first_resume(first_resume_address),
+        second_format(second_format_address),
+        second_resume(second_resume_address),
+        third_format(third_format_address),
+        third_resume(third_resume_address),
+        fourth_format(fourth_format_address),
+        fourth_resume(fourth_resume_address),
+        fifth_format(fifth_format_address),
+        fifth_resume(fifth_resume_address),
+        sixth_format(sixth_format_address),
+        sixth_resume(sixth_resume_address),
+        seventh_format(seventh_format_address),
+        seventh_resume(seventh_resume_address),
+        eighth_format(eighth_format_address),
+        eighth_resume(eighth_resume_address),
+        ninth_format(ninth_format_address),
+        ninth_resume(ninth_resume_address),
         boundary(loaded, output, 0U, false, fixture.return_sentinel) {}
 
   PreparedCpuBranchAuthority(const PreparedCpuBranchAuthority&) = delete;
@@ -1046,9 +2495,33 @@ class PreparedCpuBranchAuthority final {
   cpu::ExecutionProvenance provenance;
   std::uint32_t output{};
   std::uint32_t first_format{};
-  std::uint32_t resume{};
+  std::uint32_t first_resume{};
+  std::uint32_t second_format{};
+  std::uint32_t second_resume{};
+  std::uint32_t third_format{};
+  std::uint32_t third_resume{};
+  std::uint32_t fourth_format{};
+  std::uint32_t fourth_resume{};
+  std::uint32_t fifth_format{};
+  std::uint32_t fifth_resume{};
+  std::uint32_t sixth_format{};
+  std::uint32_t sixth_resume{};
+  std::uint32_t seventh_format{};
+  std::uint32_t seventh_resume{};
+  std::uint32_t eighth_format{};
+  std::uint32_t eighth_resume{};
+  std::uint32_t ninth_format{};
+  std::uint32_t ninth_resume{};
   StrictBoundary boundary;
-  bool serviced{};
+  bool first_serviced{};
+  bool second_serviced{};
+  bool third_serviced{};
+  bool fourth_serviced{};
+  bool fifth_serviced{};
+  bool sixth_serviced{};
+  bool seventh_serviced{};
+  bool eighth_serviced{};
+  bool ninth_serviced{};
 };
 
 std::string sha256_hex(const std::vector<std::uint8_t>& bytes) {
@@ -1087,18 +2560,231 @@ PreparedCpuBranchFirstBlock prepare_cpu_branch_first_block(
                               4U);
     result.third_words =
         std::move(prepared->third_compiled_block_words);
+    result.fourth_begin_pc = prepared->fourth_compiled_block;
+    result.fourth_end_pc = prepared->fourth_compiled_block +
+                           static_cast<std::uint32_t>(
+                               prepared->fourth_compiled_block_words.size() *
+                               4U);
+    result.fourth_words =
+        std::move(prepared->fourth_compiled_block_words);
+    result.fifth_begin_pc = prepared->fifth_compiled_block;
+    result.fifth_end_pc = prepared->fifth_compiled_block +
+                          static_cast<std::uint32_t>(
+                              prepared->fifth_compiled_block_words.size() *
+                              4U);
+    result.fifth_words =
+        std::move(prepared->fifth_compiled_block_words);
+    result.sixth_begin_pc = prepared->sixth_compiled_block;
+    result.sixth_end_pc = prepared->sixth_compiled_block +
+                          static_cast<std::uint32_t>(
+                              prepared->sixth_compiled_block_words.size() *
+                              4U);
+    result.sixth_words =
+        std::move(prepared->sixth_compiled_block_words);
+    result.seventh_begin_pc = prepared->seventh_compiled_block;
+    result.seventh_end_pc = prepared->seventh_compiled_block +
+                            static_cast<std::uint32_t>(
+                                prepared->seventh_compiled_block_words.size() *
+                                4U);
+    result.seventh_words =
+        std::move(prepared->seventh_compiled_block_words);
+    result.eighth_begin_pc = prepared->eighth_compiled_block;
+    result.eighth_end_pc = prepared->eighth_compiled_block +
+                           static_cast<std::uint32_t>(
+                               prepared->eighth_compiled_block_words.size() *
+                               4U);
+    result.eighth_words =
+        std::move(prepared->eighth_compiled_block_words);
+    result.ninth_begin_pc = prepared->ninth_compiled_block;
+    result.ninth_end_pc = prepared->ninth_compiled_block +
+                          static_cast<std::uint32_t>(
+                              prepared->ninth_compiled_block_words.size() *
+                              4U);
+    result.ninth_words =
+        std::move(prepared->ninth_compiled_block_words);
+    result.tenth_begin_pc = prepared->tenth_compiled_block;
+    result.tenth_end_pc = prepared->tenth_compiled_block +
+                          static_cast<std::uint32_t>(
+                              prepared->tenth_compiled_block_words.size() *
+                              4U);
+    result.tenth_words =
+        std::move(prepared->tenth_compiled_block_words);
+    result.eleventh_begin_pc = prepared->eleventh_compiled_block;
+    result.eleventh_end_pc = prepared->eleventh_compiled_block +
+                             static_cast<std::uint32_t>(
+                                 prepared->eleventh_compiled_block_words.size() *
+                                 4U);
+    result.eleventh_words =
+        std::move(prepared->eleventh_compiled_block_words);
+    result.twelfth_begin_pc = prepared->twelfth_compiled_block;
+    result.twelfth_end_pc = prepared->twelfth_compiled_block +
+                            static_cast<std::uint32_t>(
+                                prepared->twelfth_compiled_block_words.size() *
+                                4U);
+    result.twelfth_words =
+        std::move(prepared->twelfth_compiled_block_words);
+    result.thirteenth_begin_pc = prepared->thirteenth_compiled_block;
+    result.thirteenth_end_pc =
+        prepared->thirteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->thirteenth_compiled_block_words.size() * 4U);
+    result.thirteenth_words =
+        std::move(prepared->thirteenth_compiled_block_words);
+    result.fourteenth_begin_pc = prepared->fourteenth_compiled_block;
+    result.fourteenth_end_pc =
+        prepared->fourteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->fourteenth_compiled_block_words.size() * 4U);
+    result.fourteenth_words =
+        std::move(prepared->fourteenth_compiled_block_words);
+    result.fifteenth_begin_pc = prepared->fifteenth_compiled_block;
+    result.fifteenth_end_pc =
+        prepared->fifteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->fifteenth_compiled_block_words.size() * 4U);
+    result.fifteenth_words =
+        std::move(prepared->fifteenth_compiled_block_words);
+    result.sixteenth_begin_pc = prepared->sixteenth_compiled_block;
+    result.sixteenth_end_pc =
+        prepared->sixteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->sixteenth_compiled_block_words.size() * 4U);
+    result.sixteenth_words =
+        std::move(prepared->sixteenth_compiled_block_words);
+    result.seventeenth_begin_pc = prepared->seventeenth_compiled_block;
+    result.seventeenth_end_pc =
+        prepared->seventeenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->seventeenth_compiled_block_words.size() * 4U);
+    result.seventeenth_words =
+        std::move(prepared->seventeenth_compiled_block_words);
+    result.eighteenth_begin_pc = prepared->eighteenth_compiled_block;
+    result.eighteenth_end_pc =
+        prepared->eighteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->eighteenth_compiled_block_words.size() * 4U);
+    result.eighteenth_words =
+        std::move(prepared->eighteenth_compiled_block_words);
+    result.nineteenth_begin_pc = prepared->nineteenth_compiled_block;
+    result.nineteenth_end_pc =
+        prepared->nineteenth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->nineteenth_compiled_block_words.size() * 4U);
+    result.nineteenth_words =
+        std::move(prepared->nineteenth_compiled_block_words);
+    result.twentieth_begin_pc = prepared->twentieth_compiled_block;
+    result.twentieth_end_pc =
+        prepared->twentieth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twentieth_compiled_block_words.size() * 4U);
+    result.twentieth_words =
+        std::move(prepared->twentieth_compiled_block_words);
+    result.twenty_first_begin_pc = prepared->twenty_first_compiled_block;
+    result.twenty_first_end_pc =
+        prepared->twenty_first_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_first_compiled_block_words.size() * 4U);
+    result.twenty_first_words =
+        std::move(prepared->twenty_first_compiled_block_words);
+    result.twenty_second_begin_pc = prepared->twenty_second_compiled_block;
+    result.twenty_second_end_pc =
+        prepared->twenty_second_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_second_compiled_block_words.size() * 4U);
+    result.twenty_second_words =
+        std::move(prepared->twenty_second_compiled_block_words);
+    result.twenty_third_begin_pc = prepared->twenty_third_compiled_block;
+    result.twenty_third_end_pc =
+        prepared->twenty_third_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_third_compiled_block_words.size() * 4U);
+    result.twenty_third_words =
+        std::move(prepared->twenty_third_compiled_block_words);
+    result.twenty_fourth_begin_pc = prepared->twenty_fourth_compiled_block;
+    result.twenty_fourth_end_pc =
+        prepared->twenty_fourth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_fourth_compiled_block_words.size() * 4U);
+    result.twenty_fourth_words =
+        std::move(prepared->twenty_fourth_compiled_block_words);
+    result.twenty_fifth_begin_pc = prepared->twenty_fifth_compiled_block;
+    result.twenty_fifth_end_pc =
+        prepared->twenty_fifth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_fifth_compiled_block_words.size() * 4U);
+    result.twenty_fifth_words =
+        std::move(prepared->twenty_fifth_compiled_block_words);
+    result.twenty_sixth_begin_pc = prepared->twenty_sixth_compiled_block;
+    result.twenty_sixth_end_pc =
+        prepared->twenty_sixth_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_sixth_compiled_block_words.size() * 4U);
+    result.twenty_sixth_words =
+        std::move(prepared->twenty_sixth_compiled_block_words);
+    result.twenty_seventh_begin_pc = prepared->twenty_seventh_compiled_block;
+    result.twenty_seventh_end_pc =
+        prepared->twenty_seventh_compiled_block +
+        static_cast<std::uint32_t>(
+            prepared->twenty_seventh_compiled_block_words.size() * 4U);
+    result.twenty_seventh_words =
+        std::move(prepared->twenty_seventh_compiled_block_words);
     std::uint32_t first_format = 0U;
-    if (descriptor.formats.empty() ||
+    std::uint32_t second_format = 0U;
+    std::uint32_t third_format = 0U;
+    std::uint32_t fourth_format = 0U;
+    std::uint32_t fifth_format = 0U;
+    std::uint32_t sixth_format = 0U;
+    std::uint32_t seventh_format = 0U;
+    std::uint32_t eighth_format = 0U;
+    std::uint32_t ninth_format = 0U;
+    if (descriptor.formats.size() < 9U ||
         !checked_add(descriptor.load_address,
                      descriptor.formats.front().relative_address,
-                     first_format)) {
+                     first_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[1U].relative_address,
+                     second_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[2U].relative_address,
+                     third_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[3U].relative_address,
+                     fourth_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[4U].relative_address,
+                     fifth_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[5U].relative_address,
+                     sixth_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[6U].relative_address,
+                     seventh_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[7U].relative_address,
+                     eighth_format) ||
+        !checked_add(descriptor.load_address,
+                     descriptor.formats[8U].relative_address,
+                     ninth_format)) {
       throw std::logic_error(
           "registered cpu_branch first-output policy is inconsistent");
     }
-    const auto resume = result.third_end_pc;
+    const auto first_resume = result.third_end_pc;
+    const auto second_resume = result.seventh_end_pc;
+    const auto third_resume = result.ninth_end_pc;
+    const auto fourth_resume = result.eleventh_end_pc;
+    const auto fifth_resume = result.thirteenth_end_pc;
+    const auto sixth_resume = result.seventeenth_end_pc;
+    const auto seventh_resume = result.nineteenth_end_pc;
+    const auto eighth_resume = result.twenty_third_end_pc;
+    const auto ninth_resume = result.twenty_fifth_end_pc;
     auto authority = std::make_shared<PreparedCpuBranchAuthority>(
         std::move(prepared->loaded), prepared->memory, descriptor,
-        prepared->main.provenance, prepared->output, first_format, resume);
+        prepared->main.provenance, prepared->output, first_format,
+        first_resume, second_format, second_resume, third_format,
+        third_resume, fourth_format, fourth_resume, fifth_format,
+        fifth_resume, sixth_format, sixth_resume, seventh_format,
+        seventh_resume, eighth_format, eighth_resume, ninth_format,
+        ninth_resume);
     result.memory = std::shared_ptr<pmm::MachineMemory>(
         authority, authority->memory.get());
     result.authority_ = std::move(authority);
@@ -1145,9 +2831,16 @@ CpuBranchFirstOutputResult service_cpu_branch_first_output(
       return reject(CpuBranchFirstOutputStatus::NotReady,
                     "cpu_branch first-output authority is not ready");
     }
-    if (authority->serviced) {
+    if (authority->first_serviced) {
+      authority->boundary.discard_observation();
       return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
                     "cpu_branch first output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 27U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch first output lacks an exact scheduler "
+                    "observation receipt");
     }
     if (prepared.memory == nullptr ||
         prepared.memory.get() != authority->memory.get() ||
@@ -1168,12 +2861,10 @@ CpuBranchFirstOutputResult service_cpu_branch_first_output(
       return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
                     "cpu_branch first-output prepared identity changed");
     }
-    if (authority->boundary.kind() != BoundaryKind::FormatOutput) {
-      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
-                    "cpu_branch first output boundary was not observed");
-    }
+    constexpr std::uint64_t kFirstOutputCycle = 27U;
     if (!coherent_frontier(prepared.main, authority->output) ||
-        prepared.main.read_gpr(31U) != authority->resume ||
+        prepared.main.retired_cycles != kFirstOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->first_resume ||
         prepared.main.read_gpr(4U) != authority->first_format) {
       return reject(CpuBranchFirstOutputStatus::OutputRejected,
                     "cpu_branch first output frontier is not the pinned call");
@@ -1196,8 +2887,8 @@ CpuBranchFirstOutputResult service_cpu_branch_first_output(
                             authority->output, 0U, kFirstOutputBytes,
                             staged_transcript, detail) ||
         staged_transcript.size() != kFirstOutputBytes ||
-        staged_state.pc != authority->resume ||
-        staged_state.next_pc != authority->resume + 4U ||
+        staged_state.pc != authority->first_resume ||
+        staged_state.next_pc != authority->first_resume + 4U ||
         staged_state.in_delay_slot ||
         staged_state.delay_slot_owner_pc != 0U ||
         staged_state.read_gpr(2U) !=
@@ -1218,7 +2909,896 @@ CpuBranchFirstOutputResult service_cpu_branch_first_output(
     prepared.main.next_pc = staged_state.next_pc;
     prepared.main.in_delay_slot = false;
     prepared.main.delay_slot_owner_pc = 0U;
-    authority->serviced = true;
+    authority->first_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_second_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch second-output authority is not ready");
+    }
+    if (!authority->first_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch second output precedes the first service");
+    }
+    if (authority->second_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch second output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 54U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch second output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch second-output prepared identity changed");
+    }
+    constexpr std::uint64_t kSecondOutputCycle = 54U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kSecondOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->second_resume ||
+        prepared.main.read_gpr(4U) != authority->second_format) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch second output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kSecondOutputBytes = 25U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kSecondOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kSecondOutputBytes ||
+        staged_state.pc != authority->second_resume ||
+        staged_state.next_pc != authority->second_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kSecondOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch second output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->second_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_third_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch third-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch third output precedes an earlier service");
+    }
+    if (authority->third_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch third output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 69U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch third output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch third-output prepared identity changed");
+    }
+    constexpr std::uint64_t kThirdOutputCycle = 69U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kThirdOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->third_resume ||
+        prepared.main.read_gpr(4U) != authority->third_format) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch third output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kThirdOutputBytes = 23U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kThirdOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kThirdOutputBytes ||
+        staged_state.pc != authority->third_resume ||
+        staged_state.next_pc != authority->third_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kThirdOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch third output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->third_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_fourth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch fourth-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch fourth output precedes an earlier service");
+    }
+    if (authority->fourth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch fourth output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 84U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch fourth output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch fourth-output prepared identity changed");
+    }
+    constexpr std::uint64_t kFourthOutputCycle = 84U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kFourthOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->fourth_resume ||
+        prepared.main.read_gpr(4U) != authority->fourth_format) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch fourth output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kFourthOutputBytes = 29U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kFourthOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kFourthOutputBytes ||
+        staged_state.pc != authority->fourth_resume ||
+        staged_state.next_pc != authority->fourth_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kFourthOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch fourth output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->fourth_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_fifth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch fifth-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced || !authority->fourth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch fifth output precedes an earlier service");
+    }
+    if (authority->fifth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch fifth output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 99U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch fifth output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch fifth-output prepared identity changed");
+    }
+    constexpr std::uint64_t kFifthOutputCycle = 99U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kFifthOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->fifth_resume ||
+        prepared.main.read_gpr(4U) != authority->fifth_format ||
+        prepared.main.read_gpr(5U) != 2U) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch fifth output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kFifthOutputBytes = 28U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kFifthOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kFifthOutputBytes ||
+        staged_transcript != "jalr: rs/rd match: 00000002\n" ||
+        staged_state.pc != authority->fifth_resume ||
+        staged_state.next_pc != authority->fifth_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kFifthOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch fifth output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->fifth_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_sixth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch sixth-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced || !authority->fourth_serviced ||
+        !authority->fifth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch sixth output precedes an earlier service");
+    }
+    if (authority->sixth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch sixth output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 125U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch sixth output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch sixth-output prepared identity changed");
+    }
+    constexpr std::uint64_t kSixthOutputCycle = 125U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kSixthOutputCycle ||
+        prepared.main.read_gpr(31U) != authority->sixth_resume ||
+        prepared.main.read_gpr(4U) != authority->sixth_format ||
+        prepared.main.read_gpr(5U) != 2U) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch sixth output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kSixthOutputBytes = 27U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kSixthOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kSixthOutputBytes ||
+        staged_transcript != "bltzal: ra order: 00000002\n" ||
+        staged_state.pc != authority->sixth_resume ||
+        staged_state.next_pc != authority->sixth_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kSixthOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch sixth output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->sixth_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_seventh_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch seventh-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced || !authority->fourth_serviced ||
+        !authority->fifth_serviced || !authority->sixth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch seventh output precedes an earlier service");
+    }
+    if (authority->seventh_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch seventh output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 139U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch seventh output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch seventh-output prepared identity changed");
+    }
+    constexpr std::uint64_t kSeventhOutputCycle = 139U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kSeventhOutputCycle ||
+        prepared.main.read_gpr(2U) != 0x08820000U ||
+        prepared.main.read_gpr(31U) != authority->seventh_resume ||
+        prepared.main.read_gpr(4U) != authority->seventh_format ||
+        prepared.main.read_gpr(5U) != 2U) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch seventh output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kSeventhOutputBytes = 28U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kSeventhOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kSeventhOutputBytes ||
+        staged_transcript != "bltzall: ra order: 00000002\n" ||
+        staged_state.pc != authority->seventh_resume ||
+        staged_state.next_pc != authority->seventh_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kSeventhOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch seventh output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->seventh_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_eighth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch eighth-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced || !authority->fourth_serviced ||
+        !authority->fifth_serviced || !authority->sixth_serviced ||
+        !authority->seventh_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch eighth output precedes an earlier service");
+    }
+    if (authority->eighth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch eighth output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 165U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch eighth output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch eighth-output prepared identity changed");
+    }
+    constexpr std::uint64_t kEighthOutputCycle = 165U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kEighthOutputCycle ||
+        prepared.main.read_gpr(2U) != 0xffffffffU ||
+        prepared.main.read_gpr(31U) != authority->eighth_resume ||
+        prepared.main.read_gpr(4U) != authority->eighth_format ||
+        prepared.main.read_gpr(5U) != 2U) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch eighth output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kEighthOutputBytes = 27U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kEighthOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kEighthOutputBytes ||
+        staged_transcript != "bgezal: ra order: 00000002\n" ||
+        staged_state.pc != authority->eighth_resume ||
+        staged_state.next_pc != authority->eighth_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kEighthOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch eighth output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->eighth_serviced = true;
+    return result;
+  } catch (const std::exception& error) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
+  } catch (...) {
+    return reject(CpuBranchFirstOutputStatus::HostFailure,
+                  "unknown host exception during cpu_branch output service");
+  }
+}
+
+CpuBranchFirstOutputResult service_cpu_branch_ninth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept {
+  const auto reject = [](const CpuBranchFirstOutputStatus status,
+                         std::string detail) {
+    CpuBranchFirstOutputResult result;
+    result.status = status;
+    result.detail = std::move(detail);
+    return result;
+  };
+  try {
+    const auto& authority = prepared.authority_;
+    if (!prepared.ready() || authority == nullptr) {
+      return reject(CpuBranchFirstOutputStatus::NotReady,
+                    "cpu_branch ninth-output authority is not ready");
+    }
+    if (!authority->first_serviced || !authority->second_serviced ||
+        !authority->third_serviced || !authority->fourth_serviced ||
+        !authority->fifth_serviced || !authority->sixth_serviced ||
+        !authority->seventh_serviced || !authority->eighth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch ninth output precedes an earlier service");
+    }
+    if (authority->ninth_serviced) {
+      authority->boundary.discard_observation();
+      return reject(CpuBranchFirstOutputStatus::AlreadyServiced,
+                    "cpu_branch ninth output was already serviced");
+    }
+    if (!authority->boundary.consume_observation(
+            BoundaryKind::FormatOutput, prepared.main, 179U)) {
+      return reject(CpuBranchFirstOutputStatus::BoundaryNotObserved,
+                    "cpu_branch ninth output lacks an exact scheduler "
+                    "observation receipt");
+    }
+    if (prepared.memory == nullptr ||
+        prepared.memory.get() != authority->memory.get() ||
+        authority->loaded.memory.get() != authority->installation_owner ||
+        authority->installation_owner == nullptr ||
+        prepared.main.core != pc::CoreId::Main || !prepared.main.runnable ||
+        prepared.media_engine.core != pc::CoreId::MediaEngine ||
+        prepared.media_engine.runnable ||
+        prepared.main.provenance.module != authority->provenance.module ||
+        prepared.main.provenance.segment != authority->provenance.segment ||
+        prepared.main.provenance.edge != authority->provenance.edge ||
+        prepared.main.provenance.post_relocation_digest !=
+            authority->provenance.post_relocation_digest ||
+        prepared.main.provenance.last_executable_writer !=
+            authority->provenance.last_executable_writer ||
+        prepared.main.provenance.instruction_visibility_epoch !=
+            authority->provenance.instruction_visibility_epoch) {
+      return reject(CpuBranchFirstOutputStatus::IdentityMismatch,
+                    "cpu_branch ninth-output prepared identity changed");
+    }
+    constexpr std::uint64_t kNinthOutputCycle = 179U;
+    if (!coherent_frontier(prepared.main, authority->output) ||
+        prepared.main.retired_cycles != kNinthOutputCycle ||
+        prepared.main.read_gpr(2U) != 0x08820000U ||
+        prepared.main.read_gpr(31U) != authority->ninth_resume ||
+        prepared.main.read_gpr(4U) != authority->ninth_format ||
+        prepared.main.read_gpr(5U) != 2U) {
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    "cpu_branch ninth output frontier is not the pinned call");
+    }
+
+    std::string detail;
+    if (!verify_fingerprint(*authority->memory, prepared.main,
+                            authority->fixture.load_address,
+                            authority->fixture.semihost_output_fingerprint,
+                            detail)) {
+      return reject(CpuBranchFirstOutputStatus::LiveFingerprintMismatch,
+                    "live semihost " + detail);
+    }
+
+    auto staged_state = prepared.main;
+    std::string staged_transcript;
+    constexpr std::size_t kNinthOutputBytes = 28U;
+    if (!format_output_call(*authority->memory, staged_state,
+                            authority->loaded, authority->fixture,
+                            authority->output, 0U, kNinthOutputBytes,
+                            staged_transcript, detail) ||
+        staged_transcript.size() != kNinthOutputBytes ||
+        staged_transcript != "bgezall: ra order: 00000002\n" ||
+        staged_state.pc != authority->ninth_resume ||
+        staged_state.next_pc != authority->ninth_resume + 4U ||
+        staged_state.in_delay_slot ||
+        staged_state.delay_slot_owner_pc != 0U ||
+        staged_state.read_gpr(2U) !=
+            static_cast<std::uint32_t>(kNinthOutputBytes)) {
+      if (detail.empty()) {
+        detail = "cpu_branch ninth output violated its fixed service policy";
+      }
+      return reject(CpuBranchFirstOutputStatus::OutputRejected,
+                    std::move(detail));
+    }
+
+    CpuBranchFirstOutputResult result;
+    result.status = CpuBranchFirstOutputStatus::Serviced;
+    result.output_calls = 1U;
+    result.transcript = std::move(staged_transcript);
+    prepared.main.write_gpr(2U, staged_state.read_gpr(2U));
+    prepared.main.pc = staged_state.pc;
+    prepared.main.next_pc = staged_state.next_pc;
+    prepared.main.in_delay_slot = false;
+    prepared.main.delay_slot_owner_pc = 0U;
+    authority->ninth_serviced = true;
     return result;
   } catch (const std::exception& error) {
     return reject(CpuBranchFirstOutputStatus::HostFailure, error.what());
@@ -1233,7 +3813,7 @@ static RunResult run_internal(const std::string& artifact_path,
                                const std::size_t instruction_budget,
                                const std::size_t transcript_budget) {
   if (transcript_budget == 0U ||
-      transcript_budget > fixture.default_transcript_bytes) {
+      transcript_budget > fixture.maximum_transcript_bytes) {
     return reject_manifest("corpus transcript budget is outside its fixture");
   }
   auto preparation = prepare_registered_fixture(artifact_path, fixture);
@@ -1403,9 +3983,14 @@ bool apply_rejection_probe(FixtureDescriptor& fixture,
           fixture.test_main_relative_address;
       return true;
     case RejectionProbe::EntryAtImport:
-      fixture.test_main_relative_address =
-          fixture.artifact_id == "pspautotests/cpu/lsu/lsu.prx" ? 0x15624U
-                                                                  : 0x175e8U;
+      if (fixture.artifact_id == "pspautotests/cpu/lsu/lsu.prx") {
+        fixture.test_main_relative_address = 0x15624U;
+      } else if (fixture.artifact_id ==
+                 "pspautotests/cpu/cpu_alu/cpu_alu.prx") {
+        fixture.test_main_relative_address = 0x1c5e4U;
+      } else {
+        fixture.test_main_relative_address = 0x175e8U;
+      }
       fixture.test_main_fingerprint = {
           fixture.test_main_relative_address,
           {{0x03e00008U, 0x00000000U, 0x03e00008U, 0x00000000U}}};
@@ -1436,16 +4021,36 @@ bool apply_rejection_probe(FixtureDescriptor& fixture,
       if (fixture.formats.empty() || fixture.formats.front().bytes.empty()) {
         return false;
       }
-      fixture.formats.front().bytes.front() ^= 1;
+      fixture.formats.front().bytes.back() ^= 1;
+      return true;
+    case RejectionProbe::FormatGrammarMismatch:
+      if (fixture.formats.empty()) return false;
+      fixture.formats.front().kind = FormatKind::Hex64Lower16;
+      return true;
+    case RejectionProbe::DisallowedStaticStringAddress:
+      if (fixture.static_strings.empty()) return false;
+      fixture.static_strings.erase(fixture.static_strings.begin());
+      return true;
+    case RejectionProbe::StaticStringContentMismatch:
+      if (fixture.static_strings.empty() ||
+          fixture.static_strings.front().bytes.empty()) {
+        return false;
+      }
+      fixture.static_strings.front().bytes.front() ^= 1;
       return true;
     case RejectionProbe::InvalidPutcharValue:
       if (!fixture.has_putchar) return false;
       fixture.semihost_putchar_value = '\r';
       return true;
     case RejectionProbe::OutputAtImport:
-      fixture.semihost_output_relative_address =
-          fixture.artifact_id == "pspautotests/cpu/lsu/lsu.prx" ? 0x15624U
-                                                                  : 0x175e8U;
+      if (fixture.artifact_id == "pspautotests/cpu/lsu/lsu.prx") {
+        fixture.semihost_output_relative_address = 0x15624U;
+      } else if (fixture.artifact_id ==
+                 "pspautotests/cpu/cpu_alu/cpu_alu.prx") {
+        fixture.semihost_output_relative_address = 0x1c5e4U;
+      } else {
+        fixture.semihost_output_relative_address = 0x175e8U;
+      }
       fixture.semihost_output_fingerprint = {
           fixture.semihost_output_relative_address,
           {{0x03e00008U, 0x00000000U, 0x03e00008U, 0x00000000U}}};

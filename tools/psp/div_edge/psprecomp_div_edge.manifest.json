@@ -1,0 +1,9 @@
+{
+  "payload_version": "1",
+  "probe_id": "HW-CPU-001",
+  "prx_sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+  "schema": "psprecomp.div-edge-payload-manifest.v1",
+  "sequence_words_sha256": "3dd21eb61a71b9f09cca06832c2a4822afcfa46fdec8abf5ea5089ee1ba7d288",
+  "source_bundle_sha256": "58b7384e8c6233bae246ca6db45817e92a188bd76c6cb2f2af30c845cb4d4011",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

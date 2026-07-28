@@ -1,0 +1,267 @@
+{
+  "capture_date": "2026-07-28",
+  "identity": {
+    "devkit_version_raw": "0x06060010",
+    "model_code": 0,
+    "model_family": "PSP-1000 family",
+    "prx_sha256": "cd8ef4686eb8e1e44625967dbce28a572adb63997f977ca2ada48b8eceed359a",
+    "sequence_words_sha256": "8c6477e366cee8e7627542938afc3e3f99dc72a5df43c716d962f6cd57d839b9",
+    "source_bundle_sha256": "62267b814c22d1d6f97b493cf411c5d6a622a6f15daf2e2107ac6b5c3ba1eb22",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "probe_id": "HW-CPU-002-LLSC-001",
+  "protocol": {
+    "attempts": 3,
+    "first_pass_clean_attempts": 3,
+    "postflight_module_absent": true,
+    "postflight_psplink_responsive": true,
+    "recovery_commands": 0,
+    "trials_per_case_per_attempt": 32
+  },
+  "results": {
+    "all_cases_stable_without_voting": true,
+    "cases": [
+      {
+        "anomaly_count": 0,
+        "case": "baseline",
+        "observations": 96,
+        "observed_sc_result": 1
+      },
+      {
+        "anomaly_count": 0,
+        "case": "load_control",
+        "observations": 96,
+        "observed_sc_result": 1
+      },
+      {
+        "anomaly_count": 0,
+        "case": "same_store",
+        "observations": 96,
+        "observed_sc_result": 1
+      },
+      {
+        "anomaly_count": 0,
+        "case": "near_store_plus_4",
+        "observations": 96,
+        "observed_sc_result": 1
+      },
+      {
+        "anomaly_count": 0,
+        "case": "far_store_plus_4096",
+        "observations": 96,
+        "observed_sc_result": 1
+      }
+    ],
+    "control_gate_passed": true,
+    "semantic_claim_eligible": true
+  },
+  "runs": [
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/cleanup.stdout.log",
+          "sha256": "aa788a04b7be5ba48b76c4ae47980ad13b0fb360c3a8caa6db3d867b73605b9f",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/launch.stdout.log",
+          "sha256": "36848edb8338b336056939566b22cbc714200c4d21dd51d7c06f333c1907e613",
+          "size": 87
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/normalized.json",
+          "sha256": "f284ad0c7b0692ff92cabfea45daa5243f70dfb3e0398fa7714eb718192d9f65",
+          "size": 35842
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/result.raw.bin",
+          "sha256": "6b8e34c8c3801945642999707e729c8dbc072a303bdd56b3bf1fb35aa5ebd6a6",
+          "size": 2792
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-1/served/psprecomp_llsc_local.prx",
+          "sha256": "cd8ef4686eb8e1e44625967dbce28a572adb63997f977ca2ada48b8eceed359a",
+          "size": 3378
+        }
+      },
+      "module_uid": "0x04064A13",
+      "run_id": 1
+    },
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/cleanup.stdout.log",
+          "sha256": "4a4042364e6802937ffaf09b9823bd6e720397ebe06f9e28f029d725e123f148",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/launch.stdout.log",
+          "sha256": "f0514dab1ea18dde1a4f3a65da7267725892cadce7302e1438401cad41b546a1",
+          "size": 87
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/normalized.json",
+          "sha256": "49c7b2ed79cb253f56cf8dba78ecdb34e58b07595d5332c06c13e9932ea5b168",
+          "size": 35842
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/result.raw.bin",
+          "sha256": "819df26415082cb472497bc5b21e7d8d25fa6966fd4b662c14accd65bb6a5023",
+          "size": 2792
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-2/served/psprecomp_llsc_local.prx",
+          "sha256": "cd8ef4686eb8e1e44625967dbce28a572adb63997f977ca2ada48b8eceed359a",
+          "size": 3378
+        }
+      },
+      "module_uid": "0x04064A2B",
+      "run_id": 2
+    },
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/cleanup.stdout.log",
+          "sha256": "a01cbf655094908971750dbb5f8fafdde56d39d88cd886fa347529f6166370d0",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/launch.stdout.log",
+          "sha256": "02b45031ee6d283aea6e316de911b4d54cde51032bd705680223e057dac3a153",
+          "size": 87
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/normalized.json",
+          "sha256": "3ee99bb792f23a2c1dceeecbb93bc703899d7310a0c94930f79673e8204b0954",
+          "size": 35842
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/result.raw.bin",
+          "sha256": "2b3c25fee23c5f9349c1bffe4a603b88aed40c6d52c62c2d100d402956c8c2cb",
+          "size": 2792
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/llsc-live-20260728-02/run-3/served/psprecomp_llsc_local.prx",
+          "sha256": "cd8ef4686eb8e1e44625967dbce28a572adb63997f977ca2ada48b8eceed359a",
+          "size": 3378
+        }
+      },
+      "module_uid": "0x04064A43",
+      "run_id": 3
+    }
+  ],
+  "review": {
+    "review_date": "2026-07-28",
+    "review_status": "reviewed_bounded_acceptance",
+    "review_verdict": "Three first-pass-clean attempts independently reproduced byte-for-byte; the exact same-agent local windows are accepted and all wider reservation behavior remains excluded.",
+    "reviewer": "terra_live02_review"
+  },
+  "schema": "psprecomp.hardware-llsc-local-acceptance.v1",
+  "scope": {
+    "accepted": [
+      "main-cpu-aligned-module-owned-user-ram",
+      "exact-baseline-window",
+      "exact-load-control-plus-4-window",
+      "exact-same-word-ordinary-store-window",
+      "exact-ordinary-store-plus-4-window",
+      "exact-ordinary-store-plus-4096-window",
+      "same-agent-ordinary-store-does-not-unconditionally-clear-reservation"
+    ],
+    "excluded": [
+      "reservation-granularity",
+      "address-aliases-or-physical-identity",
+      "different-sc-address",
+      "fault-or-exception-semantics",
+      "interrupt-semantics",
+      "scheduler-or-cross-thread-invalidation",
+      "media-engine-semantics",
+      "dma-or-ge-invalidation",
+      "cache-instructions-or-cache-apis",
+      "long-instruction-gaps",
+      "sc-after-sc",
+      "global-ll-sc-runtime-promotion"
+    ]
+  },
+  "shared_artifacts": {
+    "aggregate": {
+      "path": "../psp-probe-host/llsc-live-20260728-02/aggregate.json",
+      "sha256": "6270fdbf69e853a46ec70a2fdb08eecc0b2fe19563b51d7e8a2ca5d4c5ee762e",
+      "size": 3869
+    },
+    "manifest": {
+      "path": "../psp-probe-host/llsc-live-20260728-02/psprecomp_llsc_local.manifest.json",
+      "sha256": "91b17ba04485a985a5486f90bce5c0f883604ee3bbd654c7378493467ce7ddc4",
+      "size": 489
+    },
+    "static_inspection": {
+      "path": "../psp-probe-host/llsc-live-20260728-02/static-inspection.json",
+      "sha256": "fe2484dd059403a193f4748ba0267ed3867334cf1d5972a66887076fab247dc0",
+      "size": 1830
+    },
+    "trace_profile": {
+      "path": "docs/hardware-results/PSP-1000-660ME-20260728.profile.json",
+      "sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+      "size": 3465
+    }
+  }
+}

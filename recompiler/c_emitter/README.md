@@ -22,9 +22,72 @@ exit immediately before the NOP resumes through one of the exact static delay
 descriptors; a normal entry at that NOP PC is rejected.
 
 This spike does not provide general block discovery/registration, nonempty
-artifact identity, precise guest exception entry, general delay slots, or the
-final emitted memory fast path. Those boundaries remain required before this
-can be claimed as general M1 coverage.
+artifact identity, precise guest exception entry, or general delay slots.
+Those boundaries remain required before this can be claimed as general M1
+coverage.
+
+## Bounded general Main block
+
+`emit_main_block_c` is the first corpus-shaped emitter rather than a
+fixture-shaped checkpoint. It accepts one to 128 words with exact grammar
+
+```text
+L   = zero-word NOP | ADDIU | ADDU | LUI | LW | SW
+C   = J | JAL | JR | JALR | BEQ | BNE
+CL  = BEQL | BNEL
+D   = zero-word NOP | ADDIU | ADDU | LUI
+B   = L+ | L* C D | L* CL D
+```
+
+The request carries nonempty immutable module, segment, edge, relocated-image
+digest, last-writer, and nonzero instruction-visibility identity. It describes
+only an ordinary entry; a standalone delay-slot entry or stray delay owner is
+rejected. All words are decoded, execution-gated, canonicalized, and checked
+against the complete topology before source generation starts, so failure
+never exposes a partial C translation.
+
+Generated `LW` and `SW` call exact guarded Main memory operations. Non-likely
+terminal control calls one exact guarded Main control operation. `BEQL` and
+`BNEL` call a separate exact operation which returns a taken-delay decision
+only after atomically retiring the live branch; generated C lexically guards
+the delay fetch and body with that decision. The not-taken route annuls the
+delay without fetching it. Those calls receive only the runtime, instruction
+PC, and expected live word; no generated effective address, memory
+value/width, branch condition, link, or destination crosses the ABI. Linear
+and controlled blocks both leave to outer dispatch, and an exit between a
+taken terminal and its delay preserves the architectural delay frontier for
+noncompiled resumption. Other likely branches, link branches, memory in a
+delay slot, byte/half/merge/atomic memory, exception control, and every other
+linear instruction remain outside this tranche. `LUI` is safe in a delay
+because it has no memory, exception, or control effect beyond its decoded GPR
+write; its live word is still guarded at the architectural delay PC before
+retirement.
+
+The focused mixed-block fixture also emits a C11 program manifest whose
+integer ID is bound to the exact generated descriptor. The production
+registry and outer Main dispatcher select and invoke that generated body once,
+matching the interpreter's complete CPU and scalar-memory result. A separate
+seven-retire invocation stops after terminal `BEQ`, exposes the exact delay
+frontier, and resumes its final instruction through the interpreter. This
+proves one explicit registered entry; it is not automatic block discovery.
+Additional compiled-C differentials cover taken and annulled `BEQL`/`BNEL`,
+including a missing annulled delay, a one-budget taken delay frontier, and a
+mutated taken delay. They are direct generated-block probes and add no
+registration. An exact real-shape `BEQ 0x08804120` plus
+`LUI 0x08804124` differential covers both non-likely branch outcomes, the
+decoded high-half write, and live delay mismatch after the branch retires.
+
+`plan_main_block_prefix` reuses the same validator without generating source.
+It returns the shortest prefix ending in a supported terminal and safe delay,
+or distinguishes a still-incomplete prefix from a fatal rejection up to the
+128-word bound. The same successful decode returns exact terminal kind, PCs,
+raw word, direct target/fallthrough/link fields, and register operands without
+authorizing any target. The PRX discovery layer uses that evidence only after
+authoritative offline entry cataloging to classify one unconsumed successor
+frontier. That wrapper binds the request identity to shared canonical
+module/root/segment encodings and the whole relocated-image digest before
+returning the request; the emitter remains unaware of PRX loading and performs
+no canonicalization or hashing itself.
 
 The first real-program extension emits one ordinary Main call block with exact
 nonempty identity. It admits a canonically decoded linear body of `ADDIU`,
@@ -39,11 +102,14 @@ instruction/control topology, not a general basic-block emitter.
 The second real-program consumer is the exact 11-word `test_jal` entry prefix
 at `[0x08804340,0x0880436c)`. The narrow topology adds one canonical scalar
 `LW` in the linear body and one linear `ADDIU` as the terminal JAL delay slot.
-`LW` uses the combined runtime load-and-retire operation exactly once; the
-delay slot is fetched and guarded normally, then overwrites `ra` before block
-leave. Other loads, other delay instructions, early control, missing or extra
-words, and noncanonical encodings reject atomically. This is not general call,
-load, delay-slot, or whole-function lowering.
+Linear `LW` and `SW` now use exact guarded Main-runtime operations that derive
+their register indices, signed displacement, effective address, value, and
+four-byte width from the validated live word, then retire atomically. Generated
+C supplies no memory operands. The delay slot is fetched and guarded normally,
+then overwrites `ra` before block leave. Other loads, other delay instructions,
+early control, missing or extra words, and noncanonical encodings reject
+atomically. This is not general call, load, delay-slot, or whole-function
+lowering.
 
 The third exact consumer, `[0x08804378,0x08804398)`, adds canonical `LUI` to
 the linear body and uses the already supported scalar `ADDU` form as the JAL
@@ -51,3 +117,79 @@ delay instruction. LUI writes its decoded 16-bit immediate shifted into the
 high half through the normal staged GPR ABI; it is not routed through the ADDU
 fallback. This admits the relocation-pinned output-call setup only. Other
 immediate operations and delay-slot forms remain rejected.
+
+The fourth consumer, `[0x08804398,0x088043ac)`, extends the same narrow
+transfer topology to one terminal canonical `JR`. Generated C reads the live
+source GPR, retires the delayed transfer without writing a link register, and
+executes the linear `ADDIU` delay slot before leaving to the dispatcher.
+
+The transfer topology now also permits an empty linear body and one terminal
+canonical `JALR`. The first two consumers are the two-word `test_jalr` caller
+and its 12-word callee entry. JALR reads the decoded source GPR into a host
+temporary before staging the decoded destination link, so `rs==rd` preserves
+the architectural target. The transfer and non-NOP ADDIU delay still retire
+through the authoritative runtime and return to outer dispatch.
+
+The same terminal-JAL topology now emits implementation 307, the exact
+eight-word `[0x088043e4,0x08804404)` continuation to the second output
+boundary. This adds no broader ISA claim: it composes the already admitted
+ADDU/SW/LUI/ADDIU/LW/JAL forms while pinning their relocated words, live
+delay state, and outer-dispatch handoff.
+
+Implementation 309 requires a canonical zero-word NOP in the linear body
+rather than only in a terminal delay slot. The emitter now admits that one
+encoding as a true NOP: it emits the guarded instruction fetch and retirement
+but no synthetic GPR read or write. Nonzero SLL encodings remain rejected.
+Implementation 308 separately exercises JALR with decoded destination `v0`;
+the emitter still captures the source target before staging that link.
+
+Implementation 310 exercises the same decoded `v0` destination with a
+non-NOP ADDIU delay: generated C reads the JALR source, stages link
+`0x08804464`, retires the delayed transfer, and only then writes `v0=1`
+while retiring the delay. Implementation 311 reuses the canonical linear NOP
+and existing output-call forms. This adds no opcode surface; it pins the
+source-before-link and link-before-delay ordering required by the real words.
+
+Implementation 312 turns the synthetic `rs==rd` JALR probe into a real
+consumer: `jalr t0,t0` reads the old target into a host temporary before
+writing link `0x088044a8` to `t0`, then transfers through the temporary.
+Implementation 313 composes existing linear forms and an ADDU output delay
+that reads `fp`/zero and writes `sp`. No new opcode is admitted; the emitted
+source is checked for the exact alias and delay access ordering.
+
+Implementation 316 adds one bounded conditional-call topology: terminal
+non-likely `BLTZAL` with a linear `ADDIU` delay. Generated C reads the old
+source GPR, unconditionally stages `ra=PC+8`, tests the source sign bit at
+runtime, and retires a delayed transfer to either the decoded PC-relative
+target or the `PC+8` fallthrough. Both outcomes execute the delay; the real
+delay then overwrites `ra` with `2`. The emitter does not specialize the
+fixture's taken path. Other conditional calls and other BLTZAL delay
+instructions remain rejected.
+
+Implementation 318 adds only terminal `BLTZALL` with one linear `ADDIU`
+delay. One atomic compiled-runtime operation owns the branch fetch, signed
+test, unconditional link, and taken-versus-annulled PC transition. Generated
+C neither rereads the source nor separately writes the link or retires the
+branch. The delay fetch, reads, write, and retirement are lexically contained
+by the runtime operation's `delay_executes` result, so the untaken route
+annuls the delay without exposing partial delay effects. Other likely controls
+and other BLTZALL delay instructions remain rejected at that checkpoint.
+
+Implementation 322 extends the non-likely conditional-call lane only with
+terminal `BGEZAL` and one linear `ADDIU` delay. Generated C captures the old
+source before writing `ra=PC+8` unconditionally, selects the target when the
+captured value is signed nonnegative and the `PC+8` fallthrough otherwise,
+then executes the delay on both routes. The real zero-valued source takes
+`0x088045c8`, links `0x088045bc`, and lets the delay overwrite `ra=2`.
+Synthetic negative and `rs==ra` cases prevent taken-path specialization and
+post-link source reads. Other branch families and other BGEZAL delay
+instructions remain rejected.
+
+Implementation 324 adds terminal `BGEZALL` with one linear `ADDIU` delay.
+Generated C delegates the exact opcode guard, source-before-link read,
+unconditional link, and taken-delay/untaken-annul transition to one atomic
+runtime operation. It emits the delay body only when the operation returns
+`delay_executes`; an annulled path cannot fetch or partially execute a mutated
+delay. Synthetic `rs==ra` taken and untaken cases reject post-link source
+reads, taken-path specialization, and accidental non-likely behavior. Other
+likely controls and other BGEZALL delay forms remain rejected.

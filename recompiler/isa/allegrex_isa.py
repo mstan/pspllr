@@ -60,6 +60,13 @@ FT = Operand("ft", 16, 5)
 FS = Operand("fs", 11, 5)
 FD = Operand("fd", 6, 5)
 VPR7 = Operand("vpr7", 0, 7)
+VFPU_PAYLOAD16 = Operand("vfpu_payload16", 0, 16)
+VFPU_PAYLOAD21 = Operand("vfpu_payload21", 0, 21)
+VFPU_PAYLOAD23 = Operand("vfpu_payload23", 0, 23)
+VFPU_PAYLOAD24 = Operand("vfpu_payload24", 0, 24)
+VFPU_BIT20 = Operand("vfpu_bit20", 20, 1)
+VFPU_DEST8 = Operand("vfpu_dest8", 0, 8)
+VFPU_SIZE_HIGH = Operand("vfpu_size_high", 15, 1)
 PREFIX_ST = Operand("prefix_st", 0, 20)
 PREFIX_D = Operand("prefix_d", 0, 12)
 VT5 = Operand("vt5", 16, 5)
@@ -81,6 +88,23 @@ def i(name, opcode, operands=(RS, RT, IMM), **kw):
     return Row(name, word, operands, vectors=v(word), **kw)
 
 
+def vfpu_payload_row(name, match, payload, **kw):
+    return Row(name, match, (payload,), ("main",),
+               readiness="recognized_unimplemented", vectors=v(match), **kw)
+
+
+def vfpu_subtable_rows(base, entries):
+    return [
+        vfpu_payload_row(name, base | (selector << 16), VFPU_PAYLOAD16)
+        for selector, name in entries
+    ]
+
+
+def cop1_blocked_row(name, match, operands):
+    return Row(name, match, operands,
+               readiness="recognized_unimplemented", vectors=v(match))
+
+
 EXEC = {"readiness": "executable", "semantics_binding": "integer_core_v1"}
 SYSCALL_EXEC = {
     "readiness": "executable",
@@ -89,6 +113,10 @@ SYSCALL_EXEC = {
 BREAK_EXEC = {
     "readiness": "executable",
     "semantics_binding": "breakpoint_exception_v1",
+}
+SYNC_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "sync_barrier_v1",
 }
 COP0_TRANSFER_EXEC = {
     "readiness": "executable",
@@ -148,14 +176,15 @@ ROWS = [
     Row("break", 0x0D, (CODE20,), control="exception", vectors=v(0x0D),
         **BREAK_EXEC),
     # Allegrex defines only the exact zero-stype form of SYNC.
-    Row("sync", 0x0F, (), vectors=v(0x0F)),
+    Row("sync", 0x0F, (), vectors=v(0x0F), **SYNC_EXEC),
     r("mfhi", 0x10, (RD,), **EXEC), r("mthi", 0x11, (RS,), **EXEC),
     r("mflo", 0x12, (RD,), **EXEC), r("mtlo", 0x13, (RS,), **EXEC),
     r("clz", 0x16, (RS, RD), **EXEC), r("clo", 0x17, (RS, RD), **EXEC),
     r("mult", 0x18, (RS, RT), **EXEC), r("multu", 0x19, (RS, RT), **EXEC),
     r("div", 0x1A, (RS, RT), **EXEC), r("divu", 0x1B, (RS, RT), **EXEC),
     r("madd", 0x1C, (RS, RT), **EXEC), r("maddu", 0x1D, (RS, RT), **EXEC),
-    r("add", 0x20), r("addu", 0x21, **EXEC), r("sub", 0x22), r("subu", 0x23, **EXEC),
+    r("add", 0x20, **EXEC), r("addu", 0x21, **EXEC),
+    r("sub", 0x22, **EXEC), r("subu", 0x23, **EXEC),
     r("and", 0x24, **EXEC), r("or", 0x25, **EXEC),
     r("xor", 0x26, **EXEC), r("nor", 0x27, **EXEC),
     r("slt", 0x2A, **EXEC), r("sltu", 0x2B, **EXEC),
@@ -176,7 +205,7 @@ ROWS = [
     i("bne", 0x05, control="branch", **EXEC),
     i("blez", 0x06, (RS, IMM), control="branch", **EXEC),
     i("bgtz", 0x07, (RS, IMM), control="branch", **EXEC),
-    i("addi", 0x08), i("addiu", 0x09, **EXEC),
+    i("addi", 0x08, **EXEC), i("addiu", 0x09, **EXEC),
     i("slti", 0x0A, **EXEC), i("sltiu", 0x0B, **EXEC),
     i("andi", 0x0C, (RS, RT, UIMM), **EXEC),
     i("ori", 0x0D, (RS, RT, UIMM), **EXEC),
@@ -225,15 +254,48 @@ ROWS = [
     Row("mtc0_ebase", 0x4080C800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x4080C800)),
 
-    # Raw COP1 transport. Floating-point arithmetic and FCSR state are a
-    # separate tranche; these operations preserve all 32 payload bits.
+    # Raw COP1 transport preserves all 32 payload bits.
     Row("mfc1", 0x44000000, (RT, FPR), vectors=v(0x44000000),
         **COP1_TRANSFER_EXEC),
     Row("mtc1", 0x44800000, (RT, FPR), vectors=v(0x44800000),
         **COP1_TRANSFER_EXEC),
-    # MOV.S is an exact raw FPR copy; arithmetic and FCSR remain separate.
+    # MOV.S is an exact raw FPR copy.
     Row("movs", 0x46000006, (FS, FD), vectors=v(0x46000006),
         **COP1_MOVE_EXEC),
+    # Recognition-only scalar COP1 breadth, pinned to exact formats and
+    # functions present in the locked hardware-derived corpus. Unary and
+    # conversion forms retain FT=0. Comparisons retain FCC0 and all reserved
+    # bits 10..6 as zero. FCSR behavior, numerical edge cases, exception
+    # ordering, and execution semantics remain a separate hardware tranche.
+    *[
+        cop1_blocked_row(name, 0x46000000 | function, (FT, FS, FD))
+        for function, name in (
+            (0x00, "adds"), (0x01, "subs"),
+            (0x02, "muls"), (0x03, "divs"),
+        )
+    ],
+    *[
+        cop1_blocked_row(name, 0x46000000 | function, (FS, FD))
+        for function, name in (
+            (0x04, "sqrts"), (0x05, "abss"), (0x07, "negs"),
+            (0x0D, "truncws"), (0x0E, "ceilws"), (0x0F, "floorws"),
+            (0x24, "cvtws"),
+        )
+    ],
+    *[
+        cop1_blocked_row(name, 0x46000000 | function, (FT, FS))
+        for function, name in (
+            (0x30, "cfs"), (0x31, "cuns"),
+            (0x32, "ceqs"), (0x33, "cueqs"),
+            (0x34, "colts"), (0x35, "cults"),
+            (0x36, "coles"), (0x37, "cules"),
+            (0x38, "csfs"), (0x39, "cngles"),
+            (0x3A, "cseqs"), (0x3B, "cngls"),
+            (0x3C, "clts"), (0x3D, "cnges"),
+            (0x3E, "cles"), (0x3F, "cngts"),
+        )
+    ],
+    cop1_blocked_row("cvtsw", 0x46800020, (FS, FD)),
     # PSP hardware pins FCR0 and FCR25-28/31 reads. Unsupported control
     # indices and CTC1-to-FCR31 stay unknown until FP trap state is modeled.
     Row("cfc1_fcr0", 0x44400000, (RT,), ("main",), vectors=v(0x44400000),
@@ -267,6 +329,13 @@ ROWS = [
         vectors=v(0x48600000), **VFPU_TRANSPORT_EXEC),
     Row("mtv", 0x48E00000, (RT, VPR7), ("main",),
         vectors=v(0x48E00000), **VFPU_TRANSPORT_EXEC),
+    # The locked corpus exercises only VFPU condition control index 3.
+    # Other control indices stay unknown until their masks/reset validity are
+    # pinned rather than being inferred from a generic seven-bit operand.
+    Row("mfvc", 0x48600083, (RT,), ("main",),
+        readiness="recognized_unimplemented", vectors=v(0x48600083)),
+    Row("mtvc", 0x48E00083, (RT,), ("main",),
+        readiness="recognized_unimplemented", vectors=v(0x48E00083)),
 
     # Prefix producers store raw architected state. Consumers remain a
     # separate tranche because they must apply and atomically consume it.
@@ -276,6 +345,86 @@ ROWS = [
         vectors=v(0xDD000000), **VFPU_PREFIX_EXEC),
     Row("vpfxd", 0xDE000000, (PREFIX_D,), ("main",),
         vectors=v(0xDE000000), **VFPU_PREFIX_EXEC),
+
+    # Recognition-only VFPU breadth. These selector families are pinned to the
+    # exact encodings assembled into the locked pspautotests VFPU corpus. The
+    # payloads remain opaque here: control state, prefix consumption, numerical
+    # behavior, and exception ordering are deliberately not implied.
+    *[
+        vfpu_payload_row(name, (primary << 26) | (selector << 23),
+                         VFPU_PAYLOAD23)
+        for primary, entries in (
+            (0x18, (
+                (0, "vadd"), (1, "vsub"), (2, "vsbn"), (7, "vdiv"),
+            )),
+            (0x19, (
+                (0, "vmul"), (1, "vdot"), (2, "vscl"),
+                (4, "vhdp"), (5, "vcrs"), (6, "vdet"),
+            )),
+            (0x1B, (
+                (0, "vcmp"), (2, "vmin"), (3, "vmax"),
+                (5, "vscmp"), (6, "vsge"), (7, "vslt"),
+            )),
+        )
+        for selector, name in entries
+    ],
+    *vfpu_subtable_rows(0xD0000000, (
+        (0, "vmov"), (1, "vabs"), (2, "vneg"), (3, "vidt"),
+        (4, "vsat0"), (5, "vsat1"), (6, "vzero"), (7, "vone"),
+        (16, "vrcp"), (17, "vrsq"), (18, "vsin"), (19, "vcos"),
+        (20, "vexp2"), (21, "vlog2"), (22, "vsqrt"), (23, "vasin"),
+        (24, "vnrcp"), (26, "vnsin"), (28, "vrexp2"),
+    )),
+    *vfpu_subtable_rows(0xD0200000, (
+        (0, "vrnds"), (1, "vrndi"), (2, "vrndf1"), (3, "vrndf2"),
+        (18, "vf2h"), (19, "vh2f"), (22, "vsbz"), (23, "vlgb"),
+        (24, "vuc2ifs"), (25, "vc2i"), (26, "vus2i"), (27, "vs2i"),
+        (28, "vi2uc"), (29, "vi2c"), (30, "vi2us"), (31, "vi2s"),
+    )),
+    *vfpu_subtable_rows(0xD0400000, (
+        (0, "vsrt1"), (1, "vsrt2"), (2, "vbfy1"), (3, "vbfy2"),
+        (4, "vocp"), (5, "vsocp"), (6, "vfad"), (7, "vavg"),
+        (8, "vsrt3"), (9, "vsrt4"), (10, "vsgn"),
+        (25, "vt4444"), (26, "vt5551"), (27, "vt5650"),
+    )),
+    *[
+        Row(
+            "vcst_%02u" % selector,
+            0xD0600000 | (selector << 16),
+            (VFPU_DEST8, VFPU_SIZE_HIGH),
+            ("main",),
+            readiness="recognized_unimplemented",
+            vectors=v(0xD0600000 | (selector << 16)),
+        )
+        for selector in range(1, 20)
+    ],
+    *[
+        vfpu_payload_row(name, 0xD0000000 | (selector << 21),
+                         VFPU_PAYLOAD21)
+        for selector, name in (
+            (16, "vf2in"), (17, "vf2iz"), (18, "vf2iu"),
+            (19, "vf2id"), (20, "vi2f"), (21, "vcmov"),
+        )
+    ],
+    vfpu_payload_row("vwbn", 0xD3000000, VFPU_PAYLOAD24),
+    vfpu_payload_row("viim", 0xDF000000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vfim", 0xDF800000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vmmul", 0xF0000000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vhtfm2_vtfm2", 0xF0800000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vhtfm3_vtfm3", 0xF1000000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vhtfm4_vtfm4", 0xF1800000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vmscl", 0xF2000000, VFPU_PAYLOAD23),
+    vfpu_payload_row("vcrsp_vqmul", 0xF2800000, VFPU_PAYLOAD23),
+    *[
+        Row(name, 0xF3800000 | (selector << 16),
+            (VFPU_PAYLOAD16, VFPU_BIT20), ("main",),
+            readiness="recognized_unimplemented",
+            vectors=v(0xF3800000 | (selector << 16)))
+        for selector, name in (
+            (0, "vmmov"), (3, "vmidt"), (6, "vmzero"), (7, "vmone"),
+        )
+    ],
+    vfpu_payload_row("vrot", 0xF3A00000, VFPU_PAYLOAD21),
 
     # Loads/stores and cache visibility operations. No memory ABI is implied.
     *[i(name, op, **(EXEC if name in ("lb", "lh", "lwl", "lw", "lbu",
@@ -386,6 +535,7 @@ SEMANTICS_BINDINGS = (
     "integer_core_v1",
     "syscall_exception_v1",
     "breakpoint_exception_v1",
+    "sync_barrier_v1",
     "cop0_transfer_v1",
     "exception_return_v1",
     "cop1_transfer_v1",

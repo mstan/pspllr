@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace psprecomp::baremetal {
@@ -13,6 +14,9 @@ namespace psprecomp::baremetal {
 constexpr std::uint16_t kPspPrxType = 0xffa0U;
 constexpr std::uint32_t kPspRelSectionType = 0x700000a0U;
 constexpr std::uint32_t kPspRel2SegmentType = 0x700000a1U;
+constexpr std::uint32_t kElfProgramFlagExecutable = 0x1U;
+constexpr std::uint32_t kElfProgramFlagWritable = 0x2U;
+constexpr std::uint32_t kElfProgramFlagReadable = 0x4U;
 
 enum class RelocationDialect : std::uint8_t {
   // Section-backed inputs need no REL2 dialect. Encountering PT_PRX_RELOC2
@@ -138,11 +142,33 @@ struct ModuleInfo {
 };
 
 struct LoadedSegment {
+  LoadedSegment() = default;
+  LoadedSegment(std::uint32_t runtime_address_value,
+                std::vector<std::uint8_t> bytes_value)
+      : runtime_address(runtime_address_value), bytes(std::move(bytes_value)) {}
+  LoadedSegment(std::uint32_t runtime_address_value,
+                std::vector<std::uint8_t> bytes_value,
+                std::uint32_t attached_size_value,
+                std::uint32_t file_size_value, std::uint32_t flags_value,
+                std::optional<std::size_t> program_header_index_value)
+      : runtime_address(runtime_address_value),
+        bytes(std::move(bytes_value)),
+        attached_size(attached_size_value),
+        file_size(file_size_value),
+        flags(flags_value),
+        program_header_index(program_header_index_value) {}
+
   std::uint32_t runtime_address{};
   std::vector<std::uint8_t> bytes;
   // Set when ownership moves to attached guest memory and bytes is released.
   // Unattached/offline images use bytes.size().
   std::uint32_t attached_size{};
+  // PT_LOAD evidence retained for post-load discovery. file_size excludes the
+  // zero-filled BSS tail represented by size(). Hand-assembled LoadedPrx
+  // values must set these explicitly before requesting executable discovery.
+  std::uint32_t file_size{};
+  std::uint32_t flags{};
+  std::optional<std::size_t> program_header_index;
 
   [[nodiscard]] std::size_t size() const noexcept {
     return attached_size != 0U ? attached_size : bytes.size();

@@ -1146,6 +1146,7 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
     case cpu::MemoryBarrierReason::ScheduledEvent:
     case cpu::MemoryBarrierReason::InterruptAdmission:
     case cpu::MemoryBarrierReason::Snapshot:
+    case cpu::MemoryBarrierReason::Synchronization:
       return cpu::MemoryCapabilityStatus::Success;
     default:
       return cpu::MemoryCapabilityStatus::Rejected;

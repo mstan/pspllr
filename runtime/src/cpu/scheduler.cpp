@@ -13,6 +13,14 @@ std::size_t core_index(const CoreId core) noexcept {
 
 }  // namespace
 
+void InstructionBoundary::record_observation(
+    const CoreId core, const CpuState& state,
+    const std::uint64_t scheduler_cycle) noexcept {
+  static_cast<void>(core);
+  static_cast<void>(state);
+  static_cast<void>(scheduler_cycle);
+}
+
 std::uint32_t InstructionTiming::cost(
     const allegrex::InstructionInfo*) const noexcept {
   return 1U;
@@ -197,6 +205,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     }
     auto& state = selected == CoreId::Main ? main : media_engine;
     if (boundary != nullptr && boundary->stop_before(selected, state)) {
+      boundary->record_observation(selected, state, cycle_);
       summary.reason = StopReason::InstructionBoundary;
       summary.boundary_core = selected;
       summary.cycle = cycle_;

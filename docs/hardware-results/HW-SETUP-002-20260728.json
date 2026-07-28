@@ -1,0 +1,94 @@
+{
+  "accepted": {
+    "devkit_version_raw": "0x06060010",
+    "model_api": "kuKernelGetModel",
+    "model_code": 0,
+    "model_family": "PSP-1000 family",
+    "payload_version": 3,
+    "prx_sha256": "b69959882b877707d28c52b661d81740e24cb78ac0c2caa88f9149433c6eed08",
+    "source_bundle_sha256": "9f43c8f8f8c0ce5e0794719a027100c986a42201b9fd708767952fefcd17c641"
+  },
+  "artifacts": {
+    "cleanup_log": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/module-cleanup.stdout.log",
+      "sha256": "788dc1471b11ba30fce5e037844b27d874ea5cb2d60157db11c88b01cd003411",
+      "size": 122
+    },
+    "launch_log": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/metadata-launch.stdout.log",
+      "sha256": "c9404416ebd77e140008c7d2732039c8c5e43cf121db572689cb3709e5d5e5af",
+      "size": 93
+    },
+    "manifest": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/psprecomp_metadata_handshake.manifest.json",
+      "sha256": "41d09e7e1f201dd0c3715222ef44bd42bfc79f752c1b70f6922952c686635f22",
+      "size": 291
+    },
+    "normalized_result": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/normalized.json",
+      "sha256": "a24dd18006f29cc880648cd310823ba5415678ee9504eb66ddef982f7ae466ef",
+      "size": 543
+    },
+    "postflight_module_list": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/postflight-modlist.stdout.log",
+      "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+      "size": 2607
+    },
+    "postflight_version": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/postflight-ver.stdout.log",
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "size": 16
+    },
+    "raw_record": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/psprecomp_metadata_v3.raw.bin",
+      "sha256": "a35469659a409f7f98950a5782596d0bdbfb29b5879576bf11d325e9055ced86",
+      "size": 96
+    },
+    "served_prx": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/served/psprecomp_metadata_handshake.prx",
+      "sha256": "b69959882b877707d28c52b661d81740e24cb78ac0c2caa88f9149433c6eed08",
+      "size": 2458
+    },
+    "static_inspection": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/static-inspection.json",
+      "sha256": "5456fb9699fb19c9cc434fbc9cc2461d40f58ce64a41de39e258e8664f5a166d",
+      "size": 1210
+    },
+    "trace_profile": {
+      "path": "docs/hardware-results/PSP-1000-660ME-20260728.profile.json",
+      "sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+      "size": 3465
+    }
+  },
+  "capture_date": "2026-07-28",
+  "probe_id": "HW-SETUP-002",
+  "review": {
+    "review_date": "2026-07-28",
+    "review_status": "reviewed_bounded_acceptance",
+    "review_verdict": "Known-payload user-mode host0 round trip, model code, devkit version, and clean unload accepted; exact motherboard and semantic behavior excluded.",
+    "reviewer": "terra_adversarial_review"
+  },
+  "schema": "psprecomp.hardware-metadata-acceptance.v1",
+  "scope": {
+    "accepted": [
+      "user-mode-metadata-round-trip",
+      "host0-exclusive-result-record",
+      "clean-module-stop-unload",
+      "psp-model-code-0",
+      "devkit-version-0x06060010",
+      "postflight-psplink-responsiveness"
+    ],
+    "excluded": [
+      "exact-motherboard-identity",
+      "firmware-image-identity",
+      "semantic-hardware-behavior",
+      "6.61-firmware-semantics",
+      "kernel-semantics"
+    ],
+    "trace_profile_digest_definition": "SHA-256 of the exact UTF-8 bytes of the committed trace-profile artifact; formatting changes intentionally create a new digest.",
+    "trace_profile_digest_scope": "narrow user-mode probe seed, not complete hardware identity"
+  },
+  "unresolved": {
+    "exact_motherboard": null
+  }
+}

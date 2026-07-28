@@ -46,6 +46,9 @@ enum class RejectionProbe : std::uint8_t {
   DelaySlotOutputEntry,
   DisallowedFormatAddress,
   FormatContentMismatch,
+  FormatGrammarMismatch,
+  DisallowedStaticStringAddress,
+  StaticStringContentMismatch,
   InvalidPutcharValue,
   OutputAtImport,
   DuplicateBoundary,
@@ -112,6 +115,119 @@ struct PreparedCpuBranchFirstBlock final {
   std::uint32_t third_begin_pc{};
   std::uint32_t third_end_pc{};
   std::vector<std::uint32_t> third_words;
+  // The exact test_jal epilogue through its register-indirect return delay
+  // slot. The delay word is also the later test_jalr entry, but this
+  // projection owns only its execution as the return delay slot.
+  std::uint32_t fourth_begin_pc{};
+  std::uint32_t fourth_end_pc{};
+  std::vector<std::uint32_t> fourth_words;
+  // The two-word caller handoff from test-main into test_jalr.
+  std::uint32_t fifth_begin_pc{};
+  std::uint32_t fifth_end_pc{};
+  std::vector<std::uint32_t> fifth_words;
+  // The test_jalr entry through its JALR delay slot.
+  std::uint32_t sixth_begin_pc{};
+  std::uint32_t sixth_end_pc{};
+  std::vector<std::uint32_t> sixth_words;
+  // The JALR target continuation through the second formatted-output call's
+  // delay slot. As with the third projection, the semihost body itself is
+  // outside compiled ownership.
+  std::uint32_t seventh_begin_pc{};
+  std::uint32_t seventh_end_pc{};
+  std::vector<std::uint32_t> seventh_words;
+  // The post-second-output continuation through its non-ra JALR delay.
+  std::uint32_t eighth_begin_pc{};
+  std::uint32_t eighth_end_pc{};
+  std::vector<std::uint32_t> eighth_words;
+  // The JALR target continuation through the third formatted-output call's
+  // delay slot.
+  std::uint32_t ninth_begin_pc{};
+  std::uint32_t ninth_end_pc{};
+  std::vector<std::uint32_t> ninth_words;
+  // The post-third-output continuation through the ordered non-ra JALR
+  // delay. The delay overwrites the decoded v0 link with one.
+  std::uint32_t tenth_begin_pc{};
+  std::uint32_t tenth_end_pc{};
+  std::vector<std::uint32_t> tenth_words;
+  // The ordered JALR target continuation through the fourth formatted-output
+  // call's delay slot.
+  std::uint32_t eleventh_begin_pc{};
+  std::uint32_t eleventh_end_pc{};
+  std::vector<std::uint32_t> eleventh_words;
+  // The post-fourth-output continuation through the rs/rd-alias JALR delay.
+  // The transfer must capture t0 before replacing it with the decoded link.
+  std::uint32_t twelfth_begin_pc{};
+  std::uint32_t twelfth_end_pc{};
+  std::vector<std::uint32_t> twelfth_words;
+  // The alias JALR target continuation through the fifth formatted-output
+  // call's delay slot.
+  std::uint32_t thirteenth_begin_pc{};
+  std::uint32_t thirteenth_end_pc{};
+  std::vector<std::uint32_t> thirteenth_words;
+  // The test_jalr epilogue through its JR delay. The terminal delay word is
+  // also the later normal test_bltzal entry and is intentionally projected in
+  // both control contexts.
+  std::uint32_t fourteenth_begin_pc{};
+  std::uint32_t fourteenth_end_pc{};
+  std::vector<std::uint32_t> fourteenth_words;
+  // The caller JAL/NOP handoff into test_bltzal.
+  std::uint32_t fifteenth_begin_pc{};
+  std::uint32_t fifteenth_end_pc{};
+  std::vector<std::uint32_t> fifteenth_words;
+  // The normal test_bltzal entry through its taken BLTZAL delay slot.
+  std::uint32_t sixteenth_begin_pc{};
+  std::uint32_t sixteenth_end_pc{};
+  std::vector<std::uint32_t> sixteenth_words;
+  // The taken BLTZAL target through the sixth formatted-output call's delay
+  // slot.
+  std::uint32_t seventeenth_begin_pc{};
+  std::uint32_t seventeenth_end_pc{};
+  std::vector<std::uint32_t> seventeenth_words;
+  // The post-sixth-output continuation through the taken BLTZALL delay.
+  // The untaken likely path is deliberately outside compiled ownership.
+  std::uint32_t eighteenth_begin_pc{};
+  std::uint32_t eighteenth_end_pc{};
+  std::vector<std::uint32_t> eighteenth_words;
+  // The taken BLTZALL target through the seventh formatted-output call's
+  // delay slot.
+  std::uint32_t nineteenth_begin_pc{};
+  std::uint32_t nineteenth_end_pc{};
+  std::vector<std::uint32_t> nineteenth_words;
+  // The post-seventh-output epilogue through its JR delay. The terminal
+  // delay word is also the later normal test_bgezal entry.
+  std::uint32_t twentieth_begin_pc{};
+  std::uint32_t twentieth_end_pc{};
+  std::vector<std::uint32_t> twentieth_words;
+  // The caller JAL/NOP handoff into test_bgezal.
+  std::uint32_t twenty_first_begin_pc{};
+  std::uint32_t twenty_first_end_pc{};
+  std::vector<std::uint32_t> twenty_first_words;
+  // The normal test_bgezal entry through its taken BGEZAL delay slot.
+  std::uint32_t twenty_second_begin_pc{};
+  std::uint32_t twenty_second_end_pc{};
+  std::vector<std::uint32_t> twenty_second_words;
+  // The taken BGEZAL target through the eighth formatted-output call's delay.
+  std::uint32_t twenty_third_begin_pc{};
+  std::uint32_t twenty_third_end_pc{};
+  std::vector<std::uint32_t> twenty_third_words;
+  // The post-eighth-output continuation through the taken BGEZALL delay.
+  // Its untaken likely path remains deliberately outside compiled ownership.
+  std::uint32_t twenty_fourth_begin_pc{};
+  std::uint32_t twenty_fourth_end_pc{};
+  std::vector<std::uint32_t> twenty_fourth_words;
+  // The taken BGEZALL target through the ninth formatted-output call's delay.
+  std::uint32_t twenty_fifth_begin_pc{};
+  std::uint32_t twenty_fifth_end_pc{};
+  std::vector<std::uint32_t> twenty_fifth_words;
+  // The test_bgezal epilogue through its JR delay. The delay is the already
+  // owned test-main entry and is intentionally projected in both contexts.
+  std::uint32_t twenty_sixth_begin_pc{};
+  std::uint32_t twenty_sixth_end_pc{};
+  std::vector<std::uint32_t> twenty_sixth_words;
+  // The final test-main epilogue through the return-sentinel JR/NOP delay.
+  std::uint32_t twenty_seventh_begin_pc{};
+  std::uint32_t twenty_seventh_end_pc{};
+  std::vector<std::uint32_t> twenty_seventh_words;
   std::shared_ptr<memory::MachineMemory> memory;
   cpu::CpuState main{cpu::CoreId::Main};
   cpu::CpuState media_engine{cpu::CoreId::MediaEngine};
@@ -137,6 +253,22 @@ struct PreparedCpuBranchFirstBlock final {
       PreparedCpuBranchFirstBlock& prepared) noexcept;
   friend CpuBranchFirstOutputResult service_cpu_branch_first_output(
       PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_second_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_third_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_fourth_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_fifth_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_sixth_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_seventh_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_eighth_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
+  friend CpuBranchFirstOutputResult service_cpu_branch_ninth_output(
+      PreparedCpuBranchFirstBlock& prepared) noexcept;
 };
 
 [[nodiscard]] std::string sha256_hex(
@@ -158,6 +290,66 @@ struct PreparedCpuBranchFirstBlock final {
 // live guest arguments, then resumes at the exact registered link without
 // retiring a guest instruction.
 [[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_first_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the next exact observation of the same registered output boundary
+// after the first service succeeds. Success formats the pinned 25-byte
+// `jalr: ra order` line and resumes at the second call's registered link
+// without retiring a guest instruction. It is fail-closed before the first
+// service and one-shot after success.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_second_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the third exact observation after both earlier services succeed.
+// Success emits the pinned 23-byte `jalr: non-ra` line, resumes at the third
+// call's registered link, and retires no guest instruction. Ordering,
+// observation, and duplicate failures consume any pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_third_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the fourth exact observation after all three earlier services
+// succeed. Success emits the pinned 29-byte `jalr: non-ra order` line,
+// resumes at the fourth call's registered link, and retires no guest
+// instruction. Ordering, observation, and duplicate failures consume any
+// pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_fourth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the fifth exact observation after all four earlier services
+// succeed. Success emits the pinned 28-byte `jalr: rs/rd match` line,
+// resumes at the fifth call's registered link, and retires no guest
+// instruction. Ordering, observation, and duplicate failures consume any
+// pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_fifth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the sixth exact observation after all five earlier services
+// succeed. Success emits the pinned 27-byte `bltzal: ra order` line, resumes
+// at the sixth call's registered link, and retires no guest instruction.
+// Ordering, observation, and duplicate failures consume any pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_sixth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the seventh exact observation after all six earlier services
+// succeed. Success emits the pinned 28-byte `bltzall: ra order` line, resumes
+// at the seventh call's registered link, and retires no guest instruction.
+// Ordering, observation, and duplicate failures consume any pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_seventh_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the eighth exact observation after all seven earlier services
+// succeed. Success emits the pinned 27-byte `bgezal: ra order` line, resumes
+// at the eighth call's registered link, and retires no guest instruction.
+// Ordering, observation, and duplicate failures consume any pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_eighth_output(
+    PreparedCpuBranchFirstBlock& prepared) noexcept;
+
+// Services the ninth and final exact observation after all eight earlier
+// services succeed. Success emits the pinned 28-byte `bgezall: ra order` line,
+// resumes at the ninth call's registered link, and retires no guest
+// instruction. Ordering, observation, and duplicate failures consume any
+// pending receipt.
+[[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_ninth_output(
     PreparedCpuBranchFirstBlock& prepared) noexcept;
 
 // canonical_artifact_id is an exact lookup key into a compiled immutable

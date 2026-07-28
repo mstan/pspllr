@@ -182,6 +182,8 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
       }
       if (instruction_boundary != nullptr &&
           instruction_boundary->stop_before(cpu::CoreId::Main, main)) {
+        instruction_boundary->record_observation(
+            cpu::CoreId::Main, main, scheduler.cycle());
         output.reason = CompiledDispatchStopReason::InstructionBoundary;
         output.scheduler_reason = cpu::StopReason::InstructionBoundary;
         return output;

@@ -137,7 +137,7 @@ void test_default_dispatch_capability_is_unsupported() {
                 pcpu::MemoryCapabilityStatus::Unsupported &&
             memory.dispatch_barrier(
                 pcpu::MemoryBarrierReason::ScheduledEvent) ==
-                pcpu::MemoryCapabilityStatus::Success,
+                pcpu::MemoryCapabilityStatus::Unsupported,
         "base Memory dispatch capability did not fail closed");
 }
 
@@ -1097,6 +1097,15 @@ void test_cached_store_lease_rejections_and_barriers() {
                 pcpu::MemoryCapabilityStatus::Success &&
             !memory.dispatch_active(&owner, explicit_token, main),
         "explicit attributed barrier did not revoke compiled dispatch");
+
+  pcpu::MemoryDispatchToken sync_token;
+  check(memory.begin_dispatch(&owner, 40U, main, sync_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::Synchronization) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !memory.dispatch_active(&owner, sync_token, main),
+        "SYNC ordering barrier did not revoke compiled dispatch");
 
   pcpu::MemoryDispatchToken malformed_barrier_token;
   check(memory.begin_dispatch(&owner, 41U, main, malformed_barrier_token) ==

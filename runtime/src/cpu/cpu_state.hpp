@@ -23,6 +23,7 @@ enum class FaultKind : std::uint8_t {
   UnpredictableInstruction,
   ProfileViolation,
   UnimplementedInstruction,
+  MemoryBarrierRejected,
   InvalidCpuState,
   ControlTransferInDelaySlot,
 };
@@ -36,6 +37,7 @@ enum class ExceptionCode : std::uint8_t {
   Syscall = 8,
   Breakpoint = 9,
   CoprocessorUnusable = 11,
+  ArithmeticOverflow = 12,
 };
 
 struct Cop0State final {

@@ -8,6 +8,7 @@ target_link_libraries(psp-corpus-runner PUBLIC
   psprecomp::cpu-executor
   psprecomp::loadcore-memory-adapter
   psprecomp::machine-memory
+  psprecomp::prx-image-identity
   psprecomp::prx-loader
   psprecomp::sha256)
 if(TARGET psprecomp::warnings)

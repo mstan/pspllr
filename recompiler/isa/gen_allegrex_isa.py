@@ -30,10 +30,10 @@ _INTEGER_CORE_INSTRUCTIONS = (
     "sll", "srl", "rotr", "sra", "sllv", "srlv", "rotrv", "srav",
     "jr", "jalr", "movz", "movn", "mfhi", "mthi", "mflo", "mtlo",
     "clz", "clo", "mult", "multu", "div", "divu", "madd", "maddu",
-    "addu", "subu", "and", "or", "xor", "nor", "slt", "sltu",
+    "add", "addu", "sub", "subu", "and", "or", "xor", "nor", "slt", "sltu",
     "max", "min", "msub", "msubu", "bltz", "bgez", "bltzl", "bgezl",
     "bltzal", "bgezal", "bltzall", "bgezall", "j", "jal", "beq", "bne",
-    "blez", "bgtz", "addiu", "slti", "sltiu", "andi", "ori", "xori",
+    "blez", "bgtz", "addi", "addiu", "slti", "sltiu", "andi", "ori", "xori",
     "lui", "beql", "bnel", "blezl", "bgtzl", "lb", "lh", "lwl", "lw",
     "lbu", "lhu", "lwr", "sb", "sh", "swl", "sw", "swr", "ext", "ins",
     "seb", "seh", "bitrev", "wsbh", "wsbw",
@@ -42,6 +42,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     **{name: "integer_core_v1" for name in _INTEGER_CORE_INSTRUCTIONS},
     "syscall": "syscall_exception_v1",
     "break": "breakpoint_exception_v1",
+    "sync": "sync_barrier_v1",
     "mfc0_status": "cop0_transfer_v1",
     "mfc0_cause": "cop0_transfer_v1",
     "mfc0_epc": "cop0_transfer_v1",
@@ -84,9 +85,17 @@ MAIN_ONLY_PROFILE_CONTRACT = frozenset(
      "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
      "cfc1_fcr31", "ctc1_fcr0", "ctc1_fcr31", "lvlq", "lvrq",
      "svlq", "svrq"))
+MAIN_ONLY_PRIMARY_CONTRACT = frozenset(
+    (0x12, 0x18, 0x19, 0x1B, 0x34, 0x37, 0x3C))
 SHARED_COP1_PROFILE_CONTRACT = frozenset(
     ("mfc1", "mtc1", "lwc1", "swc1", "movs", "bc1f", "bc1t",
      "bc1fl", "bc1tl"))
+# Scalar arithmetic formats are architecturally shared by both Allegrex cores.
+# Keep this geometry generator-owned so mutable row names cannot hide a
+# Main-only profile regression in the recognition-only COP1 surface.
+SHARED_COP1_FORMAT_CONTRACT = frozenset((16, 20))
+SHARED_TRAPPING_INTEGER_PROFILE_CONTRACT = frozenset(
+    ("add", "addi", "sub", "sync"))
 SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT = frozenset(("mfic", "mtic"))
 SHARED_CP0_PROFILE_CONTRACT = frozenset(
     ("mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",
@@ -173,9 +182,22 @@ def validate(spec):
                 row.profiles != ("main",)):
             fail("%s: profile violation: main-only instruction exposed outside main" %
                  row.name)
+        if (row.match >> 26 in MAIN_ONLY_PRIMARY_CONTRACT and
+                row.profiles != ("main",)):
+            fail("%s: profile violation: main-only opcode region exposed outside main" %
+                 row.name)
         if (row.name in SHARED_COP1_PROFILE_CONTRACT and
                 row.profiles != ("main", "me")):
             fail("%s: profile violation: shared COP1 instruction hidden from a core" %
+                 row.name)
+        if (row.match >> 26 == 0x11 and
+                ((row.match >> 21) & 0x1F) in SHARED_COP1_FORMAT_CONTRACT and
+                row.profiles != ("main", "me")):
+            fail("%s: profile violation: shared COP1 format hidden from a core" %
+                 row.name)
+        if (row.name in SHARED_TRAPPING_INTEGER_PROFILE_CONTRACT and
+                row.profiles != ("main", "me")):
+            fail("%s: profile violation: shared trapping/barrier integer hidden from a core" %
                  row.name)
         if (row.name in SHARED_INTERRUPT_CONTROL_PROFILE_CONTRACT and
                 row.profiles != ("main", "me")):
@@ -273,7 +295,7 @@ enum class DecodeStatus : std::uint8_t {{ kDecoded, kUnknown, kProfileViolation 
 enum class ExecutionReadiness : std::uint8_t {{ kMetadataOnly, kRecognizedUnimplemented, kExecutable }};
 enum class ExecutionSemanticsBinding : std::uint8_t {{ kNone, {bindings} }};
 enum class ControlFlow : std::uint8_t {{ kLinear, kBranch, kBranchLikely, kCall, kCallLikely, kJump, kJumpRegister, kCallRegister, kException, kExceptionReturn }};
-enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kFs, kFd, kVpr7, kPrefixSt, kPrefixD, kVt5, kVt2, kVt1, kImm14 }};
+enum class OperandKind : std::uint8_t {{ kRs, kRt, kRd, kSa, kImm16, kUimm16, kTarget26, kCode20, kMsb, kExtSizeMinusOne, kLsb, kCacheOp, kVmeIndex, kFpr, kFt, kFs, kFd, kVpr7, kVfpuPayload16, kVfpuPayload21, kVfpuPayload23, kVfpuPayload24, kVfpuBit20, kVfpuDest8, kVfpuSizeHigh, kPrefixSt, kPrefixD, kVt5, kVt2, kVt1, kImm14 }};
 enum class InstructionId : std::uint16_t {{
 {ids}
   kCount
@@ -326,7 +348,15 @@ def generate_source(rows):
              "lsb":"kLsb", "cache_op":"kCacheOp",
              "vme_index":"kVmeIndex", "fpr":"kFpr", "ft":"kFt",
              "fs":"kFs", "fd":"kFd",
-             "vpr7":"kVpr7", "prefix_st":"kPrefixSt",
+             "vpr7":"kVpr7",
+             "vfpu_payload16":"kVfpuPayload16",
+             "vfpu_payload21":"kVfpuPayload21",
+             "vfpu_payload23":"kVfpuPayload23",
+             "vfpu_payload24":"kVfpuPayload24",
+             "vfpu_bit20":"kVfpuBit20",
+             "vfpu_dest8":"kVfpuDest8",
+             "vfpu_size_high":"kVfpuSizeHigh",
+             "prefix_st":"kPrefixSt",
              "prefix_d":"kPrefixD", "vt5":"kVt5", "vt2":"kVt2",
              "vt1":"kVt1", "imm14":"kImm14"}
     controls = {name: "k" + "".join(p.capitalize() for p in name.split("_"))

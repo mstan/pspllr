@@ -56,6 +56,18 @@ std::uint64_t signed_product(const std::uint32_t left,
   return static_cast<std::uint64_t>(product);
 }
 
+bool signed_add_overflows(const std::uint32_t left,
+                          const std::uint32_t right,
+                          const std::uint32_t result) noexcept {
+  return ((~(left ^ right) & (left ^ result)) & 0x80000000U) != 0U;
+}
+
+bool signed_subtract_overflows(const std::uint32_t left,
+                               const std::uint32_t right,
+                               const std::uint32_t result) noexcept {
+  return (((left ^ right) & (left ^ result)) & 0x80000000U) != 0U;
+}
+
 std::uint32_t low_byte_mask(const std::uint32_t byte_count) noexcept {
   return byte_count == 4U ? 0xffffffffU
                           : (1U << (byte_count * 8U)) - 1U;
@@ -192,6 +204,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovn:
     case allegrex::InstructionId::kSyscall:
     case allegrex::InstructionId::kBreak:
+    case allegrex::InstructionId::kSync:
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Epc:
@@ -214,7 +227,9 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMaddu:
     case allegrex::InstructionId::kMsub:
     case allegrex::InstructionId::kMsubu:
+    case allegrex::InstructionId::kAdd:
     case allegrex::InstructionId::kAddu:
+    case allegrex::InstructionId::kSub:
     case allegrex::InstructionId::kSubu:
     case allegrex::InstructionId::kAnd:
     case allegrex::InstructionId::kOr:
@@ -242,6 +257,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kBgezal:
     case allegrex::InstructionId::kBltzall:
     case allegrex::InstructionId::kBgezall:
+    case allegrex::InstructionId::kAddi:
     case allegrex::InstructionId::kAddiu:
     case allegrex::InstructionId::kSlti:
     case allegrex::InstructionId::kSltiu:
@@ -398,6 +414,15 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       // handler to inspect; unlike SYSCALL, it does not write SCCODE.
       return enter_exception(state, ExceptionCode::Breakpoint, word,
                              decoded.instruction);
+    case allegrex::InstructionId::kSync:
+      if (memory.dispatch_barrier(MemoryBarrierReason::Synchronization) !=
+          MemoryCapabilityStatus::Success) {
+        return fault(state, FaultKind::MemoryBarrierRejected, word, state.pc,
+                     "SYNC memory-ordering barrier was rejected",
+                     decoded.diagnostic);
+      }
+      linear_advance(state, old_next_pc);
+      break;
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Epc:
@@ -705,9 +730,9 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
           state.lo = signed_numerator < 0 ? 1U : 0xffffffffU;
         } else if (numerator == 0x80000000U &&
                    denominator == 0xffffffffU) {
-          // The host division would overflow. Preserve the provisional guest
-          // compatibility policy without invoking host UB.
-          state.hi = 0xffffffffU;
+          // The host division would overflow. Use the separately captured
+          // PSP HI/LO result without invoking host UB.
+          state.hi = 0U;
           state.lo = 0x80000000U;
         } else {
           state.hi = static_cast<std::uint32_t>(signed_numerator %
@@ -719,22 +744,31 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       linear_advance(state, old_next_pc);
       break;
     }
+    case allegrex::InstructionId::kAdd:
     case allegrex::InstructionId::kAddu:
+    case allegrex::InstructionId::kSub:
+    case allegrex::InstructionId::kSubu: {
+      const auto left = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto right = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[1].raw));
+      const bool subtract = id == allegrex::InstructionId::kSub ||
+                            id == allegrex::InstructionId::kSubu;
+      const auto result = subtract ? left - right : left + right;
+      const bool trapping = id == allegrex::InstructionId::kAdd ||
+                            id == allegrex::InstructionId::kSub;
+      const bool overflow =
+          subtract ? signed_subtract_overflows(left, right, result)
+                   : signed_add_overflows(left, right, result);
+      if (trapping && overflow) {
+        return enter_exception(state, ExceptionCode::ArithmeticOverflow,
+                               word, decoded.instruction);
+      }
       state.write_gpr(
-          static_cast<std::uint8_t>(decoded.operands[2].raw),
-          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
-              state.read_gpr(
-                  static_cast<std::uint8_t>(decoded.operands[1].raw)));
+          static_cast<std::uint8_t>(decoded.operands[2].raw), result);
       linear_advance(state, old_next_pc);
       break;
-    case allegrex::InstructionId::kSubu:
-      state.write_gpr(
-          static_cast<std::uint8_t>(decoded.operands[2].raw),
-          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) -
-              state.read_gpr(
-                  static_cast<std::uint8_t>(decoded.operands[1].raw)));
-      linear_advance(state, old_next_pc);
-      break;
+    }
     case allegrex::InstructionId::kAnd:
     case allegrex::InstructionId::kOr:
     case allegrex::InstructionId::kXor:
@@ -781,13 +815,23 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       linear_advance(state, old_next_pc);
       break;
     }
-    case allegrex::InstructionId::kAddiu:
+    case allegrex::InstructionId::kAddi:
+    case allegrex::InstructionId::kAddiu: {
+      const auto left = state.read_gpr(
+          static_cast<std::uint8_t>(decoded.operands[0].raw));
+      const auto right =
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      const auto result = left + right;
+      if (id == allegrex::InstructionId::kAddi &&
+          signed_add_overflows(left, right, result)) {
+        return enter_exception(state, ExceptionCode::ArithmeticOverflow,
+                               word, decoded.instruction);
+      }
       state.write_gpr(
-          static_cast<std::uint8_t>(decoded.operands[1].raw),
-          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
-              static_cast<std::uint32_t>(decoded.operands[2].signed_value));
+          static_cast<std::uint8_t>(decoded.operands[1].raw), result);
       linear_advance(state, old_next_pc);
       break;
+    }
     case allegrex::InstructionId::kSlti:
     case allegrex::InstructionId::kSltiu:
     case allegrex::InstructionId::kAndi:

@@ -1,0 +1,85 @@
+{
+  "capture_date": "2026-07-28",
+  "cpu": {
+    "capture_context": "live PSPLink session; not cold reset",
+    "config": "0x00000480",
+    "config_register": 16,
+    "core": "Main (MXC0)",
+    "prid": "0x31040125",
+    "prid_register": 15,
+    "selected_fields": "Main/MXC0 identity registers only; dynamic registers and the CXC0 bank are excluded",
+    "source_command": "pspsh -e cop0"
+  },
+  "device": {
+    "devkit_version_raw": "0x06060010",
+    "exact_motherboard": null,
+    "model_api": "kuKernelGetModel",
+    "model_api_result": 0,
+    "model_family": "PSP-1000",
+    "system_software_xmb": "6.60 ME-1.6"
+  },
+  "evidence": {
+    "cop0_log": {
+      "path": "../psp-probe-host/hardware-profile-20260728-01/cop0.stdout.log",
+      "sha256": "92c259a8edcfe6a16da7178e56836e18f49d1d7883bc7451a72014c55652ac83"
+    },
+    "metadata_record": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/psprecomp_metadata_v3.raw.bin",
+      "sha256": "a35469659a409f7f98950a5782596d0bdbfb29b5879576bf11d325e9055ced86"
+    },
+    "metadata_manifest": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/psprecomp_metadata_handshake.manifest.json",
+      "sha256": "41d09e7e1f201dd0c3715222ef44bd42bfc79f752c1b70f6922952c686635f22"
+    },
+    "metadata_prx": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/served/psprecomp_metadata_handshake.prx",
+      "sha256": "b69959882b877707d28c52b661d81740e24cb78ac0c2caa88f9149433c6eed08"
+    },
+    "metadata_source_bundle_sha256": "9f43c8f8f8c0ce5e0794719a027100c986a42201b9fd708767952fefcd17c641",
+    "metadata_static_inspection": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/static-inspection.json",
+      "sha256": "5456fb9699fb19c9cc434fbc9cc2461d40f58ce64a41de39e258e8664f5a166d"
+    },
+    "psplink_version_log": {
+      "path": "../psp-probe-host/metadata-live-20260728-03/postflight-ver.stdout.log",
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    "system_software_source": {
+      "capture_date": "2026-07-16",
+      "path": "docs/hardware-results/HW-SETUP-001-20260716.json",
+      "sha256": "5153b612ef3730fa32512675bc287d62f862c0fce4b00f11a619a20c198641d2"
+    }
+  },
+  "profile_id": "psp-1000-family-660me-20260728",
+  "review": {
+    "review_date": "2026-07-28",
+    "review_status": "reviewed_bounded_acceptance",
+    "reviewer": "terra_adversarial_review",
+    "verdict": "Accepted only as a narrow user-mode probe seed with all listed exclusions preserved."
+  },
+  "schema": "psprecomp.hardware-trace-profile.v1",
+  "scope": {
+    "accepted_identity_fields": [
+      "model-family",
+      "devkit-version",
+      "cp0-prid",
+      "cp0-config",
+      "psplink-version"
+    ],
+    "excluded": [
+      "exact-motherboard",
+      "cold-reset-cp0-values",
+      "dynamic-cp0-state",
+      "6.61-firmware-semantics",
+      "kernel-semantics",
+      "cache-geometry",
+      "llsc-semantics"
+    ],
+    "statement": "Profile seed for narrowly scoped user-mode probes; unknown board revision remains explicit and no semantic result is implied."
+  },
+  "transport": {
+    "capture_health_note": "The CP0 command has no dedicated preflight/postflight logs. PSPLink version and postflight health are inherited from the immediately preceding reviewed metadata session and are not claimed as an independent CP0-session health check.",
+    "psplink_version": "3.2.1",
+    "result_channel": "host0-exclusive-binary-record"
+  }
+}

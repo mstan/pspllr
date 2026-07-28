@@ -15,6 +15,12 @@ FCR31, ignores writes to read-only FCR0, and executes `BC1F/T/FL/TL` from
 FCR31.FCC0. FCR31 writes and arithmetic remain fail-closed until the
 write-before-floating-point-exception path is present.
 
+The decoder recognizes the exact scalar COP1 forms observed in the locked
+corpus: `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`, the observed unary and conversion
+forms, and all sixteen FCC0 `C.cond.S` comparisons. These rows are shared by
+Main and ME and are `recognized_unimplemented`; their exact identity does not
+authorize host floating-point execution or imply FCSR behavior.
+
 VFPU registers, control registers, and `vpfxs`, `vpfxt`, and `vpfxd` prefix
 state are architected at every instruction boundary. An interrupt may occur
 between a prefix producer and consumer. Folding a prefix is legal only within a
@@ -35,6 +41,12 @@ but remains recognized-unimplemented until its write-buffer/cache behavior is
 proven. `LVLQ/LVRQ/SVLQ/SVRQ` are also recognized separately but remain
 execution-gated: successful lane mapping is known, while later-word fault and
 partial cache/register commit behavior lacks a hardware oracle.
+
+The declarative decoder nevertheless recognizes the exact operator, matrix,
+conversion, immediate, and control-move families present in the locked
+pspautotests corpus. Those rows are Main-only
+`recognized_unimplemented`; recognition records identity and provenance but
+does not authorize execution or imply numerical behavior.
 
 Per-thread lazy VFPU ownership and context save/restore are guest kernel
 behavior. Initial matrix contents are not assumed defined. Transcendental

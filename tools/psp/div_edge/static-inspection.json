@@ -1,0 +1,74 @@
+{
+  "artifacts": {
+    "base_inspector_sha256": "2e5ad0578f55b7ce2d22eae64d27922cf20cc71ef1f9a98da4639bf3fe546f92",
+    "elf_sha256": "04d29055357d5df7a41aed94d7d0002c2d0b7000f85adadaa5d9db1d42e1dd88",
+    "elf_utilities_sha256": "c8a6020c139ab32381fb4352b166e03a4bb328c0daf420865ed40499753099ca",
+    "inspector_sha256": "0ceef917fb42b960d99c3d90cbfe290a8f6cc4e6a876e298ce1b0be43242b640",
+    "manifest_sha256": "968ffe17a613b2aec8d52eacf07c4efa90a6cec0c0b6514a23d4130335dadb8b",
+    "prx_sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+    "sequence_words_sha256": "3dd21eb61a71b9f09cca06832c2a4822afcfa46fdec8abf5ea5089ee1ba7d288",
+    "source_bundle_sha256": "58b7384e8c6233bae246ca6db45817e92a188bd76c6cb2f2af30c845cb4d4011",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "imports": [
+    {
+      "library": "IoFileMgrForUser",
+      "nids": [
+        "0x810C4BC3",
+        "0x109F50BC",
+        "0x42EC03AC"
+      ]
+    },
+    {
+      "library": "ModuleMgrForUser",
+      "nids": [
+        "0xD8B73127"
+      ]
+    }
+  ],
+  "instruction_policy": {
+    "eabi_fifth_argument": {
+      "callsites": {
+        "div_edge_roundtrip": "0x000002A0",
+        "div_edge_signed": "0x00000290",
+        "div_edge_unsigned": "0x000001B4"
+      },
+      "exact_leaves_have_no_stack_argument_load": true,
+      "no_t0_clobber_after_seed_materialization": true,
+      "register": "t0"
+    },
+    "exact_leaves_have_no_guard_branches": true,
+    "exact_sequence_addresses": {
+      "div_edge_roundtrip": "0x00000310",
+      "div_edge_signed": "0x000002C0",
+      "div_edge_unsigned": "0x000002E8"
+    },
+    "forbidden": [
+      "COP0",
+      "CACHE",
+      "SYSCALL",
+      "BREAK",
+      "MULT",
+      "MULTU",
+      "MADD",
+      "MADDU",
+      "MSUB",
+      "MSUBU"
+    ],
+    "native_divide_words": [
+      "0x00A6001A",
+      "0x00A6001B"
+    ],
+    "sequence_words_sha256": "3dd21eb61a71b9f09cca06832c2a4822afcfa46fdec8abf5ea5089ee1ba7d288"
+  },
+  "module": {
+    "attributes": "0x0006",
+    "name": "psprecomp_div_edge",
+    "output": "exclusive host0 binary record",
+    "startup": "bare finite module_start export",
+    "stop": "bare module_stop return-zero export"
+  },
+  "probe_id": "HW-CPU-001",
+  "review_status": "static_inspection_passed",
+  "schema": "psprecomp.div-edge-payload-inspection.v1"
+}

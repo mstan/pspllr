@@ -9,12 +9,12 @@ only after local evidence and software-only alternatives are exhausted.
 
 | Field | Current value |
 |---|---|
-| Physical device | PSP-1000 reported available |
-| Exact model/motherboard | PSP-1000 reported; exact motherboard unverified; baseline expects `01g` |
+| Physical device | Model code `0` / PSP-1000 family confirmed by reviewed metadata PRX |
+| Exact model/motherboard | PSP-1000 family confirmed; exact motherboard unverified |
 | System software | User-read XMB value: `6.60 ME-1.6` (2026-07-16) |
-| CFW/HEN and kernel-PRX route | ME CFW and PSPLink transport work; known-payload PRX round trip pending |
-| PSPLink/USB/Memory Stick transport | PSPLink 3.2.1 connected through `libusb0`; read-only `pspsh` handshake passed |
-| Known-case handshake/profile digest | Transport capture recorded; exact motherboard/profile digest still pending |
+| CFW/HEN and user-PRX route | ME CFW and PSPLink transport work; reviewed known-payload user-PRX round trip passed |
+| PSPLink/USB/Memory Stick transport | PSPLink 3.2.1 connected through `libusb0`; read-only handshake and clean user-PRX stop/unload passed |
+| Known-case handshake/profile digest | Bounded profile seed SHA-256 `f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b`; exact motherboard remains unknown |
 
 The mounted 32 GB FAT32 Memory Stick had about 774 MiB free and Windows
 reported `Full Repair Needed` on 2026-07-16. Preservation is mandatory: only
@@ -37,10 +37,13 @@ device handshake and profile digest are captured with the user during setup.
 The first trigger is whichever H0 row first becomes both `READY` and the next
 exact dependency; no subsystem or calendar date is presumed in advance.
 
-The transport check-in is complete. The next user-visible action waits until a
-reviewed, metadata-only PRX bundle is locally ready; it must not request
-firmware, keys, NAND, idstorage, game content, or console-secret bytes in probe
-output.
+The metadata-only round trip is complete and independently reviewed. A
+separately `READY` user-mode probe may use only trace-profile SHA-256
+`f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b`;
+it must preserve that profile's exclusions, including
+`exact_motherboard=null`. This permission does not itself make another probe
+`READY` or resolve any semantic question. No payload may request firmware,
+keys, NAND, idstorage, game content, or console-secret bytes.
 
 The device's 6.60 ME environment is directly useful for model-level ISA, CP0,
 cache, memory, VFPU, ME, GE, and device probes whose payload owns its inputs.
@@ -77,9 +80,13 @@ are scoped to the exact machine/profile/input and never silently generalized.
 
 | ID | Pri | State | One falsifiable question | Workaround while preparing hardware | Exact blocking scope |
 |---|---|---|---|---|---|
-| `HW-SETUP-001` | H0 | CAPTURED_UNREVIEWED | Is the reported PSP-1000/6.60 ME device identity pinned, with a recoverable kernel-PRX/PSPLink round trip and trace-profile digest? | Transport is live; accept no semantic capture until the setup record is reviewed and the metadata payload pins the remaining profile fields | Prerequisite to accepting any live semantic capture; no semantic scope |
-| `HW-CPU-001` | H0 | SPECIFIED | What are PSP results for signed/unsigned DIV zero, overflow, and the disputed `DIV(1,-1)` case? | Preserve the documented provisional policy and compare corpus plus two independent emulators | Removal of provisional DIV policy and M0 exact CPU gate |
+| `HW-SETUP-001` | H0 | SUPERSEDED | Is the reported PSP-1000/6.60 ME device identity pinned, with a recoverable user-mode metadata-PRX/PSPLink round trip and trace-profile digest? | Split into the independently decidable `HW-SETUP-002` and `HW-SETUP-003` questions | Superseded by `HW-SETUP-002` and `HW-SETUP-003`; original transport artifacts remain preserved |
+| `HW-SETUP-002` | H0 | RESOLVED | Does the hash-pinned v3 user-mode metadata PRX make one exclusive host0 result, report model code/devkit version, cleanly unload, and leave PSPLink responsive? | Not applicable; reviewed record and deterministic host tests pin the bounded result | No longer blocks a separately `READY`, profile-bound user-mode probe; grants no semantic scope itself |
+| `HW-SETUP-003` | H0 | SPECIFIED | What exact motherboard revision is installed, from a reviewed nonintrusive source? | Keep `exact_motherboard=null` and bind permitted probes to the bounded profile seed | Claims that require a board revision; does not block separately `READY` probes whose scope preserves the profile exclusions |
+| `HW-CPU-001` | H0 | RESOLVED | What separate raw HI/LO results does PSP produce for signed/unsigned DIV zero, signed overflow, and `DIV(1,-1)`? | Three clean loads produced stable raw HI/LO for all 20 exact cases across 96 observations per case, including seed and arithmetic controls | Only the reviewed user-mode leaves, exact inputs, one-NOP spacing, sequence hash, and bounded trace profile; other inputs, interleavings, timing, modes, and agents remain excluded |
 | `HW-CPU-002` | H1 | SPECIFIED | Do custom delay-slot exception, LL/SC invalidation, and privilege/CU0/KSU cases match the current generic model? | Keep strict architectural rules and fail closed on uncovered cases | The affected custom M0 suite rows only |
+| `HW-CPU-002-LLSC-001` | H0 | RESOLVED | Across three clean loads, what raw SC result and owned-word state follow the exact baseline, load-control, same-word-store, +4-store, and +4096-store leaf sequences? | All five exact same-agent cases returned SC=1 for 96/96 trials with zero anomalies; ordinary same-agent stores must not unconditionally clear the reservation | Only aligned module-owned user-RAM behavior for sequence hash `8c6477e366cee8e7627542938afc3e3f99dc72a5df43c716d962f6cd57d839b9`; all aliases, exceptions, interrupts, threads, caches, and agents remain excluded |
+| `HW-CPU-002-LLSC-002` | H0 | RESOLVED | Does SC survive a nonblocking syscall and an identical semaphore handoff to a higher-priority user thread, and how do that thread's exact load/same-word-store/+4-store/+4096-store operations change the result? | Direct SC succeeded 96/96; the exact GetThreadId-call and no-target-access semaphore-handoff windows both failed SC 96/96, matching the existing completed-ERET reservation clear without requiring new production boundary logic | Worker load/store effects are not attributable because the no-target-access handoff control already failed; generic syscalls, context switches, scheduling, faults, interrupts, aliases, cache, DMA/ME/GE, and reservation granularity remain excluded |
 | `HW-BREAK-001` | H1 | SPECIFIED | How are SYSCALL/BREAK code fields, including SCCODE, reflected in exception state? | Preserve raw instruction provenance; do not invent an exposed code value | SCCODE-dependent BREAK/SYSCALL behavior and its M0 probe |
 | `HW-CP0-001` | H0 | SPECIFIED | Which Status bits are writable, and how do privilege/ERL/ERET and LLbit transitions order? | Execute the evidence-backed exception/ERET subset; keep unsupported Status writes gated | Exact MTC0 Status row and exception-return cases; post-ERET IRQ sampling depends on `HW-IRQ-001` |
 | `HW-CP0-002` | H1 | SPECIFIED | What are EBase mask/alignment, CP0 identity/Config/PRId/CPUID/Tag values, and cold/reset validity? | Seed only manifest-backed values and fail closed on guest-visible unseeded reads | EBase writes and boot-only identity/control reads |
@@ -146,4 +153,9 @@ idle.
 
 | Probe | State | Normalized record | Scope |
 |---|---|---|---|
-| `HW-SETUP-001` | `CAPTURED_UNREVIEWED` | `hardware-results/HW-SETUP-001-20260716.json` | PSPLink transport only; exact motherboard/profile review pending |
+| `HW-SETUP-001` | `SUPERSEDED` | `hardware-results/HW-SETUP-001-20260716.json` | Original PSPLink transport capture; split into `HW-SETUP-002` and `HW-SETUP-003` |
+| `HW-SETUP-002` | `RESOLVED` | `hardware-results/HW-SETUP-002-20260728.json` | Reviewed user-mode metadata round trip and bounded trace-profile seed |
+| `HW-SETUP-003` | `SPECIFIED` | — | Exact motherboard identity remains unknown |
+| `HW-CPU-001` | `RESOLVED` | `hardware-results/HW-CPU-001-DIV-20260728.json` | Reviewed three-run raw HI/LO observations for the exact user-mode DIV/DIVU leaves and 20-case input set |
+| `HW-CPU-002-LLSC-001` | `RESOLVED` | `hardware-results/HW-CPU-002-LLSC-001-20260728.json` | Reviewed exact same-agent LL/SC windows in aligned module-owned user RAM |
+| `HW-CPU-002-LLSC-002` | `RESOLVED` | `hardware-results/HW-CPU-002-LLSC-002-20260728.json` | Reviewed exact direct, GetThreadId-call, and semaphore-handoff observations; worker-operation attribution rejected by the failed handoff control |

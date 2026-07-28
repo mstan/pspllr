@@ -15,14 +15,24 @@ namespace pcpu = psprecomp::cpu;
 namespace pallegrex = psprecomp::allegrex;
 
 static_assert(noexcept(psprecomp_compiled_enter(nullptr, nullptr, nullptr)));
-static_assert(
-    noexcept(psprecomp_compiled_begin_instruction(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(psprecomp_compiled_begin_instruction(nullptr, 0U, 0U,
+                                                            nullptr)));
+static_assert(noexcept(psprecomp_compiled_execute_bltzall(nullptr, 0U, 0U,
+                                                          nullptr, nullptr)));
+static_assert(noexcept(psprecomp_compiled_execute_bgezall(nullptr, 0U, 0U,
+                                                          nullptr, nullptr)));
 static_assert(noexcept(
-    psprecomp_compiled_read_gpr(nullptr, 0U, nullptr, nullptr)));
-static_assert(
-    noexcept(psprecomp_compiled_write_gpr(nullptr, 0U, 0U, nullptr)));
-static_assert(
-    noexcept(psprecomp_compiled_store(nullptr, 0U, 0U, 0U, nullptr)));
+    psprecomp_compiled_execute_main_lw(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_sw(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_control(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(psprecomp_compiled_execute_main_likely_branch(
+    nullptr, 0U, 0U, nullptr, nullptr)));
+static_assert(noexcept(psprecomp_compiled_read_gpr(nullptr, 0U, nullptr,
+                                                   nullptr)));
+static_assert(noexcept(psprecomp_compiled_write_gpr(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(psprecomp_compiled_store(nullptr, 0U, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_load_word_and_retire(nullptr, 0U, nullptr)));
 static_assert(noexcept(psprecomp_compiled_retire_linear(nullptr, nullptr)));
@@ -99,6 +109,10 @@ class TestMemory final : public pcpu::Memory {
     capability_generation = 0U;
     capability_privilege.reset();
     lease_outstanding = false;
+    capture_pending = false;
+    captured_owner = nullptr;
+    captured_ticket = nullptr;
+    captured_state.reset();
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
@@ -152,6 +166,74 @@ class TestMemory final : public pcpu::Memory {
     capability_generation = 0U;
     capability_privilege.reset();
     lease_outstanding = false;
+    capture_pending = false;
+    captured_owner = nullptr;
+    captured_ticket = nullptr;
+    captured_state.reset();
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus capture_compiled_fetch(
+      const void* owner, const pcpu::MemoryDispatchToken& token,
+      const pcpu::CpuState& state, const std::uint32_t address,
+      pcpu::CapturedFetchTicket& ticket, bool& fetched, std::uint32_t& value,
+      pcpu::MemoryFault& fault) override {
+    if (!capture_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    if (!dispatch_active(owner, token, state) || capture_pending ||
+        address != state.pc) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    std::uint32_t local = 0U;
+    pcpu::MemoryFault local_fault;
+    const bool local_fetched =
+        fetch_u32(state, address, local, local_fault);
+    fetched = local_fetched;
+    value = local;
+    fault = local_fault;
+    capture_pending = true;
+    captured_owner = owner;
+    captured_ticket = &ticket;
+    captured_state = state;
+    captured_address = address;
+    captured_outcome = {local_fetched, local_fetched ? local : 0U,
+                        local_fault.kind, local_fault.address};
+    ++capture_count;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus accept_captured_fetch(
+      const void* owner, const pcpu::MemoryDispatchToken& token,
+      const pcpu::CapturedFetchTicket& ticket,
+      const pcpu::CpuState& state, const std::uint32_t address,
+      pcpu::CapturedFetchOutcome& outcome) noexcept override {
+    if (!capture_pending || !dispatch_active(owner, token, state) ||
+        owner != captured_owner || &ticket != captured_ticket ||
+        !captured_state.has_value() ||
+        !pcpu::same_cpu_state(state, *captured_state) ||
+        address != captured_address) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    outcome = captured_outcome;
+    capture_pending = false;
+    captured_owner = nullptr;
+    captured_ticket = nullptr;
+    captured_state.reset();
+    ++capture_accept_count;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus abandon_captured_fetch(
+      const void* owner,
+      const pcpu::CapturedFetchTicket& ticket) noexcept override {
+    if (!capture_pending || owner != captured_owner ||
+        &ticket != captured_ticket) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    capture_pending = false;
+    captured_owner = nullptr;
+    captured_ticket = nullptr;
+    captured_state.reset();
+    ++capture_abandon_count;
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
@@ -272,6 +354,16 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t dispatch_barrier_count{};
   std::uint32_t lease_acquire_count{};
   std::uint32_t lease_commit_count{};
+  bool capture_enabled{};
+  bool capture_pending{};
+  const void* captured_owner{};
+  const pcpu::CapturedFetchTicket* captured_ticket{};
+  std::optional<pcpu::CpuState> captured_state;
+  std::uint32_t captured_address{};
+  pcpu::CapturedFetchOutcome captured_outcome{};
+  std::uint32_t capture_count{};
+  std::uint32_t capture_accept_count{};
+  std::uint32_t capture_abandon_count{};
 };
 
 [[noreturn]] void fail(const std::string& message) {
@@ -537,10 +629,10 @@ void rejection_tests() {
   PspCompiledRuntime shape_runtime(shape_state, shape_memory, timing, 1U);
   block = block_for(shape_state);
   check(psprecomp_compiled_enter(&shape_runtime, &block, &output) != 0 &&
-            psprecomp_compiled_begin_instruction(
-                &shape_runtime, shape_state.pc, 0x24020007U, &output) != 0 &&
-            psprecomp_compiled_retire_delayed_transfer(
-                &shape_runtime, 0x1100U, &output) == 0,
+            psprecomp_compiled_begin_instruction(&shape_runtime, shape_state.pc,
+                                                 0x24020007U, &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(&shape_runtime, 0x1100U,
+                                                       &output) == 0,
         "linear instruction retired as delayed transfer");
   expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
                 "retirement-shape exit");
@@ -549,12 +641,11 @@ void rejection_tests() {
 }
 
 void likely_controls_fail_closed() {
-  constexpr std::uint32_t kBranchLikely =
-      0x50220001U;  // beql at, v0, +1
-  constexpr std::uint32_t kCallLikely =
-      0x04130001U;  // bgezall zero, +1
-  constexpr std::uint32_t kBranch = 0x10210001U;  // beq at, at, +1
-  constexpr std::uint32_t kCall = 0x04110001U;    // bgezal zero, +1
+  constexpr std::uint32_t kBranchLikely = 0x50220001U;  // beql at, v0, +1
+  constexpr std::uint32_t kCallLikely = 0x04130001U;    // bgezall zero, +1
+  constexpr std::uint32_t kBltzall = 0x04120001U;       // bltzall zero, +1
+  constexpr std::uint32_t kBranch = 0x10210001U;        // beq at, at, +1
+  constexpr std::uint32_t kCall = 0x04110001U;          // bgezal zero, +1
   pcpu::InstructionTiming timing;
 
   const auto reject_likely = [&](const std::uint32_t word,
@@ -579,8 +670,8 @@ void likely_controls_fail_closed() {
     PspCompiledExitV1 output{};
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
-              psprecomp_compiled_begin_instruction(
-                  &runtime, state.pc, word, &output) == 0,
+              psprecomp_compiled_begin_instruction(&runtime, state.pc, word,
+                                                   &output) == 0,
           label + " was admitted without an annul-delay ABI");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
                   label + " rejection reason");
@@ -594,6 +685,8 @@ void likely_controls_fail_closed() {
                 "branch-likely");
   reject_likely(kCallLikely, pallegrex::ControlFlow::kCallLikely,
                 "call-likely");
+  reject_likely(kBltzall, pallegrex::ControlFlow::kCallLikely,
+                "ordinary-begin BLTZALL");
 
   TestMemory branch_memory;
   branch_memory.words[0x6000U] = kBranch;
@@ -605,12 +698,11 @@ void likely_controls_fail_closed() {
   check(psprecomp_compiled_enter(&branch_runtime, &block, &output) != 0 &&
             psprecomp_compiled_begin_instruction(
                 &branch_runtime, branch_state.pc, kBranch, &output) != 0 &&
-            psprecomp_compiled_retire_delayed_transfer(
-                &branch_runtime, 0x6008U, &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(&branch_runtime, 0x6008U,
+                                                       &output) != 0 &&
             psprecomp_compiled_leave(&branch_runtime, &output) != 0,
         "ordinary branch stopped working while likely controls were gated");
-  check(branch_state.pc == 0x6004U &&
-            branch_state.next_pc == 0x6008U &&
+  check(branch_state.pc == 0x6004U && branch_state.next_pc == 0x6008U &&
             branch_state.in_delay_slot &&
             branch_state.delay_slot_owner_pc == 0x6000U &&
             branch_state.retired_cycles == 1U &&
@@ -623,12 +715,12 @@ void likely_controls_fail_closed() {
   PspCompiledRuntime call_runtime(call_state, call_memory, timing, 1U);
   block = block_for(call_state);
   check(psprecomp_compiled_enter(&call_runtime, &block, &output) != 0 &&
-            psprecomp_compiled_begin_instruction(
-                &call_runtime, call_state.pc, kCall, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&call_runtime, call_state.pc,
+                                                 kCall, &output) != 0 &&
             psprecomp_compiled_write_gpr(&call_runtime, 31U, 0x7008U,
                                          &output) != 0 &&
-            psprecomp_compiled_retire_delayed_transfer(
-                &call_runtime, 0x7008U, &output) != 0 &&
+            psprecomp_compiled_retire_delayed_transfer(&call_runtime, 0x7008U,
+                                                       &output) != 0 &&
             psprecomp_compiled_leave(&call_runtime, &output) != 0,
         "ordinary call stopped working while likely controls were gated");
   check(call_state.pc == 0x7004U && call_state.next_pc == 0x7008U &&
@@ -639,10 +731,433 @@ void likely_controls_fail_closed() {
         "ordinary call did not preserve delayed-control semantics");
 }
 
+void synchronization_requires_dedicated_compiled_abi() {
+  constexpr std::uint32_t kSync = 0x0000000fU;
+  pcpu::InstructionTiming timing;
+  TestMemory memory;
+  memory.words[0x6000U] = kSync;
+  auto state = state_at(0x6000U);
+  state.write_gpr(1U, 0x11111111U);
+  state.hi = 0x22222222U;
+  state.lo = 0x33333333U;
+  state.ll_valid = true;
+  state.ll_address = 0x44444444U;
+  const auto before = state;
+  PspCompiledRuntime runtime(state, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  const auto block = block_for(state);
+
+  check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(&runtime, state.pc, kSync,
+                                                 &output) == 0,
+        "SYNC was admitted without a compiled memory-barrier ABI");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                "compiled SYNC rejection reason");
+  check(output.expected_word == kSync && output.raw_word == kSync &&
+            output.pc == before.pc && output.next_pc == before.next_pc &&
+            output.retired_instructions == 0U && memory.fetch_count == 1U &&
+            memory.dispatch_barrier_count == 0U &&
+            same_architectural_state(state, before),
+        "compiled SYNC rejection changed state or dispatched a barrier");
+}
+
+void bltzall_atomic_execution_tests() {
+  constexpr std::uint32_t kPc = 0x6000U;
+  constexpr std::uint32_t kBltzall = 0x05120004U;       // bltzall t0, 0x6014
+  constexpr std::uint32_t kBgezall = 0x05130004U;       // bgezall t0, 0x6014
+  constexpr std::uint32_t kDelay = 0x241f0002U;         // addiu ra, zero, 2
+  constexpr std::uint32_t kMutatedDelay = 0x241f0003U;  // addiu ra, zero, 3
+  constexpr std::uint32_t kLinear = 0x24020007U;        // addiu v0, zero, 7
+  constexpr std::uint32_t kLink = kPc + 8U;
+  constexpr std::uint32_t kTarget = kPc + 4U + (4U << 2U);
+  pcpu::InstructionTiming timing;
+  PspCompiledExitV1 output{};
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    memory.words[kPc + 4U] = kDelay;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0xffffffffU);
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, kBltzall,
+                                                 &delay_executes, &output) != 0,
+          "taken BLTZALL was not executed");
+    check(delay_executes == 1U && state.pc == kPc + 4U &&
+              state.next_pc == kTarget && state.in_delay_slot &&
+              state.delay_slot_owner_pc == kPc &&
+              state.read_gpr(31U) == kLink && state.retired_cycles == 1U &&
+              memory.fetch_count == 1U,
+          "taken BLTZALL lost its link or delay frontier");
+    check(psprecomp_compiled_begin_instruction(&runtime, kPc + 4U, kDelay,
+                                               &output) != 0 &&
+              psprecomp_compiled_write_gpr(&runtime, 31U, 2U, &output) != 0 &&
+              psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "taken BLTZALL delay did not retire");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE,
+                  "taken BLTZALL completion");
+    check(state.pc == kTarget && state.next_pc == kTarget + 4U &&
+              !state.in_delay_slot && state.delay_slot_owner_pc == 0U &&
+              state.read_gpr(31U) == 2U && state.retired_cycles == 2U &&
+              output.retired_instructions == 2U && memory.fetch_count == 2U,
+          "taken BLTZALL delay did not overwrite its unconditional link");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    memory.words[kPc + 4U] = kDelay;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0xffffffffU);
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(
+                  &runtime, kPc, kBltzall, &delay_executes, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(&runtime, kPc + 4U, kDelay,
+                                                   &output) == 0,
+          "one-budget BLTZALL did not stop before its taken delay");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+                  "one-budget BLTZALL delay exit");
+    check(delay_executes == 1U && output.retired_instructions == 1U &&
+              state.pc == kPc + 4U && state.next_pc == kTarget &&
+              state.in_delay_slot && state.delay_slot_owner_pc == kPc &&
+              state.read_gpr(31U) == kLink && state.retired_cycles == 1U &&
+              memory.fetch_count == 1U,
+          "one-budget BLTZALL fetched or crossed its taken delay");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    memory.words[kPc + 4U] = kMutatedDelay;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0U);
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(
+                  &runtime, kPc, kBltzall, &delay_executes, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "untaken BLTZALL was not atomically annulled");
+    check(delay_executes == 0U && state.pc == kPc + 8U &&
+              state.next_pc == kPc + 12U && !state.in_delay_slot &&
+              state.delay_slot_owner_pc == 0U && state.read_gpr(31U) == kLink &&
+              state.retired_cycles == 1U && output.retired_instructions == 1U &&
+              memory.fetch_count == 1U,
+          "untaken BLTZALL fetched or retired its annulled delay");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    memory.words[kPc + 4U] = kMutatedDelay;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0x80000000U);
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(
+                  &runtime, kPc, kBltzall, &delay_executes, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(&runtime, kPc + 4U, kDelay,
+                                                   &output) == 0,
+          "taken BLTZALL did not guard its live delay content");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "taken BLTZALL mutated-delay exit");
+    check(delay_executes == 1U && output.raw_word == kMutatedDelay &&
+              output.expected_word == kDelay &&
+              output.retired_instructions == 1U && state.pc == kPc + 4U &&
+              state.next_pc == kTarget && state.in_delay_slot &&
+              state.delay_slot_owner_pc == kPc &&
+              state.read_gpr(31U) == kLink && state.retired_cycles == 1U &&
+              memory.fetch_count == 2U,
+          "taken BLTZALL delay mismatch lost its precise branch frontier");
+  }
+
+  const auto reject_without_effect = [&](const std::uint32_t live_word,
+                                         const std::uint32_t expected_word,
+                                         const std::size_t budget,
+                                         const PspCompiledExitReason reason,
+                                         const std::string& label) {
+    TestMemory memory;
+    memory.words[kPc] = live_word;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0xffffffffU);
+    state.write_gpr(31U, 0x12345678U);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, budget);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, expected_word,
+                                                 &delay_executes, &output) == 0,
+          label + " was accepted");
+    expect_reason(output, reason, label + " exit");
+    check(delay_executes == 0xfeedfaceU &&
+              same_architectural_state(state, before),
+          label + " exposed a decision or architectural effect");
+    return memory.fetch_count;
+  };
+
+  check(reject_without_effect(kBltzall, kBltzall, 0U,
+                              PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+                              "zero-budget BLTZALL") == 0U,
+        "zero-budget BLTZALL fetched content");
+  check(reject_without_effect(kBltzall, kBgezall, 1U,
+                              PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                              "BLTZALL content mismatch") == 1U,
+        "BLTZALL content mismatch did not fetch once");
+  check(reject_without_effect(kBgezall, kBgezall, 1U,
+                              PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                              "non-BLTZALL likely helper call") == 1U,
+        "non-BLTZALL helper rejection did not fetch once");
+  check(reject_without_effect(kLinear, kLinear, 1U,
+                              PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                              "linear BLTZALL helper call") == 1U,
+        "linear helper rejection did not fetch once");
+
+  {
+    TestMemory memory;
+    auto state = state_at(kPc);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, kBltzall,
+                                                 &delay_executes, &output) == 0,
+          "missing BLTZALL fetch was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT,
+                  "missing BLTZALL fetch exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 1U &&
+              same_architectural_state(state, before),
+          "BLTZALL fetch fault exposed an effect");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    auto state = state_at(kPc);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, kBltzall,
+                                                 nullptr, &output) == 0,
+          "null BLTZALL decision storage was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "null BLTZALL decision exit");
+    check(memory.fetch_count == 0U && same_architectural_state(state, before),
+          "null BLTZALL decision storage fetched or changed state");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    auto state = state_at(kPc);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc + 4U, kBltzall,
+                                                 &delay_executes, &output) == 0,
+          "wrong-PC BLTZALL was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_ENTRY_MISMATCH,
+                  "wrong-PC BLTZALL exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 0U &&
+              same_architectural_state(state, before),
+          "wrong-PC BLTZALL fetched or changed state");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kLinear;
+    auto state = state_at(kPc);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(&runtime, kPc, kLinear,
+                                                   &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, kBltzall,
+                                                 &delay_executes, &output) == 0,
+          "BLTZALL helper accepted an active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction BLTZALL exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 1U &&
+              same_architectural_state(state, before),
+          "active-instruction BLTZALL exposed staged effects");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc + 4U] = kBltzall;
+    auto state = state_at(kPc + 4U);
+    state.next_pc = kTarget;
+    state.in_delay_slot = true;
+    state.delay_slot_owner_pc = kPc;
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc + 4U, kBltzall,
+                                                 &delay_executes, &output) == 0,
+          "BLTZALL in a delay slot was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT,
+                  "BLTZALL-in-delay exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 1U &&
+              same_architectural_state(state, before),
+          "BLTZALL-in-delay rejection exposed effects");
+  }
+
+  const auto reject_before_fetch = [&](const bool cycle_exhausted) {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    auto state = state_at(kPc);
+    if (cycle_exhausted) {
+      state.retired_cycles = std::numeric_limits<std::uint64_t>::max();
+    } else {
+      state.retired_cycles = 9U;
+      state.next_event_deadline = 9U;
+    }
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bltzall(&runtime, kPc, kBltzall,
+                                                 &delay_executes, &output) == 0,
+          "BLTZALL prefetch gate was accepted");
+    expect_reason(output,
+                  cycle_exhausted ? PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED
+                                  : PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY,
+                  "BLTZALL prefetch gate exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 0U &&
+              same_architectural_state(state, before),
+          "BLTZALL prefetch gate fetched or changed state");
+  };
+  reject_before_fetch(true);
+  reject_before_fetch(false);
+}
+
+void bgezall_atomic_execution_tests() {
+  constexpr std::uint32_t kPc = 0x6200U;
+  constexpr std::uint32_t kBgezall = 0x05130004U;
+  constexpr std::uint32_t kBltzall = 0x05120004U;
+  constexpr std::uint32_t kDelay = 0x241f0002U;
+  constexpr std::uint32_t kTarget = kPc + 4U + (4U << 2U);
+  constexpr std::uint32_t kLink = kPc + 8U;
+  pcpu::InstructionTiming timing;
+  PspCompiledExitV1 output{};
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBgezall;
+    memory.words[kPc + 4U] = kDelay;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0U);
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bgezall(
+                  &runtime, kPc, kBgezall, &delay_executes, &output) != 0,
+          "taken BGEZALL was not executed");
+    check(delay_executes == 1U && state.pc == kPc + 4U &&
+              state.next_pc == kTarget && state.in_delay_slot &&
+              state.delay_slot_owner_pc == kPc &&
+              state.read_gpr(31U) == kLink && state.retired_cycles == 1U,
+          "taken BGEZALL lost its unconditional link or delay frontier");
+    check(psprecomp_compiled_begin_instruction(&runtime, kPc + 4U, kDelay,
+                                               &output) != 0 &&
+              psprecomp_compiled_write_gpr(&runtime, 31U, 2U, &output) != 0 &&
+              psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "taken BGEZALL delay did not retire");
+    check(state.pc == kTarget && state.next_pc == kTarget + 4U &&
+              !state.in_delay_slot && state.read_gpr(31U) == 2U &&
+              state.retired_cycles == 2U &&
+              output.retired_instructions == 2U && memory.fetch_count == 2U,
+          "taken BGEZALL delay did not overwrite its unconditional link");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBgezall;
+    memory.words[kPc + 4U] = 0x241f0003U;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0xffffffffU);
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bgezall(
+                  &runtime, kPc, kBgezall, &delay_executes, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "untaken BGEZALL was not atomically annulled");
+    check(delay_executes == 0U && state.pc == kPc + 8U &&
+              state.next_pc == kPc + 12U && !state.in_delay_slot &&
+              state.delay_slot_owner_pc == 0U &&
+              state.read_gpr(31U) == kLink && state.retired_cycles == 1U &&
+              output.retired_instructions == 1U && memory.fetch_count == 1U,
+          "untaken BGEZALL fetched its annulled delay or lost its link");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBltzall;
+    auto state = state_at(kPc);
+    state.write_gpr(8U, 0U);
+    state.write_gpr(31U, 0x12345678U);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bgezall(
+                  &runtime, kPc, kBltzall, &delay_executes, &output) == 0,
+          "BGEZALL helper admitted BLTZALL");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong-family BGEZALL helper exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 1U &&
+              same_architectural_state(state, before),
+          "wrong-family BGEZALL helper exposed an effect");
+  }
+
+  {
+    TestMemory memory;
+    memory.words[kPc] = kBgezall ^ 1U;
+    auto state = state_at(kPc);
+    const auto before = state;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = 0xfeedfaceU;
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_bgezall(
+                  &runtime, kPc, kBgezall, &delay_executes, &output) == 0,
+          "mutated BGEZALL content was admitted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "mutated BGEZALL content exit");
+    check(delay_executes == 0xfeedfaceU && memory.fetch_count == 1U &&
+              same_architectural_state(state, before),
+          "mutated BGEZALL content exposed an effect");
+  }
+}
+
 void fetch_precedes_decode_and_gate() {
   constexpr std::uint32_t kAddiu = 0x24020007U;
   constexpr std::uint32_t kUnknown = 0xffffffffU;
-  constexpr std::uint32_t kMetadataOnly = 0x01095020U;
+  constexpr std::uint32_t kMetadataOnly = 0xc0080000U;
   pcpu::InstructionTiming timing;
 
   const auto reject_equal_after_fetch = [&](const std::uint32_t word,
@@ -655,8 +1170,8 @@ void fetch_precedes_decode_and_gate() {
     PspCompiledExitV1 output{};
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
-              psprecomp_compiled_begin_instruction(
-                  &runtime, state.pc, word, &output) == 0,
+              psprecomp_compiled_begin_instruction(&runtime, state.pc, word,
+                                                   &output) == 0,
           label + " was admitted");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
                   label + " exit");
@@ -801,6 +1316,821 @@ void load_word_and_retire_tests() {
                                  pcpu::MemoryFaultKind::BusError) &&
             output.address == UINT32_C(0x2004),
         "compiled LW data fault changed architecture or lost detail");
+}
+
+void exact_main_lw_sw_atomic_tests() {
+  constexpr std::uint32_t kLwNegative =
+      UINT32_C(0x8c22fffc);  // lw v0,-4(at)
+  constexpr std::uint32_t kSwAlias =
+      UINT32_C(0xac21fffc);  // sw at,-4(at)
+  constexpr std::uint32_t kAddiu =
+      UINT32_C(0x24020007);  // addiu v0,zero,7
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  {
+    auto expected = state_at(UINT32_C(0x6d00));
+    expected.write_gpr(1U, UINT32_C(0x2008));
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kLwNegative;
+    expected_memory.words[UINT32_C(0x2004)] = UINT32_C(0x89abcdef);
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "exact Main LW interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(UINT32_C(0x6d00));
+    compiled.write_gpr(1U, UINT32_C(0x2008));
+    TestMemory memory;
+    memory.words[compiled.pc] = kLwNegative;
+    memory.words[UINT32_C(0x2004)] = UINT32_C(0x89abcdef);
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lw(
+                  &runtime, compiled.pc, kLwNegative, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main LW did not derive, load, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              memory.fetch_count == 1U && memory.load_count == 1U &&
+              memory.store_count == 0U &&
+              compiled.read_gpr(2U) == UINT32_C(0x89abcdef) &&
+              output.retired_instructions == 1U,
+          "exact Main LW diverged from interpreter or access counts");
+  }
+
+  {
+    auto expected = state_at(UINT32_C(0x6e00));
+    expected.write_gpr(1U, UINT32_C(0x3008));
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kSwAlias;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "exact Main SW interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(UINT32_C(0x6e00));
+    compiled.write_gpr(1U, UINT32_C(0x3008));
+    TestMemory memory;
+    memory.words[compiled.pc] = kSwAlias;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_sw(
+                  &runtime, compiled.pc, kSwAlias, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main SW did not derive, store, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              memory.fetch_count == 1U && memory.load_count == 0U &&
+              memory.store_count == 1U &&
+              memory.words[UINT32_C(0x3004)] == UINT32_C(0x3008) &&
+              memory.last_store_size == 4U &&
+              output.retired_instructions == 1U,
+          "exact Main SW lost rs==rt source-before-store semantics");
+  }
+
+  for (const bool lw_helper : {false, true}) {
+    auto state = state_at(lw_helper ? UINT32_C(0x6f00)
+                                    : UINT32_C(0x7000));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[state.pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode exact memory setup did not enter");
+    const auto accepted =
+        lw_helper ? psprecomp_compiled_execute_main_lw(
+                        &runtime, state.pc, kAddiu, &output)
+                  : psprecomp_compiled_execute_main_sw(
+                        &runtime, state.pc, kAddiu, &output);
+    check(accepted == 0,
+          "wrong opcode was accepted by an exact Main memory helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong exact Main memory opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending && memory.load_count == 0U &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "wrong exact Main memory opcode retained staged or dispatch "
+          "authority");
+  }
+
+  for (const bool lw_helper : {false, true}) {
+    const auto pc =
+        lw_helper ? UINT32_C(0x7040) : UINT32_C(0x7060);
+    const auto expected_word = lw_helper ? kLwNegative : kSwAlias;
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "mutated exact memory setup did not enter");
+    const auto accepted =
+        lw_helper ? psprecomp_compiled_execute_main_lw(
+                        &runtime, pc, expected_word, &output)
+                  : psprecomp_compiled_execute_main_sw(
+                        &runtime, pc, expected_word, &output);
+    check(accepted == 0,
+          "mutated exact Main memory instruction was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "mutated exact Main memory content exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == kAddiu &&
+              output.expected_word == expected_word &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              memory.capture_pending && memory.load_count == 0U &&
+              memory.store_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "mutated exact Main memory content lost replay authority or "
+          "exposed effects");
+  }
+
+  for (const bool lw_helper : {false, true}) {
+    constexpr std::uint32_t kSync = UINT32_C(0x0000000f);
+    const auto pc =
+        lw_helper ? UINT32_C(0x7070) : UINT32_C(0x7074);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kSync;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "gated exact memory setup did not enter");
+    const auto accepted =
+        lw_helper ? psprecomp_compiled_execute_main_lw(
+                        &runtime, pc, kSync, &output)
+                  : psprecomp_compiled_execute_main_sw(
+                        &runtime, pc, kSync, &output);
+    check(accepted == 0,
+          "gated equal-word exact Main memory instruction was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "gated exact Main memory instruction exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == kSync && output.expected_word == kSync &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              memory.capture_pending && memory.load_count == 0U &&
+              memory.store_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "gated exact Main memory instruction lost replay authority or "
+          "exposed effects");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7080));
+    state.write_gpr(2U, UINT32_C(0x11111111));
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, state.pc, kAddiu, &output) != 0 &&
+              psprecomp_compiled_write_gpr(
+                  &runtime, 2U, UINT32_C(0x22222222), &output) != 0 &&
+              psprecomp_compiled_execute_main_sw(
+                  &runtime, state.pc, kSwAlias, &output) == 0,
+          "exact Main SW accepted an already-active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction exact Main SW exit");
+    check(same_architectural_state(state, before) &&
+              state.read_gpr(2U) == UINT32_C(0x11111111) &&
+              memory.fetch_count == 1U && memory.store_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main memory protocol rejection exposed staging or retained "
+          "authority");
+  }
+
+  for (const bool lw_helper : {false, true}) {
+    const auto pc =
+        lw_helper ? UINT32_C(0x7100) : UINT32_C(0x7200);
+    const auto word =
+        lw_helper ? UINT32_C(0x8c220002)   // lw v0,2(at)
+                  : UINT32_C(0xac220002);  // sw v0,2(at)
+    auto state = state_at(pc);
+    state.write_gpr(1U, UINT32_C(0x4000));
+    state.write_gpr(2U, UINT32_C(0x11223344));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "captured misaligned exact memory setup did not enter");
+    const auto accepted =
+        lw_helper ? psprecomp_compiled_execute_main_lw(
+                        &runtime, pc, word, &output)
+                  : psprecomp_compiled_execute_main_sw(
+                        &runtime, pc, word, &output);
+    check(accepted == 0,
+          "misaligned exact Main memory instruction was accepted");
+    expect_reason(
+        output,
+        lw_helper ? PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT
+                  : PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+        "captured misaligned exact Main memory exit");
+    check(same_architectural_state(state, before) &&
+              output.detail == static_cast<std::uint32_t>(
+                                   pcpu::MemoryFaultKind::AddressError) &&
+              output.address == UINT32_C(0x4002) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              memory.capture_pending && memory.load_count == 0U &&
+              memory.store_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "captured misaligned exact Main memory fault lost replay authority "
+          "or exposed effects");
+  }
+
+  for (const bool lw_helper : {false, true}) {
+    const auto pc =
+        lw_helper ? UINT32_C(0x7240) : UINT32_C(0x7260);
+    const auto word =
+        lw_helper ? UINT32_C(0x8c220000)   // lw v0,0(at)
+                  : UINT32_C(0xac220000);  // sw v0,0(at)
+    auto state = state_at(pc);
+    state.write_gpr(1U, UINT32_C(0x4000));
+    state.write_gpr(2U, UINT32_C(0x11223344));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.reject_stores = !lw_helper;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "aligned exact memory fault setup did not enter");
+    const auto accepted =
+        lw_helper ? psprecomp_compiled_execute_main_lw(
+                        &runtime, pc, word, &output)
+                  : psprecomp_compiled_execute_main_sw(
+                        &runtime, pc, word, &output);
+    check(accepted == 0,
+          "aligned faulting exact Main memory instruction was accepted");
+    expect_reason(
+        output,
+        lw_helper ? PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT
+                  : PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+        "aligned exact Main memory fault exit");
+    check(same_architectural_state(state, before) &&
+              output.address == UINT32_C(0x4000) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending &&
+              memory.load_count == (lw_helper ? 1U : 0U) &&
+              memory.store_count == (lw_helper ? 0U : 1U) &&
+              runtime.quiescent_for_handoff(),
+          "aligned exact Main memory fault retained replay or exposed "
+          "architectural effects");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7300));
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kLwNegative;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lw(
+                  &runtime, state.pc, kLwNegative, &output) == 0,
+          "Media Engine entered the exact Main LW helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact Main LW profile exit");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U && memory.load_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main memory profile rejection reached memory or retained "
+          "authority");
+  }
+}
+
+void exact_main_control_atomic_tests() {
+  constexpr std::uint32_t kAddiu =
+      UINT32_C(0x24020009);  // addiu v0,zero,9
+  constexpr std::uint32_t kJTarget = UINT32_C(0x8abcdef0);
+  constexpr std::uint32_t kJ =
+      UINT32_C(0x08000000) | ((kJTarget >> 2U) & UINT32_C(0x03ffffff));
+  constexpr std::uint32_t kJal =
+      UINT32_C(0x0c000000) | ((kJTarget >> 2U) & UINT32_C(0x03ffffff));
+  constexpr std::uint32_t kJr = UINT32_C(0x00200008);       // jr at
+  constexpr std::uint32_t kJalrAlias = UINT32_C(0x00200809);  // jalr at,at
+  constexpr std::uint32_t kBeq = UINT32_C(0x1022fffe);
+  constexpr std::uint32_t kBne = UINT32_C(0x1422fffe);
+  constexpr std::uint32_t kWrongBltzal = UINT32_C(0x04100001);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  const auto compare_one_control =
+      [&](const std::uint32_t pc, const std::uint32_t word,
+          const std::uint32_t left, const std::uint32_t right,
+          const std::string& label) {
+        auto expected = state_at(pc);
+        expected.write_gpr(1U, left);
+        expected.write_gpr(2U, right);
+        TestMemory expected_memory;
+        expected_memory.words[pc] = word;
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              label + " interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+
+        auto compiled = state_at(pc);
+        compiled.write_gpr(1U, left);
+        compiled.write_gpr(2U, right);
+        TestMemory memory;
+        memory.words[pc] = word;
+        PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+        auto block = block_for(compiled);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_control(
+                      &runtime, pc, word, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " exact Main control did not retire");
+        check(same_architectural_state(compiled, expected) &&
+                  compiled.in_delay_slot &&
+                  compiled.delay_slot_owner_pc == pc &&
+                  memory.fetch_count == 1U && memory.load_count == 0U &&
+                  memory.store_count == 0U &&
+                  output.retired_instructions == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exact Main control diverged from interpreter");
+      };
+
+  compare_one_control(UINT32_C(0x81234000), kJ, 3U, 4U, "J");
+  compare_one_control(UINT32_C(0x81235000), kJal, 3U, 4U, "JAL");
+  compare_one_control(UINT32_C(0x7800), kBeq, 7U, 7U, "taken BEQ");
+  compare_one_control(UINT32_C(0x7810), kBeq, 7U, 8U, "untaken BEQ");
+  compare_one_control(UINT32_C(0x7820), kBne, 7U, 8U, "taken BNE");
+  compare_one_control(UINT32_C(0x7830), kBne, 7U, 7U, "untaken BNE");
+
+  const auto compare_unaligned_indirect =
+      [&](const std::uint32_t pc, const std::uint32_t word,
+          const std::uint32_t old_source, const std::string& label) {
+        auto expected = state_at(pc);
+        expected.write_gpr(1U, old_source);
+        TestMemory expected_memory;
+        expected_memory.words[pc] = word;
+        expected_memory.words[pc + 4U] = kAddiu;
+        for (std::uint32_t count = 0U; count < 2U; ++count) {
+          const auto step = interpreter.step(expected, expected_memory);
+          check(step.status == pcpu::StepStatus::Retired,
+                label + " interpreter reference did not retire");
+          expected.retired_cycles += timing.cost(step.instruction);
+        }
+
+        auto compiled = state_at(pc);
+        compiled.write_gpr(1U, old_source);
+        TestMemory memory;
+        memory.words[pc] = word;
+        memory.words[pc + 4U] = kAddiu;
+        PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+        auto block = block_for(compiled);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_control(
+                      &runtime, pc, word, &output) != 0,
+              label + " exact Main indirect control did not retire");
+        check(compiled.pc == pc + 4U && compiled.next_pc == old_source &&
+                  compiled.in_delay_slot &&
+                  compiled.fault.kind == pcpu::FaultKind::None,
+              label + " rejected its unaligned target before the delay");
+        check(psprecomp_compiled_begin_instruction(
+                  &runtime, pc + 4U, kAddiu, &output) != 0 &&
+                  psprecomp_compiled_write_gpr(
+                      &runtime, 2U, 9U, &output) != 0 &&
+                  psprecomp_compiled_retire_linear(&runtime, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " delay did not retire before the unaligned target");
+        check(same_architectural_state(compiled, expected) &&
+                  compiled.pc == old_source && !compiled.in_delay_slot &&
+                  memory.fetch_count == 2U &&
+                  output.retired_instructions == 2U &&
+                  runtime.quiescent_for_handoff(),
+              label + " source/link/delay ordering diverged from interpreter");
+      };
+
+  compare_unaligned_indirect(UINT32_C(0x7a00), kJr,
+                             UINT32_C(0x8201), "JR");
+  compare_unaligned_indirect(UINT32_C(0x7b00), kJalrAlias,
+                             UINT32_C(0x8301), "aliasing JALR");
+
+  for (const auto word : {UINT32_C(0x24020007), kWrongBltzal}) {
+    auto state = state_at(UINT32_C(0x7c00) + (word & 4U));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[state.pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, word, &output) == 0,
+          "wrong opcode was accepted by exact Main control");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong exact Main control opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending && memory.fetch_count == 1U &&
+              memory.load_count == 0U && memory.store_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "wrong exact Main control opcode retained replay or staged state");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7d00));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[state.pc] = kJ ^ 1U;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "mutated exact Main control content was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "mutated exact Main control content exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == (kJ ^ 1U) &&
+              output.expected_word == kJ && memory.capture_pending &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "mutated exact Main control lost captured replay authority");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7d40));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "captured exact Main control fetch fault was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_FETCH_FAULT,
+                  "captured exact Main control fetch exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == 0U && output.expected_word == kJ &&
+              memory.capture_pending && memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "exact Main control fetch fault lost captured replay authority");
+  }
+
+  for (const bool event_boundary : {false, true}) {
+    auto state = state_at(event_boundary ? UINT32_C(0x7e10)
+                                         : UINT32_C(0x7e00));
+    if (event_boundary) {
+      state.retired_cycles = 9U;
+      state.next_event_deadline = 9U;
+    }
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kJ;
+    PspCompiledRuntime runtime(state, memory, timing,
+                               event_boundary ? 1U : 0U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "exact Main control prefetch boundary was accepted");
+    expect_reason(output,
+                  event_boundary
+                      ? PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY
+                      : PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+                  "exact Main control prefetch boundary exit");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main control prefetch boundary fetched or retained state");
+  }
+
+  {
+    constexpr std::uint32_t kOwner = UINT32_C(0x7f00);
+    auto state = state_at(kOwner + 4U);
+    state.next_pc = UINT32_C(0x9000);
+    state.in_delay_slot = true;
+    state.delay_slot_owner_pc = kOwner;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[state.pc] = kJ;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "exact Main control was accepted in a delay slot");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT,
+                  "exact Main control delay-context exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_pending && memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "exact Main control delay rejection lost replay authority");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7f40));
+    state.write_gpr(2U, UINT32_C(0x11111111));
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = UINT32_C(0x24020007);
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, state.pc, UINT32_C(0x24020007), &output) != 0 &&
+              psprecomp_compiled_write_gpr(
+                  &runtime, 2U, UINT32_C(0x22222222), &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "exact Main control accepted an active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction exact Main control exit");
+    check(same_architectural_state(state, before) &&
+              state.read_gpr(2U) == UINT32_C(0x11111111) &&
+              memory.fetch_count == 1U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main control protocol rejection exposed staging");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7f80));
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kJ;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc + 4U, kJ, &output) == 0,
+          "wrong-PC exact Main control was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_ENTRY_MISMATCH,
+                  "wrong-PC exact Main control exit");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "wrong-PC exact Main control fetched or retained state");
+  }
+
+  {
+    auto state = state_at(UINT32_C(0x7fc0));
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kJ;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, state.pc, kJ, &output) == 0,
+          "Media Engine entered the exact Main control helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact Main control profile exit");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main control profile rejection fetched or retained state");
+  }
+}
+
+void exact_main_likely_branch_atomic_tests() {
+  constexpr std::uint32_t kPc = UINT32_C(0x8400);
+  constexpr std::uint32_t kDelay =
+      UINT32_C(0x24030009);  // addiu v1,zero,9
+  constexpr std::uint32_t kBeql = UINT32_C(0x50220002);
+  constexpr std::uint32_t kBnel = UINT32_C(0x5422fffe);
+  constexpr std::uint32_t kBeq = UINT32_C(0x10220002);
+  constexpr std::uint32_t kBltzl = UINT32_C(0x04220002);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  const auto compare_branch =
+      [&](const std::uint32_t word, const std::uint32_t left,
+          const std::uint32_t right, const bool expected_delay,
+          const std::string& label) {
+        auto expected = state_at(kPc);
+        expected.write_gpr(1U, left);
+        expected.write_gpr(2U, right);
+        TestMemory expected_memory;
+        expected_memory.words[kPc] = word;
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              label + " interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+
+        auto compiled = state_at(kPc);
+        compiled.write_gpr(1U, left);
+        compiled.write_gpr(2U, right);
+        TestMemory memory;
+        memory.words[kPc] = word;
+        memory.words[kPc + 4U] = kDelay;
+        PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+        auto block = block_for(compiled);
+        std::uint32_t delay_executes = UINT32_C(0xfeedface);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_likely_branch(
+                      &runtime, kPc, word, &delay_executes, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " exact likely branch did not retire");
+        check(delay_executes == (expected_delay ? 1U : 0U) &&
+                  same_architectural_state(compiled, expected) &&
+                  memory.fetch_count == 1U &&
+                  output.retired_instructions == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exact likely branch diverged from interpreter");
+        if (expected_delay) {
+          check(compiled.pc == kPc + 4U && compiled.in_delay_slot &&
+                    compiled.delay_slot_owner_pc == kPc,
+                label + " did not expose the taken delay frontier");
+        } else {
+          check(compiled.pc == kPc + 8U &&
+                    compiled.next_pc == kPc + 12U &&
+                    !compiled.in_delay_slot &&
+                    compiled.delay_slot_owner_pc == 0U,
+                label + " did not atomically annul its delay");
+        }
+      };
+
+  compare_branch(kBeql, 7U, 7U, true, "taken BEQL");
+  compare_branch(kBeql, 7U, 8U, false, "annulled BEQL");
+  compare_branch(kBnel, 7U, 8U, true, "taken BNEL");
+  compare_branch(kBnel, 7U, 7U, false, "annulled BNEL");
+
+  {
+    auto state = state_at(kPc);
+    state.write_gpr(1U, 4U);
+    state.write_gpr(2U, 4U);
+    TestMemory memory;
+    memory.words[kPc] = kBeql;
+    memory.words[kPc + 4U] = kDelay;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = UINT32_C(0xfeedface);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_likely_branch(
+                  &runtime, kPc, kBeql, &delay_executes, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, kPc + 4U, kDelay, &output) == 0,
+          "one-budget taken BEQL crossed its delay frontier");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+                  "one-budget taken BEQL delay exit");
+    check(delay_executes == 1U && output.retired_instructions == 1U &&
+              state.pc == kPc + 4U && state.in_delay_slot &&
+              memory.fetch_count == 1U,
+          "one-budget taken BEQL fetched or retired its delay");
+  }
+
+  const auto reject_without_effect =
+      [&](const std::uint32_t live_word, const std::uint32_t expected_word,
+          const std::size_t budget, const PspCompiledExitReason reason,
+          const std::string& label) {
+        auto state = state_at(kPc);
+        state.write_gpr(1U, 7U);
+        state.write_gpr(2U, 7U);
+        const auto before = state;
+        TestMemory memory;
+        memory.dispatch_enabled = true;
+        memory.capture_enabled = true;
+        memory.words[kPc] = live_word;
+        PspCompiledRuntime runtime(state, memory, timing, budget);
+        auto block = block_for(state);
+        std::uint32_t delay_executes = UINT32_C(0xfeedface);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_likely_branch(
+                      &runtime, kPc, expected_word, &delay_executes,
+                      &output) == 0,
+              label + " was accepted");
+        expect_reason(output, reason, label + " exit");
+        check(delay_executes == UINT32_C(0xfeedface) &&
+                  same_architectural_state(state, before),
+              label + " exposed a decision or architectural effect");
+        return std::array<std::size_t, 3U>{
+            memory.fetch_count, memory.capture_abandon_count,
+            runtime.quiescent_for_handoff() ? 1U : 0U};
+      };
+
+  const auto zero_budget = reject_without_effect(
+      kBeql, kBeql, 0U, PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET,
+      "zero-budget BEQL");
+  check(zero_budget == std::array<std::size_t, 3U>{0U, 0U, 1U},
+        "zero-budget BEQL fetched or retained authority");
+  for (const auto wrong : {kBeq, kBltzl}) {
+    const auto rejected = reject_without_effect(
+        wrong, wrong, 1U, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+        "wrong likely-branch helper opcode");
+    check(rejected == std::array<std::size_t, 3U>{1U, 1U, 1U},
+          "wrong likely-branch helper opcode retained captured authority");
+  }
+  const auto mismatch = reject_without_effect(
+      kBnel, kBeql, 1U, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+      "mutated BEQL");
+  check(mismatch == std::array<std::size_t, 3U>{1U, 0U, 0U},
+        "mutated BEQL lost precise captured-fetch authority");
+
+  {
+    auto state = state_at(kPc);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[kPc] = kBeql;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_likely_branch(
+                  &runtime, kPc, kBeql, nullptr, &output) == 0,
+          "null likely-branch decision output was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "null likely-branch decision output");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "null likely-branch output fetched or exposed state");
+  }
+
+  {
+    constexpr std::uint32_t kOwner = kPc - 4U;
+    auto state = state_at(kPc);
+    state.next_pc = kPc + 0x100U;
+    state.in_delay_slot = true;
+    state.delay_slot_owner_pc = kOwner;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[kPc] = kBeql;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = UINT32_C(0xfeedface);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_likely_branch(
+                  &runtime, kPc, kBeql, &delay_executes, &output) == 0,
+          "BEQL was accepted from a delay slot");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT,
+                  "BEQL delay-context exit");
+    check(delay_executes == UINT32_C(0xfeedface) &&
+              same_architectural_state(state, before) &&
+              memory.capture_pending && memory.capture_count == 1U,
+          "BEQL delay-context rejection lost captured authority");
+  }
+
+  {
+    auto state = state_at(kPc);
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[kPc] = kBeql;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = UINT32_C(0xfeedface);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_likely_branch(
+                  &runtime, kPc, kBeql, &delay_executes, &output) == 0,
+          "Media Engine entered Main likely-branch helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "Main likely-branch profile exit");
+    check(delay_executes == UINT32_C(0xfeedface) &&
+              same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "Main likely-branch profile rejection fetched or exposed state");
+  }
 }
 
 void malformed_read_is_terminal() {
@@ -1586,8 +2916,14 @@ int main() {
         "C header ABI version");
   rejection_tests();
   likely_controls_fail_closed();
+  synchronization_requires_dedicated_compiled_abi();
+  bltzall_atomic_execution_tests();
+  bgezall_atomic_execution_tests();
   fetch_precedes_decode_and_gate();
   load_word_and_retire_tests();
+  exact_main_lw_sw_atomic_tests();
+  exact_main_control_atomic_tests();
+  exact_main_likely_branch_atomic_tests();
   malformed_read_is_terminal();
   nested_enter_preserves_active_invocation();
   exact_linear_and_store_tests();

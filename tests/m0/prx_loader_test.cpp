@@ -1197,7 +1197,8 @@ void test_guest_syscall_table() {
   constexpr std::uint32_t kImporterBase = 0x08800000U;
   LoadedPrx importer;
   importer.segments.push_back(
-      LoadedSegment{kImporterBase, std::vector<std::uint8_t>(0x20U, 0xaaU)});
+      LoadedSegment{kImporterBase, std::vector<std::uint8_t>(0x20U, 0xaaU),
+                    0U, 0U, 0U, std::nullopt});
   psprecomp::baremetal::ImportLibrary imports;
   imports.name = "RotatedSyscalls";
   imports.function_nids = {0x22222222U, 0x99999999U};
@@ -1469,7 +1470,8 @@ void test_resident_registry() {
                                 std::uint32_t runtime_address) {
     LoadedPrx image;
     image.segments.push_back(
-        LoadedSegment{runtime_address, std::vector<std::uint8_t>(8U, 0xaaU)});
+        LoadedSegment{runtime_address, std::vector<std::uint8_t>(8U, 0xaaU),
+                      0U, 0U, 0U, std::nullopt});
     psprecomp::baremetal::ImportLibrary imports;
     imports.name = name;
     imports.version = 0x0100U;
@@ -1709,7 +1711,8 @@ std::shared_ptr<LoadedPrx> make_durable_importer(
     std::uint32_t entry_identity, bool weak) {
   auto importer = std::make_shared<LoadedPrx>();
   importer->segments.push_back(
-      LoadedSegment{base, std::vector<std::uint8_t>(0x100U, 0xaaU)});
+      LoadedSegment{base, std::vector<std::uint8_t>(0x100U, 0xaaU),
+                    0U, 0U, 0U, std::nullopt});
   psprecomp::baremetal::ImportLibrary imports;
   imports.name = name;
   imports.version = 0x0100U;
@@ -2618,7 +2621,8 @@ void test_variable_relocations() {
 
   LoadedPrx importer;
   importer.segments.push_back(
-      LoadedSegment{kBase, std::vector<std::uint8_t>(0x300U)});
+      LoadedSegment{kBase, std::vector<std::uint8_t>(0x300U),
+                    0U, 0U, 0U, std::nullopt});
   put32(importer.segments[0].bytes, 0x40U, 0xfffffff0U);
   put32(importer.segments[0].bytes, 0x44U, 0x3c010001U);
   put32(importer.segments[0].bytes, 0x48U, 0x3c020777U);
@@ -2794,7 +2798,8 @@ void test_variable_relocations() {
 
   LoadedPrx transitions;
   transitions.segments.push_back(
-      LoadedSegment{kBase, std::vector<std::uint8_t>(0x100U)});
+      LoadedSegment{kBase, std::vector<std::uint8_t>(0x100U),
+                    0U, 0U, 0U, std::nullopt});
   put32(transitions.segments[0].bytes, 0x20U, 0x10U);
   put32(transitions.segments[0].bytes, 0x40U,
         descriptor(2U, kBase + 0x20U));
@@ -2987,7 +2992,9 @@ void test_function_linker() {
   constexpr std::uint32_t kBase = 0x88000000U;
   constexpr std::uint32_t kStub = kBase + 0x20U;
   LoadedPrx importer;
-  importer.segments.push_back(LoadedSegment{kBase, std::vector<std::uint8_t>(0x80U)});
+  importer.segments.push_back(
+      LoadedSegment{kBase, std::vector<std::uint8_t>(0x80U),
+                    0U, 0U, 0U, std::nullopt});
   put32(importer.segments[0].bytes, 0x20U, 0x03e00008U);
   put32(importer.segments[0].bytes, 0x24U, 0x24020001U);
   put32(importer.segments[0].bytes, 0x28U, 0x03e00008U);
@@ -3170,7 +3177,8 @@ void test_function_linker() {
 
   LoadedPrx wrapping;
   wrapping.segments.push_back(
-      LoadedSegment{0xfffffffcU, std::vector<std::uint8_t>(8U, 0xaaU)});
+      LoadedSegment{0xfffffffcU, std::vector<std::uint8_t>(8U, 0xaaU),
+                    0U, 0U, 0U, std::nullopt});
   auto wrapping_import = imports;
   wrapping_import.function_nids = {0x22222222U};
   wrapping_import.function_stubs = 0xfffffffcU;
@@ -3202,6 +3210,12 @@ void test_relocations() {
   const auto image = PrxImage::parse(std::move(bytes));
   check(image.relocations().size() == relocations.size(), "relocation inventory mismatch");
   const auto loaded = image.load(0x08804000U);
+  check(loaded.segments.front().file_size == image.segments().front().file_size &&
+            loaded.segments.front().flags == image.segments().front().flags &&
+            loaded.segments.front().program_header_index ==
+                std::optional<std::size_t>(
+                    image.segments().front().program_header_index),
+        "loaded PT_LOAD lost file/flag/program-header evidence");
   const auto& data = loaded.segments.front().bytes;
   check(get32(data, 0U) == 0x24014004U, "R_MIPS_16 failed");
   check(get32(data, 4U) == 0x08804020U, "R_MIPS_32 failed");
@@ -3238,6 +3252,11 @@ void test_relocation_program_header_indices() {
   check(image.segments()[1].program_header_index == 2U,
         "second PT_LOAD lost its program-header index");
   const auto loaded = image.load(0x08804000U);
+  check(loaded.segments[0].program_header_index ==
+            std::optional<std::size_t>(0U) &&
+            loaded.segments[1].program_header_index ==
+                std::optional<std::size_t>(2U),
+        "loaded segments lost their original program-header indices");
   check(get32(loaded.segments[0].bytes, 0U) == 0x08805020U,
         "relocation did not use original program-header index 2");
 }

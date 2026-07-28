@@ -318,12 +318,80 @@ int main() {
         "COP1 move accepted nonzero fixed low bits");
   check(decode_main(0x460160C6u).status == DecodeStatus::kUnknown,
         "MOV.S accepted a nonzero fixed FT field");
-  check(decode_main(0x468060C6u).status == DecodeStatus::kUnknown &&
-            decode_main(0x460060C5u).status == DecodeStatus::kUnknown &&
-            decode_main(0x460060C7u).status == DecodeStatus::kUnknown,
-        "MOV.S accepted a wrong format or adjacent ABS/NEG function");
+  check(decode_main(0x468060C6u).status == DecodeStatus::kUnknown,
+        "MOV.S accepted a wrong format");
+  const auto adjacent_abs = decode_main(0x460060C5u);
+  const auto adjacent_neg = decode_main(0x460060C7u);
+  check(adjacent_abs.status == DecodeStatus::kDecoded &&
+            adjacent_abs.instruction != nullptr &&
+            adjacent_abs.instruction->mnemonic == "abss" &&
+            adjacent_neg.status == DecodeStatus::kDecoded &&
+            adjacent_neg.instruction != nullptr &&
+            adjacent_neg.instruction->mnemonic == "negs",
+        "MOV.S collided with adjacent ABS.S/NEG.S functions");
   check(decode_media_engine(0x460060C6u).status == DecodeStatus::kDecoded,
         "shared MOV.S was hidden from the Media Engine COP1 profile");
+  struct BlockedCop1Vector {
+    std::uint32_t word;
+    std::string_view name;
+    std::uint32_t mask;
+  };
+  constexpr BlockedCop1Vector blocked_cop1_vectors[] = {
+      {0x460208C0u, "adds", 0xFFE0003Fu},
+      {0x460208C1u, "subs", 0xFFE0003Fu},
+      {0x460208C2u, "muls", 0xFFE0003Fu},
+      {0x460208C3u, "divs", 0xFFE0003Fu},
+      {0x46000844u, "sqrts", 0xFFFF003Fu},
+      {0x46000845u, "abss", 0xFFFF003Fu},
+      {0x46000847u, "negs", 0xFFFF003Fu},
+      {0x4600084Du, "truncws", 0xFFFF003Fu},
+      {0x4600084Eu, "ceilws", 0xFFFF003Fu},
+      {0x4600084Fu, "floorws", 0xFFFF003Fu},
+      {0x46000864u, "cvtws", 0xFFFF003Fu},
+      {0x46020830u, "cfs", 0xFFE007FFu},
+      {0x46020831u, "cuns", 0xFFE007FFu},
+      {0x46020832u, "ceqs", 0xFFE007FFu},
+      {0x46020833u, "cueqs", 0xFFE007FFu},
+      {0x46020834u, "colts", 0xFFE007FFu},
+      {0x46020835u, "cults", 0xFFE007FFu},
+      {0x46020836u, "coles", 0xFFE007FFu},
+      {0x46020837u, "cules", 0xFFE007FFu},
+      {0x46020838u, "csfs", 0xFFE007FFu},
+      {0x46020839u, "cngles", 0xFFE007FFu},
+      {0x4602083Au, "cseqs", 0xFFE007FFu},
+      {0x4602083Bu, "cngls", 0xFFE007FFu},
+      {0x4602083Cu, "clts", 0xFFE007FFu},
+      {0x4602083Du, "cnges", 0xFFE007FFu},
+      {0x4602083Eu, "cles", 0xFFE007FFu},
+      {0x4602083Fu, "cngts", 0xFFE007FFu},
+      {0x46800860u, "cvtsw", 0xFFFF003Fu},
+  };
+  for (const auto& vector : blocked_cop1_vectors) {
+    const auto main = decode_main(vector.word);
+    const auto media_engine = decode_media_engine(vector.word);
+    check(main.status == DecodeStatus::kDecoded &&
+              media_engine.status == DecodeStatus::kDecoded &&
+              main.instruction != nullptr &&
+              media_engine.instruction == main.instruction &&
+              main.instruction->mnemonic == vector.name &&
+              main.instruction->mask == vector.mask &&
+              main.instruction->readiness ==
+                  ExecutionReadiness::kRecognizedUnimplemented &&
+              main.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kNone &&
+              canonical_encoding(main) == vector.word &&
+              !execution_gate(main, gate_diagnostic) &&
+              !execution_gate(media_engine, gate_diagnostic),
+          "scalar COP1 row lost its exact shared fail-closed contract");
+  }
+  for (const std::uint32_t word :
+       {0x46010804u, 0x4601080Du, 0x46810820u,
+        0x46000870u, 0x46000872u, 0x46000930u,
+        0x4600080Cu, 0x46000810u, 0x46210800u, 0x46A00820u}) {
+    check(decode_main(word).status == DecodeStatus::kUnknown &&
+              decode_media_engine(word).status == DecodeStatus::kUnknown,
+          "scalar COP1 recognition admitted a reserved field or format");
+  }
   check(decode_media_engine(0xDC00F824u).status ==
                 DecodeStatus::kProfileViolation &&
             decode_main(0xDC10F824u).status == DecodeStatus::kUnknown &&
@@ -375,9 +443,15 @@ int main() {
                 DecodeStatus::kProfileViolation &&
             decode_media_engine(0x70020024u).status == DecodeStatus::kDecoded,
         "partial VFPU or shared interrupt-control profile diverged");
-  check(decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
-            decode_main(0x48E400FFu).status == DecodeStatus::kUnknown,
-        "VFPU raw transport accepted control-register encodings");
+  check(decode_main(0x48620090u).status == DecodeStatus::kUnknown &&
+            decode_main(0x486200BFu).status == DecodeStatus::kUnknown &&
+            decode_main(0x48E400BFu).status == DecodeStatus::kUnknown,
+        "VFPU control move accepted an unproven control selector");
+  check(decode_main(0xD0600000u).status == DecodeStatus::kUnknown &&
+            decode_main(0xD0610100u).status == DecodeStatus::kUnknown &&
+            decode_main(0xD0740000u).status == DecodeStatus::kUnknown &&
+            decode_main(0xD07F0000u).status == DecodeStatus::kUnknown,
+        "VCST accepted a reserved constant selector");
   const auto vwbq = decode_main(0xF8000002u);
   check(vwbq.status == DecodeStatus::kDecoded &&
             vwbq.instruction != nullptr &&
@@ -389,6 +463,36 @@ int main() {
   check(decode_media_engine(0xF8000002u).status ==
             DecodeStatus::kProfileViolation,
         "main-only VWB.Q was exposed to the Media Engine");
+  for (const auto& vector : {
+           PinnedVector{0x48620083u, "mfvc"},
+           PinnedVector{0x48E40083u, "mtvc"},
+           PinnedVector{0x60000000u, "vadd"},
+           PinnedVector{0x64000000u, "vmul"},
+           PinnedVector{0x6C000000u, "vcmp"},
+           PinnedVector{0xD0000000u, "vmov"},
+           PinnedVector{0xD0200000u, "vrnds"},
+           PinnedVector{0xD0400000u, "vsrt1"},
+           PinnedVector{0xD0610000u, "vcst_01"},
+           PinnedVector{0xD2000000u, "vf2in"},
+           PinnedVector{0xD3000000u, "vwbn"},
+           PinnedVector{0xDF000000u, "viim"},
+           PinnedVector{0xDF800000u, "vfim"},
+           PinnedVector{0xF0000000u, "vmmul"},
+           PinnedVector{0xF3800000u, "vmmov"},
+           PinnedVector{0xF3A00000u, "vrot"},
+       }) {
+    const auto classified = decode_main(vector.word);
+    check(classified.status == DecodeStatus::kDecoded &&
+              classified.instruction != nullptr &&
+              classified.instruction->mnemonic == vector.name &&
+              classified.instruction->readiness ==
+                  ExecutionReadiness::kRecognizedUnimplemented &&
+              !execution_gate(classified, gate_diagnostic),
+          "recognized VFPU breadth row was not loudly execution-gated");
+    check(decode_media_engine(vector.word).status ==
+              DecodeStatus::kProfileViolation,
+          "recognized VFPU breadth row escaped the Main-only profile");
+  }
   check(decode_media_engine(0x4862003Fu).status ==
                 DecodeStatus::kProfileViolation &&
             decode_media_engine(0xD864FFF1u).status ==
@@ -397,6 +501,20 @@ int main() {
   check(decode_main(0xC8008000u).operands[2].signed_value == -8192 &&
             decode_main(0xC8007FFCu).operands[2].signed_value == 8191,
         "VFPU IMM14 signed extrema did not decode exactly");
+  const auto sync_main = decode_main(0x0000000fu);
+  const auto sync_me = decode_media_engine(0x0000000fu);
+  check(sync_main.status == DecodeStatus::kDecoded &&
+            sync_me.status == DecodeStatus::kDecoded &&
+            sync_main.instruction != nullptr &&
+            sync_me.instruction == sync_main.instruction &&
+            sync_main.instruction->mask == 0xffffffffu &&
+            sync_main.instruction->readiness ==
+                ExecutionReadiness::kExecutable &&
+            sync_main.instruction->semantics_binding ==
+                ExecutionSemanticsBinding::kSyncBarrierV1 &&
+            execution_gate(sync_main, gate_diagnostic) &&
+            execution_gate(sync_me, gate_diagnostic),
+        "exact SYNC lost its shared executable barrier contract");
   check(decode_main(0x0000004Fu).status == DecodeStatus::kUnknown,
         "Allegrex SYNC accepted a nonzero generic-MIPS stype");
   check(decode_main(0x7C021C21u).status == DecodeStatus::kUnknown,
@@ -408,6 +526,27 @@ int main() {
         "mtvme vector did not decode on ME");
   check(decode_main(0xB0E31234u).status == DecodeStatus::kProfileViolation,
         "mtvme accepted on main CPU");
+
+  for (const auto& vector : {
+           PinnedVector{0x01095020u, "add"},
+           PinnedVector{0x01095022u, "sub"},
+           PinnedVector{0x210a0001u, "addi"},
+       }) {
+    const auto main = decode_main(vector.word);
+    const auto media_engine = decode_media_engine(vector.word);
+    check(main.status == DecodeStatus::kDecoded &&
+              media_engine.status == DecodeStatus::kDecoded &&
+              main.instruction != nullptr &&
+              media_engine.instruction == main.instruction &&
+              main.instruction->mnemonic == vector.name &&
+              main.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              main.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kIntegerCoreV1 &&
+              execution_gate(main, gate_diagnostic) &&
+              execution_gate(media_engine, gate_diagnostic),
+          "trapping integer arithmetic lost its shared executable contract");
+  }
 
   auto ordinary_me = decode_media_engine(0xC085FFF0u, context);
   check(ordinary_me.status == DecodeStatus::kDecoded && ordinary_me.instruction != nullptr &&

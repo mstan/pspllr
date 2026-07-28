@@ -1,0 +1,572 @@
+{
+  "capture_date": "2026-07-28",
+  "custody_notes": [
+    {
+      "artifacts": {
+        "served_prx": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2-host-attempt-1/served/psprecomp_div_edge.prx",
+          "sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+          "size": 3482
+        },
+        "usbhostfs_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2-host-attempt-1/usbhostfs.stderr.log",
+          "sha256": "ef0f1b0f7f218fe5c9040627a41f926efb71039f179740b3b730769155cf9a77",
+          "size": 62
+        }
+      },
+      "classification": "non_disqualifying_host_only_prelaunch",
+      "description": "Before accepted run 2, the first read-only transport warmup timed out and the host runner stopped on its own command error. It produced no launch transcript, module UID, or result file. The preserved accepted-run preflight module list excludes psprecomp_div_edge.",
+      "preserved": true,
+      "run_id": 2
+    }
+  ],
+  "custody_history": [
+    {
+      "accepted": false,
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-01-invalid-eabi/run-1/cleanup.stdout.log",
+          "sha256": "e834ece95cca426b61242a70c751468f82f96a5f79bd22900eec0a2b45650ef1",
+          "size": 60
+        },
+        "normalized_rejected": {
+          "path": "../psp-probe-host/div-edge-live-20260728-01-invalid-eabi/run-1/normalized-rejected.json",
+          "sha256": "26f3d74419a9e4fff52a7009eaed38bc9940de9cc1567278df665ab931ec60e9",
+          "size": 251105
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/div-edge-live-20260728-01-invalid-eabi/run-1/result.raw.bin",
+          "sha256": "47ccaf9fd1c0be8ea93cf90a3b14662eb174eebf8642ea185559423b958fd054",
+          "size": 25840
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/div-edge-live-20260728-01-invalid-eabi/run-1/served/psprecomp_div_edge.prx",
+          "sha256": "ec45915a2893d7fc4009e86382ddb061a99011cfa19ee9ac5b1c82aa83267252",
+          "size": 3498
+        }
+      },
+      "capture_gate_passed": false,
+      "classification": "excluded_invalid_eabi_diagnostic",
+      "control_gate_passed": false,
+      "description": "The first preserved capture used an O32 stack load for seed_lo even though the PSP toolchain emitted MIPS EABI callsites with the fifth argument in t0. The no-DIV round-trip control failed all 32 trials. The exact UID was cleanly unloaded, the artifacts remain preserved as diagnostic custody history, and none of their DIV observations contribute to this acceptance.",
+      "module_uid": "0x04064A55",
+      "structural_anomaly_count": 32
+    }
+  ],
+  "identity": {
+    "devkit_version_raw": "0x06060010",
+    "model_code": 0,
+    "model_family": "PSP-1000 family",
+    "prx_sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+    "sequence_words_sha256": "3dd21eb61a71b9f09cca06832c2a4822afcfa46fdec8abf5ea5089ee1ba7d288",
+    "source_bundle_sha256": "58b7384e8c6233bae246ca6db45817e92a188bd76c6cb2f2af30c845cb4d4011",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "probe_id": "HW-CPU-001",
+  "protocol": {
+    "accepted_evidence_root": "../psp-probe-host/div-edge-live-20260728-02",
+    "aggregate_reproduced_byte_for_byte": true,
+    "attempts": 3,
+    "case_count": 20,
+    "first_pass_clean_module_attempts": 3,
+    "independent_renormalization_passed": true,
+    "observations_per_case": 96,
+    "postflight_module_absent": true,
+    "postflight_psplink_responsive": true,
+    "psp_module_loads": 3,
+    "psp_resets": 0,
+    "psplink_relaunches": 0,
+    "recovery_commands": 0,
+    "trials_per_case_per_attempt": 32
+  },
+  "results": {
+    "all_cases_stable_without_voting": true,
+    "capture_gate_passed": true,
+    "cases": [
+      {
+        "anomaly_count": 0,
+        "case": "hilo_seed_roundtrip",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 32,
+        "observations": 96,
+        "output_relation": {
+          "hi": "seed_hi",
+          "lo": "seed_lo"
+        },
+        "seed_independent_output": null,
+        "semantic_role": "hilo_preseed_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_zero_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000000",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_one_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000001",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_1234_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00001234",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_negative_16_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0xFFFFFFF0",
+          "lo": "0x00000001"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_min_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x80000000",
+          "lo": "0x00000001"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_zero_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000000",
+          "lo": "0x0000FFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_one_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000001",
+          "lo": "0x0000FFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_ffff_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x0000FFFF",
+          "lo": "0x0000FFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_10000_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00010000",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_high_bit_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x80000000",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_max_divide_by_zero",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0xFFFFFFFF",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_min_divide_negative_one",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000000",
+          "lo": "0x80000000"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_one_divide_negative_one",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000000",
+          "lo": "0xFFFFFFFF"
+        },
+        "semantic_role": "eligible_exact_observation"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_normal_positive_positive",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000001",
+          "lo": "0x00000021"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_normal_positive_negative",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000001",
+          "lo": "0xFFFFFFDF"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_normal_negative_positive",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0xFFFFFFFF",
+          "lo": "0xFFFFFFDF"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "signed_normal_negative_negative",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0xFFFFFFFF",
+          "lo": "0x00000021"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_normal",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x00000003",
+          "lo": "0x0E1E1E1E"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      },
+      {
+        "anomaly_count": 0,
+        "case": "unsigned_promoted_runtime",
+        "cross_run_agreement_by_seed": true,
+        "distinct_output_count_by_seed": 1,
+        "observations": 96,
+        "seed_independent_output": {
+          "hi": "0x80000000",
+          "lo": "0x00000000"
+        },
+        "semantic_role": "defined_arithmetic_control"
+      }
+    ],
+    "control_gate_passed": true,
+    "cross_run_agreement_gate_passed": true,
+    "semantic_claim_eligible": true
+  },
+  "review": {
+    "review_date": "2026-07-28",
+    "review_status": "reviewed_bounded_acceptance",
+    "review_verdict": "Independent re-normalization reproduced all three accepted records and the no-voting aggregate byte-for-byte. All lifecycle, seed round-trip, arithmetic-control, structural, and cross-run gates pass. The 20 exact case observations are accepted only for the reviewed user-mode leaf sequences and trace profile.",
+    "reviewers": [
+      "terra_cross_agent_probe",
+      "terra_xthread_repro",
+      "terra_xthread_static_review"
+    ]
+  },
+  "runs": [
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/cleanup.stdout.log",
+          "sha256": "a9195d1184e45bd0984282c0b8fe4c59720fb450177cd11d96d6934094572bff",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/launch.stdout.log",
+          "sha256": "6024137e582b3f87ddd39ad14f02cca7732af69e40a9eb2b54180c7388dd4d92",
+          "size": 83
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/normalized.json",
+          "sha256": "d3295c80061c931e617ccdb12df05a05b63293a42443b95261c5cea6b5da34ac",
+          "size": 249725
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "precleanup_normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/precleanup-normalized.json",
+          "sha256": "7ef7f17a37df3d8970a03b68ea779816390dbf1535f5c5b3ea8a0860bc4cdf98",
+          "size": 249455
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/result.raw.bin",
+          "sha256": "0e64cc9f1fd124311c71aba17758a83496ac5394a9fde3839ba0d245ae688e2a",
+          "size": 25840
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-1/served/psprecomp_div_edge.prx",
+          "sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+          "size": 3482
+        }
+      },
+      "module_uid": "0x04064A6F",
+      "run_id": 1
+    },
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/cleanup.stdout.log",
+          "sha256": "59d427ab18ac0264bc57f6b7eda305c75f3ac8b29b005cad2b585f0403b82a7f",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/launch.stdout.log",
+          "sha256": "e2559fc0e09750e292507910728b0415d1ccfb1d6e530d31bf6a8e29fc23484e",
+          "size": 83
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/normalized.json",
+          "sha256": "981155b64343003272ba4d75143991b979cbd279e1ec2a319763d85ec14072c3",
+          "size": 249725
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "precleanup_normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/precleanup-normalized.json",
+          "sha256": "9fbd2fa4a9204a9358bc6533893eec17411465983bb12e5ab4eb1c2998848a7a",
+          "size": 249455
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/result.raw.bin",
+          "sha256": "dbc1a4990005278191370bd5816b32819d09e74f67e407d4fcaecfedc04caaf5",
+          "size": 25840
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-2/served/psprecomp_div_edge.prx",
+          "sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+          "size": 3482
+        }
+      },
+      "module_uid": "0x04064A09",
+      "run_id": 2
+    },
+    {
+      "artifacts": {
+        "cleanup_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/cleanup.stdout.log",
+          "sha256": "07c0b4da9c47af45d246e2fbbf6ba88339ace2cf62c04f1f5e18fae043452ca3",
+          "size": 60
+        },
+        "launch_log": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/launch.stdout.log",
+          "sha256": "e6a88d3fb895b0bddd310c49560e04a6d85918cea702a195ab79ed0e0d8216b9",
+          "size": 83
+        },
+        "normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/normalized.json",
+          "sha256": "20c303c7dcf7d9e4159b7e53a972eaddce961a27d0e1e24e3fa6fe87f211b2a9",
+          "size": 249725
+        },
+        "postflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/postflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "postflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/postflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "precleanup_normalized_result": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/precleanup-normalized.json",
+          "sha256": "f11c753538186d01a7081fa9abfa771b0d3555c8a7cdb5dc61f5783497581a47",
+          "size": 249455
+        },
+        "preflight_module_list": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/preflight-modlist.stdout.log",
+          "sha256": "952ea81eb5dde01a5312cb97db4a571358c61641b88bef39f237fccfb69cc581",
+          "size": 2607
+        },
+        "preflight_version": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/preflight-ver.stdout.log",
+          "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+          "size": 16
+        },
+        "raw_record": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/result.raw.bin",
+          "sha256": "e56eecb73f57b08bf3fe8e74663d23aebb322ef0c50e9d966f3511ba154d322e",
+          "size": 25840
+        },
+        "served_prx": {
+          "path": "../psp-probe-host/div-edge-live-20260728-02/run-3/served/psprecomp_div_edge.prx",
+          "sha256": "07e359cd1cac1e55a971051f3917935a35ef7b2bd9a1bf39785c15c67c802cda",
+          "size": 3482
+        }
+      },
+      "module_uid": "0x04064A23",
+      "run_id": 3
+    }
+  ],
+  "schema": "psprecomp.hardware-div-edge-acceptance.v1",
+  "scope": {
+    "accepted": [
+      "main-cpu-user-mode",
+      "exact-reviewed-div-divu-leaves",
+      "exact-20-case-input-set",
+      "exact-one-nop-post-div-spacing",
+      "32-asymmetric-hilo-preseeds-per-case",
+      "signed-divide-by-zero-listed-input-results",
+      "unsigned-divide-by-zero-listed-input-results",
+      "signed-minimum-divide-negative-one-result",
+      "signed-one-divide-negative-one-result",
+      "defined-signed-and-unsigned-control-results"
+    ],
+    "excluded": [
+      "other-numerator-or-denominator-values",
+      "other-post-div-read-spacing",
+      "divide-in-delay-slot",
+      "interrupt-or-exception-interleaving",
+      "hilo-interlock-or-cycle-timing",
+      "kernel-mode-execution",
+      "media-engine-execution",
+      "other-models-or-firmware",
+      "cold-reset-semantics",
+      "aliases-cache-dma-or-ge-effects",
+      "generic-mdu-runtime-promotion-beyond-reviewed-cases"
+    ]
+  },
+  "shared_artifacts": {
+    "aggregate": {
+      "path": "../psp-probe-host/div-edge-live-20260728-02/aggregate.json",
+      "sha256": "af6f140e1dc8c1bca3fb38e2cdb639d3c1e9f84ad66b05aa5edfcd8aba5177d0",
+      "size": 417502
+    },
+    "aggregator": {
+      "path": "../psp-probe-host/div-edge-live-20260728-02/aggregate_div_runs.py",
+      "sha256": "2756eda3ddfb77a5890e0783ba9bc605907e6f050d23c4706765209bcf196998",
+      "size": 15945
+    },
+    "manifest": {
+      "path": "../psp-probe-host/div-edge-live-20260728-02/psprecomp_div_edge.manifest.json",
+      "sha256": "968ffe17a613b2aec8d52eacf07c4efa90a6cec0c0b6514a23d4130335dadb8b",
+      "size": 478
+    },
+    "normalizer": {
+      "path": "../psp-probe-host/div-edge-live-20260728-02/normalize_div_probe.py",
+      "sha256": "3c21becc31f9ac29e786881310a8899242fa4124678252e640bf2190367e649e",
+      "size": 14819
+    },
+    "static_inspection": {
+      "path": "../psp-probe-host/div-edge-live-20260728-02/static-inspection.json",
+      "sha256": "14c36933422d3dae6b600d853e22de11d7924a37aa21f3f4a005e0a43ac65240",
+      "size": 2387
+    },
+    "trace_profile": {
+      "path": "docs/hardware-results/PSP-1000-660ME-20260728.profile.json",
+      "sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+      "size": 3465
+    }
+  }
+}

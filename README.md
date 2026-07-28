@@ -37,7 +37,7 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. One hundred fifteen scalar, HI/LO,
+shared-decoder interpreter/event scheduler. One hundred nineteen scalar, HI/LO,
 multiply/divide, control-flow, scalar-memory, raw COP1/VFPU transport,
 VFPU prefix-producer, strict CP0/ERET, `SYSCALL`, and `BREAK` rows have explicit generated
 execution bindings; every
@@ -62,6 +62,25 @@ producers move another 68 words into executable raw pending-prefix state,
 leaving 351,614 executable and 867 unknown; no blocked family is counted as
 runnable. Prefix consumers remain fail-closed until apply/consume semantics
 land.
+A recognition-only VFPU breadth pass classifies the remaining 554
+operator/immediate words and 17 control-move words without attaching semantics.
+An exact scalar-COP1 pass then classifies the final 296 words: the observed
+single-precision arithmetic, unary, conversion, and FCC0 comparison forms are
+shared by Main and ME but remain recognition-only pending FCSR and exception
+semantics. The locked totals are now 351,614 executable, 1,282
+recognized-unimplemented, and zero unknown. Every recognition-only row fails
+closed before effects.
+Shared Main/ME `ADD`, `ADDI`, and `SUB` now use unsigned host arithmetic plus
+explicit signed-overflow tests and enter guest ExcCode 12 before the
+destination write. This promotes 98,547 locked-firmware words from
+metadata-only to executable. Exact zero-stype `SYNC` now performs one
+runtime ordering barrier before retirement and promotes another 1,027 words.
+The generic compiled begin/retire ABI rejects it until a dedicated barrier
+operation exists; captured dispatcher fallback retains interpreter semantics.
+The broader firmware census is therefore 6,883,910 executable and 61,299
+metadata-only; the 14-PRX totals are unchanged. The remainder is exactly
+16,639 `CACHE` plus 22,101 `LL` and 22,559 `SC` candidates, which stay gated
+on `HW-CACHE-001` selector behavior and `HW-CPU-002` reservation invalidation.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
@@ -161,6 +180,30 @@ pixel formats, the evidence-pinned ME memory profile,
 VFPU control/prefix-consumer/arithmetic state, remaining ISA/COP state, devices, and
 full expected-output execution are still absent, so the M0 exit gate remains
 open.
+
+Three sealed DEV_ORACLE test-main lanes now execute through the authoritative
+interpreter and memory path. LSU retires 2,557 instructions while preserving
+its known expected-plus-final-LF mismatch; `cpu_alu` retires 106,273
+instructions and matches 33,489 bytes over 2,763 typed output calls; and
+`cpu_branch` retires 191 instructions and matches 239 bytes over nine calls.
+These are hash-, relocation-, fingerprint-, grammar-, and budget-pinned
+harness closures without CRT, imports, or kernel execution. They expand direct
+CPU/control/memory evidence but leave the M0 corpus gate open.
+
+The first breadth emitter is now separate from those fixture closures. A
+locked one-pass topology census admits 74,546 syntactic candidate spans
+covering 243,139 of 352,896 raw corpus words (68.8982%) under an exact
+NOP/`ADDIU`/`ADDU`/`LUI`/`LW`/`SW` body and
+`J`/`JAL`/`JR`/`JALR`/`BEQ`/`BNE` terminal grammar with
+NOP/`ADDIU`/`ADDU`/`LUI` delays. Exact runtime operations
+derive all scalar word-memory and control operands from guarded live words.
+The bounded 128-word emitter produces no caller-supplied memory address,
+width, value, condition, link, or destination, and a compiled mixed-block
+differential preserves both completion and control-to-delay budget resumption.
+A generated manifest also binds that synthetic block's exact descriptor to the
+production registry and outer dispatcher. The census remains syntactic: it
+does not invent relocated targets, entries, reachability, or executable
+coverage.
 
 The first pre-M1 compiled checkpoint emits that exact six-word loop as a real
 C11 object with immutable normal, delay-taken, and delay-fallthrough artifact
@@ -317,8 +360,149 @@ format and live arguments. The canonical state emits
 `jal: ra order: 00000002\n` once and resumes at `0x08804398` with
 `v0=24` at the unchanged cumulative cycle 27. Full CPU and canonical
 memory/cache cosim matches before service, after service, and after one resumed
-instruction. The remaining 164 instructions and later output calls are still
-open.
+instruction. Observation is now a scheduler/dispatcher-minted, cycle-keyed exact-state
+one-shot receipt: calling the boundary predicate directly cannot authorize
+service, state drift rejects and consumes the receipt, and a failed service
+must be observed again. Receipt snapshot failure also rejects without
+terminating the runtime.
+
+A five-instruction fourth block now compiles the `test_jal` epilogue at
+`[0x08804398,0x088043ac)`. Two cached stack loads restore `ra` and `fp`,
+`ADDIU` restores the caller stack, and the first generated register-indirect
+`JR` plus its `ADDIU` delay slot returns to `0x0880465c` after 32 cumulative
+retires. Strong delay and return checkpoints plus live mutations of both
+loads, `JR`, and the delay word match the interpreter. Implementation 304
+does not write a synthetic link and always returns to the outer dispatcher.
+An exact-budget stop in the live delay frontier currently resumes that shared
+word through the interpreter floor; an explicit delay route remains open.
+The delay word at `0x088043a8` is also the future normal `test_jalr` entry, so
+that continuation must use distinct frontier routes within one artifact span,
+not overlapping registry spans. At that frontier, 159 instructions and later
+output calls are still open.
+
+That shared frontier is now resolved without overlapping ownership. The
+generated manifest merges the contiguous code into three sorted artifact
+spans, keeps the cycle-31 JR-delay state as an interpreter-floor
+`DelayFrontierMismatch`, and routes the normal cycle-34 state at
+`0x088043a8` to implementation 306. Implementation 305 first compiles the
+two-word caller JAL/NOP at `[0x0880465c,0x08804664)`. Implementation 306
+compiles the 12-word `test_jalr` entry through its non-NOP delay slot at
+`[0x088043a8,0x088043d8)`. JALR captures the live source target before
+staging its link, including when source and destination alias. Strong
+checkpoints through cycles 33/34/40/41/44/45/46 and live relocation/control
+mutations match the interpreter, including the isolated third cached stack
+frame. Compiled coverage is now 46 of 191 instructions; the next block at
+`0x088043e4`, second output call, and remaining 145 instructions are open.
+
+Implementation 307 compiles the next eight words at
+`[0x088043e4,0x08804404)`. It preserves the incoming JALR result, stores and
+reloads it through the isolated third cached frame, materializes the second
+format address, and reaches the formatter at cycle 54 through an exact JAL
+delay. The sealed output authority requires a fresh cycle-54 observation and
+emits exactly `jalr: ra order: 00000002\n` before resuming at
+`0x08804404` with `v0=25`; service itself retires nothing. Split-delay,
+exact-budget, wrong-service, stale-receipt, live-code, provenance, and
+all-word mutation probes are fail-closed. The manifest now carries seven
+entries over four sorted nonoverlapping spans. Compiled coverage is
+54 of 191 instructions, leaving 137 instructions and seven output calls.
+
+Implementations 308 and 309 extend the compiled route from the second service
+through the third output boundary. The first block ends in a non-`ra` JALR
+that links through `v0=0x08804420`; the second begins at its normal target
+`0x08804428`, with the skipped link-path J/NOP pair deliberately unowned.
+The emitter now admits a canonical zero-word NOP in a linear body while
+emitting only its guarded fetch and retirement. At cycle 69, the third sealed
+service produces exactly `jalr: non-ra: 08804420\n`, sets `v0=23`, and
+resumes at `0x08804448` without advancing the guest timeline. Five exact
+manifest spans route nine implementations, and exhaustive word mutations plus
+split-delay, receipt, cache/backing, provenance, and direct-invocation probes
+match the interpreter. Compiled coverage is **69/191**, leaving 122
+instructions and six output calls.
+
+Implementations 310 and 311 carry the next ordered non-`ra` JALR through the
+fourth output boundary. The JALR stages `v0=0x08804464` only long enough for
+its delay-slot `li v0,1` to overwrite it; `ra` stays on the caller return.
+The skipped J/NOP link path remains outside ownership, while the normal target
+stores and reloads `1` before the output call. At cycle 84, the fourth sealed
+service emits exactly `jalr: non-ra order: 00000001\n`, sets `v0=29`, and
+resumes at `0x0880448c` without advancing time. Six spans route eleven
+implementations, with all words, both split-delay floors, cache/backing
+isolation, receipt ordering, provenance, and direct invocation checked
+differentially. Compiled coverage is **84/191**, leaving 107 instructions and
+five output calls.
+
+Implementations 312 and 313 compile the real `jalr t0,t0` alias case through
+the fifth output. The generated transfer captures target `0x088044b4` before
+writing link `0x088044a8` back into the same register; the three-word link
+path is deliberately outside ownership. The normal target produces result
+`2`, and its output-call ADDU delay restores `sp` from `fp`. At cycle 99, the
+fifth sealed service pins `a1=2`, emits exactly
+`jalr: rs/rd match: 00000002\n`, sets
+`v0=28`, and resumes at `0x088044d4` without advancing time. Seven spans
+route thirteen implementations, with exact alias-order, all-word mutation,
+split-delay, cache/backing, receipt, provenance, and direct-chain probes.
+Compiled coverage is **99/191**, leaving 92 instructions and four output
+calls.
+
+Implementations 314 through 317 continue through the sixth output. The
+`0x088044e4` instruction is deliberately dual-context: ID314 executes it as a
+`JR` delay, then ID316 later enters it normally after ID315's caller delay.
+The registry rejects the delay frontier as an ID316 entry while admitting the
+later normal frontier. ID316's terminal `BLTZAL` writes its link
+unconditionally, selects the target from signed `t0`, and then allows the
+delay to overwrite `ra=2`; an independent untaken runtime probe pins the
+fallthrough case. The three-word untaken path stays outside ownership. At
+cycle 125, the sixth sealed service pins `a1=2`, emits exactly
+`bltzal: ra order: 00000002\n`, sets `v0=27`, and resumes at
+`0x0880453c` without advancing time. Eight spans route seventeen
+implementations, with shared-entry, all-word mutation, split-delay,
+cache/backing, receipt, provenance, and direct-chain probes. Compiled coverage
+is **125/191**, leaving 66 instructions and three output calls.
+
+Implementations 318 and 319 continue through the seventh output and introduce
+the first compiled `BLTZALL`. An exact-opcode atomic runtime helper owns its
+guarded fetch/decode and commits either a taken delay frontier or an untaken
+annul; the ordinary begin API still rejects all likely controls. The real
+negative source links unconditionally, executes the delay, and lands at
+`0x08804560`; a synthetic nonnegative case proves the delay is neither fetched
+nor retired while the link still commits. The three-word untaken path remains
+unowned. At cycle 139, the seventh sealed service pins `a1=2`, emits exactly
+`bltzall: ra order: 00000002\n`, sets `v0=28`, and resumes at
+`0x08804580` without advancing time. Nine spans route nineteen
+implementations, with taken/annul, mutated-delay, all-word, split, receipt,
+cache/backing, provenance, and direct-chain probes. Compiled coverage is
+**139/191**, leaving 52 instructions and two output calls.
+
+Implementations 320 through 323 continue through the eighth output. The word
+at `0x08804590` first executes as ID320's `JR` delay and later as ID322's
+normal entry after ID321's caller delay. ID322 adds only terminal non-likely
+`BGEZAL`: it captures the signed source before the unconditional link,
+selects the target for nonnegative input, and executes the ADDIU delay on both
+routes. The real route is taken; its delay overwrites `ra=2`. The three-word
+untaken path remains unowned. At cycle 165, the eighth sealed service emits
+exactly `bgezal: ra order: 00000002\n`, sets `v0=27`, and resumes at
+`0x088045e8` without advancing time. Ten spans route twenty-three
+implementations, with shared-entry, signed/alias, all-word mutation,
+exact-budget, receipt, cache/backing, provenance, and direct-chain probes.
+Compiled coverage is **165/191**, leaving 26 instructions and one output call.
+
+Implementations 324 through 327 close the dynamic fixture. ID324 adds exact
+terminal `BGEZALL` with an unconditional link and taken-delay/untaken-annul
+atomic transition; the real route is taken and its ADDIU delay writes `ra=2`.
+The three-word untaken hole remains outside compiled ownership. ID325 reaches
+the ninth call, whose cycle-179 one-shot service emits exactly
+`bgezall: ra order: 00000002\n` and resumes at `0x0880462c`. IDs 326 and 327
+execute the nested return and main epilogue, reaching the aligned return
+sentinel at cycle 191 with `v0=0`, restored `sp`, and restored `ra`. Ten
+coalesced spans route twenty-seven implementations. Exact-budget, every-word
+mutation, source/link alias, annulled-delay, receipt, provenance, fabricated
+state, direct-chain, and interpreter/compiled differential probes cover the
+complete **191/191** route and all nine output calls.
+
+External borrowing follows the adversarial
+[donor-adoption firewall](docs/UPSTREAM_ADOPTION.md). No reviewed donor code is
+currently part of the runtime authority, and no adoption may substitute HLE
+for real firmware execution.
 
 P0 currently includes an emitted C ABI prototype with per-access guarded
 sites and a provisional cooperative block lease. The lease authorizes an

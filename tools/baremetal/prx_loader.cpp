@@ -818,6 +818,9 @@ LoadedPrx PrxImage::load(std::uint32_t load_address) const {
     require(runtime_end <= (std::uint64_t{1} << 32U),
             "PT_LOAD runtime range overflows 32-bit address space");
     destination.bytes.resize(source.memory_size, 0U);
+    destination.file_size = source.file_size;
+    destination.flags = source.flags;
+    destination.program_header_index = source.program_header_index;
     std::copy_n(file_bytes_.begin() + static_cast<std::ptrdiff_t>(source.file_offset),
                 source.file_size, destination.bytes.begin());
     loaded.segments.push_back(std::move(destination));

@@ -50,13 +50,34 @@ struct PspCompiledRuntime final {
                                       const PspCompiledBlockV1*,
                                       PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_begin_instruction(PspCompiledRuntime*,
-                                                  std::uint32_t,
-                                                  std::uint32_t,
+                                                  std::uint32_t, std::uint32_t,
                                                   PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_bltzall(PspCompiledRuntime*,
+                                                std::uint32_t, std::uint32_t,
+                                                std::uint32_t*,
+                                                PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_bgezall(PspCompiledRuntime*,
+                                                std::uint32_t, std::uint32_t,
+                                                std::uint32_t*,
+                                                PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_likely_branch(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t, std::uint32_t*,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_lw(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_sw(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_control(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_read_gpr(PspCompiledRuntime*, std::uint32_t,
-                                         std::uint32_t*, PspCompiledExitV1*) noexcept;
+                                         std::uint32_t*,
+                                         PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_write_gpr(PspCompiledRuntime*, std::uint32_t,
-                                          std::uint32_t, PspCompiledExitV1*) noexcept;
+                                          std::uint32_t,
+                                          PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_store(PspCompiledRuntime*, std::uint32_t,
                                       std::uint32_t, std::uint32_t,
                                       PspCompiledExitV1*) noexcept;

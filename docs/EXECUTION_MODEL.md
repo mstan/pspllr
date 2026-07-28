@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 115 instructions to the shared decoded
+The M0 executable slice currently binds 119 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -45,15 +45,38 @@ bit without imposing aligned-word faults. Hardware-derived bitfield
 extraction/insertion, sign extension, bit reversal, and byte swaps cover the
 SPECIAL3 scalar family. Architecturally UNPREDICTABLE EXT/INS bit ranges use a
 provisional fail-closed policy before register effects; this is not claimed as
-hardware Reserved-Instruction behavior. The multiply/divide unit uses
-explicit modulo-2^64 arithmetic. Its divide-by-zero and signed-overflow bit
-patterns are
-a provisional PPSSPP-compatible policy, implemented without host undefined
-behavior; hardware evidence for those exceptional inputs remains open. The
-same provisional boundary is recorded for signed `DIV(1,-1)`: ordinary
-remainder semantics and both independent emulators produce `HI=0`, while the
-current `cpu_alu.expected` corpus records `HI=0xffffffff`. A focused hardware
-probe must resolve that conflict. It models delay-slot/link and
+hardware Reserved-Instruction behavior. Shared Main/ME `ADD`, `ADDI`, and
+`SUB` compute in unsigned host arithmetic and use explicit sign-bit overflow
+tests, avoiding host signed-overflow behavior. Overflow enters guest ExcCode
+12 before the destination write and preserves the common EPC/BD, nested-EXL,
+BEV/EBase, and non-arithmetic state contract. These rows promote 98,547
+locked-firmware words from metadata-only to executable. Exact zero-stype
+`SYNC` invokes one runtime ordering barrier, revoking compiled dispatch
+authority before linear retirement; a rejected barrier faults before guest
+effects. The generic compiled begin/retire ABI rejects `SYNC` until it has a
+dedicated barrier operation; captured dispatcher fallback replays the fetched
+word through the interpreter and therefore still performs the barrier. It
+promotes another 1,027 firmware words, yielding 6,883,910
+executable and 61,299 metadata-only there. The 14-PRX census contains none of
+these four forms. The remaining firmware metadata candidates are exactly
+16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` words; `HW-CACHE-001` selector
+behavior and `HW-CPU-002` cross-agent reservation invalidation keep them
+execution-gated. The multiply/divide unit uses explicit modulo-2^64
+arithmetic. `HW-CPU-001` now binds the exceptional-input policy to three
+independently captured runs of exact user-mode leaves on the reviewed PSP
+profile. For the tested divide-by-zero inputs, signed `HI` preserves the
+numerator and `LO` is `0xffffffff` for nonnegative numerators or `1` for
+negative numerators; unsigned `HI` preserves the numerator and `LO` is
+`0x0000ffff` through numerator `0x0000ffff`, then `0xffffffff` for the tested
+larger values. Signed `DIV(0x80000000,-1)` produces `HI=0`,
+`LO=0x80000000`, and signed `DIV(1,-1)` produces `HI=0`,
+`LO=0xffffffff`. The implementation handles these cases explicitly without
+host undefined behavior. The old `cpu_alu.expected` row cannot expose `HI`
+for `DIV(1,-1)`: its signed `LO=-1` is converted to 64 bits before OR-packing
+and forces the printed upper half to ones. The bounded record is
+`hardware-results/HW-CPU-001-DIV-20260728.json`; it does not generalize beyond
+the recorded operands, seed schedule, leaf spacing, and trace profile. The
+executable CPU slice also models delay-slot/link and
 branch-likely annul ordering and AdEL/AdES/IBE/DBE entry, including EXL, BEV,
 EBase, EPC, and Cause.BD behavior covered by the slice. Data-bus errors
 preserve BadVAddr across scalar,
@@ -106,8 +129,15 @@ and 364 partial-quad `LVLQ/LVRQ/SVLQ/SVRQ` words. Exact Main-only
 architected state, leaving 351,614 executable, 415 explicitly execution-gated,
 and 867 unknown. Prefix reset contents remain invalid until a producer writes
 them; producers overwrite only their selected S/T/D state and mark it pending.
-Consumers and VFPU control moves remain fail-closed so they cannot read, apply,
-or consume this state early. Interrupt-control
+A decoder-only breadth pass additionally recognizes 554 VFPU
+operator/immediate words and 17 VFPU control moves from the locked corpus. It
+does not attach semantics or consume prefixes. A second decoder-only pass
+recognizes the final 296 scalar COP1 words using exact single-precision
+arithmetic, unary, conversion, and FCC0 comparison masks. The scalar rows are
+shared by Main and ME; both tranches remain fail-closed. The resulting census
+is 351,614 executable, 1,282 explicitly gated, and zero unknown.
+Consumers, VFPU control moves, and scalar floating-point operations therefore
+cannot read, apply, or consume state early. Interrupt-control
 privilege/alias/latency and partial-quad fault commit remain required
 before either family can become executable.
 Generic asynchronous interrupt admission is now a separate scheduler boundary,
@@ -165,9 +195,14 @@ registry, checks bounded raw input identity plus a canonical post-relocation
 image digest, and rechecks live instruction fingerprints at every typed output
 boundary. The hash-pinned `lsu.prx` test-main runs 2,557 instructions and
 captures 1,836 raw bytes; its paired capture is the first 1,835 bytes and omits
-the final separator LF. The independent `cpu_branch.prx` test-main runs 191
+the final separator LF. The independent `cpu_alu.prx` test-main runs 106,273
+instructions and makes 2,763 typed calls matching its 33,489-byte, 83-line
+oracle exactly. Its 64-bit decimal and hexadecimal arguments use the PSP EABI
+aligned `a2`/`a3` low/high pair, while string arguments are restricted to 31
+exact guest addresses and NUL-inclusive bytes. The independent
+`cpu_branch.prx` test-main runs 191
 instructions/cycles and its nine pinned lowercase-hex calls match the 239-byte
-oracle exactly. Neither resolved closure reaches an import or instruction
+oracle exactly. None of the resolved closures reaches an import or instruction
 fault. These are direct, harness-assisted reachability lanes without CRT or
 kernel execution, so they do not close M0.
 
@@ -261,4 +296,146 @@ authority may then service the registered first call exactly once: it emits
 24 bytes, sets `v0=24`, clears the call frontier, and resumes at `0x08804398`
 without another guest retirement or cycle. This fixed DEV_ORACLE handoff does
 not authorize general imports, semihost calls, or boundaries inside a
-generated block.
+generated block. Its authority is a scheduler/dispatcher-recorded cycle-keyed exact-state
+receipt, not the public boundary predicate itself, and a rejected service
+consumes that receipt. Receipt snapshot failure rejects without terminating.
+
+The following block `[0x08804398,0x088043ac)` restores the callee frame and
+executes a live-target `JR` plus linear `ADDIU` delay slot. The generated block
+does not write a link and redispatches at caller PC `0x0880465c` after
+cumulative cycle 32. Address `0x088043a8` is also a later normal callee entry;
+that future route must share one artifact span while carrying distinct
+normal/delay frontier metadata. Until that route exists, an exact-budget stop
+at the live JR delay frontier resumes its one instruction through the
+interpreter floor.
+
+The same artifact now merges ownership through `0x088043d8` and adds a normal
+entry at the shared `0x088043a8` PC. A two-word caller JAL reaches that normal
+frontier at cycle 34; the callee's terminal JALR captures its source before
+link staging, then its ADDIU delay overwrites `ra=2` and reaches
+`0x088043e4` at cycle 46. The cycle-31 delay frontier remains distinct and
+continues through the interpreter floor rather than selecting the normal
+entry.
+
+Implementation 307 continues from that target through
+`[0x088043e4,0x08804404)`. At cycle 53 its terminal JAL has
+`pc=0x08804400`, `next_pc=0x08808028`, owner `0x088043fc`, and
+`ra=0x08804404`; the delay word reaches the normal second-output frontier at
+cycle 54. A split run installs the same sealed boundary while one
+interpreter-floor instruction completes that otherwise unregistered delay
+frontier. Budget exhaustion that merely lands at the output does not record
+an observation. A later zero-retire observation authorizes the exact 25-byte
+`jalr: ra order: 00000002\n` service, which sets `v0=25` and resumes at
+`0x08804404` without advancing the guest timeline. Each observation receipt
+is call-specific and fail-closed: a wrong service endpoint, state drift, code
+fingerprint failure, or duplicate attempt cannot preserve reusable authority.
+
+The next route is intentionally split around a dynamically skipped link path.
+Implementation 308 compiles `0x08804404..0x08804420` and its terminal
+`jalr v0,t1`; implementation 309 resumes normally at
+`0x08804428..0x08804448`. Addresses `0x08804420` and `0x08804424` are not
+owned. At cycle 60, `pc=0x0880441c`, `next_pc=0x08804428`, owner
+`0x08804418`, and `v0=0x08804420`; one interpreter-floor delay retirement
+reaches the registered normal target. At cycle 68, the output JAL similarly
+leaves one unregistered delay frontier, this time completed with the sealed
+boundary installed. Cycle 69 is the third output observation point. Its
+ordered service requires both prior services, emits the exact 23-byte
+`jalr: non-ra: 08804420\n` line, writes `v0=23`, and resumes at
+`0x08804448` without retirement or cycle advance.
+
+The following route repeats the non-`ra` topology with an architectural
+ordering dependency. Implementation 310 owns
+`0x08804448..0x08804464`; its `jalr v0,t1` stages link
+`0x08804464`, then the delay instruction overwrites `v0` with one before
+landing normally at `0x0880446c`. The intervening link-path J/NOP pair is
+unowned. Implementation 311 owns `0x0880446c..0x0880448c` and reaches the
+fourth formatter boundary. A cycle-75 split retains the JALR delay owner and
+uses the interpreter floor for the delay; a cycle-83 split does the same for
+the output JAL delay with the sealed boundary installed. Cycle 84 is the
+fourth exact observation point. Its ordered service requires services one
+through three, emits the exact 29-byte
+`jalr: non-ra order: 00000001\n` line, writes `v0=29`, and resumes at
+`0x0880448c` without retirement or cycle advance.
+
+The fifth route makes JALR source/destination ordering observable.
+Implementation 312 owns `0x0880448c..0x088044a8` and ends in
+`jalr t0,t0`. The transfer target is the pre-write `t0=0x088044b4`; only
+after capturing it may the generated code stage link `0x088044a8` into
+`t0`. The link path at `0x088044a8..0x088044b4` is skipped and unowned.
+Implementation 313 owns `0x088044b4..0x088044d4`, produces result two, and
+reaches the fifth formatter call with an ADDU delay that writes `sp=fp`.
+Cycle 90 pins old-target/new-link alias state, cycle 91 reaches the normal
+target through one interpreter-floor delay, and cycle 99 is the exact fifth
+output observation. Its service requires the prior four services, pins the
+fifth format pointer and `a1=2`, emits the exact 28-byte
+`jalr: rs/rd match: 00000002\n` line, writes `v0=28`, and resumes
+at `0x088044d4` without retirement or cycle advance.
+
+The sixth route gives one address two architectural contexts. Implementation
+314 owns `0x088044d4..0x088044e8`; its `JR` executes `0x088044e4` as a
+delay slot before returning to the caller at `0x08804664`. Implementation 315
+calls `0x088044e4`, and implementation 316 owns
+`0x088044e4..0x08804510` as a normal entry. Registry selection must reject
+the first frontier as `DelayFrontierMismatch` and admit the second only after
+the caller's delay lands normally. The terminal `BLTZAL` reads its signed
+source before writing `ra=PC+8` unconditionally, chooses taken target or
+fallthrough from that captured value, and executes its non-likely delay on
+either route. The corpus takes `0x0880451c`; its delay overwrites `ra=2`.
+Implementation 317 owns `0x0880451c..0x0880453c`; the untaken
+`0x08804510..0x0880451c` path remains unowned. Cycle 125 is the exact sixth
+output observation. After the prior five services, its one-shot service pins
+the sixth format and `a1=2`, emits the exact 27-byte
+`bltzal: ra order: 00000002\n` line, writes `v0=27`, and resumes at
+`0x0880453c` without retirement or cycle advance.
+
+The seventh route adds one deliberately narrow likely-control operation.
+Implementation 318 owns `0x0880453c..0x08804554` and terminates in
+`BLTZALL`. Generated code cannot begin that instruction through the ordinary
+API. Instead, an exact-opcode atomic helper performs the guarded fetch/decode,
+derives the signed source, target, and `PC+8` link, commits the link
+unconditionally, and returns whether the delay executes. A taken branch
+retires to the architectural delay frontier; an untaken branch retires once
+while atomically annulling the delay and landing at `PC+8`. Only the taken
+path enters the generated delay body. The real route is taken and its delay
+overwrites `ra=2`; a synthetic untaken probe verifies that mutated delay
+content is not fetched. The untaken `0x08804554..0x08804560` path remains
+unowned. Implementation 319 owns `0x08804560..0x08804580` through the
+seventh output delay. Cycle 139 is the exact observation; after the prior six
+services, the one-shot service pins the seventh format and `a1=2`, emits the
+exact 28-byte `bltzall: ra order: 00000002\n` line, writes `v0=28`, and
+resumes at `0x08804580` without retirement or cycle advance.
+
+The eighth route returns through implementation 320, whose `JR` delay at
+`0x08804590` is deliberately also implementation 322's later normal entry.
+Implementation 321's caller delay lands at that normal frontier. ID322 ends
+in non-likely `BGEZAL`; generated code reads the old source before staging
+the unconditional `PC+8` link, selects the target when the source is signed
+nonnegative, and retires the ADDIU delay on both paths. The real route is
+taken and the delay overwrites `ra=2`; the untaken
+`0x088045bc..0x088045c8` path is unowned. Implementation 323 owns
+`0x088045c8..0x088045e8` through the eighth output delay. Cycle 165 is the
+exact observation; after the prior seven services, the one-shot authority
+pins `v0=0xffffffff`, the eighth format, `a1=2`, and `ra=0x088045e8`, emits
+the exact 27-byte `bgezal: ra order: 00000002\n` line, writes `v0=27`, and
+resumes at `0x088045e8` without retirement or cycle advance.
+
+The ninth route is implementation 324 at
+`0x088045e8..0x08804600`, terminating in `BGEZALL`. The exact-opcode atomic
+helper owns the guarded branch fetch, reads the source before writing the
+unconditional `PC+8` link, and commits either a taken delay frontier or an
+untaken annul directly to `PC+8`. The real nonnegative route executes its
+delay and overwrites `ra=2`; the untaken
+`0x08804600..0x0880460c` hole remains unowned. Implementation 325 owns the
+taken target through the ninth output delay. At cycle 179, after eight prior
+services, the one-shot authority pins `v0=0x08820000`, format
+`0x0881bbe8`, `a1=2`, and `ra=0x0880462c`, emits the exact 28-byte
+`bgezall: ra order: 00000002\n` line, writes `v0=28`, and resumes without a
+guest retirement.
+
+Implementation 326 executes the nested epilogue through a `JR` delay at
+`0x0880463c`; that word is also the initial implementation-301 entry and is
+selected by coherent PC/delay context. Implementation 327 executes the main
+epilogue at `0x08804674..0x08804690`. Its final `JR` and NOP delay land at the
+aligned `0x0badf00c` return sentinel on cycle 191 with `v0=0`, the original
+stack pointer, and sentinel `ra`. The closed dynamic fixture uses ten
+coalesced spans and twenty-seven entry records.

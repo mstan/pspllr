@@ -24,6 +24,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/display")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/baremetal"
                    "${CMAKE_CURRENT_BINARY_DIR}/baremetal")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../recompiler/discovery"
+                   "${CMAKE_CURRENT_BINARY_DIR}/discovery")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/loadcore"
                    "${CMAKE_CURRENT_BINARY_DIR}/loadcore")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/corpus"
@@ -80,6 +82,15 @@ if(EXISTS "${PSPRECOMP_FIRMWARE_REBOOT_01G}")
 endif()
 target_compile_features(psprecomp-prx-loader-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-prx-loader-test)
+
+add_executable(psprecomp-prx-entry-catalog-test
+  prx_entry_catalog_test.cpp)
+target_link_libraries(psprecomp-prx-entry-catalog-test PRIVATE
+  psprecomp::prx-entry-catalog)
+target_compile_definitions(psprecomp-prx-entry-catalog-test PRIVATE
+  PSP_CPU_BRANCH_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.prx")
+target_compile_features(psprecomp-prx-entry-catalog-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-prx-entry-catalog-test)
 
 add_executable(psprecomp-cpu-executor-test cpu_executor_test.cpp)
 target_link_libraries(psprecomp-cpu-executor-test PRIVATE
@@ -146,6 +157,44 @@ target_link_libraries(psprecomp-c-emitter-generate PRIVATE
 target_compile_features(psprecomp-c-emitter-generate PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-c-emitter-generate)
 
+add_executable(psprecomp-general-block-c-emitter-generate
+  general_block_c_emitter_generate.cpp)
+target_link_libraries(psprecomp-general-block-c-emitter-generate PRIVATE
+  psprecomp::c-emitter)
+target_compile_features(psprecomp-general-block-c-emitter-generate
+  PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-general-block-c-emitter-generate)
+
+set(PSPRECOMP_GENERAL_BLOCK_DIR
+  "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(PSPRECOMP_GENERAL_BLOCK_SOURCE
+  "${PSPRECOMP_GENERAL_BLOCK_DIR}/general_block_emitted.c")
+add_custom_command(
+  OUTPUT "${PSPRECOMP_GENERAL_BLOCK_SOURCE}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${PSPRECOMP_GENERAL_BLOCK_DIR}"
+  COMMAND "$<TARGET_FILE:psprecomp-general-block-c-emitter-generate>"
+          "${PSPRECOMP_GENERAL_BLOCK_SOURCE}"
+  DEPENDS psprecomp-general-block-c-emitter-generate
+  VERBATIM)
+set_source_files_properties("${PSPRECOMP_GENERAL_BLOCK_SOURCE}"
+  PROPERTIES GENERATED TRUE)
+add_library(psprecomp-general-block-generated-c OBJECT
+  "${PSPRECOMP_GENERAL_BLOCK_SOURCE}")
+target_include_directories(psprecomp-general-block-generated-c PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch")
+target_compile_features(psprecomp-general-block-generated-c PRIVATE c_std_11)
+psprecomp_m0_test_warnings(psprecomp-general-block-generated-c)
+
+add_executable(psprecomp-general-block-compiled-test
+  general_block_compiled_test.cpp
+  $<TARGET_OBJECTS:psprecomp-general-block-generated-c>)
+target_link_libraries(psprecomp-general-block-compiled-test PRIVATE
+  psprecomp::compiled-runtime)
+target_compile_features(psprecomp-general-block-compiled-test PRIVATE
+  cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-general-block-compiled-test)
+
 set(PSPRECOMP_COMPILED_FRAMEBUFFER_DIR
   "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(PSPRECOMP_COMPILED_FRAMEBUFFER_SOURCE
@@ -206,6 +255,8 @@ set(PSPRECOMP_CPU_BRANCH_PRX_PATH
 target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
   PSP_LSU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.prx"
   PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected"
+  PSP_CPU_ALU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.prx"
+  PSP_CPU_ALU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.expected"
   PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
   PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected")
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
@@ -256,11 +307,59 @@ target_compile_definitions(psprecomp-compiled-cpu-branch-test PRIVATE
 target_compile_features(psprecomp-compiled-cpu-branch-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-cpu-branch-test)
 
+add_executable(psprecomp-cpu-branch-general-c-emitter-generate
+  cpu_branch_general_block_c_emitter_generate.cpp)
+target_link_libraries(
+  psprecomp-cpu-branch-general-c-emitter-generate PRIVATE
+  psprecomp::c-emitter
+  psprecomp::corpus-runner)
+target_compile_features(
+  psprecomp-cpu-branch-general-c-emitter-generate PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(
+  psprecomp-cpu-branch-general-c-emitter-generate)
+
+set(PSPRECOMP_CPU_BRANCH_GENERAL_SOURCE
+  "${PSPRECOMP_COMPILED_CPU_BRANCH_DIR}/cpu_branch_general_first_emitted.c")
+add_custom_command(
+  OUTPUT "${PSPRECOMP_CPU_BRANCH_GENERAL_SOURCE}"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory
+          "${PSPRECOMP_COMPILED_CPU_BRANCH_DIR}"
+  COMMAND
+          "$<TARGET_FILE:psprecomp-cpu-branch-general-c-emitter-generate>"
+          "${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
+          "${PSPRECOMP_CPU_BRANCH_GENERAL_SOURCE}"
+  DEPENDS psprecomp-cpu-branch-general-c-emitter-generate
+          "${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
+  VERBATIM)
+set_source_files_properties("${PSPRECOMP_CPU_BRANCH_GENERAL_SOURCE}"
+  PROPERTIES GENERATED TRUE)
+add_library(psprecomp-cpu-branch-general-generated-c OBJECT
+  "${PSPRECOMP_CPU_BRANCH_GENERAL_SOURCE}")
+target_include_directories(psprecomp-cpu-branch-general-generated-c PRIVATE
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/dispatch")
+target_compile_features(psprecomp-cpu-branch-general-generated-c PRIVATE
+  c_std_11)
+psprecomp_m0_test_warnings(psprecomp-cpu-branch-general-generated-c)
+
+add_executable(psprecomp-cpu-branch-general-bridge-test
+  cpu_branch_general_block_test.cpp
+  $<TARGET_OBJECTS:psprecomp-cpu-branch-general-generated-c>)
+target_link_libraries(psprecomp-cpu-branch-general-bridge-test PRIVATE
+  psprecomp::compiled-runtime
+  psprecomp::corpus-runner
+  psprecomp::cosim-checkpoint)
+target_compile_definitions(psprecomp-cpu-branch-general-bridge-test PRIVATE
+  PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}")
+target_compile_features(psprecomp-cpu-branch-general-bridge-test PRIVATE
+  cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-cpu-branch-general-bridge-test)
+
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-isa-fixture
       psprecomp-prx-loader-test
+      psprecomp-prx-entry-catalog-test
       psprecomp-cpu-executor-test
       psprecomp-machine-memory-test
       psprecomp-compiled-runtime-test
@@ -270,6 +369,9 @@ if(COMMAND psprecomp_register_target)
       psprecomp-display-pipeline-test
       psprecomp-c-emitter-test
       psprecomp-c-emitter-generate
+      psprecomp-general-block-c-emitter-generate
+      psprecomp-general-block-generated-c
+      psprecomp-general-block-compiled-test
       psprecomp-compiled-framebuffer-generated-c
       psprecomp-compiled-framebuffer-differential-test
       psprecomp-cosim-checkpoint-test
@@ -285,7 +387,10 @@ if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-cpu-branch-c-emitter-generate
       psprecomp-compiled-cpu-branch-generated-c
-      psprecomp-compiled-cpu-branch-test)
+      psprecomp-compiled-cpu-branch-test
+      psprecomp-cpu-branch-general-c-emitter-generate
+      psprecomp-cpu-branch-general-generated-c
+      psprecomp-cpu-branch-general-bridge-test)
     psprecomp_register_target("${_target}" ROLE DEV_ORACLE)
   endforeach()
 endif()
@@ -304,6 +409,8 @@ add_test(
           -s "${CMAKE_CURRENT_SOURCE_DIR}"
           -p "profile_*.py")
 add_test(NAME psprecomp-prx-loader COMMAND psprecomp-prx-loader-test)
+add_test(NAME psprecomp-prx-entry-catalog
+  COMMAND psprecomp-prx-entry-catalog-test)
 add_test(NAME psprecomp-cpu-executor COMMAND psprecomp-cpu-executor-test)
 add_test(NAME psprecomp-machine-memory COMMAND psprecomp-machine-memory-test)
 add_test(NAME psprecomp-compiled-runtime COMMAND psprecomp-compiled-runtime-test)
@@ -313,6 +420,8 @@ add_test(NAME psprecomp-compiled-dispatcher
 add_test(NAME psprecomp-display-scanout COMMAND psprecomp-display-scanout-test)
 add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test)
 add_test(NAME psprecomp-c-emitter COMMAND psprecomp-c-emitter-test)
+add_test(NAME psprecomp-general-block-compiled
+  COMMAND psprecomp-general-block-compiled-test)
 add_test(NAME psprecomp-compiled-framebuffer-differential
   COMMAND psprecomp-compiled-framebuffer-differential-test)
 add_test(NAME psprecomp-cosim-checkpoint
@@ -322,6 +431,8 @@ add_test(NAME psprecomp-loadcore-memory-adapter
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
 add_test(NAME psprecomp-compiled-cpu-branch
   COMMAND psprecomp-compiled-cpu-branch-test)
+add_test(NAME psprecomp-cpu-branch-general-bridge
+  COMMAND psprecomp-cpu-branch-general-bridge-test)
 add_test(
   NAME psprecomp-corpus-discovery
   COMMAND "${Python3_EXECUTABLE}"
@@ -330,6 +441,10 @@ add_test(
   NAME psprecomp-instruction-census
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/instruction_census_test.py")
+add_test(
+  NAME psprecomp-block-topology-census
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/block_topology_census_test.py")
 add_test(
   NAME psprecomp-firmware-instruction-census
   COMMAND "${Python3_EXECUTABLE}"

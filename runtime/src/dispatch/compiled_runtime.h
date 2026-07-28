@@ -93,33 +93,80 @@ typedef struct PspCompiledExitV1 {
  * misaligned SW and LW faults retained by capable memory; other data faults and
  * host exceptions do not promise precise guest exception entry or fallback.
  */
-int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
-                             const PspCompiledBlockV1* block,
-                             PspCompiledExitV1* exit)
-    PSPRECOMP_COMPILED_NOEXCEPT;
-int psprecomp_compiled_begin_instruction(PspCompiledRuntime* runtime,
-                                         uint32_t pc,
-                                         uint32_t expected_word,
-                                         PspCompiledExitV1* exit)
-    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_enter(
+    PspCompiledRuntime* runtime, const PspCompiledBlockV1* block,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_begin_instruction(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires exactly one guarded BLTZALL or BGEZALL. Each helper
+ * derives the source, unconditional link, and branch target from the validated
+ * instruction. On success, delay_executes is one for the taken delay frontier
+ * and zero for the not-taken annul frontier. It is not modified on failure.
+ * BEQL/BNEL use the separate exact helper below; all other likely controls
+ * remain outside the compiled ABI.
+ */
+int psprecomp_compiled_execute_bltzall(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    uint32_t* delay_executes,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_bgezall(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    uint32_t* delay_executes,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires exactly one guarded Main-CPU BEQL or BNEL. The helper
+ * derives both sources, equality sense, and the signed branch target from the
+ * validated live word. On success, delay_executes is one at the taken delay
+ * frontier and zero after the not-taken delay has been atomically annulled.
+ * It is not modified on failure. No other branch-likely form is admitted.
+ */
+int psprecomp_compiled_execute_main_likely_branch(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    uint32_t* delay_executes,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires exactly one guarded Main-CPU LW or SW. The helpers
+ * derive both register indices, the sign-extended displacement, effective
+ * address, transferred value, and fixed four-byte width from the validated
+ * live instruction. Generated code supplies no memory operands. A zero return
+ * is terminal and preserves the existing captured-fetch replay contract for
+ * eligible pre-memory faults and live fetch/content rejections. Calling an
+ * exact helper for another ordinarily admitted opcode is generated-code
+ * protocol misuse and quiesces without retaining the captured fetch.
+ */
+int psprecomp_compiled_execute_main_lw(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_sw(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires exactly one guarded Main-CPU non-likely J, JAL, JR,
+ * JALR, BEQ, or BNE. The helper derives comparisons, destinations,
+ * fallthrough, and link state from the validated live word and current CPU
+ * state. Indirect source values are captured before any link write. Success
+ * exposes the architectural delay frontier; generated code supplies no
+ * condition, destination, or link claims.
+ */
+int psprecomp_compiled_execute_main_control(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_read_gpr(PspCompiledRuntime* runtime, uint32_t index,
-                                uint32_t* value,
-                                PspCompiledExitV1* exit)
+                                uint32_t* value, PspCompiledExitV1* exit)
     PSPRECOMP_COMPILED_NOEXCEPT;
 /* Writes and the single scalar store are staged until a retire call. */
 int psprecomp_compiled_write_gpr(PspCompiledRuntime* runtime, uint32_t index,
-                                 uint32_t value,
-                                 PspCompiledExitV1* exit)
+                                 uint32_t value, PspCompiledExitV1* exit)
     PSPRECOMP_COMPILED_NOEXCEPT;
-int psprecomp_compiled_store(PspCompiledRuntime* runtime, uint32_t address,
-                             uint32_t value, uint32_t size,
-                             PspCompiledExitV1* exit)
-    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_store(
+    PspCompiledRuntime* runtime, uint32_t address, uint32_t value,
+    uint32_t size, PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /* A validated LW data access and its linear architectural retirement. */
-int psprecomp_compiled_load_word_and_retire(PspCompiledRuntime* runtime,
-                                            uint32_t address,
-                                            PspCompiledExitV1* exit)
-    PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_load_word_and_retire(
+    PspCompiledRuntime* runtime, uint32_t address,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_retire_linear(PspCompiledRuntime* runtime,
                                      PspCompiledExitV1* exit)
     PSPRECOMP_COMPILED_NOEXCEPT;

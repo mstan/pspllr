@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace psprecomp::recompiler {
@@ -47,15 +49,97 @@ struct CMainCallBlockRequest final {
   CBlockIdentity identity;
 };
 
+struct CMainBlockRequest final {
+  std::vector<std::uint32_t> words;
+  std::uint32_t base_pc{};
+  CBlockIdentity identity;
+  bool entry_in_delay_slot{};
+  std::uint32_t entry_delay_slot_owner_pc{};
+};
+
+enum class CMainTerminalKind : std::uint8_t {
+  Jump,
+  Call,
+  JumpRegister,
+  CallRegister,
+  BranchEqual,
+  BranchNotEqual,
+  BranchEqualLikely,
+  BranchNotEqualLikely,
+};
+
+// Exact control evidence produced by the same decode/validation pass that
+// admits a general Main block. Static fields are absent when the architecture
+// obtains them from a live register.
+struct CMainTerminalEvidence final {
+  CMainTerminalKind kind{CMainTerminalKind::Jump};
+  std::uint32_t terminal_pc{};
+  std::uint32_t raw_word{};
+  std::uint32_t delay_pc{};
+  std::optional<std::uint32_t> direct_target_pc;
+  std::optional<std::uint32_t> fallthrough_pc;
+  std::optional<std::uint32_t> link_continuation_pc;
+  std::optional<std::uint8_t> target_register;
+  std::optional<std::uint8_t> link_register;
+};
+
+struct CMainBlockPlanResult final {
+  CEmitResult validation;
+  CMainBlockRequest request;
+  std::optional<CMainTerminalEvidence> terminal;
+  bool needs_more_words{};
+
+  [[nodiscard]] bool succeeded() const noexcept {
+    return validation.succeeded();
+  }
+};
+
+[[nodiscard]] bool valid_c_symbol_stem(std::string_view value) noexcept;
+
+// Selects the shortest prefix ending in one supported terminal plus its safe
+// delay slot. Validation is the same path used by emit_main_block_c. On
+// success, terminal contains exact transfer evidence from that shared decode;
+// this does not emit source or authorize any inferred target.
+[[nodiscard]] CMainBlockPlanResult plan_main_block_prefix(
+    const CMainBlockRequest& available);
+
+// Emits one bounded ordinary-entry Main-CPU block. The request contains
+// between one and 128 instructions and has exactly one of these forms:
+//
+//   linear+
+//   linear* terminal safe-delay
+//
+// Linear instructions are SLL (with the zero word optimized as NOP), ADDIU,
+// ADDU, LUI, LW, and SW. Terminals are J, JAL, JR, JALR, BEQ, BNE, BEQL, and
+// BNEL. Safe delays are canonical zero-word NOP, ADDIU, ADDU, and LUI.
+// BEQL/BNEL execute that guarded delay only when taken and atomically annul it
+// otherwise. Memory and terminal control are delegated to exact guarded
+// runtime operations which derive all operands from the live instruction
+// word; generated C supplies no effective address, value, width, condition,
+// link, or destination. The request cannot describe a standalone delay-slot
+// entry. Every successful block returns to the outer dispatcher.
+CEmitResult emit_main_block_c(const CMainBlockRequest& request);
+
 // Emits one ordinary Main-CPU basic block whose decoded body consists of
-// linear ADDIU, SW, LW, LUI, and ADDU instructions followed by one terminal
-// direct JAL and either its canonical zero-word NOP or one linear ADDIU/ADDU
-// delay slot.
-// LW is emitted through the combined load-and-retire runtime operation. The generated descriptor
-// carries the caller-supplied immutable artifact identity verbatim, and the C
-// body uses only the authoritative compiled-runtime ABI. The direct call is a
-// guest transfer back to dispatch; generated C never calls another generated
-// host function directly.
+// linear ADDIU, SW, LW, LUI, ADDU, and canonical zero-word NOP instructions
+// followed by one terminal direct JAL, register-indirect JR/JALR, or
+// non-likely BLTZAL/BGEZAL or likely BLTZALL/BGEZALL. JAL/JR/JALR admit a
+// canonical zero-word NOP or one linear ADDIU/ADDU delay slot; BLTZAL, BGEZAL,
+// BLTZALL, and BGEZALL deliberately admit only linear ADDIU. BLTZAL/BGEZAL
+// read their old source,
+// write ra unconditionally, and dynamically select their signed target or
+// PC+8 fallthrough before always executing the non-likely delay.
+// BLTZALL/BGEZALL delegate their fetch, signed test, unconditional link, and
+// taken/annulled PC transition to one atomic runtime operation, then execute
+// their delay only when that operation reports the taken route. The linear
+// body may be empty.
+// Linear LW and SW are emitted through exact guarded Main-CPU runtime
+// operations that derive all memory operands and retire atomically; generated
+// C supplies only PC and expected instruction word. A linear NOP emits no
+// synthetic GPR access. The generated descriptor carries the caller-supplied
+// immutable artifact identity verbatim, and the C body uses only the
+// authoritative compiled-runtime ABI. The guest transfer always returns to
+// dispatch; generated C never calls another generated host function directly.
 CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request);
 
 // Emits one closed Main-CPU code region. This first compiled-tier slice admits

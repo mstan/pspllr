@@ -74,6 +74,11 @@ class NopMemory final : public pcpu::Memory {
              "unexpected scheduler barrier quad store"};
     return false;
   }
+
+  pcpu::MemoryCapabilityStatus dispatch_barrier(
+      pcpu::MemoryBarrierReason) noexcept override {
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
 };
 
 class LeaseRevokingHooks final : public pcpu::SchedulerHooks {

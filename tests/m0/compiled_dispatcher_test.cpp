@@ -52,6 +52,13 @@ class TestMemory final : public pcpu::Memory {
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
+  pcpu::MemoryCapabilityStatus dispatch_barrier(
+      pcpu::MemoryBarrierReason) noexcept override {
+    capture_pending = false;
+    active_owner = nullptr;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
   pcpu::MemoryCapabilityStatus capture_compiled_fetch(
       const void* owner, const pcpu::MemoryDispatchToken&,
       const pcpu::CpuState& state, const std::uint32_t address,

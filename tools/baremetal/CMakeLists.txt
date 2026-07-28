@@ -4,6 +4,20 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   enable_testing()
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(_psprecomp_baremetal_standalone TRUE)
+  if(NOT TARGET psprecomp::warnings)
+    add_library(psprecomp-baremetal-standalone-warnings INTERFACE)
+    add_library(psprecomp::warnings ALIAS
+      psprecomp-baremetal-standalone-warnings)
+    if(MSVC)
+      target_compile_options(psprecomp-baremetal-standalone-warnings
+        INTERFACE /W4 /WX /permissive-)
+    else()
+      target_compile_options(psprecomp-baremetal-standalone-warnings
+        INTERFACE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+  endif()
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/crypto"
+                   "${CMAKE_CURRENT_BINARY_DIR}/crypto")
 else()
   set(_psprecomp_baremetal_standalone FALSE)
 endif()
@@ -27,6 +41,32 @@ endif()
 
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psprecomp-prx-loader ROLE SHIPPING)
+endif()
+
+add_library(psprecomp-prx-image-identity STATIC
+  prx_image_identity.cpp)
+add_library(psprecomp::prx-image-identity ALIAS
+  psprecomp-prx-image-identity)
+target_include_directories(psprecomp-prx-image-identity PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psprecomp-prx-image-identity PUBLIC cxx_std_17)
+target_link_libraries(psprecomp-prx-image-identity PUBLIC
+  psprecomp::prx-loader
+  psprecomp::sha256)
+
+if(TARGET psprecomp::warnings)
+  target_link_libraries(psprecomp-prx-image-identity PRIVATE
+    psprecomp::warnings)
+elseif(MSVC)
+  target_compile_options(psprecomp-prx-image-identity PRIVATE
+    /W4 /WX /permissive-)
+else()
+  target_compile_options(psprecomp-prx-image-identity PRIVATE
+    -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror)
+endif()
+
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-prx-image-identity ROLE SHIPPING)
 endif()
 
 if(_psprecomp_baremetal_standalone)

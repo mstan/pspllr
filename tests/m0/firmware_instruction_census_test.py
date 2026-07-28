@@ -167,16 +167,47 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 6784336,
-            "metadata_only": 160873,
-            "recognized_unimplemented": 37193,
-            "unknown": 1293374,
+            "executable": 6883910,
+            "metadata_only": 61299,
+            "recognized_unimplemented": 171843,
+            "unknown": 1158724,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
-             for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},
+             for name in ("add", "addi", "sub")},
+            {"add": 2843, "addi": 94335, "sub": 1369})
+        self.assertEqual(report["mnemonics"]["sync"], 1027)
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+            for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},
             {"cfc0": 298, "ctc0": 115, "mfic": 44, "mtic": 174,
              "eret": 24})
+        self.assertEqual(
+            {name: report["mnemonics"][name]
+             for name in ("mfvc", "mtvc", "vadd", "vmul", "vcmp",
+                          "viim", "vfim", "vmmul", "vrot")},
+            {"mfvc": 2, "mtvc": 2, "vadd": 4976, "vmul": 5792,
+             "vcmp": 6599, "viim": 3004, "vfim": 3140,
+             "vmmul": 9983, "vrot": 323})
+        self.assertEqual(
+            sum(report["mnemonics"].get("vcst_%02u" % selector, 0)
+                for selector in range(1, 20)),
+            28)
+        scalar_cop1 = {
+            "adds": 6090, "subs": 3045, "muls": 7807, "divs": 1260,
+            "sqrts": 20, "abss": 15, "negs": 499,
+            "truncws": 1728, "ceilws": 3, "floorws": 10, "cvtws": 0,
+            "cfs": 0, "cuns": 0, "ceqs": 629, "cueqs": 0,
+            "colts": 0, "cults": 2, "coles": 0, "cules": 0,
+            "csfs": 0, "cngles": 0, "cseqs": 0, "cngls": 1,
+            "clts": 1618, "cnges": 0, "cles": 561, "cngts": 0,
+            "cvtsw": 3621,
+        }
+        self.assertEqual(
+            {name: report["mnemonics"].get(name, 0)
+             for name in scalar_cop1},
+            scalar_cop1)
+        self.assertEqual(sum(scalar_cop1.values()), 26909)
 
 
 if __name__ == "__main__":

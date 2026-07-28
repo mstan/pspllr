@@ -1,10 +1,12 @@
 #include "c_emitter.hpp"
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -51,10 +53,89 @@ constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t addu(const std::uint8_t rd,
+                             const std::uint8_t rs,
+                             const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x21U;
+}
+
+constexpr std::uint32_t lui(const std::uint8_t rt,
+                            const std::uint16_t immediate) {
+  return 0x3c000000U | (static_cast<std::uint32_t>(rt) << 16U) |
+         immediate;
+}
+
+constexpr std::uint32_t sll(const std::uint8_t rd,
+                            const std::uint8_t rt,
+                            const std::uint8_t amount) {
+  return (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) |
+         (static_cast<std::uint32_t>(amount) << 6U);
+}
+
+constexpr std::uint32_t beq(const std::uint8_t rs, const std::uint8_t rt,
+                            const std::int16_t immediate) {
+  return 0x10000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
 constexpr std::uint32_t bne(const std::uint8_t rs, const std::uint8_t rt,
                             const std::int16_t immediate) {
   return 0x14000000U | (static_cast<std::uint32_t>(rs) << 21U) |
          (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t beql(const std::uint8_t rs, const std::uint8_t rt,
+                             const std::int16_t immediate) {
+  return 0x50000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bnel(const std::uint8_t rs, const std::uint8_t rt,
+                             const std::int16_t immediate) {
+  return 0x54000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t direct_j(const std::uint32_t target) {
+  return 0x08000000U | ((target >> 2U) & 0x03ffffffU);
+}
+
+constexpr std::uint32_t direct_jal(const std::uint32_t target) {
+  return 0x0c000000U | ((target >> 2U) & 0x03ffffffU);
+}
+
+constexpr std::uint32_t jr(const std::uint8_t rs) {
+  return (static_cast<std::uint32_t>(rs) << 21U) | 0x08U;
+}
+
+constexpr std::uint32_t jalr(const std::uint8_t rd,
+                             const std::uint8_t rs) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x09U;
+}
+
+constexpr std::uint32_t bltzal(const std::uint8_t rs,
+                               const std::int16_t immediate) {
+  return 0x04100000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bgezal(const std::uint8_t rs,
+                               const std::int16_t immediate) {
+  return 0x04110000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bgezall(const std::uint8_t rs,
+                                const std::int16_t immediate) {
+  return 0x04130000U | (static_cast<std::uint32_t>(rs) << 21U) |
          static_cast<std::uint16_t>(immediate);
 }
 
@@ -98,6 +179,73 @@ std::vector<std::uint32_t> cpu_branch_output_call_block() {
           0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U};
 }
 
+std::vector<std::uint32_t> cpu_branch_return_block() {
+  return {0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U,
+          0x27bdfff0U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_caller_block() {
+  return {0x0e2010eaU, 0x00000000U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_entry_block() {
+  return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+          0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+          0x3c080880U, 0x250843e4U, 0x0100f809U, 0x241f0002U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_nonra_entry_block() {
+  return {0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+          0x25294428U, 0x01201009U, 0x00000000U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_nonra_output_block() {
+  return {0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+          0x2444bb50U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_nonra_order_entry_block() {
+  return {0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+          0x2529446cU, 0x01201009U, 0x24020001U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_nonra_order_output_block() {
+  return {0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+          0x2444bb64U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_alias_entry_block() {
+  return {0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c080880U,
+          0x250844b4U, 0x01004009U, 0x00000000U};
+}
+
+std::vector<std::uint32_t> cpu_branch_jalr_alias_output_block() {
+  return {0x24020002U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+          0x2444bb80U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U};
+}
+
+std::vector<std::uint32_t> cpu_branch_bltzal_entry_block() {
+  return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+          0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+          0x2408ffffU, 0x05100004U, 0x241f0002U};
+}
+
+std::vector<std::uint32_t> cpu_branch_bltzall_entry_block() {
+  return {0xafc20000U, 0x8fc20000U, 0x03e05021U,
+          0x2408ffffU, 0x05120004U, 0x241f0002U};
+}
+
+std::vector<std::uint32_t> cpu_branch_bgezal_entry_block() {
+  return {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+          0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+          0x24080000U, 0x05110004U, 0x241f0002U};
+}
+
+std::vector<std::uint32_t> cpu_branch_bgezall_entry_block() {
+  return {0xafc20000U, 0x8fc20000U, 0x03e05021U,
+          0x24080000U, 0x05130004U, 0x241f0002U};
+}
+
 void expect_call_rejection(const precomp::CMainCallBlockRequest& request,
                            const precomp::CEmitStatus status,
                            const std::string& diagnostic_fragment) {
@@ -110,6 +258,300 @@ void expect_call_rejection(const precomp::CMainCallBlockRequest& request,
   check(result.diagnostic.message.find(diagnostic_fragment) !=
             std::string::npos,
         "Main call-block rejection lost its stable reason");
+}
+
+precomp::CMainBlockRequest main_block_request(
+    std::vector<std::uint32_t> words, const std::string& symbol_stem,
+    const std::uint32_t base_pc = 0x08808000U) {
+  auto identity = cpu_branch_identity();
+  identity.symbol_stem = symbol_stem;
+  identity.edge = "general-main-block-test";
+  return {std::move(words), base_pc, std::move(identity)};
+}
+
+void expect_main_block_rejection(
+    const precomp::CMainBlockRequest& request,
+    const precomp::CEmitStatus status,
+    const std::string& diagnostic_fragment) {
+  const auto result = precomp::emit_main_block_c(request);
+  check(!result.succeeded(),
+        "invalid general Main block unexpectedly emitted C");
+  check(result.status == status,
+        "invalid general Main block returned the wrong status");
+  check(result.source.empty(),
+        "failed general Main-block emission exposed partial C source");
+  check(result.diagnostic.message.find(diagnostic_fragment) !=
+            std::string::npos,
+        "general Main-block rejection lost its stable reason");
+}
+
+void test_general_main_block_emitter() {
+  const auto mixed_request = main_block_request(
+      {0U, addiu(2U, 1U, -1), addu(5U, 3U, 4U), lui(6U, 0x1234U),
+       lw(7U, 6U, -8), sw(7U, 6U, 12), beq(2U, 5U, 3),
+       addu(8U, 8U, 0U)},
+      "general_main_mixed");
+  const auto mixed = precomp::emit_main_block_c(mixed_request);
+  const auto mixed_again = precomp::emit_main_block_c(mixed_request);
+  check(mixed.succeeded(), mixed.diagnostic.message);
+  check(mixed.source == mixed_again.source,
+        "general Main block emission was not byte deterministic");
+  check(mixed.source.find(
+            "static const PspCompiledBlockV1 "
+            "psprecomp_general_main_mixed_block") != std::string::npos &&
+            mixed.source.find(
+                "int psprecomp_generated_general_main_mixed(") !=
+                std::string::npos &&
+            mixed.source.find(
+                "UINT32_C(0x08808000), UINT32_C(0x08808004)") !=
+                std::string::npos &&
+            mixed.source.find(
+                "psprecomp_compiled_execute_main_lw") !=
+                std::string::npos &&
+            mixed.source.find(
+                "psprecomp_compiled_execute_main_sw") !=
+                std::string::npos &&
+            mixed.source.find(
+                "psprecomp_compiled_execute_main_control") !=
+                std::string::npos &&
+            count_occurrences(
+                mixed.source, "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(
+                mixed.source, "psprecomp_compiled_execute_main_sw") == 1U &&
+            count_occurrences(
+                mixed.source, "psprecomp_compiled_execute_main_control") ==
+                1U &&
+            count_occurrences(
+                mixed.source, "psprecomp_compiled_begin_instruction") == 5U &&
+            count_occurrences(
+                mixed.source, "psprecomp_compiled_retire_linear") == 5U &&
+            mixed.source.find("psprecomp_compiled_store(") ==
+                std::string::npos &&
+            mixed.source.find(
+                "psprecomp_compiled_load_word_and_retire(") ==
+                std::string::npos &&
+            mixed.source.find(
+                "psprecomp_compiled_retire_delayed_transfer(") ==
+                std::string::npos,
+        "general Main block lost exact memory/control ABI isolation");
+
+  const std::array<std::uint32_t, 6U> linear_words{
+      0U, addiu(2U, 1U, -1), addu(5U, 3U, 4U),
+      lui(6U, 0x1234U), lw(7U, 6U, -8), sw(7U, 6U, 12)};
+  for (std::size_t index = 0U; index < linear_words.size(); ++index) {
+    const auto request =
+        main_block_request({linear_words[index]},
+                           "general_linear_" + std::to_string(index));
+    const auto result = precomp::emit_main_block_c(request);
+    check(result.succeeded(),
+          "general Main block rejected linear grammar member " +
+              std::to_string(index) + ": " + result.diagnostic.message);
+    check(result.source.find("psprecomp_compiled_execute_main_control") ==
+                  std::string::npos &&
+              result.source.find(
+                  "psprecomp_compiled_retire_delayed_transfer") ==
+                  std::string::npos,
+          "pure linear Main block emitted a control operation");
+    if (linear_words[index] == lw(7U, 6U, -8)) {
+      check(count_occurrences(
+                result.source, "psprecomp_compiled_execute_main_lw") == 1U &&
+                result.source.find("psprecomp_compiled_read_gpr") ==
+                    std::string::npos,
+            "general LW exposed caller-derived operands");
+    }
+    if (linear_words[index] == sw(7U, 6U, 12)) {
+      check(count_occurrences(
+                result.source, "psprecomp_compiled_execute_main_sw") == 1U &&
+                result.source.find("psprecomp_compiled_read_gpr") ==
+                    std::string::npos &&
+                result.source.find("psprecomp_compiled_store(") ==
+                    std::string::npos,
+            "general SW exposed caller-derived operands");
+    }
+  }
+
+  const std::array<std::uint32_t, 8U> controls{
+      direct_j(0x08809000U), direct_jal(0x08809000U), jr(3U),
+      jalr(5U, 3U), beq(3U, 4U, 1), bne(3U, 4U, -2),
+      beql(3U, 4U, 1), bnel(3U, 4U, -2)};
+  const std::array<std::uint32_t, 3U> delays{
+      0U, addiu(2U, 1U, 1), addu(5U, 3U, 4U)};
+  for (std::size_t control = 0U; control < controls.size(); ++control) {
+    for (std::size_t delay = 0U; delay < delays.size(); ++delay) {
+      const auto request = main_block_request(
+          {controls[control], delays[delay]},
+          "general_control_" + std::to_string(control) + "_" +
+              std::to_string(delay));
+      const auto result = precomp::emit_main_block_c(request);
+      check(result.succeeded(),
+            "general Main CxD matrix rejected member " +
+                std::to_string(control) + "/" + std::to_string(delay) +
+                ": " + result.diagnostic.message);
+      const bool likely = control >= 6U;
+      check(count_occurrences(
+                result.source,
+                "psprecomp_compiled_execute_main_control") ==
+                (likely ? 0U : 1U) &&
+                count_occurrences(
+                    result.source,
+                    "psprecomp_compiled_execute_main_likely_branch") ==
+                    (likely ? 1U : 0U) &&
+                count_occurrences(
+                    result.source,
+                    "psprecomp_compiled_begin_instruction") == 1U &&
+                count_occurrences(
+                    result.source,
+                    "psprecomp_compiled_retire_linear") == 1U &&
+                result.source.find(
+                    "psprecomp_compiled_retire_delayed_transfer") ==
+                    std::string::npos &&
+                (!likely ||
+                 (result.source.find(
+                      "uint32_t delay_executes = UINT32_C(0);") !=
+                      std::string::npos &&
+                  result.source.find(
+                      "if (delay_executes != UINT32_C(0)) {") !=
+                      std::string::npos)),
+            "empty-body CxD emitted loose or duplicate control");
+    }
+  }
+
+  std::vector<std::uint32_t> maximum(128U, addiu(2U, 2U, 1));
+  const auto maximum_result = precomp::emit_main_block_c(
+      main_block_request(maximum, "general_main_128"));
+  check(maximum_result.succeeded(), maximum_result.diagnostic.message);
+  check(count_occurrences(maximum_result.source,
+                          "psprecomp_compiled_begin_instruction") == 128U &&
+            count_occurrences(maximum_result.source,
+                              "psprecomp_compiled_retire_linear") == 128U,
+        "128-word general Main block was not emitted completely");
+
+  maximum.push_back(addiu(2U, 2U, 1));
+  expect_main_block_rejection(
+      main_block_request(maximum, "general_main_129"),
+      precomp::CEmitStatus::InvalidRequest, "between 1 and 128");
+  expect_main_block_rejection(
+      main_block_request({}, "general_main_empty"),
+      precomp::CEmitStatus::InvalidRequest, "between 1 and 128");
+
+  const auto lui_delay = precomp::emit_main_block_c(
+      main_block_request({direct_j(0x08809000U), lui(2U, 1U)},
+                         "general_lui_delay"));
+  check(lui_delay.succeeded() &&
+            lui_delay.source.find(
+                "runtime, UINT32_C(0x08808004), "
+                "UINT32_C(0x3c020001), exit") != std::string::npos &&
+            lui_delay.source.find(
+                "runtime, 2U, UINT32_C(0x00010000), exit") !=
+                std::string::npos,
+        "general Main LUI delay lost its guarded decoded write");
+  expect_main_block_rejection(
+      main_block_request({direct_j(0x08809000U), lw(2U, 1U, 0)},
+                         "general_lw_delay"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "delay must be the canonical NOP, ADDIU, ADDU, or LUI");
+  expect_main_block_rejection(
+      main_block_request({direct_j(0x08809000U), sw(2U, 1U, 0)},
+                         "general_sw_delay"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "delay must be the canonical NOP, ADDIU, ADDU, or LUI");
+  expect_main_block_rejection(
+      main_block_request(
+          {direct_j(0x08809000U), direct_jal(0x08809000U)},
+          "general_control_delay"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "control instruction is unsafe");
+
+  expect_main_block_rejection(
+      main_block_request(
+          {direct_j(0x08809000U), 0U, addiu(2U, 2U, 1)},
+          "general_early_control"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "exactly once immediately before");
+  expect_main_block_rejection(
+      main_block_request(
+          {addiu(2U, 2U, 1), direct_j(0x08809000U), 0U,
+           addiu(3U, 3U, 1)},
+          "general_interior_control"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "exactly once immediately before");
+  expect_main_block_rejection(
+      main_block_request(
+          {addiu(2U, 2U, 1), direct_j(0x08809000U), 0U,
+           direct_jal(0x08809000U), 0U},
+          "general_extra_control"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "exactly once immediately before");
+  expect_main_block_rejection(
+      main_block_request({direct_j(0x08809000U)}, "general_missing_delay"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "no architectural delay slot");
+
+  expect_main_block_rejection(
+      main_block_request({0x34020001U}, "general_unsupported_ori"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "outside the general Main block slice");
+  expect_main_block_rejection(
+      main_block_request({0x04020000U, 0U}, "general_likely_bltzl"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "outside the general Main block terminal slice");
+  expect_main_block_rejection(
+      main_block_request({0x0000000cU}, "general_exception_syscall"),
+      precomp::CEmitStatus::InvalidControlFlow,
+      "outside the general Main block terminal slice");
+  expect_main_block_rejection(
+      main_block_request({0xffffffffU}, "general_decode_reject"),
+      precomp::CEmitStatus::DecodeRejected, "decode rejected");
+  expect_main_block_rejection(
+      main_block_request({0x40024800U}, "general_gate_reject"),
+      precomp::CEmitStatus::DecodeRejected, "canonical decode gate");
+  const auto sll_result = precomp::emit_main_block_c(
+      main_block_request({sll(7U, 2U, 10U)}, "general_sll"));
+  check(sll_result.succeeded() &&
+            sll_result.source.find(
+                "psprecomp_compiled_read_gpr(runtime, 2U, &left, exit)") !=
+                std::string::npos &&
+            sll_result.source.find(
+                "runtime, 7U, left << 10U, exit") !=
+                std::string::npos,
+        "general Main SLL lost its decoded source, destination, or shift");
+
+  auto invalid_identity =
+      main_block_request({0U}, "general_invalid_identity");
+  invalid_identity.identity.symbol_stem = "General-Invalid";
+  expect_main_block_rejection(
+      invalid_identity, precomp::CEmitStatus::InvalidRequest,
+      "symbol or immutable artifact identity");
+  auto empty_digest = main_block_request({0U}, "general_empty_digest");
+  empty_digest.identity.post_relocation_digest.clear();
+  expect_main_block_rejection(
+      empty_digest, precomp::CEmitStatus::InvalidRequest,
+      "symbol or immutable artifact identity");
+  auto zero_epoch = main_block_request({0U}, "general_zero_epoch");
+  zero_epoch.identity.instruction_visibility_epoch = 0U;
+  expect_main_block_rejection(
+      zero_epoch, precomp::CEmitStatus::InvalidRequest,
+      "symbol or immutable artifact identity");
+
+  expect_main_block_rejection(
+      main_block_request({0U}, "general_unaligned", 0x08808002U),
+      precomp::CEmitStatus::InvalidRequest, "unaligned");
+  expect_main_block_rejection(
+      main_block_request({0U}, "general_wrapping", 0xfffffffcU),
+      precomp::CEmitStatus::InvalidRequest, "exclusive end wraps");
+
+  auto delay_entry = main_block_request({addiu(2U, 2U, 1)},
+                                        "general_delay_entry");
+  delay_entry.entry_in_delay_slot = true;
+  delay_entry.entry_delay_slot_owner_pc = delay_entry.base_pc - 4U;
+  expect_main_block_rejection(
+      delay_entry, precomp::CEmitStatus::InvalidRequest,
+      "does not admit standalone delay-slot entries");
+  auto stray_owner = main_block_request({0U}, "general_stray_delay_owner");
+  stray_owner.entry_delay_slot_owner_pc = stray_owner.base_pc - 4U;
+  expect_main_block_rejection(
+      stray_owner, precomp::CEmitStatus::InvalidRequest,
+      "does not admit standalone delay-slot entries");
 }
 
 void test_main_call_block_emitter() {
@@ -147,18 +589,55 @@ void test_main_call_block_emitter() {
                 "runtime, UINT32_C(0x08804340), exit") !=
                 std::string::npos &&
             count_occurrences(first.source,
-                              "psprecomp_compiled_begin_instruction") == 8U &&
+                              "psprecomp_compiled_begin_instruction") == 4U &&
             count_occurrences(first.source,
-                              "psprecomp_compiled_retire_linear") == 7U &&
+                              "psprecomp_compiled_retire_linear") == 3U &&
             count_occurrences(
                 first.source,
                 "psprecomp_compiled_retire_delayed_transfer") == 1U &&
-            count_occurrences(first.source, "psprecomp_compiled_store") == 4U &&
+            count_occurrences(
+                first.source,
+                "psprecomp_compiled_execute_main_sw") == 4U &&
+            first.source.find("psprecomp_compiled_store(") ==
+                std::string::npos &&
             first.source.find("psprecomp_generated_state") ==
                 std::string::npos &&
             first.source.find("store_u32") == std::string::npos &&
             first.source.find("effective_privilege") == std::string::npos,
         "real Main call-block C lost exact content, identity, or runtime calls");
+
+  auto exact_memory_identity = cpu_branch_identity();
+  exact_memory_identity.symbol_stem = "exact_main_memory_operands";
+  const precomp::CMainCallBlockRequest exact_memory_request{
+      {sw(1U, 1U, -4), lw(2U, 1U, -8), 0x0e2010d0U, 0U},
+      0x08807000U, exact_memory_identity};
+  const auto exact_memory =
+      precomp::emit_main_call_block_c(exact_memory_request);
+  check(exact_memory.succeeded(), exact_memory.diagnostic.message);
+  check(exact_memory.source.find(
+            "psprecomp_compiled_execute_main_sw(\n"
+            "          runtime, UINT32_C(0x08807000), "
+            "UINT32_C(0xac21fffc), exit)") != std::string::npos &&
+            exact_memory.source.find(
+                "psprecomp_compiled_execute_main_lw(\n"
+                "          runtime, UINT32_C(0x08807004), "
+                "UINT32_C(0x8c22fff8), exit)") != std::string::npos &&
+            count_occurrences(exact_memory.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U &&
+            count_occurrences(exact_memory.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            exact_memory.source.find("psprecomp_compiled_read_gpr") ==
+                std::string::npos &&
+            exact_memory.source.find("psprecomp_compiled_store(") ==
+                std::string::npos &&
+            exact_memory.source.find(
+                "psprecomp_compiled_load_word_and_retire") ==
+                std::string::npos &&
+            exact_memory.source.find("left + UINT32_C(0xfffffffc)") ==
+                std::string::npos &&
+            exact_memory.source.find("right, UINT32_C(4)") ==
+                std::string::npos,
+        "generated Main memory lowering retained operand/address/size claims");
 
   auto entry_identity = cpu_branch_identity();
   entry_identity.symbol_stem = "cpu_branch_test_jal_entry";
@@ -174,8 +653,9 @@ void test_main_call_block_emitter() {
                 "int psprecomp_generated_cpu_branch_test_jal_entry(") !=
                 std::string::npos &&
             entry.source.find(
-                "psprecomp_compiled_load_word_and_retire") !=
-                std::string::npos &&
+                "psprecomp_compiled_execute_main_lw(\n"
+                "          runtime, UINT32_C(0x08804358), "
+                "UINT32_C(0x8fc20000), exit)") != std::string::npos &&
             entry.source.find(
                 "runtime, 31U, left + UINT32_C(0x00000002)") !=
                 std::string::npos &&
@@ -183,14 +663,19 @@ void test_main_call_block_emitter() {
                 "runtime, UINT32_C(0x08804378), exit") !=
                 std::string::npos &&
             count_occurrences(entry.source,
-                              "psprecomp_compiled_begin_instruction") == 11U &&
+                              "psprecomp_compiled_begin_instruction") == 7U &&
             count_occurrences(entry.source,
-                              "psprecomp_compiled_retire_linear") == 9U &&
+                              "psprecomp_compiled_retire_linear") == 6U &&
             count_occurrences(entry.source,
-                              "psprecomp_compiled_load_word_and_retire") == 1U &&
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
             count_occurrences(entry.source,
                               "psprecomp_compiled_retire_delayed_transfer") == 1U &&
-            count_occurrences(entry.source, "psprecomp_compiled_store") == 3U,
+            count_occurrences(entry.source,
+                              "psprecomp_compiled_execute_main_sw") == 3U &&
+            entry.source.find("psprecomp_compiled_load_word_and_retire") ==
+                std::string::npos &&
+            entry.source.find("psprecomp_compiled_store(") ==
+                std::string::npos,
         "test_jal entry C lost its exact LW or non-NOP delay semantics");
 
   auto output_identity = cpu_branch_identity();
@@ -215,14 +700,743 @@ void test_main_call_block_emitter() {
                 "runtime, 31U, UINT32_C(0x08804398)") !=
                 std::string::npos &&
             count_occurrences(output_call.source,
-                              "psprecomp_compiled_begin_instruction") == 8U &&
+                              "psprecomp_compiled_begin_instruction") == 6U &&
             count_occurrences(output_call.source,
-                              "psprecomp_compiled_retire_linear") == 6U &&
+                              "psprecomp_compiled_retire_linear") == 5U &&
             count_occurrences(output_call.source,
-                              "psprecomp_compiled_load_word_and_retire") == 1U &&
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
             count_occurrences(output_call.source,
-                              "psprecomp_compiled_store") == 1U,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
         "output-call block C lost its relocated LUI or ADDU delay semantics");
+
+  auto return_identity = cpu_branch_identity();
+  return_identity.symbol_stem = "cpu_branch_test_jal_return";
+  const precomp::CMainCallBlockRequest return_request{
+      cpu_branch_return_block(), 0x08804398U, return_identity};
+  const auto return_block =
+      precomp::emit_main_call_block_c(return_request);
+  check(return_block.succeeded(), return_block.diagnostic.message);
+  check(return_block.source.find(
+            "psprecomp_cpu_branch_test_jal_return_block") !=
+                std::string::npos &&
+            return_block.source.find(
+                "runtime, 31U, &left, exit") != std::string::npos &&
+            return_block.source.find(
+                "runtime, left, exit") != std::string::npos &&
+            return_block.source.find(
+                "runtime, 29U, left + UINT32_C(0xfffffff0)") !=
+                std::string::npos &&
+            return_block.source.find(
+                "runtime, 31U, UINT32_C(0x088043ac)") ==
+                std::string::npos &&
+            count_occurrences(return_block.source,
+                              "psprecomp_compiled_begin_instruction") == 3U &&
+            count_occurrences(return_block.source,
+                              "psprecomp_compiled_retire_linear") == 2U &&
+            count_occurrences(
+                return_block.source,
+                "psprecomp_compiled_retire_delayed_transfer") == 1U &&
+            count_occurrences(return_block.source,
+                              "psprecomp_compiled_execute_main_lw") == 2U,
+        "return block C lost its exact JR target or delay semantics");
+
+  auto caller_identity = cpu_branch_identity();
+  caller_identity.symbol_stem = "cpu_branch_test_jalr_caller";
+  const precomp::CMainCallBlockRequest caller_request{
+      cpu_branch_jalr_caller_block(), 0x0880465cU, caller_identity};
+  const auto caller = precomp::emit_main_call_block_c(caller_request);
+  check(caller.succeeded(), caller.diagnostic.message);
+  check(caller.source.find(
+            "psprecomp_cpu_branch_test_jalr_caller_block") !=
+                std::string::npos &&
+            caller.source.find(
+                "runtime, 31U, UINT32_C(0x08804664)") !=
+                std::string::npos &&
+            caller.source.find(
+                "runtime, UINT32_C(0x088043a8), exit") !=
+                std::string::npos &&
+            count_occurrences(caller.source,
+                              "psprecomp_compiled_begin_instruction") == 2U &&
+            count_occurrences(caller.source,
+                              "psprecomp_compiled_retire_linear") == 1U,
+        "two-word JAL caller lost its exact link, target, or NOP delay");
+
+  auto jalr_identity = cpu_branch_identity();
+  jalr_identity.symbol_stem = "cpu_branch_test_jalr_entry";
+  const precomp::CMainCallBlockRequest jalr_request{
+      cpu_branch_jalr_entry_block(), 0x088043a8U, jalr_identity};
+  const auto jalr = precomp::emit_main_call_block_c(jalr_request);
+  check(jalr.succeeded(), jalr.diagnostic.message);
+  const auto jalr_target_read =
+      jalr.source.find("runtime, 8U, &left, exit");
+  const auto jalr_link_write =
+      jalr.source.find("runtime, 31U, UINT32_C(0x088043d8)");
+  const auto jalr_transfer =
+      jalr.source.find("runtime, left, exit", jalr_link_write);
+  check(jalr.source.find(
+            "psprecomp_cpu_branch_test_jalr_entry_block") !=
+                std::string::npos &&
+            jalr_target_read != std::string::npos &&
+            jalr_link_write != std::string::npos &&
+            jalr_transfer != std::string::npos &&
+            jalr_target_read < jalr_link_write &&
+            jalr_link_write < jalr_transfer &&
+            jalr.source.find(
+                "runtime, 31U, left + UINT32_C(0x00000002)") !=
+                std::string::npos &&
+            count_occurrences(jalr.source,
+                              "psprecomp_compiled_begin_instruction") == 8U &&
+            count_occurrences(jalr.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(jalr.source,
+                              "psprecomp_compiled_execute_main_sw") == 3U &&
+            count_occurrences(jalr.source,
+                              "psprecomp_compiled_retire_delayed_transfer") ==
+                1U,
+        "JALR block lost target-before-link or delay overwrite semantics");
+
+  auto alias_identity = cpu_branch_identity();
+  alias_identity.symbol_stem = "jalr_rs_rd_alias";
+  const precomp::CMainCallBlockRequest alias_request{
+      {0x01004009U, 0U}, 0x08805000U, alias_identity};
+  const auto alias = precomp::emit_main_call_block_c(alias_request);
+  check(alias.succeeded(), alias.diagnostic.message);
+  const auto alias_read =
+      alias.source.find("runtime, 8U, &left, exit");
+  const auto alias_write =
+      alias.source.find("runtime, 8U, UINT32_C(0x08805008)");
+  const auto alias_transfer =
+      alias.source.find("runtime, left, exit", alias_write);
+  check(alias_read != std::string::npos &&
+            alias_write != std::string::npos &&
+            alias_transfer != std::string::npos &&
+            alias_read < alias_write && alias_write < alias_transfer,
+        "JALR rs/rd alias did not capture its target before link staging");
+
+  auto nonra_identity = cpu_branch_identity();
+  nonra_identity.symbol_stem = "cpu_branch_test_jalr_nonra_entry";
+  const precomp::CMainCallBlockRequest nonra_request{
+      cpu_branch_jalr_nonra_entry_block(), 0x08804404U, nonra_identity};
+  const auto nonra = precomp::emit_main_call_block_c(nonra_request);
+  check(nonra.succeeded(), nonra.diagnostic.message);
+  const auto nonra_target_read =
+      nonra.source.find("runtime, 9U, &left, exit");
+  const auto nonra_link_write =
+      nonra.source.find("runtime, 2U, UINT32_C(0x08804420)");
+  const auto nonra_transfer =
+      nonra.source.find("runtime, left, exit", nonra_link_write);
+  check(nonra_target_read != std::string::npos &&
+            nonra_link_write != std::string::npos &&
+            nonra_transfer != std::string::npos &&
+            nonra_target_read < nonra_link_write &&
+            nonra_link_write < nonra_transfer &&
+            nonra.source.find(
+                "runtime, 9U, left + UINT32_C(0x00004428)") !=
+                std::string::npos &&
+            count_occurrences(nonra.source,
+                              "psprecomp_compiled_begin_instruction") == 5U &&
+            count_occurrences(nonra.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(nonra.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "non-ra JALR block lost target-before-link semantics");
+
+  auto nonra_output_identity = cpu_branch_identity();
+  nonra_output_identity.symbol_stem =
+      "cpu_branch_test_jalr_nonra_output_call";
+  const precomp::CMainCallBlockRequest nonra_output_request{
+      cpu_branch_jalr_nonra_output_block(), 0x08804428U,
+      nonra_output_identity};
+  const auto nonra_output =
+      precomp::emit_main_call_block_c(nonra_output_request);
+  check(nonra_output.succeeded(), nonra_output.diagnostic.message);
+  const auto nop_begin = nonra_output.source.find(
+      "runtime, UINT32_C(0x08804428), UINT32_C(0x00000000)");
+  const auto after_nop = nonra_output.source.find(
+      "runtime, UINT32_C(0x0880442c)", nop_begin);
+  const auto nop_slice =
+      nop_begin != std::string::npos && after_nop != std::string::npos
+          ? nonra_output.source.substr(nop_begin, after_nop - nop_begin)
+          : std::string{};
+  check(nop_begin != std::string::npos && after_nop != std::string::npos &&
+            nop_slice.find("psprecomp_compiled_read_gpr") ==
+                std::string::npos &&
+            nop_slice.find("psprecomp_compiled_write_gpr") ==
+                std::string::npos &&
+            nop_slice.find("psprecomp_compiled_retire_linear") !=
+                std::string::npos &&
+            count_occurrences(nonra_output.source,
+                              "psprecomp_compiled_begin_instruction") == 6U &&
+            count_occurrences(nonra_output.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(nonra_output.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "linear canonical NOP emitted synthetic GPR effects");
+
+  auto noncanonical_linear_nop = nonra_output_request;
+  noncanonical_linear_nop.words.front() = 0x00000040U;
+  expect_call_rejection(noncanonical_linear_nop,
+                        precomp::CEmitStatus::UnsupportedInstruction,
+                        "only the canonical zero word");
+
+  auto order_identity = cpu_branch_identity();
+  order_identity.symbol_stem =
+      "cpu_branch_test_jalr_nonra_order_entry";
+  const precomp::CMainCallBlockRequest order_request{
+      cpu_branch_jalr_nonra_order_entry_block(), 0x08804448U,
+      order_identity};
+  const auto order = precomp::emit_main_call_block_c(order_request);
+  check(order.succeeded(), order.diagnostic.message);
+  const auto order_target_read =
+      order.source.find("runtime, 9U, &left, exit");
+  const auto order_link_write =
+      order.source.find("runtime, 2U, UINT32_C(0x08804464)");
+  const auto order_transfer =
+      order.source.find("runtime, left, exit", order_link_write);
+  const auto order_delay_write =
+      order.source.find("runtime, 2U, left + UINT32_C(0x00000001)",
+                        order_link_write);
+  check(order_target_read != std::string::npos &&
+            order_link_write != std::string::npos &&
+            order_transfer != std::string::npos &&
+            order_delay_write != std::string::npos &&
+            order_target_read < order_link_write &&
+            order_link_write < order_transfer &&
+            order_transfer < order_delay_write &&
+            order.source.find(
+                "runtime, 9U, left + UINT32_C(0x0000446c)") !=
+                std::string::npos &&
+            count_occurrences(order.source,
+                              "psprecomp_compiled_begin_instruction") == 5U &&
+            count_occurrences(order.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(order.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "ordered non-ra JALR lost link-before-delay overwrite semantics");
+
+  auto order_output_identity = cpu_branch_identity();
+  order_output_identity.symbol_stem =
+      "cpu_branch_test_jalr_nonra_order_output_call";
+  const precomp::CMainCallBlockRequest order_output_request{
+      cpu_branch_jalr_nonra_order_output_block(), 0x0880446cU,
+      order_output_identity};
+  const auto order_output =
+      precomp::emit_main_call_block_c(order_output_request);
+  check(order_output.succeeded(), order_output.diagnostic.message);
+  check(order_output.source.find(
+            "runtime, UINT32_C(0x0880446c), UINT32_C(0x00000000)") !=
+                std::string::npos &&
+            order_output.source.find(
+                "runtime, 4U, left + UINT32_C(0xffffbb64)") !=
+                std::string::npos &&
+            order_output.source.find(
+                "runtime, UINT32_C(0x08808028), exit") !=
+                std::string::npos &&
+            order_output.source.find(
+                "runtime, 31U, UINT32_C(0x0880448c)") !=
+                std::string::npos &&
+            count_occurrences(order_output.source,
+                              "psprecomp_compiled_begin_instruction") == 6U &&
+            count_occurrences(order_output.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(order_output.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "ordered non-ra output block lost its exact format or call edge");
+
+  auto real_alias_identity = cpu_branch_identity();
+  real_alias_identity.symbol_stem = "cpu_branch_test_jalr_alias_entry";
+  const precomp::CMainCallBlockRequest real_alias_request{
+      cpu_branch_jalr_alias_entry_block(), 0x0880448cU,
+      real_alias_identity};
+  const auto real_alias =
+      precomp::emit_main_call_block_c(real_alias_request);
+  check(real_alias.succeeded(), real_alias.diagnostic.message);
+  const auto real_alias_read =
+      real_alias.source.find("runtime, 8U, &left, exit");
+  const auto real_alias_write =
+      real_alias.source.find("runtime, 8U, UINT32_C(0x088044a8)");
+  const auto real_alias_transfer =
+      real_alias.source.find("runtime, left, exit", real_alias_write);
+  check(real_alias_read != std::string::npos &&
+            real_alias_write != std::string::npos &&
+            real_alias_transfer != std::string::npos &&
+            real_alias_read < real_alias_write &&
+            real_alias_write < real_alias_transfer &&
+            real_alias.source.find(
+                "runtime, 8U, left + UINT32_C(0x000044b4)") !=
+                std::string::npos &&
+            real_alias.source.find(
+                "runtime, UINT32_C(0x088044a4), "
+                "UINT32_C(0x00000000)") != std::string::npos &&
+            count_occurrences(real_alias.source,
+                              "psprecomp_compiled_begin_instruction") == 5U &&
+            count_occurrences(real_alias.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(real_alias.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "real rs/rd-alias JALR did not capture its target before link write");
+
+  auto alias_output_identity = cpu_branch_identity();
+  alias_output_identity.symbol_stem =
+      "cpu_branch_test_jalr_alias_output_call";
+  const precomp::CMainCallBlockRequest alias_output_request{
+      cpu_branch_jalr_alias_output_block(), 0x088044b4U,
+      alias_output_identity};
+  const auto alias_output =
+      precomp::emit_main_call_block_c(alias_output_request);
+  check(alias_output.succeeded(), alias_output.diagnostic.message);
+  const auto alias_delay_begin = alias_output.source.find(
+      "runtime, UINT32_C(0x088044d0), UINT32_C(0x03c0e821)");
+  const auto alias_delay_end = alias_output.source.find(
+      "return psprecomp_compiled_leave", alias_delay_begin);
+  const auto alias_delay_slice =
+      alias_delay_begin != std::string::npos &&
+              alias_delay_end != std::string::npos
+          ? alias_output.source.substr(
+                alias_delay_begin, alias_delay_end - alias_delay_begin)
+          : std::string{};
+  check(alias_output.source.find(
+            "runtime, 2U, left + UINT32_C(0x00000002)") !=
+                std::string::npos &&
+            alias_output.source.find(
+                "runtime, 4U, left + UINT32_C(0xffffbb80)") !=
+                std::string::npos &&
+            alias_output.source.find(
+                "runtime, UINT32_C(0x08808028), exit") !=
+                std::string::npos &&
+            alias_output.source.find(
+                "runtime, 31U, UINT32_C(0x088044d4)") !=
+                std::string::npos &&
+            alias_delay_slice.find("runtime, 30U, &left, exit") !=
+                std::string::npos &&
+            alias_delay_slice.find("runtime, 0U, &right, exit") !=
+                std::string::npos &&
+            alias_delay_slice.find(
+                "runtime, 29U, left + right, exit") !=
+                std::string::npos &&
+            count_occurrences(alias_output.source,
+                              "psprecomp_compiled_begin_instruction") == 6U &&
+            count_occurrences(alias_output.source,
+                              "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(alias_output.source,
+                              "psprecomp_compiled_execute_main_sw") == 1U,
+        "rs/rd-alias output block lost its result, format, or delay");
+
+  auto bltzal_identity = cpu_branch_identity();
+  bltzal_identity.symbol_stem = "cpu_branch_test_bltzal_entry";
+  const precomp::CMainCallBlockRequest bltzal_request{
+      cpu_branch_bltzal_entry_block(), 0x088044e4U, bltzal_identity};
+  const auto bltzal_block =
+      precomp::emit_main_call_block_c(bltzal_request);
+  check(bltzal_block.succeeded(), bltzal_block.diagnostic.message);
+  const auto bltzal_source_read =
+      bltzal_block.source.find("runtime, 8U, &left, exit");
+  const auto bltzal_link_write =
+      bltzal_block.source.find("runtime, 31U, UINT32_C(0x08804510)");
+  const auto bltzal_sign_test =
+      bltzal_block.source.find(
+          "(left & UINT32_C(0x80000000)) != UINT32_C(0)");
+  const auto bltzal_taken =
+      bltzal_block.source.find("? UINT32_C(0x0880451c)");
+  const auto bltzal_fallthrough =
+      bltzal_block.source.find(": UINT32_C(0x08804510)");
+  const auto bltzal_transfer =
+      bltzal_block.source.find(
+          "psprecomp_compiled_retire_delayed_transfer", bltzal_link_write);
+  const auto bltzal_delay_begin =
+      bltzal_block.source.find(
+          "runtime, UINT32_C(0x0880450c), UINT32_C(0x241f0002)");
+  const auto bltzal_delay_write =
+      bltzal_block.source.find(
+          "runtime, 31U, left + UINT32_C(0x00000002)",
+          bltzal_delay_begin);
+  check(bltzal_source_read != std::string::npos &&
+            bltzal_link_write != std::string::npos &&
+            bltzal_sign_test != std::string::npos &&
+            bltzal_taken != std::string::npos &&
+            bltzal_fallthrough != std::string::npos &&
+            bltzal_transfer != std::string::npos &&
+            bltzal_delay_begin != std::string::npos &&
+            bltzal_delay_write != std::string::npos &&
+            bltzal_source_read < bltzal_link_write &&
+            bltzal_link_write < bltzal_sign_test &&
+            bltzal_sign_test < bltzal_transfer &&
+            bltzal_transfer < bltzal_delay_begin &&
+            bltzal_delay_begin < bltzal_delay_write &&
+            count_occurrences(
+                bltzal_block.source,
+                "psprecomp_compiled_begin_instruction") == 7U &&
+            count_occurrences(
+                bltzal_block.source,
+                "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(
+                bltzal_block.source,
+                "psprecomp_compiled_execute_main_sw") == 3U &&
+            count_occurrences(
+                bltzal_block.source,
+                "psprecomp_compiled_retire_delayed_transfer") == 1U,
+        "real BLTZAL block lost sign selection, target, link, or delay order");
+
+  auto backward_bltzal_identity = cpu_branch_identity();
+  backward_bltzal_identity.symbol_stem = "bltzal_signed_dynamic";
+  const precomp::CMainCallBlockRequest backward_bltzal_request{
+      {bltzal(31U, -2), addiu(31U, 0U, 3)}, 0x08805000U,
+      backward_bltzal_identity};
+  const auto backward_bltzal =
+      precomp::emit_main_call_block_c(backward_bltzal_request);
+  check(backward_bltzal.succeeded(),
+        backward_bltzal.diagnostic.message);
+  const auto backward_source_read =
+      backward_bltzal.source.find("runtime, 31U, &left, exit");
+  const auto backward_link_write =
+      backward_bltzal.source.find(
+          "runtime, 31U, UINT32_C(0x08805008)");
+  const auto backward_sign_test =
+      backward_bltzal.source.find(
+          "(left & UINT32_C(0x80000000)) != UINT32_C(0)");
+  const auto backward_taken =
+      backward_bltzal.source.find("? UINT32_C(0x08804ffc)");
+  const auto backward_fallthrough =
+      backward_bltzal.source.find(": UINT32_C(0x08805008)");
+  const auto backward_transfer =
+      backward_bltzal.source.find(
+          "psprecomp_compiled_retire_delayed_transfer",
+          backward_link_write);
+  check(backward_source_read != std::string::npos &&
+            backward_link_write != std::string::npos &&
+            backward_sign_test != std::string::npos &&
+            backward_taken != std::string::npos &&
+            backward_fallthrough != std::string::npos &&
+            backward_transfer != std::string::npos &&
+            backward_source_read < backward_link_write &&
+            backward_link_write < backward_sign_test &&
+            backward_sign_test < backward_transfer,
+        "synthetic BLTZAL did not preserve old-ra sign selection, backward "
+        "target, or nonnegative fallthrough");
+
+  auto bltzal_nop_delay = bltzal_request;
+  bltzal_nop_delay.words.back() = 0U;
+  expect_call_rejection(bltzal_nop_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BLTZAL delay slot must be one linear ADDIU");
+
+  auto bltzal_addu_delay = bltzal_request;
+  bltzal_addu_delay.words.back() = 0x03c0e821U;
+  expect_call_rejection(bltzal_addu_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BLTZAL delay slot must be one linear ADDIU");
+
+  auto early_bltzal = bltzal_request;
+  early_bltzal.words[8] = bltzal(8U, 1);
+  expect_call_rejection(early_bltzal,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal transfer");
+
+  auto unsupported_bgez = bltzal_request;
+  unsupported_bgez.words[9] = 0x05010004U;
+  expect_call_rejection(unsupported_bgez,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "non-likely BLTZAL");
+
+  auto bltzall_identity = cpu_branch_identity();
+  bltzall_identity.symbol_stem = "cpu_branch_test_bltzall_entry";
+  const precomp::CMainCallBlockRequest bltzall_request{
+      cpu_branch_bltzall_entry_block(), 0x0880453cU, bltzall_identity};
+  const auto bltzall =
+      precomp::emit_main_call_block_c(bltzall_request);
+  check(bltzall.succeeded(), bltzall.diagnostic.message);
+  const auto bltzall_helper = bltzall.source.find(
+      "psprecomp_compiled_execute_bltzall(\n"
+      "          runtime, UINT32_C(0x0880454c), "
+      "UINT32_C(0x05120004), &delay_executes, exit)");
+  const auto bltzall_guard = bltzall.source.find(
+      "  if (delay_executes != UINT32_C(0)) {", bltzall_helper);
+  const auto bltzall_delay_begin = bltzall.source.find(
+      "runtime, UINT32_C(0x08804550), UINT32_C(0x241f0002)",
+      bltzall_guard);
+  const auto bltzall_delay_read = bltzall.source.find(
+      "runtime, 0U, &left, exit", bltzall_delay_begin);
+  const auto bltzall_delay_write = bltzall.source.find(
+      "runtime, 31U, left + UINT32_C(0x00000002)",
+      bltzall_delay_read);
+  const auto bltzall_delay_retire = bltzall.source.find(
+      "psprecomp_compiled_retire_linear(runtime, exit)",
+      bltzall_delay_write);
+  const auto bltzall_guard_end = bltzall.source.find(
+      "  }\n  return psprecomp_compiled_leave", bltzall_delay_retire);
+  check(bltzall_helper != std::string::npos &&
+            bltzall_guard != std::string::npos &&
+            bltzall_delay_begin != std::string::npos &&
+            bltzall_delay_read != std::string::npos &&
+            bltzall_delay_write != std::string::npos &&
+            bltzall_delay_retire != std::string::npos &&
+            bltzall_guard_end != std::string::npos &&
+            bltzall_helper < bltzall_guard &&
+            bltzall_guard < bltzall_delay_begin &&
+            bltzall_delay_begin < bltzall_delay_read &&
+            bltzall_delay_read < bltzall_delay_write &&
+            bltzall_delay_write < bltzall_delay_retire &&
+            bltzall_delay_retire < bltzall_guard_end &&
+            bltzall.source.find(
+                "runtime, UINT32_C(0x0880453c), "
+                "UINT32_C(0xafc20000)") != std::string::npos &&
+            bltzall.source.find(
+                "runtime, UINT32_C(0x08804540), "
+                "UINT32_C(0x8fc20000)") != std::string::npos &&
+            bltzall.source.find(
+                "runtime, UINT32_C(0x08804544), "
+                "UINT32_C(0x03e05021)") != std::string::npos &&
+            bltzall.source.find(
+                "runtime, UINT32_C(0x08804548), "
+                "UINT32_C(0x2408ffff)") != std::string::npos &&
+            count_occurrences(
+                bltzall.source,
+                "psprecomp_compiled_begin_instruction") == 3U &&
+            count_occurrences(
+                bltzall.source,
+                "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(
+                bltzall.source,
+                "psprecomp_compiled_execute_main_sw") == 1U &&
+            count_occurrences(
+                bltzall.source,
+                "psprecomp_compiled_execute_bltzall") == 1U &&
+            count_occurrences(bltzall.source, "delay_executes") == 3U &&
+            count_occurrences(
+                bltzall.source, "UINT32_C(0x0880454c)") == 1U &&
+            count_occurrences(
+                bltzall.source, "UINT32_C(0x05120004)") == 1U &&
+            count_occurrences(
+                bltzall.source, "UINT32_C(0x08804550)") == 1U &&
+            count_occurrences(
+                bltzall.source, "UINT32_C(0x241f0002)") == 1U &&
+            bltzall.source.find("runtime, 8U, &left, exit") ==
+                std::string::npos &&
+            bltzall.source.find(
+                "runtime, 31U, UINT32_C(0x08804554)") ==
+                std::string::npos &&
+            bltzall.source.find(
+                "psprecomp_compiled_retire_delayed_transfer") ==
+                std::string::npos &&
+            bltzall.source.find("UINT32_C(0x08804560)") ==
+                std::string::npos,
+        "real BLTZALL block lost its atomic branch or conditional delay scope");
+
+  auto bltzall_nop_delay = bltzall_request;
+  bltzall_nop_delay.words.back() = 0U;
+  expect_call_rejection(bltzall_nop_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BLTZALL delay slot must be one linear ADDIU");
+
+  auto bltzall_addu_delay = bltzall_request;
+  bltzall_addu_delay.words.back() = 0x03c0e821U;
+  expect_call_rejection(bltzall_addu_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BLTZALL delay slot must be one linear ADDIU");
+
+  auto early_bltzall = bltzall_request;
+  early_bltzall.words[3] = 0x05120004U;
+  expect_call_rejection(early_bltzall,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal transfer");
+
+  auto bgezall_identity = cpu_branch_identity();
+  bgezall_identity.symbol_stem = "cpu_branch_test_bgezall_entry";
+  const precomp::CMainCallBlockRequest bgezall_request{
+      cpu_branch_bgezall_entry_block(), 0x088045e8U, bgezall_identity};
+  const auto bgezall_block =
+      precomp::emit_main_call_block_c(bgezall_request);
+  check(bgezall_block.succeeded(), bgezall_block.diagnostic.message);
+  const auto bgezall_helper = bgezall_block.source.find(
+      "psprecomp_compiled_execute_bgezall(\n"
+      "          runtime, UINT32_C(0x088045f8), "
+      "UINT32_C(0x05130004), &delay_executes, exit)");
+  const auto bgezall_guard = bgezall_block.source.find(
+      "  if (delay_executes != UINT32_C(0)) {", bgezall_helper);
+  const auto bgezall_delay = bgezall_block.source.find(
+      "runtime, UINT32_C(0x088045fc), UINT32_C(0x241f0002)",
+      bgezall_guard);
+  check(bgezall_helper != std::string::npos &&
+            bgezall_guard != std::string::npos &&
+            bgezall_delay != std::string::npos &&
+            bgezall_helper < bgezall_guard &&
+            bgezall_guard < bgezall_delay &&
+            count_occurrences(
+                bgezall_block.source,
+                "psprecomp_compiled_begin_instruction") == 3U &&
+            count_occurrences(
+                bgezall_block.source,
+                "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(
+                bgezall_block.source,
+                "psprecomp_compiled_execute_main_sw") == 1U &&
+            count_occurrences(
+                bgezall_block.source,
+                "psprecomp_compiled_execute_bgezall") == 1U &&
+            bgezall_block.source.find(
+                "psprecomp_compiled_execute_bltzall") == std::string::npos &&
+            bgezall_block.source.find("runtime, 8U, &left, exit") ==
+                std::string::npos &&
+            bgezall_block.source.find(
+                "runtime, 31U, UINT32_C(0x08804600)") ==
+                std::string::npos &&
+            bgezall_block.source.find(
+                "psprecomp_compiled_retire_delayed_transfer") ==
+                std::string::npos &&
+            bgezall_block.source.find("UINT32_C(0x0880460c)") ==
+                std::string::npos,
+        "real BGEZALL block lost atomic sign/link/annul ownership");
+
+  auto bgezall_nop_delay = bgezall_request;
+  bgezall_nop_delay.words.back() = 0U;
+  expect_call_rejection(bgezall_nop_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BGEZALL delay slot must be one linear ADDIU");
+
+  auto bgezall_addu_delay = bgezall_request;
+  bgezall_addu_delay.words.back() = 0x03c0e821U;
+  expect_call_rejection(bgezall_addu_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BGEZALL delay slot must be one linear ADDIU");
+
+  auto early_bgezall = bgezall_request;
+  early_bgezall.words[3] = bgezall(8U, 4);
+  expect_call_rejection(early_bgezall,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal transfer");
+
+  auto unsupported_bltzl = bltzall_request;
+  unsupported_bltzl.words[4] = 0x05020004U;
+  expect_call_rejection(unsupported_bltzl,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BLTZALL");
+
+  auto bgezal_identity = cpu_branch_identity();
+  bgezal_identity.symbol_stem = "cpu_branch_test_bgezal_entry";
+  const precomp::CMainCallBlockRequest bgezal_request{
+      cpu_branch_bgezal_entry_block(), 0x08804590U, bgezal_identity};
+  const auto bgezal_block =
+      precomp::emit_main_call_block_c(bgezal_request);
+  check(bgezal_block.succeeded(), bgezal_block.diagnostic.message);
+  const auto bgezal_source_read =
+      bgezal_block.source.find("runtime, 8U, &left, exit");
+  const auto bgezal_link_write =
+      bgezal_block.source.find("runtime, 31U, UINT32_C(0x088045bc)");
+  const auto bgezal_sign_test =
+      bgezal_block.source.find(
+          "(left & UINT32_C(0x80000000)) == UINT32_C(0)");
+  const auto bgezal_taken =
+      bgezal_block.source.find("? UINT32_C(0x088045c8)");
+  const auto bgezal_fallthrough =
+      bgezal_block.source.find(": UINT32_C(0x088045bc)");
+  const auto bgezal_transfer = bgezal_block.source.find(
+      "psprecomp_compiled_retire_delayed_transfer", bgezal_link_write);
+  const auto bgezal_delay_begin = bgezal_block.source.find(
+      "runtime, UINT32_C(0x088045b8), UINT32_C(0x241f0002)");
+  const auto bgezal_delay_write = bgezal_block.source.find(
+      "runtime, 31U, left + UINT32_C(0x00000002)",
+      bgezal_delay_begin);
+  check(bgezal_source_read != std::string::npos &&
+            bgezal_link_write != std::string::npos &&
+            bgezal_sign_test != std::string::npos &&
+            bgezal_taken != std::string::npos &&
+            bgezal_fallthrough != std::string::npos &&
+            bgezal_transfer != std::string::npos &&
+            bgezal_delay_begin != std::string::npos &&
+            bgezal_delay_write != std::string::npos &&
+            bgezal_source_read < bgezal_link_write &&
+            bgezal_link_write < bgezal_sign_test &&
+            bgezal_sign_test < bgezal_transfer &&
+            bgezal_transfer < bgezal_delay_begin &&
+            bgezal_delay_begin < bgezal_delay_write &&
+            count_occurrences(
+                bgezal_block.source,
+                "psprecomp_compiled_begin_instruction") == 7U &&
+            count_occurrences(
+                bgezal_block.source,
+                "psprecomp_compiled_execute_main_lw") == 1U &&
+            count_occurrences(
+                bgezal_block.source,
+                "psprecomp_compiled_execute_main_sw") == 3U &&
+            count_occurrences(
+                bgezal_block.source,
+                "psprecomp_compiled_retire_delayed_transfer") == 1U &&
+            bgezal_block.source.find(
+                "psprecomp_compiled_execute_bltzall") == std::string::npos,
+        "real BGEZAL block lost sign selection, target, link, or delay order");
+
+  auto negative_bgezal_identity = cpu_branch_identity();
+  negative_bgezal_identity.symbol_stem = "bgezal_signed_dynamic";
+  const precomp::CMainCallBlockRequest negative_bgezal_request{
+      {bgezal(31U, -2), addiu(31U, 0U, 3)}, 0x08806000U,
+      negative_bgezal_identity};
+  const auto negative_bgezal =
+      precomp::emit_main_call_block_c(negative_bgezal_request);
+  check(negative_bgezal.succeeded(),
+        negative_bgezal.diagnostic.message);
+  const auto negative_source_read =
+      negative_bgezal.source.find("runtime, 31U, &left, exit");
+  const auto negative_link_write = negative_bgezal.source.find(
+      "runtime, 31U, UINT32_C(0x08806008)");
+  const auto negative_sign_test = negative_bgezal.source.find(
+      "(left & UINT32_C(0x80000000)) == UINT32_C(0)");
+  const auto negative_taken =
+      negative_bgezal.source.find("? UINT32_C(0x08805ffc)");
+  const auto negative_fallthrough =
+      negative_bgezal.source.find(": UINT32_C(0x08806008)");
+  const auto negative_transfer = negative_bgezal.source.find(
+      "psprecomp_compiled_retire_delayed_transfer",
+      negative_link_write);
+  const auto negative_delay = negative_bgezal.source.find(
+      "runtime, UINT32_C(0x08806004), UINT32_C(0x241f0003)");
+  check(negative_source_read != std::string::npos &&
+            negative_link_write != std::string::npos &&
+            negative_sign_test != std::string::npos &&
+            negative_taken != std::string::npos &&
+            negative_fallthrough != std::string::npos &&
+            negative_transfer != std::string::npos &&
+            negative_delay != std::string::npos &&
+            negative_source_read < negative_link_write &&
+            negative_link_write < negative_sign_test &&
+            negative_sign_test < negative_transfer &&
+            negative_transfer < negative_delay,
+        "synthetic BGEZAL lost old-ra, negative fallthrough, or delay order");
+
+  auto bgezal_nop_delay = bgezal_request;
+  bgezal_nop_delay.words.back() = 0U;
+  expect_call_rejection(bgezal_nop_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BGEZAL delay slot must be one linear ADDIU");
+
+  auto bgezal_addu_delay = bgezal_request;
+  bgezal_addu_delay.words.back() = 0x03c0e821U;
+  expect_call_rejection(bgezal_addu_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BGEZAL delay slot must be one linear ADDIU");
+
+  auto early_bgezal = bgezal_request;
+  early_bgezal.words[8] = 0x05110004U;
+  expect_call_rejection(early_bgezal,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "before the terminal transfer");
+
+  auto bgez_instead = bgezal_request;
+  bgez_instead.words[9] = 0x05010004U;
+  expect_call_rejection(bgez_instead,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "BGEZAL");
+
+  auto missing_two_word_delay = caller_request;
+  missing_two_word_delay.words.pop_back();
+  expect_call_rejection(missing_two_word_delay,
+                        precomp::CEmitStatus::InvalidRequest,
+                        "terminal JAL, JR, JALR, or BLTZAL");
+
+  auto unsupported_return_delay = return_request;
+  unsupported_return_delay.words.back() = 0x37ff0001U;
+  expect_call_rejection(unsupported_return_delay,
+                        precomp::CEmitStatus::InvalidControlFlow,
+                        "linear ADDIU or ADDU");
 
   auto unsupported_lui_replacement = output_request;
   unsupported_lui_replacement.words[3] = 0x34420882U;
@@ -252,18 +1466,18 @@ void test_main_call_block_emitter() {
   early_entry_control.words[6] = 0x0e2010deU;
   expect_call_rejection(early_entry_control,
                         precomp::CEmitStatus::InvalidControlFlow,
-                        "before the terminal JAL");
+                        "before the terminal transfer");
 
   auto extra_entry_word = entry_request;
   extra_entry_word.words.push_back(0U);
   expect_call_rejection(extra_entry_word,
                         precomp::CEmitStatus::InvalidControlFlow,
-                        "before the terminal JAL");
+                        "before the terminal transfer");
 
   auto empty = request;
   empty.words.clear();
   expect_call_rejection(empty, precomp::CEmitStatus::InvalidRequest,
-                        "linear body, terminal JAL");
+                        "terminal JAL, JR, JALR, or BLTZAL");
 
   auto missing_delay = request;
   missing_delay.words.pop_back();
@@ -274,7 +1488,7 @@ void test_main_call_block_emitter() {
   auto trailing = request;
   trailing.words.push_back(addiu(2U, 2U, 1));
   expect_call_rejection(trailing, precomp::CEmitStatus::InvalidControlFlow,
-                        "before the terminal JAL");
+                        "before the terminal transfer");
 
   auto unaligned = request;
   unaligned.base_pc += 2U;
@@ -292,16 +1506,25 @@ void test_main_call_block_emitter() {
                         precomp::CEmitStatus::UnsupportedInstruction,
                         "outside the Main call-block slice");
 
+  for (const auto unsupported_executable :
+       {0x01095020U, 0x01095022U, 0x210a0001U, 0x0000000fU}) {
+    auto unsupported_executable_request = request;
+    unsupported_executable_request.words[3] = unsupported_executable;
+    expect_call_rejection(unsupported_executable_request,
+                          precomp::CEmitStatus::UnsupportedInstruction,
+                          "outside the Main call-block slice");
+  }
+
   auto early_control = request;
   early_control.words[3] = 0x0e2010d0U;
   expect_call_rejection(early_control,
                         precomp::CEmitStatus::InvalidControlFlow,
-                        "before the terminal JAL");
+                        "before the terminal transfer");
 
   auto non_jal = request;
   non_jal.words[6] = bne(8U, 0U, 1);
   expect_call_rejection(non_jal, precomp::CEmitStatus::InvalidControlFlow,
-                        "must end in one direct JAL");
+                        "register-indirect JR/JALR, or non-likely BLTZAL");
 
   auto non_nop = request;
   non_nop.words[7] = 0x37ff0001U;
@@ -350,6 +1573,7 @@ void expect_rejection(const std::vector<std::uint32_t>& words,
 }
 
 void run_tests() {
+  test_general_main_block_emitter();
   test_main_call_block_emitter();
   const auto first =
       precomp::emit_closed_main_c(framebuffer_program(), kBasePc);

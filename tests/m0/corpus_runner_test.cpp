@@ -2,6 +2,7 @@
 #include "machine_memory.hpp"
 #include "scheduler.hpp"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -20,6 +21,7 @@ namespace pcpu = psprecomp::cpu;
 namespace pmemory = psprecomp::memory;
 
 constexpr char kLsuId[] = "pspautotests/cpu/lsu/lsu.prx";
+constexpr char kAluId[] = "pspautotests/cpu/cpu_alu/cpu_alu.prx";
 constexpr char kBranchId[] =
     "pspautotests/cpu/cpu_alu/cpu_branch.prx";
 constexpr std::uint32_t kSentinel = 0x0badf00cU;
@@ -58,15 +60,18 @@ void check_completion_frontier(const pcorpus::RunResult& result,
 
 void check_budget_edges(const std::string& path, const std::string& id,
                         const std::size_t completion_budget,
-                        const pcorpus::RunResult& expected) {
+                        const pcorpus::RunResult& expected,
+                        const std::size_t transcript_budget = 4096U) {
   const auto short_run =
-      pcorpus::run_registered(path, id, completion_budget - 1U);
+      pcorpus::run_registered(path, id, completion_budget - 1U,
+                              transcript_budget);
   check(short_run.status == pcorpus::RunStatus::InstructionBudget &&
             short_run.instructions == completion_budget - 1U &&
             short_run.final_state.pc != kSentinel,
         "N-1 corpus budget did not stop before completion");
   const auto long_run =
-      pcorpus::run_registered(path, id, completion_budget + 1U);
+      pcorpus::run_registered(path, id, completion_budget + 1U,
+                              transcript_budget);
   check(long_run.status == expected.status &&
             long_run.instructions == expected.instructions &&
             long_run.output_calls == expected.output_calls &&
@@ -98,6 +103,27 @@ void test_registered_fixtures() {
         "lsu relocated digest: " +
             lsu.final_state.provenance.post_relocation_digest);
   check_budget_edges(PSP_LSU_PRX, kLsuId, 2557U, lsu);
+
+  const auto alu =
+      pcorpus::run_registered(PSP_CPU_ALU_PRX, kAluId, 106273U, 33489U);
+  const auto alu_expected = read_file(PSP_CPU_ALU_EXPECTED);
+  check(alu_expected.size() == 33489U &&
+            digest(alu_expected) ==
+                "38b3cb21f874eee2e718b59ba4338b9e8a91d6ad62a3e15584eb690ce653c5bc",
+        "cpu_alu expected-output artifact identity changed");
+  check_completion_frontier(alu, 106273U, 2763U);
+  check(alu.transcript == alu_expected &&
+            digest(alu.transcript) ==
+                "38b3cb21f874eee2e718b59ba4338b9e8a91d6ad62a3e15584eb690ce653c5bc" &&
+            static_cast<std::size_t>(
+                std::count(alu.transcript.begin(), alu.transcript.end(),
+                           '\n')) == 83U,
+        "cpu_alu transcript did not match its byte-exact oracle");
+  check(alu.final_state.provenance.post_relocation_digest ==
+            "sha256:relocated-image-v1:86886a7cd75663ab43488504798566ad411933ac7b9f2f3bc7dee54b60660a0c",
+        "cpu_alu relocated digest: " +
+            alu.final_state.provenance.post_relocation_digest);
+  check_budget_edges(PSP_CPU_ALU_PRX, kAluId, 106273U, alu, 33489U);
 
   const auto branch_expected = read_file(PSP_CPU_BRANCH_EXPECTED);
   check(branch_expected.size() == 239U &&
@@ -163,6 +189,98 @@ void test_cpu_branch_first_block_preparation() {
       0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
       0x2444bb20U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
   };
+  const std::vector<std::uint32_t> expected_fourth_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  const std::vector<std::uint32_t> expected_fifth_words = {
+      0x0e2010eaU, 0x00000000U,
+  };
+  const std::vector<std::uint32_t> expected_sixth_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x3c080880U, 0x250843e4U, 0x0100f809U, 0x241f0002U,
+  };
+  const std::vector<std::uint32_t> expected_seventh_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb38U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  const std::vector<std::uint32_t> expected_eighth_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+      0x25294428U, 0x01201009U, 0x00000000U,
+  };
+  const std::vector<std::uint32_t> expected_ninth_words = {
+      0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb50U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  const std::vector<std::uint32_t> expected_tenth_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c090880U,
+      0x2529446cU, 0x01201009U, 0x24020001U,
+  };
+  const std::vector<std::uint32_t> expected_eleventh_words = {
+      0x00000000U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb64U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  const std::vector<std::uint32_t> expected_twelfth_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U, 0x3c080880U,
+      0x250844b4U, 0x01004009U, 0x00000000U,
+  };
+  const std::vector<std::uint32_t> expected_thirteenth_words = {
+      0x24020002U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb80U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  const std::vector<std::uint32_t> expected_fourteenth_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  const std::vector<std::uint32_t> expected_fifteenth_words = {
+      0x0e201139U, 0x00000000U,
+  };
+  const std::vector<std::uint32_t> expected_sixteenth_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x2408ffffU, 0x05100004U, 0x241f0002U,
+  };
+  const std::vector<std::uint32_t> expected_seventeenth_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bb9cU, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  const std::vector<std::uint32_t> expected_eighteenth_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x2408ffffU, 0x05120004U, 0x241f0002U,
+  };
+  const std::vector<std::uint32_t> expected_nineteenth_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbb4U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  const std::vector<std::uint32_t> expected_twentieth_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_first_words = {
+      0x0e201164U, 0x00000000U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_second_words = {
+      0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+      0x2402ffffU, 0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x05110004U, 0x241f0002U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_third_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbd0U, 0x8fc50000U, 0x0e20200aU, 0x2402ffffU,
+  };
+  const std::vector<std::uint32_t> expected_twenty_fourth_words = {
+      0xafc20000U, 0x8fc20000U, 0x03e05021U,
+      0x24080000U, 0x05130004U, 0x241f0002U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_fifth_words = {
+      0x03e01021U, 0x0140f821U, 0xafc20000U, 0x3c020882U,
+      0x2444bbe8U, 0x8fc50000U, 0x0e20200aU, 0x03c0e821U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_sixth_words = {
+      0x8fbf000cU, 0x8fbe0008U, 0x27bd0010U, 0x03e00008U, 0x27bdfff0U,
+  };
+  const std::vector<std::uint32_t> expected_twenty_seventh_words = {
+      0x00001021U, 0x03c0e821U, 0x8fbf000cU, 0x8fbe0008U,
+      0x27bd0010U, 0x03e00008U, 0x00000000U,
+  };
   check(prepared.ready() && prepared.detail.empty() &&
             prepared.begin_pc == 0x0880463cU &&
             prepared.end_pc == 0x0880465cU &&
@@ -173,6 +291,78 @@ void test_cpu_branch_first_block_preparation() {
             prepared.third_begin_pc == 0x08804378U &&
             prepared.third_end_pc == 0x08804398U &&
             prepared.third_words == expected_third_words &&
+            prepared.fourth_begin_pc == 0x08804398U &&
+            prepared.fourth_end_pc == 0x088043acU &&
+            prepared.fourth_words == expected_fourth_words &&
+            prepared.fifth_begin_pc == 0x0880465cU &&
+            prepared.fifth_end_pc == 0x08804664U &&
+            prepared.fifth_words == expected_fifth_words &&
+            prepared.sixth_begin_pc == 0x088043a8U &&
+            prepared.sixth_end_pc == 0x088043d8U &&
+            prepared.sixth_words == expected_sixth_words &&
+            prepared.seventh_begin_pc == 0x088043e4U &&
+            prepared.seventh_end_pc == 0x08804404U &&
+            prepared.seventh_words == expected_seventh_words &&
+            prepared.eighth_begin_pc == 0x08804404U &&
+            prepared.eighth_end_pc == 0x08804420U &&
+            prepared.eighth_words == expected_eighth_words &&
+            prepared.ninth_begin_pc == 0x08804428U &&
+            prepared.ninth_end_pc == 0x08804448U &&
+            prepared.ninth_words == expected_ninth_words &&
+            prepared.tenth_begin_pc == 0x08804448U &&
+            prepared.tenth_end_pc == 0x08804464U &&
+            prepared.tenth_words == expected_tenth_words &&
+            prepared.eleventh_begin_pc == 0x0880446cU &&
+            prepared.eleventh_end_pc == 0x0880448cU &&
+            prepared.eleventh_words == expected_eleventh_words &&
+            prepared.twelfth_begin_pc == 0x0880448cU &&
+            prepared.twelfth_end_pc == 0x088044a8U &&
+            prepared.twelfth_words == expected_twelfth_words &&
+            prepared.thirteenth_begin_pc == 0x088044b4U &&
+            prepared.thirteenth_end_pc == 0x088044d4U &&
+            prepared.thirteenth_words == expected_thirteenth_words &&
+            prepared.fourteenth_begin_pc == 0x088044d4U &&
+            prepared.fourteenth_end_pc == 0x088044e8U &&
+            prepared.fourteenth_words == expected_fourteenth_words &&
+            prepared.fifteenth_begin_pc == 0x08804664U &&
+            prepared.fifteenth_end_pc == 0x0880466cU &&
+            prepared.fifteenth_words == expected_fifteenth_words &&
+            prepared.sixteenth_begin_pc == 0x088044e4U &&
+            prepared.sixteenth_end_pc == 0x08804510U &&
+            prepared.sixteenth_words == expected_sixteenth_words &&
+            prepared.seventeenth_begin_pc == 0x0880451cU &&
+            prepared.seventeenth_end_pc == 0x0880453cU &&
+            prepared.seventeenth_words == expected_seventeenth_words &&
+            prepared.eighteenth_begin_pc == 0x0880453cU &&
+            prepared.eighteenth_end_pc == 0x08804554U &&
+            prepared.eighteenth_words == expected_eighteenth_words &&
+            prepared.nineteenth_begin_pc == 0x08804560U &&
+            prepared.nineteenth_end_pc == 0x08804580U &&
+            prepared.nineteenth_words == expected_nineteenth_words &&
+            prepared.twentieth_begin_pc == 0x08804580U &&
+            prepared.twentieth_end_pc == 0x08804594U &&
+            prepared.twentieth_words == expected_twentieth_words &&
+            prepared.twenty_first_begin_pc == 0x0880466cU &&
+            prepared.twenty_first_end_pc == 0x08804674U &&
+            prepared.twenty_first_words == expected_twenty_first_words &&
+            prepared.twenty_second_begin_pc == 0x08804590U &&
+            prepared.twenty_second_end_pc == 0x088045bcU &&
+            prepared.twenty_second_words == expected_twenty_second_words &&
+            prepared.twenty_third_begin_pc == 0x088045c8U &&
+            prepared.twenty_third_end_pc == 0x088045e8U &&
+            prepared.twenty_third_words == expected_twenty_third_words &&
+            prepared.twenty_fourth_begin_pc == 0x088045e8U &&
+            prepared.twenty_fourth_end_pc == 0x08804600U &&
+            prepared.twenty_fourth_words == expected_twenty_fourth_words &&
+            prepared.twenty_fifth_begin_pc == 0x0880460cU &&
+            prepared.twenty_fifth_end_pc == 0x0880462cU &&
+            prepared.twenty_fifth_words == expected_twenty_fifth_words &&
+            prepared.twenty_sixth_begin_pc == 0x0880462cU &&
+            prepared.twenty_sixth_end_pc == 0x08804640U &&
+            prepared.twenty_sixth_words == expected_twenty_sixth_words &&
+            prepared.twenty_seventh_begin_pc == 0x08804674U &&
+            prepared.twenty_seventh_end_pc == 0x08804690U &&
+            prepared.twenty_seventh_words == expected_twenty_seventh_words &&
             prepared.memory != nullptr,
         "cpu_branch first compiled block preparation failed: " +
             prepared.detail);
@@ -228,6 +418,287 @@ void test_cpu_branch_first_block_preparation() {
               actual == expected_third_words[index],
           "prepared cpu_branch memory differs from its third block");
   }
+  for (std::size_t index = 0U; index < expected_fourth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.fourth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_fourth_words[index],
+          "prepared cpu_branch memory differs from its fourth block");
+  }
+  for (std::size_t index = 0U; index < expected_fifth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.fifth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_fifth_words[index],
+          "prepared cpu_branch memory differs from its fifth block");
+  }
+  for (std::size_t index = 0U; index < expected_sixth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.sixth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_sixth_words[index],
+          "prepared cpu_branch memory differs from its sixth block");
+  }
+  for (std::size_t index = 0U; index < expected_seventh_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.seventh_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_seventh_words[index],
+          "prepared cpu_branch memory differs from its seventh block");
+  }
+  for (std::size_t index = 0U; index < expected_eighth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.eighth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_eighth_words[index],
+          "prepared cpu_branch memory differs from its eighth block");
+  }
+  for (std::size_t index = 0U; index < expected_ninth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.ninth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_ninth_words[index],
+          "prepared cpu_branch memory differs from its ninth block");
+  }
+  for (std::size_t index = 0U; index < expected_tenth_words.size(); ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.tenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_tenth_words[index],
+          "prepared cpu_branch memory differs from its tenth block");
+  }
+  for (std::size_t index = 0U; index < expected_eleventh_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.eleventh_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_eleventh_words[index],
+          "prepared cpu_branch memory differs from its eleventh block");
+  }
+  for (std::size_t index = 0U; index < expected_twelfth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twelfth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twelfth_words[index],
+          "prepared cpu_branch memory differs from its twelfth block");
+  }
+  for (std::size_t index = 0U; index < expected_thirteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.thirteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_thirteenth_words[index],
+          "prepared cpu_branch memory differs from its thirteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_fourteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.fourteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_fourteenth_words[index],
+          "prepared cpu_branch memory differs from its fourteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_fifteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.fifteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_fifteenth_words[index],
+          "prepared cpu_branch memory differs from its fifteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_sixteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.sixteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_sixteenth_words[index],
+          "prepared cpu_branch memory differs from its sixteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_seventeenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.seventeenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_seventeenth_words[index],
+          "prepared cpu_branch memory differs from its seventeenth block");
+  }
+  for (std::size_t index = 0U; index < expected_eighteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.eighteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_eighteenth_words[index],
+          "prepared cpu_branch memory differs from its eighteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_nineteenth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.nineteenth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_nineteenth_words[index],
+          "prepared cpu_branch memory differs from its nineteenth block");
+  }
+  for (std::size_t index = 0U; index < expected_twentieth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twentieth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twentieth_words[index],
+          "prepared cpu_branch memory differs from its twentieth block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_first_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_first_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_first_words[index],
+          "prepared cpu_branch memory differs from its twenty-first block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_second_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_second_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_second_words[index],
+          "prepared cpu_branch memory differs from its twenty-second block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_third_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_third_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_third_words[index],
+          "prepared cpu_branch memory differs from its twenty-third block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_fourth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_fourth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_fourth_words[index],
+          "prepared cpu_branch memory differs from its twenty-fourth block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_fifth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_fifth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_fifth_words[index],
+          "prepared cpu_branch memory differs from its twenty-fifth block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_sixth_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_sixth_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_sixth_words[index],
+          "prepared cpu_branch memory differs from its twenty-sixth block");
+  }
+  for (std::size_t index = 0U; index < expected_twenty_seventh_words.size();
+       ++index) {
+    pcpu::MemoryFault fault;
+    std::uint32_t actual = 0U;
+    check(prepared.memory->fetch_u32(
+              prepared.main,
+              prepared.twenty_seventh_begin_pc +
+                  static_cast<std::uint32_t>(index * 4U),
+              actual, fault) &&
+              actual == expected_twenty_seventh_words[index],
+          "prepared cpu_branch memory differs from its twenty-seventh block");
+  }
   auto retained_memory = prepared.memory;
   const auto retained_state = prepared.main;
   prepared = pcorpus::PreparedCpuBranchFirstBlock{};
@@ -249,7 +720,71 @@ void test_cpu_branch_first_block_preparation() {
             rejected.words.empty() && rejected.second_begin_pc == 0U &&
             rejected.second_end_pc == 0U && rejected.second_words.empty() &&
             rejected.third_begin_pc == 0U && rejected.third_end_pc == 0U &&
-            rejected.third_words.empty() &&
+            rejected.third_words.empty() && rejected.fourth_begin_pc == 0U &&
+            rejected.fourth_end_pc == 0U && rejected.fourth_words.empty() &&
+            rejected.fifth_begin_pc == 0U &&
+            rejected.fifth_end_pc == 0U && rejected.fifth_words.empty() &&
+            rejected.sixth_begin_pc == 0U &&
+            rejected.sixth_end_pc == 0U && rejected.sixth_words.empty() &&
+            rejected.seventh_begin_pc == 0U &&
+            rejected.seventh_end_pc == 0U && rejected.seventh_words.empty() &&
+            rejected.eighth_begin_pc == 0U &&
+            rejected.eighth_end_pc == 0U && rejected.eighth_words.empty() &&
+            rejected.ninth_begin_pc == 0U &&
+            rejected.ninth_end_pc == 0U && rejected.ninth_words.empty() &&
+            rejected.tenth_begin_pc == 0U &&
+            rejected.tenth_end_pc == 0U && rejected.tenth_words.empty() &&
+            rejected.eleventh_begin_pc == 0U &&
+            rejected.eleventh_end_pc == 0U &&
+            rejected.eleventh_words.empty() &&
+            rejected.twelfth_begin_pc == 0U &&
+            rejected.twelfth_end_pc == 0U &&
+            rejected.twelfth_words.empty() &&
+            rejected.thirteenth_begin_pc == 0U &&
+            rejected.thirteenth_end_pc == 0U &&
+            rejected.thirteenth_words.empty() &&
+            rejected.fourteenth_begin_pc == 0U &&
+            rejected.fourteenth_end_pc == 0U &&
+            rejected.fourteenth_words.empty() &&
+            rejected.fifteenth_begin_pc == 0U &&
+            rejected.fifteenth_end_pc == 0U &&
+            rejected.fifteenth_words.empty() &&
+            rejected.sixteenth_begin_pc == 0U &&
+            rejected.sixteenth_end_pc == 0U &&
+            rejected.sixteenth_words.empty() &&
+            rejected.seventeenth_begin_pc == 0U &&
+            rejected.seventeenth_end_pc == 0U &&
+            rejected.seventeenth_words.empty() &&
+            rejected.eighteenth_begin_pc == 0U &&
+            rejected.eighteenth_end_pc == 0U &&
+            rejected.eighteenth_words.empty() &&
+            rejected.nineteenth_begin_pc == 0U &&
+            rejected.nineteenth_end_pc == 0U &&
+            rejected.nineteenth_words.empty() &&
+            rejected.twentieth_begin_pc == 0U &&
+            rejected.twentieth_end_pc == 0U &&
+            rejected.twentieth_words.empty() &&
+            rejected.twenty_first_begin_pc == 0U &&
+            rejected.twenty_first_end_pc == 0U &&
+            rejected.twenty_first_words.empty() &&
+            rejected.twenty_second_begin_pc == 0U &&
+            rejected.twenty_second_end_pc == 0U &&
+            rejected.twenty_second_words.empty() &&
+            rejected.twenty_third_begin_pc == 0U &&
+            rejected.twenty_third_end_pc == 0U &&
+            rejected.twenty_third_words.empty() &&
+            rejected.twenty_fourth_begin_pc == 0U &&
+            rejected.twenty_fourth_end_pc == 0U &&
+            rejected.twenty_fourth_words.empty() &&
+            rejected.twenty_fifth_begin_pc == 0U &&
+            rejected.twenty_fifth_end_pc == 0U &&
+            rejected.twenty_fifth_words.empty() &&
+            rejected.twenty_sixth_begin_pc == 0U &&
+            rejected.twenty_sixth_end_pc == 0U &&
+            rejected.twenty_sixth_words.empty() &&
+            rejected.twenty_seventh_begin_pc == 0U &&
+            rejected.twenty_seventh_end_pc == 0U &&
+            rejected.twenty_seventh_words.empty() &&
             rejected.memory == nullptr,
         "mutated cpu_branch artifact escaped fixed preparation identity");
 }
@@ -262,10 +797,14 @@ pcorpus::PreparedCpuBranchFirstBlock prepared_at_first_output() {
   const pcpu::Interpreter interpreter;
   const pcpu::InstructionTiming timing;
   pcpu::CooperativeScheduler scheduler;
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch first-output boundary was not exposed");
   const auto summary = scheduler.run(
-      prepared.main, prepared.media_engine, *prepared.memory, interpreter, 27U,
-      timing);
-  check(summary.reason == pcpu::StopReason::InstructionBudget &&
+      prepared.main, prepared.media_engine, *prepared.memory, interpreter, 28U,
+      timing, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
             summary.instructions == 27U && summary.cycle == 27U &&
             prepared.main.pc == 0x08808028U &&
             prepared.main.next_pc == 0x0880802cU &&
@@ -273,11 +812,248 @@ pcorpus::PreparedCpuBranchFirstBlock prepared_at_first_output() {
             prepared.main.read_gpr(5U) == 2U &&
             prepared.main.read_gpr(31U) == 0x08804398U,
         "interpreter did not reach the exact first cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_second_output() {
+  auto prepared =
+      pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+  check(prepared.ready(), "cpu_branch second-output preparation failed: " +
+                              prepared.detail);
+  pcpu::CooperativeScheduler scheduler;
   auto* boundary =
       pcorpus::cpu_branch_first_output_boundary(prepared);
-  check(boundary != nullptr &&
-            boundary->stop_before(pcpu::CoreId::Main, prepared.main),
-        "sealed cpu_branch first-output boundary was not exposed");
+  check(boundary != nullptr,
+        "sealed cpu_branch output boundary was not exposed");
+  const auto first = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 28U, pcpu::InstructionTiming{}, nullptr, boundary);
+  const auto first_service =
+      pcorpus::service_cpu_branch_first_output(prepared);
+  const auto second = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 28U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(first.reason == pcpu::StopReason::InstructionBoundary &&
+            first.instructions == 27U && first_service.serviced() &&
+            second.reason == pcpu::StopReason::InstructionBoundary &&
+            second.instructions == 27U && second.cycle == 54U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            prepared.main.read_gpr(4U) == 0x0881bb38U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(31U) == 0x08804404U,
+        "interpreter did not reach the exact second cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_third_output() {
+  auto prepared = prepared_at_second_output();
+  const auto second_service =
+      pcorpus::service_cpu_branch_second_output(prepared);
+  check(second_service.serviced(),
+        "cpu_branch third-output setup could not service output two");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch third-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 16U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 15U && summary.cycle == 69U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            prepared.main.read_gpr(4U) == 0x0881bb50U &&
+            prepared.main.read_gpr(5U) == 0x08804420U &&
+            prepared.main.read_gpr(31U) == 0x08804448U,
+        "interpreter did not reach the exact third cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_fourth_output() {
+  auto prepared = prepared_at_third_output();
+  const auto third_service =
+      pcorpus::service_cpu_branch_third_output(prepared);
+  check(third_service.serviced(),
+        "cpu_branch fourth-output setup could not service output three");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch fourth-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 16U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 15U && summary.cycle == 84U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            prepared.main.read_gpr(2U) == 0xffffffffU &&
+            prepared.main.read_gpr(4U) == 0x0881bb64U &&
+            prepared.main.read_gpr(5U) == 1U &&
+            prepared.main.read_gpr(9U) == 0x0880446cU &&
+            prepared.main.read_gpr(10U) == 0x08804448U &&
+            prepared.main.read_gpr(31U) == 0x0880448cU,
+        "interpreter did not reach the exact fourth cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_fifth_output() {
+  auto prepared = prepared_at_fourth_output();
+  const auto fourth_service =
+      pcorpus::service_cpu_branch_fourth_output(prepared);
+  check(fourth_service.serviced(),
+        "cpu_branch fifth-output setup could not service output four");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch fifth-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 16U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 15U && summary.cycle == 99U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            prepared.main.read_gpr(2U) == 0x08820000U &&
+            prepared.main.read_gpr(4U) == 0x0881bb80U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(8U) == 0x088044a8U &&
+            prepared.main.read_gpr(10U) == 0x0880448cU &&
+            prepared.main.read_gpr(29U) == 0x09ffefd0U &&
+            prepared.main.read_gpr(30U) == 0x09ffefd0U &&
+            prepared.main.read_gpr(31U) == 0x088044d4U,
+        "interpreter did not reach the exact fifth cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_sixth_output() {
+  auto prepared = prepared_at_fifth_output();
+  const auto fifth_service =
+      pcorpus::service_cpu_branch_fifth_output(prepared);
+  check(fifth_service.serviced(),
+        "cpu_branch sixth-output setup could not service output five");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch sixth-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 27U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 26U && summary.cycle == 125U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            !prepared.main.in_delay_slot &&
+            prepared.main.delay_slot_owner_pc == 0U &&
+            prepared.main.read_gpr(2U) == 0xffffffffU &&
+            prepared.main.read_gpr(4U) == 0x0881bb9cU &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(8U) == 0xffffffffU &&
+            prepared.main.read_gpr(10U) == 0x0880466cU &&
+            prepared.main.read_gpr(29U) == 0x09ffefc0U &&
+            prepared.main.read_gpr(30U) == 0x09ffefc0U &&
+            prepared.main.read_gpr(31U) == 0x0880453cU,
+        "interpreter did not reach the exact sixth cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_seventh_output() {
+  auto prepared = prepared_at_sixth_output();
+  const auto sixth_service =
+      pcorpus::service_cpu_branch_sixth_output(prepared);
+  check(sixth_service.serviced(),
+        "cpu_branch seventh-output setup could not service output six");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch seventh-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 14U && summary.cycle == 139U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            !prepared.main.in_delay_slot &&
+            prepared.main.delay_slot_owner_pc == 0U &&
+            prepared.main.read_gpr(2U) == 0x08820000U &&
+            prepared.main.read_gpr(4U) == 0x0881bbb4U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(8U) == 0xffffffffU &&
+            prepared.main.read_gpr(10U) == 0x0880453cU &&
+            prepared.main.read_gpr(29U) == 0x09ffefc0U &&
+            prepared.main.read_gpr(30U) == 0x09ffefc0U &&
+            prepared.main.read_gpr(31U) == 0x08804580U,
+        "interpreter did not reach the exact seventh cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_eighth_output() {
+  auto prepared = prepared_at_seventh_output();
+  const auto seventh_service =
+      pcorpus::service_cpu_branch_seventh_output(prepared);
+  check(seventh_service.serviced(),
+        "cpu_branch eighth-output setup could not service output seven");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch eighth-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 27U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 26U && summary.cycle == 165U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            !prepared.main.in_delay_slot &&
+            prepared.main.delay_slot_owner_pc == 0U &&
+            prepared.main.read_gpr(2U) == 0xffffffffU &&
+            prepared.main.read_gpr(4U) == 0x0881bbd0U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(8U) == 0U &&
+            prepared.main.read_gpr(10U) == 0x08804674U &&
+            prepared.main.read_gpr(29U) == 0x09ffefb0U &&
+            prepared.main.read_gpr(30U) == 0x09ffefb0U &&
+            prepared.main.read_gpr(31U) == 0x088045e8U,
+        "interpreter did not reach the exact eighth cpu_branch output");
+  return prepared;
+}
+
+pcorpus::PreparedCpuBranchFirstBlock prepared_at_ninth_output() {
+  auto prepared = prepared_at_eighth_output();
+  const auto eighth_service =
+      pcorpus::service_cpu_branch_eighth_output(prepared);
+  check(eighth_service.serviced(),
+        "cpu_branch ninth-output setup could not service output eight");
+  auto* boundary =
+      pcorpus::cpu_branch_first_output_boundary(prepared);
+  check(boundary != nullptr,
+        "sealed cpu_branch ninth-output boundary was not exposed");
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = scheduler.run(
+      prepared.main, prepared.media_engine, *prepared.memory,
+      pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{}, nullptr, boundary);
+  check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+            summary.instructions == 14U && summary.cycle == 179U &&
+            prepared.main.pc == 0x08808028U &&
+            prepared.main.next_pc == 0x0880802cU &&
+            !prepared.main.in_delay_slot &&
+            prepared.main.delay_slot_owner_pc == 0U &&
+            prepared.main.read_gpr(2U) == 0x08820000U &&
+            prepared.main.read_gpr(4U) == 0x0881bbe8U &&
+            prepared.main.read_gpr(5U) == 2U &&
+            prepared.main.read_gpr(8U) == 0U &&
+            prepared.main.read_gpr(10U) == 0x088045e8U &&
+            prepared.main.read_gpr(29U) == 0x09ffefb0U &&
+            prepared.main.read_gpr(30U) == 0x09ffefb0U &&
+            prepared.main.read_gpr(31U) == 0x0880462cU,
+        "interpreter did not reach the exact ninth cpu_branch output");
   return prepared;
 }
 
@@ -310,6 +1086,30 @@ void test_cpu_branch_first_output_service() {
     auto prepared =
         pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
     check(prepared.ready(), prepared.detail);
+    const pcpu::Interpreter interpreter;
+    const pcpu::InstructionTiming timing;
+    pcpu::CooperativeScheduler scheduler;
+    const auto summary = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory, interpreter,
+        27U, timing);
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(summary.instructions == 27U && boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              rejected.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct boundary invocation forged an output observation receipt");
+  }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    check(prepared.ready(), prepared.detail);
     auto* retained_boundary =
         pcorpus::cpu_branch_first_output_boundary(prepared);
     auto moved = std::move(prepared);
@@ -320,10 +1120,11 @@ void test_cpu_branch_first_output_service() {
     const pcpu::Interpreter interpreter;
     const pcpu::InstructionTiming timing;
     pcpu::CooperativeScheduler scheduler;
-    const auto summary = scheduler.run(moved.main, moved.media_engine,
-                                       *moved.memory, interpreter, 27U, timing);
-    check(summary.instructions == 27U &&
-              retained_boundary->stop_before(pcpu::CoreId::Main, moved.main),
+    const auto summary = scheduler.run(
+        moved.main, moved.media_engine, *moved.memory, interpreter, 28U,
+        timing, nullptr, retained_boundary);
+    check(summary.reason == pcpu::StopReason::InstructionBoundary &&
+              summary.instructions == 27U,
           "retained cpu_branch boundary failed after prepared-state move");
     const auto before = moved.main;
     const auto serviced =
@@ -352,6 +1153,1572 @@ void test_cpu_branch_first_output_service() {
   }
 }
 
+void test_cpu_branch_second_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_second_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.transcript.empty(),
+          "unready second cpu_branch output service was accepted");
+  }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    check(prepared.ready(), prepared.detail);
+    const auto before = prepared.main;
+    const auto result =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(result.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "second output was serviced before the first output");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong second service reused the first-output observation receipt");
+  }
+  {
+    auto prepared = prepared_at_second_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 25U);
+    expected.pc = 0x08804404U;
+    expected.next_pc = 0x08804408U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript == "jalr: ra order: 00000002\n" &&
+              serviced.transcript.size() == 25U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch second output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.transcript.empty(),
+          "cpu_branch second output was serviced more than once");
+  }
+  {
+    auto prepared =
+        pcorpus::prepare_cpu_branch_first_block(PSP_CPU_BRANCH_PRX);
+    check(prepared.ready(), prepared.detail);
+    pcpu::CooperativeScheduler scheduler;
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    const auto first = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 28U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    const auto first_service =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 27U, pcpu::InstructionTiming{});
+    check(first.reason == pcpu::StopReason::InstructionBoundary &&
+              first_service.serviced() && landed.instructions == 27U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct second-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct second-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_second_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "rejected second-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_second_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  psprecomp::memory::CacheOperation::DataWritebackInvalidate,
+                  kOutput, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  psprecomp::memory::CacheOperation::InstructionInvalidate,
+                  kOutput, 4U, fault),
+          "could not expose second-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "second-output fingerprint rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_third_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_third_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.transcript.empty(),
+          "unready third cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_second_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature third service reused the second-output receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 23U);
+    expected.pc = 0x08804448U;
+    expected.next_pc = 0x0880444cU;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript == "jalr: non-ra: 08804420\n" &&
+              serviced.transcript.size() == 23U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch third output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.transcript.empty(),
+          "cpu_branch third output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_second_output();
+    const auto second_service =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    check(second_service.serviced(),
+          "direct third-boundary setup could not service output two");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.instructions == 15U && boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct third-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct third-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "rejected third-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong earlier service reused the third-output receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong first service reused the third-output receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main, pmemory::CacheOperation::DataWritebackInvalidate,
+                  kOutput, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main, pmemory::CacheOperation::InstructionInvalidate,
+                  kOutput, 4U, fault),
+          "could not expose third-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "third-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kThirdFormat = 0x0881bb50U;
+    check(prepared.memory->cpu_write(prepared.main, kThirdFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main, pmemory::CacheOperation::DataWritebackInvalidate,
+                  kThirdFormat, 4U, fault),
+          "could not expose third-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "third-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_fourth_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_fourth_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.transcript.empty(),
+          "unready fourth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature fourth service reused the third-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 29U);
+    expected.pc = 0x0880448cU;
+    expected.next_pc = 0x08804490U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript ==
+                  "jalr: non-ra order: 00000001\n" &&
+              serviced.transcript.size() == 29U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch fourth output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.transcript.empty(),
+          "cpu_branch fourth output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_third_output();
+    const auto third_service =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    check(third_service.serviced(),
+          "direct fourth-boundary setup could not service output three");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.instructions == 15U && landed.cycle == 84U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct fourth-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct fourth-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "rejected fourth-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong third service reused the fourth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong second service reused the fourth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong first service reused the fourth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto provenance = prepared.main.provenance;
+    prepared.main.provenance.edge = "drifted fourth-output edge";
+    const auto rejected =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    prepared.main.provenance = provenance;
+    const auto reused =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fourth-output identity drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate, kOutput,
+                  4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate, kOutput,
+                  4U, fault),
+          "could not expose fourth-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fourth-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kFourthFormat = 0x0881bb64U;
+    check(prepared.memory->cpu_write(prepared.main, kFourthFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  kFourthFormat, 4U, fault),
+          "could not expose fourth-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fourth-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_fifth_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_fifth_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.transcript.empty(),
+          "unready fifth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature fifth service reused the fourth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 28U);
+    expected.pc = 0x088044d4U;
+    expected.next_pc = 0x088044d8U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript ==
+                  "jalr: rs/rd match: 00000002\n" &&
+              serviced.transcript.size() == 28U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch fifth output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.transcript.empty(),
+          "cpu_branch fifth output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto fourth_service =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(fourth_service.serviced(),
+          "direct fifth-boundary setup could not service output four");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.instructions == 15U && landed.cycle == 99U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct fifth-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct fifth-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "rejected fifth-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto fourth_service =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(fourth_service.serviced(),
+          "wrong-argument fifth-boundary setup could not service output four");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "wrong-argument fifth-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 15U && landed.cycle == 99U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU &&
+              prepared.main.read_gpr(5U) == 2U,
+          "wrong-argument fifth-boundary landing was not exact");
+    prepared.main.write_gpr(5U, 3U);
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 99U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU &&
+              prepared.main.read_gpr(5U) == 3U,
+          "wrong-argument fifth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fresh wrong-argument fifth output was accepted or reusable");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong fourth service reused the fifth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_third_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong third service reused the fifth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_second_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong second service reused the fifth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong first service reused the fifth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_fourth_output();
+    const auto fourth_service =
+        pcorpus::service_cpu_branch_fourth_output(prepared);
+    check(fourth_service.serviced(),
+          "identity-drift fifth-boundary setup could not service output four");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "identity-drift fifth-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 15U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 15U && landed.cycle == 99U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU,
+          "identity-drift fifth-boundary landing was not exact");
+    const auto provenance = prepared.main.provenance;
+    prepared.main.provenance.edge = "drifted fifth-output edge";
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 99U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU,
+          "identity-drift fifth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    prepared.main.provenance = provenance;
+    const auto reused =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fifth-output identity drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate, kOutput,
+                  4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate, kOutput,
+                  4U, fault),
+          "could not expose fifth-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fifth-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kFifthFormat = 0x0881bb80U;
+    check(prepared.memory->cpu_write(prepared.main, kFifthFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  kFifthFormat, 4U, fault),
+          "could not expose fifth-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fifth-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_sixth_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_sixth_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.transcript.empty(),
+          "unready sixth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature sixth service reused the fifth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 27U);
+    expected.pc = 0x0880453cU;
+    expected.next_pc = 0x08804540U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript ==
+                  "bltzal: ra order: 00000002\n" &&
+              serviced.transcript.size() == 27U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch sixth output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.transcript.empty(),
+          "cpu_branch sixth output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto fifth_service =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(fifth_service.serviced(),
+          "direct sixth-boundary setup could not service output five");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 26U && landed.cycle == 125U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct sixth-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct sixth-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "rejected sixth-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto fifth_service =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(fifth_service.serviced(),
+          "wrong-argument sixth-boundary setup could not service output five");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "wrong-argument sixth-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 26U && landed.cycle == 125U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU &&
+              prepared.main.read_gpr(5U) == 2U,
+          "wrong-argument sixth-boundary landing was not exact");
+    prepared.main.write_gpr(5U, 3U);
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 125U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU &&
+              prepared.main.read_gpr(5U) == 3U,
+          "wrong-argument sixth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fresh wrong-argument sixth output was accepted or reusable");
+  }
+  for (std::uint32_t endpoint = 1U; endpoint <= 5U; ++endpoint) {
+    auto prepared = prepared_at_sixth_output();
+    const auto wrong = [&]() {
+      switch (endpoint) {
+        case 1U:
+          return pcorpus::service_cpu_branch_first_output(prepared);
+        case 2U:
+          return pcorpus::service_cpu_branch_second_output(prepared);
+        case 3U:
+          return pcorpus::service_cpu_branch_third_output(prepared);
+        case 4U:
+          return pcorpus::service_cpu_branch_fourth_output(prepared);
+        default:
+          return pcorpus::service_cpu_branch_fifth_output(prepared);
+      }
+    }();
+    const auto consumed =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong earlier service reused the sixth-output receipt at endpoint " +
+              std::to_string(endpoint));
+  }
+  {
+    auto prepared = prepared_at_fifth_output();
+    const auto fifth_service =
+        pcorpus::service_cpu_branch_fifth_output(prepared);
+    check(fifth_service.serviced(),
+          "identity-drift sixth-boundary setup could not service output five");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "identity-drift sixth-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 26U && landed.cycle == 125U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU,
+          "identity-drift sixth-boundary landing was not exact");
+    const auto provenance = prepared.main.provenance;
+    prepared.main.provenance.edge = "drifted sixth-output edge";
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 125U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU,
+          "identity-drift sixth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    prepared.main.provenance = provenance;
+    const auto reused =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "sixth-output identity drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate, kOutput,
+                  4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate, kOutput,
+                  4U, fault),
+          "could not expose sixth-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "sixth-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kSixthFormat = 0x0881bb9cU;
+    check(prepared.memory->cpu_write(prepared.main, kSixthFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  kSixthFormat, 4U, fault),
+          "could not expose sixth-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "sixth-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_seventh_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result =
+        pcorpus::service_cpu_branch_seventh_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.output_calls == 0U &&
+              result.transcript.empty(),
+          "unready seventh cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto wrong =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature seventh service reused the sixth-output receipt");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 28U);
+    expected.pc = 0x08804580U;
+    expected.next_pc = 0x08804584U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript ==
+                  "bltzall: ra order: 00000002\n" &&
+              serviced.transcript.size() == 28U &&
+              pcpu::same_cpu_state(prepared.main, expected),
+          "fixed cpu_branch seventh output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.output_calls == 0U &&
+              duplicate.transcript.empty(),
+          "cpu_branch seventh output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto sixth_service =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(sixth_service.serviced(),
+          "direct seventh-boundary setup could not service output six");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 14U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 14U && landed.cycle == 139U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct seventh-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct seventh-boundary predicate forged an observation receipt");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto exact = prepared.main;
+    prepared.main.next_pc += 4U;
+    const auto drifted =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              drifted.output_calls == 0U && drifted.transcript.empty(),
+          "rejected seventh-output state drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto sixth_service =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(sixth_service.serviced(),
+          "wrong-argument seventh-boundary setup could not service output six");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "wrong-argument seventh-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 14U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 14U && landed.cycle == 139U &&
+              prepared.main.pc == 0x08808028U &&
+              prepared.main.next_pc == 0x0880802cU &&
+              prepared.main.read_gpr(5U) == 2U,
+          "wrong-argument seventh-boundary landing was not exact");
+    prepared.main.write_gpr(5U, 3U);
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 139U &&
+              prepared.main.read_gpr(5U) == 3U,
+          "wrong-argument seventh-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fresh wrong-argument seventh output was accepted or reusable");
+  }
+  for (std::uint32_t endpoint = 1U; endpoint <= 6U; ++endpoint) {
+    auto prepared = prepared_at_seventh_output();
+    const auto wrong = [&]() {
+      switch (endpoint) {
+        case 1U:
+          return pcorpus::service_cpu_branch_first_output(prepared);
+        case 2U:
+          return pcorpus::service_cpu_branch_second_output(prepared);
+        case 3U:
+          return pcorpus::service_cpu_branch_third_output(prepared);
+        case 4U:
+          return pcorpus::service_cpu_branch_fourth_output(prepared);
+        case 5U:
+          return pcorpus::service_cpu_branch_fifth_output(prepared);
+        default:
+          return pcorpus::service_cpu_branch_sixth_output(prepared);
+      }
+    }();
+    const auto consumed =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong earlier service reused the seventh-output receipt at "
+          "endpoint " +
+              std::to_string(endpoint));
+  }
+  {
+    auto prepared = prepared_at_sixth_output();
+    const auto sixth_service =
+        pcorpus::service_cpu_branch_sixth_output(prepared);
+    check(sixth_service.serviced(),
+          "identity-drift seventh-boundary setup could not service output six");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(boundary != nullptr,
+          "identity-drift seventh-boundary authority was not exposed");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 14U, pcpu::InstructionTiming{});
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 14U && landed.cycle == 139U,
+          "identity-drift seventh-boundary landing was not exact");
+    const auto provenance = prepared.main.provenance;
+    prepared.main.provenance.edge = "drifted seventh-output edge";
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 139U,
+          "identity-drift seventh-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    prepared.main.provenance = provenance;
+    const auto reused =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "seventh-output identity drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate, kOutput,
+                  4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate, kOutput,
+                  4U, fault),
+          "could not expose seventh-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "seventh-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kSeventhFormat = 0x0881bbb4U;
+    check(prepared.memory->cpu_write(prepared.main, kSeventhFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  kSeventhFormat, 4U, fault),
+          "could not expose seventh-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "seventh-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_eighth_output_service() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result = pcorpus::service_cpu_branch_eighth_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.output_calls == 0U &&
+              result.transcript.empty(),
+          "unready eighth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto wrong = pcorpus::service_cpu_branch_eighth_output(prepared);
+    const auto consumed =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "premature eighth service reused the seventh-output receipt");
+  }
+  {
+    auto prepared = prepared_at_eighth_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 27U);
+    expected.pc = 0x088045e8U;
+    expected.next_pc = 0x088045ecU;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript == "bgezal: ra order: 00000002\n" &&
+              serviced.transcript.size() == 27U &&
+              pcpu::same_cpu_state(prepared.main, expected) &&
+              prepared.main.retired_cycles == 165U,
+          "fixed cpu_branch eighth output was not serviced exactly: " +
+              serviced.detail);
+
+    constexpr std::uint32_t kFifthStack = 0x09ffefb0U;
+    constexpr std::array<std::uint32_t, 4> kExpectedFrame{{
+        2U, 0U, 0x09ffeff0U, 0x08804674U,
+    }};
+    for (std::size_t index = 0U; index < kExpectedFrame.size(); ++index) {
+      pcpu::MemoryFault fault;
+      std::uint32_t backing = 1U;
+      std::uint32_t cached = 1U;
+      const auto address =
+          kFifthStack + static_cast<std::uint32_t>(index * 4U);
+      check(prepared.memory->device_read(address, 4U, backing, fault) &&
+                backing == 0U &&
+                prepared.memory->cpu_read(
+                    prepared.main, pmemory::CpuReadKind::Data, address, 4U,
+                    cached, fault) &&
+                cached == kExpectedFrame[index],
+            "eighth output changed the fifth-frame cache/backing contract");
+    }
+
+    const auto duplicate =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.output_calls == 0U &&
+              duplicate.transcript.empty(),
+          "cpu_branch eighth output was serviced more than once");
+  }
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto seventh_service =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(seventh_service.serviced(),
+          "direct eighth-boundary setup could not service output seven");
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    check(landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 26U && landed.cycle == 165U &&
+              boundary != nullptr &&
+              boundary->stop_before(pcpu::CoreId::Main, prepared.main),
+          "direct eighth-boundary receipt rejection setup failed");
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              pcpu::same_cpu_state(prepared.main, before),
+          "direct eighth-boundary predicate forged an observation receipt");
+  }
+
+  for (std::uint32_t mutation = 0U; mutation < 6U; ++mutation) {
+    auto prepared = prepared_at_eighth_output();
+    const auto exact = prepared.main;
+    switch (mutation) {
+      case 0U:
+        prepared.main.next_pc += 4U;
+        break;
+      case 1U:
+        prepared.main.write_gpr(2U, 0U);
+        break;
+      case 2U:
+        prepared.main.write_gpr(31U, 0x088045ecU);
+        break;
+      case 3U:
+        prepared.main.write_gpr(4U, 0x0881bbd4U);
+        break;
+      case 4U:
+        prepared.main.write_gpr(5U, 3U);
+        break;
+      default:
+        ++prepared.main.retired_cycles;
+        break;
+    }
+    const auto drifted =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    prepared.main = exact;
+    const auto reused =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(drifted.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              drifted.output_calls == 0U && drifted.transcript.empty(),
+          "rejected eighth-output state drift left a reusable receipt");
+  }
+
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto seventh_service =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(seventh_service.serviced(),
+          "wrong-argument eighth-boundary setup could not service output "
+          "seven");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    check(boundary != nullptr &&
+              landed.reason == pcpu::StopReason::InstructionBudget &&
+              landed.instructions == 26U && landed.cycle == 165U,
+          "wrong-argument eighth-boundary landing was not exact");
+    prepared.main.write_gpr(5U, 3U);
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U && observed.cycle == 165U,
+          "wrong-argument eighth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              rejected.output_calls == 0U && rejected.transcript.empty() &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "fresh wrong-argument eighth output was accepted or reusable");
+  }
+
+  for (std::uint32_t endpoint = 1U; endpoint <= 7U; ++endpoint) {
+    auto prepared = prepared_at_eighth_output();
+    const auto wrong = [&]() {
+      switch (endpoint) {
+        case 1U:
+          return pcorpus::service_cpu_branch_first_output(prepared);
+        case 2U:
+          return pcorpus::service_cpu_branch_second_output(prepared);
+        case 3U:
+          return pcorpus::service_cpu_branch_third_output(prepared);
+        case 4U:
+          return pcorpus::service_cpu_branch_fourth_output(prepared);
+        case 5U:
+          return pcorpus::service_cpu_branch_fifth_output(prepared);
+        case 6U:
+          return pcorpus::service_cpu_branch_sixth_output(prepared);
+        default:
+          return pcorpus::service_cpu_branch_seventh_output(prepared);
+      }
+    }();
+    const auto consumed =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(wrong.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              consumed.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "wrong earlier service reused the eighth-output receipt at endpoint " +
+              std::to_string(endpoint));
+  }
+
+  {
+    auto prepared = prepared_at_seventh_output();
+    const auto seventh_service =
+        pcorpus::service_cpu_branch_seventh_output(prepared);
+    check(seventh_service.serviced(),
+          "identity-drift eighth-boundary setup could not service output "
+          "seven");
+    auto* boundary =
+        pcorpus::cpu_branch_first_output_boundary(prepared);
+    pcpu::CooperativeScheduler scheduler;
+    const auto landed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 26U, pcpu::InstructionTiming{});
+    const auto provenance = prepared.main.provenance;
+    prepared.main.provenance.edge = "drifted eighth-output edge";
+    const auto observed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 1U, pcpu::InstructionTiming{}, nullptr,
+        boundary);
+    check(landed.instructions == 26U && landed.cycle == 165U &&
+              observed.reason == pcpu::StopReason::InstructionBoundary &&
+              observed.instructions == 0U,
+          "identity-drift eighth-boundary observation was not exact");
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    prepared.main.provenance = provenance;
+    const auto reused =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "eighth-output identity drift left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_eighth_output();
+    prepared.memory.reset();
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+              rejected.output_calls == 0U && rejected.transcript.empty(),
+          "replaced eighth-output memory retained service authority");
+  }
+  {
+    auto prepared = prepared_at_eighth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kOutput = 0x08808028U;
+    check(prepared.memory->cpu_write(prepared.main, kOutput, 0U, 4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate, kOutput,
+                  4U, fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::InstructionInvalidate, kOutput,
+                  4U, fault),
+          "could not expose eighth-output live-code mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::
+                      LiveFingerprintMismatch &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "eighth-output fingerprint rejection left a reusable receipt");
+  }
+  {
+    auto prepared = prepared_at_eighth_output();
+    pcpu::MemoryFault fault;
+    constexpr std::uint32_t kEighthFormat = 0x0881bbd0U;
+    check(prepared.memory->cpu_write(prepared.main, kEighthFormat, 0U, 4U,
+                                     fault) &&
+              prepared.memory->cache_operation(
+                  prepared.main,
+                  pmemory::CacheOperation::DataWritebackInvalidate,
+                  kEighthFormat, 4U, fault),
+          "could not expose eighth-output live-format mutation");
+    const auto rejected =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    const auto reused =
+        pcorpus::service_cpu_branch_eighth_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+              reused.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved,
+          "eighth-output format rejection left a reusable receipt");
+  }
+}
+
+void test_cpu_branch_ninth_output_service_and_completion() {
+  {
+    pcorpus::PreparedCpuBranchFirstBlock empty;
+    const auto result = pcorpus::service_cpu_branch_ninth_output(empty);
+    check(result.status == pcorpus::CpuBranchFirstOutputStatus::NotReady &&
+              !result.serviced() && result.output_calls == 0U &&
+              result.transcript.empty(),
+          "unready ninth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_eighth_output();
+    const auto premature =
+        pcorpus::service_cpu_branch_ninth_output(prepared);
+    check(premature.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              premature.output_calls == 0U &&
+              premature.transcript.empty(),
+          "premature ninth cpu_branch output service was accepted");
+  }
+  {
+    auto prepared = prepared_at_ninth_output();
+    const auto before = prepared.main;
+    const auto serviced =
+        pcorpus::service_cpu_branch_ninth_output(prepared);
+    auto expected = before;
+    expected.write_gpr(2U, 28U);
+    expected.pc = 0x0880462cU;
+    expected.next_pc = 0x08804630U;
+    expected.in_delay_slot = false;
+    expected.delay_slot_owner_pc = 0U;
+    check(serviced.serviced() && serviced.output_calls == 1U &&
+              serviced.transcript == "bgezall: ra order: 00000002\n" &&
+              serviced.transcript.size() == 28U &&
+              pcpu::same_cpu_state(prepared.main, expected) &&
+              prepared.main.retired_cycles == 179U,
+          "fixed cpu_branch ninth output was not serviced exactly: " +
+              serviced.detail);
+    const auto duplicate =
+        pcorpus::service_cpu_branch_ninth_output(prepared);
+    check(duplicate.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::AlreadyServiced &&
+              duplicate.output_calls == 0U &&
+              duplicate.transcript.empty(),
+          "cpu_branch ninth output was serviced more than once");
+
+    pcpu::CooperativeScheduler scheduler;
+    const auto completed = scheduler.run(
+        prepared.main, prepared.media_engine, *prepared.memory,
+        pcpu::Interpreter{}, 12U, pcpu::InstructionTiming{});
+    check(completed.reason == pcpu::StopReason::InstructionBudget &&
+              completed.instructions == 12U && completed.cycle == 191U &&
+              prepared.main.pc == kSentinel &&
+              prepared.main.next_pc == kSentinel + 4U &&
+              !prepared.main.in_delay_slot &&
+              prepared.main.delay_slot_owner_pc == 0U &&
+              prepared.main.read_gpr(2U) == 0U &&
+              prepared.main.read_gpr(29U) == 0x09fff000U &&
+              prepared.main.read_gpr(31U) == kSentinel,
+          "cpu_branch did not complete at its exact cycle-191 sentinel");
+  }
+}
+
 void test_cpu_branch_first_output_rejections() {
   for (std::size_t mutation = 0U; mutation < 4U; ++mutation) {
     auto prepared = prepared_at_first_output();
@@ -369,7 +2736,7 @@ void test_cpu_branch_first_output_rejections() {
     const auto result =
         pcorpus::service_cpu_branch_first_output(prepared);
     check(result.status ==
-                  pcorpus::CpuBranchFirstOutputStatus::OutputRejected &&
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
               result.transcript.empty() &&
               pcpu::same_cpu_state(prepared.main, before),
           "mutated cpu_branch first-output frontier was accepted");
@@ -381,10 +2748,27 @@ void test_cpu_branch_first_output_rejections() {
     const auto result =
         pcorpus::service_cpu_branch_first_output(prepared);
     check(result.status ==
-                  pcorpus::CpuBranchFirstOutputStatus::IdentityMismatch &&
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
               result.transcript.empty() &&
               pcpu::same_cpu_state(prepared.main, before),
           "stale cpu_branch output provenance retained authority");
+  }
+  {
+    auto prepared = prepared_at_first_output();
+    prepared.main.retired_cycles += 1U;
+    const auto before = prepared.main;
+    const auto rejected =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    prepared.main.retired_cycles -= 1U;
+    const auto replay =
+        pcorpus::service_cpu_branch_first_output(prepared);
+    check(rejected.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              replay.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              rejected.transcript.empty() && replay.transcript.empty() &&
+              before.retired_cycles == 28U,
+          "stale cycle observation survived rejection and state restoration");
   }
   {
     auto prepared = prepared_at_first_output();
@@ -420,11 +2804,15 @@ void test_cpu_branch_first_output_rejections() {
     const auto before = prepared.main;
     const auto result =
         pcorpus::service_cpu_branch_first_output(prepared);
+    const auto retry =
+        pcorpus::service_cpu_branch_first_output(prepared);
     check(result.status == pcorpus::CpuBranchFirstOutputStatus::
                                LiveFingerprintMismatch &&
-              result.transcript.empty() &&
+              retry.status ==
+                  pcorpus::CpuBranchFirstOutputStatus::BoundaryNotObserved &&
+              result.transcript.empty() && retry.transcript.empty() &&
               pcpu::same_cpu_state(prepared.main, before),
-          "live cpu_branch output fingerprint mutation was authorized");
+          "failed fingerprint service retained an observation receipt");
   }
   {
     auto prepared = prepared_at_first_output();
@@ -585,6 +2973,75 @@ void test_cpu_branch_policy_rejections() {
         "cpu_branch transcript budget leaked a partial lowercase format");
 }
 
+void test_cpu_alu_policy_rejections() {
+  const auto expected = read_file(PSP_CPU_ALU_EXPECTED);
+  check(expected.size() == 33489U,
+        "cpu_alu rejection oracle has an unexpected size");
+
+  const auto grammar = pcorpus::run_rejection_probe(
+      PSP_CPU_ALU_PRX, kAluId, 1U,
+      pcorpus::RejectionProbe::FormatGrammarMismatch, 33489U);
+  check(grammar.status == pcorpus::RunStatus::ManifestMismatch &&
+            grammar.instructions == 0U && grammar.output_calls == 0U &&
+            grammar.transcript.empty(),
+        "cpu_alu accepted a grammar/format mismatch");
+
+  for (const auto value :
+       {pcorpus::RejectionProbe::DisallowedStaticStringAddress,
+        pcorpus::RejectionProbe::StaticStringContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_CPU_ALU_PRX, kAluId, 106273U, value, 33489U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.output_calls != 0U &&
+              result.final_state.pc == 0x0880cda8U &&
+              result.transcript.size() < expected.size() &&
+              expected.compare(0U, result.transcript.size(),
+                               result.transcript) == 0,
+          "cpu_alu static-string rejection was broadened or committed "
+          "partially");
+  }
+
+  for (const auto value : {pcorpus::RejectionProbe::DisallowedFormatAddress,
+                           pcorpus::RejectionProbe::FormatContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_CPU_ALU_PRX, kAluId, 106273U, value, 33489U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.output_calls == 2762U &&
+              result.transcript == expected.substr(0U, 33480U) &&
+              result.final_state.pc == 0x0880cda8U,
+          "cpu_alu final-format rejection leaked a partial output call: " +
+              std::to_string(static_cast<unsigned int>(result.status)) + "/" +
+              std::to_string(result.output_calls) + "/" +
+              std::to_string(result.transcript.size()) + "/" +
+              std::to_string(result.final_state.pc) + "/" + result.detail);
+  }
+
+  const auto short_transcript =
+      pcorpus::run_registered(PSP_CPU_ALU_PRX, kAluId, 106273U, 33488U);
+  check(short_transcript.status == pcorpus::RunStatus::OutputRejected &&
+            short_transcript.output_calls == 2762U &&
+            short_transcript.transcript == expected.substr(0U, 33480U) &&
+            short_transcript.final_state.pc == 0x0880cda8U,
+        "cpu_alu transcript cap leaked a partial final call");
+
+  const auto import = pcorpus::run_rejection_probe(
+      PSP_CPU_ALU_PRX, kAluId, 1U, pcorpus::RejectionProbe::EntryAtImport,
+      33489U);
+  check(import.status == pcorpus::RunStatus::UnexpectedImport &&
+            import.instructions == 0U && import.output_calls == 0U &&
+            import.transcript.empty(),
+        "cpu_alu import entry executed or became semihost output");
+
+  MutatedArtifact mutated(PSP_CPU_ALU_PRX, "psprecomp-cpu-alu-mutated");
+  const auto stale =
+      pcorpus::run_registered(mutated.path(), kAluId, 1U, 33489U);
+  check(stale.status == pcorpus::RunStatus::ManifestMismatch &&
+            stale.instructions == 0U && stale.output_calls == 0U &&
+            stale.transcript.empty() &&
+            stale.detail.find("SHA-256") != std::string::npos,
+        "same-size cpu_alu artifact with stale content was accepted");
+}
+
 }  // namespace
 
 int main() {
@@ -592,10 +3049,19 @@ int main() {
     test_registered_fixtures();
     test_cpu_branch_first_block_preparation();
     test_cpu_branch_first_output_service();
+    test_cpu_branch_second_output_service();
+    test_cpu_branch_third_output_service();
+    test_cpu_branch_fourth_output_service();
+    test_cpu_branch_fifth_output_service();
+    test_cpu_branch_sixth_output_service();
+    test_cpu_branch_seventh_output_service();
+    test_cpu_branch_eighth_output_service();
+    test_cpu_branch_ninth_output_service_and_completion();
     test_cpu_branch_first_output_rejections();
     test_registry_and_input_rejections();
     test_descriptor_and_boundary_rejections();
     test_cpu_branch_policy_rejections();
+    test_cpu_alu_policy_rejections();
     std::cout << "Registered strict corpus runner tests passed\n";
     return 0;
   } catch (const std::exception& error) {

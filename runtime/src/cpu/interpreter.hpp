@@ -27,6 +27,7 @@ enum class MemoryBarrierReason : std::uint8_t {
   ScheduledEvent,
   InterruptAdmission,
   Snapshot,
+  Synchronization,
 };
 
 // Opaque, non-copyable capabilities. Only a Memory implementation can encode
@@ -148,7 +149,7 @@ class Memory {
   }
   [[nodiscard]] virtual MemoryCapabilityStatus dispatch_barrier(
       MemoryBarrierReason) noexcept {
-    return MemoryCapabilityStatus::Success;
+    return MemoryCapabilityStatus::Unsupported;
   }
   virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;

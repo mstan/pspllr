@@ -42,6 +42,10 @@ cases = {
         "import dataclasses\nSEMANTICS_BINDINGS = SEMANTICS_BINDINGS + ('forged_dbreak',)\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'dbreak')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='executable', semantics_binding='forged_dbreak')",
     "semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'syscall')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "add: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'add')\nROWS[idx] = dataclasses.replace(ROWS[idx], readiness='metadata_only', semantics_binding=None)",
+    "sync: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'sync')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "break: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'break')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='syscall_exception_v1')",
     "mfc1: semantics binding differs from generator contract":
@@ -66,10 +70,16 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfvme')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
     "profile violation: main-only instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfv')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
+    "vadd: profile violation: main-only opcode region":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'vadd')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main','me'))",
     "profile violation: interrupt control":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'mfic')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "profile violation: shared COP1 instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'movs')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
+    "adds: profile violation: shared COP1 format hidden from a core":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'adds')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
+    "add: profile violation: shared trapping/barrier integer hidden from a core":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'add')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "profile violation: shared CP0 instruction":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'eret')\nROWS[idx] = dataclasses.replace(ROWS[idx], profiles=('main',))",
     "cfc0: profile violation: main-only instruction":

@@ -21,6 +21,13 @@ is preserved rather than relocated. The compressed path requires contiguous
 layouts fail closed.
 REL2 inputs require an explicit dialect selection; the default used by
 section-backed development inputs rejects them.
+
+`relocated_prx_image_identity` is the shared streaming implementation of the
+locked `relocated-image-v1` format. It orders offline segments by runtime
+address and hashes each address, full memory-vector size, and all relocated
+bytes, including zero-filled BSS. Segmentless, wrapping, overlapping,
+duplicate-base, and attached-memory images reject without reading a memory
+owner. Zero-length segments have an explicit canonical record.
 Early-boot loadcore/sysmem images use a distinct reboot type dialect. Callers
 must select it explicitly; its raw-to-canonical operation map is
 `{0,3,6,7,1,2,4,5}`. Independent stream decoders pin 2,952 SysMem and 1,341
@@ -120,6 +127,18 @@ and classifies every little-endian word in each `.text` section against the
 declarative Main-CPU profile. Its JSON reports readiness and per-mnemonic
 counts; the M0 test locks the current totals so an ISA promotion cannot change
 the chart silently.
+
+`block_topology_census.py` is a separate syntactic admission census for the
+first general Main C-emitter grammar. It scans the same exact 14 PRXs once,
+never restarts at a rejected control's architectural delay word, and assigns
+every `.text` word to an admitted candidate span, an unsupported singleton, or
+a rejected control-plus-delay pair. Its admitted body is raw-zero NOP,
+`ADDIU`, `ADDU`, `LUI`, `LW`, and `SW`; terminal control is `J`, `JAL`, `JR`,
+`JALR`, `BEQ`, or `BNE`; and safe delays are raw-zero NOP, `ADDIU`, `ADDU`,
+or `LUI`.
+The locked result is 74,546 spans and 243,139 words, or 68.8982% of the raw
+`.text` census. This is not executable coverage: stripped raw PRXs provide
+neither authoritative relocated targets nor entry/reachability evidence.
 
 `firmware_instruction_census.py` recursively inventories decrypted firmware
 without assuming section tables. It accepts only ELF32 little-endian MIPS

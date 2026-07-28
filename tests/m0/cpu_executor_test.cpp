@@ -233,6 +233,19 @@ class SparseMemory final : public pcpu::Memory {
     return true;
   }
 
+  pcpu::MemoryCapabilityStatus dispatch_barrier(
+      const pcpu::MemoryBarrierReason reason) noexcept override {
+    ++barrier_count;
+    last_barrier_reason = reason;
+    return barrier_result;
+  }
+
+  pcpu::MemoryCapabilityStatus barrier_result{
+      pcpu::MemoryCapabilityStatus::Success};
+  std::size_t barrier_count{};
+  pcpu::MemoryBarrierReason last_barrier_reason{
+      pcpu::MemoryBarrierReason::Synchronization};
+
  private:
   bool read(const std::uint32_t address, const std::uint32_t size,
             std::uint32_t& value, pcpu::MemoryFault& fault,
@@ -489,6 +502,21 @@ void test_integer_memory_and_delay_slot() {
         "integer/delay-slot state diverged");
   check(memory.word(0x100U) == 12U, "word store/load did not round trip");
   check(state.read_gpr(0U) == 0U, "zero register was mutable");
+
+  // HW-CPU-002-LLSC-001 observed this exact local intervention: one ordinary
+  // same-agent SW to the reserved word did not unconditionally clear the
+  // reservation. Keep the regression to that single instruction; the record
+  // does not authorize a longer control-flow or scheduling claim.
+  memory.put_word(base + 0x30U, sw(11U, 0U, 0x100));
+  pcpu::CpuState reservation(pcpu::CoreId::Main, base + 0x30U);
+  reservation.write_gpr(11U, 0xa5a55a5aU);
+  reservation.ll_valid = true;
+  reservation.ll_address = 0x100U;
+  check(interpreter.step(reservation, memory).status ==
+                pcpu::StepStatus::Retired &&
+            memory.word(0x100U) == 0xa5a55a5aU &&
+            reservation.ll_valid && reservation.ll_address == 0x100U,
+        "one ordinary same-agent word store cleared the LL/SC reservation");
 }
 
 void test_fail_closed_decode_and_delay_control() {
@@ -506,11 +534,32 @@ void test_fail_closed_decode_and_delay_control() {
             unknown.pc == 0x3000U,
         "unknown instruction was not a pre-effect structured fault");
 
-  memory.put_word(0x3004U, 0x01095020U);  // add t2,t0,t1: metadata only.
+  memory.put_word(0x3004U, 0xC0080000U);  // LL remains gated.
   pcpu::CpuState metadata(pcpu::CoreId::Main, 0x3004U);
   check(interpreter.step(metadata, memory).status == pcpu::StepStatus::Faulted &&
             metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
         "metadata-only instruction passed the execution gate");
+
+  memory.put_word(0x3014U, 0x460208C0U);  // add.s f3,f1,f2: gated.
+  pcpu::CpuState blocked_cop1(pcpu::CoreId::Main, 0x3014U);
+  blocked_cop1.cop0.status = 1U << 29U;
+  blocked_cop1.write_gpr(8U, 0x12345678U);
+  blocked_cop1.write_fpr(1U, 0x7FA12345U);
+  blocked_cop1.write_fpr(2U, 0x3F800000U);
+  blocked_cop1.write_fpr(3U, 0x80000000U);
+  blocked_cop1.cop1.fcr31 = 0x0181FFFFU;
+  const auto blocked_fprs = blocked_cop1.cop1.fpr;
+  check(interpreter.step(blocked_cop1, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            blocked_cop1.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            blocked_cop1.pc == 0x3014U &&
+            blocked_cop1.next_pc == 0x3018U &&
+            blocked_cop1.read_gpr(8U) == 0x12345678U &&
+            blocked_cop1.cop1.fpr == blocked_fprs &&
+            blocked_cop1.cop1.fcr31 == 0x0181FFFFU &&
+            blocked_cop1.retired_cycles == 0U,
+        "recognized scalar COP1 instruction changed state before its gate");
 
   memory.put_word(0x3010U, 0x68e20001U);
   pcpu::CpuState profile(pcpu::CoreId::Main, 0x3010U);
@@ -529,6 +578,82 @@ void test_fail_closed_decode_and_delay_control() {
         "control transfer in a delay slot did not fail before effects");
 }
 
+void test_sync_ordering_barrier() {
+  constexpr std::uint32_t base = 0x3040U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x20U);
+  memory.put_word(base, 0x0000000fU);
+  pcpu::Interpreter interpreter;
+
+  for (const auto core : {pcpu::CoreId::Main, pcpu::CoreId::MediaEngine}) {
+    memory.barrier_result = pcpu::MemoryCapabilityStatus::Success;
+    memory.barrier_count = 0U;
+    pcpu::CpuState state(core, base);
+    state.write_gpr(8U, 0x12345678U);
+    state.hi = 0x11223344U;
+    state.lo = 0x55667788U;
+    state.ll_valid = true;
+    state.ll_address = 0x08801234U;
+    state.cop1.fcr31 = 0x0181ffffU;
+    state.vfpu.source_prefix = {0x12345U, true, true};
+    state.provenance = {"sync.prx", ".text", "pinned sync vector",
+                        "sha256:sync", "loader", 19U};
+    const auto before = state;
+    auto expected = before;
+    expected.pc = base + 4U;
+    expected.next_pc = base + 8U;
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              result.instruction != nullptr &&
+              result.instruction->id ==
+                  psprecomp::allegrex::InstructionId::kSync &&
+              memory.barrier_count == 1U &&
+              memory.last_barrier_reason ==
+                  pcpu::MemoryBarrierReason::Synchronization &&
+              pcpu::same_cpu_state(state, expected),
+          "SYNC did not retire exactly once after one shared ordering barrier");
+  }
+
+  memory.put_word(base, beq(0U, 0U, 2));
+  memory.put_word(base + 4U, 0x0000000fU);
+  memory.barrier_count = 0U;
+  pcpu::CpuState delay(pcpu::CoreId::Main, base);
+  check(interpreter.step(delay, memory).status == pcpu::StepStatus::Retired &&
+            delay.in_delay_slot &&
+            interpreter.step(delay, memory).status ==
+                pcpu::StepStatus::Retired &&
+            memory.barrier_count == 1U &&
+            delay.pc == base + 12U && delay.next_pc == base + 16U &&
+            !delay.in_delay_slot && delay.delay_slot_owner_pc == 0U,
+        "delay-slot SYNC lost ordering or control-flow retirement");
+
+  memory.put_word(base, 0x0000000fU);
+  memory.barrier_result = pcpu::MemoryCapabilityStatus::Rejected;
+  memory.barrier_count = 0U;
+  pcpu::CpuState rejected(pcpu::CoreId::Main, base);
+  rejected.write_gpr(8U, 0x12345678U);
+  rejected.hi = 0x11223344U;
+  rejected.lo = 0x55667788U;
+  rejected.retired_cycles = 23U;
+  rejected.provenance = {"sync.prx", ".text", "rejected barrier",
+                         "sha256:sync", "loader", 20U};
+  const auto before_rejection = rejected;
+  const auto rejected_result = interpreter.step(rejected, memory);
+  auto architectural_after = rejected;
+  architectural_after.fault = before_rejection.fault;
+  architectural_after.runnable = before_rejection.runnable;
+  check(rejected_result.status == pcpu::StepStatus::Faulted &&
+            rejected.fault.kind == pcpu::FaultKind::MemoryBarrierRejected &&
+            rejected.fault.raw_word == 0x0000000fU &&
+            rejected.pc == base && rejected.next_pc == base + 4U &&
+            rejected.retired_cycles == 23U &&
+            memory.barrier_count == 1U &&
+            memory.last_barrier_reason ==
+                pcpu::MemoryBarrierReason::Synchronization &&
+            pcpu::same_cpu_state(architectural_after, before_rejection),
+        "rejected SYNC barrier exposed guest effects or retired");
+}
+
 void test_executable_inventory_and_address_exceptions() {
   pcpu::Interpreter interpreter;
   std::size_t executable = 0U;
@@ -545,13 +670,16 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 115U &&
+  check(executable == 119U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kVpfxs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kEret) &&
-            !interpreter.supports(psprecomp::allegrex::InstructionId::kAdd),
+            interpreter.supports(psprecomp::allegrex::InstructionId::kAdd) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kAddi) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSub) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSync),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -708,8 +836,11 @@ void test_cp0_state_and_exception_return() {
   check(interpreter.step(round_trip, memory).status ==
                 pcpu::StepStatus::ExceptionEntered &&
             (round_trip.cop0.status & 0x18U) == ksu_user &&
-            round_trip.effective_privilege() == pcpu::PrivilegeMode::Kernel,
-        "user exception entry did not preserve KSU under EXL");
+            round_trip.effective_privilege() == pcpu::PrivilegeMode::Kernel &&
+            round_trip.ll_valid &&
+            round_trip.ll_address == 0x08801234U,
+        "user exception entry changed KSU or cleared the reservation before "
+        "the completed return boundary");
   for (std::size_t index = 0U; index < 5U; ++index) {
     check(interpreter.step(round_trip, memory).status ==
               pcpu::StepStatus::Retired,
@@ -719,7 +850,8 @@ void test_cp0_state_and_exception_return() {
             ((round_trip.read_gpr(9U) >> 2U) & 0x1fU) == 8U &&
             (round_trip.read_gpr(9U) & ip2) != 0U &&
             round_trip.read_gpr(10U) == user_pc + 4U &&
-            round_trip.cop0.epc == user_pc + 4U,
+            round_trip.cop0.epc == user_pc + 4U && round_trip.ll_valid &&
+            round_trip.ll_address == 0x08801234U,
         "MFC0/MTC0 handler state did not expose or update exact CP0 words");
   check(interpreter.step(round_trip, memory).status ==
                 pcpu::StepStatus::Retired &&
@@ -728,10 +860,12 @@ void test_cp0_state_and_exception_return() {
             round_trip.cop0.status == (ie | ksu_user | ip2) &&
             round_trip.effective_privilege() == pcpu::PrivilegeMode::User &&
             !round_trip.pending_exception && !round_trip.ll_valid &&
+            round_trip.ll_address == 0x08801234U &&
             round_trip.cop0.bad_virtual_address == 0xdeadbeefU &&
             round_trip.vfpu.source_prefix.raw == 0xabcdeU &&
             round_trip.vfpu.source_prefix.pending,
-        "ERET did not atomically restore user state from EPC");
+        "ERET did not atomically restore user state and invalidate the "
+        "reservation at the completed syscall round-trip boundary");
   check(interpreter.step(round_trip, memory).status ==
                 pcpu::StepStatus::Retired &&
             round_trip.read_gpr(2U) == 7U,
@@ -1639,6 +1773,9 @@ void test_vfpu_prefix_producers() {
     state.next_pc = pc + 4U;
     const auto result = interpreter.step(state, memory);
     check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind ==
+                  pcpu::FaultKind::UnimplementedInstruction &&
+              state.pc == pc && state.next_pc == pc + 4U &&
               state.vfpu.source_prefix.raw == 0x123U &&
               state.vfpu.source_prefix.valid &&
               state.vfpu.source_prefix.pending &&
@@ -1651,7 +1788,7 @@ void test_vfpu_prefix_producers() {
           message);
   };
   unchanged_by_gate(enabled, base + 16U,
-                    "unknown VFPU consumer changed pending prefixes");
+                    "unimplemented VFPU consumer changed state");
   unchanged_by_gate(enabled, base + 20U,
                     "unimplemented MFVC changed pending prefixes");
 
@@ -2063,6 +2200,160 @@ void test_nontrapping_integer_alu_family() {
         "immediate ALU sign/zero extension diverged");
 }
 
+void test_signed_overflow_arithmetic_family() {
+  constexpr std::uint32_t base = 0x3dc0U;
+  constexpr std::uint32_t ebase = 0x88000180U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x20U);
+  pcpu::Interpreter interpreter;
+
+  struct NormalVector final {
+    std::uint32_t word;
+    std::uint32_t left;
+    std::uint32_t right;
+    std::uint32_t expected;
+  };
+  constexpr NormalVector normal_vectors[] = {
+      {r_word(0x20U, 8U, 9U, 10U), 0x7ffffffeU, 1U, 0x7fffffffU},
+      {r_word(0x20U, 8U, 9U, 10U), 0xfffffffeU, 0xffffffffU,
+       0xfffffffdU},
+      {r_word(0x22U, 8U, 9U, 10U), 0x80000001U, 1U, 0x80000000U},
+      {r_word(0x22U, 8U, 9U, 10U), 0x7ffffffeU, 0xffffffffU,
+       0x7fffffffU},
+      {i_word(0x08U, 8U, 10U, 1U), 0x7ffffffeU, 0U, 0x7fffffffU},
+      {i_word(0x08U, 8U, 10U, 0xffffU), 0x80000001U, 0U,
+       0x80000000U},
+  };
+  for (const auto core : {pcpu::CoreId::Main, pcpu::CoreId::MediaEngine}) {
+    for (const auto& vector : normal_vectors) {
+      memory.put_word(base, vector.word);
+      pcpu::CpuState state(core, base);
+      state.write_gpr(8U, vector.left);
+      state.write_gpr(9U, vector.right);
+      state.write_gpr(10U, 0xfeedfaceU);
+      check(interpreter.step(state, memory).status ==
+                    pcpu::StepStatus::Retired &&
+                state.read_gpr(10U) == vector.expected &&
+                state.pc == base + 4U && state.next_pc == base + 8U &&
+                !state.pending_exception,
+            "non-overflowing ADD/ADDI/SUB diverged across CPU profiles");
+    }
+  }
+
+  struct OverflowVector final {
+    std::uint32_t word;
+    std::uint32_t left;
+    std::uint32_t right;
+  };
+  constexpr OverflowVector overflow_vectors[] = {
+      {r_word(0x20U, 8U, 9U, 10U), 0x7fffffffU, 1U},
+      {r_word(0x20U, 8U, 9U, 8U), 0x80000000U, 0xffffffffU},
+      {r_word(0x22U, 8U, 9U, 9U), 0x80000000U, 1U},
+      {r_word(0x22U, 8U, 9U, 0U), 0x7fffffffU, 0xffffffffU},
+      {i_word(0x08U, 8U, 8U, 1U), 0x7fffffffU, 0U},
+      {i_word(0x08U, 8U, 0U, 0xffffU), 0x80000000U, 0U},
+  };
+  for (const auto& vector : overflow_vectors) {
+    memory.put_word(base, vector.word);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.cop0.status = 0x10000001U;
+    state.set_base_privilege(pcpu::PrivilegeMode::User);
+    state.cop0.cause = 0x0000fc7cU;
+    state.cop0.bad_virtual_address = 0xdeadbeefU;
+    state.cop0.exception_base = ebase;
+    state.cop0.sccode = 0x2468ace0U;
+    state.write_gpr(10U, 0xfeedfaceU);
+    state.write_gpr(8U, vector.left);
+    state.write_gpr(9U, vector.right);
+    state.hi = 0x11223344U;
+    state.lo = 0x55667788U;
+    state.ll_valid = true;
+    state.ll_address = 0x08801234U;
+    state.write_fpr(31U, 0x7fa12345U);
+    state.cop1.fcr31 = 0x0181ffffU;
+    state.vfpu.source_prefix = {0x12345U, true, true};
+    state.vfpu.target_prefix = {0x54321U, true, true};
+    state.vfpu.destination_prefix = {0x987U, true, true};
+    state.provenance = {"overflow.prx", ".text", "pinned overflow vector",
+                        "sha256:overflow", "loader", 17U};
+    state.retired_cycles = 41U;
+    const auto gprs_before = state.gpr;
+    const auto fprs_before = state.cop1.fpr;
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::ExceptionEntered &&
+              result.raw_word == vector.word &&
+              result.instruction != nullptr &&
+              ((state.cop0.cause >> 2U) & 0x1fU) == 12U &&
+              (state.cop0.cause & 0x80000000U) == 0U &&
+              (state.cop0.cause & 0x0000fc00U) == 0x0000fc00U &&
+              state.cop0.epc == base &&
+              state.cop0.status == 0x10000013U &&
+              state.cop0.bad_virtual_address == 0xdeadbeefU &&
+              state.cop0.sccode == 0x2468ace0U &&
+              state.pc == ebase && state.next_pc == ebase + 4U &&
+              state.gpr == gprs_before &&
+              state.hi == 0x11223344U && state.lo == 0x55667788U &&
+              state.ll_valid && state.ll_address == 0x08801234U &&
+              state.cop1.fpr == fprs_before &&
+              state.cop1.fcr31 == 0x0181ffffU &&
+              state.vfpu.source_prefix.raw == 0x12345U &&
+              state.vfpu.source_prefix.valid &&
+              state.vfpu.source_prefix.pending &&
+              state.vfpu.target_prefix.raw == 0x54321U &&
+              state.vfpu.target_prefix.valid &&
+              state.vfpu.target_prefix.pending &&
+              state.vfpu.destination_prefix.raw == 0x987U &&
+              state.vfpu.destination_prefix.valid &&
+              state.vfpu.destination_prefix.pending &&
+              state.provenance.module == "overflow.prx" &&
+              state.provenance.segment == ".text" &&
+              state.provenance.edge == "pinned overflow vector" &&
+              state.provenance.post_relocation_digest ==
+                  "sha256:overflow" &&
+              state.provenance.last_executable_writer == "loader" &&
+              state.provenance.instruction_visibility_epoch == 17U &&
+              state.retired_cycles == 41U &&
+              state.pending_exception && state.runnable &&
+              state.fault.kind == pcpu::FaultKind::None,
+          "signed arithmetic overflow did not enter ExcCode 12 before effects");
+  }
+
+  memory.put_word(base, beq(0U, 0U, 2));
+  memory.put_word(base + 4U, r_word(0x20U, 8U, 9U, 10U));
+  pcpu::CpuState delay(pcpu::CoreId::Main, base);
+  delay.cop0.exception_base = ebase;
+  delay.write_gpr(8U, 0x7fffffffU);
+  delay.write_gpr(9U, 1U);
+  delay.write_gpr(10U, 0xfeedfaceU);
+  check(interpreter.step(delay, memory).status == pcpu::StepStatus::Retired &&
+            interpreter.step(delay, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            delay.cop0.epc == base &&
+            ((delay.cop0.cause >> 2U) & 0x1fU) == 12U &&
+            (delay.cop0.cause & 0x80000000U) != 0U &&
+            delay.read_gpr(10U) == 0xfeedfaceU &&
+            delay.pc == ebase && delay.next_pc == ebase + 4U &&
+            !delay.in_delay_slot && delay.delay_slot_owner_pc == 0U,
+        "delay-slot arithmetic overflow lost owner EPC/BD or wrote RD");
+
+  memory.put_word(base + 8U, i_word(0x08U, 8U, 10U, 1U));
+  pcpu::CpuState nested(pcpu::CoreId::MediaEngine, base + 8U);
+  nested.cop0.status = (1U << 1U) | (1U << 22U);
+  nested.cop0.cause = 0x80005554U;
+  nested.cop0.epc = 0x81234560U;
+  nested.write_gpr(8U, 0x7fffffffU);
+  nested.write_gpr(10U, 0xfeedfaceU);
+  check(interpreter.step(nested, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            nested.cop0.epc == 0x81234560U &&
+            ((nested.cop0.cause >> 2U) & 0x1fU) == 12U &&
+            (nested.cop0.cause & 0x80000000U) != 0U &&
+            nested.read_gpr(10U) == 0xfeedfaceU &&
+            nested.pc == 0xbfc00200U &&
+            nested.next_pc == 0xbfc00204U,
+        "nested-EXL arithmetic overflow overwrote EPC/BD or destination");
+}
+
 void test_multiply_divide_unit_family() {
   constexpr std::uint32_t base = 0x3e00U;
   SparseMemory memory;
@@ -2183,14 +2474,13 @@ void test_multiply_divide_unit_family() {
             divu.hi == 0x80000000U && divu.lo == 0U,
         "normal or hardware-derived division vectors diverged");
 
-  // cpu_alu.expected reports HI=0xffffffff for DIV(1,-1), while ordinary
-  // signed remainder and both independent emulators report HI=0. Preserve the
-  // explicit compatibility choice above until a focused hardware probe
-  // resolves that corpus conflict.
+  // cpu_alu.expected cannot report HI for DIV(1,-1): its signed LO=-1 is
+  // converted to 64 bits before OR-packing and forces the printed upper half
+  // to ones. The separate hardware record confirms HI=0, so the packed corpus
+  // row is not conflicting evidence.
 
-  // PPSSPP-compatible provisional policy for architecturally exceptional
-  // inputs. Keep them out of host / and % so neither signed overflow nor
-  // division by zero is possible; the missing hardware oracle stays explicit.
+  // Exact hardware-observed exceptional-input vectors. Keep them out of host
+  // / and % so neither signed overflow nor division by zero reaches host UB.
   const auto div_zero_positive =
       execute(r_word(0x1aU, 8U, 9U, 0U), 0x1234U, 0U);
   const auto div_zero_negative =
@@ -2209,9 +2499,9 @@ void test_multiply_divide_unit_family() {
             divu_zero_small.lo == 0xffffU &&
             divu_zero_large.hi == 0x10000U &&
             divu_zero_large.lo == 0xffffffffU &&
-            div_overflow.hi == 0xffffffffU &&
+            div_overflow.hi == 0U &&
             div_overflow.lo == 0x80000000U,
-        "provisional exceptional division policy diverged");
+        "hardware-derived exceptional division policy diverged");
 }
 
 void test_special3_scalar_family() {
@@ -3465,6 +3755,7 @@ int main() {
     test_exact_cpu_state_equality();
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
+    test_sync_ordering_barrier();
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();
@@ -3474,6 +3765,7 @@ int main() {
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();
     test_branch_and_likely_family();
+    test_signed_overflow_arithmetic_family();
     test_nontrapping_integer_alu_family();
     test_multiply_divide_unit_family();
     test_special3_scalar_family();
