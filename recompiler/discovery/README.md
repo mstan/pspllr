@@ -128,9 +128,6 @@ owners. Every retained owning, alias, and expansion edge is asserted bounded;
 the former recursively hex-embedded ancestry grew exponentially on this real
 walk. The frontier reaches the nested formatting, mask emission, report
 helper, worker, initialization, and output-loop paths through `0x0880bda4`.
-This is still replayable discovery evidence only: it does not emit the shared
-bodies or wrappers, build the compiled registry, resolve indirect edges, or
-claim a runnable reachable image.
 
 `plan_rooted_discovery_successor_bindings` performs one more complete replay
 and accounts for every consumed static queue edge exactly once. Ordinary and
@@ -140,3 +137,18 @@ final shared target owner and exact word offset. Expanded owners use their new
 shared-host identity for both incoming and outgoing runtime provenance; the
 old natural symbol remains a suffix wrapper. Pending and unresolved edges are
 absent. Mutated graph evidence rejects before returning bindings.
+
+`plan_rooted_discovery_compiled_program` converts that replay into 147 stable
+owner artifacts. Natural, grouped, existing-alias, and backward-expansion
+entries become canonically sorted wrappers with globally sequential nonzero
+implementation IDs. Every consumed successor is expanded across all wrappers
+of its source body and resolves to the exact target wrapper ID.
+`emit_rooted_compiled_program_c` then emits one shared body per artifact,
+every exact wrapper descriptor, the data-only C manifest, and an integer-only
+invocation switch. The complete real graph emits byte-identically on repeat;
+mutated owners, artifact IDs, wrapper IDs/offsets/symbols, or successor
+records reject without returning partial source. A smaller generated C11
+fixture compiles under the normal warning gate and executes host, suffix, and
+terminal wrappers against the interpreter. Registry construction, recursive
+worklist completion, indirect-target resolution, and runnable reachable-image
+execution remain later seams.

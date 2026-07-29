@@ -67,6 +67,18 @@ extern "C" int psprecomp_generated_general_main_bgez_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_bgtz_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_shared_host(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_shared_suffix(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_shared_terminal(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" const PspCompiledProgramManifestV1*
+psprecomp_generated_general_main_shared_program_manifest(void);
+extern "C" std::uint32_t
+psprecomp_generated_general_main_shared_program_invoke(
+    std::uint32_t implementation_id, PspCompiledRuntime* runtime,
+    PspCompiledExitV1* exit, int* generated_result);
 extern "C" const PspCompiledProgramManifestV1*
 psprecomp_general_main_mixed_manifest(void);
 extern "C" std::uint32_t psprecomp_general_main_mixed_invoke(
@@ -180,6 +192,30 @@ class GeneratedProgram final : public pdispatch::CompiledProgramAdapter {
     int generated_result = 0;
     const auto status = psprecomp_general_main_mixed_invoke(
         implementation_id, &runtime, &output, &generated_result);
+    return {static_cast<PspCompiledInvokeStatus>(status), generated_result};
+  }
+
+  std::size_t calls{};
+  pdispatch::CompiledImplementationId last_id{};
+};
+
+class SharedGeneratedProgram final
+    : public pdispatch::CompiledProgramAdapter {
+ public:
+  const PspCompiledProgramManifestV1* manifest() const noexcept override {
+    return psprecomp_generated_general_main_shared_program_manifest();
+  }
+
+  pdispatch::CompiledInvocationResult invoke(
+      const pdispatch::CompiledImplementationId implementation_id,
+      PspCompiledRuntime& runtime,
+      PspCompiledExitV1& output) noexcept override {
+    ++calls;
+    last_id = implementation_id;
+    int generated_result = 0;
+    const auto status =
+        psprecomp_generated_general_main_shared_program_invoke(
+            implementation_id, &runtime, &output, &generated_result);
     return {static_cast<PspCompiledInvokeStatus>(status), generated_result};
   }
 
@@ -362,6 +398,157 @@ void generated_likely_branch_differential() {
               runtime.quiescent_for_handoff(),
           "taken generated BEQL did not guard its live delay");
   }
+}
+
+void generated_shared_entry_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004800);
+  constexpr std::array<std::uint32_t, 4U> words{
+      UINT32_C(0x24080001), UINT32_C(0x24090002),
+      UINT32_C(0x11090002), UINT32_C(0x240a0003)};
+  struct Case final {
+    std::uint32_t word_offset;
+    GeneratedBlock generated;
+    const char* label;
+  };
+  const std::array<Case, 3U> cases{{
+      {0U, psprecomp_generated_general_main_shared_host, "shared host"},
+      {1U, psprecomp_generated_general_main_shared_suffix, "shared suffix"},
+      {2U, psprecomp_generated_general_main_shared_terminal,
+       "shared terminal"},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  const auto* manifest =
+      psprecomp_generated_general_main_shared_program_manifest();
+  check(
+      manifest != nullptr &&
+          manifest->abi_version ==
+              PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION &&
+          manifest->artifact_count == 1U &&
+          manifest->artifacts != nullptr &&
+          manifest->artifacts[0].profile ==
+              PSPRECOMP_COMPILED_PROFILE_MAIN &&
+          manifest->artifacts[0].span_count == 1U &&
+          manifest->artifacts[0].spans[0].begin == kPc &&
+          manifest->artifacts[0].spans[0].end == kPc + 16U &&
+          manifest->artifacts[0].entry_count == cases.size() &&
+          manifest->artifacts[0].entries[0].implementation_id == 1U &&
+          manifest->artifacts[0].entries[1].implementation_id == 2U &&
+          manifest->artifacts[0].entries[2].implementation_id == 3U &&
+          manifest->artifacts[0].entries[0].block->entry_pc == kPc &&
+          manifest->artifacts[0].entries[1].block->entry_pc == kPc + 4U &&
+          manifest->artifacts[0].entries[2].block->entry_pc == kPc + 8U,
+      "shared generated program manifest lost exact artifact geometry");
+  check(
+      psprecomp_generated_general_main_shared_program_invoke(
+          4U, nullptr, nullptr, nullptr) ==
+              PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID &&
+          psprecomp_generated_general_main_shared_program_invoke(
+              2U, nullptr, nullptr, nullptr) ==
+              PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT,
+      "shared generated invocation switch lost ID-first rejection");
+
+  for (const auto& test : cases) {
+    const auto entry_pc = kPc + test.word_offset * 4U;
+    auto make_state = [&] {
+      auto state = likely_state(entry_pc, "general_main_shared_body");
+      if (test.word_offset >= 1U) state.write_gpr(8U, 1U);
+      if (test.word_offset >= 2U) state.write_gpr(9U, 2U);
+      return state;
+    };
+    auto make_memory = [&] {
+      TestMemory memory;
+      for (std::size_t index = 0U; index < words.size(); ++index) {
+        memory.words[kPc + static_cast<std::uint32_t>(index * 4U)] =
+            words[index];
+      }
+      return memory;
+    };
+    const auto retire_count = words.size() - test.word_offset;
+    auto expected = make_state();
+    auto expected_memory = make_memory();
+    for (std::size_t index = 0U; index < retire_count; ++index) {
+      const auto step = interpreter.step(expected, expected_memory);
+      check(step.status == pcpu::StepStatus::Retired,
+            std::string(test.label) +
+                " interpreter reference did not retire");
+      expected.retired_cycles += timing.cost(step.instruction);
+    }
+
+    auto compiled = make_state();
+    auto memory = make_memory();
+    PspCompiledRuntime runtime(
+        compiled, memory, timing, retire_count);
+    PspCompiledExitV1 output{};
+    int generated_result = 0;
+    const bool invoked =
+        test.word_offset == 1U
+            ? psprecomp_generated_general_main_shared_program_invoke(
+                  2U, &runtime, &output, &generated_result) ==
+                  PSPRECOMP_COMPILED_INVOKE_DISPATCHED
+            : (generated_result =
+                   test.generated(&runtime, &output),
+               true);
+    check(invoked && generated_result != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == retire_count &&
+              memory.fetches == retire_count &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          std::string(test.label) +
+              " diverged through the shared generated body");
+  }
+
+  auto expected = likely_state(kPc + 4U, "general_main_shared_body");
+  expected.write_gpr(8U, 1U);
+  TestMemory expected_memory;
+  for (std::size_t index = 0U; index < words.size(); ++index) {
+    expected_memory.words[kPc + static_cast<std::uint32_t>(index * 4U)] =
+        words[index];
+  }
+  for (std::size_t index = 0U; index < 3U; ++index) {
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "shared dispatcher reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+  }
+  auto dispatched = likely_state(kPc + 4U, "general_main_shared_body");
+  dispatched.write_gpr(8U, 1U);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  TestMemory dispatched_memory;
+  for (std::size_t index = 0U; index < words.size(); ++index) {
+    dispatched_memory
+        .words[kPc + static_cast<std::uint32_t>(index * 4U)] =
+        words[index];
+  }
+  pdispatch::CompiledBlockRegistry registry(
+      {{
+          "general_main_shared_body_artifact",
+          pcpu::CoreId::Main,
+          dispatched.provenance,
+          {{kPc, kPc + 16U}},
+          {
+              {1U, kPc, kPc + 4U, 0U, false},
+              {2U, kPc + 4U, kPc + 8U, 0U, false},
+              {3U, kPc + 8U, kPc + 12U, 0U, false},
+          },
+      }});
+  SharedGeneratedProgram program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CooperativeScheduler scheduler;
+  const auto summary = dispatcher.run(
+      dispatched, media_engine, dispatched_memory, interpreter, scheduler,
+      3U, timing);
+  check(
+      summary.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+          summary.instructions == 3U &&
+          summary.implementation_id == 2U && program.calls == 1U &&
+          program.last_id == 2U &&
+          pcpu::same_cpu_state(dispatched, expected) &&
+          dispatched_memory.words == expected_memory.words,
+      "shared suffix manifest did not bind and execute through dispatch");
 }
 
 void generated_lui_delay_differential() {
@@ -1467,6 +1654,7 @@ void generated_lw_delay_differential() {
 
 int main() {
   generated_likely_branch_differential();
+  generated_shared_entry_differential();
   generated_lui_delay_differential();
   generated_sll_differential();
   generated_sltu_differential();

@@ -1,4 +1,5 @@
 #include "c_emitter.hpp"
+#include "rooted_block_planner.hpp"
 
 #include <cstdint>
 #include <fstream>
@@ -7,6 +8,7 @@
 #include <vector>
 
 namespace precomp = psprecomp::recompiler;
+namespace pdiscovery = psprecomp::recompiler::discovery;
 
 namespace {
 
@@ -332,6 +334,35 @@ int main(int argc, char** argv) {
     std::cerr << bgtz_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest shared_request{
+      {UINT32_C(0x24080001), UINT32_C(0x24090002),
+       UINT32_C(0x11090002), UINT32_C(0x240a0003)},
+      UINT32_C(0x00004800),
+      likely_identity("general_main_shared_body"),
+      false,
+      0U};
+  pdiscovery::RootedCompiledProgramPlan shared_program;
+  shared_program.status =
+      pdiscovery::RootedCompiledProgramPlanStatus::Success;
+  shared_program.artifacts.push_back(
+      {0U,
+       "general_main_shared_body_artifact",
+       shared_request,
+       {
+           {1U, UINT32_C(0x00004800), 0U,
+            "general_main_shared_host"},
+           {2U, UINT32_C(0x00004804), 1U,
+            "general_main_shared_suffix"},
+           {3U, UINT32_C(0x00004808), 2U,
+            "general_main_shared_terminal"},
+       }});
+  const auto shared_program_result =
+      pdiscovery::emit_rooted_compiled_program_c(
+          shared_program, "general_main_shared_program");
+  if (!shared_program_result.succeeded()) {
+    std::cerr << shared_program_result.diagnostic.message << '\n';
+    return 1;
+  }
   std::ofstream output(argv[1], std::ios::binary | std::ios::trunc);
   if (!output) {
     std::cerr << "could not open generated C output\n";
@@ -392,6 +423,9 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(bgez_result.source.size()));
   output.write(bgtz_result.source.data(),
                static_cast<std::streamsize>(bgtz_result.source.size()));
+  output.write(
+      shared_program_result.source.data(),
+      static_cast<std::streamsize>(shared_program_result.source.size()));
   output << R"MANIFEST(
 
 #include "compiled_program.h"

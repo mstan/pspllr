@@ -10,6 +10,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -111,7 +112,8 @@ bool valid_c_symbol_stem(const std::string_view value) noexcept {
 static CEmitResult process_main_block_c(
     const CMainBlockRequest& request, const bool emit_source,
     bool* const has_terminal, std::size_t* const terminal_word_index,
-    std::optional<CMainTerminalEvidence>* const terminal_evidence) {
+    std::optional<CMainTerminalEvidence>* const terminal_evidence,
+    const std::vector<CMainSharedEntry>* const shared_entries) {
   if (terminal_evidence != nullptr) terminal_evidence->reset();
   constexpr std::size_t kMaximumInstructionCount = 128U;
   const auto& words = request.words;
@@ -504,6 +506,54 @@ static CEmitResult process_main_block_c(
     return result;
   }
 
+  std::vector<CMainSharedEntry> canonical_shared_entries;
+  if (shared_entries != nullptr) {
+    canonical_shared_entries = *shared_entries;
+    std::sort(
+        canonical_shared_entries.begin(),
+        canonical_shared_entries.end(),
+        [](const CMainSharedEntry& left,
+           const CMainSharedEntry& right) {
+          return std::tie(left.pc, left.symbol_stem) <
+                 std::tie(right.pc, right.symbol_stem);
+        });
+    if (canonical_shared_entries.empty() ||
+        canonical_shared_entries.front().pc != base_pc) {
+      return reject(
+          CEmitStatus::InvalidRequest, base_pc, 0U,
+          "shared Main body requires its natural base entry");
+    }
+    for (std::size_t index = 0U;
+         index < canonical_shared_entries.size(); ++index) {
+      const auto& entry = canonical_shared_entries[index];
+      if (!valid_c_symbol_stem(entry.symbol_stem) ||
+          entry.pc < base_pc || (entry.pc - base_pc) % 4U != 0U) {
+        return reject(
+            CEmitStatus::InvalidRequest, entry.pc, 0U,
+            "shared Main wrapper is invalid or outside the aligned body");
+      }
+      const auto word_offset =
+          static_cast<std::size_t>((entry.pc - base_pc) / 4U);
+      if (word_offset >= words.size() ||
+          (controlled && word_offset > terminal_index)) {
+        return reject(
+            CEmitStatus::InvalidRequest, entry.pc,
+            word_offset < words.size() ? words[word_offset] : 0U,
+            "shared Main wrapper enters a delay slot or leaves the body");
+      }
+      for (std::size_t prior = 0U; prior < index; ++prior) {
+        if (canonical_shared_entries[prior].pc == entry.pc ||
+            canonical_shared_entries[prior].symbol_stem ==
+                entry.symbol_stem) {
+          return reject(
+              CEmitStatus::InvalidRequest, entry.pc, 0U,
+              "shared Main wrapper PC or symbol is duplicated");
+        }
+      }
+    }
+  }
+
+  const bool shared_body = shared_entries != nullptr;
   const auto descriptor_symbol =
       "psprecomp_" + identity.symbol_stem + "_block";
   const auto function_symbol =
@@ -516,32 +566,64 @@ static CEmitResult process_main_block_c(
   source << "/* Deterministically generated general Main block by PSPrecomp; "
             "do not edit. */\n"
          << "#include <stdint.h>\n"
-         << "#include \"compiled_runtime.h\"\n\n"
-         << "static const PspCompiledBlockV1 " << descriptor_symbol << " = {\n"
-         << "  PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,\n"
-         << "  (uint32_t)sizeof(PspCompiledBlockV1),\n"
-         << "  " << hex32(base_pc) << ", " << hex32(base_pc + 4U)
-         << ", UINT32_C(0),\n"
-         << "  PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(0), UINT32_C(0),\n"
-         << "  UINT64_C(" << identity.instruction_visibility_epoch << "), "
-         << c_string_literal(identity.module) << ", "
-         << c_string_literal(identity.segment) << ", "
-         << c_string_literal(identity.edge) << ", "
-         << c_string_literal(identity.post_relocation_digest) << ", "
-         << c_string_literal(identity.last_executable_writer) << "\n"
-         << "};\n\n"
-         << "int " << function_symbol
-         << "(PspCompiledRuntime *runtime, PspCompiledExitV1 *exit) {\n"
-         << "  uint32_t left = UINT32_C(0);\n"
-         << "  uint32_t right = UINT32_C(0);\n";
+         << "#include \"compiled_runtime.h\"\n\n";
+  const auto append_descriptor =
+      [&](const std::string& symbol_stem,
+          const std::uint32_t entry_pc) {
+        source << "static const PspCompiledBlockV1 psprecomp_"
+               << symbol_stem << "_block = {\n"
+               << "  PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,\n"
+               << "  (uint32_t)sizeof(PspCompiledBlockV1),\n"
+               << "  " << hex32(entry_pc) << ", "
+               << hex32(entry_pc + 4U) << ", UINT32_C(0),\n"
+               << "  PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(0), "
+                  "UINT32_C(0),\n"
+               << "  UINT64_C("
+               << identity.instruction_visibility_epoch << "), "
+               << c_string_literal(identity.module) << ", "
+               << c_string_literal(identity.segment) << ", "
+               << c_string_literal(identity.edge) << ", "
+               << c_string_literal(identity.post_relocation_digest)
+               << ", "
+               << c_string_literal(identity.last_executable_writer)
+               << "\n"
+               << "};\n\n";
+      };
+  if (shared_body) {
+    for (const auto& entry : canonical_shared_entries) {
+      append_descriptor(entry.symbol_stem, entry.pc);
+    }
+    source << "static int " << function_symbol
+           << "_shared_body(PspCompiledRuntime *runtime,\n"
+           << "    PspCompiledExitV1 *exit, uint32_t word_offset) {\n"
+           << "  uint32_t left = UINT32_C(0);\n"
+           << "  uint32_t right = UINT32_C(0);\n";
+  } else {
+    append_descriptor(identity.symbol_stem, base_pc);
+    source << "int " << function_symbol
+           << "(PspCompiledRuntime *runtime, PspCompiledExitV1 *exit) {\n"
+           << "  uint32_t left = UINT32_C(0);\n"
+           << "  uint32_t right = UINT32_C(0);\n";
+  }
   if (likely_branch) {
     source << "  uint32_t delay_executes = UINT32_C(0);\n";
   }
-  source
-         << "  (void)left;\n"
-         << "  (void)right;\n"
-         << "  if (!psprecomp_compiled_enter(runtime, &" << descriptor_symbol
-         << ", exit)) return 0;\n";
+  source << "  (void)left;\n"
+         << "  (void)right;\n";
+  if (shared_body) {
+    source << "  switch (word_offset) {\n";
+    for (const auto& entry : canonical_shared_entries) {
+      source << "    case UINT32_C("
+             << (entry.pc - base_pc) / 4U
+             << "): goto psprecomp_word_"
+             << (entry.pc - base_pc) / 4U << ";\n";
+    }
+    source << "    default: return 0;\n"
+           << "  }\n";
+  } else {
+    source << "  if (!psprecomp_compiled_enter(runtime, &"
+           << descriptor_symbol << ", exit)) return 0;\n";
+  }
 
   const auto append_linear =
       [&source, &words, base_pc](const ValidatedInstruction& instruction,
@@ -738,12 +820,28 @@ static CEmitResult process_main_block_c(
                   "return 0;\n";
       };
 
+  const auto shared_entry_at =
+      [&](const std::size_t index) {
+        return shared_body &&
+               std::any_of(
+                   canonical_shared_entries.begin(),
+                   canonical_shared_entries.end(),
+                   [&](const CMainSharedEntry& entry) {
+                     return (entry.pc - base_pc) / 4U == index;
+                   });
+      };
   for (std::size_t index = 0U; index < body_end; ++index) {
+    if (shared_entry_at(index)) {
+      source << "psprecomp_word_" << index << ":\n";
+    }
     append_linear(instructions[index], index, "  ");
   }
   if (controlled) {
     const auto terminal_pc =
         base_pc + static_cast<std::uint32_t>(terminal_index * 4U);
+    if (shared_entry_at(terminal_index)) {
+      source << "psprecomp_word_" << terminal_index << ":\n";
+    }
     if (likely_branch) {
       source << "  if (!psprecomp_compiled_execute_main_likely_branch(\n"
              << "          runtime, " << hex32(terminal_pc) << ", "
@@ -763,6 +861,22 @@ static CEmitResult process_main_block_c(
   }
   source << "  return psprecomp_compiled_leave(runtime, exit);\n"
          << "}\n";
+  if (shared_body) {
+    for (const auto& entry : canonical_shared_entries) {
+      const auto word_offset = (entry.pc - base_pc) / 4U;
+      source << "\nint psprecomp_generated_" << entry.symbol_stem
+             << "(PspCompiledRuntime *runtime, "
+                "PspCompiledExitV1 *exit) {\n"
+             << "  if (!psprecomp_compiled_enter(runtime, "
+                "&psprecomp_"
+             << entry.symbol_stem
+             << "_block, exit)) return 0;\n"
+             << "  return " << function_symbol
+             << "_shared_body(runtime, exit, UINT32_C("
+             << word_offset << "));\n"
+             << "}\n";
+    }
+  }
 
   CEmitResult result;
   result.status = CEmitStatus::Success;
@@ -791,8 +905,9 @@ CMainBlockPlanResult plan_main_block_prefix(
     bool has_terminal = false;
     std::size_t terminal_index = count;
     std::optional<CMainTerminalEvidence> terminal;
-    auto validation = process_main_block_c(candidate, false, &has_terminal,
-                                           &terminal_index, &terminal);
+    auto validation = process_main_block_c(
+        candidate, false, &has_terminal, &terminal_index, &terminal,
+        nullptr);
     if (validation.succeeded()) {
       if (!has_terminal) {
         terminal_needs_delay = false;
@@ -826,7 +941,15 @@ CMainBlockPlanResult plan_main_block_prefix(
 }
 
 CEmitResult emit_main_block_c(const CMainBlockRequest& request) {
-  return process_main_block_c(request, true, nullptr, nullptr, nullptr);
+  return process_main_block_c(
+      request, true, nullptr, nullptr, nullptr, nullptr);
+}
+
+CEmitResult emit_main_shared_block_c(
+    const CMainBlockRequest& request,
+    std::vector<CMainSharedEntry> entries) {
+  return process_main_block_c(
+      request, true, nullptr, nullptr, nullptr, &entries);
 }
 
 CEmitResult emit_main_call_block_c(const CMainCallBlockRequest& request) {

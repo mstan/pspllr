@@ -84,6 +84,16 @@ architectural retirement, and leaves at the transfer target. An untaken
 likely branch annuls the delay before its word or data address is touched.
 `LBU` remains linear-only in this tranche.
 
+`emit_main_shared_block_c` uses that same complete validation pass for one
+owner with multiple ordinary entry PCs. It canonicalizes the entry set,
+requires the natural base, rejects duplicate/unaligned/out-of-span entries
+and delay-slot entry, and emits the instruction body exactly once. Each public
+wrapper owns its own immutable descriptor, performs exact runtime entry at its
+PC, and selects only its validated instruction label in the internal body.
+Permuting the supplied wrappers is byte-stable. Generated-C differentials
+enter the same four-word body at its host, linear suffix, and terminal control
+and match the interpreter from every frontier.
+
 The focused mixed-block fixture also emits a C11 program manifest whose
 integer ID is bound to the exact generated descriptor. The production
 registry and outer Main dispatcher select and invoke that generated body once,

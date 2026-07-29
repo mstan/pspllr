@@ -811,6 +811,100 @@ void test_general_main_block_emitter() {
       "does not admit standalone delay-slot entries");
 }
 
+void test_shared_main_block_emitter() {
+  constexpr std::uint32_t base_pc = UINT32_C(0x08808000);
+  const auto request = main_block_request(
+      {addiu(8U, 0U, 1), addiu(9U, 0U, 2), beq(8U, 9U, 2),
+       addiu(10U, 0U, 3)},
+      "shared_body_fixture", base_pc);
+  const std::vector<precomp::CMainSharedEntry> canonical_entries{
+      {base_pc, "shared_host_entry"},
+      {base_pc + 4U, "shared_suffix_entry"},
+      {base_pc + 8U, "shared_terminal_entry"},
+  };
+  const std::vector<precomp::CMainSharedEntry> permuted_entries{
+      {base_pc + 8U, "shared_terminal_entry"},
+      {base_pc, "shared_host_entry"},
+      {base_pc + 4U, "shared_suffix_entry"},
+  };
+  const auto emitted =
+      precomp::emit_main_shared_block_c(request, canonical_entries);
+  const auto permuted =
+      precomp::emit_main_shared_block_c(request, permuted_entries);
+  check(emitted.succeeded(), emitted.diagnostic.message);
+  check(permuted.succeeded() && emitted.source == permuted.source,
+        "shared Main wrapper order changed deterministic C output");
+  check(
+      count_occurrences(
+          emitted.source,
+          "static int psprecomp_generated_shared_body_fixture_shared_body(") ==
+              1U &&
+          count_occurrences(
+              emitted.source,
+              "int psprecomp_generated_shared_host_entry(") == 1U &&
+          count_occurrences(
+              emitted.source,
+              "int psprecomp_generated_shared_suffix_entry(") == 1U &&
+          count_occurrences(
+              emitted.source,
+              "int psprecomp_generated_shared_terminal_entry(") == 1U &&
+          count_occurrences(emitted.source,
+                            "\"general-main-block-test\"") == 3U &&
+          count_occurrences(emitted.source,
+                            "UINT32_C(0x24090002)") == 1U &&
+          emitted.source.find(
+              "case UINT32_C(0): goto psprecomp_word_0;") !=
+              std::string::npos &&
+          emitted.source.find(
+              "case UINT32_C(1): goto psprecomp_word_1;") !=
+              std::string::npos &&
+          emitted.source.find(
+              "case UINT32_C(2): goto psprecomp_word_2;") !=
+              std::string::npos &&
+          emitted.source.find("psprecomp_word_3:") == std::string::npos,
+      "shared Main emission duplicated its body or lost exact wrappers");
+
+  const auto expect_shared_rejection =
+      [&](std::vector<precomp::CMainSharedEntry> entries,
+          const std::string& diagnostic_fragment) {
+        const auto result =
+            precomp::emit_main_shared_block_c(request, std::move(entries));
+        check(!result.succeeded() &&
+                  result.status == precomp::CEmitStatus::InvalidRequest &&
+                  result.source.empty() &&
+                  result.diagnostic.message.find(diagnostic_fragment) !=
+                      std::string::npos,
+              "invalid shared Main entry set lost its atomic rejection");
+      };
+  expect_shared_rejection({}, "natural base entry");
+  expect_shared_rejection(
+      {{base_pc + 4U, "shared_suffix_entry"}}, "natural base entry");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc, "shared_duplicate_pc"}},
+      "PC or symbol is duplicated");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc + 4U, "shared_host_entry"}},
+      "PC or symbol is duplicated");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc + 12U, "shared_delay_entry"}},
+      "enters a delay slot");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc + 16U, "shared_past_end"}},
+      "leaves the body");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc + 2U, "shared_unaligned"}},
+      "invalid or outside");
+  expect_shared_rejection(
+      {{base_pc, "shared_host_entry"},
+       {base_pc + 4U, "shared-invalid-symbol"}},
+      "invalid or outside");
+}
+
 void test_main_call_block_emitter() {
   const precomp::CMainCallBlockRequest request{
       cpu_branch_call_block(), kCpuBranchBasePc, cpu_branch_identity()};
@@ -1831,6 +1925,7 @@ void expect_rejection(const std::vector<std::uint32_t>& words,
 
 void run_tests() {
   test_general_main_block_emitter();
+  test_shared_main_block_emitter();
   test_main_call_block_emitter();
   const auto first =
       precomp::emit_closed_main_c(framebuffer_program(), kBasePc);

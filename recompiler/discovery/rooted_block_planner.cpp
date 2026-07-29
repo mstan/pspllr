@@ -3680,4 +3680,529 @@ plan_rooted_discovery_successor_bindings(
   return result;
 }
 
+RootedCompiledProgramPlan
+plan_rooted_discovery_compiled_program(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph) {
+  const auto reject =
+      [](const RootedCompiledProgramPlanStatus status,
+         std::string diagnostic) {
+    RootedCompiledProgramPlan result;
+    result.status = status;
+    result.diagnostic = std::move(diagnostic);
+    return result;
+  };
+
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject(
+        RootedCompiledProgramPlanStatus::InvalidGraph,
+        "compiled-program planning requires an exact replayed graph: " +
+            replay_diagnostic);
+  }
+  const auto successor_bindings =
+      plan_rooted_discovery_successor_bindings(
+          loaded, catalog, replayed->graph);
+  if (!successor_bindings.succeeded()) {
+    return reject(
+        RootedCompiledProgramPlanStatus::InvalidGraph,
+        "compiled-program successor replay failed: " +
+            successor_bindings.diagnostic);
+  }
+
+  const auto owner_count =
+      replayed->graph.nodes.size() + 1U;
+  std::vector<std::vector<RootedCompiledEntryPlan>>
+      owner_entries(owner_count);
+  const auto add_entry =
+      [&](const std::uint32_t owner_node_id,
+          const std::uint32_t pc,
+          const std::string& symbol_stem) -> bool {
+    if (owner_node_id >= owner_entries.size() ||
+        !valid_c_symbol_stem(symbol_stem)) {
+      return false;
+    }
+    owner_entries[owner_node_id].push_back(
+        {0U, pc, 0U, symbol_stem});
+    return true;
+  };
+
+  if (!add_entry(
+          0U, replayed->graph.root.request.base_pc,
+          replayed->graph.root.request.identity.symbol_stem)) {
+    return reject(RootedCompiledProgramPlanStatus::InvalidProgram,
+                  "compiled root entry identity is invalid");
+  }
+  for (std::size_t index = 0U;
+       index < replayed->graph.nodes.size(); ++index) {
+    const auto owner_node_id =
+        static_cast<std::uint32_t>(index + 1U);
+    const auto& plan = replayed->graph.nodes[index].plan;
+    if (const auto* child =
+            std::get_if<RootedChildBlockPlan>(&plan)) {
+      if (!add_entry(
+              owner_node_id, child->request.base_pc,
+              child->request.identity.symbol_stem)) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled child entry identity is invalid");
+      }
+    } else {
+      const auto& group =
+          std::get<RootedAliasGroupPlan>(plan);
+      for (const auto& entry : group.entries) {
+        if (!add_entry(
+                owner_node_id, entry.candidate.pc,
+                entry.identity.symbol_stem)) {
+          return reject(
+              RootedCompiledProgramPlanStatus::InvalidProgram,
+              "compiled grouped entry identity is invalid");
+        }
+      }
+    }
+  }
+  for (const auto& alias : replayed->graph.existing_aliases) {
+    if (!add_entry(
+            alias.owner_node_id, alias.candidate.pc,
+            alias.identity.symbol_stem)) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled existing-alias entry identity is invalid");
+    }
+  }
+  for (const auto& expansion : replayed->graph.owner_expansions) {
+    if (!add_entry(
+            expansion.owner_node_id,
+            expansion.shared_plan.request.base_pc,
+            expansion.shared_plan.request.identity.symbol_stem)) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled expansion host identity is invalid");
+    }
+    for (const auto& alias : expansion.interior_aliases) {
+      if (!add_entry(
+              expansion.owner_node_id, alias.candidate.pc,
+              alias.identity.symbol_stem)) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled expansion alias identity is invalid");
+      }
+    }
+  }
+
+  const auto effective_request =
+      [&](const std::uint32_t owner_node_id)
+      -> const CMainBlockRequest* {
+    const RootedOwnerExpansionPlan* expansion = nullptr;
+    for (const auto& possible :
+         replayed->graph.owner_expansions) {
+      if (possible.owner_node_id != owner_node_id) continue;
+      if (expansion != nullptr) return nullptr;
+      expansion = &possible;
+    }
+    if (expansion != nullptr) {
+      return &expansion->shared_plan.request;
+    }
+    return graph_parent(replayed->graph, owner_node_id).request;
+  };
+
+  RootedCompiledProgramPlan result;
+  result.artifacts.reserve(owner_count);
+  std::vector<std::string> artifact_ids;
+  artifact_ids.reserve(owner_count);
+  std::uint64_t next_implementation_id = 1U;
+  for (std::uint32_t owner_node_id = 0U;
+       owner_node_id < owner_count; ++owner_node_id) {
+    const auto* shared_request =
+        effective_request(owner_node_id);
+    const GraphOwnedSpan* owner_span = nullptr;
+    for (const auto& span : replayed->spans) {
+      if (span.owner_node_id != owner_node_id) continue;
+      if (owner_span != nullptr) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled owner has non-unique shared span");
+      }
+      owner_span = &span;
+    }
+    if (shared_request == nullptr || owner_span == nullptr ||
+        shared_request->base_pc != owner_span->begin ||
+        static_cast<std::uint64_t>(shared_request->base_pc) +
+                static_cast<std::uint64_t>(
+                    shared_request->words.size()) *
+                    4U !=
+            owner_span->end) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled owner request does not match final shared span");
+    }
+
+    auto entries = std::move(owner_entries[owner_node_id]);
+    std::sort(
+        entries.begin(), entries.end(),
+        [](const RootedCompiledEntryPlan& left,
+           const RootedCompiledEntryPlan& right) {
+          return std::tie(left.pc, left.symbol_stem) <
+                 std::tie(right.pc, right.symbol_stem);
+        });
+    for (std::size_t index = 1U; index < entries.size(); ++index) {
+      if (entries[index - 1U].pc == entries[index].pc) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled owner has duplicate entry wrappers");
+      }
+    }
+    std::vector<std::uint32_t> entry_pcs;
+    entry_pcs.reserve(entries.size());
+    for (auto& entry : entries) {
+      if (entry.pc < shared_request->base_pc ||
+          (entry.pc - shared_request->base_pc) % 4U != 0U) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled entry is outside its aligned shared owner");
+      }
+      const auto word_offset =
+          (entry.pc - shared_request->base_pc) / 4U;
+      if (word_offset >= shared_request->words.size() ||
+          next_implementation_id >
+              std::numeric_limits<std::uint32_t>::max()) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled entry offset or implementation ID overflowed");
+      }
+      entry.word_offset = word_offset;
+      entry.implementation_id =
+          static_cast<std::uint32_t>(next_implementation_id++);
+      entry_pcs.push_back(entry.pc);
+    }
+    if (entry_pcs != owner_span->declared_entries) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled wrappers do not exactly cover declared owner entries");
+    }
+    const auto artifact_id =
+        shared_request->identity.symbol_stem + "_artifact";
+    if (std::find(artifact_ids.begin(), artifact_ids.end(),
+                  artifact_id) != artifact_ids.end()) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled artifact ID is not globally unique");
+    }
+    artifact_ids.push_back(artifact_id);
+    result.artifacts.push_back(
+        {owner_node_id, artifact_id, *shared_request,
+         std::move(entries)});
+  }
+
+  for (const auto& binding : successor_bindings.entries) {
+    if (binding.source_node_id >= result.artifacts.size() ||
+        binding.target_owner_node_id >= result.artifacts.size()) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled successor names an absent artifact");
+    }
+    const auto& source =
+        result.artifacts[binding.source_node_id];
+    const auto& target =
+        result.artifacts[binding.target_owner_node_id];
+    if (!same_identity(
+            source.shared_request.identity,
+            binding.source_identity) ||
+        !same_identity(
+            target.shared_request.identity,
+            binding.target_identity)) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled successor identity differs from its shared artifact");
+    }
+    const RootedCompiledEntryPlan* target_entry = nullptr;
+    for (const auto& possible : target.entries) {
+      if (possible.pc != binding.candidate.pc) continue;
+      if (target_entry != nullptr) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled successor target wrapper is ambiguous");
+      }
+      target_entry = &possible;
+    }
+    if (target_entry == nullptr ||
+        target_entry->word_offset != binding.target_word_offset) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled successor target wrapper is missing or stale");
+    }
+    for (const auto& source_entry : source.entries) {
+      result.successors.push_back(
+          {source_entry.implementation_id,
+           target_entry->implementation_id,
+           binding.source_node_id,
+           binding.target_owner_node_id,
+           binding.candidate});
+    }
+  }
+  std::sort(
+      result.successors.begin(), result.successors.end(),
+      [](const RootedCompiledSuccessorPlan& left,
+         const RootedCompiledSuccessorPlan& right) {
+        return std::tie(left.source_implementation_id,
+                        left.target_implementation_id,
+                        left.candidate.pc) <
+               std::tie(right.source_implementation_id,
+                        right.target_implementation_id,
+                        right.candidate.pc);
+      });
+  for (std::size_t index = 1U;
+       index < result.successors.size(); ++index) {
+    if (result.successors[index - 1U].source_implementation_id ==
+            result.successors[index].source_implementation_id &&
+        result.successors[index - 1U].target_implementation_id ==
+            result.successors[index].target_implementation_id) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled successor implementation pair is duplicated");
+    }
+  }
+  result.status = RootedCompiledProgramPlanStatus::Success;
+  result.diagnostic =
+      "deterministic rooted compiled program planned";
+  return result;
+}
+
+CEmitResult emit_rooted_compiled_program_c(
+    const RootedCompiledProgramPlan& plan,
+    std::string program_symbol_stem) {
+  const auto reject =
+      [](const std::uint32_t pc, std::string diagnostic) {
+        CEmitResult result;
+        result.status = CEmitStatus::InvalidRequest;
+        result.diagnostic = {
+            CEmitStatus::InvalidRequest, pc, 0U,
+            std::move(diagnostic)};
+        return result;
+      };
+  if (!plan.succeeded()) {
+    return reject(
+        0U, "compiled-program emission requires a successful plan");
+  }
+  if (!valid_c_symbol_stem(program_symbol_stem) ||
+      plan.artifacts.empty()) {
+    return reject(
+        0U, "compiled-program symbol or artifact set is invalid");
+  }
+
+  struct ImplementationLocation final {
+    std::uint32_t owner_node_id{};
+    std::uint32_t pc{};
+  };
+  std::vector<ImplementationLocation> implementation_locations(1U);
+  std::vector<std::string> artifact_ids;
+  std::vector<std::string> wrapper_symbols;
+  std::vector<std::string> artifact_sources;
+  artifact_ids.reserve(plan.artifacts.size());
+  artifact_sources.reserve(plan.artifacts.size());
+  std::uint64_t expected_implementation_id = 1U;
+
+  for (std::size_t artifact_index = 0U;
+       artifact_index < plan.artifacts.size(); ++artifact_index) {
+    const auto& artifact = plan.artifacts[artifact_index];
+    const auto& request = artifact.shared_request;
+    if (artifact.owner_node_id != artifact_index ||
+        request.words.empty() ||
+        artifact.artifact_id !=
+            request.identity.symbol_stem + "_artifact" ||
+        std::find(
+            artifact_ids.begin(), artifact_ids.end(),
+            artifact.artifact_id) != artifact_ids.end()) {
+      return reject(
+          request.base_pc,
+          "compiled artifact owner, identity, or ordering was mutated");
+    }
+    artifact_ids.push_back(artifact.artifact_id);
+    if (artifact.entries.empty() ||
+        !std::is_sorted(
+            artifact.entries.begin(), artifact.entries.end(),
+            [](const RootedCompiledEntryPlan& left,
+               const RootedCompiledEntryPlan& right) {
+              return std::tie(left.pc, left.symbol_stem) <
+                     std::tie(right.pc, right.symbol_stem);
+            })) {
+      return reject(
+          request.base_pc,
+          "compiled artifact entries are absent or noncanonical");
+    }
+
+    std::vector<CMainSharedEntry> shared_entries;
+    shared_entries.reserve(artifact.entries.size());
+    for (const auto& entry : artifact.entries) {
+      if (expected_implementation_id >
+              std::numeric_limits<std::uint32_t>::max() ||
+          entry.implementation_id != expected_implementation_id ||
+          entry.pc < request.base_pc ||
+          (entry.pc - request.base_pc) % 4U != 0U ||
+          entry.word_offset !=
+              (entry.pc - request.base_pc) / 4U ||
+          entry.word_offset >= request.words.size() ||
+          !valid_c_symbol_stem(entry.symbol_stem) ||
+          std::find(
+              wrapper_symbols.begin(), wrapper_symbols.end(),
+              entry.symbol_stem) != wrapper_symbols.end()) {
+        return reject(
+            entry.pc,
+            "compiled wrapper ID, geometry, symbol, or ordering was "
+            "mutated");
+      }
+      wrapper_symbols.push_back(entry.symbol_stem);
+      shared_entries.push_back({entry.pc, entry.symbol_stem});
+      implementation_locations.push_back(
+          {artifact.owner_node_id, entry.pc});
+      ++expected_implementation_id;
+    }
+
+    const auto emitted =
+        emit_main_shared_block_c(request, std::move(shared_entries));
+    if (!emitted.succeeded()) {
+      return reject(
+          emitted.diagnostic.pc,
+          "compiled shared artifact rejected during final emission: " +
+              emitted.diagnostic.message);
+    }
+    artifact_sources.push_back(emitted.source);
+  }
+
+  const auto implementation_count =
+      static_cast<std::uint32_t>(implementation_locations.size() - 1U);
+  for (std::size_t index = 0U; index < plan.successors.size(); ++index) {
+    const auto& successor = plan.successors[index];
+    if (successor.source_implementation_id == 0U ||
+        successor.source_implementation_id > implementation_count ||
+        successor.target_implementation_id == 0U ||
+        successor.target_implementation_id > implementation_count) {
+      return reject(
+          successor.candidate.pc,
+          "compiled successor names an absent implementation");
+    }
+    const auto& source =
+        implementation_locations[successor.source_implementation_id];
+    const auto& target =
+        implementation_locations[successor.target_implementation_id];
+    if (source.owner_node_id != successor.source_node_id ||
+        target.owner_node_id != successor.target_owner_node_id ||
+        target.pc != successor.candidate.pc) {
+      return reject(
+          successor.candidate.pc,
+          "compiled successor owner or target frontier was mutated");
+    }
+    if (index != 0U) {
+      const auto& prior = plan.successors[index - 1U];
+      if (std::tie(
+              prior.source_implementation_id,
+              prior.target_implementation_id, prior.candidate.pc) >=
+          std::tie(
+              successor.source_implementation_id,
+              successor.target_implementation_id,
+              successor.candidate.pc)) {
+        return reject(
+            successor.candidate.pc,
+            "compiled successors are duplicated or noncanonical");
+      }
+    }
+  }
+
+  std::ostringstream source;
+  source << "/* Deterministically generated rooted compiled program by "
+            "PSPrecomp; do not edit. */\n";
+  for (const auto& artifact_source : artifact_sources) {
+    source << '\n' << artifact_source;
+  }
+  source << "\n#include \"compiled_program.h\"\n\n";
+  for (std::size_t artifact_index = 0U;
+       artifact_index < plan.artifacts.size(); ++artifact_index) {
+    const auto& artifact = plan.artifacts[artifact_index];
+    const auto span_end =
+        artifact.shared_request.base_pc +
+        static_cast<std::uint32_t>(
+            artifact.shared_request.words.size() * 4U);
+    source << "static const PspCompiledGuestSpanV1 psprecomp_"
+           << program_symbol_stem << "_artifact_" << artifact_index
+           << "_spans[] = {\n"
+           << "  {UINT32_C(" << artifact.shared_request.base_pc
+           << "), UINT32_C(" << span_end << ")}\n"
+           << "};\n"
+           << "static const PspCompiledManifestEntryV1 psprecomp_"
+           << program_symbol_stem << "_artifact_" << artifact_index
+           << "_entries[] = {\n";
+    for (std::size_t entry_index = 0U;
+         entry_index < artifact.entries.size(); ++entry_index) {
+      const auto& entry = artifact.entries[entry_index];
+      source << "  {UINT32_C(" << entry.implementation_id
+             << "), UINT32_C(0), &psprecomp_"
+             << entry.symbol_stem << "_block}"
+             << (entry_index + 1U == artifact.entries.size() ? "\n"
+                                                             : ",\n");
+    }
+    source << "};\n\n";
+  }
+  source << "static const PspCompiledArtifactManifestV1 psprecomp_"
+         << program_symbol_stem << "_artifacts[] = {\n";
+  for (std::size_t artifact_index = 0U;
+       artifact_index < plan.artifacts.size(); ++artifact_index) {
+    const auto& artifact = plan.artifacts[artifact_index];
+    source << "  {\"" << artifact.artifact_id
+           << "\", PSPRECOMP_COMPILED_PROFILE_MAIN,\n"
+           << "   UINT32_C(1), psprecomp_" << program_symbol_stem
+           << "_artifact_" << artifact_index << "_spans, UINT32_C("
+           << artifact.entries.size()
+           << "), UINT32_C(0),\n"
+           << "   psprecomp_" << program_symbol_stem << "_artifact_"
+           << artifact_index << "_entries}"
+           << (artifact_index + 1U == plan.artifacts.size() ? "\n"
+                                                            : ",\n");
+  }
+  source << "};\n\n"
+         << "static const PspCompiledProgramManifestV1 psprecomp_"
+         << program_symbol_stem << "_program = {\n"
+         << "  PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION,\n"
+         << "  (uint32_t)sizeof(PspCompiledProgramManifestV1),\n"
+         << "  UINT32_C(" << plan.artifacts.size()
+         << "), UINT32_C(0), psprecomp_" << program_symbol_stem
+         << "_artifacts\n"
+         << "};\n\n"
+         << "const PspCompiledProgramManifestV1 *\n"
+         << "psprecomp_generated_" << program_symbol_stem
+         << "_manifest(void) {\n"
+         << "  return &psprecomp_" << program_symbol_stem
+         << "_program;\n"
+         << "}\n\n"
+         << "uint32_t psprecomp_generated_" << program_symbol_stem
+         << "_invoke(\n"
+         << "    uint32_t implementation_id, PspCompiledRuntime *runtime,\n"
+         << "    PspCompiledExitV1 *exit, int *generated_result) {\n"
+         << "  switch (implementation_id) {\n";
+  for (const auto& artifact : plan.artifacts) {
+    for (const auto& entry : artifact.entries) {
+      source << "    case UINT32_C(" << entry.implementation_id << "):\n"
+             << "      if (runtime == NULL || exit == NULL || "
+                "generated_result == NULL)\n"
+             << "        return PSPRECOMP_COMPILED_INVOKE_INVALID_ARGUMENT;\n"
+             << "      *generated_result = psprecomp_generated_"
+             << entry.symbol_stem << "(runtime, exit);\n"
+             << "      return PSPRECOMP_COMPILED_INVOKE_DISPATCHED;\n";
+    }
+  }
+  source << "    default:\n"
+         << "      return PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID;\n"
+         << "  }\n"
+         << "}\n";
+
+  CEmitResult result;
+  result.status = CEmitStatus::Success;
+  result.source = source.str();
+  result.diagnostic = {
+      CEmitStatus::Success, plan.artifacts.front().shared_request.base_pc,
+      0U, "deterministic rooted compiled program emitted"};
+  return result;
+}
+
 }  // namespace psprecomp::recompiler::discovery

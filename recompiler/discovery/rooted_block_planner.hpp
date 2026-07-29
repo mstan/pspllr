@@ -271,6 +271,46 @@ struct RootedSuccessorBindingPlan final {
   }
 };
 
+enum class RootedCompiledProgramPlanStatus : std::uint8_t {
+  Success,
+  InvalidGraph,
+  InvalidProgram,
+};
+
+struct RootedCompiledEntryPlan final {
+  std::uint32_t implementation_id{};
+  std::uint32_t pc{};
+  std::uint32_t word_offset{};
+  std::string symbol_stem;
+};
+
+struct RootedCompiledArtifactPlan final {
+  std::uint32_t owner_node_id{};
+  std::string artifact_id;
+  CMainBlockRequest shared_request;
+  std::vector<RootedCompiledEntryPlan> entries;
+};
+
+struct RootedCompiledSuccessorPlan final {
+  std::uint32_t source_implementation_id{};
+  std::uint32_t target_implementation_id{};
+  std::uint32_t source_node_id{};
+  std::uint32_t target_owner_node_id{};
+  RootedQueueCandidate candidate;
+};
+
+struct RootedCompiledProgramPlan final {
+  RootedCompiledProgramPlanStatus status{
+      RootedCompiledProgramPlanStatus::InvalidGraph};
+  std::vector<RootedCompiledArtifactPlan> artifacts;
+  std::vector<RootedCompiledSuccessorPlan> successors;
+  std::string diagnostic;
+
+  [[nodiscard]] bool succeeded() const noexcept {
+    return status == RootedCompiledProgramPlanStatus::Success;
+  }
+};
+
 // Plans exactly one non-recursive Main block rooted at an authoritative
 // catalog entry from offline byte-owned storage. This reads at most 128
 // file-backed executable words and returns the shortest prefix ending in a
@@ -429,5 +469,27 @@ append_rooted_discovery_alias_group(
 plan_rooted_discovery_successor_bindings(
     const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
     const RootedDiscoveryGraphPlan& supplied_graph);
+
+// Converts one replayed graph into deterministic data-only compiled-program
+// ownership. Every stable owner becomes exactly one shared artifact. Natural,
+// grouped, existing-alias, and expansion entry symbols become sorted wrappers
+// with globally stable nonzero implementation IDs. Successor records are
+// expanded across every wrapper that may enter the same source body and name
+// the exact target wrapper ID. This does not emit C or construct the runtime
+// registry.
+[[nodiscard]] RootedCompiledProgramPlan
+plan_rooted_discovery_compiled_program(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph);
+
+// Emits a complete generated-C translation unit for one immutable compiled
+// program plan: every artifact becomes one shared body with exact entry
+// wrappers, followed by a data-only manifest and integer-only invocation
+// switch. Canonical owner, artifact, entry, sequential implementation-ID, and
+// successor ordering must remain exactly as planned; mutations reject
+// atomically.
+[[nodiscard]] CEmitResult emit_rooted_compiled_program_c(
+    const RootedCompiledProgramPlan& plan,
+    std::string program_symbol_stem);
 
 }  // namespace psprecomp::recompiler::discovery

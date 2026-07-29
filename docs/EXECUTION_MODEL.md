@@ -273,6 +273,15 @@ provenance, and otherwise falls back without mutation. This permits exact
 redispatch between graph blocks whose edge identities intentionally differ.
 Indirect edges remain unbound.
 
+Offline rooted discovery now supplies the corresponding generated-program
+side of this boundary. One replayed graph becomes one canonically ordered
+artifact per final owner, one sequential nonzero implementation ID per exact
+entry wrapper, and exact source/target ID pairs for all consumed static edges.
+Final emission validates that immutable plan again, emits each instruction
+body once with ordinary-entry wrappers, and emits the descriptor-backed
+manifest plus integer invocation switch in the same C translation unit.
+Owner, ID, geometry, symbol, and successor mutations fail atomically.
+
 One generated-body exit is also eligible: a decoded `SW` with an exactly
 attested generated size/effective address that is misaligned before any
 data-memory operation. The fetch ticket remains live through pure GPR

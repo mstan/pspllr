@@ -160,7 +160,8 @@ psprecomp_m0_test_warnings(psprecomp-c-emitter-generate)
 add_executable(psprecomp-general-block-c-emitter-generate
   general_block_c_emitter_generate.cpp)
 target_link_libraries(psprecomp-general-block-c-emitter-generate PRIVATE
-  psprecomp::c-emitter)
+  psprecomp::c-emitter
+  psprecomp::prx-entry-catalog)
 target_compile_features(psprecomp-general-block-c-emitter-generate
   PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-general-block-c-emitter-generate)

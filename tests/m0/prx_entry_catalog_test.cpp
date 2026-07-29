@@ -3683,6 +3683,217 @@ void real_cpu_branch_module_entry_is_planned() {
                     .shared_plan.request.identity.edge,
         "successor plan lost alias, convergence, offset, or identity "
         "evidence");
+  const auto compiled_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, graph_deep_converged);
+  check(compiled_program.succeeded() &&
+            compiled_program.artifacts.size() ==
+                graph_deep_converged.nodes.size() + 1U,
+        "deep graph did not produce one compiled artifact per owner: " +
+            compiled_program.diagnostic);
+  std::size_t compiled_entry_count = 0U;
+  std::uint32_t expected_implementation_id = 1U;
+  std::vector<std::string> compiled_artifact_sources;
+  compiled_artifact_sources.reserve(compiled_program.artifacts.size());
+  for (std::size_t artifact_index = 0U;
+       artifact_index < compiled_program.artifacts.size();
+       ++artifact_index) {
+    const auto& artifact =
+        compiled_program.artifacts[artifact_index];
+    check(artifact.owner_node_id == artifact_index &&
+              !artifact.entries.empty(),
+          "compiled artifact order or wrapper coverage drifted");
+    for (const auto& entry : artifact.entries) {
+      check(entry.implementation_id ==
+                expected_implementation_id++ &&
+                entry.pc ==
+                    artifact.shared_request.base_pc +
+                        entry.word_offset * 4U,
+            "compiled wrapper ID or shared-body offset is unstable");
+      ++compiled_entry_count;
+    }
+    std::vector<pr::CMainSharedEntry> shared_entries;
+    shared_entries.reserve(artifact.entries.size());
+    for (const auto& entry : artifact.entries) {
+      shared_entries.push_back({entry.pc, entry.symbol_stem});
+    }
+    const auto emitted = pr::emit_main_shared_block_c(
+        artifact.shared_request, std::move(shared_entries));
+    check(emitted.succeeded(),
+          "compiled graph artifact did not emit its shared C body: " +
+              artifact.artifact_id + ": " + emitted.diagnostic.message);
+    for (const auto& entry : artifact.entries) {
+      check(emitted.source.find(
+                "int psprecomp_generated_" + entry.symbol_stem + "(") !=
+                std::string::npos,
+            "compiled graph artifact lost a planned wrapper symbol");
+    }
+    compiled_artifact_sources.push_back(emitted.source);
+  }
+  check(compiled_entry_count == expected_implementation_id - 1U &&
+            compiled_program.artifacts[16].shared_request.base_pc ==
+                0x08804040U &&
+            compiled_program.artifacts[16].entries.size() >= 2U &&
+            compiled_program.artifacts[75].shared_request.base_pc ==
+                0x0880bcfcU,
+        "compiled expanded owners lost their final shared hosts");
+  std::size_t expected_compiled_successors = 0U;
+  for (const auto& binding : successor_bindings.entries) {
+    expected_compiled_successors +=
+        compiled_program.artifacts[binding.source_node_id]
+            .entries.size();
+  }
+  const auto grouped_successor_count = static_cast<std::size_t>(
+      std::count_if(
+      compiled_program.successors.begin(),
+      compiled_program.successors.end(),
+      [](const pd::RootedCompiledSuccessorPlan& successor) {
+        return successor.source_node_id == 2U &&
+               successor.target_owner_node_id == 3U &&
+               successor.candidate.pc == 0x08804114U;
+      }));
+  check(compiled_program.successors.size() ==
+                expected_compiled_successors &&
+            grouped_successor_count ==
+                compiled_program.artifacts[2].entries.size(),
+        "compiled successor map did not expand every source wrapper");
+  const auto repeated_compiled_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, graph_deep_converged);
+  check(repeated_compiled_program.succeeded() &&
+            repeated_compiled_program.artifacts.size() ==
+                compiled_program.artifacts.size() &&
+            repeated_compiled_program.successors.size() ==
+                compiled_program.successors.size(),
+        "compiled-program planning is not repeatable");
+  for (std::size_t index = 0U;
+       index < compiled_program.artifacts.size(); ++index) {
+    const auto& first = compiled_program.artifacts[index];
+    const auto& second =
+        repeated_compiled_program.artifacts[index];
+    check(first.owner_node_id == second.owner_node_id &&
+              first.artifact_id == second.artifact_id &&
+              first.shared_request.base_pc ==
+                  second.shared_request.base_pc &&
+              first.shared_request.identity.edge ==
+                  second.shared_request.identity.edge &&
+              first.entries.size() == second.entries.size(),
+          "compiled artifact planning depends on replay allocation order");
+    for (std::size_t entry_index = 0U;
+         entry_index < first.entries.size(); ++entry_index) {
+      const auto& left = first.entries[entry_index];
+      const auto& right = second.entries[entry_index];
+      check(left.implementation_id == right.implementation_id &&
+                left.pc == right.pc &&
+                left.word_offset == right.word_offset &&
+                left.symbol_stem == right.symbol_stem,
+            "compiled wrapper planning is nondeterministic");
+    }
+    std::vector<pr::CMainSharedEntry> repeated_entries;
+    repeated_entries.reserve(second.entries.size());
+    for (const auto& entry : second.entries) {
+      repeated_entries.push_back({entry.pc, entry.symbol_stem});
+    }
+    const auto repeated_source = pr::emit_main_shared_block_c(
+        second.shared_request, std::move(repeated_entries));
+    check(repeated_source.succeeded() &&
+              repeated_source.source == compiled_artifact_sources[index],
+          "compiled graph artifact emission is not byte deterministic");
+  }
+  for (std::size_t index = 0U;
+       index < compiled_program.successors.size(); ++index) {
+    const auto& first = compiled_program.successors[index];
+    const auto& second =
+        repeated_compiled_program.successors[index];
+    check(first.source_implementation_id ==
+                  second.source_implementation_id &&
+              first.target_implementation_id ==
+                  second.target_implementation_id &&
+              first.source_node_id == second.source_node_id &&
+              first.target_owner_node_id ==
+                  second.target_owner_node_id &&
+              first.candidate.pc == second.candidate.pc,
+          "compiled successor IDs are nondeterministic");
+  }
+  const auto emitted_program =
+      pd::emit_rooted_compiled_program_c(
+          compiled_program, "cpu_branch_rooted_program");
+  const auto repeated_emitted_program =
+      pd::emit_rooted_compiled_program_c(
+          compiled_program, "cpu_branch_rooted_program");
+  check(
+      emitted_program.succeeded() &&
+          emitted_program.source == repeated_emitted_program.source &&
+          emitted_program.source.find(
+              "psprecomp_generated_cpu_branch_rooted_program_manifest") !=
+              std::string::npos &&
+          emitted_program.source.find(
+              "psprecomp_generated_cpu_branch_rooted_program_invoke") !=
+              std::string::npos &&
+          emitted_program.source.find(
+              "psprecomp_cpu_branch_rooted_program_artifact_146_entries") !=
+              std::string::npos &&
+          emitted_program.source.find(
+              "case UINT32_C(" +
+              std::to_string(compiled_entry_count) + "):") !=
+              std::string::npos,
+      "complete rooted graph did not emit one deterministic C program: " +
+          emitted_program.diagnostic.message);
+  const auto expect_program_emit_rejection =
+      [&](const pd::RootedCompiledProgramPlan& mutated,
+          const std::string& diagnostic_fragment) {
+        const auto rejected =
+            pd::emit_rooted_compiled_program_c(
+                mutated, "cpu_branch_rooted_program");
+        check(!rejected.succeeded() &&
+                  rejected.status == pr::CEmitStatus::InvalidRequest &&
+                  rejected.source.empty() &&
+                  rejected.diagnostic.message.find(diagnostic_fragment) !=
+                      std::string::npos,
+              "mutated compiled program did not reject atomically");
+      };
+  {
+    auto mutated = compiled_program;
+    mutated.artifacts[0].owner_node_id = 1U;
+    expect_program_emit_rejection(mutated, "owner");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.artifacts[0].artifact_id.push_back('x');
+    expect_program_emit_rejection(mutated, "identity");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.artifacts[0].entries[0].implementation_id = 0U;
+    expect_program_emit_rejection(mutated, "wrapper ID");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.artifacts[16].entries[0].word_offset += 1U;
+    expect_program_emit_rejection(mutated, "geometry");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.artifacts[1].entries[0].symbol_stem =
+        mutated.artifacts[0].entries[0].symbol_stem;
+    expect_program_emit_rejection(mutated, "symbol");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.successors[0].target_implementation_id = 0U;
+    expect_program_emit_rejection(mutated, "absent implementation");
+  }
+  {
+    auto mutated = compiled_program;
+    std::swap(mutated.successors[0], mutated.successors[1]);
+    expect_program_emit_rejection(mutated, "noncanonical");
+  }
+  {
+    auto mutated = compiled_program;
+    mutated.successors[0].target_owner_node_id =
+        mutated.successors[0].target_owner_node_id == 0U ? 1U : 0U;
+    expect_program_emit_rejection(mutated, "owner or target");
+  }
   auto stale_successor_graph = graph_deep_converged;
   stale_successor_graph.existing_entry_resolutions.back()
       .owner_node_id = 0U;

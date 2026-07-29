@@ -284,6 +284,18 @@ unchanged interpreter fallback. This closes compiled-to-compiled redispatch
 between blocks with distinct discovery edge identities without making the
 registry callable.
 
+The real rooted `cpu_branch.prx` graph now closes the planning-to-C seam as
+well. Its 146 retained nodes plus root become 147 stable artifacts; every
+natural or alias entry receives a canonical sequential implementation ID and
+every consumed static edge names an exact target wrapper. Final emission
+produces one shared body per owner, all wrapper descriptors, a data-only
+manifest, and an integer invocation switch. The full graph is byte-stable on
+repeat and rejects mutated owners, IDs, offsets, symbols, and successors
+atomically. A generated C11 host/suffix/terminal fixture executes through the
+same manifest/invocation path with interpreter parity. Recursive worklist
+completion, indirect targets, registry construction from this plan, and
+reachable compiled execution remain open.
+
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.
 It covers complete current Main/ME CPU state and a non-destructive canonical

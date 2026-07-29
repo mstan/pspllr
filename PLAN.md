@@ -767,9 +767,15 @@ byte/halfword memory, signed-branch, and likely/non-likely memory-delay forms
 through compiled-C/interpreter differentials. The retained frontier reaches
 the nested formatting, mask/report worker, initialization, and output-loop
 dispatch paths through `0x0880bda4`, entirely from offline PRX evidence.
-Shared-body/wrapper emission, recursive worklist completion, indirect-target
-resolution, implementation-ID assignment, registry construction, and
-reachable compiled execution remain open. A replayed successor-plan pass now
+The graph now deterministically becomes 147 compiled owner artifacts with
+canonical wrappers and globally sequential nonzero implementation IDs.
+Every artifact emits one shared C body, exact entry descriptors, and wrapper
+functions; the complete graph also emits one data-only manifest and
+integer-only invocation switch byte-identically on repeat. Generated C11
+host/suffix/terminal differentials and adversarial owner/ID/offset/symbol/
+successor mutations gate that seam. Recursive worklist completion,
+indirect-target resolution, registry construction, and reachable compiled
+execution remain open. A replayed successor-plan pass now
 partitions every consumed static edge and resolves its final shared target
 identity/offset, including owner expansions and aliases. The runtime seals
 those source/target implementation pairs to one immutable registry and the

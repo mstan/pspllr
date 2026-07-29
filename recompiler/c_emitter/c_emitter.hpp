@@ -57,6 +57,11 @@ struct CMainBlockRequest final {
   std::uint32_t entry_delay_slot_owner_pc{};
 };
 
+struct CMainSharedEntry final {
+  std::uint32_t pc{};
+  std::string symbol_stem;
+};
+
 enum class CMainTerminalKind : std::uint8_t {
   Jump,
   Call,
@@ -126,6 +131,16 @@ struct CMainBlockPlanResult final {
 // describe a standalone delay-slot entry. Every successful block returns to
 // the outer dispatcher.
 CEmitResult emit_main_block_c(const CMainBlockRequest& request);
+
+// Emits one validated Main block as one internal shared body plus ordinary
+// entry wrappers. Every wrapper owns an immutable descriptor with the shared
+// request provenance, enters at its exact PC, and jumps to the corresponding
+// instruction label without re-emitting the suffix. Entries must be unique,
+// aligned offsets inside the linear body or at the terminal control, and must
+// include the natural shared base. No standalone delay-slot entry is admitted.
+CEmitResult emit_main_shared_block_c(
+    const CMainBlockRequest& request,
+    std::vector<CMainSharedEntry> entries);
 
 // Emits one ordinary Main-CPU basic block whose decoded body consists of
 // linear ADDIU, SW, LW, LUI, ADDU, and canonical zero-word NOP instructions
