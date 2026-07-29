@@ -283,6 +283,11 @@ manifest plus integer invocation switch in the same C translation unit.
 It also emits a separately versioned, canonical successor manifest whose
 strict runtime importer deep-copies the ID pairs before registry sealing.
 Owner, ID, geometry, symbol, and successor mutations fail atomically.
+Register-indirect JR/JALR sources may name every already compiled ordinary
+entry in the same immutable image generation. This predicts no register
+value: after the control and delay retire, the successor binder accepts only
+the one exact live target frontier, changes only provenance, and treats an
+unknown target as a no-mutation miss.
 
 One generated-body exit is also eligible: a decoded `SW` with an exactly
 attested generated size/effective address that is misaligned before any

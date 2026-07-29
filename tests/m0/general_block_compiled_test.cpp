@@ -427,7 +427,7 @@ void generated_shared_entry_differential() {
       manifest != nullptr &&
           manifest->abi_version ==
               PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION &&
-          manifest->artifact_count == 2U &&
+          manifest->artifact_count == 4U &&
           manifest->artifacts != nullptr &&
           manifest->artifacts[0].profile ==
               PSPRECOMP_COMPILED_PROFILE_MAIN &&
@@ -443,7 +443,13 @@ void generated_shared_entry_differential() {
           manifest->artifacts[0].entries[2].block->entry_pc == kPc + 8U &&
           manifest->artifacts[1].entry_count == 1U &&
           manifest->artifacts[1].entries[0].implementation_id == 4U &&
-          manifest->artifacts[1].entries[0].block->entry_pc == kPc + 16U,
+          manifest->artifacts[1].entries[0].block->entry_pc == kPc + 16U &&
+          manifest->artifacts[2].entries[0].implementation_id == 5U &&
+          manifest->artifacts[2].entries[0].block->entry_pc ==
+              UINT32_C(0x00004900) &&
+          manifest->artifacts[3].entries[0].implementation_id == 6U &&
+          manifest->artifacts[3].entries[0].block->entry_pc ==
+              UINT32_C(0x00004a00),
       "shared generated program manifest lost exact artifact geometry");
   const auto* successor_manifest =
       psprecomp_generated_general_main_shared_program_successors();
@@ -451,18 +457,20 @@ void generated_shared_entry_differential() {
       successor_manifest != nullptr &&
           successor_manifest->abi_version ==
               PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION &&
-          successor_manifest->binding_count == 3U &&
+          successor_manifest->binding_count == 4U &&
           successor_manifest->bindings != nullptr &&
           successor_manifest->bindings[0].source_implementation_id == 1U &&
           successor_manifest->bindings[0].target_implementation_id == 4U &&
           successor_manifest->bindings[1].source_implementation_id == 2U &&
           successor_manifest->bindings[1].target_implementation_id == 4U &&
           successor_manifest->bindings[2].source_implementation_id == 3U &&
-          successor_manifest->bindings[2].target_implementation_id == 4U,
+          successor_manifest->bindings[2].target_implementation_id == 4U &&
+          successor_manifest->bindings[3].source_implementation_id == 5U &&
+          successor_manifest->bindings[3].target_implementation_id == 6U,
       "shared generated successor manifest lost canonical ID pairs");
   check(
       psprecomp_generated_general_main_shared_program_invoke(
-          5U, nullptr, nullptr, nullptr) ==
+          7U, nullptr, nullptr, nullptr) ==
               PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID &&
           psprecomp_generated_general_main_shared_program_invoke(
               2U, nullptr, nullptr, nullptr) ==
@@ -569,6 +577,58 @@ void generated_shared_entry_differential() {
           pcpu::same_cpu_state(dispatched, expected) &&
           dispatched_memory.words == expected_memory.words,
       "shared suffix manifest did not bind and execute through dispatch");
+
+  constexpr std::uint32_t indirect_pc = UINT32_C(0x00004900);
+  constexpr std::uint32_t indirect_target = UINT32_C(0x00004a00);
+  auto indirect_expected =
+      likely_state(indirect_pc, "general_main_indirect_source_body");
+  indirect_expected.write_gpr(31U, indirect_target);
+  TestMemory indirect_expected_memory;
+  indirect_expected_memory.words[indirect_pc] = UINT32_C(0x03e00008);
+  indirect_expected_memory.words[indirect_pc + 4U] = UINT32_C(0);
+  indirect_expected_memory.words[indirect_target] = UINT32_C(0);
+  for (std::size_t index = 0U; index < 2U; ++index) {
+    const auto step =
+        interpreter.step(indirect_expected, indirect_expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "indirect dispatcher reference did not retire");
+    indirect_expected.retired_cycles += timing.cost(step.instruction);
+  }
+  indirect_expected.provenance =
+      likely_state(
+          indirect_target, "general_main_indirect_target_body")
+          .provenance;
+  auto indirect =
+      likely_state(indirect_pc, "general_main_indirect_source_body");
+  indirect.write_gpr(31U, indirect_target);
+  TestMemory indirect_memory;
+  indirect_memory.words = indirect_expected_memory.words;
+  pcpu::CpuState indirect_media(pcpu::CoreId::MediaEngine);
+  indirect_media.runnable = false;
+  pdispatch::CompiledBlockRegistry indirect_registry(
+      pdispatch::import_compiled_program_manifest(*manifest));
+  pdispatch::CompiledSuccessorBindings indirect_successors(
+      indirect_registry,
+      pdispatch::import_compiled_successor_manifest(
+          *successor_manifest));
+  SharedGeneratedProgram indirect_program;
+  pdispatch::SingleMainCompiledDispatcher indirect_dispatcher(
+      indirect_registry, indirect_program, &indirect_successors);
+  pcpu::CooperativeScheduler indirect_scheduler;
+  const auto indirect_summary = indirect_dispatcher.run(
+      indirect, indirect_media, indirect_memory, interpreter,
+      indirect_scheduler, 2U, timing);
+  check(
+      indirect_summary.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+          indirect_summary.instructions == 2U &&
+          indirect_summary.successor_bindings == 1U &&
+          indirect_summary.implementation_id == 5U &&
+          indirect_program.calls == 1U &&
+          indirect_program.last_id == 5U &&
+          pcpu::same_cpu_state(indirect, indirect_expected) &&
+          indirect_memory.words == indirect_expected_memory.words,
+      "generated JR did not bind its register-selected compiled target");
 }
 
 void generated_lui_delay_differential() {

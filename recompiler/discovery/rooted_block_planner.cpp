@@ -3939,7 +3939,104 @@ plan_rooted_discovery_compiled_program(
            target_entry->implementation_id,
            binding.source_node_id,
            binding.target_owner_node_id,
-           binding.candidate});
+           binding.candidate,
+           RootedCompiledSuccessorKind::Static,
+           std::nullopt});
+    }
+  }
+  const auto same_generation =
+      [](const CBlockIdentity& left,
+         const CBlockIdentity& right) {
+        return left.module == right.module &&
+               left.post_relocation_digest ==
+                   right.post_relocation_digest &&
+               left.last_executable_writer ==
+                   right.last_executable_writer &&
+               left.instruction_visibility_epoch ==
+                   right.instruction_visibility_epoch;
+      };
+  for (const auto& source : result.artifacts) {
+    const std::vector<RootedUnresolvedEdge>* unresolved_edges = nullptr;
+    for (const auto& expansion :
+         replayed->graph.owner_expansions) {
+      if (expansion.owner_node_id != source.owner_node_id) continue;
+      if (unresolved_edges != nullptr) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled indirect source has multiple owner expansions");
+      }
+      unresolved_edges =
+          &expansion.shared_plan.unresolved_edges;
+    }
+    if (unresolved_edges == nullptr) {
+      unresolved_edges =
+          graph_parent(replayed->graph, source.owner_node_id)
+              .unresolved_edges;
+    }
+    if (unresolved_edges == nullptr) {
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled indirect source has no replayed unresolved edges");
+    }
+    for (const auto& edge : *unresolved_edges) {
+      if (edge.resolution != RootedEdgeResolution::DynamicTarget) {
+        continue;
+      }
+      const bool indirect_jump =
+          edge.kind == RootedEdgeKind::IndirectJumpTarget;
+      const bool indirect_call =
+          edge.kind == RootedEdgeKind::IndirectCallTarget;
+      if ((!indirect_jump && !indirect_call) ||
+          edge.target_pc.has_value() ||
+          !edge.target_register.has_value() ||
+          edge.parent_edge_provenance !=
+              source.shared_request.identity.edge ||
+          edge.post_relocation_digest !=
+              source.shared_request.identity
+                  .post_relocation_digest ||
+          edge.last_executable_writer !=
+              source.shared_request.identity
+                  .last_executable_writer ||
+          edge.instruction_visibility_epoch !=
+              source.shared_request.identity
+                  .instruction_visibility_epoch) {
+        return reject(
+            RootedCompiledProgramPlanStatus::InvalidProgram,
+            "compiled indirect edge evidence is inconsistent");
+      }
+      for (const auto& target : result.artifacts) {
+        if (!same_generation(
+                source.shared_request.identity,
+                target.shared_request.identity)) {
+          continue;
+        }
+        for (const auto& source_entry : source.entries) {
+          for (const auto& target_entry : target.entries) {
+            RootedQueueCandidate candidate;
+            candidate.pc = target_entry.pc;
+            candidate.source_terminal_pc =
+                edge.source_terminal_pc;
+            candidate.parent_edge_provenance =
+                edge.parent_edge_provenance;
+            candidate.post_relocation_digest =
+                edge.post_relocation_digest;
+            candidate.last_executable_writer =
+                edge.last_executable_writer;
+            candidate.instruction_visibility_epoch =
+                edge.instruction_visibility_epoch;
+            result.successors.push_back(
+                {source_entry.implementation_id,
+                 target_entry.implementation_id,
+                 source.owner_node_id,
+                 target.owner_node_id,
+                 std::move(candidate),
+                 indirect_jump
+                     ? RootedCompiledSuccessorKind::IndirectJump
+                     : RootedCompiledSuccessorKind::IndirectCall,
+                 edge.target_register});
+          }
+        }
+      }
     }
   }
   std::sort(
@@ -3948,11 +4045,34 @@ plan_rooted_discovery_compiled_program(
          const RootedCompiledSuccessorPlan& right) {
         return std::tie(left.source_implementation_id,
                         left.target_implementation_id,
-                        left.candidate.pc) <
+                        left.candidate.pc, left.kind,
+                        left.target_register) <
                std::tie(right.source_implementation_id,
                         right.target_implementation_id,
-                        right.candidate.pc);
+                        right.candidate.pc, right.kind,
+                        right.target_register);
       });
+  std::vector<RootedCompiledSuccessorPlan> merged_successors;
+  merged_successors.reserve(result.successors.size());
+  for (auto& successor : result.successors) {
+    if (!merged_successors.empty() &&
+        merged_successors.back().source_implementation_id ==
+            successor.source_implementation_id &&
+        merged_successors.back().target_implementation_id ==
+            successor.target_implementation_id) {
+      if (merged_successors.back().kind ==
+              RootedCompiledSuccessorKind::Static &&
+          successor.kind !=
+              RootedCompiledSuccessorKind::Static) {
+        continue;
+      }
+      return reject(
+          RootedCompiledProgramPlanStatus::InvalidProgram,
+          "compiled successor implementation pair is duplicated");
+    }
+    merged_successors.push_back(std::move(successor));
+  }
+  result.successors = std::move(merged_successors);
   for (std::size_t index = 1U;
        index < result.successors.size(); ++index) {
     if (result.successors[index - 1U].source_implementation_id ==
@@ -4087,12 +4207,24 @@ CEmitResult emit_rooted_compiled_program_c(
         implementation_locations[successor.source_implementation_id];
     const auto& target =
         implementation_locations[successor.target_implementation_id];
+    const bool static_successor =
+        successor.kind == RootedCompiledSuccessorKind::Static;
+    const bool indirect_successor =
+        successor.kind ==
+            RootedCompiledSuccessorKind::IndirectJump ||
+        successor.kind ==
+            RootedCompiledSuccessorKind::IndirectCall;
     if (source.owner_node_id != successor.source_node_id ||
         target.owner_node_id != successor.target_owner_node_id ||
-        target.pc != successor.candidate.pc) {
+        target.pc != successor.candidate.pc ||
+        (!static_successor && !indirect_successor) ||
+        (static_successor &&
+         successor.target_register.has_value()) ||
+        (indirect_successor &&
+         !successor.target_register.has_value())) {
       return reject(
           successor.candidate.pc,
-          "compiled successor owner or target frontier was mutated");
+          "compiled successor owner or target frontier or kind was mutated");
     }
     if (index != 0U) {
       const auto& prior = plan.successors[index - 1U];

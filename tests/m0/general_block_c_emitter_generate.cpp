@@ -348,6 +348,18 @@ int main(int argc, char** argv) {
       likely_identity("general_main_shared_target_body"),
       false,
       0U};
+  const precomp::CMainBlockRequest indirect_source_request{
+      {UINT32_C(0x03e00008), UINT32_C(0x00000000)},
+      UINT32_C(0x00004900),
+      likely_identity("general_main_indirect_source_body"),
+      false,
+      0U};
+  const precomp::CMainBlockRequest indirect_target_request{
+      {UINT32_C(0x00000000)},
+      UINT32_C(0x00004a00),
+      likely_identity("general_main_indirect_target_body"),
+      false,
+      0U};
   pdiscovery::RootedCompiledProgramPlan shared_program;
   shared_program.status =
       pdiscovery::RootedCompiledProgramPlanStatus::Success;
@@ -369,7 +381,23 @@ int main(int argc, char** argv) {
        shared_target_request,
        {
            {4U, UINT32_C(0x00004810), 0U,
-            "general_main_shared_target_body"},
+           "general_main_shared_target_body"},
+       }});
+  shared_program.artifacts.push_back(
+      {2U,
+       "general_main_indirect_source_body_artifact",
+       indirect_source_request,
+       {
+           {5U, UINT32_C(0x00004900), 0U,
+            "general_main_indirect_source_body"},
+       }});
+  shared_program.artifacts.push_back(
+      {3U,
+       "general_main_indirect_target_body_artifact",
+       indirect_target_request,
+       {
+           {6U, UINT32_C(0x00004a00), 0U,
+            "general_main_indirect_target_body"},
        }});
   for (std::uint32_t source_id = 1U; source_id <= 3U; ++source_id) {
     pdiscovery::RootedCompiledSuccessorPlan successor;
@@ -380,6 +408,16 @@ int main(int argc, char** argv) {
     successor.candidate.pc = UINT32_C(0x00004810);
     shared_program.successors.push_back(std::move(successor));
   }
+  pdiscovery::RootedCompiledSuccessorPlan indirect_successor;
+  indirect_successor.source_implementation_id = 5U;
+  indirect_successor.target_implementation_id = 6U;
+  indirect_successor.source_node_id = 2U;
+  indirect_successor.target_owner_node_id = 3U;
+  indirect_successor.candidate.pc = UINT32_C(0x00004a00);
+  indirect_successor.kind =
+      pdiscovery::RootedCompiledSuccessorKind::IndirectJump;
+  indirect_successor.target_register = std::uint8_t{31U};
+  shared_program.successors.push_back(std::move(indirect_successor));
   const auto shared_program_result =
       pdiscovery::emit_rooted_compiled_program_c(
           shared_program, "general_main_shared_program");

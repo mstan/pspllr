@@ -69,8 +69,9 @@ exception entry,
 call/import/mapping/core-handoff barriers, dynamic promotion, and the final P0
 memory ABI remain open.
 
-Static edges can now cross distinct compiled provenance identities without
-weakening registry selection. `CompiledSuccessorBindings` deep-copies an
+Static and known-entry register-indirect edges can cross distinct compiled
+provenance identities without weakening registry selection.
+`CompiledSuccessorBindings` deep-copies an
 exact source-ID/target-ID table from one validated registry, rejects missing,
 ambiguous, cross-core, or cross-generation edges at construction, and matches
 the complete resulting target entry frontier at block completion. A hit
@@ -86,6 +87,9 @@ and strict source/target ordering before deep-copying the data. The generated
 shared-body fixture imports both its program and successor manifests, executes
 a suffix wrapper, and performs the provenance-only handoff to its next
 artifact through the outer dispatcher.
+For JR/JALR, generated planning may enumerate same-generation compiled entry
+frontiers, but runtime binding still uses only the register-produced live
+frontier; no target PC is predicted or installed by the table.
 
 Within that selected-instruction path, the compiled runtime now always performs
 the one live fetch and exact word comparison before decode, execution gate,

@@ -3748,15 +3748,41 @@ void real_cpu_branch_module_entry_is_planned() {
       compiled_program.successors.begin(),
       compiled_program.successors.end(),
       [](const pd::RootedCompiledSuccessorPlan& successor) {
-        return successor.source_node_id == 2U &&
+        return successor.kind ==
+                   pd::RootedCompiledSuccessorKind::Static &&
+               successor.source_node_id == 2U &&
                successor.target_owner_node_id == 3U &&
                successor.candidate.pc == 0x08804114U;
       }));
-  check(compiled_program.successors.size() ==
+  const auto static_compiled_successors =
+      static_cast<std::size_t>(std::count_if(
+          compiled_program.successors.begin(),
+          compiled_program.successors.end(),
+          [](const pd::RootedCompiledSuccessorPlan& successor) {
+            return successor.kind ==
+                   pd::RootedCompiledSuccessorKind::Static;
+          }));
+  const auto first_return_indirects =
+      static_cast<std::size_t>(std::count_if(
+          compiled_program.successors.begin(),
+          compiled_program.successors.end(),
+          [](const pd::RootedCompiledSuccessorPlan& successor) {
+            return successor.kind ==
+                       pd::RootedCompiledSuccessorKind::IndirectJump &&
+                   successor.source_node_id == 8U &&
+                   successor.target_register ==
+                       std::optional<std::uint8_t>(
+                           std::uint8_t{31U});
+          }));
+  check(static_compiled_successors ==
                 expected_compiled_successors &&
             grouped_successor_count ==
-                compiled_program.artifacts[2].entries.size(),
-        "compiled successor map did not expand every source wrapper");
+                compiled_program.artifacts[2].entries.size() &&
+            first_return_indirects ==
+                compiled_program.artifacts[8].entries.size() *
+                    compiled_entry_count,
+        "compiled successor map did not expand static or indirect "
+        "source wrappers");
   const auto repeated_compiled_program =
       pd::plan_rooted_discovery_compiled_program(
           loaded, catalog, graph_deep_converged);
@@ -3812,7 +3838,9 @@ void real_cpu_branch_module_entry_is_planned() {
               first.source_node_id == second.source_node_id &&
               first.target_owner_node_id ==
                   second.target_owner_node_id &&
-              first.candidate.pc == second.candidate.pc,
+              first.candidate.pc == second.candidate.pc &&
+              first.kind == second.kind &&
+              first.target_register == second.target_register,
           "compiled successor IDs are nondeterministic");
   }
   const auto emitted_program =
@@ -3896,6 +3924,32 @@ void real_cpu_branch_module_entry_is_planned() {
     mutated.successors[0].target_owner_node_id =
         mutated.successors[0].target_owner_node_id == 0U ? 1U : 0U;
     expect_program_emit_rejection(mutated, "owner or target");
+  }
+  {
+    auto mutated = compiled_program;
+    const auto dynamic = std::find_if(
+        mutated.successors.begin(), mutated.successors.end(),
+        [](const pd::RootedCompiledSuccessorPlan& successor) {
+          return successor.kind !=
+                 pd::RootedCompiledSuccessorKind::Static;
+        });
+    check(dynamic != mutated.successors.end(),
+          "compiled graph unexpectedly has no indirect successor");
+    dynamic->target_register.reset();
+    expect_program_emit_rejection(mutated, "frontier or kind");
+  }
+  {
+    auto mutated = compiled_program;
+    const auto dynamic = std::find_if(
+        mutated.successors.begin(), mutated.successors.end(),
+        [](const pd::RootedCompiledSuccessorPlan& successor) {
+          return successor.kind !=
+                 pd::RootedCompiledSuccessorKind::Static;
+        });
+    check(dynamic != mutated.successors.end(),
+          "compiled graph unexpectedly has no indirect successor");
+    dynamic->kind = pd::RootedCompiledSuccessorKind::Static;
+    expect_program_emit_rejection(mutated, "frontier or kind");
   }
   auto stale_successor_graph = graph_deep_converged;
   stale_successor_graph.existing_entry_resolutions.back()

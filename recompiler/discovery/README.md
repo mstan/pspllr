@@ -151,7 +151,11 @@ records reject without returning partial source. A smaller generated C11
 fixture compiles under the normal warning gate and executes host, suffix, and
 terminal wrappers against the interpreter, including manifest import into the
 selection registry and exact suffix dispatch. Recursive worklist completion,
-indirect-target resolution, and runnable reachable-image execution remain
-later seams. The same translation unit publishes a versioned canonical
+unknown indirect-target discovery, and runnable reachable-image execution
+remain later seams. Dynamic JR/JALR exits are now expanded only across
+already compiled ordinary entries in the same immutable image generation;
+the runtime's exact resulting frontier selects the register-chosen target,
+while an unknown target remains a no-mutation fallback miss. The same
+translation unit publishes a versioned canonical
 successor manifest; strict runtime import constructs the registry-sealed
 successor object used by that suffix dispatch.

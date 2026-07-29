@@ -291,12 +291,21 @@ struct RootedCompiledArtifactPlan final {
   std::vector<RootedCompiledEntryPlan> entries;
 };
 
+enum class RootedCompiledSuccessorKind : std::uint8_t {
+  Static,
+  IndirectJump,
+  IndirectCall,
+};
+
 struct RootedCompiledSuccessorPlan final {
   std::uint32_t source_implementation_id{};
   std::uint32_t target_implementation_id{};
   std::uint32_t source_node_id{};
   std::uint32_t target_owner_node_id{};
   RootedQueueCandidate candidate;
+  RootedCompiledSuccessorKind kind{
+      RootedCompiledSuccessorKind::Static};
+  std::optional<std::uint8_t> target_register;
 };
 
 struct RootedCompiledProgramPlan final {
@@ -475,7 +484,10 @@ plan_rooted_discovery_successor_bindings(
 // grouped, existing-alias, and expansion entry symbols become sorted wrappers
 // with globally stable nonzero implementation IDs. Successor records are
 // expanded across every wrapper that may enter the same source body and name
-// the exact target wrapper ID. This does not emit C or construct the runtime
+// the exact target wrapper ID. Dynamic JR/JALR exits are conservatively
+// expanded only to already compiled ordinary entries in the same immutable
+// image generation; runtime frontier matching still decides the actual
+// register-selected target. This does not emit C or construct the runtime
 // registry.
 [[nodiscard]] RootedCompiledProgramPlan
 plan_rooted_discovery_compiled_program(

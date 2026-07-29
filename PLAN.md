@@ -773,8 +773,11 @@ Every artifact emits one shared C body, exact entry descriptors, and wrapper
 functions; the complete graph also emits one data-only manifest and
 integer-only invocation switch byte-identically on repeat. Generated C11
 host/suffix/terminal differentials and adversarial owner/ID/offset/symbol/
-successor mutations gate that seam. Recursive worklist completion,
-indirect-target resolution, and reachable compiled execution remain open. A
+successor mutations gate that seam. JR/JALR exits now conservatively enumerate
+only already compiled same-generation entries; exact post-delay frontier
+matching selects the live register target and unknown targets miss without
+mutation. Recursive worklist completion, discovery of unknown indirect
+targets, and reachable compiled execution remain open. A
 replayed successor-plan pass now
 partitions every consumed static edge and resolves its final shared target
 identity/offset, including owner expansions and aliases. The runtime seals

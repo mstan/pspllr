@@ -292,8 +292,11 @@ produces one shared body per owner, all wrapper descriptors, a data-only
 manifest, and an integer invocation switch. The full graph is byte-stable on
 repeat and rejects mutated owners, IDs, offsets, symbols, and successors
 atomically. A generated C11 host/suffix/terminal fixture executes through the
-same manifest/invocation path with interpreter parity. Recursive worklist
-completion, indirect targets, and reachable compiled execution remain open.
+same manifest/invocation path with interpreter parity. Register-indirect
+JR/JALR exits now bind only when their live resulting frontier matches an
+already compiled same-generation entry; unknown dynamic targets remain safe
+fallback misses. Recursive worklist completion, discovery of unknown indirect
+targets, and reachable compiled execution remain open.
 The same generated translation unit now publishes a versioned successor
 manifest; strict import constructs the registry-sealed successor object used
 for exact provenance handoff after a suffix-wrapper dispatch.
