@@ -158,6 +158,10 @@ VFPU_PREFIX_EXEC = {
     "readiness": "executable",
     "semantics_binding": "vfpu_prefix_v1",
 }
+IRQ_CONTROL_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "interrupt_control_v1",
+}
 
 
 ROWS = [
@@ -476,12 +480,13 @@ ROWS = [
         vectors=v(0xB0E00000)),
     Row("dbreak", 0x7000003F, (), ("me",), "recognized_unimplemented",
         control="exception", vectors=v(0x7000003F)),
-    # rd=0 is the only hardware-corpus IC-register selector. Privilege,
-    # Status.IE aliasing, and pending-interrupt latency block execution.
-    Row("mfic", 0x70000024, (RT,), readiness="recognized_unimplemented",
-        vectors=v(0x70000024)),
-    Row("mtic", 0x70000026, (RT,), readiness="recognized_unimplemented",
-        vectors=v(0x70000026)),
+    # HW-IRQ-002 pins the rd=0 selector as an independent immediate 0/1
+    # interrupt-admission latch for kernel execution. Runtime validity and
+    # value gates retain the unproven reset, user, and non-boolean cases.
+    Row("mfic", 0x70000024, (RT,), vectors=v(0x70000024),
+        **IRQ_CONTROL_EXEC),
+    Row("mtic", 0x70000026, (RT,), vectors=v(0x70000026),
+        **IRQ_CONTROL_EXEC),
 ]
 
 
@@ -546,6 +551,7 @@ SEMANTICS_BINDINGS = (
     "vfpu_transport_v1",
     "vfpu_memory_v1",
     "vfpu_prefix_v1",
+    "interrupt_control_v1",
 )
 CONTROL = ("linear", "branch", "branch_likely", "call", "call_likely",
            "jump", "jump_register", "call_register", "exception",

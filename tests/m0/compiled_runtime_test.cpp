@@ -24,11 +24,17 @@ static_assert(noexcept(psprecomp_compiled_execute_bgezall(nullptr, 0U, 0U,
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lw(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
+    psprecomp_compiled_execute_main_lb(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
     psprecomp_compiled_execute_main_lbu(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lh(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
+    psprecomp_compiled_execute_main_lhu(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
     psprecomp_compiled_execute_main_sb(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_sh(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_execute_main_sw(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
@@ -435,6 +441,8 @@ bool same_architectural_state(const pcpu::CpuState& left,
          left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
          left.ll_valid == right.ll_valid &&
          left.ll_address == right.ll_address &&
+         left.interrupt_control_valid == right.interrupt_control_valid &&
+         left.interrupt_control_enabled == right.interrupt_control_enabled &&
          left.cop0.status == right.cop0.status &&
          left.cop0.cause == right.cop0.cause &&
          left.cop0.epc == right.cop0.epc &&
@@ -1676,7 +1684,6 @@ void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kJalrAlias = UINT32_C(0x00200809);  // jalr at,at
   constexpr std::uint32_t kBeq = UINT32_C(0x1022fffe);
   constexpr std::uint32_t kBne = UINT32_C(0x1422fffe);
-  constexpr std::uint32_t kWrongBltzal = UINT32_C(0x04100001);
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   PspCompiledExitV1 output{};
@@ -1774,7 +1781,7 @@ void exact_main_control_atomic_tests() {
   compare_unaligned_indirect(UINT32_C(0x7b00), kJalrAlias,
                              UINT32_C(0x8301), "aliasing JALR");
 
-  for (const auto word : {UINT32_C(0x24020007), kWrongBltzal}) {
+  for (const auto word : {UINT32_C(0x24020007)}) {
     auto state = state_at(UINT32_C(0x7c00) + (word & 4U));
     const auto before = state;
     TestMemory memory;
@@ -1966,6 +1973,116 @@ void exact_main_control_atomic_tests() {
   }
 }
 
+void exact_main_interrupt_control_atomic_tests() {
+  constexpr std::uint32_t kMfic = UINT32_C(0x70020024);
+  constexpr std::uint32_t kMtic = UINT32_C(0x70020026);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  const auto compare_one =
+      [&](const std::uint32_t pc, const std::uint32_t word,
+          const bool initial_enabled, const std::uint32_t gpr_value,
+          const std::string& label) {
+        auto expected = state_at(pc);
+        expected.interrupt_control_valid = true;
+        expected.interrupt_control_enabled = initial_enabled;
+        expected.write_gpr(2U, gpr_value);
+        TestMemory expected_memory;
+        expected_memory.words[pc] = word;
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              label + " interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+
+        auto compiled = state_at(pc);
+        compiled.interrupt_control_valid = true;
+        compiled.interrupt_control_enabled = initial_enabled;
+        compiled.write_gpr(2U, gpr_value);
+        TestMemory memory;
+        memory.words[pc] = word;
+        PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+        auto block = block_for(compiled);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_interrupt_control(
+                      &runtime, pc, word, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " exact interrupt-control helper did not retire");
+        check(same_architectural_state(compiled, expected) &&
+                  memory.fetch_count == 1U && memory.load_count == 0U &&
+                  memory.store_count == 0U &&
+                  output.retired_instructions == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exact interrupt-control helper diverged");
+      };
+
+  compare_one(UINT32_C(0x8200), kMfic, false,
+              UINT32_C(0xaaaaaaaa), "disabled MFIC");
+  compare_one(UINT32_C(0x8210), kMfic, true,
+              UINT32_C(0xaaaaaaaa), "enabled MFIC");
+  compare_one(UINT32_C(0x8220), kMtic, true, 0U, "MTIC zero");
+  compare_one(UINT32_C(0x8230), kMtic, false, 1U, "MTIC one");
+
+  const auto expect_dynamic_rejection =
+      [&](pcpu::CpuState state, const std::uint32_t word,
+          const std::string& label) {
+        const auto before = state;
+        TestMemory memory;
+        memory.words[state.pc] = word;
+        PspCompiledRuntime runtime(state, memory, timing, 1U);
+        auto block = block_for(state);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_interrupt_control(
+                      &runtime, state.pc, word, &output) == 0,
+              label + " was accepted");
+        expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                      label + " exit");
+        check(same_architectural_state(state, before) &&
+                  memory.fetch_count == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exposed effects or retained authority");
+      };
+
+  auto invalid_mfic = state_at(UINT32_C(0x8240));
+  invalid_mfic.interrupt_control_enabled = true;
+  invalid_mfic.write_gpr(2U, UINT32_C(0x12345678));
+  expect_dynamic_rejection(invalid_mfic, kMfic,
+                           "unseeded-reset MFIC");
+
+  auto non_boolean_mtic = state_at(UINT32_C(0x8250));
+  non_boolean_mtic.interrupt_control_valid = true;
+  non_boolean_mtic.interrupt_control_enabled = true;
+  non_boolean_mtic.write_gpr(2U, 2U);
+  expect_dynamic_rejection(non_boolean_mtic, kMtic,
+                           "non-boolean MTIC");
+
+  auto user_mfic = state_at(UINT32_C(0x8260));
+  user_mfic.interrupt_control_valid = true;
+  user_mfic.interrupt_control_enabled = true;
+  user_mfic.set_base_privilege(pcpu::PrivilegeMode::User);
+  expect_dynamic_rejection(user_mfic, kMfic, "user-mode MFIC");
+
+  {
+    auto state = state_at(UINT32_C(0x8270));
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[state.pc] = kMfic;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_interrupt_control(
+                  &runtime, state.pc, kMfic, &output) == 0,
+          "Media Engine entered the exact Main interrupt-control helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact interrupt-control profile exit");
+    check(same_architectural_state(state, before) &&
+              memory.fetch_count == 0U &&
+              runtime.quiescent_for_handoff(),
+          "interrupt-control profile rejection fetched or retained state");
+  }
+}
+
 void exact_main_likely_branch_atomic_tests() {
   constexpr std::uint32_t kPc = UINT32_C(0x8400);
   constexpr std::uint32_t kDelay =
@@ -1973,7 +2090,6 @@ void exact_main_likely_branch_atomic_tests() {
   constexpr std::uint32_t kBeql = UINT32_C(0x50220002);
   constexpr std::uint32_t kBnel = UINT32_C(0x5422fffe);
   constexpr std::uint32_t kBeq = UINT32_C(0x10220002);
-  constexpr std::uint32_t kBltzl = UINT32_C(0x04220002);
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   PspCompiledExitV1 output{};
@@ -2088,7 +2204,7 @@ void exact_main_likely_branch_atomic_tests() {
       "zero-budget BEQL");
   check(zero_budget == std::array<std::size_t, 3U>{0U, 0U, 1U},
         "zero-budget BEQL fetched or retained authority");
-  for (const auto wrong : {kBeq, kBltzl}) {
+  for (const auto wrong : {kBeq}) {
     const auto rejected = reject_without_effect(
         wrong, wrong, 1U, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
         "wrong likely-branch helper opcode");
@@ -2959,6 +3075,7 @@ int main() {
   load_word_and_retire_tests();
   exact_main_lw_sw_atomic_tests();
   exact_main_control_atomic_tests();
+  exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();
   malformed_read_is_terminal();
   nested_enter_preserves_active_invocation();

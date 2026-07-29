@@ -185,6 +185,8 @@ int main() {
   constexpr std::uint32_t kInterruptEnable = 1U << 0U;
   constexpr std::uint32_t kInterruptPending2 = 1U << 10U;
   pcpu::CpuState interrupt_main(pcpu::CoreId::Main, 0x2000U);
+  interrupt_main.interrupt_control_valid = true;
+  interrupt_main.interrupt_control_enabled = true;
   pcpu::CpuState interrupt_me(pcpu::CoreId::MediaEngine);
   interrupt_me.runnable = false;
   interrupt_main.cop0.status = kInterruptEnable | kInterruptPending2;
@@ -267,6 +269,8 @@ int main() {
   pcpu::CpuState rejected_interrupt(pcpu::CoreId::Main, 0x2000U);
   pcpu::CpuState rejected_interrupt_me(pcpu::CoreId::MediaEngine);
   rejected_interrupt_me.runnable = false;
+  rejected_interrupt.interrupt_control_valid = true;
+  rejected_interrupt.interrupt_control_enabled = true;
   rejected_interrupt.cop0.status = kInterruptEnable | kInterruptPending2;
   rejected_interrupt.cop0.cause = kInterruptPending2;
   rejected_interrupt.cop0.exception_base = 0x1000U;

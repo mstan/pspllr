@@ -48,6 +48,8 @@ CpuState::CpuState(const CoreId core_id, const std::uint32_t entry,
   if (core_id == CoreId::Main &&
       entry_context == EntryContext::PspProcess) {
     cop1.fcr31 = 0x00000e00U;
+    interrupt_control_valid = true;
+    interrupt_control_enabled = true;
   }
 }
 
@@ -117,6 +119,8 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
          left.ll_valid == right.ll_valid &&
          left.ll_address == right.ll_address &&
+         left.interrupt_control_valid == right.interrupt_control_valid &&
+         left.interrupt_control_enabled == right.interrupt_control_enabled &&
          left.cop0.status == right.cop0.status &&
          left.cop0.cause == right.cop0.cause &&
          left.cop0.epc == right.cop0.epc &&

@@ -23,6 +23,11 @@ void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
 }
 
+pcpu::CpuState psp_process_main(const std::uint32_t pc) {
+  return pcpu::CpuState(
+      pcpu::CoreId::Main, pc, pcpu::EntryContext::PspProcess);
+}
+
 void test_exact_cpu_state_equality() {
   const pcpu::CpuState baseline(pcpu::CoreId::Main, 0x1000U);
   check(pcpu::same_cpu_state(baseline, baseline),
@@ -46,6 +51,10 @@ void test_exact_cpu_state_equality() {
           "delay_slot_owner_pc");
   differs([](auto& state) { state.ll_valid = true; }, "ll_valid");
   differs([](auto& state) { state.ll_address = 1U; }, "ll_address");
+  differs([](auto& state) { state.interrupt_control_valid = true; },
+          "interrupt_control_valid");
+  differs([](auto& state) { state.interrupt_control_enabled = true; },
+          "interrupt_control_enabled");
 
   differs([](auto& state) { state.cop0.status = 1U; }, "cop0.status");
   differs([](auto& state) { state.cop0.cause = 1U; }, "cop0.cause");
@@ -654,6 +663,102 @@ void test_sync_ordering_barrier() {
         "rejected SYNC barrier exposed guest effects or retired");
 }
 
+void test_main_interrupt_control_family() {
+  constexpr std::uint32_t base = 0x30c0U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.put_word(base + 0U, 0x70020024U);   // mfic v0,$0
+  memory.put_word(base + 4U, 0x70030026U);   // mtic v1,$0
+  memory.put_word(base + 8U, 0x70040024U);   // mfic a0,$0
+  memory.put_word(base + 12U, 0x70050026U);  // mtic a1,$0
+  memory.put_word(base + 16U, 0x70060024U);  // mfic a2,$0
+  pcpu::Interpreter interpreter;
+
+  const pcpu::CpuState reset(pcpu::CoreId::Main, base);
+  const auto process = psp_process_main(base);
+  const pcpu::CpuState media_process(
+      pcpu::CoreId::MediaEngine, base, pcpu::EntryContext::PspProcess);
+  check(!reset.interrupt_control_valid &&
+            !reset.interrupt_control_enabled &&
+            process.interrupt_control_valid &&
+            process.interrupt_control_enabled &&
+            !media_process.interrupt_control_valid &&
+            !media_process.interrupt_control_enabled,
+        "HW-IRQ-002 process-entry latch leaked into reset or ME state");
+
+  auto state = process;
+  state.write_gpr(3U, 0U);
+  state.write_gpr(5U, 1U);
+  state.cop0.status = 1U | ip2;
+  state.cop0.cause = ip2;
+  check(interpreter.interrupt_requested(state) &&
+            interpreter.step(state, memory).status ==
+                pcpu::StepStatus::Retired &&
+            state.read_gpr(2U) == 1U &&
+            interpreter.step(state, memory).status ==
+                pcpu::StepStatus::Retired &&
+            state.interrupt_control_valid &&
+            !state.interrupt_control_enabled &&
+            !interpreter.interrupt_requested(state) &&
+            interpreter.step(state, memory).status ==
+                pcpu::StepStatus::Retired &&
+            state.read_gpr(4U) == 0U &&
+            interpreter.step(state, memory).status ==
+                pcpu::StepStatus::Retired &&
+            state.interrupt_control_enabled &&
+            interpreter.interrupt_requested(state) &&
+            interpreter.step(state, memory).status ==
+                pcpu::StepStatus::Retired &&
+            state.read_gpr(6U) == 1U &&
+            state.pc == base + 20U,
+        "Main kernel MFIC/MTIC did not expose the hardware-pinned immediate "
+        "0/1 latch");
+
+  memory.put_word(base + 20U, 0x70070026U);  // mtic a3,$0
+  auto non_boolean = psp_process_main(base + 20U);
+  non_boolean.write_gpr(7U, 2U);
+  const auto non_boolean_before = non_boolean;
+  check(interpreter.step(non_boolean, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            non_boolean.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            non_boolean.pc == non_boolean_before.pc &&
+            non_boolean.next_pc == non_boolean_before.next_pc &&
+            non_boolean.interrupt_control_valid &&
+            non_boolean.interrupt_control_enabled,
+        "unproven non-boolean MTIC input exposed architectural effects");
+
+  auto unseeded = reset;
+  check(interpreter.step(unseeded, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            unseeded.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            !unseeded.interrupt_control_valid &&
+            unseeded.read_gpr(2U) == 0U,
+        "unproven MFIC reset value was invented");
+
+  auto user = process;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  const auto user_before = user;
+  check(interpreter.step(user, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            user.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            user.pc == user_before.pc &&
+            user.read_gpr(2U) == user_before.read_gpr(2U) &&
+            user.interrupt_control_enabled,
+        "unproven user-mode MFIC behavior was invented");
+
+  pcpu::CpuState media(pcpu::CoreId::MediaEngine, base);
+  const auto media_before = media;
+  check(interpreter.step(media, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            media.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            media.pc == media_before.pc &&
+            !media.interrupt_control_valid,
+        "Main-only HW-IRQ-002 evidence leaked into the Media Engine");
+}
+
 void test_executable_inventory_and_address_exceptions() {
   pcpu::Interpreter interpreter;
   std::size_t executable = 0U;
@@ -670,7 +775,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 119U &&
+  check(executable == 121U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -679,7 +784,9 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdd) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAddi) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSub) &&
-            interpreter.supports(psprecomp::allegrex::InstructionId::kSync),
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSync) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMfic) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtic),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -2885,7 +2992,7 @@ void test_async_interrupt_admission() {
                          &hooks);
   };
 
-  pcpu::CpuState ordinary(pcpu::CoreId::Main, 0x7000U);
+  auto ordinary = psp_process_main(0x7000U);
   ordinary.cop0.status = ie | ip2;
   ordinary.set_base_privilege(pcpu::PrivilegeMode::User);
   ordinary.cop0.cause = ip2 | (11U << 2U) | (2U << 28U);
@@ -2919,7 +3026,7 @@ void test_async_interrupt_admission() {
   const auto blocked = [&](const std::uint32_t status,
                            const std::uint32_t cause,
                            const char* message) {
-    pcpu::CpuState state(pcpu::CoreId::Main, 0x7040U);
+    auto state = psp_process_main(0x7040U);
     state.cop0.status = status;
     state.cop0.cause = cause;
     check(!interpreter.interrupt_eligible(state) &&
@@ -2933,7 +3040,7 @@ void test_async_interrupt_admission() {
   blocked(ie | (1U << 11U), ip2,
           "nonintersecting Status.IM/Cause.IP admitted an interrupt");
 
-  pcpu::CpuState delay(pcpu::CoreId::Main, 0x7104U);
+  auto delay = psp_process_main(0x7104U);
   delay.cop0.status = ie | ip2 | (1U << 22U);
   delay.cop0.cause = ip2;
   delay.in_delay_slot = true;
@@ -2962,7 +3069,7 @@ void test_async_interrupt_admission() {
             ordinary.pc == 0x7240U,
         "deasserted interrupt line still entered an exception");
 
-  pcpu::CpuState halted(pcpu::CoreId::Main, 0x7280U);
+  auto halted = psp_process_main(0x7280U);
   halted.runnable = false;
   halted.cop0.status = ie | ip2;
   halted.cop0.cause = ip2;
@@ -2984,7 +3091,7 @@ void test_scheduler_interrupt_admission() {
   pcpu::Interpreter interpreter;
   pcpu::InstructionTiming timing;
 
-  pcpu::CpuState main(pcpu::CoreId::Main, 0xdead0000U);
+  auto main = psp_process_main(0xdead0000U);
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
   media_engine.runnable = false;
   main.cop0.status = ie | ip2;
@@ -3010,7 +3117,7 @@ void test_scheduler_interrupt_admission() {
             main.retired_cycles == 1U && main.read_gpr(2U) == 7U,
         "interrupt entry consumed budget/cycles or handler did not execute");
 
-  pcpu::CpuState tied_main(pcpu::CoreId::Main, 0xdead1000U);
+  auto tied_main = psp_process_main(0xdead1000U);
   pcpu::CpuState tied_me(pcpu::CoreId::MediaEngine, 0xdead2000U);
   tied_main.cop0.status = ie | ip2;
   tied_me.cop0.status = ie | ip2;
@@ -3047,7 +3154,7 @@ void test_scheduler_interrupt_admission() {
                           pcpu::CoreId::MediaEngine},
         "dual-core zero-cost interrupt admission was not Main-then-ME stable");
 
-  pcpu::CpuState no_hook(pcpu::CoreId::Main, 0xdead5000U);
+  auto no_hook = psp_process_main(0xdead5000U);
   pcpu::CpuState no_hook_me(pcpu::CoreId::MediaEngine);
   no_hook_me.runnable = false;
   no_hook.cop0.status = ie | ip2;
@@ -3073,7 +3180,7 @@ void test_scheduler_interrupt_admission() {
             no_hook_me.next_event_deadline == 222U &&
             no_hook_scheduler.cycle() == 0U,
         "eligible interrupt without a semantic barrier hook did not fail closed");
-  pcpu::CpuState earlier(pcpu::CoreId::Main, 0xdead6000U);
+  auto earlier = psp_process_main(0xdead6000U);
   pcpu::CpuState earlier_me(pcpu::CoreId::MediaEngine);
   earlier_me.runnable = false;
   bool poisoned_horizon = false;
@@ -3086,7 +3193,7 @@ void test_scheduler_interrupt_admission() {
   check(!poisoned_horizon,
         "rejected interrupt admission poisoned the scheduler horizon");
 
-  pcpu::CpuState latent_no_hook(pcpu::CoreId::Main, 0x74c0U);
+  auto latent_no_hook = psp_process_main(0x74c0U);
   pcpu::CpuState latent_no_hook_me(pcpu::CoreId::MediaEngine);
   latent_no_hook_me.runnable = false;
   latent_no_hook.cop0.status = exl | ie | ip2;
@@ -3110,7 +3217,7 @@ void test_scheduler_interrupt_admission() {
             latent_no_hook_scheduler.cycle() == 0U,
         "latent post-ERET IRQ without a hook did not reject before effects");
 
-  pcpu::CpuState masked(pcpu::CoreId::Main, 0xdead3000U);
+  auto masked = psp_process_main(0xdead3000U);
   pcpu::CpuState masked_me(pcpu::CoreId::MediaEngine);
   masked_me.runnable = false;
   masked.cop0.status = ip2;
@@ -3129,7 +3236,7 @@ void test_scheduler_interrupt_admission() {
   check(enabled_result.interrupts == 1U && masked.pc == 0x7400U,
         "latched interrupt was not admitted when Status.IE became enabled");
 
-  pcpu::CpuState settled(pcpu::CoreId::Main, 0xdead4000U);
+  auto settled = psp_process_main(0xdead4000U);
   pcpu::CpuState settled_me(pcpu::CoreId::MediaEngine);
   settled_me.runnable = false;
   settled.cop0.status = ie | ip2;
@@ -3143,7 +3250,7 @@ void test_scheduler_interrupt_admission() {
             (settled.cop0.cause & ip2) == 0U && settled.pc == 0xdead4000U,
         "same-cycle assert/deassert did not settle before IRQ sampling");
 
-  pcpu::CpuState returning(pcpu::CoreId::Main, 0x74c0U);
+  auto returning = psp_process_main(0x74c0U);
   pcpu::CpuState returning_me(pcpu::CoreId::MediaEngine);
   returning_me.runnable = false;
   returning.cop0.status = ie | exl | ip2;
@@ -3168,7 +3275,7 @@ void test_scheduler_interrupt_admission() {
                 std::pair{pcpu::BarrierReason::InterruptAdmission, 1ULL},
         "post-ERET IRQ was not re-admitted before target fetch/accounting");
 
-  pcpu::CpuState masked_return(pcpu::CoreId::Main, 0x74c0U);
+  auto masked_return = psp_process_main(0x74c0U);
   pcpu::CpuState masked_return_me(pcpu::CoreId::MediaEngine);
   masked_return_me.runnable = false;
   masked_return.cop0.status = exl | ip2;
@@ -3186,7 +3293,7 @@ void test_scheduler_interrupt_admission() {
             masked_return_hooks.barriers.empty(),
         "masked pending IP prevented ERET target restoration");
 
-  pcpu::CpuState invalid_ksu(pcpu::CoreId::Main, 0xdead8000U);
+  auto invalid_ksu = psp_process_main(0xdead8000U);
   pcpu::CpuState invalid_ksu_me(pcpu::CoreId::MediaEngine);
   invalid_ksu_me.runnable = false;
   invalid_ksu.cop0.status = 1U << 3U;
@@ -3204,7 +3311,7 @@ void test_scheduler_interrupt_admission() {
             invalid_scheduler.cycle() == 0U && invalid_hooks.barriers.empty(),
         "scheduler laundered unsupported KSU through an event/IRQ boundary");
 
-  pcpu::CpuState parked_main(pcpu::CoreId::Main, 0xdead8100U);
+  auto parked_main = psp_process_main(0xdead8100U);
   pcpu::CpuState parked_invalid(pcpu::CoreId::MediaEngine, 0xdead8200U);
   parked_main.runnable = false;
   parked_invalid.runnable = false;
@@ -3756,6 +3863,7 @@ int main() {
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_sync_ordering_barrier();
+    test_main_interrupt_control_family();
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();

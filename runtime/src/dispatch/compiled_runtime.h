@@ -128,7 +128,8 @@ int psprecomp_compiled_execute_main_likely_branch(
     uint32_t* delay_executes,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
- * Executes and retires exactly one guarded Main-CPU LBU, LH, LW, SB, or SW.
+ * Executes and retires exactly one guarded Main-CPU LB, LBU, LH, LW, SB, or
+ * SW.
  * The helpers derive both register indices, the sign-extended displacement,
  * effective address, transferred value, and opcode-fixed transfer width from
  * the validated live instruction. Generated code supplies no memory operands.
@@ -141,16 +142,46 @@ int psprecomp_compiled_execute_main_likely_branch(
 int psprecomp_compiled_execute_main_lw(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_lb(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_lbu(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_lh(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_lhu(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_sb(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_sh(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_sw(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires one guarded Main-CPU scalar HI/LO instruction:
+ * MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD, MADDU, MSUB, MSUBU, DIV, or
+ * DIVU. All decoded operands and HI/LO effects are derived from the live word
+ * and committed atomically with retirement.
+ */
+int psprecomp_compiled_execute_main_hilo(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires one guarded Main-CPU MFIC or MTIC for the exact rd=0
+ * interrupt-control latch. Only kernel execution, valid MFIC state, and MTIC
+ * values 0/1 belong to the hardware-pinned contract.
+ */
+int psprecomp_compiled_execute_main_interrupt_control(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/* Executes and retires one guarded Main-CPU SYSCALL or BREAK exception. */
+int psprecomp_compiled_execute_main_exception(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*

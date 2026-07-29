@@ -56,6 +56,12 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".ll_valid";
   } else if (left.ll_address != right.ll_address) {
     result.field = prefix + ".ll_address";
+  } else if (left.interrupt_control_valid !=
+             right.interrupt_control_valid) {
+    result.field = prefix + ".interrupt_control_valid";
+  } else if (left.interrupt_control_enabled !=
+             right.interrupt_control_enabled) {
+    result.field = prefix + ".interrupt_control_enabled";
   } else if (left.cop0.status != right.cop0.status) {
     result.field = prefix + ".cop0.status";
   } else if (left.cop0.cause != right.cop0.cause) {

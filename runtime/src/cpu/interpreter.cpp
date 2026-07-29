@@ -205,6 +205,8 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kSyscall:
     case allegrex::InstructionId::kBreak:
     case allegrex::InstructionId::kSync:
+    case allegrex::InstructionId::kMfic:
+    case allegrex::InstructionId::kMtic:
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Epc:
@@ -319,7 +321,11 @@ bool Interpreter::interrupt_requested(const CpuState& state) const noexcept {
   constexpr std::uint32_t kInterruptEnable = 1U << 0U;
   constexpr std::uint32_t kInterruptMask = 0x0000ff00U;
   const auto status = state.cop0.status;
-  return (status & kInterruptEnable) != 0U &&
+  const bool main_interrupt_control_enabled =
+      state.core != CoreId::Main ||
+      (state.interrupt_control_valid && state.interrupt_control_enabled);
+  return main_interrupt_control_enabled &&
+         (status & kInterruptEnable) != 0U &&
          (status & state.cop0.cause & kInterruptMask) != 0U;
 }
 
@@ -423,6 +429,45 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       }
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kMfic:
+    case allegrex::InstructionId::kMtic: {
+      if (state.core != CoreId::Main) {
+        return fault(
+            state, FaultKind::UnimplementedInstruction, word, state.pc,
+            "MFIC/MTIC Media Engine behavior is outside HW-IRQ-002",
+            decoded.diagnostic);
+      }
+      if (state.effective_privilege() != PrivilegeMode::Kernel) {
+        return fault(
+            state, FaultKind::UnimplementedInstruction, word, state.pc,
+            "MFIC/MTIC user-mode behavior is outside HW-IRQ-002",
+            decoded.diagnostic);
+      }
+      const auto gpr =
+          static_cast<std::uint8_t>(decoded.operands[0].raw);
+      if (id == allegrex::InstructionId::kMfic) {
+        if (!state.interrupt_control_valid) {
+          return fault(
+              state, FaultKind::UnimplementedInstruction, word, state.pc,
+              "MFIC interrupt-control reset value is not hardware-pinned",
+              decoded.diagnostic);
+        }
+        state.write_gpr(
+            gpr, state.interrupt_control_enabled ? 1U : 0U);
+      } else {
+        const auto value = state.read_gpr(gpr);
+        if (value > 1U) {
+          return fault(
+              state, FaultKind::UnimplementedInstruction, word, state.pc,
+              "MTIC values outside the hardware-pinned 0/1 domain",
+              decoded.diagnostic);
+        }
+        state.interrupt_control_valid = true;
+        state.interrupt_control_enabled = value != 0U;
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Epc:

@@ -8,13 +8,14 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 119
-scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, and `BREAK`
+and an initial shared-decoder CPU/event executor exist. The executor binds 121
+scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, `BREAK`,
+and bounded Main-kernel `MFIC`/`MTIC`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
-maintains independent Main/ME timelines, and
-classifies 351,614 of 352,896 words across the 14-PRX CPU/FPU/VFPU census as
-executable. Raw `MFC1`/`MTC1` and `LWC1`/`SWC1` transport moved 1,229 words
+maintains independent Main/ME timelines, and classifies 351,656 of 352,896
+words across the 14-PRX CPU/FPU/VFPU census as executable. Raw `MFC1`/`MTC1`
+and `LWC1`/`SWC1` transport moved 1,229 words
 from unknown to executable; correcting the hardware-proven `SEB` low bit moved
 105 more. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and aligned transactional
 `LVQ`/`SVQ` moved another 674, leaving 1,694 unknown. The separate four-word
@@ -35,25 +36,32 @@ operator/immediate words and 17 control-move words without attaching executable
 semantics. An exact scalar-COP1 tranche classifies the final 296 words across
 observed single-precision arithmetic, unary, conversion, and FCC0 comparison
 forms. Those scalar rows are shared by Main and ME but remain recognition-only
-pending FCSR and exception semantics. The locked census is now 351,614
-executable, 1,282 explicitly gated, and zero unknown; every new row fails the
-execution gate before effects.
+pending FCSR and exception semantics. That recognition tranche produced
+351,614 executable, 1,282 explicitly gated, and zero unknown. Three reviewed
+`HW-IRQ-002` hardware runs then promoted the 42 exact `MFIC/MTIC rd=0` words
+for Main-core kernel execution and MTIC values 0/1. The current census is
+351,656 executable, 1,240 explicitly gated, and zero unknown; reset,
+user-mode, ME, and non-boolean cases remain fail-closed.
 Shared Main/ME `ADD`, `ADDI`, and `SUB` now enter guest arithmetic-overflow
 ExcCode 12 before destination effects, including correct delay-slot EPC/BD and
 nested-EXL behavior. Their explicit unsigned host formulas promote 98,547
 locked-firmware words from metadata-only to executable. Exact zero-stype
 `SYNC` now revokes runtime dispatch authority through a dedicated ordering
-barrier before it retires, promoting another 1,027 words. This yields
+barrier before it retires, promoting another 1,027 words. This yielded
 6,883,910 executable and 61,299 metadata-only in the broader firmware census
-without changing the 14-PRX totals. The remaining metadata set is exactly
+before interrupt-control promotion. The exact 44 MFIC and 174 MTIC firmware
+words now yield 6,884,128 executable and 171,625 recognized-unimplemented;
+the remaining metadata set is still exactly
 16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` candidates; their selector and
 cross-agent reservation behavior remains gated on `HW-CACHE-001` and
 `HW-CPU-002`.
 The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
 applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
-zero-cost pre-fetch barrier, including at zero instruction budget. PSP INTC
-routing/acknowledgement and `MFIC/MTIC` alias/latency remain blocked on hardware
-evidence.
+zero-cost pre-fetch barrier, including at zero instruction budget. Reviewed
+`HW-IRQ-002` evidence now pins the Main-core kernel rd=0 latch for MTIC 0/1,
+including immediate zero-spacing visibility and process-entry state 1. PSP
+INTC routing/acknowledgement, reset and user-mode behavior, ME behavior,
+non-boolean MTIC, and pending-IRQ ordering remain blocked.
 Status-derived KSU/EXL/ERL privilege now rejects unsupported modes before CPU,
 scheduler, memory, or cache effects. Exact shared CP0 rows read Status, Cause,
 EPC, PSP EBase, and ErrorEPC; write EPC/ErrorEPC; and execute ERL-priority
@@ -787,6 +795,13 @@ outer dispatcher performs provenance-only handoff after quiescent block
 completion; exact two-block compiled redispatch and unchanged missing-binding
 fallback are covered. No new physical-PSP observation is required for this
 tranche.
+A replayed one-action worklist driver now selects the lowest pending
+source/PC and atomically handles exact-entry convergence, ordinary children,
+or complete two-entry suffix groups. It never guesses at unsupported grammar
+or ownership. The retained real graph deterministically stops at source 118,
+candidate `0x08807f54`, because the prospective owner captures an undeclared
+pending entry from another frontier. A transaction that admits that incoming
+interior alias is the next recursive-worklist seam.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

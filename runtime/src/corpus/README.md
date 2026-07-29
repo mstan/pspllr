@@ -166,8 +166,8 @@ budgets stop before completion and N/N+1 results are identical.
 All three resolved test-main closures reach an aligned return sentinel without an
 import or ISA rejection. This is CPU/memory execution evidence, not full PRX
 execution: startup, threads, imports, kernel behavior, and the rest of `.text`
-do not run. In particular, gated MFIC/MTIC words elsewhere in LSU are not
-reachable and receive no coverage from these lanes. The compiled `cpu_alu`
+do not run. In particular, MFIC/MTIC words elsewhere in LSU are outside these
+resolved closures and receive no coverage from these lanes. The compiled `cpu_alu`
 artifact also contains an eighth multiply-table iteration past a seven-row
 source table; the fixture preserves those sealed PRX bytes and their observed
 output rather than repairing the source. Its packed `DIV(1,-1)` print masks

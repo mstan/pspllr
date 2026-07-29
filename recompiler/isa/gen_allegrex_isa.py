@@ -76,6 +76,8 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "vpfxs": "vfpu_prefix_v1",
     "vpfxt": "vfpu_prefix_v1",
     "vpfxd": "vfpu_prefix_v1",
+    "mfic": "interrupt_control_v1",
+    "mtic": "interrupt_control_v1",
 }
 IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())

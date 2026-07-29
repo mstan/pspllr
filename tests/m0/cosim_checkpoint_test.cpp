@@ -225,6 +225,27 @@ void known_equal_and_register_injection_gate() {
               difference.field == "main.gpr[7]" &&
               injected_protocol.failed(),
           "register injection did not identify the exact CPU field");
+
+  const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
+  pmemory::MachineMemory latch_left_memory(profile);
+  pmemory::MachineMemory latch_right_memory(profile);
+  pcpu::CpuState latch_left(pcpu::CoreId::Main);
+  pcpu::CpuState latch_right(latch_left);
+  pcpu::CpuState latch_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState latch_right_me(latch_left_me);
+  latch_right.interrupt_control_valid = true;
+  pcosim::Protocol latch_protocol;
+  static_cast<void>(latch_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, latch_left, latch_left_me,
+                              latch_left_memory)));
+  const auto latch_difference = latch_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, latch_right, latch_right_me,
+                              latch_right_memory));
+  require(latch_difference.kind == pcosim::DifferenceKind::CpuField &&
+              latch_difference.field == "main.interrupt_control_valid",
+          "interrupt-control mismatch was absent from checkpoint reports");
 }
 
 void memory_injection_and_profile_gate() {

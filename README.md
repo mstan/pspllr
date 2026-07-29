@@ -37,12 +37,13 @@ or P0 build. Once the required full targets exist, `.\build.ps1 -Full` requires
 The M0 components currently include the locked profile and address map, a
 partial declarative Allegrex table whose uncovered selectors are marked
 `incomplete`, a pre-kernel PRX/corpus input boundary, and an initial
-shared-decoder interpreter/event scheduler. One hundred nineteen scalar, HI/LO,
+shared-decoder interpreter/event scheduler. One hundred twenty-one scalar, HI/LO,
 multiply/divide, control-flow, scalar-memory, raw COP1/VFPU transport,
-VFPU prefix-producer, strict CP0/ERET, `SYSCALL`, and `BREAK` rows have explicit generated
-execution bindings; every
+VFPU prefix-producer, strict CP0/ERET, `SYSCALL`, `BREAK`, and bounded
+Main-kernel `MFIC`/`MTIC` rows have explicit generated execution bindings; every
 other row still fails closed at the execution gate. The runtime Main-RAM
-corpus census now classifies 351,614 of 352,896 words as executable; raw `MFC1`/`MTC1` and
+corpus census classified 351,614 of 352,896 words as executable before the
+interrupt-control promotion; raw `MFC1`/`MTC1` and
 `LWC1`/`SWC1` transport moved 1,229 words from unknown to executable and left
 2,473 unknown, then correcting the hardware-proven `SEB` low bit moved 105
 more and left 2,368 unknown. Main-only raw `MFV`/`MTV`, `LVS`/`SVS`, and
@@ -67,9 +68,12 @@ operator/immediate words and 17 control-move words without attaching semantics.
 An exact scalar-COP1 pass then classifies the final 296 words: the observed
 single-precision arithmetic, unary, conversion, and FCC0 comparison forms are
 shared by Main and ME but remain recognition-only pending FCSR and exception
-semantics. The locked totals are now 351,614 executable, 1,282
-recognized-unimplemented, and zero unknown. Every recognition-only row fails
-closed before effects.
+semantics. That decoder breadth pass produced 351,614 executable, 1,282
+recognized-unimplemented, and zero unknown. `HW-IRQ-002` subsequently promoted
+the exact 42 Main-RAM-corpus `MFIC/MTIC rd=0` words for Main-core kernel
+execution and MTIC values 0/1. The current totals are 351,656 executable,
+1,240 recognized-unimplemented, and zero unknown. Reset, user-mode, ME, and
+non-boolean MTIC cases still fail closed before effects.
 Shared Main/ME `ADD`, `ADDI`, and `SUB` now use unsigned host arithmetic plus
 explicit signed-overflow tests and enter guest ExcCode 12 before the
 destination write. This promotes 98,547 locked-firmware words from
@@ -77,15 +81,21 @@ metadata-only to executable. Exact zero-stype `SYNC` now performs one
 runtime ordering barrier before retirement and promotes another 1,027 words.
 The generic compiled begin/retire ABI rejects it until a dedicated barrier
 operation exists; captured dispatcher fallback retains interpreter semantics.
-The broader firmware census is therefore 6,883,910 executable and 61,299
-metadata-only; the 14-PRX totals are unchanged. The remainder is exactly
+The broader firmware census was therefore 6,883,910 executable and 61,299
+metadata-only before `HW-IRQ-002`; its 44 MFIC and 174 MTIC words now raise
+the executable total to 6,884,128 and reduce recognized-unimplemented to
+171,625. The metadata remainder is still exactly
 16,639 `CACHE` plus 22,101 `LL` and 22,559 `SC` candidates, which stay gated
 on `HW-CACHE-001` selector behavior and `HW-CPU-002` reservation invalidation.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
-order without consuming an instruction or guest cycle. PSP INTC routing,
-acknowledgement, and `MFIC/MTIC` state/latency remain deliberately unmodeled.
+order without consuming an instruction or guest cycle. On Main-core kernel
+process entry, the hardware-reviewed rd=0 interrupt-control latch starts at 1;
+MTIC 0/1 changes it immediately, MFIC returns the exact 0/1 state, and the
+latch gates generic interrupt admission. PSP INTC routing/acknowledgement,
+reset and user-mode behavior, ME behavior, non-boolean MTIC, and pending-IRQ
+ordering remain deliberately unmodeled.
 Status.KSU is now the sole privilege authority: EXL/ERL force effective kernel
 mode while preserving the base KSU for return, and unsupported encodings reject
 before fetch, scheduling, memory, or cache effects. Exact shared Main/ME CP0
@@ -300,6 +310,11 @@ targets, and reachable compiled execution remain open.
 The same generated translation unit now publishes a versioned successor
 manifest; strict import constructs the registry-sealed successor object used
 for exact provenance handoff after a suffix-wrapper dispatch.
+Discovery also has a replayed one-action worklist driver: it deterministically
+consumes exact-entry convergence, ordinary children, and complete suffix
+groups, while returning an exact policy boundary instead of guessing at
+ownership. The 146-node graph's next such boundary is the incoming interior
+entry captured by the prospective `0x08807f54` owner.
 
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.

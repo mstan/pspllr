@@ -429,8 +429,7 @@ int main() {
             decode_main(0x70220024u).status == DecodeStatus::kUnknown,
         "MFIC accepted an unproven IC register or nonzero fixed rs field");
   for (const std::uint32_t word :
-       {0xD480000Cu, 0xD4800002u, 0xF4A1000Cu, 0xF4A10002u,
-        0x70020024u, 0x70040026u}) {
+       {0xD480000Cu, 0xD4800002u, 0xF4A1000Cu, 0xF4A10002u}) {
     const auto blocked = decode_main(word);
     check(blocked.status == DecodeStatus::kDecoded &&
               blocked.instruction != nullptr &&
@@ -438,6 +437,17 @@ int main() {
                   ExecutionReadiness::kRecognizedUnimplemented &&
               !execution_gate(blocked, gate_diagnostic),
           "evidence-classified blocked instruction passed execution gate");
+  }
+  for (const std::uint32_t word : {0x70020024u, 0x70040026u}) {
+    const auto promoted = decode_main(word);
+    check(promoted.status == DecodeStatus::kDecoded &&
+              promoted.instruction != nullptr &&
+              promoted.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              promoted.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kInterruptControlV1 &&
+              execution_gate(promoted, gate_diagnostic),
+          "HW-IRQ-002 instruction did not pass its exact execution gate");
   }
   check(decode_media_engine(0xD480000Cu).status ==
                 DecodeStatus::kProfileViolation &&

@@ -915,6 +915,8 @@ void test_instruction_boundary_precedes_selection_and_fetch() {
     constexpr std::uint32_t kIp2 = UINT32_C(1) << 10U;
     fixture.main.cop0.status = UINT32_C(1) | kIp2;
     fixture.main.cop0.exception_base = kHandler;
+    fixture.main.interrupt_control_valid = true;
+    fixture.main.interrupt_control_enabled = true;
     StopAtPcBoundary boundary(kHandler);
     TestHooks hooks;
     hooks.raise_main_interrupt = true;

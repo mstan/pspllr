@@ -1,0 +1,136 @@
+{
+  "build": {
+    "inspector_sha256": "1da07a1cde121c56933a3c356b07beb13bfb9057606d7a4f3aa88a6a50fc453d",
+    "prx_sha256": "7a08e24d78733c269c992347bb2699fdd32f4cd2ed26debc3892519a45794f95",
+    "sequence_words_sha256": "354ff172d05ebeb2c7b7cc55816d64e44c0fef086a77b10565c39889703c9933",
+    "source_bundle_sha256": "6e1db117b9b97ce2f195a15848f7ac1718479e32c55aa4a82680ff11818fb805",
+    "static_inspection_status": "static_inspection_passed",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "captures": [
+    {
+      "module_uid": "0x04064A21",
+      "observation_count": 128,
+      "raw_sha256": "cb4f5390ec06e88c495bd232c23c1817ef64168167cf9f110e2f0d07e2c4f95a"
+    },
+    {
+      "module_uid": "0x04064A37",
+      "observation_count": 128,
+      "raw_sha256": "5b8a0c0c2384380d91c785b86606130cd66611798bc45b922713642d7fdafa50"
+    },
+    {
+      "module_uid": "0x04064A4D",
+      "observation_count": 128,
+      "raw_sha256": "bf33bed840502ec1f4eee947422f2ec19846ff2a8037d2ee733dbe600dd9d729"
+    }
+  ],
+  "derived_facts": {
+    "cross_run_stable": true,
+    "immediate_instruction_visibility": true,
+    "restore_matches_entry": true
+  },
+  "observations": [
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 0
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 1
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 2
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 4
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 8
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 12
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 16
+    },
+    {
+      "after_mtic_zero": "0x00000000",
+      "after_restore": "0x00000001",
+      "entry_state": "0x00000001",
+      "observations_per_run": 16,
+      "run_count": 3,
+      "settled_state": "0x00000001",
+      "spacing_nops": 20
+    }
+  ],
+  "probe_id": "HW-IRQ-002",
+  "review_date": "2026-07-29",
+  "review_status": "reviewed_resolved",
+  "schema": "psprecomp.hardware-irq-control-review.v1",
+  "scope": {
+    "core": "main",
+    "excluded": [
+      "CPU reset value",
+      "user-mode privilege behavior",
+      "Media Engine behavior",
+      "MTIC inputs outside 0/1",
+      "pending-interrupt acknowledgement or delivery ordering"
+    ],
+    "mtic_inputs": [
+      "0x00000000",
+      "0x00000001"
+    ],
+    "privilege": "kernel",
+    "selector": "rd=0",
+    "spacings_nops": [
+      0,
+      1,
+      2,
+      4,
+      8,
+      12,
+      16,
+      20
+    ]
+  }
+}

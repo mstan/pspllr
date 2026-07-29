@@ -159,3 +159,13 @@ while an unknown target remains a no-mutation fallback miss. The same
 translation unit publishes a versioned canonical
 successor manifest; strict runtime import constructs the registry-sealed
 successor object used by that suffix dispatch.
+
+`advance_rooted_discovery_worklist` is the first recursive driver seam. It
+replays the whole graph, selects the lowest source-node/PC pending static edge,
+and performs exactly one deterministic atomic action: declared-entry
+convergence, ordinary child append, or complete two-entry suffix group.
+Unsupported grammar and ownership choices are never guessed; they return
+`RequiresPolicy` with the exact source and candidate PC. On the real retained
+graph the next boundary is source 118 at `0x08807f54`, where a natural owner
+would capture another graph frontier's undeclared interior entry. That
+incoming-alias transaction remains the next explicit policy seam.

@@ -195,7 +195,14 @@ struct RootedExistingAliasSymbolBinding final {
   std::string symbol_stem;
 };
 
+struct RootedIncomingAliasSymbolBinding final {
+  std::uint32_t source_node_id{};
+  std::uint32_t pc{};
+  std::string symbol_stem;
+};
+
 struct RootedExistingAliasEntryPlan final {
+  std::uint32_t transaction_node_id{};
   std::uint32_t source_node_id{};
   std::uint32_t owner_node_id{};
   RootedQueueCandidate candidate;
@@ -209,6 +216,13 @@ struct RootedExistingEntryBinding final {
   std::uint32_t pc{};
 };
 
+struct RootedDeferredAliasBinding final {
+  std::uint32_t source_node_id{};
+  std::uint32_t owner_node_id{};
+  std::uint32_t pc{};
+  std::string symbol_stem;
+};
+
 struct RootedExistingEntryResolution final {
   std::uint32_t source_node_id{};
   std::uint32_t owner_node_id{};
@@ -216,6 +230,9 @@ struct RootedExistingEntryResolution final {
 };
 
 struct RootedOwnerExpansionPlan final {
+  // Number of child nodes already committed when this non-node transaction
+  // occurred. This preserves exact replay order relative to later aliases.
+  std::uint32_t transaction_node_count{};
   std::uint32_t source_node_id{};
   std::uint32_t owner_node_id{};
   RootedQueueCandidate candidate;
@@ -230,6 +247,12 @@ struct RootedOwnerExpansionAliasBinding final {
   std::string symbol_stem;
 };
 
+struct RootedBorrowedDelayPlan final {
+  std::uint32_t transaction_node_id{};
+  std::uint32_t owner_node_id{};
+  std::uint32_t delay_pc{};
+};
+
 struct RootedDiscoveryGraphPlan final {
   RootedDiscoveryGraphStatus status{
       RootedDiscoveryGraphStatus::InvalidRequest};
@@ -239,10 +262,32 @@ struct RootedDiscoveryGraphPlan final {
   std::vector<RootedExistingEntryResolution>
       existing_entry_resolutions;
   std::vector<RootedOwnerExpansionPlan> owner_expansions;
+  std::vector<RootedBorrowedDelayPlan> borrowed_delays;
   std::string diagnostic;
 
   [[nodiscard]] bool succeeded() const noexcept {
     return status == RootedDiscoveryGraphStatus::Success;
+  }
+};
+
+enum class RootedWorklistAdvanceStatus : std::uint8_t {
+  Advanced,
+  Complete,
+  RequiresPolicy,
+  InvalidRequest,
+  InvalidGraph,
+};
+
+struct RootedWorklistAdvanceResult final {
+  RootedWorklistAdvanceStatus status{
+      RootedWorklistAdvanceStatus::InvalidRequest};
+  RootedDiscoveryGraphPlan graph;
+  std::uint32_t source_node_id{};
+  std::optional<std::uint32_t> candidate_pc;
+  std::string diagnostic;
+
+  [[nodiscard]] bool advanced() const noexcept {
+    return status == RootedWorklistAdvanceStatus::Advanced;
   }
 };
 
@@ -289,6 +334,7 @@ struct RootedCompiledArtifactPlan final {
   std::string artifact_id;
   CMainBlockRequest shared_request;
   std::vector<RootedCompiledEntryPlan> entries;
+  std::uint32_t guest_span_end{};
 };
 
 enum class RootedCompiledSuccessorKind : std::uint8_t {
@@ -433,6 +479,45 @@ append_rooted_discovery_child_with_existing_aliases(
     std::string child_symbol_stem,
     std::vector<RootedExistingAliasSymbolBinding> alias_symbols);
 
+// Appends one child while atomically consuming every already-pending edge
+// captured strictly inside that new owner as an exact suffix wrapper. This is
+// the inverse direction of child-owned outgoing existing aliases: each binding
+// names an earlier source node, while the newly appended child is the owner.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_child_with_incoming_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem,
+    std::vector<RootedIncomingAliasSymbolBinding> alias_symbols);
+
+// Appends one child while atomically binding both directions of ownership
+// collision: new outgoing entries inside an existing/self owner and earlier
+// pending entries captured by the new owner. Replay treats both sets as one
+// node transaction.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_child_with_bidirectional_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem,
+    std::vector<RootedExistingAliasSymbolBinding> outgoing_aliases,
+    std::vector<RootedIncomingAliasSymbolBinding> incoming_aliases);
+
+// Appends a control block whose final architectural delay word is already
+// owned as another block's declared entry. The new owner span ends at the
+// delay PC while generated code still guards and executes that borrowed word.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_child_with_borrowed_delay(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::uint32_t delay_owner_node_id,
+    std::string child_symbol_stem);
+
 // Atomically consumes exact pending candidates that converge on entry PCs
 // already declared by graph owners. No bytes or symbols are added. Replay
 // revalidates the exact source candidate, owner entry, and shared immutable
@@ -442,6 +527,15 @@ resolve_rooted_discovery_existing_entries(
     const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
     const RootedDiscoveryGraphPlan& supplied_graph,
     std::vector<RootedExistingEntryBinding> bindings);
+
+// Consumes pending edges that are exact natural suffix entries strictly
+// inside already-owned spans. These transactions replay after owner
+// expansions, so the wrapper is validated against the effective shared body.
+[[nodiscard]] RootedDiscoveryGraphPlan
+resolve_rooted_discovery_existing_interior_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::vector<RootedDeferredAliasBinding> bindings);
 
 // Atomically expands one existing owner backward to an earlier pending entry
 // whose natural block ends at the exact same terminal/frontier and contains
@@ -465,6 +559,20 @@ append_rooted_discovery_alias_group(
     const RootedDiscoveryGraphPlan& supplied_graph,
     std::uint32_t parent_node_id, std::string group_symbol_stem,
     std::vector<RootedAliasSymbolBinding> entry_symbols);
+
+// Replays the complete graph and advances its lexicographically first pending
+// static frontier by exactly one atomic action. Exact declared-entry
+// convergence is consumed directly; otherwise an ordinary child is attempted,
+// followed by a complete two-entry suffix-sharing group when required.
+// Ownership-interior aliases, backward expansion, unsupported grammar, and
+// other policy choices return RequiresPolicy with the exact source/PC and no
+// invented graph mutation. Symbols are derived deterministically from the
+// caller's valid lowercase stem.
+[[nodiscard]] RootedWorklistAdvanceResult
+advance_rooted_discovery_worklist(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::string symbol_prefix);
 
 // Replays one complete supplied graph, then derives every already-consumed
 // static edge as a provenance transition from its exact source owner to the

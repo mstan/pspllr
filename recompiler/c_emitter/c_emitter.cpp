@@ -183,6 +183,7 @@ static CEmitResult process_main_block_c(
     switch (instruction.id) {
       case pisa::InstructionId::kSll:
       case pisa::InstructionId::kSrl:
+      case pisa::InstructionId::kSra:
         instruction.rt =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rd =
@@ -200,6 +201,8 @@ static CEmitResult process_main_block_c(
         instruction.immediate = decoded.operands[2].signed_value;
         break;
       case pisa::InstructionId::kAndi:
+      case pisa::InstructionId::kOri:
+      case pisa::InstructionId::kXori:
         instruction.rs =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rt =
@@ -225,15 +228,25 @@ static CEmitResult process_main_block_c(
         }
         break;
       case pisa::InstructionId::kSeb:
+      case pisa::InstructionId::kSeh:
         instruction.rs =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rd =
             static_cast<std::uint8_t>(decoded.operands[1].raw);
         break;
       case pisa::InstructionId::kAddu:
+      case pisa::InstructionId::kAnd:
       case pisa::InstructionId::kNor:
       case pisa::InstructionId::kOr:
+      case pisa::InstructionId::kXor:
+      case pisa::InstructionId::kMovz:
+      case pisa::InstructionId::kMovn:
+      case pisa::InstructionId::kMax:
+      case pisa::InstructionId::kMin:
       case pisa::InstructionId::kSllv:
+      case pisa::InstructionId::kSrlv:
+      case pisa::InstructionId::kSrav:
+      case pisa::InstructionId::kSlt:
       case pisa::InstructionId::kSltu:
       case pisa::InstructionId::kSubu:
         instruction.rs =
@@ -266,7 +279,16 @@ static CEmitResult process_main_block_c(
         break;
       case pisa::InstructionId::kBltz:
       case pisa::InstructionId::kBgez:
+      case pisa::InstructionId::kBltzal:
+      case pisa::InstructionId::kBgezal:
+      case pisa::InstructionId::kBltzl:
+      case pisa::InstructionId::kBgezl:
+      case pisa::InstructionId::kBltzall:
+      case pisa::InstructionId::kBgezall:
       case pisa::InstructionId::kBgtz:
+      case pisa::InstructionId::kBlez:
+      case pisa::InstructionId::kBgtzl:
+      case pisa::InstructionId::kBlezl:
         instruction.rs =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.immediate = decoded.operands[1].signed_value;
@@ -296,24 +318,54 @@ static CEmitResult process_main_block_c(
                             const std::size_t) noexcept {
     return instruction.id == pisa::InstructionId::kSll ||
            instruction.id == pisa::InstructionId::kSrl ||
+           instruction.id == pisa::InstructionId::kSra ||
            instruction.id == pisa::InstructionId::kAddiu ||
            instruction.id == pisa::InstructionId::kAddu ||
+           instruction.id == pisa::InstructionId::kAnd ||
            instruction.id == pisa::InstructionId::kAndi ||
+           instruction.id == pisa::InstructionId::kOri ||
+           instruction.id == pisa::InstructionId::kXori ||
            instruction.id == pisa::InstructionId::kExt ||
            instruction.id == pisa::InstructionId::kNor ||
            instruction.id == pisa::InstructionId::kOr ||
+           instruction.id == pisa::InstructionId::kXor ||
+           instruction.id == pisa::InstructionId::kMovz ||
+           instruction.id == pisa::InstructionId::kMovn ||
+           instruction.id == pisa::InstructionId::kMax ||
+           instruction.id == pisa::InstructionId::kMin ||
            instruction.id == pisa::InstructionId::kSeb ||
+           instruction.id == pisa::InstructionId::kSeh ||
            instruction.id == pisa::InstructionId::kSllv ||
+           instruction.id == pisa::InstructionId::kSrlv ||
+           instruction.id == pisa::InstructionId::kSrav ||
            instruction.id == pisa::InstructionId::kSlti ||
            instruction.id == pisa::InstructionId::kSltiu ||
+           instruction.id == pisa::InstructionId::kSlt ||
            instruction.id == pisa::InstructionId::kSltu ||
            instruction.id == pisa::InstructionId::kSubu ||
            instruction.id == pisa::InstructionId::kLui ||
+           instruction.id == pisa::InstructionId::kLb ||
            instruction.id == pisa::InstructionId::kLbu ||
            instruction.id == pisa::InstructionId::kLh ||
+           instruction.id == pisa::InstructionId::kLhu ||
            instruction.id == pisa::InstructionId::kLw ||
            instruction.id == pisa::InstructionId::kSb ||
-           instruction.id == pisa::InstructionId::kSw;
+           instruction.id == pisa::InstructionId::kSh ||
+           instruction.id == pisa::InstructionId::kSw ||
+           instruction.id == pisa::InstructionId::kMfhi ||
+           instruction.id == pisa::InstructionId::kMthi ||
+           instruction.id == pisa::InstructionId::kMflo ||
+           instruction.id == pisa::InstructionId::kMtlo ||
+           instruction.id == pisa::InstructionId::kMult ||
+           instruction.id == pisa::InstructionId::kMultu ||
+           instruction.id == pisa::InstructionId::kMadd ||
+           instruction.id == pisa::InstructionId::kMaddu ||
+           instruction.id == pisa::InstructionId::kMsub ||
+           instruction.id == pisa::InstructionId::kMsubu ||
+           instruction.id == pisa::InstructionId::kDiv ||
+           instruction.id == pisa::InstructionId::kDivu ||
+           instruction.id == pisa::InstructionId::kMfic ||
+           instruction.id == pisa::InstructionId::kMtic;
   };
   const auto is_terminal =
       [](const ValidatedInstruction& instruction) noexcept {
@@ -323,30 +375,68 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kJalr ||
                instruction.id == pisa::InstructionId::kBltz ||
                instruction.id == pisa::InstructionId::kBgez ||
+               instruction.id == pisa::InstructionId::kBltzal ||
+               instruction.id == pisa::InstructionId::kBgezal ||
+               instruction.id == pisa::InstructionId::kBltzl ||
+               instruction.id == pisa::InstructionId::kBgezl ||
+               instruction.id == pisa::InstructionId::kBltzall ||
+               instruction.id == pisa::InstructionId::kBgezall ||
                instruction.id == pisa::InstructionId::kBgtz ||
+               instruction.id == pisa::InstructionId::kBlez ||
                instruction.id == pisa::InstructionId::kBeq ||
                instruction.id == pisa::InstructionId::kBne ||
                instruction.id == pisa::InstructionId::kBeql ||
-               instruction.id == pisa::InstructionId::kBnel;
+               instruction.id == pisa::InstructionId::kBnel ||
+               instruction.id == pisa::InstructionId::kBgtzl ||
+               instruction.id == pisa::InstructionId::kBlezl ||
+               instruction.id == pisa::InstructionId::kSyscall ||
+               instruction.id == pisa::InstructionId::kBreak;
       };
   const auto is_safe_delay =
-      [&words](const ValidatedInstruction& instruction,
-               const std::size_t index) noexcept {
-        return (instruction.id == pisa::InstructionId::kSll &&
-                words[index] == 0U) ||
+      [](const ValidatedInstruction& instruction,
+         const std::size_t) noexcept {
+        return instruction.id == pisa::InstructionId::kSll ||
                instruction.id == pisa::InstructionId::kSrl ||
+               instruction.id == pisa::InstructionId::kSra ||
                instruction.id == pisa::InstructionId::kAddiu ||
                instruction.id == pisa::InstructionId::kAddu ||
+               instruction.id == pisa::InstructionId::kAnd ||
                instruction.id == pisa::InstructionId::kAndi ||
+               instruction.id == pisa::InstructionId::kOri ||
+               instruction.id == pisa::InstructionId::kXori ||
                instruction.id == pisa::InstructionId::kExt ||
                instruction.id == pisa::InstructionId::kNor ||
                instruction.id == pisa::InstructionId::kOr ||
+               instruction.id == pisa::InstructionId::kXor ||
+               instruction.id == pisa::InstructionId::kMovz ||
+               instruction.id == pisa::InstructionId::kMovn ||
+               instruction.id == pisa::InstructionId::kMax ||
+               instruction.id == pisa::InstructionId::kMin ||
                instruction.id == pisa::InstructionId::kSeb ||
+               instruction.id == pisa::InstructionId::kSeh ||
                instruction.id == pisa::InstructionId::kSllv ||
+               instruction.id == pisa::InstructionId::kSrlv ||
+               instruction.id == pisa::InstructionId::kSrav ||
                instruction.id == pisa::InstructionId::kSlti ||
                instruction.id == pisa::InstructionId::kSltiu ||
+               instruction.id == pisa::InstructionId::kSlt ||
+               instruction.id == pisa::InstructionId::kSltu ||
                instruction.id == pisa::InstructionId::kSubu ||
-               instruction.id == pisa::InstructionId::kLui;
+               instruction.id == pisa::InstructionId::kLui ||
+               instruction.id == pisa::InstructionId::kMfhi ||
+               instruction.id == pisa::InstructionId::kMthi ||
+               instruction.id == pisa::InstructionId::kMflo ||
+               instruction.id == pisa::InstructionId::kMtlo ||
+               instruction.id == pisa::InstructionId::kMult ||
+               instruction.id == pisa::InstructionId::kMultu ||
+               instruction.id == pisa::InstructionId::kMadd ||
+               instruction.id == pisa::InstructionId::kMaddu ||
+               instruction.id == pisa::InstructionId::kMsub ||
+               instruction.id == pisa::InstructionId::kMsubu ||
+               instruction.id == pisa::InstructionId::kDiv ||
+               instruction.id == pisa::InstructionId::kDivu ||
+               instruction.id == pisa::InstructionId::kMfic ||
+               instruction.id == pisa::InstructionId::kMtic;
       };
 
   std::size_t terminal_index = words.size();
@@ -358,21 +448,33 @@ static CEmitResult process_main_block_c(
   }
 
   const bool controlled = terminal_index != words.size();
+  const bool exception_terminal =
+      controlled &&
+      (instructions[terminal_index].id ==
+           pisa::InstructionId::kSyscall ||
+       instructions[terminal_index].id ==
+           pisa::InstructionId::kBreak);
   if (has_terminal != nullptr) *has_terminal = controlled;
   if (terminal_word_index != nullptr) *terminal_word_index = terminal_index;
   if (controlled) {
     const auto terminal_pc =
         base_pc + static_cast<std::uint32_t>(terminal_index * 4U);
-    if (terminal_index + 1U == words.size()) {
+    if (!exception_terminal &&
+        terminal_index + 1U == words.size()) {
       return reject(CEmitStatus::InvalidControlFlow, terminal_pc,
                     words[terminal_index],
                     "terminal Main control has no architectural delay slot");
     }
-    if (terminal_index != words.size() - 2U) {
+    if ((!exception_terminal &&
+         terminal_index != words.size() - 2U) ||
+        (exception_terminal &&
+         terminal_index != words.size() - 1U)) {
       return reject(
           CEmitStatus::InvalidControlFlow, terminal_pc, words[terminal_index],
-          "terminal Main control must appear exactly once immediately before "
-          "the final delay slot");
+          exception_terminal
+              ? "terminal Main exception must be the final instruction"
+              : "terminal Main control must appear exactly once immediately "
+                "before the final delay slot");
     }
   }
 
@@ -393,17 +495,25 @@ static CEmitResult process_main_block_c(
                   "slice");
   }
 
-  if (controlled) {
+  if (controlled && !exception_terminal) {
     const auto delay_index = terminal_index + 1U;
     const auto delay_pc =
         base_pc + static_cast<std::uint32_t>(delay_index * 4U);
     const bool exact_memory_delay =
         instructions[delay_index].id ==
+            pisa::InstructionId::kLb ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kLbu ||
+        instructions[delay_index].id ==
             pisa::InstructionId::kLh ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kLhu ||
         instructions[delay_index].id ==
             pisa::InstructionId::kLw ||
         instructions[delay_index].id ==
             pisa::InstructionId::kSb ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kSh ||
         instructions[delay_index].id ==
             pisa::InstructionId::kSw;
     if (!is_safe_delay(instructions[delay_index], delay_index) &&
@@ -417,9 +527,12 @@ static CEmitResult process_main_block_c(
       }
       return reject(CEmitStatus::InvalidControlFlow, delay_pc,
                     words[delay_index],
-                    "general Main block delay must be the canonical NOP, "
-                    "ADDIU, ADDU, ANDI, EXT, NOR, OR, SEB, SLLV, SRL, SLTI, "
-                    "SLTIU, SUBU, LUI, LH, LW, SB, or SW");
+                    "general Main block delay must be SLL, SRL, SRA, ADDIU, "
+                    "ADDU, AND, ANDI, ORI, XORI, EXT, NOR, OR, XOR, MOVZ, MOVN, "
+                    "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
+                    "SLT, SLTU, SUBU, "
+                    "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LW, "
+                    "SB, SH, or SW");
     }
   }
 
@@ -463,8 +576,27 @@ static CEmitResult process_main_block_c(
         evidence.direct_target_pc = terminal.transfer_target;
         evidence.fallthrough_pc = evidence.terminal_pc + 8U;
         break;
+      case pisa::InstructionId::kBltzal:
+        evidence.kind = CMainTerminalKind::BranchNegativeLink;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        evidence.link_continuation_pc = evidence.terminal_pc + 8U;
+        evidence.link_register = std::uint8_t{31U};
+        break;
+      case pisa::InstructionId::kBgezal:
+        evidence.kind = CMainTerminalKind::BranchNonNegativeLink;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        evidence.link_continuation_pc = evidence.terminal_pc + 8U;
+        evidence.link_register = std::uint8_t{31U};
+        break;
       case pisa::InstructionId::kBgtz:
         evidence.kind = CMainTerminalKind::BranchPositive;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBlez:
+        evidence.kind = CMainTerminalKind::BranchLessEqualZero;
         evidence.direct_target_pc = terminal.transfer_target;
         evidence.fallthrough_pc = evidence.terminal_pc + 8U;
         break;
@@ -487,6 +619,46 @@ static CEmitResult process_main_block_c(
         evidence.kind = CMainTerminalKind::BranchNotEqualLikely;
         evidence.direct_target_pc = terminal.transfer_target;
         evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBgtzl:
+        evidence.kind = CMainTerminalKind::BranchPositiveLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBlezl:
+        evidence.kind = CMainTerminalKind::BranchLessEqualZeroLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBltzl:
+        evidence.kind = CMainTerminalKind::BranchNegativeLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBgezl:
+        evidence.kind = CMainTerminalKind::BranchNonNegativeLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBltzall:
+        evidence.kind = CMainTerminalKind::BranchNegativeLinkLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        evidence.link_continuation_pc = evidence.terminal_pc + 8U;
+        evidence.link_register = std::uint8_t{31U};
+        break;
+      case pisa::InstructionId::kBgezall:
+        evidence.kind = CMainTerminalKind::BranchNonNegativeLinkLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        evidence.link_continuation_pc = evidence.terminal_pc + 8U;
+        evidence.link_register = std::uint8_t{31U};
+        break;
+      case pisa::InstructionId::kSyscall:
+        evidence.kind = CMainTerminalKind::Syscall;
+        break;
+      case pisa::InstructionId::kBreak:
+        evidence.kind = CMainTerminalKind::Breakpoint;
         break;
       default:
         return reject(CEmitStatus::InvalidControlFlow, evidence.terminal_pc,
@@ -561,7 +733,13 @@ static CEmitResult process_main_block_c(
   const bool likely_branch =
       controlled &&
       (instructions[terminal_index].id == pisa::InstructionId::kBeql ||
-       instructions[terminal_index].id == pisa::InstructionId::kBnel);
+       instructions[terminal_index].id == pisa::InstructionId::kBnel ||
+       instructions[terminal_index].id == pisa::InstructionId::kBgtzl ||
+       instructions[terminal_index].id == pisa::InstructionId::kBlezl ||
+       instructions[terminal_index].id == pisa::InstructionId::kBltzl ||
+       instructions[terminal_index].id == pisa::InstructionId::kBgezl ||
+       instructions[terminal_index].id == pisa::InstructionId::kBltzall ||
+       instructions[terminal_index].id == pisa::InstructionId::kBgezall);
   std::ostringstream source;
   source << "/* Deterministically generated general Main block by PSPrecomp; "
             "do not edit. */\n"
@@ -631,23 +809,59 @@ static CEmitResult process_main_block_c(
                                  const std::string_view indent) {
         const auto pc =
             base_pc + static_cast<std::uint32_t>(index * 4U);
-        if (instruction.id == pisa::InstructionId::kLbu ||
+        if (instruction.id == pisa::InstructionId::kLb ||
+            instruction.id == pisa::InstructionId::kLbu ||
             instruction.id == pisa::InstructionId::kLh ||
+            instruction.id == pisa::InstructionId::kLhu ||
             instruction.id == pisa::InstructionId::kLw ||
             instruction.id == pisa::InstructionId::kSb ||
+            instruction.id == pisa::InstructionId::kSh ||
             instruction.id == pisa::InstructionId::kSw) {
           source << indent << "if (!psprecomp_compiled_execute_main_"
-                 << (instruction.id == pisa::InstructionId::kLbu
-                         ? "lbu"
+                 << (instruction.id == pisa::InstructionId::kLb
+                         ? "lb"
+                         : instruction.id == pisa::InstructionId::kLbu
+                               ? "lbu"
                          : instruction.id == pisa::InstructionId::kLh
                                ? "lh"
+                         : instruction.id == pisa::InstructionId::kLhu
+                               ? "lhu"
                                : instruction.id == pisa::InstructionId::kLw
                                      ? "lw"
                                      : instruction.id ==
                                                pisa::InstructionId::kSb
                                            ? "sb"
+                                     : instruction.id ==
+                                               pisa::InstructionId::kSh
+                                           ? "sh"
                                            : "sw")
                  << "(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
+        if (instruction.id == pisa::InstructionId::kMfhi ||
+            instruction.id == pisa::InstructionId::kMthi ||
+            instruction.id == pisa::InstructionId::kMflo ||
+            instruction.id == pisa::InstructionId::kMtlo ||
+            instruction.id == pisa::InstructionId::kMult ||
+            instruction.id == pisa::InstructionId::kMultu ||
+            instruction.id == pisa::InstructionId::kMadd ||
+            instruction.id == pisa::InstructionId::kMaddu ||
+            instruction.id == pisa::InstructionId::kMsub ||
+            instruction.id == pisa::InstructionId::kMsubu ||
+            instruction.id == pisa::InstructionId::kDiv ||
+            instruction.id == pisa::InstructionId::kDivu) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_hilo(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
+        if (instruction.id == pisa::InstructionId::kMfic ||
+            instruction.id == pisa::InstructionId::kMtic) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_interrupt_control(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;
@@ -656,7 +870,8 @@ static CEmitResult process_main_block_c(
                << indent << "        runtime, " << hex32(pc) << ", "
                << hex32(words[index]) << ", exit)) return 0;\n";
         if ((instruction.id == pisa::InstructionId::kSll ||
-             instruction.id == pisa::InstructionId::kSrl) &&
+             instruction.id == pisa::InstructionId::kSrl ||
+             instruction.id == pisa::InstructionId::kSra) &&
             words[index] != 0U) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rt)
@@ -664,13 +879,25 @@ static CEmitResult process_main_block_c(
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
-                 << "U, left "
-                 << (instruction.id == pisa::InstructionId::kSll
-                         ? "<<"
-                         : ">>")
-                 << " "
-                 << static_cast<unsigned>(instruction.immediate)
-                 << "U, exit)) return 0;\n";
+                 << "U, ";
+          if (instruction.id == pisa::InstructionId::kSll) {
+            source << "left << "
+                   << static_cast<unsigned>(instruction.immediate)
+                   << "U";
+          } else if (instruction.id == pisa::InstructionId::kSrl) {
+            source << "left >> "
+                   << static_cast<unsigned>(instruction.immediate)
+                   << "U";
+          } else if (instruction.immediate == 0) {
+            source << "left";
+          } else {
+            source << "(left >> "
+                   << static_cast<unsigned>(instruction.immediate)
+                   << "U) | ((UINT32_C(0) - (left >> 31U)) << "
+                   << 32U - static_cast<unsigned>(instruction.immediate)
+                   << "U)";
+          }
+          source << ", exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kAddiu) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
@@ -692,7 +919,9 @@ static CEmitResult process_main_block_c(
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
                  << "U, left + right, exit)) return 0;\n";
-        } else if (instruction.id == pisa::InstructionId::kOr) {
+        } else if (instruction.id == pisa::InstructionId::kOr ||
+                   instruction.id == pisa::InstructionId::kAnd ||
+                   instruction.id == pisa::InstructionId::kXor) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
                  << "U, &left, exit)) return 0;\n"
@@ -702,7 +931,13 @@ static CEmitResult process_main_block_c(
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
-                 << "U, left | right, exit)) return 0;\n";
+                 << "U, left "
+                 << (instruction.id == pisa::InstructionId::kOr
+                         ? "|"
+                         : instruction.id == pisa::InstructionId::kAnd
+                               ? "&"
+                               : "^")
+                 << " right, exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kNor) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
@@ -714,7 +949,44 @@ static CEmitResult process_main_block_c(
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
                  << "U, ~(left | right), exit)) return 0;\n";
-        } else if (instruction.id == pisa::InstructionId::kSllv) {
+        } else if (instruction.id == pisa::InstructionId::kMovz ||
+                   instruction.id == pisa::InstructionId::kMovn) {
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rt)
+                 << "U, &right, exit)) return 0;\n"
+                 << indent << "if (right "
+                 << (instruction.id == pisa::InstructionId::kMovz
+                         ? "=="
+                         : "!=")
+                 << " UINT32_C(0)) {\n"
+                 << indent << "  if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "          runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, left, exit)) return 0;\n"
+                 << indent << "}\n";
+        } else if (instruction.id == pisa::InstructionId::kMax ||
+                   instruction.id == pisa::InstructionId::kMin) {
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rt)
+                 << "U, &right, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, (left ^ UINT32_C(0x80000000)) "
+                 << (instruction.id == pisa::InstructionId::kMax
+                         ? ">="
+                         : "<=")
+                 << " (right ^ UINT32_C(0x80000000)) ? left : right, "
+                    "exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kSllv ||
+                   instruction.id == pisa::InstructionId::kSrlv ||
+                   instruction.id == pisa::InstructionId::kSrav) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rt)
                  << "U, &left, exit)) return 0;\n"
@@ -724,15 +996,36 @@ static CEmitResult process_main_block_c(
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
-                 << "U, left << (right & UINT32_C(31)), exit)) return 0;\n";
-        } else if (instruction.id == pisa::InstructionId::kAndi) {
+                 << "U, ";
+          if (instruction.id == pisa::InstructionId::kSllv) {
+            source << "left << (right & UINT32_C(31))";
+          } else if (instruction.id == pisa::InstructionId::kSrlv) {
+            source << "left >> (right & UINT32_C(31))";
+          } else {
+            source << "(right & UINT32_C(31)) == UINT32_C(0) ? left : "
+                      "(left >> (right & UINT32_C(31))) | "
+                      "((left & UINT32_C(0x80000000)) != UINT32_C(0) ? "
+                      "(UINT32_C(0xffffffff) << "
+                      "(UINT32_C(32) - (right & UINT32_C(31)))) : "
+                      "UINT32_C(0))";
+          }
+          source << ", exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kAndi ||
+                   instruction.id == pisa::InstructionId::kOri ||
+                   instruction.id == pisa::InstructionId::kXori) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
                  << "U, &left, exit)) return 0;\n"
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rt)
-                 << "U, left & "
+                 << "U, left "
+                 << (instruction.id == pisa::InstructionId::kAndi
+                         ? "&"
+                         : instruction.id == pisa::InstructionId::kOri
+                               ? "|"
+                               : "^")
+                 << " "
                  << hex32(static_cast<std::uint32_t>(
                                 instruction.immediate))
                  << ", exit)) return 0;\n";
@@ -751,15 +1044,23 @@ static CEmitResult process_main_block_c(
                  << static_cast<unsigned>(instruction.bit_lsb)
                  << "U) & " << hex32(mask)
                  << ", exit)) return 0;\n";
-        } else if (instruction.id == pisa::InstructionId::kSeb) {
+        } else if (instruction.id == pisa::InstructionId::kSeb ||
+                   instruction.id == pisa::InstructionId::kSeh) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
                  << "U, &left, exit)) return 0;\n"
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
-                 << "U, ((left & UINT32_C(0x000000ff)) ^ "
-                    "UINT32_C(0x00000080)) - UINT32_C(0x00000080), "
+                 << "U, ((left & "
+                 << (instruction.id == pisa::InstructionId::kSeb
+                         ? "UINT32_C(0x000000ff)) ^ "
+                           "UINT32_C(0x00000080)) - "
+                           "UINT32_C(0x00000080)"
+                         : "UINT32_C(0x0000ffff)) ^ "
+                           "UINT32_C(0x00008000)) - "
+                           "UINT32_C(0x00008000)")
+                 << ", "
                     "exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSlti) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
@@ -784,7 +1085,8 @@ static CEmitResult process_main_block_c(
                  << hex32(static_cast<std::uint32_t>(
                                 instruction.immediate))
                  << " ? UINT32_C(1) : UINT32_C(0), exit)) return 0;\n";
-        } else if (instruction.id == pisa::InstructionId::kSltu) {
+        } else if (instruction.id == pisa::InstructionId::kSlt ||
+                   instruction.id == pisa::InstructionId::kSltu) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rs)
                  << "U, &left, exit)) return 0;\n"
@@ -794,7 +1096,12 @@ static CEmitResult process_main_block_c(
                  << indent << "if (!psprecomp_compiled_write_gpr(\n"
                  << indent << "        runtime, "
                  << static_cast<unsigned>(instruction.rd)
-                 << "U, left < right ? UINT32_C(1) : UINT32_C(0), "
+                 << "U, "
+                 << (instruction.id == pisa::InstructionId::kSlt
+                         ? "(left ^ UINT32_C(0x80000000)) < "
+                           "(right ^ UINT32_C(0x80000000))"
+                         : "left < right")
+                 << " ? UINT32_C(1) : UINT32_C(0), "
                     "exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSubu) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
@@ -842,7 +1149,12 @@ static CEmitResult process_main_block_c(
     if (shared_entry_at(terminal_index)) {
       source << "psprecomp_word_" << terminal_index << ":\n";
     }
-    if (likely_branch) {
+    if (exception_terminal) {
+      source << "  if (!psprecomp_compiled_execute_main_exception(\n"
+             << "          runtime, " << hex32(terminal_pc) << ", "
+             << hex32(words[terminal_index])
+             << ", exit)) return 0;\n";
+    } else if (likely_branch) {
       source << "  if (!psprecomp_compiled_execute_main_likely_branch(\n"
              << "          runtime, " << hex32(terminal_pc) << ", "
              << hex32(words[terminal_index])
@@ -853,10 +1165,13 @@ static CEmitResult process_main_block_c(
              << "          runtime, " << hex32(terminal_pc) << ", "
              << hex32(words[terminal_index]) << ", exit)) return 0;\n";
     }
-    append_linear(instructions[terminal_index + 1U], terminal_index + 1U,
-                  likely_branch ? "    " : "  ");
-    if (likely_branch) {
-      source << "  }\n";
+    if (!exception_terminal) {
+      append_linear(instructions[terminal_index + 1U],
+                    terminal_index + 1U,
+                    likely_branch ? "    " : "  ");
+      if (likely_branch) {
+        source << "  }\n";
+      }
     }
   }
   source << "  return psprecomp_compiled_leave(runtime, exit);\n"

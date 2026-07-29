@@ -69,11 +69,22 @@ enum class CMainTerminalKind : std::uint8_t {
   CallRegister,
   BranchNegative,
   BranchNonNegative,
+  BranchNegativeLink,
+  BranchNonNegativeLink,
   BranchPositive,
+  BranchLessEqualZero,
   BranchEqual,
   BranchNotEqual,
   BranchEqualLikely,
   BranchNotEqualLikely,
+  BranchPositiveLikely,
+  BranchLessEqualZeroLikely,
+  BranchNegativeLikely,
+  BranchNonNegativeLikely,
+  BranchNegativeLinkLikely,
+  BranchNonNegativeLinkLikely,
+  Syscall,
+  Breakpoint,
 };
 
 // Exact control evidence produced by the same decode/validation pass that
@@ -119,7 +130,7 @@ struct CMainBlockPlanResult final {
 //
 // Linear instructions are SLL (with the zero word optimized as NOP), ADDIU,
 // ADDU, ANDI, EXT, NOR, OR, SEB, SLLV, SRL, SLTI, SLTIU, SUBU, SLTU, LUI,
-// LBU, LH, LW, SB, and SW.
+// LB, LBU, LH, LW, SB, and SW.
 // Terminals are J, JAL, JR, JALR, BLTZ, BGEZ, BGTZ, BEQ, BNE, BEQL, and
 // BNEL. Safe delays are canonical zero-word NOP, SRL, SLLV, ADDIU, ADDU,
 // ANDI, EXT, NOR, OR, SEB, SLTI, SLTIU, SUBU, LUI, and exact LH/LW/SB/SW.

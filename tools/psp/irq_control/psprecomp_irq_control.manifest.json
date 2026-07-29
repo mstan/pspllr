@@ -1,0 +1,9 @@
+{
+  "payload_version": "1",
+  "probe_id": "HW-IRQ-002",
+  "prx_sha256": "7a08e24d78733c269c992347bb2699fdd32f4cd2ed26debc3892519a45794f95",
+  "schema": "psprecomp.irq-control-payload-manifest.v1",
+  "sequence_words_sha256": "354ff172d05ebeb2c7b7cc55816d64e44c0fef086a77b10565c39889703c9933",
+  "source_bundle_sha256": "6e1db117b9b97ce2f195a15848f7ac1718479e32c55aa4a82680ff11818fb805",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

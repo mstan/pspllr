@@ -91,7 +91,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-CP0-001` | H0 | SPECIFIED | Which Status bits are writable, and how do privilege/ERL/ERET and LLbit transitions order? | Execute the evidence-backed exception/ERET subset; keep unsupported Status writes gated | Exact MTC0 Status row and exception-return cases; post-ERET IRQ sampling depends on `HW-IRQ-001` |
 | `HW-CP0-002` | H1 | SPECIFIED | What are EBase mask/alignment, CP0 identity/Config/PRId/CPUID/Tag values, and cold/reset validity? | Seed only manifest-backed values and fail closed on guest-visible unseeded reads | EBase writes and boot-only identity/control reads |
 | `HW-IRQ-001` | H0 | SPECIFIED | What are MTC0 Cause per-IP write/ack semantics, retirement/resampling order, and first post-ERET IRQ boundary? | Route synthetic events through the generic Cause.IP seam | MTC0 Cause and real interrupt acknowledgement |
-| `HW-IRQ-002` | H0 | SPECIFIED | What do exact `MFIC/MTIC rd=0` forms alias, at what privilege, and with what IE/pending latency? | Keep the 42 inventoried words recognized-unimplemented | Those ISA rows and the InterruptManager path that reaches them |
+| `HW-IRQ-002` | H0 | RESOLVED | For Main-core kernel execution, what do exact `MFIC/MTIC rd=0` forms report for MTIC inputs 0/1, and when is the change instruction-visible? | Three clean loads produced the same 384 observations: entry/restore/settled state 1 and post-MTIC-zero state 0 at every tested spacing, including zero NOPs | Only Main-core kernel execution, exact rd=0 words, MTIC inputs 0/1, and the reviewed trace profile; reset, user mode, ME, other inputs, and pending-IRQ ordering remain excluded |
 | `HW-TIME-001` | H0 | SPECIFIED | What are Count reset/rate at PSP clock settings, write rebase, Compare match, rollover, timer IP, and acknowledgement? | Require explicit Count samples in loader tests; never derive them from host time or retired instructions | Live Count/Compare and timer-IRQ consumers |
 | `HW-INTC-001` | H0 | SPECIFIED | What are PSP INTC routing, priority, masks, edge/level acknowledgement, and collision order? | Keep devices behind deterministic synthetic IRQ events | Real InterruptManager/device handler completion at M2a |
 | `HW-COP0CTL-001` | H1 | SPECIFIED | Which `CFC0/CTC0` controls are valid, special/read-only, reset-defined, or Main/ME-specific? | Exact Main all-index encodings are recognized but non-executable; inventory firmware uses and transport only explicitly seeded raw fields | Reached control-bank execution and full exception/syscall context save/restore |
@@ -118,6 +118,32 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-INPUT-001` | H2 | DISCOVERED | What are controller sampling/latch, analog calibration, idle values, and input-event timing? | Inject deterministic normalized input at the controller seam | First timing-sensitive input consumer, normally M4/M5 |
 | `HW-POWER-001` | H2 | DISCOVERED | What are reached RTC/GPIO/power/clock reset values, masks, transitions, and IRQ side effects? | Whitelist only firmware-reached registers; seed explicit profile values | First named firmware/device consumer, never all boot globally |
 | `HW-SCHED-001` | H1 | SPECIFIED | Where do real timer/interrupt preemption, thread wake, dispatch, and return occur around branches and delay slots? | Keep deterministic scheduler boundaries and compare existing kernel/thread tests | M2a real timer/thread round trip and later timing-sensitive dispatch |
+
+## Ready and captured payloads
+
+`HW-IRQ-002` became `READY` on 2026-07-29. The bounded kernel payload,
+exclusive host0 result parser, synthetic rejection vectors, preservation-first
+runbook, and exact ELF/PRX inspector are under `tools/psp/irq_control/`.
+The reviewed build is staged in
+`../psp-probe-host/irq-control-build-20260729-01/`: PRX SHA-256
+`7a08e24d78733c269c992347bb2699fdd32f4cd2ed26debc3892519a45794f95`,
+source-bundle SHA-256
+`6e1db117b9b97ce2f195a15848f7ac1718479e32c55aa4a82680ff11818fb805`,
+sequence SHA-256
+`354ff172d05ebeb2c7b7cc55816d64e44c0fef086a77b10565c39889703c9933`,
+and the bounded trace-profile digest recorded above. Static inspection and
+mutated manifest/source rejection passed.
+
+After the PSP was connected, three independent clean module loads completed
+under PSPLink v3.2.1. Each load produced 128 complete observations and was
+stopped and unloaded by its returned UID; postflight module lists excluded the
+probe and PSPLink remained responsive. All 384 observations agreed exactly:
+entry state 1, MTIC-zero followed immediately by MFIC state 0, exact restore
+state 1, and settled state 1 for 0, 1, 2, 4, 8, 12, 16, and 20 NOP spacings.
+The reviewed aggregate is
+`hardware-results/HW-IRQ-002-20260729.json`. It grants no claim about CPU
+reset, user-mode privilege behavior, the Media Engine, MTIC values outside
+0/1, or pending-interrupt acknowledgement/delivery order.
 
 ## Probe shape
 
@@ -159,3 +185,4 @@ idle.
 | `HW-CPU-001` | `RESOLVED` | `hardware-results/HW-CPU-001-DIV-20260728.json` | Reviewed three-run raw HI/LO observations for the exact user-mode DIV/DIVU leaves and 20-case input set |
 | `HW-CPU-002-LLSC-001` | `RESOLVED` | `hardware-results/HW-CPU-002-LLSC-001-20260728.json` | Reviewed exact same-agent LL/SC windows in aligned module-owned user RAM |
 | `HW-CPU-002-LLSC-002` | `RESOLVED` | `hardware-results/HW-CPU-002-LLSC-002-20260728.json` | Reviewed exact direct, GetThreadId-call, and semaphore-handoff observations; worker-operation attribution rejected by the failed handoff control |
+| `HW-IRQ-002` | `RESOLVED` | `hardware-results/HW-IRQ-002-20260729.json` | Reviewed three-run Main-core kernel MFIC/MTIC rd=0 observations for exact MTIC inputs 0/1 and eight fixed spacings |

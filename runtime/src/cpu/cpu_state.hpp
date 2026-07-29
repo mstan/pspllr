@@ -121,6 +121,11 @@ struct CpuState final {
   std::uint32_t delay_slot_owner_pc{};
   bool ll_valid{};
   std::uint32_t ll_address{};
+  // MFIC/MTIC rd=0 expose a separate immediate 0/1 interrupt-admission
+  // latch. Reset and ME values remain invalid until explicitly seeded or
+  // written; the PSP process-entry value is hardware-pinned to enabled.
+  bool interrupt_control_valid{};
+  bool interrupt_control_enabled{};
   Cop0State cop0;
   Cop1State cop1;
   VfpuState vfpu;

@@ -3995,12 +3995,6 @@ bool apply_rejection_probe(FixtureDescriptor& fixture,
           fixture.test_main_relative_address,
           {{0x03e00008U, 0x00000000U, 0x03e00008U, 0x00000000U}}};
       return true;
-    case RejectionProbe::EntryAtGatedInstruction:
-      if (fixture.artifact_id != "pspautotests/cpu/lsu/lsu.prx") return false;
-      fixture.test_main_relative_address = 0x8a24U;
-      fixture.test_main_fingerprint = {
-          0x8a24U, {{0x70020024U, 0x70000026U, 0x00000000U, 0x00000000U}}};
-      return true;
     case RejectionProbe::InvalidOutputReturnAddress:
       if (fixture.artifact_id != "pspautotests/cpu/lsu/lsu.prx") return false;
       fixture.semihost_output_relative_address = 0x1a4cU;

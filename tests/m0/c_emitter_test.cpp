@@ -60,12 +60,57 @@ constexpr std::uint32_t lbu(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t lb(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return 0x80000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t ori(const std::uint8_t rt, const std::uint8_t rs,
+                            const std::uint16_t immediate) {
+  return 0x34000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) | immediate;
+}
+
 constexpr std::uint32_t addu(const std::uint8_t rd,
                              const std::uint8_t rs,
                              const std::uint8_t rt) {
   return (static_cast<std::uint32_t>(rs) << 21U) |
          (static_cast<std::uint32_t>(rt) << 16U) |
          (static_cast<std::uint32_t>(rd) << 11U) | 0x21U;
+}
+
+constexpr std::uint32_t bit_and(const std::uint8_t rd,
+                                const std::uint8_t rs,
+                                const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x24U;
+}
+
+constexpr std::uint32_t bit_xor(const std::uint8_t rd,
+                                const std::uint8_t rs,
+                                const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x26U;
+}
+
+constexpr std::uint32_t movz(const std::uint8_t rd,
+                             const std::uint8_t rs,
+                             const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x0aU;
+}
+
+constexpr std::uint32_t max_word(const std::uint8_t rd,
+                                 const std::uint8_t rs,
+                                 const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x2cU;
 }
 
 constexpr std::uint32_t lui(const std::uint8_t rt,
@@ -82,12 +127,28 @@ constexpr std::uint32_t sll(const std::uint8_t rd,
          (static_cast<std::uint32_t>(amount) << 6U);
 }
 
+constexpr std::uint32_t sra(const std::uint8_t rd,
+                            const std::uint8_t rt,
+                            const std::uint8_t amount) {
+  return (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) |
+         (static_cast<std::uint32_t>(amount) << 6U) | 0x03U;
+}
+
 constexpr std::uint32_t sltu(const std::uint8_t rd,
                              const std::uint8_t rs,
                              const std::uint8_t rt) {
   return (static_cast<std::uint32_t>(rs) << 21U) |
          (static_cast<std::uint32_t>(rt) << 16U) |
          (static_cast<std::uint32_t>(rd) << 11U) | 0x2bU;
+}
+
+constexpr std::uint32_t slt(const std::uint8_t rd,
+                            const std::uint8_t rs,
+                            const std::uint8_t rt) {
+  return (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U) | 0x2aU;
 }
 
 constexpr std::uint32_t slti(const std::uint8_t rt,
@@ -149,6 +210,24 @@ constexpr std::uint32_t bgez(const std::uint8_t rs,
 constexpr std::uint32_t bgtz(const std::uint8_t rs,
                              const std::int16_t immediate) {
   return 0x1c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bgtzl(const std::uint8_t rs,
+                              const std::int16_t immediate) {
+  return 0x5c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t blezl(const std::uint8_t rs,
+                              const std::int16_t immediate) {
+  return 0x58000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t blez(const std::uint8_t rs,
+                             const std::int16_t immediate) {
+  return 0x18000000U | (static_cast<std::uint32_t>(rs) << 21U) |
          static_cast<std::uint16_t>(immediate);
 }
 
@@ -324,7 +403,8 @@ void expect_main_block_rejection(
     const std::string& diagnostic_fragment) {
   const auto result = precomp::emit_main_block_c(request);
   check(!result.succeeded(),
-        "invalid general Main block unexpectedly emitted C");
+        "invalid general Main block unexpectedly emitted C: " +
+            request.identity.symbol_stem);
   check(result.status == status,
         "invalid general Main block returned the wrong status");
   check(result.source.empty(),
@@ -419,11 +499,13 @@ void test_general_main_block_emitter() {
     }
   }
 
-  const std::array<std::uint32_t, 11U> controls{
+  const std::array<std::uint32_t, 16U> controls{
       direct_j(0x08809000U), direct_jal(0x08809000U), jr(3U),
       jalr(5U, 3U), beq(3U, 4U, 1), bne(3U, 4U, -2),
-      bltz(3U, 2), bgez(3U, 2), bgtz(3U, 2),
-      beql(3U, 4U, 1), bnel(3U, 4U, -2)};
+      bltz(3U, 2), bgez(3U, 2), bgtz(3U, 2), blez(3U, 2),
+      0x04620002U, 0x04630002U,
+      beql(3U, 4U, 1), bnel(3U, 4U, -2),
+      bgtzl(3U, 2), blezl(3U, 2)};
   const std::array<std::uint32_t, 3U> delays{
       0U, addiu(2U, 1U, 1), addu(5U, 3U, 4U)};
   for (std::size_t control = 0U; control < controls.size(); ++control) {
@@ -437,7 +519,7 @@ void test_general_main_block_emitter() {
             "general Main CxD matrix rejected member " +
                 std::to_string(control) + "/" + std::to_string(delay) +
                 ": " + result.diagnostic.message);
-      const bool likely = control >= 9U;
+      const bool likely = control >= 10U;
       check(count_occurrences(
                 result.source,
                 "psprecomp_compiled_execute_main_control") ==
@@ -572,18 +654,22 @@ void test_general_main_block_emitter() {
       precomp::CEmitStatus::InvalidControlFlow,
       "no architectural delay slot");
 
-  expect_main_block_rejection(
-      main_block_request({0x34020001U}, "general_unsupported_ori"),
-      precomp::CEmitStatus::UnsupportedInstruction,
-      "outside the general Main block slice");
-  expect_main_block_rejection(
-      main_block_request({0x04020000U, 0U}, "general_likely_bltzl"),
-      precomp::CEmitStatus::InvalidControlFlow,
-      "outside the general Main block terminal slice");
-  expect_main_block_rejection(
-      main_block_request({0x0000000cU}, "general_exception_syscall"),
-      precomp::CEmitStatus::InvalidControlFlow,
-      "outside the general Main block terminal slice");
+  const auto syscall_terminal = precomp::emit_main_block_c(
+      main_block_request({0x00048d0cU}, "general_exception_syscall"));
+  const auto break_terminal = precomp::emit_main_block_c(
+      main_block_request({0x000d158dU}, "general_exception_break"));
+  check(syscall_terminal.succeeded() && break_terminal.succeeded() &&
+            count_occurrences(
+                syscall_terminal.source,
+                "psprecomp_compiled_execute_main_exception") == 1U &&
+            count_occurrences(
+                break_terminal.source,
+                "psprecomp_compiled_execute_main_exception") == 1U &&
+            syscall_terminal.source.find(
+                "UINT32_C(0x00048d0c), exit") != std::string::npos &&
+            break_terminal.source.find(
+                "UINT32_C(0x000d158d), exit") != std::string::npos,
+        "general Main exception terminal lost its exact guarded helper");
   expect_main_block_rejection(
       main_block_request({0xffffffffU}, "general_decode_reject"),
       precomp::CEmitStatus::DecodeRejected, "decode rejected");
@@ -660,6 +746,59 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x0000001f), exit") !=
                 std::string::npos,
         "general Main EXT lost its decoded bitfield");
+  const auto ori_result = precomp::emit_main_block_c(
+      main_block_request({ori(9U, 2U, 0xfeffU)}, "general_ori"));
+  check(ori_result.succeeded() &&
+            ori_result.source.find(
+                "psprecomp_compiled_read_gpr(runtime, 2U, &left, exit)") !=
+                std::string::npos &&
+            ori_result.source.find(
+                "runtime, 9U, left | UINT32_C(0x0000feff), exit") !=
+                std::string::npos,
+        "general Main ORI lost its zero-extended immediate");
+  const auto and_result = precomp::emit_main_block_c(
+      main_block_request({bit_and(3U, 3U, 2U)}, "general_and"));
+  check(and_result.succeeded() &&
+            and_result.source.find(
+                "runtime, 3U, left & right, exit") != std::string::npos,
+        "general Main AND lost its decoded operands");
+  const auto xor_result = precomp::emit_main_block_c(
+      main_block_request({bit_xor(2U, 10U, 5U)}, "general_xor"));
+  check(xor_result.succeeded() &&
+            xor_result.source.find(
+                "runtime, 2U, left ^ right, exit") != std::string::npos,
+        "general Main XOR lost its decoded operands");
+  const auto movz_result = precomp::emit_main_block_c(
+      main_block_request({movz(16U, 2U, 4U)}, "general_movz"));
+  check(movz_result.succeeded() &&
+            movz_result.source.find(
+                "if (right == UINT32_C(0))") != std::string::npos &&
+            movz_result.source.find(
+                "runtime, 16U, left, exit") != std::string::npos,
+        "general Main MOVZ lost its conditional write");
+  const auto slt_result = precomp::emit_main_block_c(
+      main_block_request({slt(2U, 2U, 3U)}, "general_slt"));
+  check(slt_result.succeeded() &&
+            slt_result.source.find(
+                "(left ^ UINT32_C(0x80000000)) < "
+                "(right ^ UINT32_C(0x80000000))") !=
+                std::string::npos,
+        "general Main SLT lost its signed comparison");
+  const auto max_result = precomp::emit_main_block_c(
+      main_block_request({max_word(2U, 2U, 3U)}, "general_max"));
+  check(max_result.succeeded() &&
+            max_result.source.find(
+                "(left ^ UINT32_C(0x80000000)) >= "
+                "(right ^ UINT32_C(0x80000000)) ? left : right") !=
+                std::string::npos,
+        "general Main MAX lost its signed selection");
+  const auto sra_result = precomp::emit_main_block_c(
+      main_block_request({sra(2U, 2U, 2U)}, "general_sra"));
+  check(sra_result.succeeded() &&
+            sra_result.source.find(
+                "(left >> 2U) | ((UINT32_C(0) - (left >> 31U)) << "
+                "30U)") != std::string::npos,
+        "general Main SRA lost its explicit sign fill");
   expect_main_block_rejection(
       main_block_request({0x7c62f840U}, "general_ext_unpredictable"),
       precomp::CEmitStatus::DecodeRejected,
@@ -744,12 +883,28 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x90830000), exit") !=
                 std::string::npos,
         "general Main LBU lost its exact guarded helper");
-  expect_main_block_rejection(
+  const auto lb_result = precomp::emit_main_block_c(
+      main_block_request({lb(5U, 4U, 0)}, "general_lb"));
+  check(lb_result.succeeded() &&
+            lb_result.source.find(
+                "psprecomp_compiled_execute_main_lb(") !=
+                std::string::npos &&
+            lb_result.source.find(
+                "UINT32_C(0x80850000), exit") !=
+                std::string::npos,
+        "general Main LB lost its exact guarded helper");
+  const auto lbu_delay_result = precomp::emit_main_block_c(
       main_block_request(
           {direct_j(0x08809000U), lbu(3U, 4U, 0)},
-          "general_lbu_delay_rejected"),
-      precomp::CEmitStatus::InvalidControlFlow,
-      "general Main block delay must be");
+          "general_lbu_delay"));
+  check(lbu_delay_result.succeeded() &&
+            count_occurrences(
+                lbu_delay_result.source,
+                "psprecomp_compiled_execute_main_control") == 1U &&
+            count_occurrences(
+                lbu_delay_result.source,
+                "psprecomp_compiled_execute_main_lbu") == 1U,
+        "general Main LBU delay lost exact control/load ordering");
   const auto lh_result = precomp::emit_main_block_c(
       main_block_request({0x8482000cU}, "general_lh"));
   check(lh_result.succeeded() &&
@@ -760,6 +915,15 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x8482000c), exit") !=
                 std::string::npos,
         "general Main LH lost its exact guarded helper");
+  const auto lhu_delay_result = precomp::emit_main_block_c(
+      main_block_request(
+          {direct_j(0x08809000U), 0x9602000cU},
+          "general_lhu_delay"));
+  check(lhu_delay_result.succeeded() &&
+            lhu_delay_result.source.find(
+                "psprecomp_compiled_execute_main_lhu(") !=
+                std::string::npos,
+        "general Main LHU delay lost its exact guarded helper");
   const auto sb_delay_result = precomp::emit_main_block_c(
       main_block_request(
           {direct_jal(0x08809000U), 0xa3a00400U},
@@ -772,6 +936,37 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0xa3a00400), exit") !=
                 std::string::npos,
         "general Main SB delay lost its exact guarded helper");
+  const auto sh_result = precomp::emit_main_block_c(
+      main_block_request({0xa5050000U}, "general_sh"));
+  check(sh_result.succeeded() &&
+            sh_result.source.find(
+                "psprecomp_compiled_execute_main_sh(") !=
+                std::string::npos,
+        "general Main SH lost its exact guarded helper");
+  const auto interrupt_control_result = precomp::emit_main_block_c(
+      main_block_request({0x70020024U, 0x70040026U},
+                         "general_interrupt_control"));
+  check(interrupt_control_result.succeeded() &&
+            count_occurrences(
+                interrupt_control_result.source,
+                "psprecomp_compiled_execute_main_interrupt_control") == 2U &&
+            interrupt_control_result.source.find(
+                "UINT32_C(0x70020024), exit") != std::string::npos &&
+            interrupt_control_result.source.find(
+                "UINT32_C(0x70040026), exit") != std::string::npos,
+        "general Main MFIC/MTIC lost the exact guarded helper");
+  const auto interrupt_control_delay = precomp::emit_main_block_c(
+      main_block_request(
+          {direct_j(0x08809000U), 0x70020024U},
+          "general_interrupt_control_delay"));
+  check(interrupt_control_delay.succeeded() &&
+            count_occurrences(
+                interrupt_control_delay.source,
+                "psprecomp_compiled_execute_main_control") == 1U &&
+            count_occurrences(
+                interrupt_control_delay.source,
+                "psprecomp_compiled_execute_main_interrupt_control") == 1U,
+        "general Main MFIC delay lost exact control/latch ordering");
 
   auto invalid_identity =
       main_block_request({0U}, "general_invalid_identity");

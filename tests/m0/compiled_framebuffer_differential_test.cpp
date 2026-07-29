@@ -1416,6 +1416,8 @@ void scheduler_revokes_production_dispatch_before_effects() {
     pcpu::CpuState main(pcpu::CoreId::Main, kCode);
     main.cop0.status = kIe | kIp2;
     main.cop0.cause = kIp2;
+    main.interrupt_control_valid = true;
+    main.interrupt_control_enabled = true;
     pcpu::CpuState media(pcpu::CoreId::MediaEngine);
     media.runnable = false;
     PspCompiledRuntime runtime(main, memory, timing, 1U);

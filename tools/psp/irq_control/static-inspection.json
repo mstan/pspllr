@@ -1,0 +1,56 @@
+{
+  "artifacts": {
+    "elf_sha256": "0ccbf0b4256ccad5525739eca42bca65b18378828115d66524838d4ef31a3155",
+    "inspector_sha256": "1da07a1cde121c56933a3c356b07beb13bfb9057606d7a4f3aa88a6a50fc453d",
+    "manifest_sha256": "b4aa90c39ed2741ae376ccdfed94c95c54d93390e841da6626a9e8564f95d96c",
+    "prx_sha256": "7a08e24d78733c269c992347bb2699fdd32f4cd2ed26debc3892519a45794f95",
+    "sequence_words_sha256": "354ff172d05ebeb2c7b7cc55816d64e44c0fef086a77b10565c39889703c9933",
+    "source_bundle_sha256": "6e1db117b9b97ce2f195a15848f7ac1718479e32c55aa4a82680ff11818fb805",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "imports": [
+    {
+      "library": "IoFileMgrForKernel",
+      "nids": [
+        "0x810C4BC3",
+        "0x109F50BC",
+        "0x42EC03AC"
+      ]
+    },
+    {
+      "library": "ModuleMgrForUser",
+      "nids": [
+        "0xD8B73127"
+      ]
+    }
+  ],
+  "instruction_policy": {
+    "exact_sequence_addresses": {
+      "irq_case_0": "0x00000230",
+      "irq_case_1": "0x00000308",
+      "irq_case_12": "0x000006E0",
+      "irq_case_16": "0x00000818",
+      "irq_case_2": "0x000003E8",
+      "irq_case_20": "0x00000970",
+      "irq_case_4": "0x000004D0",
+      "irq_case_8": "0x000005C8"
+    },
+    "forbidden": [
+      "COP0",
+      "CACHE",
+      "LL",
+      "SC",
+      "SYSCALL",
+      "BREAK"
+    ],
+    "sequence_words_sha256": "354ff172d05ebeb2c7b7cc55816d64e44c0fef086a77b10565c39889703c9933"
+  },
+  "module": {
+    "attributes": "0x1006",
+    "name": "psprecomp_irq_control",
+    "output": "exclusive host0 binary record"
+  },
+  "probe_id": "HW-IRQ-002",
+  "review_status": "static_inspection_passed",
+  "schema": "psprecomp.irq-control-payload-inspection.v1"
+}

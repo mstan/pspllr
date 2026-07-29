@@ -703,7 +703,7 @@ void rooted_block_planning() {
         "linear file bound invented a rooted block end");
 
   auto unsupported = loaded;
-  put_word(unsupported.segments[0], 0U, 0x34420001U);
+  put_word(unsupported.segments[0], 0U, 0x20420001U);
   auto unsupported_catalog = pd::catalog_prx_entries(
       unsupported, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(pd::plan_rooted_main_block(unsupported, unsupported_catalog, kBase,
@@ -713,7 +713,7 @@ void rooted_block_planning() {
 
   auto unsafe = loaded;
   put_word(unsafe.segments[0], 0U, 0x0e204010U);
-  put_word(unsafe.segments[0], 1U, 0x90420000U);
+  put_word(unsafe.segments[0], 1U, 0x20420001U);
   auto unsafe_catalog = pd::catalog_prx_entries(
       unsafe, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(pd::plan_rooted_main_block(unsafe, unsafe_catalog, kBase,
@@ -1662,6 +1662,26 @@ void real_cpu_branch_module_entry_is_planned() {
   check(graph_root.succeeded() && graph_root.nodes.empty() &&
             graph_root.root.request.words == planned.request.words,
         "graph-wide discovery did not retain the authoritative root");
+  const auto automatic_root_step =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, graph_root, "auto_cpu_branch");
+  check(automatic_root_step.advanced() &&
+            automatic_root_step.source_node_id == 0U &&
+            automatic_root_step.candidate_pc ==
+                std::optional<std::uint32_t>(0x088040d0U) &&
+            automatic_root_step.graph.nodes.size() == 1U &&
+            std::get<pd::RootedChildBlockPlan>(
+                automatic_root_step.graph.nodes[0].plan)
+                    .request.base_pc == 0x088040d0U,
+        "rooted worklist did not append its deterministic first child: " +
+            automatic_root_step.diagnostic);
+  const auto invalid_worklist_prefix =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, graph_root, "Invalid-Prefix");
+  check(invalid_worklist_prefix.status ==
+                pd::RootedWorklistAdvanceStatus::InvalidRequest &&
+            invalid_worklist_prefix.graph.nodes.empty(),
+        "rooted worklist accepted a noncanonical symbol prefix");
   const auto graph_fallthrough_sibling =
       pd::append_rooted_discovery_child_block(
           loaded, catalog, graph_root, 0U, *fallthrough,
@@ -1697,6 +1717,26 @@ void real_cpu_branch_module_entry_is_planned() {
                 graph_taken.nodes[0].plan)
                     .request.base_pc == 0x088040f0U,
         "graph-wide discovery did not append the real taken child");
+  const auto graph_taken_with_root_fallthrough =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_taken, 0U, *fallthrough,
+          "graph_cpu_branch_automatic_root_fallthrough");
+  check(graph_taken_with_root_fallthrough.succeeded(),
+        "automatic alias-group setup lost the root fallthrough");
+  const auto automatic_alias_step =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, graph_taken_with_root_fallthrough,
+          "auto_cpu_branch");
+  check(automatic_alias_step.advanced() &&
+            automatic_alias_step.source_node_id == 1U &&
+            automatic_alias_step.candidate_pc ==
+                std::optional<std::uint32_t>(0x08804100U) &&
+            automatic_alias_step.graph.nodes.size() == 3U &&
+            std::holds_alternative<pd::RootedAliasGroupPlan>(
+                automatic_alias_step.graph.nodes[2].plan),
+        "rooted worklist did not classify the first suffix-sharing "
+        "frontier: " +
+            automatic_alias_step.diagnostic);
   const auto graph_alias =
       pd::append_rooted_discovery_alias_group(
           loaded, catalog, graph_taken, 1U,
@@ -3951,6 +3991,90 @@ void real_cpu_branch_module_entry_is_planned() {
     dynamic->kind = pd::RootedCompiledSuccessorKind::Static;
     expect_program_emit_rejection(mutated, "frontier or kind");
   }
+  const auto deep_worklist_step =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged,
+          "auto_cpu_branch_deep");
+  const auto repeated_deep_worklist_step =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged,
+          "auto_cpu_branch_deep");
+  check(
+      deep_worklist_step.status ==
+              repeated_deep_worklist_step.status &&
+          deep_worklist_step.source_node_id ==
+              repeated_deep_worklist_step.source_node_id &&
+          deep_worklist_step.candidate_pc ==
+              repeated_deep_worklist_step.candidate_pc &&
+          deep_worklist_step.advanced() &&
+          deep_worklist_step.source_node_id == 118U &&
+          deep_worklist_step.candidate_pc ==
+              std::optional<std::uint32_t>(0x08807f54U) &&
+          deep_worklist_step.graph.nodes.size() ==
+              graph_deep_converged.nodes.size() + 1U &&
+          deep_worklist_step.graph.existing_aliases.size() >
+              graph_deep_converged.existing_aliases.size() &&
+          deep_worklist_step.graph.existing_aliases.back()
+                  .transaction_node_id == 147U &&
+          deep_worklist_step.graph.existing_aliases.back()
+                  .owner_node_id == 147U &&
+          repeated_deep_worklist_step.graph.nodes.size() ==
+              deep_worklist_step.graph.nodes.size() &&
+          repeated_deep_worklist_step.graph.existing_aliases.size() ==
+              deep_worklist_step.graph.existing_aliases.size(),
+      "deep rooted worklist action is not deterministic: " +
+          deep_worklist_step.diagnostic);
+  const auto& deep_worklist_parent_queue = std::visit(
+      [](const auto& plan)
+          -> const std::vector<pd::RootedQueueCandidate>& {
+        return plan.queue_candidates;
+      },
+      graph_deep_converged.nodes[117].plan);
+  const auto deep_worklist_candidate = std::find_if(
+      deep_worklist_parent_queue.begin(),
+      deep_worklist_parent_queue.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08807f54U;
+      });
+  check(deep_worklist_candidate !=
+            deep_worklist_parent_queue.end(),
+        "deep worklist parent lost the captured-owner candidate");
+  std::vector<pd::RootedIncomingAliasSymbolBinding>
+      exact_incoming_bindings;
+  for (const auto& alias :
+       deep_worklist_step.graph.existing_aliases) {
+    if (alias.transaction_node_id != 147U) continue;
+    exact_incoming_bindings.push_back(
+        {alias.source_node_id, alias.candidate.pc,
+         alias.identity.symbol_stem});
+  }
+  const auto& automatic_incoming_child =
+      std::get<pd::RootedChildBlockPlan>(
+          deep_worklist_step.graph.nodes.back().plan);
+  const auto explicit_incoming =
+      pd::append_rooted_discovery_child_with_incoming_aliases(
+          loaded, catalog, graph_deep_converged, 118U,
+          *deep_worklist_candidate,
+          automatic_incoming_child.request.identity.symbol_stem,
+          exact_incoming_bindings);
+  check(explicit_incoming.succeeded() &&
+            explicit_incoming.nodes.size() ==
+                deep_worklist_step.graph.nodes.size() &&
+            explicit_incoming.existing_aliases.size() ==
+                deep_worklist_step.graph.existing_aliases.size(),
+        "explicit incoming-alias transaction diverged from the worklist: " +
+            explicit_incoming.diagnostic);
+  auto missing_incoming_bindings = exact_incoming_bindings;
+  missing_incoming_bindings.pop_back();
+  const auto missing_incoming_rejected =
+      pd::append_rooted_discovery_child_with_incoming_aliases(
+          loaded, catalog, graph_deep_converged, 118U,
+          *deep_worklist_candidate,
+          "auto_cpu_branch_missing_incoming",
+          std::move(missing_incoming_bindings));
+  check(!missing_incoming_rejected.succeeded() &&
+            missing_incoming_rejected.nodes.empty(),
+        "incoming-alias transaction accepted incomplete captured entries");
   auto stale_successor_graph = graph_deep_converged;
   stale_successor_graph.existing_entry_resolutions.back()
       .owner_node_id = 0U;
@@ -3961,6 +4085,14 @@ void real_cpu_branch_module_entry_is_planned() {
                 pd::RootedSuccessorBindingPlanStatus::InvalidGraph &&
             stale_successor_rejected.entries.empty(),
         "successor planning accepted a mutated convergence owner");
+  const auto stale_worklist_rejected =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, stale_successor_graph,
+          "auto_cpu_branch_stale");
+  check(stale_worklist_rejected.status ==
+                pd::RootedWorklistAdvanceStatus::InvalidGraph &&
+            stale_worklist_rejected.graph.nodes.empty(),
+        "rooted worklist accepted a stale convergence graph");
   const auto reused_resolved_alias =
       pd::append_rooted_discovery_child_block(
           loaded, catalog, cross_sibling_resolved, 6U,

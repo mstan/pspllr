@@ -66,16 +66,34 @@ struct PspCompiledRuntime final {
   friend int psprecomp_compiled_execute_main_lw(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_lb(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_lbu(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_lh(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_lhu(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_sb(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_sh(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_sw(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_hilo(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_interrupt_control(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_exception(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_control(

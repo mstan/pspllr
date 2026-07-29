@@ -2887,15 +2887,6 @@ void test_descriptor_and_boundary_rejections() {
             import.instructions == 0U && import.transcript.empty(),
         "import entry executed or was reclassified as semihost output");
 
-  const auto gated =
-      probe(pcorpus::RejectionProbe::EntryAtGatedInstruction, 1U);
-  check(gated.status == pcorpus::RunStatus::CpuFault &&
-            gated.instructions == 0U && gated.transcript.empty() &&
-            gated.final_state.fault.kind ==
-                pcpu::FaultKind::UnimplementedInstruction &&
-            gated.final_state.fault.raw_word == 0x70020024U,
-        "gated instruction did not preserve its exact CPU fault frontier");
-
   const auto stale_boundary =
       probe(pcorpus::RejectionProbe::LiveBoundaryFingerprintMismatch, 100U);
   check(stale_boundary.status == pcorpus::RunStatus::ManifestMismatch &&

@@ -41,7 +41,6 @@ enum class RejectionProbe : std::uint8_t {
   LiveBoundaryFingerprintMismatch,
   UnalignedEntry,
   EntryAtImport,
-  EntryAtGatedInstruction,
   InvalidOutputReturnAddress,
   DelaySlotOutputEntry,
   DisallowedFormatAddress,

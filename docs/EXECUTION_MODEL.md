@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 119 instructions to the shared decoded
+The M0 executable slice currently binds 121 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -134,12 +134,16 @@ operator/immediate words and 17 VFPU control moves from the locked corpus. It
 does not attach semantics or consume prefixes. A second decoder-only pass
 recognizes the final 296 scalar COP1 words using exact single-precision
 arithmetic, unary, conversion, and FCC0 comparison masks. The scalar rows are
-shared by Main and ME; both tranches remain fail-closed. The resulting census
-is 351,614 executable, 1,282 explicitly gated, and zero unknown.
+shared by Main and ME; both tranches remain fail-closed. That recognition pass
+produced 351,614 executable, 1,282 explicitly gated, and zero unknown.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
-cannot read, apply, or consume state early. Interrupt-control
-privilege/alias/latency and partial-quad fault commit remain required
-before either family can become executable.
+cannot read, apply, or consume state early. Three independent reviewed
+`HW-IRQ-002` runs promote the 42 exact `MFIC/MTIC rd=0` words only for
+Main-core kernel execution and MTIC inputs 0/1. Process entry seeds the latch
+to 1, MFIC returns its exact 0/1 value, and MTIC changes the value before the
+immediately following instruction. This yields 351,656 executable and 1,240
+explicitly gated words. Reset, user-mode, ME, non-boolean MTIC, and pending-IRQ
+ordering remain fail-closed; partial-quad fault commit is still required.
 Generic asynchronous interrupt admission is now a separate scheduler boundary,
 not an instruction. A complete same-cycle event batch settles Cause.IP first;
 then runnable Main and ME cores are sampled in stable order. Status.IE must be
@@ -153,9 +157,9 @@ and permits exact retry after the runtime barrier is repaired.
 That preflight covers raw IE/IM/IP requests deferred by EXL/ERL, because ERET
 can expose them during the run.
 Persistent lines remain pending until an external controller/guest
-acknowledgement clears them. Source-to-IP
-routing, device priority/acknowledgement, and `MFIC/MTIC` state remain outside
-this generic CPU boundary.
+acknowledgement clears them. The reviewed Main interrupt-control latch gates
+this admission boundary, but source-to-IP routing, device
+priority/acknowledgement, and all excluded MFIC/MTIC cases remain outside it.
 Status is the sole privilege authority. EXL/ERL force effective Kernel mode
 without changing KSU; clearing them exposes KSU Kernel or User, while
 Supervisor/reserved encodings reject before fetch, scheduling, memory, or cache
