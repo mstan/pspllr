@@ -3,6 +3,7 @@
 #include "compiled_program.h"
 #include "compiled_registry.hpp"
 #include "compiled_runtime.hpp"
+#include "compiled_successors.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -49,9 +50,12 @@ struct CompiledDispatchSummary final {
   std::size_t instructions{};
   std::size_t events{};
   std::size_t interrupts{};
+  std::size_t successor_bindings{};
   std::uint64_t cycle{};
   cpu::StopReason scheduler_reason{cpu::StopReason::InstructionBudget};
   CompiledSelectionStatus selection_status{CompiledSelectionStatus::NoEntry};
+  CompiledSuccessorStatus successor_status{
+      CompiledSuccessorStatus::NoBinding};
   CompiledImplementationId implementation_id{};
   PspCompiledExitV1 compiled_exit{};
 };
@@ -63,7 +67,9 @@ struct CompiledDispatchSummary final {
 class SingleMainCompiledDispatcher final {
  public:
   SingleMainCompiledDispatcher(const CompiledBlockRegistry& registry,
-                               CompiledProgramAdapter& program) noexcept;
+                               CompiledProgramAdapter& program,
+                               const CompiledSuccessorBindings* successors =
+                                   nullptr) noexcept;
 
   [[nodiscard]] CompiledDispatchSummary run(
       cpu::CpuState& main, cpu::CpuState& media_engine, cpu::Memory& memory,
@@ -77,6 +83,7 @@ class SingleMainCompiledDispatcher final {
 
   const CompiledBlockRegistry& registry_;
   CompiledProgramAdapter& program_;
+  const CompiledSuccessorBindings* successors_{};
 };
 
 }  // namespace psprecomp::dispatch

@@ -768,9 +768,15 @@ through compiled-C/interpreter differentials. The retained frontier reaches
 the nested formatting, mask/report worker, initialization, and output-loop
 dispatch paths through `0x0880bda4`, entirely from offline PRX evidence.
 Shared-body/wrapper emission, recursive worklist completion, indirect-target
-resolution, provenance-safe successor binding, registry construction, and
-reachable compiled execution remain open. No new physical-PSP observation is
-required for this discovery tranche.
+resolution, implementation-ID assignment, registry construction, and
+reachable compiled execution remain open. A replayed successor-plan pass now
+partitions every consumed static edge and resolves its final shared target
+identity/offset, including owner expansions and aliases. The runtime seals
+those source/target implementation pairs to one immutable registry and the
+outer dispatcher performs provenance-only handoff after quiescent block
+completion; exact two-block compiled redispatch and unchanged missing-binding
+fallback are covered. No new physical-PSP observation is required for this
+tranche.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

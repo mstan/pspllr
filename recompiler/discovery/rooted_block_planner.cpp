@@ -3448,4 +3448,236 @@ RootedDiscoveryGraphPlan append_rooted_discovery_alias_group(
   return std::move(replayed->graph);
 }
 
+RootedSuccessorBindingPlan
+plan_rooted_discovery_successor_bindings(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph) {
+  const auto reject = [](std::string diagnostic) {
+    RootedSuccessorBindingPlan result;
+    result.diagnostic = std::move(diagnostic);
+    return result;
+  };
+
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject("successor binding requires an exact replayed graph: " +
+                  replay_diagnostic);
+  }
+
+  RootedSuccessorBindingPlan result;
+  const auto effective_request =
+      [&](const std::uint32_t node_id)
+      -> const CMainBlockRequest* {
+    const RootedOwnerExpansionPlan* expansion = nullptr;
+    for (const auto& possible :
+         replayed->graph.owner_expansions) {
+      if (possible.owner_node_id != node_id) continue;
+      if (expansion != nullptr) return nullptr;
+      expansion = &possible;
+    }
+    if (expansion != nullptr) {
+      return &expansion->shared_plan.request;
+    }
+    return graph_parent(replayed->graph, node_id).request;
+  };
+  const auto add =
+      [&](const std::uint32_t source_node_id,
+          const std::uint32_t target_owner_node_id,
+          const RootedQueueCandidate& candidate) -> bool {
+    if (source_node_id >= replayed->consumed_candidates.size() ||
+        target_owner_node_id >=
+            replayed->consumed_candidates.size()) {
+      result.diagnostic =
+          "successor binding names a nonexistent source or target";
+      return false;
+    }
+    const auto source =
+        graph_parent(replayed->graph, source_node_id);
+    const auto* effective_source =
+        effective_request(source_node_id);
+    const auto* effective_target =
+        effective_request(target_owner_node_id);
+    if (source.request == nullptr || source.queue_candidates == nullptr ||
+        effective_source == nullptr || effective_target == nullptr) {
+      result.diagnostic =
+          "successor binding source or target has no owning request";
+      return false;
+    }
+    const auto candidate_index =
+        exact_candidate_index(*source.queue_candidates, candidate);
+    if (!candidate_index.has_value() ||
+        !replayed->consumed_candidates[source_node_id]
+                                      [*candidate_index] ||
+        candidate.parent_edge_provenance !=
+            source.request->identity.edge) {
+      result.diagnostic =
+          "successor binding is not one exact consumed source edge";
+      return false;
+    }
+    const GraphOwnedSpan* target_span = nullptr;
+    for (const auto& span : replayed->spans) {
+      if (span.owner_node_id != target_owner_node_id) continue;
+      if (target_span != nullptr) {
+        result.diagnostic =
+            "successor target has non-unique ownership geometry";
+        return false;
+      }
+      target_span = &span;
+    }
+    if (target_span == nullptr ||
+        !declared_entry(*target_span, candidate.pc) ||
+        candidate.pc < effective_target->base_pc ||
+        (candidate.pc - effective_target->base_pc) % 4U != 0U) {
+      result.diagnostic =
+          "successor target is not a declared aligned owner entry "
+          "(source=" + std::to_string(source_node_id) +
+          ", owner=" + std::to_string(target_owner_node_id) +
+          ", pc=0x" + fixed_hex(candidate.pc, 8) + ")";
+      return false;
+    }
+    const auto word_offset =
+        (candidate.pc - effective_target->base_pc) / 4U;
+    if (word_offset >= effective_target->words.size() ||
+        effective_source->identity.module !=
+            effective_target->identity.module ||
+        effective_source->identity.post_relocation_digest !=
+            effective_target->identity.post_relocation_digest ||
+        effective_source->identity.last_executable_writer !=
+            effective_target->identity.last_executable_writer ||
+        effective_source->identity.instruction_visibility_epoch !=
+            effective_target->identity.instruction_visibility_epoch) {
+      result.diagnostic =
+          "successor source and target do not share immutable image "
+          "evidence";
+      return false;
+    }
+    for (const auto& existing : result.entries) {
+      if (existing.source_node_id == source_node_id &&
+          same_queue_candidate(existing.candidate, candidate)) {
+        result.diagnostic =
+            "one consumed source edge maps to more than one target";
+        return false;
+      }
+    }
+    result.entries.push_back(
+        {source_node_id, target_owner_node_id, candidate,
+         effective_source->identity, effective_target->identity,
+         word_offset});
+    return true;
+  };
+
+  for (std::size_t index = 0U;
+       index < replayed->graph.nodes.size(); ++index) {
+    const auto node_id = static_cast<std::uint32_t>(index + 1U);
+    const auto& node = replayed->graph.nodes[index];
+    const auto parent =
+        graph_parent(replayed->graph, node.parent_node_id);
+    if (parent.queue_candidates == nullptr) {
+      return reject("successor node parent has no replayed frontier");
+    }
+    if (const auto* child =
+            std::get_if<RootedChildBlockPlan>(&node.plan)) {
+      const RootedQueueCandidate* incoming = nullptr;
+      for (const auto& candidate : *parent.queue_candidates) {
+        if (candidate.pc != child->request.base_pc) continue;
+        if (incoming != nullptr) {
+          return reject(
+              "successor child entry is not unique in its parent frontier");
+        }
+        incoming = &candidate;
+      }
+      if (incoming == nullptr ||
+          !add(node.parent_node_id, node_id, *incoming)) {
+        return reject(result.diagnostic.empty()
+                          ? "successor child has no exact incoming edge"
+                          : std::move(result.diagnostic));
+      }
+    } else {
+      const auto& group =
+          std::get<RootedAliasGroupPlan>(node.plan);
+      for (const auto& entry : group.entries) {
+        if (!add(node.parent_node_id, node_id, entry.candidate)) {
+          return reject(std::move(result.diagnostic));
+        }
+      }
+    }
+  }
+
+  for (const auto& alias : replayed->graph.existing_aliases) {
+    if (!add(alias.source_node_id, alias.owner_node_id,
+             alias.candidate)) {
+      return reject(std::move(result.diagnostic));
+    }
+  }
+  for (const auto& resolution :
+       replayed->graph.existing_entry_resolutions) {
+    if (!add(resolution.source_node_id, resolution.owner_node_id,
+             resolution.candidate)) {
+      return reject(std::move(result.diagnostic));
+    }
+  }
+  for (const auto& expansion : replayed->graph.owner_expansions) {
+    if (!add(expansion.source_node_id, expansion.owner_node_id,
+             expansion.candidate)) {
+      return reject(std::move(result.diagnostic));
+    }
+    for (const auto& alias : expansion.interior_aliases) {
+      if (!add(alias.source_node_id, alias.owner_node_id,
+               alias.candidate)) {
+        return reject(std::move(result.diagnostic));
+      }
+    }
+  }
+
+  for (std::uint32_t source_node_id = 0U;
+       source_node_id < replayed->consumed_candidates.size();
+       ++source_node_id) {
+    const auto* queue =
+        graph_queue(replayed->graph, source_node_id);
+    if (queue == nullptr ||
+        queue->size() !=
+            replayed->consumed_candidates[source_node_id].size()) {
+      return reject(
+          "successor accounting found inconsistent replayed frontier");
+    }
+    for (std::size_t candidate_index = 0U;
+         candidate_index < queue->size(); ++candidate_index) {
+      std::size_t matches = 0U;
+      for (const auto& entry : result.entries) {
+        if (entry.source_node_id == source_node_id &&
+            same_queue_candidate(
+                entry.candidate, (*queue)[candidate_index])) {
+          ++matches;
+        }
+      }
+      const auto consumed =
+          replayed->consumed_candidates[source_node_id][candidate_index];
+      if ((consumed && matches != 1U) ||
+          (!consumed && matches != 0U)) {
+        return reject(
+            "successor bindings do not exactly partition consumed and "
+            "pending graph edges");
+      }
+    }
+  }
+
+  std::sort(
+      result.entries.begin(), result.entries.end(),
+      [](const RootedSuccessorBindingPlanEntry& left,
+         const RootedSuccessorBindingPlanEntry& right) {
+        return std::tie(left.source_node_id,
+                        left.candidate.pc,
+                        left.target_owner_node_id) <
+               std::tie(right.source_node_id,
+                        right.candidate.pc,
+                        right.target_owner_node_id);
+      });
+  result.status = RootedSuccessorBindingPlanStatus::Success;
+  result.diagnostic =
+      "exact rooted discovery successor bindings planned";
+  return result;
+}
+
 }  // namespace psprecomp::recompiler::discovery

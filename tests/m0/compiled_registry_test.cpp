@@ -1,4 +1,5 @@
 #include "compiled_registry.hpp"
+#include "compiled_successors.hpp"
 
 #include <algorithm>
 #include <cstdint>
@@ -19,6 +20,8 @@ constexpr std::uint32_t kBranch = kFramebuffer + 16U;
 constexpr std::uint32_t kDelay = kFramebuffer + 20U;
 constexpr std::uint32_t kFallthrough = kFramebuffer + 24U;
 constexpr std::uint32_t kStoreBurst = 0x08002000U;
+constexpr std::uint32_t kSuccessorSource = 0x08003000U;
+constexpr std::uint32_t kSuccessorTarget = 0x08004000U;
 
 void check(const bool condition, const char* message) {
   if (!condition) throw std::runtime_error(message);
@@ -341,6 +344,150 @@ void grouped_aliases_versioning_and_deep_copy_are_explicit() {
               "different-core overlapping artifact was rejected or obscured");
 }
 
+std::vector<pdispatch::CompiledArtifactSpec> successor_specs() {
+  auto source_provenance = provenance();
+  source_provenance.edge = "root-edge";
+  pdispatch::CompiledArtifactSpec source{
+      "successor-source",
+      pcpu::CoreId::Main,
+      source_provenance,
+      {{kSuccessorSource, kSuccessorSource + 8U}},
+      {{601U, kSuccessorSource, kSuccessorSource + 4U, 0U, false}},
+  };
+  auto target_provenance = provenance();
+  target_provenance.segment = "target-segment";
+  target_provenance.edge = "child-edge";
+  pdispatch::CompiledArtifactSpec target{
+      "successor-target",
+      pcpu::CoreId::Main,
+      target_provenance,
+      {{kSuccessorTarget, kSuccessorTarget + 8U}},
+      {{602U, kSuccessorTarget, kSuccessorTarget + 4U, 0U, false}},
+  };
+  return {std::move(source), std::move(target)};
+}
+
+template <typename Mutator>
+void expect_successor_error(
+    const pdispatch::SuccessorBuildErrorKind expected,
+    Mutator mutate, const char* message) {
+  auto specs = successor_specs();
+  mutate(specs);
+  pdispatch::CompiledBlockRegistry registry(std::move(specs));
+  try {
+    pdispatch::CompiledSuccessorBindings bindings(
+        registry, {{601U, 602U}});
+    static_cast<void>(bindings);
+  } catch (const pdispatch::SuccessorBuildError& error) {
+    check(error.kind() == expected && error.source() == 601U,
+          message);
+    return;
+  }
+  throw std::runtime_error(message);
+}
+
+void successor_binding_is_exact_and_provenance_only() {
+  pdispatch::CompiledBlockRegistry registry(successor_specs());
+  pdispatch::CompiledSuccessorBindings bindings(
+      registry, {{601U, 602U}});
+  check(bindings.binding_count() == 1U,
+        "successor table lost its exact binding");
+
+  pcpu::CpuState state(pcpu::CoreId::Main, kSuccessorTarget);
+  state.provenance = provenance();
+  state.provenance.edge = "root-edge";
+  const auto before = state;
+  const auto status = bindings.bind(601U, state);
+  auto expected = before;
+  expected.provenance = provenance();
+  expected.provenance.segment = "target-segment";
+  expected.provenance.edge = "child-edge";
+  check(status == pdispatch::CompiledSuccessorStatus::Bound &&
+            pcpu::same_cpu_state(state, expected),
+        "exact successor changed state beyond target provenance");
+  check_found(registry, state, 602U,
+              "bound target provenance did not select its exact entry");
+
+  auto unmatched = before;
+  unmatched.pc = kSuccessorTarget + 4U;
+  unmatched.next_pc = unmatched.pc + 4U;
+  const auto unmatched_before = unmatched;
+  check(bindings.bind(601U, unmatched) ==
+                pdispatch::CompiledSuccessorStatus::NoBinding &&
+            pcpu::same_cpu_state(unmatched, unmatched_before),
+        "unmatched source exit mutated provenance");
+
+  auto unknown_source = before;
+  check(bindings.bind(999U, unknown_source) ==
+                pdispatch::CompiledSuccessorStatus::NoBinding &&
+            pcpu::same_cpu_state(unknown_source, before),
+        "unknown source implementation mutated state");
+
+  auto stale = before;
+  stale.provenance.edge = "stale-root-edge";
+  const auto stale_before = stale;
+  check(bindings.bind(601U, stale) ==
+                pdispatch::CompiledSuccessorStatus::
+                    SourceProvenanceMismatch &&
+            pcpu::same_cpu_state(stale, stale_before),
+        "stale source provenance was rebound or mutated");
+
+  auto invalid = before;
+  invalid.gpr[0] = 1U;
+  const auto invalid_before = invalid;
+  check(bindings.bind(601U, invalid) ==
+                pdispatch::CompiledSuccessorStatus::InvalidCpuState &&
+            pcpu::same_cpu_state(invalid, invalid_before),
+        "invalid CPU state was rebound or mutated");
+
+  expect_successor_error(
+      pdispatch::SuccessorBuildErrorKind::MissingSource,
+      [](auto& specs) {
+        specs[0].entries[0].implementation_id = 603U;
+      },
+      "missing successor source was not rejected");
+  expect_successor_error(
+      pdispatch::SuccessorBuildErrorKind::MissingTarget,
+      [](auto& specs) {
+        specs[1].entries[0].implementation_id = 603U;
+      },
+      "missing successor target was not rejected");
+  expect_successor_error(
+      pdispatch::SuccessorBuildErrorKind::CrossCore,
+      [](auto& specs) {
+        specs[1].core = pcpu::CoreId::MediaEngine;
+      },
+      "cross-core successor was not rejected");
+  expect_successor_error(
+      pdispatch::SuccessorBuildErrorKind::ArtifactMismatch,
+      [](auto& specs) {
+        specs[1].provenance.post_relocation_digest += "-stale";
+      },
+      "cross-generation successor was not rejected");
+
+  auto ambiguous_specs = successor_specs();
+  auto ambiguous_target = ambiguous_specs[1];
+  ambiguous_target.artifact_id = "successor-target-ambiguous";
+  ambiguous_target.provenance.edge = "other-child-edge";
+  ambiguous_target.entries[0].implementation_id = 603U;
+  ambiguous_specs.push_back(std::move(ambiguous_target));
+  pdispatch::CompiledBlockRegistry ambiguous_registry(
+      std::move(ambiguous_specs));
+  try {
+    pdispatch::CompiledSuccessorBindings ambiguous(
+        ambiguous_registry, {{601U, 602U}, {601U, 603U}});
+    static_cast<void>(ambiguous);
+  } catch (const pdispatch::SuccessorBuildError& error) {
+    check(error.kind() ==
+              pdispatch::SuccessorBuildErrorKind::DuplicateBinding &&
+              error.source() == 601U && error.target() == 603U,
+          "ambiguous successor reported the wrong rejection");
+    return;
+  }
+  throw std::runtime_error(
+      "ambiguous source exit frontier was not rejected");
+}
+
 }  // namespace
 
 int main() {
@@ -349,6 +496,7 @@ int main() {
     selection_rejects_identity_and_frontier_drift();
     construction_rejects_ambiguous_or_malformed_data();
     grouped_aliases_versioning_and_deep_copy_are_explicit();
+    successor_binding_is_exact_and_provenance_only();
   } catch (const std::exception& error) {
     std::cerr << "compiled registry test failed: " << error.what() << '\n';
     return EXIT_FAILURE;

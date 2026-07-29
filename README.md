@@ -276,6 +276,14 @@ fetch-before-decode precedence, remaining post-fetch replay,
 calls/imports/mapping barriers, dynamic shards, and full compiled corpus cosim
 remain open.
 
+The dispatcher also accepts an optional registry-sealed static-successor
+table. Exact source implementation, source provenance, and resulting target
+frontier are required before only the target provenance is installed.
+Ambiguous or cross-generation construction fails, while a missing edge is an
+unchanged interpreter fallback. This closes compiled-to-compiled redispatch
+between blocks with distinct discovery edge identities without making the
+registry callable.
+
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.
 It covers complete current Main/ME CPU state and a non-destructive canonical

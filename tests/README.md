@@ -321,7 +321,13 @@ newly admitted real blocks drive generated-C/interpreter differentials for
 `SB`, `BLTZ`, `BGEZ`, and `BGTZ`, plus likely and non-likely exact memory
 delays. Discovery reaches the output-loop dispatch at `0x0880bda4`; shared
 body/wrapper emission, registry construction, indirect resolution, and
-end-to-end rendering remain outside this test.
+end-to-end rendering remain outside this test. A successor-plan pass now
+partitions every consumed versus pending queue edge, pins representative
+self/cross-owner/converged/expanded targets and word offsets, and rejects a
+mutated convergence owner. Runtime registry tests reject missing, ambiguous,
+cross-core, and cross-generation implementation bindings; dispatcher tests
+prove exact two-block compiled redispatch across distinct edge provenance and
+unchanged interpreter fallback when the binding is absent.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

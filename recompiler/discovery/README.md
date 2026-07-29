@@ -131,3 +131,12 @@ helper, worker, initialization, and output-loop paths through `0x0880bda4`.
 This is still replayable discovery evidence only: it does not emit the shared
 bodies or wrappers, build the compiled registry, resolve indirect edges, or
 claim a runnable reachable image.
+
+`plan_rooted_discovery_successor_bindings` performs one more complete replay
+and accounts for every consumed static queue edge exactly once. Ordinary and
+grouped child admissions, existing-host aliases, exact-entry convergences,
+backward-expansion entries, and expansion-interior aliases all map to the
+final shared target owner and exact word offset. Expanded owners use their new
+shared-host identity for both incoming and outgoing runtime provenance; the
+old natural symbol remains a suffix wrapper. Pending and unresolved edges are
+absent. Mutated graph evidence rejects before returning bindings.

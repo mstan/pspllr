@@ -2,6 +2,7 @@ add_library(psp-compiled-runtime STATIC
   compiled_dispatcher.cpp
   compiled_program.cpp
   compiled_registry.cpp
+  compiled_successors.cpp
   compiled_runtime.cpp)
 add_library(psprecomp::compiled-runtime ALIAS psp-compiled-runtime)
 

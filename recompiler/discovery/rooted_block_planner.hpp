@@ -246,6 +246,31 @@ struct RootedDiscoveryGraphPlan final {
   }
 };
 
+enum class RootedSuccessorBindingPlanStatus : std::uint8_t {
+  Success,
+  InvalidGraph,
+};
+
+struct RootedSuccessorBindingPlanEntry final {
+  std::uint32_t source_node_id{};
+  std::uint32_t target_owner_node_id{};
+  RootedQueueCandidate candidate;
+  CBlockIdentity source_identity;
+  CBlockIdentity target_identity;
+  std::uint32_t target_word_offset{};
+};
+
+struct RootedSuccessorBindingPlan final {
+  RootedSuccessorBindingPlanStatus status{
+      RootedSuccessorBindingPlanStatus::InvalidGraph};
+  std::vector<RootedSuccessorBindingPlanEntry> entries;
+  std::string diagnostic;
+
+  [[nodiscard]] bool succeeded() const noexcept {
+    return status == RootedSuccessorBindingPlanStatus::Success;
+  }
+};
+
 // Plans exactly one non-recursive Main block rooted at an authoritative
 // catalog entry from offline byte-owned storage. This reads at most 128
 // file-backed executable words and returns the shortest prefix ending in a
@@ -391,5 +416,18 @@ append_rooted_discovery_alias_group(
     const RootedDiscoveryGraphPlan& supplied_graph,
     std::uint32_t parent_node_id, std::string group_symbol_stem,
     std::vector<RootedAliasSymbolBinding> entry_symbols);
+
+// Replays one complete supplied graph, then derives every already-consumed
+// static edge as a provenance transition from its exact source owner to the
+// final shared target owner. Grouped entries, existing-host aliases,
+// convergences, backward expansions, and expansion-interior aliases all map
+// to the target owner's final shared identity and word offset. Pending and
+// unresolved edges remain absent. This is data-only planning: implementation
+// IDs, generated C, registry construction, and runtime mutation remain later
+// seams.
+[[nodiscard]] RootedSuccessorBindingPlan
+plan_rooted_discovery_successor_bindings(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph);
 
 }  // namespace psprecomp::recompiler::discovery

@@ -3606,6 +3606,93 @@ void real_cpu_branch_module_entry_is_planned() {
     check(expansion.shared_plan.request.identity.edge.size() < 1024U,
           "deep graph retained a recursively growing expansion identity");
   }
+  const auto successor_bindings =
+      pd::plan_rooted_discovery_successor_bindings(
+          loaded, catalog, graph_deep_converged);
+  std::size_t expected_successor_bindings =
+      graph_deep_converged.nodes.size() +
+      graph_deep_converged.existing_aliases.size() +
+      graph_deep_converged.existing_entry_resolutions.size() +
+      graph_deep_converged.owner_expansions.size();
+  for (const auto& node : graph_deep_converged.nodes) {
+    if (const auto* group =
+            std::get_if<pd::RootedAliasGroupPlan>(&node.plan)) {
+      expected_successor_bindings += group->entries.size() - 1U;
+    }
+  }
+  for (const auto& expansion : graph_deep_converged.owner_expansions) {
+    expected_successor_bindings += expansion.interior_aliases.size();
+  }
+  check(successor_bindings.succeeded() &&
+            successor_bindings.entries.size() ==
+                expected_successor_bindings,
+        "deep graph did not account for every consumed successor edge: " +
+            successor_bindings.diagnostic);
+  const auto successor_at =
+      [&](const std::uint32_t source_node_id,
+          const std::uint32_t pc)
+      -> const pd::RootedSuccessorBindingPlanEntry& {
+    const auto found = std::find_if(
+        successor_bindings.entries.begin(),
+        successor_bindings.entries.end(),
+        [source_node_id, pc](
+            const pd::RootedSuccessorBindingPlanEntry& entry) {
+          return entry.source_node_id == source_node_id &&
+                 entry.candidate.pc == pc;
+        });
+    check(found != successor_bindings.entries.end(),
+          "successor plan lost an exact consumed edge");
+    return *found;
+  };
+  const auto& worker_body_successor =
+      successor_at(138U, 0x0880be14U);
+  const auto& worker_store_successor =
+      successor_at(140U, 0x0880be84U);
+  const auto& output_store_successor =
+      successor_at(146U, 0x0880bcc0U);
+  const auto& worker_convergence =
+      successor_at(139U, 0x0880be28U);
+  const auto& expanded_sltu_source =
+      successor_at(16U, 0x08804050U);
+  const auto& expanded_sltu_entry =
+      successor_at(21U, 0x08804040U);
+  check(worker_body_successor.target_owner_node_id == 93U &&
+            worker_body_successor.target_word_offset == 2U &&
+            worker_store_successor.target_owner_node_id == 139U &&
+            worker_store_successor.target_word_offset == 1U &&
+            output_store_successor.target_owner_node_id == 74U &&
+            worker_convergence.target_owner_node_id == 138U &&
+            worker_body_successor.source_identity.edge ==
+                worker_body_successor.candidate
+                    .parent_edge_provenance &&
+            worker_store_successor.target_identity.edge ==
+                std::get<pd::RootedChildBlockPlan>(
+                    graph_deep_converged.nodes[138].plan)
+                    .request.identity.edge &&
+            expanded_sltu_source.source_identity.edge ==
+                graph_deep_converged.owner_expansions[0]
+                    .shared_plan.request.identity.edge &&
+            expanded_sltu_source.source_identity.edge !=
+                std::get<pd::RootedChildBlockPlan>(
+                    graph_deep_converged.nodes[15].plan)
+                    .request.identity.edge &&
+            expanded_sltu_entry.target_owner_node_id == 16U &&
+            expanded_sltu_entry.target_word_offset == 0U &&
+            expanded_sltu_entry.target_identity.edge ==
+                graph_deep_converged.owner_expansions[0]
+                    .shared_plan.request.identity.edge,
+        "successor plan lost alias, convergence, offset, or identity "
+        "evidence");
+  auto stale_successor_graph = graph_deep_converged;
+  stale_successor_graph.existing_entry_resolutions.back()
+      .owner_node_id = 0U;
+  const auto stale_successor_rejected =
+      pd::plan_rooted_discovery_successor_bindings(
+          loaded, catalog, stale_successor_graph);
+  check(stale_successor_rejected.status ==
+                pd::RootedSuccessorBindingPlanStatus::InvalidGraph &&
+            stale_successor_rejected.entries.empty(),
+        "successor planning accepted a mutated convergence owner");
   const auto reused_resolved_alias =
       pd::append_rooted_discovery_child_block(
           loaded, catalog, cross_sibling_resolved, 6U,

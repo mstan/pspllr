@@ -566,6 +566,64 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
   pcpu::CpuState* media_engine_to_mutate{};
 };
 
+class TwoBlockProgram final : public pdispatch::CompiledProgramAdapter {
+ public:
+  TwoBlockProgram() {
+    descriptors[0] = block(kEntry);
+    descriptors[0].edge = "root-edge";
+    descriptors[1] = block(kEntry + 4U);
+    descriptors[1].edge = "child-edge";
+    spans[0] = {kEntry, kEntry + 4U};
+    spans[1] = {kEntry + 4U, kEntry + 8U};
+    entries[0] = {701U, 0U, &descriptors[0]};
+    entries[1] = {702U, 0U, &descriptors[1]};
+    artifacts[0] = {
+        "two-block-root", PSPRECOMP_COMPILED_PROFILE_MAIN,
+        1U, &spans[0], 1U, 0U, &entries[0]};
+    artifacts[1] = {
+        "two-block-child", PSPRECOMP_COMPILED_PROFILE_MAIN,
+        1U, &spans[1], 1U, 0U, &entries[1]};
+    program_manifest = {
+        PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION,
+        sizeof(PspCompiledProgramManifestV1), 2U, 0U,
+        artifacts.data()};
+  }
+
+  const PspCompiledProgramManifestV1* manifest() const noexcept override {
+    return &program_manifest;
+  }
+
+  pdispatch::CompiledInvocationResult invoke(
+      const pdispatch::CompiledImplementationId id,
+      PspCompiledRuntime& runtime,
+      PspCompiledExitV1& output) noexcept override {
+    const PspCompiledBlockV1* descriptor = nullptr;
+    if (id == 701U) {
+      descriptor = &descriptors[0];
+    } else if (id == 702U) {
+      descriptor = &descriptors[1];
+    } else {
+      return {PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID, 0};
+    }
+    ids.push_back(id);
+    if (psprecomp_compiled_enter(&runtime, descriptor, &output) == 0 ||
+        psprecomp_compiled_begin_instruction(
+            &runtime, descriptor->entry_pc, 0U, &output) == 0 ||
+        psprecomp_compiled_retire_linear(&runtime, &output) == 0) {
+      return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+    }
+    return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED,
+            psprecomp_compiled_leave(&runtime, &output)};
+  }
+
+  std::array<PspCompiledBlockV1, 2U> descriptors{};
+  std::array<PspCompiledGuestSpanV1, 2U> spans{};
+  std::array<PspCompiledManifestEntryV1, 2U> entries{};
+  std::array<PspCompiledArtifactManifestV1, 2U> artifacts{};
+  PspCompiledProgramManifestV1 program_manifest{};
+  std::vector<pdispatch::CompiledImplementationId> ids;
+};
+
 class TestHooks final : public pcpu::SchedulerHooks {
  public:
   bool before_barrier(pcpu::BarrierReason, pcpu::CoreId, pcpu::CoreId,
@@ -687,6 +745,76 @@ void test_compiled_then_exact_interpreter_miss() {
           "registry ID was not invoked exactly once");
   require(fixture.memory.fetches == 2U,
           "compiled hit and exact one-instruction miss fetched incorrectly");
+}
+
+void test_exact_successor_binding_redispatches_distinct_provenance() {
+  auto root_provenance = provenance();
+  root_provenance.edge = "root-edge";
+  auto child_provenance = provenance();
+  child_provenance.edge = "child-edge";
+  const std::vector<pdispatch::CompiledArtifactSpec> specs{
+      {"two-block-root",
+       pcpu::CoreId::Main,
+       root_provenance,
+       {{kEntry, kEntry + 4U}},
+       {{701U, kEntry, kEntry + 4U, 0U, false}}},
+      {"two-block-child",
+       pcpu::CoreId::Main,
+       child_provenance,
+       {{kEntry + 4U, kEntry + 8U}},
+       {{702U, kEntry + 4U, kEntry + 8U, 0U, false}}},
+  };
+  pdispatch::CompiledBlockRegistry registry(specs);
+  pdispatch::CompiledSuccessorBindings successors(
+      registry, {{701U, 702U}});
+  TwoBlockProgram program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(
+      registry, program, &successors);
+  pcpu::CpuState main(pcpu::CoreId::Main, kEntry);
+  main.provenance = root_provenance;
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  TestMemory memory;
+  memory.words[kEntry] = 0U;
+  memory.words[kEntry + 4U] = 0U;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  pcpu::CooperativeScheduler scheduler;
+  const auto result = dispatcher.run(
+      main, media_engine, memory, interpreter, scheduler, 2U, timing);
+  require(result.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              result.instructions == 2U &&
+              result.successor_bindings == 1U &&
+              program.ids ==
+                  std::vector<pdispatch::CompiledImplementationId>{
+                      701U, 702U} &&
+              main.pc == kEntry + 8U &&
+              main.provenance.edge == "child-edge",
+          "exact successor did not bind and redispatch the child artifact");
+
+  TwoBlockProgram fallback_program;
+  pdispatch::SingleMainCompiledDispatcher fallback_dispatcher(
+      registry, fallback_program);
+  pcpu::CpuState fallback_main(pcpu::CoreId::Main, kEntry);
+  fallback_main.provenance = root_provenance;
+  pcpu::CpuState fallback_media(pcpu::CoreId::MediaEngine);
+  fallback_media.runnable = false;
+  TestMemory fallback_memory;
+  fallback_memory.words[kEntry] = 0U;
+  fallback_memory.words[kEntry + 4U] = 0U;
+  pcpu::CooperativeScheduler fallback_scheduler;
+  const auto fallback = fallback_dispatcher.run(
+      fallback_main, fallback_media, fallback_memory, interpreter,
+      fallback_scheduler, 2U, timing);
+  require(fallback.reason ==
+              pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+              fallback.instructions == 2U &&
+              fallback.successor_bindings == 0U &&
+              fallback_program.ids ==
+                  std::vector<pdispatch::CompiledImplementationId>{701U} &&
+              fallback_main.provenance.edge == "root-edge",
+          "missing successor binding did not fall back without mutation");
 }
 
 void test_instruction_boundary_precedes_selection_and_fetch() {
@@ -2092,6 +2220,7 @@ void test_dual_runnable_and_event_core_handoff_are_rejected() {
 
 int main() {
   test_compiled_then_exact_interpreter_miss();
+  test_exact_successor_binding_redispatches_distinct_provenance();
   test_instruction_boundary_precedes_selection_and_fetch();
   test_event_exit_is_pumped_then_redispatched();
   test_post_fetch_exit_is_terminal_and_unreplayed();

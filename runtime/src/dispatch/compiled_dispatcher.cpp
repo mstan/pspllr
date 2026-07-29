@@ -97,8 +97,9 @@ bool absorb_scheduler(CompiledDispatchSummary& output,
 
 SingleMainCompiledDispatcher::SingleMainCompiledDispatcher(
     const CompiledBlockRegistry& registry,
-    CompiledProgramAdapter& program) noexcept
-    : registry_(registry), program_(program) {}
+    CompiledProgramAdapter& program,
+    const CompiledSuccessorBindings* successors) noexcept
+    : registry_(registry), program_(program), successors_(successors) {}
 
 bool SingleMainCompiledDispatcher::exact_bindings() const noexcept {
   try {
@@ -354,7 +355,28 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
         return output;
       }
 
-      if (completed) continue;
+      if (completed) {
+        if (successors_ != nullptr) {
+          output.successor_status =
+              successors_->bind(selected.implementation_id, main);
+          if (output.successor_status !=
+                  CompiledSuccessorStatus::Bound &&
+              output.successor_status !=
+                  CompiledSuccessorStatus::NoBinding) {
+            output.reason =
+                CompiledDispatchStopReason::CompiledProtocolViolation;
+            return output;
+          }
+          if (output.successor_status ==
+                  CompiledSuccessorStatus::Bound &&
+              !add_count(output.successor_bindings, 1U)) {
+            output.reason =
+                CompiledDispatchStopReason::CompiledProtocolViolation;
+            return output;
+          }
+        }
+        continue;
+      }
       if (compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_EVENT_BOUNDARY) {
         if (retired == 0U ||
             main.next_event_deadline > main.retired_cycles) {

@@ -263,6 +263,16 @@ scheduling/handoff, broader captured
 outcomes, calls/imports/mapping barriers, and dynamic promotion remain separate
 open work.
 
+For completed static edges, the dispatcher may consult a registry-sealed
+successor table. Each record names a source implementation ID and target
+implementation ID; construction derives both complete artifact identities and
+the target control frontier from the immutable registry, rejecting missing,
+ambiguous, cross-core, and cross-generation records. Runtime binding requires
+the live source provenance and exact resulting target frontier, mutates only
+provenance, and otherwise falls back without mutation. This permits exact
+redispatch between graph blocks whose edge identities intentionally differ.
+Indirect edges remain unbound.
+
 One generated-body exit is also eligible: a decoded `SW` with an exactly
 attested generated size/effective address that is misaligned before any
 data-memory operation. The fetch ticket remains live through pure GPR
