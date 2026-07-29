@@ -713,7 +713,7 @@ void rooted_block_planning() {
 
   auto unsafe = loaded;
   put_word(unsafe.segments[0], 0U, 0x0e204010U);
-  put_word(unsafe.segments[0], 1U, 0x8c020000U);
+  put_word(unsafe.segments[0], 1U, 0x90420000U);
   auto unsafe_catalog = pd::catalog_prx_entries(
       unsafe, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(pd::plan_rooted_main_block(unsafe, unsafe_catalog, kBase,
@@ -807,7 +807,7 @@ void rooted_frontier_classification() {
   check(call.succeeded() && call.terminal.has_value() &&
             call.terminal->kind == pr::CMainTerminalKind::Call &&
             call.terminal->link_register ==
-                std::optional<std::uint8_t>(31U) &&
+                std::optional<std::uint8_t>(std::uint8_t{31U}) &&
             call.terminal->link_continuation_pc ==
                 std::optional<std::uint32_t>(kBase + 8U) &&
             call.queue_candidates.size() == 2U &&
@@ -922,7 +922,7 @@ void rooted_frontier_classification() {
             jr.unresolved_edges[0].resolution ==
                 pd::RootedEdgeResolution::DynamicTarget &&
             jr.unresolved_edges[0].target_register ==
-                std::optional<std::uint8_t>(7U) &&
+                std::optional<std::uint8_t>(std::uint8_t{7U}) &&
             jr.unresolved_edges[0].source_terminal_pc == kBase &&
             jr.unresolved_edges[0].parent_edge_provenance ==
                 jr.request.identity.edge,
@@ -936,9 +936,9 @@ void rooted_frontier_classification() {
             jalr.unresolved_edges[0].kind ==
                 pd::RootedEdgeKind::IndirectCallTarget &&
             jalr.unresolved_edges[0].target_register ==
-                std::optional<std::uint8_t>(7U) &&
+                std::optional<std::uint8_t>(std::uint8_t{7U}) &&
             jalr.unresolved_edges[0].link_register ==
-                std::optional<std::uint8_t>(31U),
+                std::optional<std::uint8_t>(std::uint8_t{31U}),
         "JALR lost its dynamic target or static link continuation");
 
   const auto jalr_no_link = plan_words(
@@ -954,9 +954,9 @@ void rooted_frontier_classification() {
             jalr_same_register.queue_candidates.size() == 1U &&
             jalr_same_register.unresolved_edges.size() == 1U &&
             jalr_same_register.unresolved_edges[0].target_register ==
-                std::optional<std::uint8_t>(7U) &&
+                std::optional<std::uint8_t>(std::uint8_t{7U}) &&
             jalr_same_register.unresolved_edges[0].link_register ==
-                std::optional<std::uint8_t>(7U),
+                std::optional<std::uint8_t>(std::uint8_t{7U}),
         "JALR rs==rd was constant-folded or lost link evidence");
 
   const auto bss = plan_words(
@@ -1038,7 +1038,10 @@ void rooted_child_planning() {
             child.request.identity.segment ==
                 parent.request.identity.segment &&
             child.request.identity.edge.rfind(
-                "prx-child-v1:parent=", 0U) == 0U &&
+                "prx-child-v2:parent=sha256:", 0U) == 0U &&
+            child.request.identity.edge.size() < 512U &&
+            child.request.identity.edge.find(
+                parent.request.identity.edge) == std::string::npos &&
             child.request.identity.edge.find(";pseg=") !=
                 std::string::npos &&
             child.request.identity.edge.find(
@@ -1440,7 +1443,7 @@ void real_cpu_branch_module_entry_is_planned() {
             fallthrough_child.terminal->kind ==
                 pr::CMainTerminalKind::Call &&
             fallthrough_child.request.identity.edge.rfind(
-                "prx-child-v1:", 0U) == 0U,
+                "prx-child-v2:", 0U) == 0U,
         "real module-entry fallthrough child was not planned exactly");
   const auto taken_child = pd::plan_one_rooted_child_block(
       loaded, catalog, planned, *taken,
@@ -1492,7 +1495,7 @@ void real_cpu_branch_module_entry_is_planned() {
             alias_group.shared_request.base_pc == 0x08804100U &&
             alias_group.shared_request.words == expected_alias_host &&
             alias_group.shared_request.identity.edge.rfind(
-                "prx-alias-group-v1:", 0U) == 0U &&
+                "prx-alias-group-v2:", 0U) == 0U &&
             alias_group.terminal.has_value() &&
             alias_group.terminal->kind ==
                 pr::CMainTerminalKind::BranchEqualLikely &&
@@ -1508,13 +1511,13 @@ void real_cpu_branch_module_entry_is_planned() {
             alias_group.entries[0].identity.symbol_stem ==
                 "cpu_branch_alias_host" &&
             alias_group.entries[0].identity.edge.rfind(
-                "prx-alias-entry-v1:", 0U) == 0U &&
+                "prx-alias-entry-v2:", 0U) == 0U &&
             alias_group.entries[1].candidate.pc == 0x08804104U &&
             alias_group.entries[1].word_offset == 1U &&
             alias_group.entries[1].identity.symbol_stem ==
                 "cpu_branch_alias_entry" &&
             alias_group.entries[1].identity.edge.rfind(
-                "prx-alias-entry-v1:", 0U) == 0U &&
+                "prx-alias-entry-v2:", 0U) == 0U &&
             alias_group.queue_candidates.size() == 2U &&
             alias_group.queue_candidates[0].pc == 0x08804114U &&
             alias_group.queue_candidates[0].origins ==
@@ -1653,6 +1656,2030 @@ void real_cpu_branch_module_entry_is_planned() {
             permuted_nested_alias_group.entries[1].identity.symbol_stem ==
                 nested_alias_group.entries[1].identity.symbol_stem,
         "nested alias planning depends on caller symbol-map order");
+
+  const auto graph_root =
+      pd::plan_rooted_discovery_graph(loaded, catalog, planned);
+  check(graph_root.succeeded() && graph_root.nodes.empty() &&
+            graph_root.root.request.words == planned.request.words,
+        "graph-wide discovery did not retain the authoritative root");
+  const auto graph_fallthrough_sibling =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root, 0U, *fallthrough,
+          "graph_global_symbol");
+  check(graph_fallthrough_sibling.succeeded(),
+        "graph-wide sibling setup did not append the fallthrough child");
+  const auto duplicate_global_symbol =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_fallthrough_sibling, 0U, *taken,
+          "graph_global_symbol");
+  check(duplicate_global_symbol.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidRequest &&
+            duplicate_global_symbol.root.request.words.empty() &&
+            duplicate_global_symbol.nodes.empty(),
+        "graph-wide discovery permitted a sibling symbol collision");
+  auto stale_graph_candidate = *taken;
+  stale_graph_candidate.source_terminal_pc ^= 4U;
+  const auto stale_graph_candidate_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root, 0U, stale_graph_candidate,
+          "graph_stale_candidate");
+  check(stale_graph_candidate_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidCandidate &&
+            stale_graph_candidate_rejected.nodes.empty(),
+        "graph-wide discovery accepted mutated parent-edge evidence");
+  const auto graph_taken =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root, 0U, *taken,
+          "graph_cpu_branch_taken");
+  check(graph_taken.succeeded() && graph_taken.nodes.size() == 1U &&
+            graph_taken.nodes[0].parent_node_id == 0U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_taken.nodes[0].plan)
+                    .request.base_pc == 0x088040f0U,
+        "graph-wide discovery did not append the real taken child");
+  const auto graph_alias =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_taken, 1U,
+          "graph_cpu_branch_alias_group",
+          {{0x08804104U, "graph_cpu_branch_alias_entry"},
+           {0x08804100U, "graph_cpu_branch_alias_host"}});
+  check(graph_alias.succeeded() && graph_alias.nodes.size() == 2U &&
+            graph_alias.nodes[1].parent_node_id == 1U &&
+            std::get<pd::RootedAliasGroupPlan>(
+                graph_alias.nodes[1].plan)
+                    .shared_request.base_pc == 0x08804100U,
+        "graph-wide discovery did not append the first alias group");
+  const auto graph_nested_alias =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_alias, 2U,
+          "graph_cpu_branch_nested_alias_group",
+          {{0x08804118U, "graph_cpu_branch_nested_alias_entry"},
+           {0x08804114U, "graph_cpu_branch_nested_alias_host"}});
+  check(graph_nested_alias.succeeded() &&
+            graph_nested_alias.nodes.size() == 3U &&
+            graph_nested_alias.nodes[2].parent_node_id == 2U &&
+            std::get<pd::RootedAliasGroupPlan>(
+                graph_nested_alias.nodes[2].plan)
+                    .shared_request.words ==
+                expected_nested_alias_host,
+        "graph-wide discovery did not replay through the nested group");
+
+  const auto graph_sll_alias =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_nested_alias, 3U,
+          "graph_cpu_branch_sll_alias_group",
+          {{0x08804130U, "graph_cpu_branch_sll_alias_entry"},
+           {0x08804128U, "graph_cpu_branch_sll_alias_host"}});
+  const std::vector<std::uint32_t> expected_sll_alias_host{
+      0x8c620000U, 0x00023a80U, 0x3c040000U,
+      0x24820000U, 0x5040000cU, 0x3c020882U};
+  check(graph_sll_alias.succeeded() &&
+            graph_sll_alias.nodes.size() == 4U &&
+            graph_sll_alias.nodes[3].parent_node_id == 3U,
+        "graph-wide discovery did not append the SLL alias cohort: " +
+            graph_sll_alias.diagnostic);
+  const auto& sll_alias =
+      std::get<pd::RootedAliasGroupPlan>(
+          graph_sll_alias.nodes[3].plan);
+  check(sll_alias.shared_request.base_pc == 0x08804128U &&
+            sll_alias.shared_request.words ==
+                expected_sll_alias_host &&
+            sll_alias.entries.size() == 2U &&
+            sll_alias.entries[0].candidate.pc == 0x08804128U &&
+            sll_alias.entries[0].word_offset == 0U &&
+            sll_alias.entries[1].candidate.pc == 0x08804130U &&
+            sll_alias.entries[1].word_offset == 2U &&
+            sll_alias.terminal.has_value() &&
+            sll_alias.terminal->kind ==
+                pr::CMainTerminalKind::BranchEqualLikely &&
+            sll_alias.terminal->terminal_pc == 0x08804138U &&
+            sll_alias.terminal->delay_pc == 0x0880413cU &&
+            sll_alias.queue_candidates.size() == 2U &&
+            sll_alias.queue_candidates[0].pc == 0x08804140U &&
+            sll_alias.queue_candidates[1].pc == 0x0880416cU,
+        "real SLL alias cohort lost its host, suffix, or BEQL frontier");
+  const auto emitted_sll_alias =
+      pr::emit_main_block_c(sll_alias.shared_request);
+  check(emitted_sll_alias.succeeded() &&
+            emitted_sll_alias.source.find(
+                "psprecomp_compiled_read_gpr(runtime, 2U, &left, exit)") !=
+                std::string::npos &&
+            emitted_sll_alias.source.find(
+                "runtime, 7U, left << 10U, exit") !=
+                std::string::npos,
+        "real graph-discovered SLL host did not lower the decoded shift");
+
+  const auto call_host_candidate = std::find_if(
+      sll_alias.queue_candidates.begin(),
+      sll_alias.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08804140U;
+      });
+  const auto backedge_candidate = std::find_if(
+      sll_alias.queue_candidates.begin(),
+      sll_alias.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x0880416cU;
+      });
+  check(call_host_candidate != sll_alias.queue_candidates.end() &&
+            backedge_candidate != sll_alias.queue_candidates.end(),
+        "SLL alias frontier candidates disappeared");
+  const auto graph_call_host =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_sll_alias, 4U,
+          *call_host_candidate, "graph_cpu_branch_call_host");
+  const std::vector<std::uint32_t> expected_call_host{
+      0x8c840000U, 0x3c050880U, 0x24a54000U,
+      0x0e206df2U, 0x00004821U};
+  check(graph_call_host.succeeded() &&
+            graph_call_host.nodes.size() == 5U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_call_host.nodes[4].plan)
+                    .request.words == expected_call_host,
+        "graph-wide discovery did not append the 0x08804140 call host: " +
+            graph_call_host.diagnostic);
+
+  const auto cross_sibling_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_call_host, 4U,
+          *backedge_candidate, "graph_cpu_branch_backedge");
+  check(cross_sibling_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::OwnershipConflict &&
+            cross_sibling_rejected.root.request.words.empty() &&
+            cross_sibling_rejected.nodes.empty() &&
+            cross_sibling_rejected.diagnostic.find(
+                "undeclared interior") != std::string::npos,
+        "graph-wide discovery accepted a new frontier into 0x08804144");
+  const auto cross_sibling_resolved =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_call_host, 4U,
+          *backedge_candidate, "graph_cpu_branch_backedge",
+          {{5U, 0x08804144U,
+            "graph_cpu_branch_call_host_interior"}});
+  check(cross_sibling_resolved.succeeded() &&
+            cross_sibling_resolved.nodes.size() == 6U &&
+            cross_sibling_resolved.existing_aliases.size() == 1U,
+        "atomic existing-host alias transaction did not resolve "
+        "0x08804144: " +
+            cross_sibling_resolved.diagnostic);
+  const auto& resolved_alias =
+      cross_sibling_resolved.existing_aliases[0];
+  check(resolved_alias.source_node_id == 6U &&
+            resolved_alias.owner_node_id == 5U &&
+            resolved_alias.candidate.pc == 0x08804144U &&
+            resolved_alias.word_offset == 1U &&
+            resolved_alias.identity.symbol_stem ==
+                "graph_cpu_branch_call_host_interior" &&
+            resolved_alias.identity.edge.rfind(
+                "prx-existing-alias-v2:", 0U) == 0U &&
+            std::get<pd::RootedChildBlockPlan>(
+                cross_sibling_resolved.nodes[4].plan)
+                    .request.words == expected_call_host,
+        "existing-host alias changed owner bytes or lost wrapper evidence");
+  const auto& resolved_call_host =
+      std::get<pd::RootedChildBlockPlan>(
+          cross_sibling_resolved.nodes[4].plan);
+  const auto call_continuation_candidate = std::find_if(
+      resolved_call_host.queue_candidates.begin(),
+      resolved_call_host.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08804154U;
+      });
+  const auto first_call_target_candidate = std::find_if(
+      resolved_call_host.queue_candidates.begin(),
+      resolved_call_host.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x0881b7c8U;
+      });
+  check(call_continuation_candidate !=
+                resolved_call_host.queue_candidates.end() &&
+            first_call_target_candidate !=
+                resolved_call_host.queue_candidates.end(),
+        "resolved call host lost its continuation or call target");
+  const auto graph_call_continuation =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, cross_sibling_resolved, 5U,
+          *call_continuation_candidate,
+          "graph_cpu_branch_call_continuation");
+  const std::vector<std::uint32_t> expected_call_continuation{
+      0x00402021U, 0x02002821U, 0x0e206df4U, 0x02203021U};
+  check(graph_call_continuation.succeeded() &&
+            graph_call_continuation.nodes.size() == 7U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_call_continuation.nodes[6].plan)
+                    .request.words == expected_call_continuation,
+        "graph did not append the second output-call continuation");
+  const auto graph_first_call_target =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_call_continuation, 5U,
+          *first_call_target_candidate,
+          "graph_cpu_branch_first_call_target");
+  const std::vector<std::uint32_t> expected_first_call_target{
+      0x03e00008U, 0x00000000U};
+  check(graph_first_call_target.succeeded() &&
+            graph_first_call_target.nodes.size() == 8U,
+        "graph did not append the first output-call target");
+  const auto& first_call_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_first_call_target.nodes[7].plan);
+  check(first_call_target.request.words ==
+                expected_first_call_target &&
+            first_call_target.queue_candidates.empty() &&
+            first_call_target.unresolved_edges.size() == 1U &&
+            first_call_target.unresolved_edges[0].kind ==
+                pd::RootedEdgeKind::IndirectJumpTarget &&
+            first_call_target.unresolved_edges[0].target_register ==
+                std::optional<std::uint8_t>(std::uint8_t{31U}),
+        "first output-call JR target lost its dynamic return edge");
+  const auto& second_call_host =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_first_call_target.nodes[6].plan);
+  const auto second_call_continuation_candidate = std::find_if(
+      second_call_host.queue_candidates.begin(),
+      second_call_host.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08804164U;
+      });
+  const auto second_call_target_candidate = std::find_if(
+      second_call_host.queue_candidates.begin(),
+      second_call_host.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x0881b7d0U;
+      });
+  check(second_call_continuation_candidate !=
+                second_call_host.queue_candidates.end() &&
+            second_call_target_candidate !=
+                second_call_host.queue_candidates.end(),
+        "second call host lost its continuation or target");
+  const auto graph_with_root_fallthrough =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_first_call_target, 0U,
+          *fallthrough, "graph_cpu_branch_root_fallthrough");
+  check(graph_with_root_fallthrough.succeeded() &&
+            graph_with_root_fallthrough.nodes.size() == 9U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_with_root_fallthrough.nodes[8].plan)
+                    .request.words == fallthrough_child.request.words,
+        "graph did not append the deferred root fallthrough host");
+  const auto& graph_root_fallthrough =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_with_root_fallthrough.nodes[8].plan);
+  const auto root_call_target_candidate = std::find_if(
+      graph_root_fallthrough.queue_candidates.begin(),
+      graph_root_fallthrough.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08804000U;
+      });
+  const auto root_return_host_candidate = std::find_if(
+      graph_root_fallthrough.queue_candidates.begin(),
+      graph_root_fallthrough.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x088040d8U;
+      });
+  check(root_call_target_candidate !=
+                graph_root_fallthrough.queue_candidates.end() &&
+            root_return_host_candidate !=
+                graph_root_fallthrough.queue_candidates.end(),
+        "deferred root fallthrough lost its target or continuation");
+  const auto graph_root_call_target =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_with_root_fallthrough, 9U,
+          *root_call_target_candidate,
+          "graph_cpu_branch_root_call_target");
+  const std::vector<std::uint32_t> expected_root_call_target{
+      0x27bdff90U, 0xafb50068U, 0xafb40064U,
+      0xafb30060U, 0xafb2005cU, 0xafb10058U,
+      0xafb00054U, 0xafbf006cU, 0x0080a021U,
+      0x00a09821U, 0x0e206d6aU, 0x00009021U};
+  check(graph_root_call_target.succeeded() &&
+            graph_root_call_target.nodes.size() == 10U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_root_call_target.nodes[9].plan)
+                    .request.words == expected_root_call_target,
+        "graph did not append the root call target");
+  const auto graph_root_return_host =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root_call_target, 9U,
+          *root_return_host_candidate,
+          "graph_cpu_branch_root_return_host");
+  const std::vector<std::uint32_t> expected_root_return_host{
+      0x24020001U, 0x8fbf000cU, 0x8fb10008U,
+      0x8fb00004U, 0x03e00008U, 0x27bd0010U};
+  check(graph_root_return_host.succeeded() &&
+            graph_root_return_host.nodes.size() == 11U,
+        "graph did not append the root return host");
+  const auto& root_return_host =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_root_return_host.nodes[10].plan);
+  check(root_return_host.request.base_pc == 0x088040d8U &&
+            root_return_host.request.words ==
+                expected_root_return_host &&
+            root_return_host.queue_candidates.empty() &&
+            root_return_host.unresolved_edges.size() == 1U &&
+            root_return_host.unresolved_edges[0].kind ==
+                pd::RootedEdgeKind::IndirectJumpTarget &&
+            root_return_host.unresolved_edges[0].target_register ==
+                std::optional<std::uint8_t>(std::uint8_t{31U}),
+        "root return host lost its value, restores, or JR edge");
+
+  const auto graph_second_call_continuation =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_root_return_host, 7U,
+          *second_call_continuation_candidate,
+          "graph_cpu_branch_second_call_continuation",
+          {{11U, 0x088040dcU,
+            "graph_cpu_branch_root_return_entry"}});
+  const std::vector<std::uint32_t>
+      expected_second_call_continuation{
+          0x0a201037U, 0x00001021U};
+  check(graph_second_call_continuation.succeeded() &&
+            graph_second_call_continuation.nodes.size() == 12U &&
+            graph_second_call_continuation.existing_aliases.size() ==
+                2U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_second_call_continuation.nodes[11].plan)
+                    .request.words ==
+                expected_second_call_continuation,
+        "graph did not append the 0x08804164 continuation: " +
+            graph_second_call_continuation.diagnostic);
+  const auto& root_return_alias =
+      graph_second_call_continuation.existing_aliases[1];
+  check(root_return_alias.source_node_id == 12U &&
+            root_return_alias.owner_node_id == 11U &&
+            root_return_alias.candidate.pc == 0x088040dcU &&
+            root_return_alias.word_offset == 1U &&
+            root_return_alias.identity.symbol_stem ==
+                "graph_cpu_branch_root_return_entry",
+        "root return suffix did not retain its exact alias wrapper");
+  const auto graph_second_call_target =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_second_call_continuation, 7U,
+          *second_call_target_candidate,
+          "graph_cpu_branch_second_call_target");
+  check(graph_second_call_target.succeeded() &&
+            graph_second_call_target.nodes.size() == 13U,
+        "graph did not append the second output-call target");
+  const auto& second_call_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_second_call_target.nodes[12].plan);
+  check(second_call_target.request.words ==
+                expected_first_call_target &&
+            second_call_target.queue_candidates.empty() &&
+            second_call_target.unresolved_edges.size() == 1U &&
+            second_call_target.unresolved_edges[0].kind ==
+                pd::RootedEdgeKind::IndirectJumpTarget,
+        "second output-call target lost its exact JR return");
+  const auto& second_call_continuation =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_second_call_target.nodes[11].plan);
+  check(second_call_continuation.queue_candidates.size() == 1U &&
+            second_call_continuation.queue_candidates[0].pc ==
+                0x088040dcU,
+        "second output-call continuation lost its return target");
+  const auto& root_call_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_second_call_target.nodes[9].plan);
+  const auto root_linear_candidate = std::find_if(
+      root_call_target.queue_candidates.begin(),
+      root_call_target.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x08804030U;
+      });
+  const auto root_helper_candidate = std::find_if(
+      root_call_target.queue_candidates.begin(),
+      root_call_target.queue_candidates.end(),
+      [](const pd::RootedQueueCandidate& candidate) {
+        return candidate.pc == 0x0881b5a8U;
+      });
+  check(root_linear_candidate !=
+                root_call_target.queue_candidates.end() &&
+            root_helper_candidate !=
+                root_call_target.queue_candidates.end(),
+        "root call target lost its continuation or helper");
+  const auto graph_root_linear =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_second_call_target, 10U,
+          *root_linear_candidate, "graph_cpu_branch_root_linear");
+  const std::vector<std::uint32_t> expected_root_linear{
+      0x03a08821U, 0x00008021U, 0x0a201011U, 0x24150013U};
+  check(graph_root_linear.succeeded() &&
+            graph_root_linear.nodes.size() == 14U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_root_linear.nodes[13].plan)
+                    .request.words == expected_root_linear,
+        "graph did not append the root linear continuation");
+  const auto graph_root_helper =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root_linear, 10U,
+          *root_helper_candidate, "graph_cpu_branch_root_helper");
+  const std::vector<std::uint32_t> expected_root_helper{
+      0x27bdffe0U, 0xafbf0014U, 0x0e201091U, 0x00000000U};
+  check(graph_root_helper.succeeded() &&
+            graph_root_helper.nodes.size() == 15U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_root_helper.nodes[14].plan)
+                    .request.words == expected_root_helper,
+        "graph did not append the root helper target");
+  const auto& root_linear =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_root_helper.nodes[13].plan);
+  check(root_linear.queue_candidates.size() == 1U &&
+            root_linear.queue_candidates[0].pc == 0x08804044U,
+        "root linear block lost its 0x08804044 target");
+  const auto graph_root_sltu =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root_helper, 14U,
+          root_linear.queue_candidates[0],
+          "graph_cpu_branch_root_sltu");
+  const std::vector<std::uint32_t> expected_root_sltu{
+      0x0214102bU, 0x10400007U, 0x02702021U};
+  check(graph_root_sltu.succeeded() &&
+            graph_root_sltu.nodes.size() == 16U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_root_sltu.nodes[15].plan)
+                    .request.words == expected_root_sltu,
+        "graph did not append the real SLTU branch");
+
+  const auto& root_helper =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_root_sltu.nodes[14].plan);
+  check(root_helper.queue_candidates.size() == 2U,
+        "root helper lost its two-candidate frontier");
+  const auto& sltu_branch =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_root_sltu.nodes[15].plan);
+  check(sltu_branch.queue_candidates.size() == 2U,
+        "SLTU branch lost its two-candidate frontier");
+  const auto candidate_at =
+      [](const std::vector<pd::RootedQueueCandidate>& candidates,
+         const std::uint32_t pc)
+      -> const pd::RootedQueueCandidate& {
+    const auto found = std::find_if(
+        candidates.begin(), candidates.end(),
+        [pc](const pd::RootedQueueCandidate& candidate) {
+          return candidate.pc == pc;
+        });
+    check(found != candidates.end(),
+          "graph frontier lost expected candidate " +
+              std::to_string(pc));
+    return *found;
+  };
+  const auto append_exact_child =
+      [&](const pd::RootedDiscoveryGraphPlan& graph,
+          const std::uint32_t parent_node_id,
+          const pd::RootedQueueCandidate& candidate,
+          const std::string& symbol,
+          const std::vector<std::uint32_t>& expected_words) {
+    const auto next = pd::append_rooted_discovery_child_block(
+        loaded, catalog, graph, parent_node_id, candidate, symbol);
+    check(next.succeeded() &&
+              next.nodes.size() == graph.nodes.size() + 1U &&
+              std::get<pd::RootedChildBlockPlan>(
+                  next.nodes.back().plan)
+                      .request.words == expected_words,
+          symbol + " did not append its exact graph block: " +
+              next.diagnostic);
+    return next;
+  };
+
+  const auto graph_sltu_fallthrough =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_root_sltu, 16U,
+          candidate_at(sltu_branch.queue_candidates, 0x08804050U),
+          "graph_cpu_branch_sltu_fallthrough");
+  const std::vector<std::uint32_t> expected_sltu_fallthrough{
+      0xae240000U, 0x26520001U, 0x0e20225bU, 0x26310004U};
+  check(graph_sltu_fallthrough.succeeded() &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_sltu_fallthrough.nodes[16].plan)
+                    .request.words == expected_sltu_fallthrough,
+        "graph lost the SLTU fallthrough call block");
+  const auto graph_sltu_taken =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_sltu_fallthrough, 16U,
+          candidate_at(sltu_branch.queue_candidates, 0x08804068U),
+          "graph_cpu_branch_sltu_taken");
+  const std::vector<std::uint32_t> expected_sltu_taken{
+      0x00121080U, 0x03a21821U, 0x3c020881U,
+      0x2442b1d0U, 0x10400004U, 0xac600000U};
+  check(graph_sltu_taken.succeeded() &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_sltu_taken.nodes[17].plan)
+                    .request.words == expected_sltu_taken,
+        "graph lost the SLTU taken SW-delay block");
+  const auto graph_helper_body =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_sltu_taken, 15U,
+          candidate_at(root_helper.queue_candidates, 0x08804244U),
+          "graph_cpu_branch_helper_body");
+  const std::vector<std::uint32_t> expected_helper_body{
+      0x3c020000U, 0x27bdfff8U, 0x24420000U,
+      0x10400006U, 0xafbf0004U};
+  check(graph_helper_body.succeeded() &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_helper_body.nodes[18].plan)
+                    .request.words == expected_helper_body,
+        "graph lost the helper SW-delay branch");
+  const auto graph_helper_continuation =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_helper_body, 15U,
+          candidate_at(root_helper.queue_candidates, 0x0881b5b8U),
+          "graph_cpu_branch_helper_continuation");
+  const std::vector<std::uint32_t> expected_helper_continuation{
+      0x0e206d51U, 0x00000000U};
+  check(graph_helper_continuation.succeeded() &&
+            graph_helper_continuation.nodes.size() == 20U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_helper_continuation.nodes[19].plan)
+                    .request.words == expected_helper_continuation,
+        "graph lost the helper continuation call");
+  const auto& sltu_fallthrough =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_continuation.nodes[16].plan);
+  const auto& sltu_taken =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_continuation.nodes[17].plan);
+  const auto& helper_body =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_continuation.nodes[18].plan);
+  const auto& helper_continuation =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_continuation.nodes[19].plan);
+
+  const auto graph_loop_back = append_exact_child(
+      graph_helper_continuation, 17U,
+      candidate_at(sltu_fallthrough.queue_candidates, 0x08804060U),
+      "graph_cpu_branch_loop_back",
+      {0x1655fff7U, 0x24420001U});
+  const auto graph_loop_back_expanded =
+      pd::expand_rooted_discovery_owner_backward(
+          loaded, catalog, graph_loop_back, 21U, 0x08804040U,
+          16U, "graph_cpu_branch_root_sltu_expanded_host");
+  check(graph_loop_back_expanded.succeeded() &&
+            graph_loop_back_expanded.nodes.size() == 21U &&
+            graph_loop_back_expanded.owner_expansions.size() == 1U,
+        "0x08804040 did not expand the existing SLTU owner: " +
+            graph_loop_back_expanded.diagnostic);
+  const auto& sltu_expansion =
+      graph_loop_back_expanded.owner_expansions[0];
+  check(sltu_expansion.source_node_id == 21U &&
+            sltu_expansion.owner_node_id == 16U &&
+            sltu_expansion.owner_word_offset == 1U &&
+            sltu_expansion.shared_plan.request.words ==
+                std::vector<std::uint32_t>{
+                    0x00508021U, 0x0214102bU,
+                    0x10400007U, 0x02702021U},
+        "SLTU owner expansion lost its exact prefix or suffix offset");
+  auto stale_loop_back_expansion = graph_loop_back_expanded;
+  stale_loop_back_expansion.owner_expansions[0].owner_word_offset = 2U;
+  const auto stale_loop_back_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, stale_loop_back_expansion, 17U,
+          candidate_at(sltu_fallthrough.queue_candidates, 0x0880896cU),
+          "graph_cpu_branch_stale_expansion_probe");
+  check(stale_loop_back_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidGraph &&
+            stale_loop_back_rejected.nodes.empty() &&
+            stale_loop_back_rejected.owner_expansions.empty(),
+        "mutated owner-expansion evidence survived replay");
+  const auto loop_scan_candidate =
+      candidate_at(sltu_fallthrough.queue_candidates, 0x0880896cU);
+  const auto loop_scan_without_alias =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_loop_back_expanded, 17U,
+          loop_scan_candidate, "graph_cpu_branch_loop_scan_plain");
+  check(loop_scan_without_alias.status ==
+                pd::RootedDiscoveryGraphStatus::OwnershipConflict &&
+            loop_scan_without_alias.diagnostic.find(
+                "undeclared interior") != std::string::npos,
+        "self-interior branch target was admitted without a wrapper");
+  const auto graph_loop_scan =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_loop_back_expanded, 17U,
+          loop_scan_candidate, "graph_cpu_branch_loop_scan",
+          {{22U, 0x08808970U,
+            "graph_cpu_branch_loop_scan_body"}});
+  const std::vector<std::uint32_t> expected_loop_scan{
+      0x24820001U, 0x90830000U, 0x1460fffeU, 0x24840001U};
+  check(graph_loop_scan.succeeded() &&
+            graph_loop_scan.nodes.size() == 22U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_loop_scan.nodes[21].plan)
+                    .request.words == expected_loop_scan &&
+            graph_loop_scan.existing_aliases.size() == 3U,
+        "graph did not append the LBU loop with its self alias: " +
+            graph_loop_scan.diagnostic);
+  const auto& loop_scan_alias =
+      graph_loop_scan.existing_aliases[2];
+  check(loop_scan_alias.source_node_id == 22U &&
+            loop_scan_alias.owner_node_id == 22U &&
+            loop_scan_alias.candidate.pc == 0x08808970U &&
+            loop_scan_alias.word_offset == 1U,
+        "self-interior LBU loop alias lost its exact offset");
+
+  const auto graph_taken_fallthrough = append_exact_child(
+      graph_loop_scan, 18U,
+      candidate_at(sltu_taken.queue_candidates, 0x08804080U),
+      "graph_cpu_branch_taken_fallthrough",
+      {0x02402021U, 0x0e202c74U, 0x03a02821U});
+  const auto graph_taken_output = append_exact_child(
+      graph_taken_fallthrough, 18U,
+      candidate_at(sltu_taken.queue_candidates, 0x0880408cU),
+      "graph_cpu_branch_taken_output",
+      {0x3c040882U, 0x0e201563U, 0x2484b5ccU});
+  const auto graph_helper_fallthrough = append_exact_child(
+      graph_taken_output, 19U,
+      candidate_at(helper_body.queue_candidates, 0x08804258U),
+      "graph_cpu_branch_helper_fallthrough",
+      {0x3c040882U, 0x3c050882U, 0x2484c9b8U,
+       0x0c000000U, 0x24a5dee8U});
+  const auto graph_helper_taken = append_exact_child(
+      graph_helper_fallthrough, 19U,
+      candidate_at(helper_body.queue_candidates, 0x0880426cU),
+      "graph_cpu_branch_helper_taken",
+      {0x3c040882U, 0x8c82cb04U, 0x10400007U, 0x3c020000U});
+  const auto graph_helper_call_target = append_exact_child(
+      graph_helper_taken, 20U,
+      candidate_at(helper_continuation.queue_candidates, 0x0881b544U),
+      "graph_cpu_branch_helper_call_target",
+      {0x3c020882U, 0x8c44caf4U, 0x27bdfff0U, 0x2403ffffU,
+       0xafbf000cU, 0xafb10008U, 0x10830008U, 0xafb00004U});
+  const auto graph_helper_return = append_exact_child(
+      graph_helper_call_target, 20U,
+      candidate_at(helper_continuation.queue_candidates, 0x0881b5c0U),
+      "graph_cpu_branch_helper_return",
+      {0x8fbf0014U, 0x03e00008U, 0x27bd0020U});
+  check(graph_helper_return.nodes.size() == 28U,
+        "deep graph frontier did not retain all appended nodes");
+  const auto convergence_smoke =
+      pd::resolve_rooted_discovery_existing_entries(
+          loaded, catalog, graph_helper_return,
+          {{23U, 24U, 0x0880408cU}});
+  check(convergence_smoke.succeeded() &&
+            convergence_smoke.existing_entry_resolutions.size() == 1U,
+        "small exact-entry convergence did not resolve atomically: " +
+            convergence_smoke.diagnostic);
+  auto stale_convergence = convergence_smoke;
+  stale_convergence.existing_entry_resolutions[0].owner_node_id = 25U;
+  const auto stale_convergence_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, stale_convergence, 22U,
+          candidate_at(
+              std::get<pd::RootedChildBlockPlan>(
+                  graph_helper_return.nodes[21].plan)
+                  .queue_candidates,
+              0x0880897cU),
+          "graph_cpu_branch_stale_convergence_probe");
+  check(stale_convergence_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidGraph &&
+            stale_convergence_rejected.nodes.empty() &&
+            stale_convergence_rejected
+                .existing_entry_resolutions.empty(),
+        "mutated exact-entry convergence survived replay");
+  const auto& convergence_source =
+      std::get<pd::RootedChildBlockPlan>(
+          convergence_smoke.nodes[22].plan);
+  const auto convergence_reused =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, convergence_smoke, 23U,
+          candidate_at(convergence_source.queue_candidates,
+                       0x0880408cU),
+          "graph_cpu_branch_small_reused_convergence");
+  check(convergence_reused.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidCandidate &&
+            convergence_reused.nodes.empty() &&
+            convergence_reused.existing_entry_resolutions.empty(),
+        "small exact-entry convergence did not consume its source edge");
+  const auto& loop_back =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_return.nodes[20].plan);
+  const auto host_expansion_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_helper_return, 21U,
+          candidate_at(loop_back.queue_candidates, 0x08804040U),
+          "graph_cpu_branch_host_expansion_plain");
+  check(host_expansion_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidCandidate,
+        "resolved 0x08804040 expansion edge was admitted twice");
+  const auto existing_sltu_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_helper_return, 21U,
+          candidate_at(loop_back.queue_candidates, 0x08804068U),
+          "graph_cpu_branch_existing_sltu");
+  check(existing_sltu_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::OwnershipConflict,
+        "exact existing 0x08804068 entry was re-owned");
+
+  const auto& loop_scan =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_return.nodes[21].plan);
+  const auto graph_loop_return = append_exact_child(
+      graph_helper_return, 22U,
+      candidate_at(loop_scan.queue_candidates, 0x0880897cU),
+      "graph_cpu_branch_loop_return",
+      {0x03e00008U, 0x00821023U});
+  const auto& taken_fallthrough =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_loop_return.nodes[22].plan);
+  const auto graph_taken_helper = append_exact_child(
+      graph_loop_return, 23U,
+      candidate_at(taken_fallthrough.queue_candidates, 0x0880b1d0U),
+      "graph_cpu_branch_taken_helper",
+      {0x8ca40000U, 0x27bdfff8U, 0xafbf0004U,
+       0x0e204ee8U, 0x00000000U});
+  const auto& taken_output =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper.nodes[23].plan);
+  const auto graph_taken_output_continuation = append_exact_child(
+      graph_taken_helper, 24U,
+      candidate_at(taken_output.queue_candidates, 0x08804098U),
+      "graph_cpu_branch_taken_output_continuation",
+      {0x02402021U, 0x0e20150eU, 0x03a02821U});
+  const auto graph_taken_output_target = append_exact_child(
+      graph_taken_output_continuation, 24U,
+      candidate_at(taken_output.queue_candidates, 0x0880558cU),
+      "graph_cpu_branch_taken_output_target",
+      {0x00802821U, 0x00003021U, 0x00002021U,
+       0x0a202f1aU, 0x00003821U});
+  const auto& helper_taken =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_output_target.nodes[25].plan);
+  const auto graph_helper_return_branch = append_exact_child(
+      graph_taken_output_target, 26U,
+      candidate_at(helper_taken.queue_candidates, 0x0880427cU),
+      "graph_cpu_branch_helper_return_branch",
+      {0x24590000U, 0x13200004U, 0x8fbf0004U});
+  const auto graph_helper_direct_return = append_exact_child(
+      graph_helper_return_branch, 26U,
+      candidate_at(helper_taken.queue_candidates, 0x08804294U),
+      "graph_cpu_branch_helper_direct_return",
+      {0x8fbf0004U, 0x03e00008U, 0x27bd0008U});
+  const auto& helper_call_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_direct_return.nodes[26].plan);
+  const auto graph_helper_indirect = append_exact_child(
+      graph_helper_direct_return, 27U,
+      candidate_at(helper_call_target.queue_candidates, 0x0881b564U),
+      "graph_cpu_branch_helper_indirect",
+      {0x2450caf4U, 0x2411ffffU, 0x0080f809U, 0x2610fffcU});
+  const auto graph_helper_epilogue = append_exact_child(
+      graph_helper_indirect, 27U,
+      candidate_at(helper_call_target.queue_candidates, 0x0881b580U),
+      "graph_cpu_branch_helper_epilogue",
+      {0x8fbf000cU, 0x8fb10008U, 0x8fb00004U,
+       0x03e00008U, 0x27bd0010U});
+  check(graph_helper_epilogue.nodes.size() == 36U,
+        "far graph frontier did not retain all exact children");
+
+  const auto& taken_helper =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_epilogue.nodes[29].plan);
+  const auto graph_taken_helper_continuation = append_exact_child(
+      graph_helper_epilogue, 30U,
+      candidate_at(taken_helper.queue_candidates, 0x0880b1e4U),
+      "graph_cpu_branch_taken_helper_continuation",
+      {0x8fbf0004U, 0x0a202e7dU, 0x27bd0008U});
+  const auto graph_taken_helper_target = append_exact_child(
+      graph_taken_helper_continuation, 30U,
+      candidate_at(taken_helper.queue_candidates, 0x08813ba0U),
+      "graph_cpu_branch_taken_helper_target",
+      {0x27bdfbf0U, 0x1080000eU, 0xafbf040cU});
+
+  const auto& taken_output_continuation =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_target.nodes[30].plan);
+  const auto graph_output_continuation_return = append_exact_child(
+      graph_taken_helper_target, 31U,
+      candidate_at(taken_output_continuation.queue_candidates,
+                   0x088040a4U),
+      "graph_cpu_branch_output_continuation_return",
+      {0x0e201568U, 0x00402021U});
+  const auto graph_output_continuation_target = append_exact_child(
+      graph_output_continuation_return, 31U,
+      candidate_at(taken_output_continuation.queue_candidates,
+                   0x08805438U),
+      "graph_cpu_branch_output_continuation_target",
+      {0x27bdffe0U, 0xafbf001cU, 0xafbe0018U, 0x03a0f021U,
+       0xafc40008U, 0xafc5000cU, 0xafc00000U, 0x3c020882U,
+       0x2444bd10U, 0x24050003U, 0x00003021U, 0x00003821U,
+       0x00004021U, 0x00004821U, 0x0e206dd4U, 0x00000000U});
+
+  const auto& taken_output_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_continuation_target.nodes[31].plan);
+  const auto graph_taken_output_jump_target = append_exact_child(
+      graph_output_continuation_target, 32U,
+      candidate_at(taken_output_target.queue_candidates, 0x0880bc68U),
+      "graph_cpu_branch_taken_output_jump_target",
+      {0x27bdffe8U, 0xafb00000U, 0x3c100882U, 0x8e10ded8U,
+       0xafb40010U, 0xafb3000cU, 0x8e080148U, 0xafb20008U,
+       0xafb10004U, 0xafbf0014U, 0x00808821U, 0x00a0a021U,
+       0x000c09021U, 0x11000027U, 0x00e09821U});
+
+  const auto& helper_return_branch =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_output_jump_target.nodes[32].plan);
+  const auto graph_helper_return_tail = append_exact_child(
+      graph_taken_output_jump_target, 33U,
+      candidate_at(helper_return_branch.queue_candidates, 0x08804288U),
+      "graph_cpu_branch_helper_return_tail",
+      {0x2484cb04U, 0x03200008U, 0x27bd0008U});
+
+  const auto& helper_indirect =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_return_tail.nodes[34].plan);
+  const auto helper_retry_candidate =
+      candidate_at(helper_indirect.queue_candidates, 0x0881b574U);
+  const auto graph_helper_retry =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_helper_return_tail, 35U,
+          helper_retry_candidate, "graph_cpu_branch_helper_retry",
+          {{35U, 0x0881b56cU,
+            "graph_cpu_branch_helper_indirect_retry"}});
+  check(graph_helper_retry.succeeded() &&
+            graph_helper_retry.nodes.size() == 43U &&
+            graph_helper_retry.existing_aliases.size() == 4U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_helper_retry.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x8e040000U, 0x1491fffcU, 0x00000000U},
+        "helper retry did not append with its existing-host alias: " +
+            graph_helper_retry.diagnostic);
+  const auto& helper_retry_alias =
+      graph_helper_retry.existing_aliases.back();
+  check(helper_retry_alias.source_node_id == 43U &&
+            helper_retry_alias.owner_node_id == 35U &&
+            helper_retry_alias.candidate.pc == 0x0881b56cU &&
+            helper_retry_alias.word_offset == 2U,
+        "helper retry alias lost its exact owner offset");
+
+  const auto& taken_helper_continuation =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_helper_retry.nodes[36].plan);
+  const auto graph_taken_helper_output = append_exact_child(
+      graph_helper_retry, 37U,
+      candidate_at(taken_helper_continuation.queue_candidates,
+                   0x0880b9f4U),
+      "graph_cpu_branch_taken_helper_output",
+      {0x27bdfff8U, 0x3c040882U, 0x2484dfccU, 0x00002821U,
+       0xafbf0004U, 0x0e201fafU, 0x24065000U});
+  const auto& taken_helper_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_output.nodes[37].plan);
+  const auto graph_taken_helper_target_call = append_exact_child(
+      graph_taken_helper_output, 38U,
+      candidate_at(taken_helper_target.queue_candidates, 0x08813bacU),
+      "graph_cpu_branch_taken_helper_target_call",
+      {0x00802821U, 0x24060400U, 0x0e2056e0U, 0x03a02021U});
+  const auto graph_taken_helper_target_return = append_exact_child(
+      graph_taken_helper_target_call, 38U,
+      candidate_at(taken_helper_target.queue_candidates, 0x08813be0U),
+      "graph_cpu_branch_taken_helper_target_return",
+      {0x8fbf040cU, 0x03e00008U, 0x27bd0410U});
+
+  const auto& output_continuation_return =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_target_return.nodes[38].plan);
+  const auto graph_output_return_target = append_exact_child(
+      graph_taken_helper_target_return, 39U,
+      candidate_at(output_continuation_return.queue_candidates,
+                   0x088055a0U),
+      "graph_cpu_branch_output_return_target",
+      {0x27bdfff8U, 0x00002821U, 0xafb00000U, 0xafbf0004U,
+       0x0e202f6bU, 0x00808021U});
+
+  const auto& output_continuation_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_return_target.nodes[39].plan);
+  const auto graph_output_target_fallthrough = append_exact_child(
+      graph_output_return_target, 40U,
+      candidate_at(output_continuation_target.queue_candidates,
+                   0x08805478U),
+      "graph_cpu_branch_output_target_fallthrough",
+      {0x14400004U, 0x00000000U});
+  const auto graph_output_target_call_target = append_exact_child(
+      graph_output_target_fallthrough, 40U,
+      candidate_at(output_continuation_target.queue_candidates,
+                   0x0881b750U),
+      "graph_cpu_branch_output_target_call_target",
+      {0x03e00008U, 0x00000000U});
+
+  const auto& taken_output_jump_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_target_call_target.nodes[40].plan);
+  const auto graph_output_loop_test = append_exact_child(
+      graph_output_target_call_target, 41U,
+      candidate_at(taken_output_jump_target.queue_candidates,
+                   0x0880bca4U),
+      "graph_cpu_branch_output_loop_test",
+      {0x8d030004U, 0x28620020U, 0x1040002bU, 0x00000000U});
+  const auto graph_output_loop_back = append_exact_child(
+      graph_output_loop_test, 41U,
+      candidate_at(taken_output_jump_target.queue_candidates,
+                   0x0880bd3cU),
+      "graph_cpu_branch_output_loop_back",
+      {0x2608014cU, 0x0a202f29U, 0xae080148U});
+  check(graph_output_loop_back.nodes.size() == 51U,
+        "expanded graph frontier did not retain all exact children");
+
+  const auto& taken_helper_output =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_loop_back.nodes[43].plan);
+  const auto graph_taken_helper_format = append_exact_child(
+      graph_output_loop_back, 44U,
+      candidate_at(taken_helper_output.queue_candidates, 0x08807ebcU),
+      "graph_cpu_branch_taken_helper_format",
+      {0x2cc20010U, 0x00804821U, 0x1440002dU, 0x00804021U});
+  const auto graph_taken_helper_output_call = append_exact_child(
+      graph_taken_helper_format, 44U,
+      candidate_at(taken_helper_output.queue_candidates, 0x0880ba10U),
+      "graph_cpu_branch_taken_helper_output_call",
+      {0x3c040883U, 0x24843404U, 0x00002821U,
+       0x0e201fafU, 0x24061000U});
+
+  const auto& taken_helper_target_call =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_output_call.nodes[44].plan);
+  const auto graph_taken_helper_nested_call = append_exact_child(
+      graph_taken_helper_output_call, 45U,
+      candidate_at(taken_helper_target_call.queue_candidates,
+                   0x08813bbcU),
+      "graph_cpu_branch_taken_helper_nested_call",
+      {0x03a02021U, 0x2405002fU, 0x0e205759U, 0xa3a00400U});
+  const auto graph_taken_helper_mask = append_exact_child(
+      graph_taken_helper_nested_call, 45U,
+      candidate_at(taken_helper_target_call.queue_candidates,
+                   0x08815b80U),
+      "graph_cpu_branch_taken_helper_mask",
+      {0x00803821U, 0x30a20003U, 0x10400011U, 0x2cc20004U});
+
+  const auto& output_return_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_mask.nodes[46].plan);
+  const auto graph_output_state_test = append_exact_child(
+      graph_taken_helper_mask, 47U,
+      candidate_at(output_return_target.queue_candidates, 0x088055b8U),
+      "graph_cpu_branch_output_state_test",
+      {0x3c040882U, 0x8c84ded8U, 0x8c82003cU,
+       0x10400003U, 0x00000000U});
+  const auto graph_output_worker = append_exact_child(
+      graph_output_state_test, 47U,
+      candidate_at(output_return_target.queue_candidates, 0x0880bdacU),
+      "graph_cpu_branch_output_worker",
+      {0x27bdffd0U, 0xafb70024U, 0x3c170882U, 0x8ef7ded8U,
+       0xafbe0028U, 0xafb60020U, 0xafb40018U, 0xafbf002cU,
+       0xafb5001cU, 0xafb30014U, 0xafb20010U, 0xafb1000cU,
+       0xafb00008U, 0xafa40000U, 0x00a0a021U, 0x26f60148U,
+       0x241e0001U, 0x8ef20148U, 0x12400013U, 0x02c0a821U});
+
+  const auto graph_output_initialized =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_output_worker, 48U,
+          "graph_cpu_branch_output_initialized_group",
+          {{0x0880548cU,
+            "graph_cpu_branch_output_initialized_entry"},
+           {0x08805480U,
+            "graph_cpu_branch_output_initialized_host"}});
+  check(graph_output_initialized.succeeded() &&
+            graph_output_initialized.nodes.size() == 58U,
+        "output initialized alias cohort did not append: " +
+            graph_output_initialized.diagnostic);
+  const auto& output_initialized =
+      std::get<pd::RootedAliasGroupPlan>(
+          graph_output_initialized.nodes.back().plan);
+  check(output_initialized.shared_request.words ==
+                std::vector<std::uint32_t>{
+                    0x3c030882U, 0x24020001U, 0xac62df00U,
+                    0x3c020882U, 0x8c42df00U, 0x1040000bU,
+                    0x00000000U} &&
+            output_initialized.entries.size() == 2U &&
+            output_initialized.entries[0].candidate.pc ==
+                0x08805480U &&
+            output_initialized.entries[1].candidate.pc ==
+                0x0880548cU,
+        "output initialized alias cohort lost its exact host or wrappers");
+
+  const auto& output_loop_test =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_initialized.nodes[49].plan);
+  const auto graph_output_loop_body = append_exact_child(
+      graph_output_initialized, 50U,
+      candidate_at(output_loop_test.queue_candidates, 0x0880bcb4U),
+      "graph_cpu_branch_output_loop_body",
+      {0x12200013U, 0x24620002U});
+  const auto graph_output_loop_exit = append_exact_child(
+      graph_output_loop_body, 50U,
+      candidate_at(output_loop_test.queue_candidates, 0x0880bd5cU),
+      "graph_cpu_branch_output_loop_exit",
+      {0x3c020880U, 0x2442741cU, 0x14400003U, 0x00000000U});
+  check(graph_output_loop_exit.nodes.size() == 60U,
+        "60-node graph frontier did not retain exact ownership");
+
+  const auto& taken_helper_format =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_loop_exit.nodes[51].plan);
+  const auto graph_format_component = append_exact_child(
+      graph_output_loop_exit, 52U,
+      candidate_at(taken_helper_format.queue_candidates, 0x08807eccU),
+      "graph_cpu_branch_format_component",
+      {0x30870003U, 0x50e0000fU, 0x30a500ffU});
+  const auto graph_format_zero = append_exact_child(
+      graph_format_component, 52U,
+      candidate_at(taken_helper_format.queue_candidates, 0x08807f7cU),
+      "graph_cpu_branch_format_zero",
+      {0x10c00006U, 0x00000000U});
+
+  const auto& taken_helper_output_call =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_format_zero.nodes[52].plan);
+  const auto graph_taken_helper_emit = append_exact_child(
+      graph_format_zero, 53U,
+      candidate_at(taken_helper_output_call.queue_candidates,
+                   0x0880ba24U),
+      "graph_cpu_branch_taken_helper_emit",
+      {0x0e206dd8U, 0x00000000U});
+
+  const auto& taken_helper_nested_call =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_emit.nodes[53].plan);
+  const auto nested_call_continuation =
+      candidate_at(taken_helper_nested_call.queue_candidates,
+                   0x08813bccU);
+  const auto graph_nested_call_continuation =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_taken_helper_emit, 54U,
+          nested_call_continuation,
+          "graph_cpu_branch_nested_call_continuation",
+          {{46U, 0x08813be4U,
+            "graph_cpu_branch_nested_call_return_alias"}});
+  check(graph_nested_call_continuation.succeeded() &&
+            graph_nested_call_continuation.nodes.size() == 64U &&
+            graph_nested_call_continuation.existing_aliases.size() == 5U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_nested_call_continuation.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x10400005U, 0x8fbf040cU},
+        "nested call continuation did not bind its return alias: " +
+            graph_nested_call_continuation.diagnostic);
+  const auto& nested_return_alias =
+      graph_nested_call_continuation.existing_aliases.back();
+  check(nested_return_alias.source_node_id == 64U &&
+            nested_return_alias.owner_node_id == 46U &&
+            nested_return_alias.candidate.pc == 0x08813be4U &&
+            nested_return_alias.word_offset == 1U,
+        "nested call return alias lost its exact owner offset");
+  const auto graph_taken_helper_nested_target = append_exact_child(
+      graph_nested_call_continuation, 54U,
+      candidate_at(taken_helper_nested_call.queue_candidates,
+                   0x08815d64U),
+      "graph_cpu_branch_taken_helper_nested_target",
+      {0x27bdfff0U, 0xafb00004U, 0xafbf000cU, 0xafb10008U,
+       0x00a08021U, 0x10a0000fU, 0x00801021U});
+
+  const auto& taken_helper_mask =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_nested_target.nodes[54].plan);
+  const auto graph_mask_count = append_exact_child(
+      graph_taken_helper_nested_target, 55U,
+      candidate_at(taken_helper_mask.queue_candidates, 0x08815b90U),
+      "graph_cpu_branch_mask_count",
+      {0x10c0000dU, 0x24c6ffffU});
+  const auto graph_mask_emit = append_exact_child(
+      graph_mask_count, 55U,
+      candidate_at(taken_helper_mask.queue_candidates, 0x08815bd0U),
+      "graph_cpu_branch_mask_emit",
+      {0x14400013U, 0x00c01821U});
+
+  const auto& output_state_test =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_emit.nodes[55].plan);
+  const auto graph_output_indirect = append_exact_child(
+      graph_mask_emit, 56U,
+      candidate_at(output_state_test.queue_candidates, 0x088055ccU),
+      "graph_cpu_branch_output_indirect",
+      {0x0040f809U, 0x00000000U});
+  const auto graph_output_report = append_exact_child(
+      graph_output_indirect, 56U,
+      candidate_at(output_state_test.queue_candidates, 0x088055d4U),
+      "graph_cpu_branch_output_report",
+      {0x0e202c7cU, 0x02002021U});
+
+  const auto& output_worker =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_report.nodes[56].plan);
+  const auto graph_output_worker_loop = append_exact_child(
+      graph_output_report, 57U,
+      candidate_at(output_worker.queue_candidates, 0x0880bdfcU),
+      "graph_cpu_branch_output_worker_loop",
+      {0x8e420004U, 0x2451ffffU, 0x0620000bU, 0x24420001U});
+  const auto graph_output_worker_return = append_exact_child(
+      graph_output_worker_loop, 57U,
+      candidate_at(output_worker.queue_candidates, 0x0880be44U),
+      "graph_cpu_branch_output_worker_return",
+      {0x8fbf002cU, 0x8fbe0028U, 0x8fb70024U, 0x8fb60020U,
+       0x8fb5001cU, 0x8fb40018U, 0x8fb30014U, 0x8fb20010U,
+       0x8fb1000cU, 0x8fb00008U, 0x03e00008U, 0x27bd0030U});
+
+  const auto& output_initialized_group =
+      std::get<pd::RootedAliasGroupPlan>(
+          graph_output_worker_return.nodes[57].plan);
+  const auto graph_output_initialized_report = append_exact_child(
+      graph_output_worker_return, 58U,
+      candidate_at(output_initialized_group.queue_candidates,
+                   0x0880549cU),
+      "graph_cpu_branch_output_initialized_report",
+      {0x3c020882U, 0x2444bd10U, 0x24050001U, 0x00003021U,
+       0x00003821U, 0x3c020882U, 0x2448cb10U, 0x24090004U,
+       0x0e206dd4U, 0x00000000U});
+  const auto graph_output_initialized_test = append_exact_child(
+      graph_output_initialized_report, 58U,
+      candidate_at(output_initialized_group.queue_candidates,
+                   0x088054c4U),
+      "graph_cpu_branch_output_initialized_test",
+      {0x3c020882U, 0x8c42df00U, 0x14400003U, 0x00000000U});
+
+  const auto& output_loop_body =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_initialized_test.nodes[58].plan);
+  const auto graph_output_loop_store = append_exact_child(
+      graph_output_initialized_test, 59U,
+      candidate_at(output_loop_body.queue_candidates, 0x0880bcbcU),
+      "graph_cpu_branch_output_loop_store",
+      {0x8d060004U, 0x8d050188U, 0x24020001U, 0x24630022U,
+       0x24c40042U, 0x00c23804U, 0x00031880U, 0x00042080U,
+       0x01031821U, 0x00a72825U, 0x01042021U, 0x24020002U,
+       0xac720000U, 0xac930000U, 0x12220014U, 0xad050188U});
+  const auto graph_output_loop_return = append_exact_child(
+      graph_output_loop_store, 59U,
+      candidate_at(output_loop_body.queue_candidates, 0x0880bd04U),
+      "graph_cpu_branch_output_loop_return",
+      {0x00021080U, 0x01021021U, 0x24630001U, 0xac540000U,
+       0xad030004U, 0x00001021U, 0x8fbf0014U, 0x8fb40010U,
+       0x8fb3000cU, 0x8fb20008U, 0x8fb10004U, 0x8fb00000U,
+       0x03e00008U, 0x27bd0018U});
+
+  const auto& output_loop_exit =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_loop_return.nodes[59].plan);
+  const auto graph_output_loop_report =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_output_loop_return, 60U,
+          candidate_at(output_loop_exit.queue_candidates, 0x0880bd6cU),
+          "graph_cpu_branch_output_loop_report",
+          {{75U, 0x0880bd1cU,
+            "graph_cpu_branch_output_loop_epilogue_alias"}});
+  check(graph_output_loop_report.succeeded() &&
+            graph_output_loop_report.nodes.size() == 76U &&
+            graph_output_loop_report.existing_aliases.size() == 6U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_output_loop_report.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x0a202f47U, 0x2402ffffU},
+        "output loop report did not bind its epilogue alias: " +
+            graph_output_loop_report.diagnostic);
+  const auto& output_epilogue_alias =
+      graph_output_loop_report.existing_aliases.back();
+  check(output_epilogue_alias.source_node_id == 76U &&
+            output_epilogue_alias.owner_node_id == 75U &&
+            output_epilogue_alias.candidate.pc == 0x0880bd1cU &&
+            output_epilogue_alias.word_offset == 6U,
+        "output loop epilogue alias lost its exact owner offset");
+  const auto graph_output_loop_indirect = append_exact_child(
+      graph_output_loop_report, 60U,
+      candidate_at(output_loop_exit.queue_candidates, 0x0880bd74U),
+      "graph_cpu_branch_output_loop_indirect",
+      {0x0040f809U, 0x24040190U});
+  check(graph_output_loop_indirect.nodes.size() == 77U,
+        "77-node graph frontier did not retain exact ownership");
+
+  const auto& format_component =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_loop_indirect.nodes[60].plan);
+  const auto graph_format_component_loop =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_output_loop_indirect, 61U,
+          candidate_at(format_component.queue_candidates, 0x08807ed8U),
+          "graph_cpu_branch_format_component_loop",
+          {{78U, 0x08807eecU,
+            "graph_cpu_branch_format_component_loop_body"}});
+  check(graph_format_component_loop.succeeded() &&
+            graph_format_component_loop.nodes.size() == 78U &&
+            graph_format_component_loop.existing_aliases.size() == 7U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_format_component_loop.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x24820004U, 0x00471023U, 0x7c052420U,
+                    0x01201821U, 0xa0640000U, 0x24630001U,
+                    0x5462fffeU, 0xa0640000U},
+        "format component loop did not bind its self alias: " +
+            graph_format_component_loop.diagnostic);
+  const auto& format_component_alias =
+      graph_format_component_loop.existing_aliases.back();
+  check(format_component_alias.source_node_id == 78U &&
+            format_component_alias.owner_node_id == 78U &&
+            format_component_alias.candidate.pc == 0x08807eecU &&
+            format_component_alias.word_offset == 5U,
+        "format component self alias lost its exact offset");
+  const auto graph_format_component_pack = append_exact_child(
+      graph_format_component_loop, 61U,
+      candidate_at(format_component.queue_candidates, 0x08807f10U),
+      "graph_cpu_branch_format_component_pack",
+      {0x01003821U, 0x10a00005U, 0x00a01821U});
+  const auto graph_format_component_expanded =
+      pd::expand_rooted_discovery_owner_backward(
+          loaded, catalog, graph_format_component_pack, 78U,
+          0x08807ef8U, 79U,
+          "graph_cpu_branch_format_component_expanded_host");
+  check(graph_format_component_expanded.succeeded() &&
+            graph_format_component_expanded.nodes.size() == 79U &&
+            graph_format_component_expanded.owner_expansions.size() == 2U,
+        "0x08807ef8 did not expand the format component owner: " +
+            graph_format_component_expanded.diagnostic);
+  const auto& format_component_expansion =
+      graph_format_component_expanded.owner_expansions.back();
+  check(format_component_expansion.source_node_id == 78U &&
+            format_component_expansion.owner_node_id == 79U &&
+            format_component_expansion.owner_word_offset == 6U &&
+            format_component_expansion.shared_plan.request.words ==
+                std::vector<std::uint32_t>{
+                    0x00071027U, 0x24c3fffbU, 0x24440005U,
+                    0x00623023U, 0x01244021U, 0x30a500ffU,
+                    0x01003821U, 0x10a00005U, 0x00a01821U},
+        "format component expansion lost its exact prefix or suffix");
+
+  const auto& format_zero =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_format_component_expanded.nodes[61].plan);
+  const auto graph_format_zero_loop =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_format_component_expanded, 62U,
+          candidate_at(format_zero.queue_candidates, 0x08807f84U),
+          "graph_cpu_branch_format_zero_loop",
+          {{80U, 0x08807f88U,
+            "graph_cpu_branch_format_zero_loop_body"}});
+  check(graph_format_zero_loop.succeeded() &&
+            graph_format_zero_loop.nodes.size() == 80U &&
+            graph_format_zero_loop.existing_aliases.size() == 8U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_format_zero_loop.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x7c051420U, 0x24c6ffffU, 0xa1020000U,
+                    0x14c0fffdU, 0x25080001U},
+        "format zero loop did not bind its self alias: " +
+            graph_format_zero_loop.diagnostic);
+  const auto& format_zero_alias =
+      graph_format_zero_loop.existing_aliases.back();
+  check(format_zero_alias.source_node_id == 80U &&
+            format_zero_alias.owner_node_id == 80U &&
+            format_zero_alias.candidate.pc == 0x08807f88U &&
+            format_zero_alias.word_offset == 1U,
+        "format zero self alias lost its exact offset");
+  const auto graph_format_zero_return = append_exact_child(
+      graph_format_zero_loop, 62U,
+      candidate_at(format_zero.queue_candidates, 0x08807f98U),
+      "graph_cpu_branch_format_zero_return",
+      {0x03e00008U, 0x01201021U});
+
+  const auto& taken_helper_emit =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_format_zero_return.nodes[62].plan);
+  const auto graph_taken_helper_emit_branch = append_exact_child(
+      graph_format_zero_return, 63U,
+      candidate_at(taken_helper_emit.queue_candidates, 0x0880ba2cU),
+      "graph_cpu_branch_taken_helper_emit_branch",
+      {0x0440000aU, 0x00401821U});
+  const auto graph_taken_helper_emit_return = append_exact_child(
+      graph_taken_helper_emit_branch, 63U,
+      candidate_at(taken_helper_emit.queue_candidates, 0x0881b760U),
+      "graph_cpu_branch_taken_helper_emit_return",
+      {0x03e00008U, 0x00000000U});
+
+  const auto& nested_call_continuation_plan =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_emit_return.nodes[63].plan);
+  const auto graph_nested_call_followup = append_exact_child(
+      graph_taken_helper_emit_return, 64U,
+      candidate_at(nested_call_continuation_plan.queue_candidates,
+                   0x08813bd4U),
+      "graph_cpu_branch_nested_call_followup",
+      {0xa0400001U, 0x0e2055b3U, 0x03a02021U});
+
+  const auto& taken_helper_nested_target =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_nested_call_followup.nodes[64].plan);
+  const auto graph_nested_target_call = append_exact_child(
+      graph_nested_call_followup, 65U,
+      candidate_at(taken_helper_nested_target.queue_candidates,
+                   0x08815d80U),
+      "graph_cpu_branch_nested_target_call",
+      {0x0a205763U, 0x00008821U});
+  const auto graph_nested_target_return = append_exact_child(
+      graph_nested_target_call, 65U,
+      candidate_at(taken_helper_nested_target.queue_candidates,
+                   0x08815db8U),
+      "graph_cpu_branch_nested_target_return",
+      {0x8fbf000cU, 0x8fb10008U, 0x8fb00004U,
+       0x0a2061d9U, 0x27bd0010U});
+
+  const auto& mask_count =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_nested_target_return.nodes[65].plan);
+  const auto graph_mask_count_loop =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_nested_target_return, 66U,
+          candidate_at(mask_count.queue_candidates, 0x08815b98U),
+          "graph_cpu_branch_mask_count_loop",
+          {{55U, 0x08815b84U,
+            "graph_cpu_branch_mask_count_loop_restart"}});
+  check(graph_mask_count_loop.succeeded() &&
+            graph_mask_count_loop.nodes.size() == 87U &&
+            graph_mask_count_loop.existing_aliases.size() == 9U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_mask_count_loop.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x90a20000U, 0x24a50001U, 0xa0e20000U,
+                    0x1440fff7U, 0x24e70001U},
+        "mask count loop did not bind its ancestor restart alias: " +
+            graph_mask_count_loop.diagnostic);
+  const auto& mask_count_restart_alias =
+      graph_mask_count_loop.existing_aliases.back();
+  check(mask_count_restart_alias.source_node_id == 87U &&
+            mask_count_restart_alias.owner_node_id == 55U &&
+            mask_count_restart_alias.candidate.pc == 0x08815b84U &&
+            mask_count_restart_alias.word_offset == 1U,
+        "mask count restart alias lost its exact owner offset");
+  const auto graph_mask_count_return = append_exact_child(
+      graph_mask_count_loop, 66U,
+      candidate_at(mask_count.queue_candidates, 0x08815bc8U),
+      "graph_cpu_branch_mask_count_return",
+      {0x03e00008U, 0x00801021U});
+
+  const auto& mask_emit =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_count_return.nodes[66].plan);
+  const auto graph_mask_emit_loop = append_exact_child(
+      graph_mask_count_return, 67U,
+      candidate_at(mask_emit.queue_candidates, 0x08815bd8U),
+      "graph_cpu_branch_mask_emit_loop",
+      {0x30c60003U, 0x00661823U, 0x90a20000U, 0x90a80001U,
+       0x90a90002U, 0x90aa0003U, 0x2463fffcU, 0x24a50004U,
+       0x1040001fU, 0xa0e20000U});
+  const auto graph_mask_emit_back = append_exact_child(
+      graph_mask_emit_loop, 67U,
+      candidate_at(mask_emit.queue_candidates, 0x08815c20U),
+      "graph_cpu_branch_mask_emit_back",
+      {0x00e63021U, 0x10e6ffe8U, 0x24e30001U});
+
+  const auto& output_report =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_emit_back.nodes[68].plan);
+  const auto graph_output_report_body = append_exact_child(
+      graph_mask_emit_back, 69U,
+      candidate_at(output_report.queue_candidates, 0x088055dcU),
+      "graph_cpu_branch_output_report_body",
+      {0x27bdfff0U, 0xafb10004U, 0xafb00000U, 0xafbf000cU,
+       0xafb20008U, 0x00a08021U, 0x10a00034U, 0x00808821U});
+  const auto graph_output_report_helper = append_exact_child(
+      graph_output_report_body, 69U,
+      candidate_at(output_report.queue_candidates, 0x0880b1f0U),
+      "graph_cpu_branch_output_report_helper",
+      {0x27bdfff8U, 0x3c020000U, 0x24420000U, 0xafb00000U,
+       0xafbf0004U, 0x14400009U, 0x00808021U});
+
+  const auto& output_worker_loop =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_report_helper.nodes[69].plan);
+  const auto graph_output_worker_continue = append_exact_child(
+      graph_output_report_helper, 70U,
+      candidate_at(output_worker_loop.queue_candidates, 0x0880be0cU),
+      "graph_cpu_branch_output_worker_continue",
+      {0x00021080U, 0x02428021U, 0x52800017U, 0x8e420004U});
+  const auto graph_output_worker_check = append_exact_child(
+      graph_output_worker_continue, 70U,
+      candidate_at(output_worker_loop.queue_candidates, 0x0880be34U),
+      "graph_cpu_branch_output_worker_check",
+      {0x3c020880U, 0x24427408U, 0x54400030U, 0x8e420004U});
+
+  const auto& output_initialized_test =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_worker_check.nodes[72].plan);
+  const auto graph_output_initialized_call = append_exact_child(
+      graph_output_worker_check, 73U,
+      candidate_at(output_initialized_test.queue_candidates,
+                   0x088054d4U),
+      "graph_cpu_branch_output_initialized_call",
+      {0x0e20143cU, 0x00000000U});
+  const auto graph_output_initialized_finish = append_exact_child(
+      graph_output_initialized_call, 73U,
+      candidate_at(output_initialized_test.queue_candidates,
+                   0x088054dcU),
+      "graph_cpu_branch_output_initialized_finish",
+      {0x3c020882U, 0x2444b7f0U, 0x0e201563U, 0x00000000U});
+
+  const auto& output_loop_store =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_initialized_finish.nodes[73].plan);
+  const auto graph_output_loop_merge = append_exact_child(
+      graph_output_initialized_finish, 74U,
+      candidate_at(output_loop_store.queue_candidates, 0x0880bd48U),
+      "graph_cpu_branch_output_loop_merge",
+      {0x8d02018cU, 0x00c01821U, 0x00471025U,
+       0x0a202f40U, 0xad02018cU});
+  const auto graph_output_loop_owner_expanded =
+      pd::expand_rooted_discovery_owner_backward(
+          loaded, catalog, graph_output_loop_merge, 74U,
+          0x0880bcfcU, 75U,
+          "graph_cpu_branch_output_loop_expanded_host",
+          {{97U, 0x0880bd00U,
+            "graph_cpu_branch_output_loop_return_entry"}});
+  check(graph_output_loop_owner_expanded.succeeded() &&
+            graph_output_loop_owner_expanded.nodes.size() == 97U &&
+            graph_output_loop_owner_expanded.owner_expansions.size() == 3U,
+        "0x0880bcfc did not expand the output-loop return owner: " +
+            graph_output_loop_owner_expanded.diagnostic);
+  const auto& output_loop_expansion =
+      graph_output_loop_owner_expanded.owner_expansions.back();
+  check(output_loop_expansion.source_node_id == 74U &&
+            output_loop_expansion.owner_node_id == 75U &&
+            output_loop_expansion.owner_word_offset == 2U &&
+            output_loop_expansion.interior_aliases.size() == 1U &&
+            output_loop_expansion.interior_aliases[0].source_node_id ==
+                97U &&
+            output_loop_expansion.interior_aliases[0].candidate.pc ==
+                0x0880bd00U &&
+            output_loop_expansion.interior_aliases[0].word_offset == 1U,
+        "output-loop expansion lost its prefix or 0x0880bd00 entry");
+
+  const auto& output_loop_indirect =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_loop_owner_expanded.nodes[76].plan);
+  const auto graph_output_loop_indirect_test = append_exact_child(
+      graph_output_loop_owner_expanded, 77U,
+      candidate_at(output_loop_indirect.queue_candidates, 0x0880bd7cU),
+      "graph_cpu_branch_output_loop_indirect_test",
+      {0x1040fffbU, 0x00404021U});
+  check(graph_output_loop_indirect_test.nodes.size() == 98U,
+        "98-node graph frontier did not retain exact ownership");
+
+  const auto graph_format_pack_group =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_output_loop_indirect_test, 79U,
+          "graph_cpu_branch_format_pack_group",
+          {{0x08807f2cU,
+            "graph_cpu_branch_format_pack_entry"},
+           {0x08807f1cU,
+            "graph_cpu_branch_format_pack_host"}});
+  check(graph_format_pack_group.succeeded() &&
+            graph_format_pack_group.nodes.size() == 99U,
+        "format pack alias cohort did not append: " +
+            graph_format_pack_group.diagnostic);
+  const auto& format_pack_group =
+      std::get<pd::RootedAliasGroupPlan>(
+          graph_format_pack_group.nodes.back().plan);
+  check(format_pack_group.shared_request.words ==
+                std::vector<std::uint32_t>{
+                    0x00051200U, 0x00451025U, 0x00021c00U,
+                    0x00621825U, 0x000610c2U, 0x1040001bU,
+                    0x30c60007U} &&
+            format_pack_group.entries[0].candidate.pc == 0x08807f1cU &&
+            format_pack_group.entries[1].candidate.pc == 0x08807f2cU,
+        "format pack alias cohort lost its exact host or entry");
+
+  const auto graph_taken_helper_emit_group =
+      pd::append_rooted_discovery_alias_group(
+          loaded, catalog, graph_format_pack_group, 82U,
+          "graph_cpu_branch_taken_helper_emit_group",
+          {{0x0880ba58U,
+            "graph_cpu_branch_taken_helper_emit_entry"},
+           {0x0880ba34U,
+            "graph_cpu_branch_taken_helper_emit_host"}});
+  check(graph_taken_helper_emit_group.succeeded() &&
+            graph_taken_helper_emit_group.nodes.size() == 100U,
+        "taken-helper emit alias cohort did not append: " +
+            graph_taken_helper_emit_group.diagnostic);
+  const auto& taken_helper_emit_group =
+      std::get<pd::RootedAliasGroupPlan>(
+          graph_taken_helper_emit_group.nodes.back().plan);
+  check(taken_helper_emit_group.shared_request.base_pc ==
+                0x0880ba34U &&
+            taken_helper_emit_group.entries.size() == 2U &&
+            taken_helper_emit_group.entries[0].candidate.pc ==
+                0x0880ba34U &&
+            taken_helper_emit_group.entries[1].candidate.pc ==
+                0x0880ba58U,
+        "taken-helper emit alias cohort lost its exact wrappers");
+
+  const auto& nested_call_followup =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_taken_helper_emit_group.nodes[83].plan);
+  const auto graph_nested_followup_target = append_exact_child(
+      graph_taken_helper_emit_group, 84U,
+      candidate_at(nested_call_followup.queue_candidates, 0x088156ccU),
+      "graph_cpu_branch_nested_followup_target",
+      {0x27bdfbf0U, 0x03a02821U, 0xafbf040cU,
+       0x0e204e52U, 0x24060400U});
+
+  const auto& nested_target_call =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_nested_followup_target.nodes[84].plan);
+  const auto graph_nested_target_call_body = append_exact_child(
+      graph_nested_followup_target, 85U,
+      candidate_at(nested_target_call.queue_candidates, 0x08815d8cU),
+      "graph_cpu_branch_nested_target_call_body",
+      {0x00402021U, 0x0e2061d9U, 0x02002821U});
+
+  const auto& nested_target_return =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_nested_target_call_body.nodes[85].plan);
+  const auto graph_nested_return_target = append_exact_child(
+      graph_nested_target_call_body, 86U,
+      candidate_at(nested_target_return.queue_candidates, 0x08818764U),
+      "graph_cpu_branch_nested_return_target",
+      {0x30a600ffU, 0x10c00012U, 0x00801821U});
+
+  const auto& mask_count_loop =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_nested_return_target.nodes[86].plan);
+  const auto graph_mask_count_loop_exit = append_exact_child(
+      graph_nested_return_target, 87U,
+      candidate_at(mask_count_loop.queue_candidates, 0x08815bacU),
+      "graph_cpu_branch_mask_count_loop_exit",
+      {0x00e61021U, 0x10e20005U, 0x00000000U});
+
+  const auto& mask_emit_loop =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_count_loop_exit.nodes[88].plan);
+  const auto graph_mask_emit_tail = append_exact_child(
+      graph_mask_count_loop_exit, 89U,
+      candidate_at(mask_emit_loop.queue_candidates, 0x08815c78U),
+      "graph_cpu_branch_mask_emit_tail",
+      {0x24630001U, 0x24e7ffffU, 0x24630001U,
+       0x24e7ffffU, 0x24630001U, 0x24e7ffffU,
+       0x00661821U, 0x1060ffccU, 0x24e80004U});
+  const auto graph_mask_emit_zero =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_mask_emit_tail, 89U,
+          candidate_at(mask_emit_loop.queue_candidates, 0x08815c00U),
+          "graph_cpu_branch_mask_emit_zero",
+          {{105U, 0x08815c80U,
+            "graph_cpu_branch_mask_emit_tail_entry"}});
+  check(graph_mask_emit_zero.succeeded() &&
+            graph_mask_emit_zero.nodes.size() == 106U &&
+            graph_mask_emit_zero.existing_aliases.size() == 10U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_mask_emit_zero.nodes.back().plan)
+                    .request.words ==
+                std::vector<std::uint32_t>{
+                    0x1100001fU, 0xa0e80001U},
+        "mask emit zero path did not bind the tail entry: " +
+            graph_mask_emit_zero.diagnostic);
+  const auto& mask_emit_tail_alias =
+      graph_mask_emit_zero.existing_aliases.back();
+  check(mask_emit_tail_alias.source_node_id == 106U &&
+            mask_emit_tail_alias.owner_node_id == 105U &&
+            mask_emit_tail_alias.candidate.pc == 0x08815c80U &&
+            mask_emit_tail_alias.word_offset == 2U,
+        "mask emit tail alias lost its exact owner offset");
+
+  const auto& mask_emit_back =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_emit_zero.nodes[89].plan);
+  const auto graph_mask_emit_continue = append_exact_child(
+      graph_mask_emit_zero, 90U,
+      candidate_at(mask_emit_back.queue_candidates, 0x08815c2cU),
+      "graph_cpu_branch_mask_emit_continue",
+      {0x90a20000U, 0x10400009U, 0xa0e20000U});
+
+  const auto& output_report_body =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_mask_emit_continue.nodes[90].plan);
+  const auto graph_output_report_call = append_exact_child(
+      graph_mask_emit_continue, 91U,
+      candidate_at(output_report_body.queue_candidates, 0x088055fcU),
+      "graph_cpu_branch_output_report_call",
+      {0x0e201678U, 0x00000000U});
+  const auto graph_output_report_return = append_exact_child(
+      graph_output_report_call, 91U,
+      candidate_at(output_report_body.queue_candidates, 0x088056c8U),
+      "graph_cpu_branch_output_report_return",
+      {0x8fbf000cU, 0x00009021U, 0x02401021U, 0x8fb20008U,
+       0x8fb10004U, 0x8fb00000U, 0x03e00008U, 0x27bd0010U});
+
+  const auto& output_report_helper =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_report_return.nodes[91].plan);
+  const auto graph_output_report_helper_call = append_exact_child(
+      graph_output_report_return, 92U,
+      candidate_at(output_report_helper.queue_candidates, 0x0880b20cU),
+      "graph_cpu_branch_output_report_helper_call",
+      {0x0e202d4bU, 0x00000000U});
+  const auto graph_output_report_helper_test = append_exact_child(
+      graph_output_report_helper_call, 92U,
+      candidate_at(output_report_helper.queue_candidates, 0x0880b22cU),
+      "graph_cpu_branch_output_report_helper_test",
+      {0x14800003U, 0x00000000U});
+
+  const auto& output_worker_continue =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_report_helper_test.nodes[92].plan);
+  const auto graph_output_worker_inner = append_exact_child(
+      graph_output_report_helper_test, 93U,
+      candidate_at(output_worker_continue.queue_candidates, 0x0880be1cU),
+      "graph_cpu_branch_output_worker_inner",
+      {0x8e020100U, 0x50540014U, 0x8e420004U});
+  const auto graph_output_worker_compare = append_exact_child(
+      graph_output_worker_inner, 93U,
+      candidate_at(output_worker_continue.queue_candidates, 0x0880be74U),
+      "graph_cpu_branch_output_worker_compare",
+      {0x2442ffffU, 0x1051001bU, 0x8e060000U});
+
+  const auto& output_worker_check =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_worker_compare.nodes[93].plan);
+  const auto graph_output_worker_next = append_exact_child(
+      graph_output_worker_compare, 94U,
+      candidate_at(output_worker_check.queue_candidates, 0x0880bf00U),
+      "graph_cpu_branch_output_worker_next",
+      {0x1440000bU, 0x8e420000U});
+
+  const auto& output_initialized_call =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_worker_next.nodes[94].plan);
+  const auto graph_output_initialized_call_target = append_exact_child(
+      graph_output_worker_next, 95U,
+      candidate_at(output_initialized_call.queue_candidates, 0x088050f0U),
+      "graph_cpu_branch_output_initialized_call_target",
+      {0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
+       0xafc00000U, 0x3c020882U, 0x2444bd00U, 0x3c020880U,
+       0x24455088U, 0x24060011U, 0x24070fa0U, 0x00004021U,
+       0x00004821U, 0x0e206df2U, 0x00000000U});
+
+  const auto& output_initialized_finish =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_initialized_call_target.nodes[95].plan);
+  const auto graph_output_initialized_finish_call = append_exact_child(
+      graph_output_initialized_call_target, 96U,
+      candidate_at(output_initialized_finish.queue_candidates,
+                   0x088054ecU),
+      "graph_cpu_branch_output_initialized_finish_call",
+      {0x0e201365U, 0x00000000U});
+
+  const auto& output_loop_indirect_test =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_output_initialized_finish_call.nodes[97].plan);
+  const auto graph_output_loop_reset = append_exact_child(
+      graph_output_initialized_finish_call, 98U,
+      candidate_at(output_loop_indirect_test.queue_candidates,
+                   0x0880bd84U),
+      "graph_cpu_branch_output_loop_reset",
+      {0x8e020148U, 0xad000004U, 0xad000188U, 0xad020000U,
+       0xad00018cU, 0xae080148U, 0x1220ffd8U, 0x00001821U});
+  check(graph_output_loop_reset.nodes.size() == 117U,
+        "117-node graph frontier did not retain exact ownership");
+
+  const auto graph_converged =
+      pd::resolve_rooted_discovery_existing_entries(
+          loaded, catalog, graph_output_loop_reset,
+          {{21U, 18U, 0x08804068U},
+           {23U, 24U, 0x0880408cU},
+           {25U, 26U, 0x0880426cU},
+           {33U, 34U, 0x08804294U},
+           {39U, 0U, 0x088040acU},
+           {43U, 36U, 0x0881b580U},
+           {51U, 50U, 0x0880bca4U},
+           {53U, 52U, 0x08807ebcU},
+           {68U, 69U, 0x088055d4U},
+           {72U, 73U, 0x088054c4U},
+           {72U, 49U, 0x0881b750U},
+           {80U, 81U, 0x08807f98U},
+           {84U, 46U, 0x08813be0U},
+           {90U, 88U, 0x08815bc8U},
+           {105U, 88U, 0x08815bc8U},
+           {94U, 71U, 0x0880be44U},
+           {95U, 96U, 0x088054dcU},
+           {96U, 32U, 0x0880558cU},
+           {98U, 76U, 0x0880bd6cU},
+           {102U, 103U, 0x08818764U},
+           {104U, 88U, 0x08815bc8U},
+           {112U, 113U, 0x0880be74U},
+           {115U, 8U, 0x0881b7c8U},
+           {117U, 75U, 0x0880bd00U}});
+  check(graph_converged.succeeded() &&
+            graph_converged.nodes.size() == 117U &&
+            graph_converged.existing_entry_resolutions.size() == 24U,
+        "exact-entry convergence batch did not replay atomically: " +
+            graph_converged.diagnostic);
+
+  const auto deep_candidate =
+      [&](const pd::RootedDiscoveryGraphPlan& graph,
+          const std::uint32_t parent_node_id,
+          const std::uint32_t pc) -> const pd::RootedQueueCandidate& {
+    const auto& stored = graph.nodes[parent_node_id - 1U].plan;
+    const auto& queue =
+        std::holds_alternative<pd::RootedChildBlockPlan>(stored)
+            ? std::get<pd::RootedChildBlockPlan>(stored).queue_candidates
+            : std::get<pd::RootedAliasGroupPlan>(stored).queue_candidates;
+    return candidate_at(queue, pc);
+  };
+  const auto append_deep =
+      [&](const pd::RootedDiscoveryGraphPlan& graph,
+          const std::uint32_t parent_node_id,
+          const std::uint32_t pc, const std::string& symbol) {
+    const auto next = pd::append_rooted_discovery_child_block(
+        loaded, catalog, graph, parent_node_id,
+        deep_candidate(graph, parent_node_id, pc), symbol);
+    check(next.succeeded() &&
+              next.nodes.size() == graph.nodes.size() + 1U &&
+              std::get<pd::RootedChildBlockPlan>(
+                  next.nodes.back().plan)
+                      .request.base_pc == pc,
+          symbol + " did not append its deep graph block: " +
+              next.diagnostic);
+    return next;
+  };
+
+  const auto graph_format_copy_loop =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_converged, 99U,
+          deep_candidate(graph_converged, 99U, 0x08807f38U),
+          "graph_cpu_branch_format_copy_loop",
+          {{118U, 0x08807f40U,
+            "graph_cpu_branch_format_copy_loop_body"}});
+  check(graph_format_copy_loop.succeeded() &&
+            graph_format_copy_loop.nodes.size() == 118U,
+        "format copy loop did not bind its self alias: " +
+            graph_format_copy_loop.diagnostic);
+  auto graph_deep = append_deep(
+      graph_format_copy_loop, 99U, 0x08807fa0U,
+      "graph_cpu_branch_format_copy_jump");
+  graph_deep = append_deep(
+      graph_deep, 100U, 0x0880ba60U,
+      "graph_cpu_branch_taken_emit_branch");
+  graph_deep = append_deep(
+      graph_deep, 100U, 0x0881b768U,
+      "graph_cpu_branch_taken_emit_return");
+  graph_deep = append_deep(
+      graph_deep, 101U, 0x08813948U,
+      "graph_cpu_branch_nested_followup_body");
+  graph_deep = append_deep(
+      graph_deep, 101U, 0x088156e0U,
+      "graph_cpu_branch_nested_followup_error");
+  graph_deep = append_deep(
+      graph_deep, 102U, 0x08815d98U,
+      "graph_cpu_branch_nested_call_retry");
+  check(graph_deep.nodes.size() == 124U,
+        "deep append order lost the nested retry node");
+  graph_deep = pd::expand_rooted_discovery_owner_backward(
+      loaded, catalog, graph_deep, 124U, 0x08815d88U, 102U,
+      "graph_cpu_branch_nested_call_expanded_host");
+  check(graph_deep.succeeded() &&
+            graph_deep.owner_expansions.size() == 4U &&
+            graph_deep.owner_expansions.back().owner_word_offset == 1U,
+        "0x08815d88 did not expand the nested call owner: " +
+            graph_deep.diagnostic);
+  graph_deep = append_deep(
+      graph_deep, 103U, 0x08818770U,
+      "graph_cpu_branch_nested_return_mode");
+  graph_deep = append_deep(
+      graph_deep, 103U, 0x088187b4U,
+      "graph_cpu_branch_nested_return_value");
+
+  const auto graph_mask_zero_fill =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_deep, 104U,
+          deep_candidate(graph_deep, 104U, 0x08815bb8U),
+          "graph_cpu_branch_mask_zero_fill",
+          {{127U, 0x08815bbcU,
+            "graph_cpu_branch_mask_zero_fill_body"}});
+  check(graph_mask_zero_fill.succeeded() &&
+            graph_mask_zero_fill.nodes.size() == 127U,
+        "mask zero-fill loop did not bind its self alias: " +
+            graph_mask_zero_fill.diagnostic);
+  graph_deep = append_deep(
+      graph_mask_zero_fill, 105U, 0x08815c9cU,
+      "graph_cpu_branch_mask_emit_finish");
+  const auto graph_mask_emit_byte =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_deep, 106U,
+          deep_candidate(graph_deep, 106U, 0x08815c08U),
+          "graph_cpu_branch_mask_emit_byte",
+          {{105U, 0x08815c88U,
+            "graph_cpu_branch_mask_emit_tail_byte"}});
+  check(graph_mask_emit_byte.succeeded() &&
+            graph_mask_emit_byte.nodes.size() == 129U,
+        "mask byte path did not bind the existing tail: " +
+            graph_mask_emit_byte.diagnostic);
+  graph_deep = append_deep(
+      graph_mask_emit_byte, 107U, 0x08815c38U,
+      "graph_cpu_branch_mask_emit_continue_a");
+  graph_deep = append_deep(
+      graph_deep, 107U, 0x08815c58U,
+      "graph_cpu_branch_mask_emit_continue_b");
+  graph_deep = append_deep(
+      graph_deep, 108U, 0x08805604U,
+      "graph_cpu_branch_output_report_halfword");
+  graph_deep = append_deep(
+      graph_deep, 108U, 0x088059e0U,
+      "graph_cpu_branch_output_report_return_leaf");
+  graph_deep = append_deep(
+      graph_deep, 110U, 0x0880b214U,
+      "graph_cpu_branch_output_helper_call");
+  graph_deep = append_deep(
+      graph_deep, 110U, 0x0880b52cU,
+      "graph_cpu_branch_output_helper_positive");
+  graph_deep = append_deep(
+      graph_deep, 111U, 0x0880b234U,
+      "graph_cpu_branch_output_helper_emit");
+  graph_deep = append_deep(
+      graph_deep, 111U, 0x0880b23cU,
+      "graph_cpu_branch_output_helper_format");
+
+  const auto graph_worker_backedge =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_deep, 112U,
+          deep_candidate(graph_deep, 112U, 0x0880be28U),
+          "graph_cpu_branch_worker_backedge",
+          {{93U, 0x0880be14U,
+            "graph_cpu_branch_worker_backedge_body"}});
+  check(graph_worker_backedge.succeeded() &&
+            graph_worker_backedge.nodes.size() == 138U,
+        "worker backedge did not bind its existing body: " +
+            graph_worker_backedge.diagnostic);
+  const auto& worker_backedge =
+      std::get<pd::RootedChildBlockPlan>(
+          graph_worker_backedge.nodes[137].plan);
+  const auto& worker_backedge_alias =
+      graph_worker_backedge.existing_aliases.back();
+  check(worker_backedge.request.words ==
+                std::vector<std::uint32_t>{
+                    0x2631ffffU, 0x0621fff9U, 0x2610fffcU} &&
+            worker_backedge_alias.source_node_id == 138U &&
+            worker_backedge_alias.owner_node_id == 93U &&
+            worker_backedge_alias.candidate.pc == 0x0880be14U &&
+            worker_backedge_alias.word_offset == 2U,
+        "worker backedge lost its decoded -7 target or exact wrapper offset");
+  graph_deep = append_deep(
+      graph_worker_backedge, 113U, 0x0880be80U,
+      "graph_cpu_branch_worker_store");
+  graph_deep =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_deep, 113U,
+          deep_candidate(graph_deep, 113U, 0x0880bee8U),
+          "graph_cpu_branch_worker_jump",
+          {{139U, 0x0880be84U,
+            "graph_cpu_branch_worker_store_body"}});
+  check(graph_deep.succeeded() &&
+            graph_deep.nodes.size() == 140U &&
+            graph_deep.existing_aliases.back().source_node_id == 140U &&
+            graph_deep.existing_aliases.back().owner_node_id == 139U &&
+            graph_deep.existing_aliases.back().candidate.pc ==
+                0x0880be84U &&
+            graph_deep.existing_aliases.back().word_offset == 1U,
+        "worker jump did not bind the existing store body: " +
+            graph_deep.diagnostic);
+  graph_deep = append_deep(
+      graph_deep, 114U, 0x0880bf08U,
+      "graph_cpu_branch_worker_likely");
+  graph_deep = append_deep(
+      graph_deep, 114U, 0x0880bf30U,
+      "graph_cpu_branch_worker_tail");
+  graph_deep = append_deep(
+      graph_deep, 115U, 0x0880512cU,
+      "graph_cpu_branch_initialized_call_body");
+  graph_deep = append_deep(
+      graph_deep, 116U, 0x08804d94U,
+      "graph_cpu_branch_initialized_finish_body");
+  graph_deep = append_deep(
+      graph_deep, 116U, 0x088054f4U,
+      "graph_cpu_branch_initialized_finish_test");
+  graph_deep =
+      pd::append_rooted_discovery_child_with_existing_aliases(
+          loaded, catalog, graph_deep, 117U,
+          deep_candidate(graph_deep, 117U, 0x0880bda4U),
+          "graph_cpu_branch_output_loop_dispatch",
+          {{74U, 0x0880bcc0U,
+            "graph_cpu_branch_output_loop_store_body"}});
+  check(graph_deep.succeeded() &&
+            graph_deep.nodes.size() == 146U &&
+            graph_deep.existing_aliases.back().source_node_id == 146U &&
+            graph_deep.existing_aliases.back().owner_node_id == 74U &&
+            graph_deep.existing_aliases.back().candidate.pc ==
+                0x0880bcc0U,
+        "output-loop dispatch did not bind the existing store body: " +
+            graph_deep.diagnostic);
+  check(graph_deep.nodes.size() == 146U,
+        "146-node graph frontier did not retain exact ownership");
+  const auto graph_deep_converged =
+      pd::resolve_rooted_discovery_existing_entries(
+          loaded, catalog, graph_deep,
+          {{127U, 88U, 0x08815bc8U},
+           {130U, 88U, 0x08815bc8U},
+           {131U, 88U, 0x08815bc8U},
+           {138U, 94U, 0x0880be34U},
+           {139U, 138U, 0x0880be28U}});
+  check(graph_deep_converged.succeeded() &&
+            graph_deep_converged.nodes.size() == 146U &&
+            graph_deep_converged.existing_entry_resolutions.size() == 29U,
+        "deep exact-entry convergence did not replay atomically: " +
+            graph_deep_converged.diagnostic);
+  for (const auto& node : graph_deep_converged.nodes) {
+    const auto& edge =
+        std::holds_alternative<pd::RootedChildBlockPlan>(node.plan)
+            ? std::get<pd::RootedChildBlockPlan>(node.plan)
+                  .request.identity.edge
+            : std::get<pd::RootedAliasGroupPlan>(node.plan)
+                  .shared_request.identity.edge;
+    check(edge.size() < 1024U,
+          "deep graph retained a recursively growing edge identity");
+  }
+  for (const auto& alias : graph_deep_converged.existing_aliases) {
+    check(alias.identity.edge.size() < 1024U,
+          "deep graph retained a recursively growing alias identity");
+  }
+  for (const auto& expansion : graph_deep_converged.owner_expansions) {
+    check(expansion.shared_plan.request.identity.edge.size() < 1024U,
+          "deep graph retained a recursively growing expansion identity");
+  }
+  const auto reused_resolved_alias =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, cross_sibling_resolved, 6U,
+          resolved_alias.candidate,
+          "graph_cpu_branch_reused_existing_alias");
+  check(reused_resolved_alias.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidCandidate &&
+            reused_resolved_alias.nodes.empty() &&
+            reused_resolved_alias.existing_aliases.empty(),
+        "replayed existing-host alias did not consume its source edge");
+  auto stale_existing_alias_graph = cross_sibling_resolved;
+  stale_existing_alias_graph.existing_aliases[0].word_offset = 2U;
+  const auto stale_existing_alias_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, stale_existing_alias_graph, 5U,
+          std::get<pd::RootedChildBlockPlan>(
+              stale_existing_alias_graph.nodes[4].plan)
+              .queue_candidates[0],
+          "graph_cpu_branch_after_stale_alias");
+  check(stale_existing_alias_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidGraph &&
+            stale_existing_alias_rejected.root.request.words.empty() &&
+            stale_existing_alias_rejected.nodes.empty() &&
+            stale_existing_alias_rejected.existing_aliases.empty(),
+        "graph replay accepted mutated existing-host alias authority");
+
+  const auto graph_backedge_first =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_sll_alias, 4U,
+          *backedge_candidate, "graph_cpu_branch_backedge_first");
+  check(graph_backedge_first.succeeded() &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_backedge_first.nodes[4].plan)
+                    .queue_candidates.size() == 1U &&
+            std::get<pd::RootedChildBlockPlan>(
+                graph_backedge_first.nodes[4].plan)
+                    .queue_candidates[0]
+                    .pc == 0x08804144U,
+        "reverse-order cross-sibling probe lost the 0x08804144 edge");
+  const auto reverse_cross_sibling_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_backedge_first, 4U,
+          *call_host_candidate, "graph_cpu_branch_call_host_second");
+  check(reverse_cross_sibling_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::OwnershipConflict &&
+            reverse_cross_sibling_rejected.root.request.words.empty() &&
+            reverse_cross_sibling_rejected.nodes.empty() &&
+            reverse_cross_sibling_rejected.diagnostic.find(
+                "pending entry") != std::string::npos,
+        "graph ownership depended on cross-sibling append order");
+
+  const auto reused_candidate =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, graph_call_host, 4U,
+          *call_host_candidate, "graph_cpu_branch_reused_edge");
+  check(reused_candidate.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidCandidate &&
+            reused_candidate.nodes.empty(),
+        "graph-wide discovery consumed one parent edge twice");
+  auto stale_graph = graph_sll_alias;
+  std::get<pd::RootedAliasGroupPlan>(
+      stale_graph.nodes[1].plan)
+      .entries[1]
+      .word_offset ^= 1U;
+  const auto stale_graph_rejected =
+      pd::append_rooted_discovery_child_block(
+          loaded, catalog, stale_graph, 4U,
+          *call_host_candidate, "graph_cpu_branch_stale_graph");
+  check(stale_graph_rejected.status ==
+                pd::RootedDiscoveryGraphStatus::InvalidGraph &&
+            stale_graph_rejected.root.request.words.empty() &&
+            stale_graph_rejected.nodes.empty(),
+        "graph replay accepted mutated earlier alias authority");
+
   auto stale_parent_group = alias_group;
   stale_parent_group.entries[1].word_offset = 2U;
   const auto stale_nested_alias_group =

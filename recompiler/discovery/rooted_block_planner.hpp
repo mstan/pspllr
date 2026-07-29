@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace psprecomp::recompiler::discovery {
@@ -166,6 +167,85 @@ struct RootedAliasGroupPlan final {
   }
 };
 
+enum class RootedDiscoveryGraphStatus : std::uint8_t {
+  Success,
+  InvalidRequest,
+  InvalidRoot,
+  InvalidGraph,
+  InvalidParent,
+  InvalidCandidate,
+  OwnershipConflict,
+};
+
+using RootedDiscoveryNodePlan =
+    std::variant<RootedChildBlockPlan, RootedAliasGroupPlan>;
+
+// Node zero is always the authoritative root snapshot. Stored nodes use
+// stable one-based IDs equal to their index plus one, and may name only an
+// earlier parent. The variant retains the exact plan that was minted from
+// that parent's then-unconsumed frontier.
+struct RootedDiscoveryGraphNode final {
+  std::uint32_t parent_node_id{};
+  RootedDiscoveryNodePlan plan;
+};
+
+struct RootedExistingAliasSymbolBinding final {
+  std::uint32_t owner_node_id{};
+  std::uint32_t pc{};
+  std::string symbol_stem;
+};
+
+struct RootedExistingAliasEntryPlan final {
+  std::uint32_t source_node_id{};
+  std::uint32_t owner_node_id{};
+  RootedQueueCandidate candidate;
+  CBlockIdentity identity;
+  std::uint32_t word_offset{};
+};
+
+struct RootedExistingEntryBinding final {
+  std::uint32_t source_node_id{};
+  std::uint32_t owner_node_id{};
+  std::uint32_t pc{};
+};
+
+struct RootedExistingEntryResolution final {
+  std::uint32_t source_node_id{};
+  std::uint32_t owner_node_id{};
+  RootedQueueCandidate candidate;
+};
+
+struct RootedOwnerExpansionPlan final {
+  std::uint32_t source_node_id{};
+  std::uint32_t owner_node_id{};
+  RootedQueueCandidate candidate;
+  RootedChildBlockPlan shared_plan;
+  std::uint32_t owner_word_offset{};
+  std::vector<RootedExistingAliasEntryPlan> interior_aliases;
+};
+
+struct RootedOwnerExpansionAliasBinding final {
+  std::uint32_t source_node_id{};
+  std::uint32_t pc{};
+  std::string symbol_stem;
+};
+
+struct RootedDiscoveryGraphPlan final {
+  RootedDiscoveryGraphStatus status{
+      RootedDiscoveryGraphStatus::InvalidRequest};
+  RootedMainBlockPlan root;
+  std::vector<RootedDiscoveryGraphNode> nodes;
+  std::vector<RootedExistingAliasEntryPlan> existing_aliases;
+  std::vector<RootedExistingEntryResolution>
+      existing_entry_resolutions;
+  std::vector<RootedOwnerExpansionPlan> owner_expansions;
+  std::string diagnostic;
+
+  [[nodiscard]] bool succeeded() const noexcept {
+    return status == RootedDiscoveryGraphStatus::Success;
+  }
+};
+
 // Plans exactly one non-recursive Main block rooted at an authoritative
 // catalog entry from offline byte-owned storage. This reads at most 128
 // file-backed executable words and returns the shortest prefix ending in a
@@ -245,6 +325,71 @@ plan_one_rooted_alias_group_child_block(
     const RootedChildBlockPlan& supplied_parent,
     const RootedAliasGroupPlan& supplied_parent_group,
     std::string group_symbol_stem,
+    std::vector<RootedAliasSymbolBinding> entry_symbols);
+
+// Starts a replayable graph-wide authority from one exact rooted plan. Every
+// later append re-catalogs the image, replans the root, and topologically
+// replays every stored node before considering the new request.
+[[nodiscard]] RootedDiscoveryGraphPlan plan_rooted_discovery_graph(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedMainBlockPlan& supplied_root);
+
+// Atomically appends one ordinary child from an exact, unconsumed candidate
+// of any existing node. Ownership spans, symbols, and pending candidates are
+// checked across the complete replayed graph, not only along the parent path.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_child_block(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem);
+
+// Appends one child and, in the same atomic transaction, consumes any named
+// outgoing candidates as new declared entry wrappers inside already owned
+// graph spans or the new child's own exact natural span. This is the only
+// admission path for a newly discovered cross-sibling or self-interior edge;
+// no bytes are re-owned.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_child_with_existing_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem,
+    std::vector<RootedExistingAliasSymbolBinding> alias_symbols);
+
+// Atomically consumes exact pending candidates that converge on entry PCs
+// already declared by graph owners. No bytes or symbols are added. Replay
+// revalidates the exact source candidate, owner entry, and shared immutable
+// artifact evidence before retaining each resolution.
+[[nodiscard]] RootedDiscoveryGraphPlan
+resolve_rooted_discovery_existing_entries(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::vector<RootedExistingEntryBinding> bindings);
+
+// Atomically expands one existing owner backward to an earlier pending entry
+// whose natural block ends at the exact same terminal/frontier and contains
+// the old owner as a word-for-word suffix. The owner node ID and all child
+// references remain stable; the old symbol becomes a suffix wrapper and the
+// supplied symbol names the expanded shared host.
+[[nodiscard]] RootedDiscoveryGraphPlan
+expand_rooted_discovery_owner_backward(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t source_node_id, std::uint32_t candidate_pc,
+    std::uint32_t owner_node_id, std::string expanded_host_symbol_stem,
+    std::vector<RootedOwnerExpansionAliasBinding> interior_aliases = {});
+
+// Atomically consumes an existing node's complete two-candidate frontier as
+// one exact suffix-sharing alias group. Both alias entry PCs become declared
+// entries in the new shared ownership span.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_alias_group(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id, std::string group_symbol_stem,
     std::vector<RootedAliasSymbolBinding> entry_symbols);
 
 }  // namespace psprecomp::recompiler::discovery

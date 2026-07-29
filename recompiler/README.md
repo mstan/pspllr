@@ -18,7 +18,13 @@ A second bounded seam can consume exactly one two-candidate child frontier
 when the higher candidate is an exact interior suffix of the lower host. It
 returns one grouped-alias host plus two wrapper identities, preserving the
 plan-of-record rule that an interior entry is never a hard cap or independent
-walk root. Shared-body emission and registration remain separate work.
+walk root. A replayable graph authority now generalizes that seam across
+ordinary children, suffix groups, self/cross-owner wrappers, exact-entry
+convergence, and stable-ID backward owner expansion. The hash-pinned
+`cpu_branch.prx` regression retains 146 nodes, four expansions, and 29
+converged edges. Shared-body emission, provenance-safe successor binding,
+registry construction, indirect resolution, and recursive completion remain
+separate work.
 
 The decoder is shared with the runtime interpreter and canonical re-encoder.
 Main Allegrex and Media Engine select distinct profiles. Authoritative or

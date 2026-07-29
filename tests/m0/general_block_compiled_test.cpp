@@ -25,6 +25,48 @@ extern "C" int psprecomp_generated_general_main_bnel_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_lui_delay_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sll_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sltu_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sw_delay_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lbu_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_subu_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lw_delay_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_slti_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sltiu_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_andi_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sb_delay_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sllv_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_bltz_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_or_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_likely_lw_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ext_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_seb_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_nor_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_srl_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lh_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_bgez_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_bgtz_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" const PspCompiledProgramManifestV1*
 psprecomp_general_main_mixed_manifest(void);
 extern "C" std::uint32_t psprecomp_general_main_mixed_invoke(
@@ -63,24 +105,31 @@ class TestMemory final : public pcpu::Memory {
             const std::uint32_t size, std::uint32_t& value,
             pcpu::MemoryFault& fault) override {
     ++loads;
-    if (size != 4U || (address & 3U) != 0U) {
+    if ((size != 1U && size != 2U && size != 4U) ||
+        (size == 2U && (address & 1U) != 0U) ||
+        (size == 4U && (address & 3U) != 0U)) {
       fault = {pcpu::MemoryFaultKind::AddressError, address,
                "invalid scalar load"};
       return false;
     }
-    return read(address, value, fault);
+    if (!read(address, value, fault)) return false;
+    if (size == 1U) value &= UINT32_C(0xff);
+    if (size == 2U) value &= UINT32_C(0xffff);
+    return true;
   }
 
   bool store(const pcpu::CpuState&, const std::uint32_t address,
              const std::uint32_t value, const std::uint32_t size,
              pcpu::MemoryFault& fault) override {
     ++stores;
-    if (size != 4U || (address & 3U) != 0U) {
+    if ((size != 1U && size != 4U) ||
+        (size == 4U && (address & 3U) != 0U)) {
       fault = {pcpu::MemoryFaultKind::AddressError, address,
                "invalid scalar store"};
       return false;
     }
-    words[address] = value;
+    words[address] =
+        size == 1U ? value & UINT32_C(0xff) : value;
     return true;
   }
 
@@ -378,11 +427,1067 @@ void generated_lui_delay_differential() {
         "generated BEQ+LUI did not guard its live delay");
 }
 
+void generated_sll_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003200);
+  constexpr std::uint32_t kWord = UINT32_C(0x00023a80);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(1), UINT32_C(0x00400001),
+        UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_sll_compiled");
+    expected.write_gpr(2U, value);
+    expected.write_gpr(7U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SLL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_sll_compiled");
+    compiled.write_gpr(2U, value);
+    compiled.write_gpr(7U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_sll_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              memory.fetches == 1U &&
+              compiled.read_gpr(7U) == (value << 10U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SLL diverged from the interpreter");
+  }
+
+  auto compiled = likely_state(kPc, "general_main_sll_compiled");
+  compiled.write_gpr(2U, UINT32_C(0x12345678));
+  compiled.write_gpr(7U, UINT32_C(0xfeedface));
+  const auto before = compiled;
+  TestMemory memory;
+  memory.words[kPc] = kWord ^ UINT32_C(0x00000040);
+  PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_sll_compiled(
+            &runtime, &output) == 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            output.retired_instructions == 0U &&
+            output.raw_word == (kWord ^ UINT32_C(0x00000040)) &&
+            output.expected_word == kWord && memory.fetches == 1U &&
+            pcpu::same_cpu_state(compiled, before) &&
+            runtime.quiescent_for_handoff(),
+        "generated SLL mutation crossed its guarded live word");
+}
+
+void generated_sltu_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003300);
+  constexpr std::uint32_t kWord = UINT32_C(0x0214102b);
+  struct Case final {
+    std::uint32_t left;
+    std::uint32_t right;
+  };
+  const std::array<Case, 6U> cases{{
+      {UINT32_C(0), UINT32_C(0)},
+      {UINT32_C(0), UINT32_C(1)},
+      {UINT32_C(1), UINT32_C(0)},
+      {UINT32_C(0x7fffffff), UINT32_C(0x80000000)},
+      {UINT32_C(0x80000000), UINT32_C(0x7fffffff)},
+      {UINT32_C(0xffffffff), UINT32_C(0xffffffff)},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    auto expected = likely_state(kPc, "general_main_sltu_compiled");
+    expected.write_gpr(16U, test.left);
+    expected.write_gpr(20U, test.right);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SLTU interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_sltu_compiled");
+    compiled.write_gpr(16U, test.left);
+    compiled.write_gpr(20U, test.right);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_sltu_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              memory.fetches == 1U &&
+              compiled.read_gpr(2U) ==
+                  (test.left < test.right ? 1U : 0U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SLTU diverged from the interpreter");
+  }
+
+  auto compiled = likely_state(kPc, "general_main_sltu_compiled");
+  compiled.write_gpr(16U, UINT32_C(1));
+  compiled.write_gpr(20U, UINT32_C(2));
+  compiled.write_gpr(2U, UINT32_C(0xfeedface));
+  const auto before = compiled;
+  TestMemory memory;
+  memory.words[kPc] = kWord ^ UINT32_C(0x00000800);
+  PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_sltu_compiled(
+            &runtime, &output) == 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            output.retired_instructions == 0U &&
+            output.raw_word == (kWord ^ UINT32_C(0x00000800)) &&
+            output.expected_word == kWord && memory.fetches == 1U &&
+            pcpu::same_cpu_state(compiled, before) &&
+            runtime.quiescent_for_handoff(),
+        "generated SLTU mutation crossed its guarded live word");
+}
+
+void generated_slti_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003900);
+  constexpr std::uint32_t kWord = UINT32_C(0x28620020);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(31), UINT32_C(32),
+        UINT32_C(0x7fffffff), UINT32_C(0x80000000),
+        UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_slti_compiled");
+    expected.write_gpr(3U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SLTI interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_slti_compiled");
+    compiled.write_gpr(3U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto signed_less =
+        (value ^ UINT32_C(0x80000000)) <
+        (UINT32_C(32) ^ UINT32_C(0x80000000));
+    check(psprecomp_generated_general_main_slti_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              memory.fetches == 1U &&
+              compiled.read_gpr(2U) == (signed_less ? 1U : 0U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SLTI diverged from the interpreter");
+  }
+
+  auto compiled = likely_state(kPc, "general_main_slti_compiled");
+  compiled.write_gpr(3U, UINT32_C(31));
+  compiled.write_gpr(2U, UINT32_C(0xfeedface));
+  const auto before = compiled;
+  TestMemory memory;
+  memory.words[kPc] = kWord ^ UINT32_C(1);
+  PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_slti_compiled(
+            &runtime, &output) == 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            output.retired_instructions == 0U &&
+            output.raw_word == (kWord ^ UINT32_C(1)) &&
+            output.expected_word == kWord && memory.fetches == 1U &&
+            pcpu::same_cpu_state(compiled, before) &&
+            runtime.quiescent_for_handoff(),
+        "generated SLTI mutation crossed its guarded live word");
+}
+
+void generated_sltiu_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003a00);
+  constexpr std::uint32_t kWord = UINT32_C(0x2c62ffff);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0x7fffffff),
+        UINT32_C(0xfffffffe), UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_sltiu_compiled");
+    expected.write_gpr(3U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SLTIU interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_sltiu_compiled");
+    compiled.write_gpr(3U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_sltiu_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              compiled.read_gpr(2U) ==
+                  (value < UINT32_C(0xffffffff) ? 1U : 0U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SLTIU diverged from the interpreter");
+  }
+}
+
+void generated_andi_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003b00);
+  constexpr std::uint32_t kWord = UINT32_C(0x30628001);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0xffffffff),
+        UINT32_C(0x12345678), UINT32_C(0x00008001)}) {
+    auto expected = likely_state(kPc, "general_main_andi_compiled");
+    expected.write_gpr(3U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "ANDI interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_andi_compiled");
+    compiled.write_gpr(3U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_andi_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              compiled.read_gpr(2U) ==
+                  (value & UINT32_C(0x00008001)) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated ANDI diverged from the interpreter");
+  }
+}
+
+void generated_sb_delay_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003c00);
+  constexpr std::uint32_t kJal = UINT32_C(0x0c000f40);
+  constexpr std::uint32_t kDelay = UINT32_C(0xa3a40400);
+  constexpr std::uint32_t kStack = UINT32_C(0x00004003);
+  constexpr std::uint32_t kAddress = kStack + UINT32_C(0x400);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto make_state = [=] {
+    auto state = likely_state(kPc, "general_main_sb_delay_compiled");
+    state.write_gpr(29U, kStack);
+    state.write_gpr(4U, UINT32_C(0x123456a5));
+    return state;
+  };
+  auto make_memory = [=] {
+    TestMemory memory;
+    memory.words[kPc] = kJal;
+    memory.words[kPc + 4U] = kDelay;
+    return memory;
+  };
+
+  auto expected = make_state();
+  auto expected_memory = make_memory();
+  for (std::size_t index = 0U; index < 2U; ++index) {
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SB-delay interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+  }
+
+  auto compiled = make_state();
+  auto memory = make_memory();
+  PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_sb_delay_compiled(
+            &runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 2U &&
+            memory.stores == 1U &&
+            memory.words[kAddress] == UINT32_C(0xa5) &&
+            memory.words == expected_memory.words &&
+            pcpu::same_cpu_state(compiled, expected) &&
+            runtime.quiescent_for_handoff(),
+        "generated JAL+SB diverged from the interpreter");
+
+  auto mutated = make_state();
+  auto mutated_memory = make_memory();
+  mutated_memory.words[kPc + 4U] ^= UINT32_C(1);
+  PspCompiledRuntime mutated_runtime(mutated, mutated_memory, timing, 2U);
+  PspCompiledExitV1 mutated_output{};
+  check(psprecomp_generated_general_main_sb_delay_compiled(
+            &mutated_runtime, &mutated_output) == 0 &&
+            mutated_output.reason ==
+                PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            mutated_output.retired_instructions == 1U &&
+            mutated_memory.stores == 0U &&
+            mutated_memory.words.find(kAddress) ==
+                mutated_memory.words.end() &&
+            mutated_runtime.quiescent_for_handoff(),
+        "generated JAL+SB mutation crossed its guarded delay word");
+}
+
+void generated_sllv_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003d00);
+  constexpr std::uint32_t kWord = UINT32_C(0x00c23804);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  struct Case final {
+    std::uint32_t value;
+    std::uint32_t amount;
+  };
+  const std::array<Case, 5U> cases{{
+      {UINT32_C(1), UINT32_C(0)},
+      {UINT32_C(1), UINT32_C(31)},
+      {UINT32_C(1), UINT32_C(32)},
+      {UINT32_C(0x80000001), UINT32_C(33)},
+      {UINT32_C(0xffffffff), UINT32_C(63)},
+  }};
+
+  for (const auto& test : cases) {
+    auto expected = likely_state(kPc, "general_main_sllv_compiled");
+    expected.write_gpr(2U, test.value);
+    expected.write_gpr(6U, test.amount);
+    expected.write_gpr(7U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SLLV interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_sllv_compiled");
+    compiled.write_gpr(2U, test.value);
+    compiled.write_gpr(6U, test.amount);
+    compiled.write_gpr(7U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_sllv_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(7U) ==
+                  (test.value << (test.amount & 31U)) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SLLV diverged from the interpreter");
+  }
+}
+
+void generated_bltz_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003e00);
+  constexpr std::uint32_t kBranch = UINT32_C(0x06200002);
+  constexpr std::uint32_t kDelay = UINT32_C(0x00000000);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0x7fffffff),
+        UINT32_C(0x80000000), UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_bltz_compiled");
+    expected.write_gpr(17U, value);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kBranch;
+    expected_memory.words[kPc + 4U] = kDelay;
+    for (std::size_t index = 0U; index < 2U; ++index) {
+      const auto step = interpreter.step(expected, expected_memory);
+      check(step.status == pcpu::StepStatus::Retired,
+            "BLTZ interpreter reference did not retire");
+      expected.retired_cycles += timing.cost(step.instruction);
+    }
+
+    auto compiled = likely_state(kPc, "general_main_bltz_compiled");
+    compiled.write_gpr(17U, value);
+    TestMemory memory;
+    memory.words[kPc] = kBranch;
+    memory.words[kPc + 4U] = kDelay;
+    PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_bltz_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 2U &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated BLTZ diverged from the interpreter");
+  }
+}
+
+void generated_or_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003f00);
+  constexpr std::uint32_t kWord = UINT32_C(0x00a72825);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  struct Case final {
+    std::uint32_t left;
+    std::uint32_t right;
+  };
+  const std::array<Case, 4U> cases{{
+      {UINT32_C(0), UINT32_C(0)},
+      {UINT32_C(0x0f0f0f0f), UINT32_C(0xf0f0f0f0)},
+      {UINT32_C(0x80000000), UINT32_C(1)},
+      {UINT32_C(0xffffffff), UINT32_C(0x12345678)},
+  }};
+
+  for (const auto& test : cases) {
+    auto expected = likely_state(kPc, "general_main_or_compiled");
+    expected.write_gpr(5U, test.left);
+    expected.write_gpr(7U, test.right);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "OR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_or_compiled");
+    compiled.write_gpr(5U, test.left);
+    compiled.write_gpr(7U, test.right);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_or_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(5U) == (test.left | test.right) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated OR diverged from the interpreter");
+  }
+}
+
+void generated_likely_lw_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004000);
+  constexpr std::uint32_t kBranch = UINT32_C(0x50220002);
+  constexpr std::uint32_t kDelay = UINT32_C(0x8c830000);
+  constexpr std::uint32_t kAddress = UINT32_C(0x00005000);
+  constexpr std::uint32_t kValue = UINT32_C(0x89abcdef);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const bool taken : {false, true}) {
+    auto make_state = [=] {
+      auto state =
+          likely_state(kPc, "general_main_likely_lw_compiled");
+      state.write_gpr(1U, UINT32_C(7));
+      state.write_gpr(2U, taken ? UINT32_C(7) : UINT32_C(8));
+      state.write_gpr(3U, UINT32_C(0xfeedface));
+      state.write_gpr(4U, kAddress);
+      return state;
+    };
+    auto make_memory = [=] {
+      TestMemory memory;
+      memory.words[kPc] = kBranch;
+      memory.words[kPc + 4U] = kDelay;
+      memory.words[kAddress] = kValue;
+      return memory;
+    };
+
+    auto expected = make_state();
+    auto expected_memory = make_memory();
+    const auto step_count = taken ? 2U : 1U;
+    for (std::size_t index = 0U; index < step_count; ++index) {
+      const auto step = interpreter.step(expected, expected_memory);
+      check(step.status == pcpu::StepStatus::Retired,
+            "likely-LW interpreter reference did not retire");
+      expected.retired_cycles += timing.cost(step.instruction);
+    }
+
+    auto compiled = make_state();
+    auto memory = make_memory();
+    PspCompiledRuntime runtime(compiled, memory, timing, step_count);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_likely_lw_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == step_count &&
+              memory.loads == (taken ? 1U : 0U) &&
+              compiled.read_gpr(3U) ==
+                  (taken ? kValue : UINT32_C(0xfeedface)) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated BEQL+LW diverged from the interpreter");
+  }
+}
+
+void generated_ext_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004100);
+  constexpr std::uint32_t kWord = UINT32_C(0x7c622100);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0xffffffff),
+        UINT32_C(0x12345678), UINT32_C(0x000001f0)}) {
+    auto expected = likely_state(kPc, "general_main_ext_compiled");
+    expected.write_gpr(3U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "EXT interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_ext_compiled");
+    compiled.write_gpr(3U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_ext_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(2U) == ((value >> 4U) & 31U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated EXT diverged from the interpreter");
+  }
+}
+
+void generated_seb_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004200);
+  constexpr std::uint32_t kWord = UINT32_C(0x7c052420);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0x7f), UINT32_C(0x80),
+        UINT32_C(0xff), UINT32_C(0x123456a5)}) {
+    auto expected = likely_state(kPc, "general_main_seb_compiled");
+    expected.write_gpr(5U, value);
+    expected.write_gpr(4U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SEB interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_seb_compiled");
+    compiled.write_gpr(5U, value);
+    compiled.write_gpr(4U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto expected_value =
+        ((value & UINT32_C(0xff)) ^ UINT32_C(0x80)) -
+        UINT32_C(0x80);
+    check(psprecomp_generated_general_main_seb_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(4U) == expected_value &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SEB diverged from the interpreter");
+  }
+}
+
+void generated_nor_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004300);
+  constexpr std::uint32_t kWord = UINT32_C(0x00071027);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(1), UINT32_C(0x80000000),
+        UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_nor_compiled");
+    expected.write_gpr(7U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "NOR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_nor_compiled");
+    compiled.write_gpr(7U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_nor_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(2U) == ~value &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated NOR diverged from the interpreter");
+  }
+}
+
+void generated_srl_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004400);
+  constexpr std::uint32_t kWord = UINT32_C(0x000610c2);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(1), UINT32_C(0x80000000),
+        UINT32_C(0xffffffff)}) {
+    auto expected = likely_state(kPc, "general_main_srl_compiled");
+    expected.write_gpr(6U, value);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SRL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_srl_compiled");
+    compiled.write_gpr(6U, value);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_srl_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              compiled.read_gpr(2U) == (value >> 3U) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SRL diverged from the interpreter");
+  }
+}
+
+void generated_lh_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00004500);
+  constexpr std::uint32_t kWord = UINT32_C(0x8482000c);
+  constexpr std::uint32_t kBase = UINT32_C(0x00005000);
+  constexpr std::uint32_t kAddress = kBase + UINT32_C(12);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0x7fff), UINT32_C(0x8000),
+        UINT32_C(0xffff), UINT32_C(0x1234a5c3)}) {
+    auto expected = likely_state(kPc, "general_main_lh_compiled");
+    expected.write_gpr(4U, kBase);
+    expected.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[kAddress] = value;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "LH interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_lh_compiled");
+    compiled.write_gpr(4U, kBase);
+    compiled.write_gpr(2U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[kAddress] = value;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto low = value & UINT32_C(0xffff);
+    const auto signed_value =
+        (low ^ UINT32_C(0x8000)) - UINT32_C(0x8000);
+    check(psprecomp_generated_general_main_lh_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              memory.loads == 1U &&
+              compiled.read_gpr(2U) == signed_value &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated LH diverged from the interpreter");
+  }
+}
+
+void generated_signed_branch_differential() {
+  struct BranchCase final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* symbol;
+    int (*generated)(PspCompiledRuntime*, PspCompiledExitV1*);
+  };
+  const std::array<BranchCase, 2U> branches{{
+      {UINT32_C(0x00004600), UINT32_C(0x04610002),
+       "general_main_bgez_compiled",
+       psprecomp_generated_general_main_bgez_compiled},
+      {UINT32_C(0x00004700), UINT32_C(0x1c600002),
+       "general_main_bgtz_compiled",
+       psprecomp_generated_general_main_bgtz_compiled},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& branch : branches) {
+    for (const auto value :
+         {UINT32_C(0), UINT32_C(1), UINT32_C(0x7fffffff),
+          UINT32_C(0x80000000), UINT32_C(0xffffffff)}) {
+      auto expected = likely_state(branch.pc, branch.symbol);
+      expected.write_gpr(3U, value);
+      TestMemory expected_memory;
+      expected_memory.words[branch.pc] = branch.word;
+      expected_memory.words[branch.pc + 4U] = UINT32_C(0);
+      for (std::size_t index = 0U; index < 2U; ++index) {
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              "signed branch interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+      }
+
+      auto compiled = likely_state(branch.pc, branch.symbol);
+      compiled.write_gpr(3U, value);
+      TestMemory memory;
+      memory.words[branch.pc] = branch.word;
+      memory.words[branch.pc + 4U] = UINT32_C(0);
+      PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+      PspCompiledExitV1 output{};
+      check(branch.generated(&runtime, &output) != 0 &&
+                output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+                output.retired_instructions == 2U &&
+                pcpu::same_cpu_state(compiled, expected) &&
+                runtime.quiescent_for_handoff(),
+            "generated signed branch diverged from the interpreter");
+    }
+  }
+}
+
+void generated_sw_delay_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003400);
+  constexpr std::uint32_t kJal = UINT32_C(0x0c000d40);
+  constexpr std::uint32_t kDelay = UINT32_C(0xafbf0004);
+  constexpr std::uint32_t kTarget = UINT32_C(0x00003500);
+  constexpr std::uint32_t kLink = kPc + UINT32_C(8);
+  constexpr std::uint32_t kStack = UINT32_C(0x00004000);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto make_state = [=] {
+    auto state = likely_state(kPc, "general_main_sw_delay_compiled");
+    state.write_gpr(29U, kStack);
+    state.write_gpr(31U, UINT32_C(0xfeedface));
+    return state;
+  };
+  auto make_memory = [=] {
+    TestMemory memory;
+    memory.words[kPc] = kJal;
+    memory.words[kPc + 4U] = kDelay;
+    return memory;
+  };
+
+  auto expected = make_state();
+  auto expected_memory = make_memory();
+  for (std::size_t index = 0U; index < 2U; ++index) {
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SW-delay interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+  }
+  auto compiled = make_state();
+  auto memory = make_memory();
+  PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_sw_delay_compiled(
+            &runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 2U &&
+            memory.fetches == 2U && memory.stores == 1U &&
+            memory.words[kStack + 4U] == kLink &&
+            compiled.pc == kTarget &&
+            pcpu::same_cpu_state(compiled, expected) &&
+            memory.words == expected_memory.words &&
+            runtime.quiescent_for_handoff(),
+        "generated JAL+SW delay diverged from the interpreter");
+
+  auto split_expected = make_state();
+  auto split_expected_memory = make_memory();
+  const auto split_step =
+      interpreter.step(split_expected, split_expected_memory);
+  check(split_step.status == pcpu::StepStatus::Retired,
+        "split SW-delay interpreter did not retire JAL");
+  split_expected.retired_cycles += timing.cost(split_step.instruction);
+  auto split = make_state();
+  auto split_memory = make_memory();
+  PspCompiledRuntime split_runtime(split, split_memory, timing, 1U);
+  PspCompiledExitV1 split_output{};
+  check(psprecomp_generated_general_main_sw_delay_compiled(
+            &split_runtime, &split_output) == 0 &&
+            split_output.reason ==
+                PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+            split_output.retired_instructions == 1U &&
+            split_memory.fetches == 1U && split_memory.stores == 0U &&
+            pcpu::same_cpu_state(split, split_expected) &&
+            split.pc == kPc + 4U && split.next_pc == kTarget &&
+            split.in_delay_slot && split.read_gpr(31U) == kLink &&
+            split_runtime.quiescent_for_handoff(),
+        "generated JAL crossed its exact SW-delay budget frontier");
+
+  auto mutated = make_state();
+  auto mutated_memory = make_memory();
+  mutated_memory.words[kPc + 4U] = kDelay ^ UINT32_C(1);
+  PspCompiledRuntime mutated_runtime(
+      mutated, mutated_memory, timing, 2U);
+  PspCompiledExitV1 mutated_output{};
+  check(psprecomp_generated_general_main_sw_delay_compiled(
+            &mutated_runtime, &mutated_output) == 0 &&
+            mutated_output.reason ==
+                PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            mutated_output.retired_instructions == 1U &&
+            mutated_output.raw_word == (kDelay ^ UINT32_C(1)) &&
+            mutated_output.expected_word == kDelay &&
+            mutated_memory.fetches == 2U &&
+            mutated_memory.stores == 0U &&
+            pcpu::same_cpu_state(mutated, split_expected) &&
+            mutated_runtime.quiescent_for_handoff(),
+        "mutated generated SW delay crossed its guarded live word");
+}
+
+void generated_lbu_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003600);
+  constexpr std::uint32_t kWord = UINT32_C(0x90830000);
+  constexpr std::uint32_t kAddress = UINT32_C(0x00005001);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto value :
+       {UINT32_C(0), UINT32_C(0x7f), UINT32_C(0x80),
+        UINT32_C(0xff), UINT32_C(0x123456ab)}) {
+    auto expected = likely_state(kPc, "general_main_lbu_compiled");
+    expected.write_gpr(4U, kAddress);
+    expected.write_gpr(3U, UINT32_C(0xfeedface));
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[kAddress] = value;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "LBU interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_lbu_compiled");
+    compiled.write_gpr(4U, kAddress);
+    compiled.write_gpr(3U, UINT32_C(0xfeedface));
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[kAddress] = value;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_lbu_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              memory.fetches == 1U && memory.loads == 1U &&
+              compiled.read_gpr(3U) == (value & UINT32_C(0xff)) &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated LBU diverged from the interpreter");
+  }
+
+  auto compiled = likely_state(kPc, "general_main_lbu_compiled");
+  compiled.write_gpr(4U, kAddress);
+  compiled.write_gpr(3U, UINT32_C(0xfeedface));
+  const auto before = compiled;
+  TestMemory memory;
+  memory.words[kPc] = kWord ^ UINT32_C(0x00010000);
+  memory.words[kAddress] = UINT32_C(0xab);
+  PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_lbu_compiled(
+            &runtime, &output) == 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            output.retired_instructions == 0U &&
+            output.raw_word == (kWord ^ UINT32_C(0x00010000)) &&
+            output.expected_word == kWord && memory.fetches == 1U &&
+            memory.loads == 0U &&
+            pcpu::same_cpu_state(compiled, before) &&
+            runtime.quiescent_for_handoff(),
+        "generated LBU mutation reached memory or changed its destination");
+}
+
+void generated_subu_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003700);
+  constexpr std::uint32_t kWord = UINT32_C(0x00821023);
+  struct Case final {
+    std::uint32_t left;
+    std::uint32_t right;
+  };
+  const std::array<Case, 5U> cases{{
+      {UINT32_C(0), UINT32_C(0)},
+      {UINT32_C(1), UINT32_C(2)},
+      {UINT32_C(0), UINT32_C(0xffffffff)},
+      {UINT32_C(0x80000000), UINT32_C(1)},
+      {UINT32_C(0xffffffff), UINT32_C(0x7fffffff)},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    auto expected = likely_state(kPc, "general_main_subu_compiled");
+    expected.write_gpr(4U, test.left);
+    expected.write_gpr(2U, test.right);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "SUBU interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_subu_compiled");
+    compiled.write_gpr(4U, test.left);
+    compiled.write_gpr(2U, test.right);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_subu_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U &&
+              compiled.read_gpr(2U) == test.left - test.right &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SUBU diverged from the interpreter");
+  }
+}
+
+void generated_lw_delay_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003800);
+  constexpr std::uint32_t kJal = UINT32_C(0x0c000e40);
+  constexpr std::uint32_t kDelay = UINT32_C(0x8fbf0004);
+  constexpr std::uint32_t kTarget = UINT32_C(0x00003900);
+  constexpr std::uint32_t kLink = kPc + UINT32_C(8);
+  constexpr std::uint32_t kStack = UINT32_C(0x00006000);
+  constexpr std::uint32_t kLoadedRa = UINT32_C(0x12345678);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto make_state = [=] {
+    auto state = likely_state(kPc, "general_main_lw_delay_compiled");
+    state.write_gpr(29U, kStack);
+    state.write_gpr(31U, UINT32_C(0xfeedface));
+    return state;
+  };
+  auto make_memory = [=] {
+    TestMemory memory;
+    memory.words[kPc] = kJal;
+    memory.words[kPc + 4U] = kDelay;
+    memory.words[kStack + 4U] = kLoadedRa;
+    return memory;
+  };
+
+  auto expected = make_state();
+  auto expected_memory = make_memory();
+  for (std::size_t index = 0U; index < 2U; ++index) {
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "LW-delay interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+  }
+  auto compiled = make_state();
+  auto memory = make_memory();
+  PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_lw_delay_compiled(
+            &runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 2U &&
+            memory.fetches == 2U && memory.loads == 1U &&
+            compiled.read_gpr(31U) == kLoadedRa &&
+            compiled.pc == kTarget &&
+            pcpu::same_cpu_state(compiled, expected) &&
+            runtime.quiescent_for_handoff(),
+        "generated JAL+LW delay lost delay-after-link ordering");
+
+  auto split_expected = make_state();
+  auto split_expected_memory = make_memory();
+  const auto split_step =
+      interpreter.step(split_expected, split_expected_memory);
+  check(split_step.status == pcpu::StepStatus::Retired,
+        "split LW-delay interpreter did not retire JAL");
+  split_expected.retired_cycles += timing.cost(split_step.instruction);
+  auto split = make_state();
+  auto split_memory = make_memory();
+  PspCompiledRuntime split_runtime(split, split_memory, timing, 1U);
+  PspCompiledExitV1 split_output{};
+  check(psprecomp_generated_general_main_lw_delay_compiled(
+            &split_runtime, &split_output) == 0 &&
+            split_output.reason ==
+                PSPRECOMP_COMPILED_EXIT_INSTRUCTION_BUDGET &&
+            split_output.retired_instructions == 1U &&
+            split_memory.loads == 0U &&
+            split.read_gpr(31U) == kLink &&
+            pcpu::same_cpu_state(split, split_expected) &&
+            split_runtime.quiescent_for_handoff(),
+        "generated JAL crossed its exact LW-delay budget frontier");
+
+  auto mutated = make_state();
+  auto mutated_memory = make_memory();
+  mutated_memory.words[kPc + 4U] = kDelay ^ UINT32_C(1);
+  PspCompiledRuntime mutated_runtime(
+      mutated, mutated_memory, timing, 2U);
+  PspCompiledExitV1 mutated_output{};
+  check(psprecomp_generated_general_main_lw_delay_compiled(
+            &mutated_runtime, &mutated_output) == 0 &&
+            mutated_output.reason ==
+                PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH &&
+            mutated_output.retired_instructions == 1U &&
+            mutated_memory.loads == 0U &&
+            pcpu::same_cpu_state(mutated, split_expected) &&
+            mutated_runtime.quiescent_for_handoff(),
+        "mutated generated LW delay reached data memory");
+}
+
 }  // namespace
 
 int main() {
   generated_likely_branch_differential();
   generated_lui_delay_differential();
+  generated_sll_differential();
+  generated_sltu_differential();
+  generated_slti_differential();
+  generated_sltiu_differential();
+  generated_andi_differential();
+  generated_sb_delay_differential();
+  generated_sllv_differential();
+  generated_bltz_differential();
+  generated_or_differential();
+  generated_likely_lw_differential();
+  generated_ext_differential();
+  generated_seb_differential();
+  generated_nor_differential();
+  generated_srl_differential();
+  generated_lh_differential();
+  generated_signed_branch_differential();
+  generated_sw_delay_differential();
+  generated_lbu_differential();
+  generated_subu_differential();
+  generated_lw_delay_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   auto expected = initial_state();

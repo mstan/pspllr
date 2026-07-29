@@ -268,7 +268,7 @@ corpus-harness `test_main`. That root-plan path does not consume a queue, walk
 a CFG, register code, or read attached bytes.
 
 The one-child tests then revalidate the complete parent and exact candidate
-before consuming a single static edge. They cover canonical `prx-child-v1`
+before consuming a single static edge. They cover bounded `prx-child-v2`
 identity, byte-identical direct emission, parent/candidate mutation,
 cross-provenance rejection, invalid/reused symbols, self-loop deduplication,
 delay/body/backward overlap handling, parent-exclusive-end admission,
@@ -293,6 +293,35 @@ The next exact frontier repeats the alias geometry at `0x08804114` and
 pins the five-word host through `BEQ 0x08804120` and `LUI 0x08804124`, suffix
 offset one, and the unconsumed `0x08804128`/`0x08804130` frontier. Mutated
 parent-group evidence fails atomically.
+
+Graph-wide discovery tests then replay the root, child, and both earlier alias
+groups before consuming `0x08804128`/`0x08804130` as a third suffix-sharing
+cohort. They pin the six relocated words, the interior offset of two words,
+the nonzero `SLL a3,v0,10` lowering and compiled/interpreter differential,
+the `BEQL` plus `LUI` delay, and its
+`0x08804140`/`0x0880416c` frontier. The `0x08804140` call host is admitted,
+but adding the `0x0880416c` sibling is rejected because its `0x08804144`
+target enters the call host's undeclared interior. Reversing the append order
+is rejected when the call host would capture that already-pending entry.
+The host-first atomic resolution path then retains the call host bytes,
+appends the `0x0880416c` child, and consumes `0x08804144` as a word-offset-one
+`prx-existing-alias-v2` wrapper. Mutated earlier nodes or wrapper evidence,
+reused candidates, stale edge evidence, and cross-sibling symbol reuse all
+fail without exposing a partial graph.
+
+The same graph test now advances the hash-pinned `cpu_branch.prx` corpus to
+146 nodes. It exercises four backward owner expansions with stable node IDs,
+prefix-interior alias admission in the expansion transaction, self and
+cross-owner wrappers (including `0x0880be84` and `0x0880bcc0`), and 29
+exact-entry convergence records. A graph-wide edge-size assertion rejects
+the former exponential ancestry encoding. Mutated expansion offsets and
+convergence owners fail graph replay atomically. The
+newly admitted real blocks drive generated-C/interpreter differentials for
+`SLTI`, `SLTIU`, `ANDI`, `SLLV`, `OR`, `EXT`, `SEB`, `NOR`, `SRL`, `LH`,
+`SB`, `BLTZ`, `BGEZ`, and `BGTZ`, plus likely and non-likely exact memory
+delays. Discovery reaches the output-loop dispatch at `0x0880bda4`; shared
+body/wrapper emission, registry construction, indirect resolution, and
+end-to-end rendering remain outside this test.
 
 Platform conformance suites join this directory as their implementations land;
 their milestone authority remains the exit gates in `PLAN.md`.

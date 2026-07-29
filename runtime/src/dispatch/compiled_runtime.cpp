@@ -1008,6 +1008,131 @@ extern "C" int psprecomp_compiled_execute_main_lw(
   }
 }
 
+extern "C" int psprecomp_compiled_execute_main_lbu(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kLbu) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    const auto destination =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto address = exact_memory_address(impl);
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    pcpu::MemoryFault memory_fault;
+    std::uint32_t value = 0U;
+    if (!impl.memory.load(impl.state, address, 1U, value, memory_fault)) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(memory_fault.kind),
+                  memory_fault.address);
+    }
+    if (require_active(impl, *output) == 0) return 0;
+    if (destination != 0U) {
+      impl.pending_gpr[destination] = value & UINT32_C(0xff);
+      impl.pending_gpr_mask |= UINT32_C(1) << destination;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_lh(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kLh) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    const auto destination =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto address = exact_memory_address(impl);
+    if ((address & 1U) != 0U) {
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+            static_cast<std::uint32_t>(
+                pcpu::MemoryFaultKind::AddressError),
+            address, impl.captured_expected_word);
+      }
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(
+                      pcpu::MemoryFaultKind::AddressError),
+                  address);
+    }
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    pcpu::MemoryFault memory_fault;
+    std::uint32_t value = 0U;
+    if (!impl.memory.load(impl.state, address, 2U, value, memory_fault)) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(memory_fault.kind),
+                  memory_fault.address);
+    }
+    if (require_active(impl, *output) == 0) return 0;
+    if (destination != 0U) {
+      const auto low = value & UINT32_C(0xffff);
+      impl.pending_gpr[destination] =
+          (low ^ UINT32_C(0x8000)) - UINT32_C(0x8000);
+      impl.pending_gpr_mask |= UINT32_C(1) << destination;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
 extern "C" int psprecomp_compiled_execute_main_sw(
     PspCompiledRuntime* runtime, const std::uint32_t pc,
     const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
@@ -1037,6 +1162,46 @@ extern "C" int psprecomp_compiled_execute_main_sw(
     const auto address = exact_memory_address(impl);
     const auto value = impl.state.read_gpr(source_index);
     if (psprecomp_compiled_store(runtime, address, value, 4U, output) == 0) {
+      return 0;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_sb(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kSb) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    const auto source_index =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto address = exact_memory_address(impl);
+    const auto value =
+        impl.state.read_gpr(source_index) & UINT32_C(0xff);
+    if (psprecomp_compiled_store(runtime, address, value, 1U, output) == 0) {
       return 0;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
@@ -1174,6 +1339,37 @@ extern "C" int psprecomp_compiled_execute_main_control(
             impl.instruction->id == pallegrex::InstructionId::kBeq
                 ? equal
                 : !equal;
+        const auto displacement =
+            static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                static_cast<std::int16_t>(
+                    impl.raw_word & UINT32_C(0xffff))))
+            << 2U;
+        destination = taken ? impl.old_next_pc + displacement
+                            : impl.old_next_pc + 4U;
+        break;
+      }
+      case pallegrex::InstructionId::kBltz: {
+        const auto source = impl.state.read_gpr(source_index);
+        const bool taken =
+            (source & UINT32_C(0x80000000)) != 0U;
+        const auto displacement =
+            static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                static_cast<std::int16_t>(
+                    impl.raw_word & UINT32_C(0xffff))))
+            << 2U;
+        destination = taken ? impl.old_next_pc + displacement
+                            : impl.old_next_pc + 4U;
+        break;
+      }
+      case pallegrex::InstructionId::kBgez:
+      case pallegrex::InstructionId::kBgtz: {
+        const auto source = impl.state.read_gpr(source_index);
+        const bool nonnegative =
+            (source & UINT32_C(0x80000000)) == 0U;
+        const bool taken =
+            impl.instruction->id == pallegrex::InstructionId::kBgez
+                ? nonnegative
+                : nonnegative && source != 0U;
         const auto displacement =
             static_cast<std::uint32_t>(static_cast<std::int32_t>(
                 static_cast<std::int16_t>(

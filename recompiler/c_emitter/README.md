@@ -32,11 +32,14 @@ coverage.
 fixture-shaped checkpoint. It accepts one to 128 words with exact grammar
 
 ```text
-L   = zero-word NOP | ADDIU | ADDU | LUI | LW | SW
-C   = J | JAL | JR | JALR | BEQ | BNE
+L   = SLL | SRL | SLLV | ADDIU | ADDU | SUBU | ANDI | OR | NOR
+    | SLTI | SLTIU | SLTU | EXT | SEB | LUI | LBU | LH | LW | SB | SW
+C   = J | JAL | JR | JALR | BLTZ | BGEZ | BGTZ | BEQ | BNE
 CL  = BEQL | BNEL
-D   = zero-word NOP | ADDIU | ADDU | LUI
-B   = L+ | L* C D | L* CL D
+D   = zero-word NOP | SRL | SLLV | ADDIU | ADDU | SUBU | ANDI
+    | OR | NOR | SLTI | SLTIU | EXT | SEB | LUI
+M   = LH | LW | SB | SW
+B   = L+ | L* (C | CL) (D | M)
 ```
 
 The request carries nonempty immutable module, segment, edge, relocated-image
@@ -46,8 +49,9 @@ rejected. All words are decoded, execution-gated, canonicalized, and checked
 against the complete topology before source generation starts, so failure
 never exposes a partial C translation.
 
-Generated `LW` and `SW` call exact guarded Main memory operations. Non-likely
-terminal control calls one exact guarded Main control operation. `BEQL` and
+Generated `LBU`/`LH`/`LW` and `SB`/`SW` call exact guarded Main memory
+operations. Non-likely terminal control calls one exact guarded Main control
+operation. `BEQL` and
 `BNEL` call a separate exact operation which returns a taken-delay decision
 only after atomically retiring the live branch; generated C lexically guards
 the delay fetch and body with that decision. The not-taken route annuls the
@@ -56,12 +60,29 @@ PC, and expected live word; no generated effective address, memory
 value/width, branch condition, link, or destination crosses the ABI. Linear
 and controlled blocks both leave to outer dispatch, and an exit between a
 taken terminal and its delay preserves the architectural delay frontier for
-noncompiled resumption. Other likely branches, link branches, memory in a
-delay slot, byte/half/merge/atomic memory, exception control, and every other
-linear instruction remain outside this tranche. `LUI` is safe in a delay
+noncompiled resumption. Other likely branches, link branches, `LBU` in a
+delay slot, merge/atomic memory, exception control, and every other linear
+instruction remain outside this tranche. `LUI` is safe in a delay
 because it has no memory, exception, or control effect beyond its decoded GPR
 write; its live word is still guarded at the architectural delay PC before
-retirement.
+retirement. A linear nonzero `SLL` reads its decoded `rt`, writes its decoded
+`rd` with the decoded five-bit shift, and retires through the same guarded
+path. The canonical zero word remains an optimized SLL-form NOP with no
+synthetic GPR access. Only the zero word is admitted as an SLL delay.
+`SLTU` captures both decoded sources before writing its decoded destination
+and emits an unsigned 32-bit comparison result of exactly zero or one.
+`SUBU` likewise captures both sources before writing its destination and uses
+defined unsigned host subtraction, including wraparound and `rd==rt`.
+`LBU` uses a dedicated exact helper which derives the base, sign-extended
+displacement, destination, and one-byte width from the guarded live word and
+zero-extends only after the authoritative memory access succeeds.
+Exact `LH`, `LW`, `SB`, and `SW` are also admitted after terminal control,
+including a taken likely branch. The terminal first establishes the
+architectural delay state; the exact Main memory helper then derives the live
+operands, guards the delay word, performs the data access before
+architectural retirement, and leaves at the transfer target. An untaken
+likely branch annuls the delay before its word or data address is touched.
+`LBU` remains linear-only in this tranche.
 
 The focused mixed-block fixture also emits a C11 program manifest whose
 integer ID is bound to the exact generated descriptor. The production
@@ -76,6 +97,26 @@ mutated taken delay. They are direct generated-block probes and add no
 registration. An exact real-shape `BEQ 0x08804120` plus
 `LUI 0x08804124` differential covers both non-likely branch outcomes, the
 decoded high-half write, and live delay mismatch after the branch retires.
+A generated one-word `SLL a3,v0,10` differential covers zero, high-bit, and
+discarded-bit inputs against the interpreter, plus a mutated live word that
+must reject before the destination or timeline changes.
+A generated `SLTU v0,s0,s4` differential covers equality, boundary, and
+signedness-opposed inputs plus the same pre-effect live-word rejection.
+A generated `JAL` plus `SW ra,4(sp)` differential proves link-before-delay
+store ordering, the exact one-instruction budget frontier, and a mutated
+delay that cannot reach memory.
+A generated `LBU v1,0(a0)` differential covers aligned and unaligned byte
+addresses, high-bit values, zero extension, and mutation before data access.
+A generated `SUBU v0,a0,v0` differential covers source/destination aliasing
+and unsigned wraparound. A generated `JAL` plus `LW ra,4(sp)` differential
+pins delay-after-link overwrite ordering, the split budget frontier, and
+mutation before the data load.
+Further generated differentials cover signed and unsigned immediate compares,
+zero-extended `ANDI`, variable shifts, `OR`/`NOR`, bounded `EXT`, byte sign
+extension, logical right shift, signed `LH`, exact `SB`, `BLTZ`, `BGEZ`, and
+`BGTZ`. A likely-branch plus `LW` case pins taken data access and untaken
+annul without a delay fetch. Each family includes adversarial signedness,
+aliasing, boundary, or live-word mutation cases as applicable.
 
 `plan_main_block_prefix` reuses the same validator without generating source.
 It returns the shortest prefix ending in a supported terminal and safe delay,
@@ -139,7 +180,9 @@ delay state, and outer-dispatch handoff.
 Implementation 309 requires a canonical zero-word NOP in the linear body
 rather than only in a terminal delay slot. The emitter now admits that one
 encoding as a true NOP: it emits the guarded instruction fetch and retirement
-but no synthetic GPR read or write. Nonzero SLL encodings remain rejected.
+but no synthetic GPR read or write. That older call-block grammar still
+rejects nonzero SLL encodings; the bounded general Main block above now owns
+their lowering.
 Implementation 308 separately exercises JALR with decoded destination `v0`;
 the emitter still captures the source target before staging that link.
 

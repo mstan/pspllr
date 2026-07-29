@@ -24,6 +24,12 @@ static_assert(noexcept(psprecomp_compiled_execute_bgezall(nullptr, 0U, 0U,
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lw(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
+    psprecomp_compiled_execute_main_lbu(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_lh(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_sb(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
     psprecomp_compiled_execute_main_sw(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_execute_main_control(nullptr, 0U, 0U, nullptr)));
@@ -1560,6 +1566,36 @@ void exact_main_lw_sw_atomic_tests() {
               !runtime.quiescent_for_handoff(),
           "captured misaligned exact Main memory fault lost replay authority "
           "or exposed effects");
+  }
+
+  {
+    constexpr std::uint32_t kMisalignedLh =
+        UINT32_C(0x84220001);  // lh v0,1(at)
+    auto state = state_at(UINT32_C(0x7220));
+    state.write_gpr(1U, UINT32_C(0x4000));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[state.pc] = kMisalignedLh;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lh(
+                  &runtime, state.pc, kMisalignedLh, &output) == 0,
+          "misaligned exact Main LH was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  "captured misaligned exact Main LH exit");
+    check(same_architectural_state(state, before) &&
+              output.detail == static_cast<std::uint32_t>(
+                                   pcpu::MemoryFaultKind::AddressError) &&
+              output.address == UINT32_C(0x4001) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U &&
+              memory.capture_pending && memory.load_count == 0U &&
+              !runtime.quiescent_for_handoff(),
+          "misaligned exact Main LH lost captured-fetch replay authority");
   }
 
   for (const bool lw_helper : {false, true}) {

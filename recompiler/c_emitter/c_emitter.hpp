@@ -62,6 +62,9 @@ enum class CMainTerminalKind : std::uint8_t {
   Call,
   JumpRegister,
   CallRegister,
+  BranchNegative,
+  BranchNonNegative,
+  BranchPositive,
   BranchEqual,
   BranchNotEqual,
   BranchEqualLikely,
@@ -110,14 +113,18 @@ struct CMainBlockPlanResult final {
 //   linear* terminal safe-delay
 //
 // Linear instructions are SLL (with the zero word optimized as NOP), ADDIU,
-// ADDU, LUI, LW, and SW. Terminals are J, JAL, JR, JALR, BEQ, BNE, BEQL, and
-// BNEL. Safe delays are canonical zero-word NOP, ADDIU, ADDU, and LUI.
+// ADDU, ANDI, EXT, NOR, OR, SEB, SLLV, SRL, SLTI, SLTIU, SUBU, SLTU, LUI,
+// LBU, LH, LW, SB, and SW.
+// Terminals are J, JAL, JR, JALR, BLTZ, BGEZ, BGTZ, BEQ, BNE, BEQL, and
+// BNEL. Safe delays are canonical zero-word NOP, SRL, SLLV, ADDIU, ADDU,
+// ANDI, EXT, NOR, OR, SEB, SLTI, SLTIU, SUBU, LUI, and exact LH/LW/SB/SW.
 // BEQL/BNEL execute that guarded delay only when taken and atomically annul it
-// otherwise. Memory and terminal control are delegated to exact guarded
-// runtime operations which derive all operands from the live instruction
-// word; generated C supplies no effective address, value, width, condition,
-// link, or destination. The request cannot describe a standalone delay-slot
-// entry. Every successful block returns to the outer dispatcher.
+// otherwise. Memory, including likely-branch memory delays, and terminal
+// control are delegated to exact guarded runtime operations which derive all
+// operands from the live instruction word; generated C supplies no effective
+// address, value, width, condition, link, or destination. The request cannot
+// describe a standalone delay-slot entry. Every successful block returns to
+// the outer dispatcher.
 CEmitResult emit_main_block_c(const CMainBlockRequest& request);
 
 // Emits one ordinary Main-CPU basic block whose decoded body consists of

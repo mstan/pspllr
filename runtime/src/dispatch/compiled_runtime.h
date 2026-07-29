@@ -90,8 +90,9 @@ typedef struct PspCompiledExitV1 {
  *
  * DATA_STORE_FAULT, DATA_LOAD_FAULT, and HOST_EXCEPTION are safe compiled-tier
  * exits. The outer dispatcher can precisely replay only attested pre-memory
- * misaligned SW and LW faults retained by capable memory; other data faults and
- * host exceptions do not promise precise guest exception entry or fallback.
+ * misaligned exact scalar-access faults retained by capable memory; other data
+ * faults and host exceptions do not promise precise guest exception entry or
+ * fallback.
  */
 int psprecomp_compiled_enter(
     PspCompiledRuntime* runtime, const PspCompiledBlockV1* block,
@@ -127,16 +128,26 @@ int psprecomp_compiled_execute_main_likely_branch(
     uint32_t* delay_executes,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
- * Executes and retires exactly one guarded Main-CPU LW or SW. The helpers
- * derive both register indices, the sign-extended displacement, effective
- * address, transferred value, and fixed four-byte width from the validated
- * live instruction. Generated code supplies no memory operands. A zero return
- * is terminal and preserves the existing captured-fetch replay contract for
- * eligible pre-memory faults and live fetch/content rejections. Calling an
- * exact helper for another ordinarily admitted opcode is generated-code
- * protocol misuse and quiesces without retaining the captured fetch.
+ * Executes and retires exactly one guarded Main-CPU LBU, LH, LW, SB, or SW.
+ * The helpers derive both register indices, the sign-extended displacement,
+ * effective address, transferred value, and opcode-fixed transfer width from
+ * the validated live instruction. Generated code supplies no memory operands.
+ * A zero return is terminal and preserves the existing captured-fetch replay
+ * contract for eligible pre-memory faults and live fetch/content rejections.
+ * Calling an exact helper for another ordinarily admitted opcode is
+ * generated-code protocol misuse and quiesces without retaining the captured
+ * fetch.
  */
 int psprecomp_compiled_execute_main_lw(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_lbu(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_lh(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_sb(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_sw(
@@ -144,11 +155,11 @@ int psprecomp_compiled_execute_main_sw(
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
  * Executes and retires exactly one guarded Main-CPU non-likely J, JAL, JR,
- * JALR, BEQ, or BNE. The helper derives comparisons, destinations,
- * fallthrough, and link state from the validated live word and current CPU
- * state. Indirect source values are captured before any link write. Success
- * exposes the architectural delay frontier; generated code supplies no
- * condition, destination, or link claims.
+ * JALR, BLTZ, BGEZ, BGTZ, BEQ, or BNE. The helper derives comparisons,
+ * destinations, fallthrough, and link state from the validated live word and
+ * current CPU state. Indirect source values are captured before any link
+ * write. Success exposes the architectural delay frontier; generated code
+ * supplies no condition, destination, or link claims.
  */
 int psprecomp_compiled_execute_main_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,

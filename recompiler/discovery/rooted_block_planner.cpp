@@ -1,8 +1,10 @@
 #include "rooted_block_planner.hpp"
 
 #include "prx_image_identity.hpp"
+#include "sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <iomanip>
 #include <limits>
@@ -263,6 +265,16 @@ bool same_alias_group_plan(const RootedAliasGroupPlan& left,
   return true;
 }
 
+bool same_existing_alias_plan(
+    const RootedExistingAliasEntryPlan& left,
+    const RootedExistingAliasEntryPlan& right) {
+  return left.source_node_id == right.source_node_id &&
+         left.owner_node_id == right.owner_node_id &&
+         same_queue_candidate(left.candidate, right.candidate) &&
+         same_identity(left.identity, right.identity) &&
+         left.word_offset == right.word_offset;
+}
+
 PrxRootIdentityResult reject_root_identity(std::string diagnostic) {
   PrxRootIdentityResult result;
   result.diagnostic = std::move(diagnostic);
@@ -295,6 +307,31 @@ std::optional<std::string> encoded_bytes(const std::string& value) {
     result.push_back(kHex[byte & 0x0fU]);
   }
   return result;
+}
+
+std::string edge_reference(const std::string& edge) {
+  static constexpr char kDomain[] =
+      "psprecomp.prx-edge-reference.v2";
+  crypto::Sha256 digest;
+  digest.update(
+      reinterpret_cast<const std::uint8_t*>(kDomain),
+      sizeof(kDomain));
+  const auto size = static_cast<std::uint64_t>(edge.size());
+  const std::array<std::uint8_t, 8U> encoded_size{{
+      static_cast<std::uint8_t>(size),
+      static_cast<std::uint8_t>(size >> 8U),
+      static_cast<std::uint8_t>(size >> 16U),
+      static_cast<std::uint8_t>(size >> 24U),
+      static_cast<std::uint8_t>(size >> 32U),
+      static_cast<std::uint8_t>(size >> 40U),
+      static_cast<std::uint8_t>(size >> 48U),
+      static_cast<std::uint8_t>(size >> 56U),
+  }};
+  digest.update(encoded_size.data(), encoded_size.size());
+  digest.update(
+      reinterpret_cast<const std::uint8_t*>(edge.data()),
+      edge.size());
+  return "sha256:" + digest.finish().lower_hex();
 }
 
 std::optional<std::string> encoded_segment_identity(
@@ -504,6 +541,9 @@ void classify_frontier(
                         unresolved);
       }
       break;
+    case CMainTerminalKind::BranchNegative:
+    case CMainTerminalKind::BranchNonNegative:
+    case CMainTerminalKind::BranchPositive:
     case CMainTerminalKind::BranchEqual:
     case CMainTerminalKind::BranchNotEqual:
       add_static_edge(loaded, RootedEdgeKind::BranchTaken,
@@ -780,8 +820,6 @@ RootedMainBlockPlan plan_rooted_main_block(
   available.base_pc = entry_pc;
   available.identity = std::move(identity);
   available.words.reserve(available_words);
-
-  CEmitDiagnostic last_diagnostic;
   for (std::size_t index = 0U; index < available_words; ++index) {
     const auto at = static_cast<std::size_t>(offset) + index * 4U;
     available.words.push_back(
@@ -789,39 +827,38 @@ RootedMainBlockPlan plan_rooted_main_block(
         (static_cast<std::uint32_t>(segment->bytes[at + 1U]) << 8U) |
         (static_cast<std::uint32_t>(segment->bytes[at + 2U]) << 16U) |
         (static_cast<std::uint32_t>(segment->bytes[at + 3U]) << 24U));
-
-    auto prefix = plan_main_block_prefix(available);
-    last_diagnostic = prefix.validation.diagnostic;
-    if (prefix.succeeded()) {
-      if (!prefix.terminal.has_value()) {
-        return reject(
-            RootedBlockPlanStatus::InvalidBlock,
-            "shared Main planner returned no terminal transfer evidence",
-            std::move(prefix.validation.diagnostic));
-      }
-      RootedMainBlockPlan result;
-      result.status = RootedBlockPlanStatus::Success;
-      result.terminal = std::move(prefix.terminal);
-      classify_frontier(loaded, *result.terminal, prefix.request.identity,
-                        result.queue_candidates, result.unresolved_edges);
-      result.request = std::move(prefix.request);
-      result.grammar_diagnostic = std::move(prefix.validation.diagnostic);
-      result.diagnostic = "authoritative rooted Main block planned";
-      return result;
-    }
-    if (!prefix.needs_more_words) {
-      const auto status =
-          prefix.validation.status == CEmitStatus::InvalidRequest
-              ? RootedBlockPlanStatus::InvalidRequest
-              : RootedBlockPlanStatus::InvalidBlock;
-      return reject(status,
-                    "entry window is not one supported terminal Main block",
-                    std::move(prefix.validation.diagnostic));
-    }
   }
-  return reject(RootedBlockPlanStatus::InvalidBlock,
-                "entry window ends before one supported terminal Main block",
-                std::move(last_diagnostic));
+  auto prefix = plan_main_block_prefix(available);
+  if (prefix.succeeded()) {
+    if (!prefix.terminal.has_value()) {
+      return reject(
+          RootedBlockPlanStatus::InvalidBlock,
+          "shared Main planner returned no terminal transfer evidence",
+          std::move(prefix.validation.diagnostic));
+    }
+    RootedMainBlockPlan result;
+    result.status = RootedBlockPlanStatus::Success;
+    result.terminal = std::move(prefix.terminal);
+    classify_frontier(loaded, *result.terminal, prefix.request.identity,
+                      result.queue_candidates, result.unresolved_edges);
+    result.request = std::move(prefix.request);
+    result.grammar_diagnostic = std::move(prefix.validation.diagnostic);
+    result.diagnostic = "authoritative rooted Main block planned";
+    return result;
+  }
+  if (prefix.needs_more_words) {
+    return reject(
+        RootedBlockPlanStatus::InvalidBlock,
+        "entry window ends before one supported terminal Main block",
+        std::move(prefix.validation.diagnostic));
+  }
+  const auto status =
+      prefix.validation.status == CEmitStatus::InvalidRequest
+          ? RootedBlockPlanStatus::InvalidRequest
+          : RootedBlockPlanStatus::InvalidBlock;
+  return reject(status,
+                "entry window is not one supported terminal Main block",
+                std::move(prefix.validation.diagnostic));
 }
 
 namespace {
@@ -931,12 +968,11 @@ RootedChildBlockPlan plan_authoritative_child(
 
   const auto child_segment =
       encoded_segment_identity(candidate->segment);
-  const auto encoded_parent_edge =
-      encoded_bytes(parent.request.identity.edge);
+  const auto parent_edge_reference =
+      edge_reference(parent.request.identity.edge);
   const auto encoded_parent_segment =
       encoded_bytes(parent.request.identity.segment);
   if (!child_segment.has_value() ||
-      !encoded_parent_edge.has_value() ||
       !encoded_parent_segment.has_value() ||
       candidate->origins.empty() ||
       candidate->origins.size() >
@@ -953,7 +989,7 @@ RootedChildBlockPlan plan_authoritative_child(
   child_identity.module = parent.request.identity.module;
   child_identity.segment = *child_segment;
   child_identity.edge =
-      "prx-child-v1:parent=" + *encoded_parent_edge +
+      "prx-child-v2:parent=" + parent_edge_reference +
       ";pseg=" + *encoded_parent_segment +
       ";entry=" + fixed_hex(parent.request.base_pc, 8) +
       ";from=" + fixed_hex(candidate->source_terminal_pc, 8) +
@@ -976,8 +1012,6 @@ RootedChildBlockPlan plan_authoritative_child(
   available.base_pc = candidate->pc;
   available.identity = std::move(child_identity);
   available.words.reserve(available_words);
-
-  CEmitDiagnostic last_diagnostic;
   for (std::size_t index = 0U; index < available_words; ++index) {
     const auto at =
         static_cast<std::size_t>(offset) + index * 4U;
@@ -989,58 +1023,50 @@ RootedChildBlockPlan plan_authoritative_child(
          << 16U) |
         (static_cast<std::uint32_t>(segment->bytes[at + 3U])
          << 24U));
-
-    auto prefix = plan_main_block_prefix(available);
-    last_diagnostic = prefix.validation.diagnostic;
-    if (prefix.succeeded()) {
-      if (!prefix.terminal.has_value()) {
-        return reject_child(
-            RootedChildBlockPlanStatus::InvalidBlock,
-            "shared Main planner returned no child terminal evidence",
-            std::move(prefix.validation.diagnostic));
-      }
-      const auto child_end =
-          child_begin +
-          static_cast<std::uint64_t>(prefix.request.words.size()) *
-              4U;
-      for (const auto& occupied : occupied_spans) {
-        if (child_begin < occupied.end && occupied.begin < child_end) {
-          return reject_child(
-              RootedChildBlockPlanStatus::OverlapsParent,
-              "completed child overlaps an ancestor and requires alias "
-              "handling");
-        }
-      }
-
-      RootedChildBlockPlan result;
-      result.status = RootedChildBlockPlanStatus::Success;
-      result.terminal = std::move(prefix.terminal);
-      classify_frontier(loaded, *result.terminal,
-                        prefix.request.identity,
-                        result.queue_candidates,
-                        result.unresolved_edges);
-      result.request = std::move(prefix.request);
-      result.grammar_diagnostic =
-          std::move(prefix.validation.diagnostic);
-      result.diagnostic =
-          "one authoritative rooted child block planned";
-      return result;
-    }
-    if (!prefix.needs_more_words) {
-      const auto status =
-          prefix.validation.status == CEmitStatus::InvalidRequest
-              ? RootedChildBlockPlanStatus::InvalidRequest
-              : RootedChildBlockPlanStatus::InvalidBlock;
+  }
+  auto prefix = plan_main_block_prefix(available);
+  if (prefix.succeeded()) {
+    if (!prefix.terminal.has_value()) {
       return reject_child(
-          status,
-          "candidate window is not one supported terminal Main block",
+          RootedChildBlockPlanStatus::InvalidBlock,
+          "shared Main planner returned no child terminal evidence",
           std::move(prefix.validation.diagnostic));
     }
+    const auto child_end =
+        child_begin +
+        static_cast<std::uint64_t>(prefix.request.words.size()) * 4U;
+    for (const auto& occupied : occupied_spans) {
+      if (child_begin < occupied.end && occupied.begin < child_end) {
+        return reject_child(
+            RootedChildBlockPlanStatus::OverlapsParent,
+            "completed child overlaps an ancestor and requires alias "
+            "handling");
+      }
+    }
+
+    RootedChildBlockPlan result;
+    result.status = RootedChildBlockPlanStatus::Success;
+    result.terminal = std::move(prefix.terminal);
+    classify_frontier(loaded, *result.terminal, prefix.request.identity,
+                      result.queue_candidates, result.unresolved_edges);
+    result.request = std::move(prefix.request);
+    result.grammar_diagnostic = std::move(prefix.validation.diagnostic);
+    result.diagnostic = "one authoritative rooted child block planned";
+    return result;
   }
+  if (prefix.needs_more_words) {
+    return reject_child(
+        RootedChildBlockPlanStatus::InvalidBlock,
+        "candidate window ends before one supported terminal Main block",
+        std::move(prefix.validation.diagnostic));
+  }
+  const auto status =
+      prefix.validation.status == CEmitStatus::InvalidRequest
+          ? RootedChildBlockPlanStatus::InvalidRequest
+          : RootedChildBlockPlanStatus::InvalidBlock;
   return reject_child(
-      RootedChildBlockPlanStatus::InvalidBlock,
-      "candidate window ends before one supported terminal Main block",
-      std::move(last_diagnostic));
+      status, "candidate window is not one supported terminal Main block",
+      std::move(prefix.validation.diagnostic));
 }
 
 RootedChildBlockPlan plan_one_authoritative_child_with_alias_guard(
@@ -1311,12 +1337,11 @@ RootedAliasGroupPlan plan_two_alias_group_from_authoritative_parent(
       authoritative_parent.queue_candidates[0].segment);
   const auto alias_segment = encoded_segment_identity(
       authoritative_parent.queue_candidates[1].segment);
-  const auto encoded_parent_edge =
-      encoded_bytes(authoritative_parent.request.identity.edge);
+  const auto parent_edge_reference =
+      edge_reference(authoritative_parent.request.identity.edge);
   const auto encoded_parent_segment =
       encoded_bytes(authoritative_parent.request.identity.segment);
   if (!host_segment.has_value() || host_segment != alias_segment ||
-      !encoded_parent_edge.has_value() ||
       !encoded_parent_segment.has_value() ||
       !authoritative_parent.terminal.has_value()) {
     return reject_alias_group(
@@ -1329,7 +1354,7 @@ RootedAliasGroupPlan plan_two_alias_group_from_authoritative_parent(
   group_identity.module = authoritative_parent.request.identity.module;
   group_identity.segment = *host_segment;
   group_identity.edge =
-      "prx-alias-group-v1:parent=" + *encoded_parent_edge +
+      "prx-alias-group-v2:parent=" + parent_edge_reference +
       ";pseg=" + *encoded_parent_segment +
       ";entry=" +
       fixed_hex(authoritative_parent.request.base_pc, 8) +
@@ -1396,13 +1421,8 @@ RootedAliasGroupPlan plan_two_alias_group_from_authoritative_parent(
                     result.shared_request.identity,
                     result.queue_candidates,
                     result.unresolved_edges);
-  const auto encoded_group_edge =
-      encoded_bytes(result.shared_request.identity.edge);
-  if (!encoded_group_edge.has_value()) {
-    return reject_alias_group(
-        RootedAliasGroupPlanStatus::InvalidAlias,
-        "canonical alias-group edge exceeds the entry v1 encoding");
-  }
+  const auto group_edge_reference =
+      edge_reference(result.shared_request.identity.edge);
   result.entries.reserve(2U);
   for (std::size_t index = 0U; index < 2U; ++index) {
     RootedAliasEntryPlan entry;
@@ -1413,7 +1433,7 @@ RootedAliasGroupPlan plan_two_alias_group_from_authoritative_parent(
     entry.identity.module = result.shared_request.identity.module;
     entry.identity.segment = result.shared_request.identity.segment;
     entry.identity.edge =
-        "prx-alias-entry-v1:group=" + *encoded_group_edge +
+        "prx-alias-entry-v2:group=" + group_edge_reference +
         ";pc=" + fixed_hex(entry.candidate.pc, 8);
     entry.identity.post_relocation_digest =
         result.shared_request.identity.post_relocation_digest;
@@ -1688,6 +1708,1744 @@ RootedAliasGroupPlan plan_two_rooted_nested_alias_group(
        authoritative_parent_group.queue_candidates},
       ancestors, ancestor_symbols, std::move(group_symbol_stem),
       std::move(entry_symbols));
+}
+
+namespace {
+
+constexpr const char* kDiscoveryGraphDiagnostic =
+    "authoritative rooted discovery graph planned";
+
+RootedDiscoveryGraphPlan reject_discovery_graph(
+    const RootedDiscoveryGraphStatus status, std::string diagnostic) {
+  RootedDiscoveryGraphPlan result;
+  result.status = status;
+  result.diagnostic = std::move(diagnostic);
+  return result;
+}
+
+struct GraphOwnedSpan final {
+  std::uint64_t begin{};
+  std::uint64_t end{};
+  std::uint32_t owner_node_id{};
+  std::vector<std::uint32_t> declared_entries;
+};
+
+struct GraphReplayState final {
+  RootedDiscoveryGraphPlan graph;
+  std::vector<GraphOwnedSpan> spans;
+  std::vector<std::string> symbols;
+  std::vector<std::vector<bool>> consumed_candidates;
+};
+
+struct GraphParentPointers final {
+  const CMainBlockRequest* request{};
+  const std::optional<CMainTerminalEvidence>* terminal{};
+  const std::vector<RootedQueueCandidate>* queue_candidates{};
+  const std::vector<RootedUnresolvedEdge>* unresolved_edges{};
+};
+
+GraphParentPointers graph_parent(
+    const RootedDiscoveryGraphPlan& graph,
+    const std::uint32_t node_id) {
+  if (node_id == 0U) {
+    return {&graph.root.request, &graph.root.terminal,
+            &graph.root.queue_candidates,
+            &graph.root.unresolved_edges};
+  }
+  if (node_id > graph.nodes.size()) return {};
+  const auto& stored = graph.nodes[node_id - 1U].plan;
+  if (const auto* child =
+          std::get_if<RootedChildBlockPlan>(&stored)) {
+    return {&child->request, &child->terminal,
+            &child->queue_candidates, &child->unresolved_edges};
+  }
+  const auto* group = std::get_if<RootedAliasGroupPlan>(&stored);
+  if (group == nullptr) return {};
+  return {&group->shared_request, &group->terminal,
+          &group->queue_candidates, &group->unresolved_edges};
+}
+
+std::vector<std::string_view> graph_symbol_views(
+    const std::vector<std::string>& symbols) {
+  std::vector<std::string_view> result;
+  result.reserve(symbols.size());
+  for (const auto& symbol : symbols) result.push_back(symbol);
+  return result;
+}
+
+std::vector<OccupiedBlockSpan> graph_occupied_spans(
+    const std::vector<GraphOwnedSpan>& spans) {
+  std::vector<OccupiedBlockSpan> result;
+  result.reserve(spans.size());
+  for (const auto& span : spans) {
+    result.push_back({span.begin, span.end});
+  }
+  return result;
+}
+
+bool graph_node_is_ancestor(
+    const RootedDiscoveryGraphPlan& graph,
+    const std::uint32_t possible_ancestor,
+    std::uint32_t parent_node_id) {
+  if (possible_ancestor == 0U) return true;
+  while (parent_node_id != 0U) {
+    if (parent_node_id == possible_ancestor) return true;
+    if (parent_node_id > graph.nodes.size()) return false;
+    parent_node_id =
+        graph.nodes[parent_node_id - 1U].parent_node_id;
+  }
+  return false;
+}
+
+bool declared_entry(const GraphOwnedSpan& span,
+                    const std::uint32_t pc) {
+  return std::find(span.declared_entries.begin(),
+                   span.declared_entries.end(),
+                   pc) != span.declared_entries.end();
+}
+
+const std::vector<RootedQueueCandidate>* graph_queue(
+    const RootedDiscoveryGraphPlan& graph,
+    const std::uint32_t node_id) {
+  const auto parent = graph_parent(graph, node_id);
+  return parent.queue_candidates;
+}
+
+std::optional<std::size_t> exact_candidate_index(
+    const std::vector<RootedQueueCandidate>& candidates,
+    const RootedQueueCandidate& supplied) {
+  std::optional<std::size_t> match;
+  for (std::size_t index = 0U; index < candidates.size();
+       ++index) {
+    if (!same_queue_candidate(candidates[index], supplied)) continue;
+    if (match.has_value()) return std::nullopt;
+    match = index;
+  }
+  return match;
+}
+
+struct GraphNodeGeometry final {
+  std::uint64_t begin{};
+  std::uint64_t end{};
+  std::vector<std::uint32_t> declared_entries;
+  const std::vector<RootedQueueCandidate>* queue_candidates{};
+};
+
+GraphNodeGeometry graph_node_geometry(
+    const RootedDiscoveryNodePlan& plan) {
+  GraphNodeGeometry result;
+  if (const auto* child =
+          std::get_if<RootedChildBlockPlan>(&plan)) {
+    result.begin = child->request.base_pc;
+    result.end =
+        result.begin +
+        static_cast<std::uint64_t>(child->request.words.size()) *
+            4U;
+    result.declared_entries.push_back(child->request.base_pc);
+    result.queue_candidates = &child->queue_candidates;
+    return result;
+  }
+  const auto& group = std::get<RootedAliasGroupPlan>(plan);
+  result.begin = group.shared_request.base_pc;
+  result.end =
+      result.begin +
+      static_cast<std::uint64_t>(
+          group.shared_request.words.size()) *
+          4U;
+  result.declared_entries.reserve(group.entries.size());
+  for (const auto& entry : group.entries) {
+    result.declared_entries.push_back(entry.candidate.pc);
+  }
+  result.queue_candidates = &group.queue_candidates;
+  return result;
+}
+
+struct GraphAliasExemption final {
+  std::uint32_t owner_node_id{};
+  std::uint32_t pc{};
+};
+
+bool graph_alias_exempted(
+    const std::vector<GraphAliasExemption>& exemptions,
+    const std::uint32_t owner_node_id, const std::uint32_t pc) {
+  return std::find_if(
+             exemptions.begin(), exemptions.end(),
+             [owner_node_id, pc](const GraphAliasExemption& exemption) {
+               return exemption.owner_node_id == owner_node_id &&
+                      exemption.pc == pc;
+             }) != exemptions.end();
+}
+
+bool add_graph_node(
+    GraphReplayState& state, const std::uint32_t parent_node_id,
+    RootedDiscoveryNodePlan plan,
+    const std::vector<GraphAliasExemption>& alias_exemptions,
+    std::string& diagnostic) {
+  if (state.graph.nodes.size() >=
+      static_cast<std::size_t>(
+          std::numeric_limits<std::uint32_t>::max())) {
+    diagnostic = "discovery graph exhausted stable node IDs";
+    return false;
+  }
+  if (parent_node_id >=
+      static_cast<std::uint64_t>(state.graph.nodes.size()) + 1U) {
+    diagnostic = "discovery node parent is not topologically earlier";
+    return false;
+  }
+  const auto parent = graph_parent(state.graph, parent_node_id);
+  if (parent.queue_candidates == nullptr ||
+      parent_node_id >= state.consumed_candidates.size()) {
+    diagnostic = "discovery node parent has no replayed frontier";
+    return false;
+  }
+
+  auto next_consumed = state.consumed_candidates;
+  if (const auto* child =
+          std::get_if<RootedChildBlockPlan>(&plan)) {
+    std::optional<std::size_t> match;
+    for (std::size_t index = 0U;
+         index < parent.queue_candidates->size(); ++index) {
+      if ((*parent.queue_candidates)[index].pc !=
+          child->request.base_pc) {
+        continue;
+      }
+      if (match.has_value()) {
+        diagnostic =
+            "child base PC is not a unique parent frontier member";
+        return false;
+      }
+      match = index;
+    }
+    if (!match.has_value() ||
+        next_consumed[parent_node_id][*match]) {
+      diagnostic =
+          "child does not consume one exact pending parent candidate";
+      return false;
+    }
+    next_consumed[parent_node_id][*match] = true;
+  } else {
+    const auto& group = std::get<RootedAliasGroupPlan>(plan);
+    if (group.entries.size() !=
+            parent.queue_candidates->size() ||
+        group.entries.size() != 2U) {
+      diagnostic =
+          "alias group does not consume the complete two-entry frontier";
+      return false;
+    }
+    for (std::size_t index = 0U;
+         index < parent.queue_candidates->size(); ++index) {
+      if (next_consumed[parent_node_id][index] ||
+          !same_queue_candidate(
+              group.entries[index].candidate,
+              (*parent.queue_candidates)[index])) {
+        diagnostic =
+            "alias group does not consume exact pending parent candidates";
+        return false;
+      }
+      next_consumed[parent_node_id][index] = true;
+    }
+  }
+
+  auto geometry = graph_node_geometry(plan);
+  if (geometry.begin >= geometry.end ||
+      geometry.queue_candidates == nullptr) {
+    diagnostic = "discovery node has no nonempty ownership span";
+    return false;
+  }
+  for (const auto& occupied : state.spans) {
+    if (geometry.begin < occupied.end &&
+        occupied.begin < geometry.end) {
+      diagnostic =
+          "discovery node ownership overlaps an existing graph span";
+      return false;
+    }
+  }
+
+  const auto new_node_id = static_cast<std::uint32_t>(
+      state.graph.nodes.size() + 1U);
+  for (const auto& candidate : *geometry.queue_candidates) {
+    if (candidate.pc <= geometry.begin ||
+        candidate.pc >= geometry.end ||
+        std::find(geometry.declared_entries.begin(),
+                  geometry.declared_entries.end(),
+                  candidate.pc) !=
+            geometry.declared_entries.end()) {
+      continue;
+    }
+    if (!graph_alias_exempted(
+            alias_exemptions, new_node_id, candidate.pc)) {
+      diagnostic =
+          "new frontier enters its own undeclared ownership interior";
+      return false;
+    }
+    geometry.declared_entries.push_back(candidate.pc);
+  }
+  std::sort(geometry.declared_entries.begin(),
+            geometry.declared_entries.end());
+  geometry.declared_entries.erase(
+      std::unique(geometry.declared_entries.begin(),
+                  geometry.declared_entries.end()),
+      geometry.declared_entries.end());
+
+  for (const auto& candidate : *geometry.queue_candidates) {
+    for (const auto& occupied : state.spans) {
+      if (candidate.pc <= occupied.begin ||
+          candidate.pc >= occupied.end ||
+          declared_entry(occupied, candidate.pc)) {
+        continue;
+      }
+      if (!graph_node_is_ancestor(
+              state.graph, occupied.owner_node_id,
+              parent_node_id) &&
+          !graph_alias_exempted(
+              alias_exemptions, occupied.owner_node_id,
+              candidate.pc)) {
+        diagnostic =
+            "new frontier enters an undeclared interior owned by a "
+            "non-ancestor graph node";
+        return false;
+      }
+    }
+  }
+
+  for (std::uint32_t owner_node_id = 0U;
+       owner_node_id < state.consumed_candidates.size();
+       ++owner_node_id) {
+    const auto* queue = graph_queue(state.graph, owner_node_id);
+    if (queue == nullptr ||
+        queue->size() != next_consumed[owner_node_id].size()) {
+      diagnostic = "replayed pending frontier cardinality is inconsistent";
+      return false;
+    }
+    for (std::size_t index = 0U; index < queue->size(); ++index) {
+      if (next_consumed[owner_node_id][index]) continue;
+      const auto pc = (*queue)[index].pc;
+      if (pc <= geometry.begin || pc >= geometry.end ||
+          std::find(geometry.declared_entries.begin(),
+                    geometry.declared_entries.end(),
+                    pc) != geometry.declared_entries.end()) {
+        continue;
+      }
+      diagnostic =
+          "new ownership span captures an undeclared pending entry from "
+          "another graph frontier";
+      return false;
+    }
+  }
+
+  const auto new_frontier_size =
+      geometry.queue_candidates->size();
+  state.spans.push_back(
+      {geometry.begin, geometry.end, new_node_id,
+       geometry.declared_entries});
+  if (const auto* child =
+          std::get_if<RootedChildBlockPlan>(&plan)) {
+    state.symbols.push_back(child->request.identity.symbol_stem);
+  } else {
+    const auto& group = std::get<RootedAliasGroupPlan>(plan);
+    state.symbols.push_back(
+        group.shared_request.identity.symbol_stem);
+    for (const auto& entry : group.entries) {
+      state.symbols.push_back(entry.identity.symbol_stem);
+    }
+  }
+  state.graph.nodes.push_back(
+      {parent_node_id, std::move(plan)});
+  next_consumed.push_back(std::vector<bool>(
+      new_frontier_size, false));
+  state.consumed_candidates = std::move(next_consumed);
+  return true;
+}
+
+bool plan_existing_aliases_for_child(
+    const baremetal::LoadedPrx& loaded,
+    const GraphReplayState& state,
+    const RootedChildBlockPlan& child,
+    std::vector<RootedExistingAliasSymbolBinding> bindings,
+    std::vector<RootedExistingAliasEntryPlan>& plans,
+    std::string& diagnostic) {
+  if (state.graph.nodes.size() >=
+      static_cast<std::size_t>(
+          std::numeric_limits<std::uint32_t>::max())) {
+    diagnostic = "discovery graph exhausted stable node IDs";
+    return false;
+  }
+  struct Collision final {
+    std::uint32_t owner_node_id{};
+    std::uint64_t owner_begin{};
+    std::uint64_t owner_end{};
+    bool owner_is_source{};
+    const RootedQueueCandidate* candidate{};
+  };
+  const auto source_node_id = static_cast<std::uint32_t>(
+      state.graph.nodes.size() + 1U);
+  const auto source_begin =
+      static_cast<std::uint64_t>(child.request.base_pc);
+  const auto source_end =
+      source_begin +
+      static_cast<std::uint64_t>(child.request.words.size()) * 4U;
+  std::vector<Collision> collisions;
+  for (const auto& candidate : child.queue_candidates) {
+    for (const auto& occupied : state.spans) {
+      if (candidate.pc <= occupied.begin ||
+          candidate.pc >= occupied.end ||
+          declared_entry(occupied, candidate.pc)) {
+        continue;
+      }
+      collisions.push_back(
+          {occupied.owner_node_id, occupied.begin, occupied.end,
+           false, &candidate});
+    }
+    if (candidate.pc > source_begin &&
+        candidate.pc < source_end) {
+      collisions.push_back(
+          {source_node_id, source_begin, source_end, true,
+           &candidate});
+    }
+  }
+  std::sort(collisions.begin(), collisions.end(),
+            [](const Collision& left, const Collision& right) {
+              return std::tie(left.owner_node_id,
+                              left.candidate->pc) <
+                     std::tie(right.owner_node_id,
+                              right.candidate->pc);
+            });
+  std::sort(
+      bindings.begin(), bindings.end(),
+      [](const RootedExistingAliasSymbolBinding& left,
+         const RootedExistingAliasSymbolBinding& right) {
+        return std::tie(left.owner_node_id, left.pc,
+                        left.symbol_stem) <
+               std::tie(right.owner_node_id, right.pc,
+                        right.symbol_stem);
+      });
+  if (bindings.size() != collisions.size()) {
+    diagnostic =
+        "existing-alias transaction must bind every new "
+        "interior edge exactly once (expected " +
+        std::to_string(collisions.size()) + ", supplied " +
+        std::to_string(bindings.size()) + ")";
+    for (const auto& collision : collisions) {
+      diagnostic +=
+          "; owner=" + std::to_string(collision.owner_node_id) +
+          ",pc=0x" + fixed_hex(collision.candidate->pc, 8);
+    }
+    return false;
+  }
+
+  plans.clear();
+  plans.reserve(collisions.size());
+  std::vector<std::string_view> transaction_symbols;
+  transaction_symbols.reserve(bindings.size());
+  for (std::size_t index = 0U; index < collisions.size();
+       ++index) {
+    const auto& collision = collisions[index];
+    const auto& binding = bindings[index];
+    if (binding.owner_node_id !=
+            collision.owner_node_id ||
+        binding.pc != collision.candidate->pc ||
+        !valid_c_symbol_stem(binding.symbol_stem) ||
+        std::find(state.symbols.begin(), state.symbols.end(),
+                  binding.symbol_stem) != state.symbols.end() ||
+        binding.symbol_stem ==
+            child.request.identity.symbol_stem ||
+        std::find(transaction_symbols.begin(),
+                  transaction_symbols.end(),
+                  std::string_view(binding.symbol_stem)) !=
+            transaction_symbols.end()) {
+      diagnostic =
+          "existing-alias symbols must uniquely bind the exact "
+          "interior collisions";
+      return false;
+    }
+    transaction_symbols.push_back(binding.symbol_stem);
+
+    const auto owner =
+        collision.owner_is_source
+            ? GraphParentPointers{
+                  &child.request, &child.terminal,
+                  &child.queue_candidates, &child.unresolved_edges}
+            : graph_parent(state.graph, binding.owner_node_id);
+    const auto candidate_segment =
+        encoded_segment_identity(collision.candidate->segment);
+    const auto owner_edge_reference =
+        owner.request == nullptr
+            ? std::optional<std::string>{}
+            : std::optional<std::string>{
+                  edge_reference(owner.request->identity.edge)};
+    const auto source_edge_reference =
+        edge_reference(child.request.identity.edge);
+    if (owner.request == nullptr ||
+        owner.terminal == nullptr ||
+        owner.queue_candidates == nullptr ||
+        owner.unresolved_edges == nullptr ||
+        !candidate_segment.has_value() ||
+        !owner_edge_reference.has_value() ||
+        owner.request->identity.module !=
+            child.request.identity.module ||
+        owner.request->identity.segment != *candidate_segment ||
+        owner.request->identity.post_relocation_digest !=
+            collision.candidate->post_relocation_digest ||
+        owner.request->identity.last_executable_writer !=
+            collision.candidate->last_executable_writer ||
+        owner.request->identity.instruction_visibility_epoch !=
+            collision.candidate->instruction_visibility_epoch ||
+        collision.candidate->origins.empty() ||
+        collision.candidate->origins.size() >
+            static_cast<std::size_t>(
+                std::numeric_limits<std::uint32_t>::max())) {
+      diagnostic =
+          "existing-alias collision does not share exact owner "
+          "artifact evidence";
+      return false;
+    }
+
+    std::vector<OccupiedBlockSpan> natural_occupied;
+    natural_occupied.reserve(state.spans.size());
+    for (const auto& span : state.spans) {
+      if (span.owner_node_id == binding.owner_node_id) continue;
+      natural_occupied.push_back({span.begin, span.end});
+    }
+    if (!collision.owner_is_source) {
+      natural_occupied.push_back({source_begin, source_end});
+    }
+    auto natural_forbidden = graph_symbol_views(state.symbols);
+    natural_forbidden.push_back(
+        child.request.identity.symbol_stem);
+    const AuthoritativeParentView source_parent{
+        child.request, child.terminal, child.queue_candidates};
+    const auto natural_alias = plan_authoritative_child(
+        loaded, source_parent,
+        *collision.candidate, binding.symbol_stem,
+        natural_occupied, natural_forbidden);
+    if (!natural_alias.succeeded()) {
+      diagnostic =
+          "existing-alias candidate has no supported natural block: " +
+          natural_alias.grammar_diagnostic.message;
+      return false;
+    }
+    const auto alias_offset = static_cast<std::size_t>(
+        (collision.candidate->pc - collision.owner_begin) / 4U);
+    if (alias_offset >= owner.request->words.size() ||
+        natural_alias.request.words.size() !=
+            owner.request->words.size() - alias_offset ||
+        !std::equal(
+            natural_alias.request.words.begin(),
+            natural_alias.request.words.end(),
+            owner.request->words.begin() +
+                static_cast<std::ptrdiff_t>(alias_offset)) ||
+        !same_optional_terminal(
+            natural_alias.terminal, *owner.terminal) ||
+        !same_frontier_geometry(
+            natural_alias.queue_candidates,
+            natural_alias.unresolved_edges,
+            *owner.queue_candidates,
+            *owner.unresolved_edges)) {
+      diagnostic =
+          "existing-alias candidate is not an exact natural suffix of "
+          "its owner";
+      return false;
+    }
+
+    RootedExistingAliasEntryPlan plan;
+    plan.source_node_id = source_node_id;
+    plan.owner_node_id = binding.owner_node_id;
+    plan.candidate = *collision.candidate;
+    plan.identity.symbol_stem = binding.symbol_stem;
+    plan.identity.module = owner.request->identity.module;
+    plan.identity.segment = owner.request->identity.segment;
+    plan.identity.edge =
+        "prx-existing-alias-v2:owner=" + *owner_edge_reference +
+        ";source=" + source_edge_reference +
+        ";obegin=" +
+        fixed_hex(collision.owner_begin, 8) +
+        ";oend=" + fixed_hex(collision.owner_end, 8) +
+        ";from=" +
+        fixed_hex(collision.candidate->source_terminal_pc, 8) +
+        ";pc=" + fixed_hex(collision.candidate->pc, 8) +
+        ";count=" +
+        fixed_hex(
+            static_cast<std::uint32_t>(
+                collision.candidate->origins.size()),
+            8);
+    for (const auto origin : collision.candidate->origins) {
+      plan.identity.edge +=
+          ";k=" +
+          fixed_hex(static_cast<std::uint8_t>(origin), 2);
+    }
+    plan.identity.post_relocation_digest =
+        collision.candidate->post_relocation_digest;
+    plan.identity.last_executable_writer =
+        collision.candidate->last_executable_writer;
+    plan.identity.instruction_visibility_epoch =
+        collision.candidate->instruction_visibility_epoch;
+    plan.word_offset = static_cast<std::uint32_t>(
+        (collision.candidate->pc - collision.owner_begin) /
+        4U);
+    plans.push_back(std::move(plan));
+  }
+  return true;
+}
+
+std::vector<GraphAliasExemption> alias_exemptions(
+    const std::vector<RootedExistingAliasEntryPlan>& plans) {
+  std::vector<GraphAliasExemption> result;
+  result.reserve(plans.size());
+  for (const auto& plan : plans) {
+    result.push_back({plan.owner_node_id, plan.candidate.pc});
+  }
+  return result;
+}
+
+bool apply_existing_alias_plans(
+    GraphReplayState& state,
+    const std::vector<RootedExistingAliasEntryPlan>& plans,
+    std::string& diagnostic) {
+  for (const auto& plan : plans) {
+    if (plan.source_node_id == 0U ||
+        plan.source_node_id > state.graph.nodes.size() ||
+        plan.owner_node_id > plan.source_node_id ||
+        plan.source_node_id >=
+            state.consumed_candidates.size()) {
+      diagnostic =
+          "existing-alias plan does not name replayed source and owner "
+          "nodes";
+      return false;
+    }
+    const auto* source_queue =
+        graph_queue(state.graph, plan.source_node_id);
+    if (source_queue == nullptr) {
+      diagnostic = "existing-alias source has no replayed frontier";
+      return false;
+    }
+    const auto candidate_index =
+        exact_candidate_index(*source_queue, plan.candidate);
+    if (!candidate_index.has_value() ||
+        state.consumed_candidates[plan.source_node_id]
+                                 [*candidate_index]) {
+      diagnostic =
+          "existing-alias plan does not consume one exact pending edge";
+      return false;
+    }
+
+    GraphOwnedSpan* owner_span = nullptr;
+    for (auto& span : state.spans) {
+      if (span.owner_node_id != plan.owner_node_id) continue;
+      if (owner_span != nullptr) {
+        diagnostic = "existing-alias owner span is not unique";
+        return false;
+      }
+      owner_span = &span;
+    }
+    const bool predeclared_self_entry =
+        owner_span != nullptr &&
+        plan.owner_node_id == plan.source_node_id &&
+        declared_entry(*owner_span, plan.candidate.pc);
+    if (owner_span == nullptr ||
+        plan.candidate.pc <= owner_span->begin ||
+        plan.candidate.pc >= owner_span->end ||
+        (declared_entry(*owner_span, plan.candidate.pc) &&
+         !predeclared_self_entry) ||
+        plan.word_offset !=
+            (plan.candidate.pc - owner_span->begin) / 4U ||
+        std::find(state.symbols.begin(), state.symbols.end(),
+                  plan.identity.symbol_stem) !=
+            state.symbols.end()) {
+      diagnostic =
+          "existing-alias plan is not one new exact interior owner entry";
+      return false;
+    }
+    state.consumed_candidates[plan.source_node_id]
+                             [*candidate_index] = true;
+    if (!predeclared_self_entry) {
+      owner_span->declared_entries.push_back(plan.candidate.pc);
+      std::sort(owner_span->declared_entries.begin(),
+                owner_span->declared_entries.end());
+    }
+    state.symbols.push_back(plan.identity.symbol_stem);
+    state.graph.existing_aliases.push_back(plan);
+  }
+  return true;
+}
+
+bool apply_existing_entry_resolution(
+    GraphReplayState& state,
+    const RootedExistingEntryResolution& resolution,
+    std::string& diagnostic) {
+  if (resolution.source_node_id >=
+          state.consumed_candidates.size() ||
+      resolution.owner_node_id >=
+          state.consumed_candidates.size()) {
+    diagnostic =
+        "existing-entry resolution names a nonexistent source or owner";
+    return false;
+  }
+  const auto source =
+      graph_parent(state.graph, resolution.source_node_id);
+  const auto owner =
+      graph_parent(state.graph, resolution.owner_node_id);
+  if (source.request == nullptr ||
+      source.queue_candidates == nullptr ||
+      owner.request == nullptr) {
+    diagnostic =
+        "existing-entry resolution has no replayed source or owner "
+        "authority";
+    return false;
+  }
+  const auto candidate_index =
+      exact_candidate_index(*source.queue_candidates,
+                            resolution.candidate);
+  if (!candidate_index.has_value() ||
+      state.consumed_candidates[resolution.source_node_id]
+                               [*candidate_index]) {
+    diagnostic =
+        "existing-entry resolution does not consume one exact pending "
+        "candidate";
+    return false;
+  }
+
+  const GraphOwnedSpan* owner_span = nullptr;
+  for (const auto& span : state.spans) {
+    if (span.owner_node_id != resolution.owner_node_id) continue;
+    if (owner_span != nullptr) {
+      diagnostic = "existing-entry owner span is not unique";
+      return false;
+    }
+    owner_span = &span;
+  }
+  const auto candidate_segment =
+      encoded_segment_identity(resolution.candidate.segment);
+  if (owner_span == nullptr ||
+      !declared_entry(*owner_span, resolution.candidate.pc) ||
+      !candidate_segment.has_value() ||
+      source.request->identity.module !=
+          owner.request->identity.module ||
+      owner.request->identity.segment != *candidate_segment ||
+      owner.request->identity.post_relocation_digest !=
+          resolution.candidate.post_relocation_digest ||
+      owner.request->identity.last_executable_writer !=
+          resolution.candidate.last_executable_writer ||
+      owner.request->identity.instruction_visibility_epoch !=
+          resolution.candidate.instruction_visibility_epoch ||
+      resolution.candidate.origins.empty()) {
+    diagnostic =
+        "existing-entry resolution does not converge on one declared "
+        "entry with exact artifact evidence";
+    return false;
+  }
+
+  state.consumed_candidates[resolution.source_node_id]
+                           [*candidate_index] = true;
+  state.graph.existing_entry_resolutions.push_back(resolution);
+  return true;
+}
+
+bool plan_and_apply_owner_expansion(
+    const baremetal::LoadedPrx& loaded, GraphReplayState& state,
+    const std::uint32_t source_node_id,
+    const std::uint32_t owner_node_id,
+    const RootedQueueCandidate& candidate,
+    std::string expanded_host_symbol_stem,
+    std::vector<RootedOwnerExpansionAliasBinding> alias_bindings,
+    const RootedOwnerExpansionPlan* supplied,
+    std::string& diagnostic) {
+  if (source_node_id >= state.consumed_candidates.size() ||
+      owner_node_id >= state.consumed_candidates.size()) {
+    diagnostic =
+        "owner expansion names a nonexistent source or owner";
+    return false;
+  }
+  if (std::find_if(
+          state.graph.owner_expansions.begin(),
+          state.graph.owner_expansions.end(),
+          [owner_node_id](const RootedOwnerExpansionPlan& expansion) {
+            return expansion.owner_node_id == owner_node_id;
+          }) != state.graph.owner_expansions.end()) {
+    diagnostic =
+        "owner expansion cannot expand one owner more than once";
+    return false;
+  }
+  const auto source = graph_parent(state.graph, source_node_id);
+  const auto owner = graph_parent(state.graph, owner_node_id);
+  if (source.request == nullptr ||
+      source.terminal == nullptr ||
+      source.queue_candidates == nullptr ||
+      owner.request == nullptr ||
+      owner.terminal == nullptr ||
+      owner.queue_candidates == nullptr ||
+      owner.unresolved_edges == nullptr) {
+    diagnostic =
+        "owner expansion has no replayed source or owner authority";
+    return false;
+  }
+  const auto candidate_index =
+      exact_candidate_index(*source.queue_candidates, candidate);
+  if (!candidate_index.has_value() ||
+      state.consumed_candidates[source_node_id][*candidate_index]) {
+    diagnostic =
+        "owner expansion does not consume one exact pending source "
+        "candidate";
+    return false;
+  }
+
+  GraphOwnedSpan* owner_span = nullptr;
+  for (auto& span : state.spans) {
+    if (span.owner_node_id != owner_node_id) continue;
+    if (owner_span != nullptr) {
+      diagnostic = "owner expansion owner span is not unique";
+      return false;
+    }
+    owner_span = &span;
+  }
+  if (owner_span == nullptr ||
+      candidate.pc >= owner_span->begin) {
+    diagnostic =
+        "owner expansion candidate is not strictly before its owner";
+    return false;
+  }
+
+  std::vector<OccupiedBlockSpan> occupied;
+  occupied.reserve(state.spans.size() - 1U);
+  for (const auto& span : state.spans) {
+    if (span.owner_node_id == owner_node_id) continue;
+    occupied.push_back({span.begin, span.end});
+  }
+  const auto forbidden = graph_symbol_views(state.symbols);
+  const AuthoritativeParentView source_parent{
+      *source.request, *source.terminal, *source.queue_candidates};
+  auto natural = plan_authoritative_child(
+      loaded, source_parent, candidate,
+      std::move(expanded_host_symbol_stem), occupied, forbidden);
+  if (!natural.succeeded()) {
+    diagnostic =
+        "owner expansion candidate has no supported natural host: " +
+        natural.grammar_diagnostic.message;
+    return false;
+  }
+  const auto owner_offset =
+      static_cast<std::size_t>(
+          (owner_span->begin - candidate.pc) / 4U);
+  const auto natural_end =
+      static_cast<std::uint64_t>(natural.request.base_pc) +
+      static_cast<std::uint64_t>(natural.request.words.size()) * 4U;
+  if (((owner_span->begin - candidate.pc) & 3U) != 0U ||
+      natural.request.base_pc != candidate.pc ||
+      natural_end != owner_span->end ||
+      owner_offset >= natural.request.words.size() ||
+      owner.request->words.size() !=
+          natural.request.words.size() - owner_offset ||
+      !std::equal(
+          owner.request->words.begin(), owner.request->words.end(),
+          natural.request.words.begin() +
+              static_cast<std::ptrdiff_t>(owner_offset)) ||
+      !same_optional_terminal(natural.terminal, *owner.terminal) ||
+      !same_frontier_geometry(
+          natural.queue_candidates, natural.unresolved_edges,
+          *owner.queue_candidates, *owner.unresolved_edges)) {
+    diagnostic =
+        "owner expansion candidate is not an exact natural prefix of "
+        "the existing owner";
+      return false;
+  }
+
+  std::sort(
+      alias_bindings.begin(), alias_bindings.end(),
+      [](const RootedOwnerExpansionAliasBinding& left,
+         const RootedOwnerExpansionAliasBinding& right) {
+        return std::tie(left.source_node_id, left.pc,
+                        left.symbol_stem) <
+               std::tie(right.source_node_id, right.pc,
+                        right.symbol_stem);
+      });
+  std::vector<RootedExistingAliasEntryPlan>
+      authoritative_aliases;
+  authoritative_aliases.reserve(alias_bindings.size());
+  std::vector<std::pair<std::uint32_t, std::size_t>>
+      alias_candidate_indices;
+  alias_candidate_indices.reserve(alias_bindings.size());
+  for (const auto& binding : alias_bindings) {
+    if (binding.source_node_id >=
+            state.consumed_candidates.size() ||
+        !valid_c_symbol_stem(binding.symbol_stem) ||
+        std::find(state.symbols.begin(), state.symbols.end(),
+                  binding.symbol_stem) != state.symbols.end() ||
+        binding.symbol_stem ==
+            natural.request.identity.symbol_stem ||
+        std::find_if(
+            authoritative_aliases.begin(),
+            authoritative_aliases.end(),
+            [&binding](const RootedExistingAliasEntryPlan& alias) {
+              return alias.source_node_id ==
+                         binding.source_node_id &&
+                     alias.candidate.pc == binding.pc;
+            }) != authoritative_aliases.end()) {
+      diagnostic =
+          "owner expansion alias binding is invalid or duplicated";
+      return false;
+    }
+    const auto alias_source =
+        graph_parent(state.graph, binding.source_node_id);
+    if (alias_source.request == nullptr ||
+        alias_source.terminal == nullptr ||
+        alias_source.queue_candidates == nullptr) {
+      diagnostic =
+          "owner expansion alias source has no replayed frontier";
+      return false;
+    }
+    const RootedQueueCandidate* alias_candidate = nullptr;
+    std::size_t alias_candidate_index = 0U;
+    for (std::size_t index = 0U;
+         index < alias_source.queue_candidates->size(); ++index) {
+      if ((*alias_source.queue_candidates)[index].pc != binding.pc) {
+        continue;
+      }
+      if (alias_candidate != nullptr) {
+        diagnostic =
+            "owner expansion alias PC is not a unique source candidate";
+        return false;
+      }
+      alias_candidate =
+          &(*alias_source.queue_candidates)[index];
+      alias_candidate_index = index;
+    }
+    if (alias_candidate == nullptr ||
+        state.consumed_candidates[binding.source_node_id]
+                                 [alias_candidate_index] ||
+        binding.pc <= candidate.pc ||
+        binding.pc >= owner_span->begin) {
+      diagnostic =
+          "owner expansion alias is not one pending prefix-interior "
+          "candidate";
+      return false;
+    }
+    auto alias_forbidden = graph_symbol_views(state.symbols);
+    alias_forbidden.push_back(
+        natural.request.identity.symbol_stem);
+    for (const auto& prior : authoritative_aliases) {
+      alias_forbidden.push_back(prior.identity.symbol_stem);
+    }
+    const AuthoritativeParentView alias_parent{
+        *alias_source.request, *alias_source.terminal,
+        *alias_source.queue_candidates};
+    const auto natural_alias = plan_authoritative_child(
+        loaded, alias_parent, *alias_candidate,
+        binding.symbol_stem, occupied, alias_forbidden);
+    const auto alias_offset = static_cast<std::size_t>(
+        (binding.pc - candidate.pc) / 4U);
+    if (!natural_alias.succeeded() ||
+        ((binding.pc - candidate.pc) & 3U) != 0U ||
+        alias_offset >= natural.request.words.size() ||
+        natural_alias.request.words.size() !=
+            natural.request.words.size() - alias_offset ||
+        !std::equal(
+            natural_alias.request.words.begin(),
+            natural_alias.request.words.end(),
+            natural.request.words.begin() +
+                static_cast<std::ptrdiff_t>(alias_offset)) ||
+        !same_optional_terminal(
+            natural_alias.terminal, natural.terminal) ||
+        !same_frontier_geometry(
+            natural_alias.queue_candidates,
+            natural_alias.unresolved_edges,
+            natural.queue_candidates,
+            natural.unresolved_edges)) {
+      diagnostic =
+          "owner expansion alias is not an exact natural suffix of the "
+          "expanded host";
+      return false;
+    }
+    RootedExistingAliasEntryPlan alias;
+    alias.source_node_id = binding.source_node_id;
+    alias.owner_node_id = owner_node_id;
+    alias.candidate = *alias_candidate;
+    alias.identity = natural_alias.request.identity;
+    alias.word_offset =
+        static_cast<std::uint32_t>(alias_offset);
+    authoritative_aliases.push_back(std::move(alias));
+    alias_candidate_indices.push_back(
+        {binding.source_node_id, alias_candidate_index});
+  }
+
+  for (std::uint32_t node_id = 0U;
+       node_id < state.consumed_candidates.size(); ++node_id) {
+    const auto* queue = graph_queue(state.graph, node_id);
+    if (queue == nullptr) continue;
+    for (std::size_t index = 0U; index < queue->size(); ++index) {
+      if (state.consumed_candidates[node_id][index] ||
+          (node_id == source_node_id &&
+           index == *candidate_index)) {
+        continue;
+      }
+      const auto pc = (*queue)[index].pc;
+      const bool declared_by_expansion =
+          std::find_if(
+              authoritative_aliases.begin(),
+              authoritative_aliases.end(),
+              [pc](const RootedExistingAliasEntryPlan& alias) {
+                return alias.candidate.pc == pc;
+              }) != authoritative_aliases.end();
+      if (pc > candidate.pc && pc < owner_span->begin &&
+          !declared_by_expansion) {
+        diagnostic =
+            "owner expansion prefix captures another pending interior "
+            "entry";
+        return false;
+      }
+    }
+  }
+
+  RootedOwnerExpansionPlan authoritative;
+  authoritative.source_node_id = source_node_id;
+  authoritative.owner_node_id = owner_node_id;
+  authoritative.candidate = candidate;
+  authoritative.shared_plan = std::move(natural);
+  authoritative.owner_word_offset =
+      static_cast<std::uint32_t>(owner_offset);
+  authoritative.interior_aliases =
+      authoritative_aliases;
+  if (supplied != nullptr &&
+      (supplied->source_node_id !=
+           authoritative.source_node_id ||
+       supplied->owner_node_id !=
+           authoritative.owner_node_id ||
+       !same_queue_candidate(
+           supplied->candidate, authoritative.candidate) ||
+       supplied->owner_word_offset !=
+           authoritative.owner_word_offset ||
+       supplied->interior_aliases.size() !=
+           authoritative.interior_aliases.size() ||
+       !same_child_plan(
+           supplied->shared_plan, authoritative.shared_plan))) {
+    diagnostic =
+        "stored owner expansion is not the exact authoritative replan";
+    return false;
+  }
+  if (supplied != nullptr) {
+    for (std::size_t index = 0U;
+         index < authoritative.interior_aliases.size(); ++index) {
+      if (!same_existing_alias_plan(
+              supplied->interior_aliases[index],
+              authoritative.interior_aliases[index])) {
+        diagnostic =
+            "stored owner expansion alias is not the exact "
+            "authoritative replan";
+        return false;
+      }
+    }
+  }
+
+  state.consumed_candidates[source_node_id][*candidate_index] = true;
+  for (const auto& [alias_source_node_id, alias_index] :
+       alias_candidate_indices) {
+    state.consumed_candidates[alias_source_node_id][alias_index] = true;
+  }
+  owner_span->begin = candidate.pc;
+  owner_span->declared_entries.push_back(candidate.pc);
+  for (const auto& alias : authoritative.interior_aliases) {
+    owner_span->declared_entries.push_back(alias.candidate.pc);
+    state.symbols.push_back(alias.identity.symbol_stem);
+  }
+  std::sort(owner_span->declared_entries.begin(),
+            owner_span->declared_entries.end());
+  owner_span->declared_entries.erase(
+      std::unique(owner_span->declared_entries.begin(),
+                  owner_span->declared_entries.end()),
+      owner_span->declared_entries.end());
+  state.symbols.push_back(
+      authoritative.shared_plan.request.identity.symbol_stem);
+  state.graph.owner_expansions.push_back(
+      std::move(authoritative));
+  return true;
+}
+
+std::optional<GraphReplayState> replay_discovery_graph(
+    const baremetal::LoadedPrx& loaded,
+    const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::string& diagnostic) {
+  if (!supplied_graph.succeeded() ||
+      !supplied_graph.root.succeeded()) {
+    diagnostic =
+        "discovery replay requires one successful supplied graph";
+    return std::nullopt;
+  }
+  const auto authoritative_root = plan_rooted_main_block(
+      loaded, catalog, supplied_graph.root.request.base_pc,
+      supplied_graph.root.request.identity);
+  if (!authoritative_root.succeeded() ||
+      !same_rooted_plan(supplied_graph.root,
+                        authoritative_root)) {
+    diagnostic =
+        "discovery graph root is not the exact authoritative replan";
+    return std::nullopt;
+  }
+
+  GraphReplayState state;
+  state.graph.status = RootedDiscoveryGraphStatus::Success;
+  state.graph.root = authoritative_root;
+  state.graph.diagnostic = kDiscoveryGraphDiagnostic;
+  const auto root_begin =
+      static_cast<std::uint64_t>(
+          authoritative_root.request.base_pc);
+  state.spans.push_back(
+      {root_begin,
+       root_begin +
+           static_cast<std::uint64_t>(
+               authoritative_root.request.words.size()) *
+               4U,
+       0U,
+       {authoritative_root.request.base_pc}});
+  state.symbols.push_back(
+      authoritative_root.request.identity.symbol_stem);
+  state.consumed_candidates.push_back(std::vector<bool>(
+      authoritative_root.queue_candidates.size(), false));
+
+  std::size_t replayed_alias_count = 0U;
+  for (std::size_t node_index = 0U;
+       node_index < supplied_graph.nodes.size(); ++node_index) {
+    const auto& supplied_node = supplied_graph.nodes[node_index];
+    const auto node_id =
+        static_cast<std::uint32_t>(node_index + 1U);
+    if (supplied_node.parent_node_id >= node_id) {
+      diagnostic =
+          "discovery graph node is not in topological parent order";
+      return std::nullopt;
+    }
+    const auto parent =
+        graph_parent(state.graph, supplied_node.parent_node_id);
+    if (parent.request == nullptr || parent.terminal == nullptr ||
+        parent.queue_candidates == nullptr) {
+      diagnostic = "discovery graph node names an invalid parent";
+      return std::nullopt;
+    }
+    const auto occupied = graph_occupied_spans(state.spans);
+    const auto forbidden = graph_symbol_views(state.symbols);
+
+    RootedDiscoveryNodePlan authoritative_plan;
+    std::vector<RootedExistingAliasEntryPlan>
+        authoritative_alias_plans;
+    std::vector<const RootedExistingAliasEntryPlan*>
+        supplied_alias_plans;
+    for (const auto& alias : supplied_graph.existing_aliases) {
+      if (alias.source_node_id == node_id) {
+        supplied_alias_plans.push_back(&alias);
+      }
+    }
+    replayed_alias_count += supplied_alias_plans.size();
+    if (const auto* supplied_child =
+            std::get_if<RootedChildBlockPlan>(
+                &supplied_node.plan)) {
+      if (!supplied_child->succeeded()) {
+        diagnostic =
+            "discovery graph stores an unsuccessful child plan";
+        return std::nullopt;
+      }
+      const RootedQueueCandidate* candidate = nullptr;
+      for (const auto& possible : *parent.queue_candidates) {
+        if (possible.pc != supplied_child->request.base_pc) continue;
+        if (candidate != nullptr) {
+          diagnostic =
+              "stored child base PC is not a unique parent candidate";
+          return std::nullopt;
+        }
+        candidate = &possible;
+      }
+      if (candidate == nullptr) {
+        diagnostic =
+            "stored child base PC is absent from its parent frontier";
+        return std::nullopt;
+      }
+      auto replanned =
+          plan_one_authoritative_child_with_alias_guard(
+              loaded,
+              {*parent.request, *parent.terminal,
+               *parent.queue_candidates},
+              *candidate,
+              supplied_child->request.identity.symbol_stem,
+              occupied, forbidden);
+      if (!replanned.succeeded() ||
+          !same_child_plan(*supplied_child, replanned)) {
+        diagnostic =
+            "stored child is not the exact graph-wide authoritative "
+            "replan";
+        return std::nullopt;
+      }
+      std::vector<RootedExistingAliasSymbolBinding> bindings;
+      bindings.reserve(supplied_alias_plans.size());
+      for (const auto* alias : supplied_alias_plans) {
+        bindings.push_back(
+            {alias->owner_node_id, alias->candidate.pc,
+             alias->identity.symbol_stem});
+      }
+      if (!plan_existing_aliases_for_child(
+              loaded, state, replanned,
+              std::move(bindings), authoritative_alias_plans,
+              diagnostic) ||
+          authoritative_alias_plans.size() !=
+              supplied_alias_plans.size()) {
+        if (diagnostic.empty()) {
+          diagnostic =
+              "stored existing aliases did not replay exactly";
+        }
+        diagnostic =
+            "stored node " + std::to_string(node_id) +
+            " existing-alias replay failed: " + diagnostic;
+        return std::nullopt;
+      }
+      for (std::size_t index = 0U;
+           index < authoritative_alias_plans.size(); ++index) {
+        if (!same_existing_alias_plan(
+                *supplied_alias_plans[index],
+                authoritative_alias_plans[index])) {
+          diagnostic =
+              "stored existing alias is not the exact authoritative "
+              "replan";
+          return std::nullopt;
+        }
+      }
+      authoritative_plan = std::move(replanned);
+    } else {
+      const auto& supplied_group =
+          std::get<RootedAliasGroupPlan>(supplied_node.plan);
+      if (!supplied_group.succeeded()) {
+        diagnostic =
+            "discovery graph stores an unsuccessful alias group";
+        return std::nullopt;
+      }
+      if (!supplied_alias_plans.empty()) {
+        diagnostic =
+            "existing-alias plans may originate only from ordinary "
+            "child nodes";
+        return std::nullopt;
+      }
+      std::vector<RootedAliasSymbolBinding> bindings;
+      bindings.reserve(supplied_group.entries.size());
+      for (const auto& entry : supplied_group.entries) {
+        bindings.push_back(
+            {entry.candidate.pc, entry.identity.symbol_stem});
+      }
+      auto replanned =
+          plan_two_alias_group_from_authoritative_parent(
+              loaded,
+              {*parent.request, *parent.terminal,
+               *parent.queue_candidates},
+              occupied, forbidden,
+              supplied_group.shared_request.identity.symbol_stem,
+              std::move(bindings));
+      if (!replanned.succeeded() ||
+          !same_alias_group_plan(supplied_group, replanned)) {
+        diagnostic =
+            "stored alias group is not the exact graph-wide "
+            "authoritative replan";
+        return std::nullopt;
+      }
+      authoritative_plan = std::move(replanned);
+    }
+    const auto exemptions =
+        alias_exemptions(authoritative_alias_plans);
+    if (!add_graph_node(
+            state, supplied_node.parent_node_id,
+            std::move(authoritative_plan), exemptions,
+            diagnostic) ||
+        !apply_existing_alias_plans(
+            state, authoritative_alias_plans, diagnostic)) {
+      return std::nullopt;
+    }
+  }
+  if (replayed_alias_count !=
+      supplied_graph.existing_aliases.size()) {
+    diagnostic =
+        "discovery graph stores an alias outside its source-node "
+        "transaction";
+    return std::nullopt;
+  }
+  for (const auto& expansion : supplied_graph.owner_expansions) {
+    std::vector<RootedOwnerExpansionAliasBinding> alias_bindings;
+    alias_bindings.reserve(expansion.interior_aliases.size());
+    for (const auto& alias : expansion.interior_aliases) {
+      alias_bindings.push_back(
+          {alias.source_node_id, alias.candidate.pc,
+           alias.identity.symbol_stem});
+    }
+    if (!plan_and_apply_owner_expansion(
+            loaded, state, expansion.source_node_id,
+            expansion.owner_node_id, expansion.candidate,
+            expansion.shared_plan.request.identity.symbol_stem,
+            std::move(alias_bindings),
+            &expansion, diagnostic)) {
+      return std::nullopt;
+    }
+  }
+  for (const auto& resolution :
+       supplied_graph.existing_entry_resolutions) {
+    if (!apply_existing_entry_resolution(
+            state, resolution, diagnostic)) {
+      return std::nullopt;
+    }
+  }
+  return state;
+}
+
+RootedDiscoveryGraphStatus child_graph_rejection_status(
+    const RootedChildBlockPlanStatus status) {
+  switch (status) {
+    case RootedChildBlockPlanStatus::InvalidRequest:
+      return RootedDiscoveryGraphStatus::InvalidRequest;
+    case RootedChildBlockPlanStatus::InvalidCandidate:
+      return RootedDiscoveryGraphStatus::InvalidCandidate;
+    case RootedChildBlockPlanStatus::ExistingParent:
+    case RootedChildBlockPlanStatus::OverlapsParent:
+    case RootedChildBlockPlanStatus::RequiresAliasGroup:
+      return RootedDiscoveryGraphStatus::OwnershipConflict;
+    case RootedChildBlockPlanStatus::InvalidParent:
+    case RootedChildBlockPlanStatus::InvalidBlock:
+    case RootedChildBlockPlanStatus::Success:
+      return RootedDiscoveryGraphStatus::InvalidGraph;
+  }
+  return RootedDiscoveryGraphStatus::InvalidGraph;
+}
+
+RootedDiscoveryGraphStatus alias_graph_rejection_status(
+    const RootedAliasGroupPlanStatus status) {
+  switch (status) {
+    case RootedAliasGroupPlanStatus::InvalidRequest:
+      return RootedDiscoveryGraphStatus::InvalidRequest;
+    case RootedAliasGroupPlanStatus::InvalidRoot:
+    case RootedAliasGroupPlanStatus::InvalidParentCandidate:
+    case RootedAliasGroupPlanStatus::InvalidParent:
+      return RootedDiscoveryGraphStatus::InvalidGraph;
+    case RootedAliasGroupPlanStatus::InvalidHost:
+    case RootedAliasGroupPlanStatus::InvalidAlias:
+    case RootedAliasGroupPlanStatus::RequiresHostExpansion:
+      return RootedDiscoveryGraphStatus::OwnershipConflict;
+    case RootedAliasGroupPlanStatus::Success:
+      return RootedDiscoveryGraphStatus::InvalidGraph;
+  }
+  return RootedDiscoveryGraphStatus::InvalidGraph;
+}
+
+}  // namespace
+
+RootedDiscoveryGraphPlan plan_rooted_discovery_graph(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedMainBlockPlan& supplied_root) {
+  if (!supplied_root.succeeded()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidRoot,
+        "discovery graph requires one successful supplied root");
+  }
+  const auto authoritative_root = plan_rooted_main_block(
+      loaded, catalog, supplied_root.request.base_pc,
+      supplied_root.request.identity);
+  if (!authoritative_root.succeeded() ||
+      !same_rooted_plan(supplied_root, authoritative_root)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidRoot,
+        "supplied discovery root is not the exact authoritative replan");
+  }
+  RootedDiscoveryGraphPlan result;
+  result.status = RootedDiscoveryGraphStatus::Success;
+  result.root = authoritative_root;
+  result.diagnostic = kDiscoveryGraphDiagnostic;
+  return result;
+}
+
+RootedDiscoveryGraphPlan append_rooted_discovery_child_block(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    const std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem) {
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidGraph,
+        std::move(replay_diagnostic));
+  }
+  if (parent_node_id >
+      replayed->graph.nodes.size()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "child append names a nonexistent graph parent");
+  }
+  const auto parent = graph_parent(
+      replayed->graph, parent_node_id);
+  if (parent.request == nullptr || parent.terminal == nullptr ||
+      parent.queue_candidates == nullptr) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "child append parent has no authoritative frontier");
+  }
+  const auto candidate_index = exact_candidate_index(
+      *parent.queue_candidates, supplied_candidate);
+  if (!candidate_index.has_value() ||
+      replayed->consumed_candidates[parent_node_id]
+                                   [*candidate_index]) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidCandidate,
+        "child append candidate is not one exact pending parent edge");
+  }
+  const auto occupied =
+      graph_occupied_spans(replayed->spans);
+  const auto forbidden =
+      graph_symbol_views(replayed->symbols);
+  auto child = plan_one_authoritative_child_with_alias_guard(
+      loaded,
+      {*parent.request, *parent.terminal,
+       *parent.queue_candidates},
+      (*parent.queue_candidates)[*candidate_index],
+      std::move(child_symbol_stem), occupied, forbidden);
+  if (!child.succeeded()) {
+    auto diagnostic = child.diagnostic;
+    if (!child.grammar_diagnostic.message.empty()) {
+      diagnostic += ": " + child.grammar_diagnostic.message +
+                    " at 0x" +
+                    fixed_hex(child.grammar_diagnostic.pc, 8) +
+                    " word 0x" +
+                    fixed_hex(child.grammar_diagnostic.raw_word, 8);
+    }
+    return reject_discovery_graph(
+        child_graph_rejection_status(child.status),
+        std::move(diagnostic));
+  }
+  std::vector<RootedExistingAliasEntryPlan> unexpected_aliases;
+  std::string alias_diagnostic;
+  if (!plan_existing_aliases_for_child(
+          loaded, *replayed, child, {}, unexpected_aliases,
+          alias_diagnostic) ||
+      !unexpected_aliases.empty()) {
+    if (alias_diagnostic.empty()) {
+      alias_diagnostic =
+          "ordinary child append discovered an undeclared alias";
+    }
+    alias_diagnostic =
+        "ordinary child append rejected undeclared interior: " +
+        alias_diagnostic;
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(alias_diagnostic));
+  }
+  std::string add_diagnostic;
+  if (!add_graph_node(
+          *replayed, parent_node_id, std::move(child), {},
+          add_diagnostic)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(add_diagnostic));
+  }
+  replayed->graph.diagnostic = kDiscoveryGraphDiagnostic;
+  return std::move(replayed->graph);
+}
+
+RootedDiscoveryGraphPlan
+append_rooted_discovery_child_with_existing_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    const std::uint32_t parent_node_id,
+    const RootedQueueCandidate& supplied_candidate,
+    std::string child_symbol_stem,
+    std::vector<RootedExistingAliasSymbolBinding> alias_symbols) {
+  if (alias_symbols.empty()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidRequest,
+        "existing-alias child append requires at least one exact alias "
+        "binding");
+  }
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidGraph,
+        std::move(replay_diagnostic));
+  }
+  if (parent_node_id > replayed->graph.nodes.size()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "existing-alias child append names a nonexistent graph parent");
+  }
+  const auto parent =
+      graph_parent(replayed->graph, parent_node_id);
+  if (parent.request == nullptr || parent.terminal == nullptr ||
+      parent.queue_candidates == nullptr) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "existing-alias child parent has no authoritative frontier");
+  }
+  const auto candidate_index = exact_candidate_index(
+      *parent.queue_candidates, supplied_candidate);
+  if (!candidate_index.has_value() ||
+      replayed->consumed_candidates[parent_node_id]
+                                   [*candidate_index]) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidCandidate,
+        "existing-alias child candidate is not one exact pending edge");
+  }
+
+  const auto occupied =
+      graph_occupied_spans(replayed->spans);
+  const auto forbidden =
+      graph_symbol_views(replayed->symbols);
+  auto child = plan_one_authoritative_child_with_alias_guard(
+      loaded,
+      {*parent.request, *parent.terminal,
+       *parent.queue_candidates},
+      (*parent.queue_candidates)[*candidate_index],
+      std::move(child_symbol_stem), occupied, forbidden);
+  if (!child.succeeded()) {
+    auto diagnostic = child.diagnostic;
+    if (!child.grammar_diagnostic.message.empty()) {
+      diagnostic += ": " + child.grammar_diagnostic.message +
+                    " at 0x" +
+                    fixed_hex(child.grammar_diagnostic.pc, 8) +
+                    " word 0x" +
+                    fixed_hex(child.grammar_diagnostic.raw_word, 8);
+    }
+    return reject_discovery_graph(
+        child_graph_rejection_status(child.status),
+        std::move(diagnostic));
+  }
+
+  std::vector<RootedExistingAliasEntryPlan> alias_plans;
+  std::string alias_diagnostic;
+  if (!plan_existing_aliases_for_child(
+          loaded, *replayed, child,
+          std::move(alias_symbols), alias_plans,
+          alias_diagnostic)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(alias_diagnostic));
+  }
+  const auto exemptions = alias_exemptions(alias_plans);
+  std::string add_diagnostic;
+  if (!add_graph_node(
+          *replayed, parent_node_id, std::move(child),
+          exemptions, add_diagnostic) ||
+      !apply_existing_alias_plans(
+          *replayed, alias_plans, add_diagnostic)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(add_diagnostic));
+  }
+  replayed->graph.diagnostic = kDiscoveryGraphDiagnostic;
+  return std::move(replayed->graph);
+}
+
+RootedDiscoveryGraphPlan
+resolve_rooted_discovery_existing_entries(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::vector<RootedExistingEntryBinding> bindings) {
+  if (bindings.empty()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidRequest,
+        "existing-entry resolution requires at least one binding");
+  }
+  std::sort(
+      bindings.begin(), bindings.end(),
+      [](const RootedExistingEntryBinding& left,
+         const RootedExistingEntryBinding& right) {
+        return std::tie(left.source_node_id, left.pc,
+                        left.owner_node_id) <
+               std::tie(right.source_node_id, right.pc,
+                        right.owner_node_id);
+      });
+  for (std::size_t index = 1U; index < bindings.size(); ++index) {
+    if (bindings[index - 1U].source_node_id ==
+            bindings[index].source_node_id &&
+        bindings[index - 1U].pc == bindings[index].pc) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::InvalidRequest,
+          "existing-entry resolution binds one source edge more than "
+          "once");
+    }
+  }
+
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidGraph,
+        std::move(replay_diagnostic));
+  }
+  for (const auto& binding : bindings) {
+    if (binding.source_node_id >=
+            replayed->consumed_candidates.size() ||
+        binding.owner_node_id >=
+            replayed->consumed_candidates.size()) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::InvalidRequest,
+          "existing-entry binding names a nonexistent source or owner");
+    }
+    const auto* source_queue =
+        graph_queue(replayed->graph, binding.source_node_id);
+    if (source_queue == nullptr) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::InvalidParent,
+          "existing-entry binding source has no frontier");
+    }
+    const RootedQueueCandidate* candidate = nullptr;
+    std::size_t candidate_index = 0U;
+    for (std::size_t index = 0U; index < source_queue->size(); ++index) {
+      if ((*source_queue)[index].pc != binding.pc) continue;
+      if (candidate != nullptr) {
+        return reject_discovery_graph(
+            RootedDiscoveryGraphStatus::InvalidCandidate,
+            "existing-entry binding PC is not a unique source "
+            "candidate");
+      }
+      candidate = &(*source_queue)[index];
+      candidate_index = index;
+    }
+    if (candidate == nullptr ||
+        replayed->consumed_candidates[binding.source_node_id]
+                                     [candidate_index]) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::InvalidCandidate,
+          "existing-entry binding is not one pending source candidate");
+    }
+    RootedExistingEntryResolution resolution;
+    resolution.source_node_id = binding.source_node_id;
+    resolution.owner_node_id = binding.owner_node_id;
+    resolution.candidate = *candidate;
+    std::string apply_diagnostic;
+    if (!apply_existing_entry_resolution(
+            *replayed, resolution, apply_diagnostic)) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::OwnershipConflict,
+          std::move(apply_diagnostic));
+    }
+  }
+  replayed->graph.diagnostic = kDiscoveryGraphDiagnostic;
+  return std::move(replayed->graph);
+}
+
+RootedDiscoveryGraphPlan
+expand_rooted_discovery_owner_backward(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    const std::uint32_t source_node_id,
+    const std::uint32_t candidate_pc,
+    const std::uint32_t owner_node_id,
+    std::string expanded_host_symbol_stem,
+    std::vector<RootedOwnerExpansionAliasBinding> interior_aliases) {
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidGraph,
+        std::move(replay_diagnostic));
+  }
+  if (source_node_id >=
+          replayed->consumed_candidates.size() ||
+      owner_node_id >=
+          replayed->consumed_candidates.size()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidRequest,
+        "owner expansion names a nonexistent source or owner");
+  }
+  const auto* source_queue =
+      graph_queue(replayed->graph, source_node_id);
+  if (source_queue == nullptr) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "owner expansion source has no frontier");
+  }
+  const RootedQueueCandidate* candidate = nullptr;
+  for (const auto& possible : *source_queue) {
+    if (possible.pc != candidate_pc) continue;
+    if (candidate != nullptr) {
+      return reject_discovery_graph(
+          RootedDiscoveryGraphStatus::InvalidCandidate,
+          "owner expansion PC is not a unique source candidate");
+    }
+    candidate = &possible;
+  }
+  if (candidate == nullptr) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidCandidate,
+        "owner expansion PC is absent from its source frontier");
+  }
+  std::string expansion_diagnostic;
+  if (!plan_and_apply_owner_expansion(
+          loaded, *replayed, source_node_id, owner_node_id,
+          *candidate, std::move(expanded_host_symbol_stem),
+          std::move(interior_aliases),
+          nullptr, expansion_diagnostic)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(expansion_diagnostic));
+  }
+  replayed->graph.diagnostic = kDiscoveryGraphDiagnostic;
+  return std::move(replayed->graph);
+}
+
+RootedDiscoveryGraphPlan append_rooted_discovery_alias_group(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    const std::uint32_t parent_node_id,
+    std::string group_symbol_stem,
+    std::vector<RootedAliasSymbolBinding> entry_symbols) {
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(
+      loaded, catalog, supplied_graph, replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidGraph,
+        std::move(replay_diagnostic));
+  }
+  if (parent_node_id >
+      replayed->graph.nodes.size()) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "alias-group append names a nonexistent graph parent");
+  }
+  const auto parent =
+      graph_parent(replayed->graph, parent_node_id);
+  if (parent.request == nullptr || parent.terminal == nullptr ||
+      parent.queue_candidates == nullptr) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidParent,
+        "alias-group append parent has no authoritative frontier");
+  }
+  if (parent.queue_candidates->size() != 2U ||
+      replayed->consumed_candidates[parent_node_id].size() != 2U ||
+      replayed->consumed_candidates[parent_node_id][0] ||
+      replayed->consumed_candidates[parent_node_id][1]) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::InvalidCandidate,
+        "alias-group append requires one complete unconsumed "
+        "two-candidate frontier");
+  }
+  const auto occupied =
+      graph_occupied_spans(replayed->spans);
+  const auto forbidden =
+      graph_symbol_views(replayed->symbols);
+  auto group = plan_two_alias_group_from_authoritative_parent(
+      loaded,
+      {*parent.request, *parent.terminal,
+       *parent.queue_candidates},
+      occupied, forbidden, std::move(group_symbol_stem),
+      std::move(entry_symbols));
+  if (!group.succeeded()) {
+    return reject_discovery_graph(
+        alias_graph_rejection_status(group.status),
+        group.diagnostic);
+  }
+  std::string add_diagnostic;
+  if (!add_graph_node(
+          *replayed, parent_node_id, std::move(group), {},
+          add_diagnostic)) {
+    return reject_discovery_graph(
+        RootedDiscoveryGraphStatus::OwnershipConflict,
+        std::move(add_diagnostic));
+  }
+  replayed->graph.diagnostic = kDiscoveryGraphDiagnostic;
+  return std::move(replayed->graph);
 }
 
 }  // namespace psprecomp::recompiler::discovery

@@ -716,8 +716,9 @@ evidence. The real module-entry `BEQ` produces exact queue candidates
 resolution, aliases, attached/runtime-visible capture, registration, and
 reachable coverage remain open.
 One fail-closed consumer can now revalidate the complete parent and consume
-exactly one structural static candidate. It derives a reversible
-`prx-child-v1` identity that includes the canonical parent edge and segment,
+exactly one structural static candidate. It derives a bounded
+`prx-child-v2` identity that includes a domain-separated SHA-256 reference to
+the canonical parent edge plus the segment,
 deduplicates self-loops, stops parent-overlapping
 entries/spans for future block splitting, and returns the child's frontier
 without consuming it. The real `0x088040d0` fallthrough plans as an exact
@@ -731,8 +732,8 @@ One further bounded consumer now handles that exact two-candidate frontier
 under the D6 overlapping-alias rule. Natural planning yields host
 `[0x08804100,0x08804114)` and the exact interior suffix
 `[0x08804104,0x08804114)` with one shared `BEQL` terminal and outgoing
-frontier. It returns one `prx-alias-group-v1` owning request and two
-`prx-alias-entry-v1` wrapper identities; the interior address never becomes a
+frontier. It returns one `prx-alias-group-v2` owning request and two
+`prx-alias-entry-v2` wrapper identities; the interior address never becomes a
 hard cap, split, or independent owner. The public one-child seam now detects
 this geometry in either request direction and returns `RequiresAliasGroup`;
 the same grouped rule is available for direct root frontiers as well as
@@ -743,8 +744,33 @@ the next natural blocks at `0x08804114` and `0x08804118` both pass through
 root-to-child-to-group chain, rejects either independent one-child ownership
 attempt, and owns those two entries as another exact suffix-sharing host.
 Its outgoing `0x08804128`/`0x08804130` frontier remains unconsumed.
-Shared-body/wrapper emission, alias cohorts beyond exactly two suffix-sharing
-entries, recursive walking, registration, and reachable coverage remain open.
+A replayable graph-wide authority now supersedes further depth-specific
+consumers. Each append revalidates the root and every topologically earlier
+child/group while rebuilding global spans, symbols, and pending candidates.
+It consumes `0x08804128`/`0x08804130` as the next exact suffix group
+`[0x08804128,0x08804140)`, including a guarded generated-C/interpreter
+differential for `SLL a3,v0,10`, and reaches the
+`0x08804140`/`0x0880416c` frontier. The `0x08804140` call host owns
+`[0x08804140,0x08804154)`; the `0x0880416c` sibling's jump to interior
+`0x08804144` is rejected by ordinary append in either order rather than
+minted as a second owner. The host-first atomic transaction now appends that
+sibling and consumes its edge as a word-offset-one
+`prx-existing-alias-v2` wrapper without changing or re-owning the host bytes.
+The graph has since advanced to 146 nodes with four stable-ID backward owner
+expansions, explicit self/prefix/cross-owner aliases, and 29 exact-entry
+convergences that consume duplicate source edges without minting owners. The
+bounded v2 edge references eliminate the exponential ancestry growth exposed
+by this walk; the real `0x0880be84` and `0x0880bcc0` overlap edges are now
+declared wrappers rather than duplicate owners. The
+expanded bounded emitter surface covers the newly encountered integer,
+byte/halfword memory, signed-branch, and likely/non-likely memory-delay forms
+through compiled-C/interpreter differentials. The retained frontier reaches
+the nested formatting, mask/report worker, initialization, and output-loop
+dispatch paths through `0x0880bda4`, entirely from offline PRX evidence.
+Shared-body/wrapper emission, recursive worklist completion, indirect-target
+resolution, provenance-safe successor binding, registry construction, and
+reachable compiled execution remain open. No new physical-PSP observation is
+required for this discovery tranche.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

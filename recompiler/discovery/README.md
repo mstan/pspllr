@@ -44,9 +44,11 @@ module entry or exported function.
 tranche. It re-runs and structurally compares the complete parent plan, admits
 exactly one structural member of that parent's static queue, requires a new
 valid caller-selected symbol, and derives every other child identity field.
-The reversible `prx-child-v1` edge binds the encoded canonical parent edge and
-parent segment, parent entry and terminal PC/raw word, child PC, and every
-merged edge kind.
+The bounded `prx-child-v2` edge binds a domain-separated SHA-256 reference to
+the canonical parent edge, plus the encoded parent segment, parent entry and
+terminal PC/raw word, child PC, and every merged edge kind. Hashing the parent
+reference prevents exponential identity growth along deep paths while replay
+still compares the complete supplied parent before deriving the reference.
 Self-loops resolve to the existing parent; entries into or completed spans
 overlapping the parent stop for future block splitting. If either of two
 sibling natural spans contains the other sibling's entry, both one-child
@@ -63,8 +65,8 @@ frontier to contain exactly two sorted candidates. Each candidate is planned
 to its natural terminal without using its sibling as a hard cap. The lower
 entry owns the full host request; the higher entry must be a strict exact
 suffix with the same terminal, delay, and outgoing frontier. The result
-carries one reversible `prx-alias-group-v1` identity, one owning host request,
-and two `prx-alias-entry-v1` wrapper identities with exact word offsets. Thus
+carries one bounded `prx-alias-group-v2` identity, one owning host request,
+and two `prx-alias-entry-v2` wrapper identities with exact word offsets. Thus
 the interior entry is retained as a grouped alias and never promoted to a walk
 root or used to split the host. The APIs still emit no shared body or wrapper
 C, register nothing, and leave the group's frontier unconsumed.
@@ -78,3 +80,54 @@ root-to-child-to-group chain and consumes those overlapping siblings as one
 second exact suffix-sharing group. The corresponding one-child seam rejects
 both independent ownership attempts with `RequiresAliasGroup`; the new
 group's outgoing frontier remains unconsumed.
+
+`RootedDiscoveryGraphPlan` replaces further depth-specific chaining with one
+replayable graph authority. Node zero is the exact root snapshot; each
+one-based node names an earlier parent and stores either a child plan or an
+alias-group plan. Every append re-catalogs the offline image, replans the
+root, replays all prior nodes in topological order, and rebuilds the global
+ownership spans, symbol set, and consumed/pending frontier state. Any stale
+ancestor, reused edge, duplicate symbol, overlapping owner, or undeclared
+interior entry rejects atomically without returning a partial graph.
+
+The real graph now consumes the next `0x08804128`/`0x08804130` pair as the
+exact suffix-sharing host `[0x08804128,0x08804140)`. It includes
+`SLL a3,v0,10` at `0x0880412c`, reaches `BEQL 0x08804138` with the `LUI`
+delay at `0x0880413c`, and exposes `0x08804140` and `0x0880416c`. The
+`0x08804140` call host is independently owned as
+`[0x08804140,0x08804154)`. The sibling at `0x0880416c` jumps to
+`0x08804144`, an undeclared interior of that host, so graph-wide planning
+rejects an ordinary child append in either order. An atomic
+existing-host-alias append can then plan the `0x0880416c` child and consume
+its exact `0x08804144` edge as a `prx-existing-alias-v2` wrapper at word
+offset one in the already owned call host. It neither changes nor re-owns the
+host bytes. Every replay re-derives that wrapper from the source edge and
+owner artifact; stale offsets, reused source edges, wrong owners, and symbol
+collisions fail before returning a graph.
+
+Graph replay now has two additional atomic ownership transactions. Exact-entry
+convergence consumes a pending edge whose PC is already a declared entry in
+an owner span; it adds neither bytes nor a second symbol and retains the exact
+source candidate plus owner ID for replay. Backward owner expansion handles
+the inverse geometry: an earlier pending entry may replace an owner's natural
+host only when the old owner is a word-for-word suffix ending at the same
+terminal and outgoing frontier. The owner node ID remains stable, the old
+symbol becomes a suffix entry, and a new symbol names the expanded host.
+Pending entries captured inside the new prefix must be declared as exact
+interior aliases in that same transaction. Both transactions revalidate
+candidate consumption, artifact identity, offsets, words, terminal evidence,
+frontier geometry, and symbol uniqueness on every later append.
+
+The hash-pinned `cpu_branch.prx` walk now retains 146 graph nodes. Four owners
+are expanded backward without renumbering descendants, including the
+`0x0880bcfc` host whose new prefix also declares `0x0880bd00`. Self-interior
+loops and cross-owner entries are represented by explicit wrappers, including
+the later `0x0880be84` worker-store and `0x0880bcc0` output-loop entries,
+while 29 source edges converge on already declared entries without creating
+owners. Every retained owning, alias, and expansion edge is asserted bounded;
+the former recursively hex-embedded ancestry grew exponentially on this real
+walk. The frontier reaches the nested formatting, mask emission, report
+helper, worker, initialization, and output-loop paths through `0x0880bda4`.
+This is still replayable discovery evidence only: it does not emit the shared
+bodies or wrappers, build the compiled registry, resolve indirect edges, or
+claim a runnable reachable image.

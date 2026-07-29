@@ -97,6 +97,241 @@ int main(int argc, char** argv) {
     std::cerr << lui_delay_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest sll_request{
+      {UINT32_C(0x00023a80)},
+      UINT32_C(0x00003200),
+      likely_identity("general_main_sll_compiled"),
+      false,
+      0U};
+  const auto sll_result = precomp::emit_main_block_c(sll_request);
+  if (!sll_result.succeeded()) {
+    std::cerr << sll_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest sltu_request{
+      {UINT32_C(0x0214102b)},
+      UINT32_C(0x00003300),
+      likely_identity("general_main_sltu_compiled"),
+      false,
+      0U};
+  const auto sltu_result = precomp::emit_main_block_c(sltu_request);
+  if (!sltu_result.succeeded()) {
+    std::cerr << sltu_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest sw_delay_request{
+      {UINT32_C(0x0c000d40), UINT32_C(0xafbf0004)},
+      UINT32_C(0x00003400),
+      likely_identity("general_main_sw_delay_compiled"),
+      false,
+      0U};
+  const auto sw_delay_result =
+      precomp::emit_main_block_c(sw_delay_request);
+  if (!sw_delay_result.succeeded()) {
+    std::cerr << sw_delay_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest lbu_request{
+      {UINT32_C(0x90830000)},
+      UINT32_C(0x00003600),
+      likely_identity("general_main_lbu_compiled"),
+      false,
+      0U};
+  const auto lbu_result = precomp::emit_main_block_c(lbu_request);
+  if (!lbu_result.succeeded()) {
+    std::cerr << lbu_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest subu_request{
+      {UINT32_C(0x00821023)},
+      UINT32_C(0x00003700),
+      likely_identity("general_main_subu_compiled"),
+      false,
+      0U};
+  const auto subu_result = precomp::emit_main_block_c(subu_request);
+  if (!subu_result.succeeded()) {
+    std::cerr << subu_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest lw_delay_request{
+      {UINT32_C(0x0c000e40), UINT32_C(0x8fbf0004)},
+      UINT32_C(0x00003800),
+      likely_identity("general_main_lw_delay_compiled"),
+      false,
+      0U};
+  const auto lw_delay_result =
+      precomp::emit_main_block_c(lw_delay_request);
+  if (!lw_delay_result.succeeded()) {
+    std::cerr << lw_delay_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest slti_request{
+      {UINT32_C(0x28620020)},
+      UINT32_C(0x00003900),
+      likely_identity("general_main_slti_compiled"),
+      false,
+      0U};
+  const auto slti_result = precomp::emit_main_block_c(slti_request);
+  if (!slti_result.succeeded()) {
+    std::cerr << slti_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest sltiu_request{
+      {UINT32_C(0x2c62ffff)},
+      UINT32_C(0x00003a00),
+      likely_identity("general_main_sltiu_compiled"),
+      false,
+      0U};
+  const auto sltiu_result = precomp::emit_main_block_c(sltiu_request);
+  if (!sltiu_result.succeeded()) {
+    std::cerr << sltiu_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest andi_request{
+      {UINT32_C(0x30628001)},
+      UINT32_C(0x00003b00),
+      likely_identity("general_main_andi_compiled"),
+      false,
+      0U};
+  const auto andi_result = precomp::emit_main_block_c(andi_request);
+  if (!andi_result.succeeded()) {
+    std::cerr << andi_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest sb_delay_request{
+      {UINT32_C(0x0c000f40), UINT32_C(0xa3a40400)},
+      UINT32_C(0x00003c00),
+      likely_identity("general_main_sb_delay_compiled"),
+      false,
+      0U};
+  const auto sb_delay_result =
+      precomp::emit_main_block_c(sb_delay_request);
+  if (!sb_delay_result.succeeded()) {
+    std::cerr << sb_delay_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest sllv_request{
+      {UINT32_C(0x00c23804)},
+      UINT32_C(0x00003d00),
+      likely_identity("general_main_sllv_compiled"),
+      false,
+      0U};
+  const auto sllv_result = precomp::emit_main_block_c(sllv_request);
+  if (!sllv_result.succeeded()) {
+    std::cerr << sllv_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest bltz_request{
+      {UINT32_C(0x06200002), UINT32_C(0x00000000)},
+      UINT32_C(0x00003e00),
+      likely_identity("general_main_bltz_compiled"),
+      false,
+      0U};
+  const auto bltz_result = precomp::emit_main_block_c(bltz_request);
+  if (!bltz_result.succeeded()) {
+    std::cerr << bltz_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest or_request{
+      {UINT32_C(0x00a72825)},
+      UINT32_C(0x00003f00),
+      likely_identity("general_main_or_compiled"),
+      false,
+      0U};
+  const auto or_result = precomp::emit_main_block_c(or_request);
+  if (!or_result.succeeded()) {
+    std::cerr << or_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest likely_lw_request{
+      {UINT32_C(0x50220002), UINT32_C(0x8c830000)},
+      UINT32_C(0x00004000),
+      likely_identity("general_main_likely_lw_compiled"),
+      false,
+      0U};
+  const auto likely_lw_result =
+      precomp::emit_main_block_c(likely_lw_request);
+  if (!likely_lw_result.succeeded()) {
+    std::cerr << likely_lw_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest ext_request{
+      {UINT32_C(0x7c622100)},
+      UINT32_C(0x00004100),
+      likely_identity("general_main_ext_compiled"),
+      false,
+      0U};
+  const auto ext_result = precomp::emit_main_block_c(ext_request);
+  if (!ext_result.succeeded()) {
+    std::cerr << ext_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest seb_request{
+      {UINT32_C(0x7c052420)},
+      UINT32_C(0x00004200),
+      likely_identity("general_main_seb_compiled"),
+      false,
+      0U};
+  const auto seb_result = precomp::emit_main_block_c(seb_request);
+  if (!seb_result.succeeded()) {
+    std::cerr << seb_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest nor_request{
+      {UINT32_C(0x00071027)},
+      UINT32_C(0x00004300),
+      likely_identity("general_main_nor_compiled"),
+      false,
+      0U};
+  const auto nor_result = precomp::emit_main_block_c(nor_request);
+  if (!nor_result.succeeded()) {
+    std::cerr << nor_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest srl_request{
+      {UINT32_C(0x000610c2)},
+      UINT32_C(0x00004400),
+      likely_identity("general_main_srl_compiled"),
+      false,
+      0U};
+  const auto srl_result = precomp::emit_main_block_c(srl_request);
+  if (!srl_result.succeeded()) {
+    std::cerr << srl_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest lh_request{
+      {UINT32_C(0x8482000c)},
+      UINT32_C(0x00004500),
+      likely_identity("general_main_lh_compiled"),
+      false,
+      0U};
+  const auto lh_result = precomp::emit_main_block_c(lh_request);
+  if (!lh_result.succeeded()) {
+    std::cerr << lh_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest bgez_request{
+      {UINT32_C(0x04610002), UINT32_C(0x00000000)},
+      UINT32_C(0x00004600),
+      likely_identity("general_main_bgez_compiled"),
+      false,
+      0U};
+  const auto bgez_result = precomp::emit_main_block_c(bgez_request);
+  if (!bgez_result.succeeded()) {
+    std::cerr << bgez_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest bgtz_request{
+      {UINT32_C(0x1c600002), UINT32_C(0x00000000)},
+      UINT32_C(0x00004700),
+      likely_identity("general_main_bgtz_compiled"),
+      false,
+      0U};
+  const auto bgtz_result = precomp::emit_main_block_c(bgtz_request);
+  if (!bgtz_result.succeeded()) {
+    std::cerr << bgtz_result.diagnostic.message << '\n';
+    return 1;
+  }
   std::ofstream output(argv[1], std::ios::binary | std::ios::trunc);
   if (!output) {
     std::cerr << "could not open generated C output\n";
@@ -111,6 +346,52 @@ int main(int argc, char** argv) {
   output.write(
       lui_delay_result.source.data(),
       static_cast<std::streamsize>(lui_delay_result.source.size()));
+  output.write(sll_result.source.data(),
+               static_cast<std::streamsize>(sll_result.source.size()));
+  output.write(sltu_result.source.data(),
+               static_cast<std::streamsize>(sltu_result.source.size()));
+  output.write(
+      sw_delay_result.source.data(),
+      static_cast<std::streamsize>(sw_delay_result.source.size()));
+  output.write(lbu_result.source.data(),
+               static_cast<std::streamsize>(lbu_result.source.size()));
+  output.write(subu_result.source.data(),
+               static_cast<std::streamsize>(subu_result.source.size()));
+  output.write(
+      lw_delay_result.source.data(),
+      static_cast<std::streamsize>(lw_delay_result.source.size()));
+  output.write(slti_result.source.data(),
+               static_cast<std::streamsize>(slti_result.source.size()));
+  output.write(sltiu_result.source.data(),
+               static_cast<std::streamsize>(sltiu_result.source.size()));
+  output.write(andi_result.source.data(),
+               static_cast<std::streamsize>(andi_result.source.size()));
+  output.write(
+      sb_delay_result.source.data(),
+      static_cast<std::streamsize>(sb_delay_result.source.size()));
+  output.write(sllv_result.source.data(),
+               static_cast<std::streamsize>(sllv_result.source.size()));
+  output.write(bltz_result.source.data(),
+               static_cast<std::streamsize>(bltz_result.source.size()));
+  output.write(or_result.source.data(),
+               static_cast<std::streamsize>(or_result.source.size()));
+  output.write(
+      likely_lw_result.source.data(),
+      static_cast<std::streamsize>(likely_lw_result.source.size()));
+  output.write(ext_result.source.data(),
+               static_cast<std::streamsize>(ext_result.source.size()));
+  output.write(seb_result.source.data(),
+               static_cast<std::streamsize>(seb_result.source.size()));
+  output.write(nor_result.source.data(),
+               static_cast<std::streamsize>(nor_result.source.size()));
+  output.write(srl_result.source.data(),
+               static_cast<std::streamsize>(srl_result.source.size()));
+  output.write(lh_result.source.data(),
+               static_cast<std::streamsize>(lh_result.source.size()));
+  output.write(bgez_result.source.data(),
+               static_cast<std::streamsize>(bgez_result.source.size()));
+  output.write(bgtz_result.source.data(),
+               static_cast<std::streamsize>(bgtz_result.source.size()));
   output << R"MANIFEST(
 
 #include "compiled_program.h"
