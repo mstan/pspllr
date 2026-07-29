@@ -5,6 +5,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace precomp = psprecomp::recompiler;
@@ -341,6 +342,12 @@ int main(int argc, char** argv) {
       likely_identity("general_main_shared_body"),
       false,
       0U};
+  const precomp::CMainBlockRequest shared_target_request{
+      {UINT32_C(0x00000000)},
+      UINT32_C(0x00004810),
+      likely_identity("general_main_shared_target_body"),
+      false,
+      0U};
   pdiscovery::RootedCompiledProgramPlan shared_program;
   shared_program.status =
       pdiscovery::RootedCompiledProgramPlanStatus::Success;
@@ -356,6 +363,23 @@ int main(int argc, char** argv) {
            {3U, UINT32_C(0x00004808), 2U,
             "general_main_shared_terminal"},
        }});
+  shared_program.artifacts.push_back(
+      {1U,
+       "general_main_shared_target_body_artifact",
+       shared_target_request,
+       {
+           {4U, UINT32_C(0x00004810), 0U,
+            "general_main_shared_target_body"},
+       }});
+  for (std::uint32_t source_id = 1U; source_id <= 3U; ++source_id) {
+    pdiscovery::RootedCompiledSuccessorPlan successor;
+    successor.source_implementation_id = source_id;
+    successor.target_implementation_id = 4U;
+    successor.source_node_id = 0U;
+    successor.target_owner_node_id = 1U;
+    successor.candidate.pc = UINT32_C(0x00004810);
+    shared_program.successors.push_back(std::move(successor));
+  }
   const auto shared_program_result =
       pdiscovery::emit_rooted_compiled_program_c(
           shared_program, "general_main_shared_program");

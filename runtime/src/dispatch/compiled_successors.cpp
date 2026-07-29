@@ -9,6 +9,21 @@
 namespace psprecomp::dispatch {
 namespace {
 
+const char* error_name(
+    const SuccessorManifestImportErrorKind kind) noexcept {
+  switch (kind) {
+    case SuccessorManifestImportErrorKind::AbiMismatch:
+      return "compiled successor manifest ABI mismatch";
+    case SuccessorManifestImportErrorKind::MalformedManifest:
+      return "malformed compiled successor manifest";
+    case SuccessorManifestImportErrorKind::MalformedEntry:
+      return "malformed compiled successor manifest entry";
+    case SuccessorManifestImportErrorKind::NoncanonicalBindings:
+      return "compiled successor manifest bindings are noncanonical";
+  }
+  return "unknown compiled successor manifest import error";
+}
+
 const char* error_name(const SuccessorBuildErrorKind kind) noexcept {
   switch (kind) {
     case SuccessorBuildErrorKind::MissingSource:
@@ -87,6 +102,57 @@ ImplementationView find_implementation(
 }
 
 }  // namespace
+
+SuccessorManifestImportError::SuccessorManifestImportError(
+    const SuccessorManifestImportErrorKind kind)
+    : std::invalid_argument(error_name(kind)), kind_(kind) {}
+
+SuccessorManifestImportErrorKind
+SuccessorManifestImportError::kind() const noexcept {
+  return kind_;
+}
+
+std::vector<CompiledSuccessorSpec>
+import_compiled_successor_manifest(
+    const PspCompiledSuccessorManifestV1& manifest) {
+  if (manifest.abi_version !=
+          PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION ||
+      manifest.struct_size != sizeof(PspCompiledSuccessorManifestV1)) {
+    throw SuccessorManifestImportError(
+        SuccessorManifestImportErrorKind::AbiMismatch);
+  }
+  if (manifest.reserved != 0U ||
+      (manifest.binding_count == 0U) != (manifest.bindings == nullptr)) {
+    throw SuccessorManifestImportError(
+        SuccessorManifestImportErrorKind::MalformedManifest);
+  }
+
+  std::vector<CompiledSuccessorSpec> bindings;
+  bindings.reserve(manifest.binding_count);
+  for (std::uint32_t index = 0U; index < manifest.binding_count; ++index) {
+    const auto& binding = manifest.bindings[index];
+    if (binding.source_implementation_id == 0U ||
+        binding.target_implementation_id == 0U ||
+        binding.reserved0 != 0U || binding.reserved1 != 0U) {
+      throw SuccessorManifestImportError(
+          SuccessorManifestImportErrorKind::MalformedEntry);
+    }
+    if (index != 0U) {
+      const auto& prior = manifest.bindings[index - 1U];
+      if (std::tie(prior.source_implementation_id,
+                   prior.target_implementation_id) >=
+          std::tie(binding.source_implementation_id,
+                   binding.target_implementation_id)) {
+        throw SuccessorManifestImportError(
+            SuccessorManifestImportErrorKind::NoncanonicalBindings);
+      }
+    }
+    bindings.push_back(
+        {binding.source_implementation_id,
+         binding.target_implementation_id});
+  }
+  return bindings;
+}
 
 SuccessorBuildError::SuccessorBuildError(
     const SuccessorBuildErrorKind kind,

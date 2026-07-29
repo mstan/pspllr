@@ -10,6 +10,7 @@ extern "C" {
 #endif
 
 #define PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION UINT32_C(1)
+#define PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION UINT32_C(1)
 
 typedef struct PspCompiledGuestSpanV1 {
   uint32_t begin;
@@ -46,6 +47,26 @@ typedef struct PspCompiledProgramManifestV1 {
   const PspCompiledArtifactManifestV1* artifacts;
 } PspCompiledProgramManifestV1;
 
+/*
+ * Static successors remain data-only integer pairs. Runtime import seals them
+ * to exact registry-owned source/target artifacts and target frontiers before
+ * any provenance transition is possible.
+ */
+typedef struct PspCompiledSuccessorEntryV1 {
+  uint32_t source_implementation_id;
+  uint32_t target_implementation_id;
+  uint32_t reserved0;
+  uint32_t reserved1;
+} PspCompiledSuccessorEntryV1;
+
+typedef struct PspCompiledSuccessorManifestV1 {
+  uint32_t abi_version;
+  uint32_t struct_size;
+  uint32_t binding_count;
+  uint32_t reserved;
+  const PspCompiledSuccessorEntryV1* bindings;
+} PspCompiledSuccessorManifestV1;
+
 typedef enum PspCompiledInvokeStatus {
   PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID = 0,
   PSPRECOMP_COMPILED_INVOKE_DISPATCHED = 1,
@@ -68,6 +89,8 @@ typedef enum PspCompiledInvokeStatus {
 
 PSPRECOMP_PROGRAM_STATIC_ASSERT(sizeof(PspCompiledGuestSpanV1) == 8,
                                 "compiled guest span ABI drift");
+PSPRECOMP_PROGRAM_STATIC_ASSERT(sizeof(PspCompiledSuccessorEntryV1) == 16,
+                                "compiled successor entry ABI drift");
 PSPRECOMP_PROGRAM_STATIC_ASSERT(PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID == 0,
                                 "compiled invoke status drift");
 PSPRECOMP_PROGRAM_STATIC_ASSERT(PSPRECOMP_COMPILED_INVOKE_DISPATCHED == 1,

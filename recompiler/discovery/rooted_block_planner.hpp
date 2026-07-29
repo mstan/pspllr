@@ -484,10 +484,10 @@ plan_rooted_discovery_compiled_program(
 
 // Emits a complete generated-C translation unit for one immutable compiled
 // program plan: every artifact becomes one shared body with exact entry
-// wrappers, followed by a data-only manifest and integer-only invocation
-// switch. Canonical owner, artifact, entry, sequential implementation-ID, and
-// successor ordering must remain exactly as planned; mutations reject
-// atomically.
+// wrappers, followed by data-only program and successor manifests plus an
+// integer-only invocation switch. Canonical owner, artifact, entry,
+// sequential implementation-ID, and successor ordering must remain exactly
+// as planned; mutations reject atomically.
 [[nodiscard]] CEmitResult emit_rooted_compiled_program_c(
     const RootedCompiledProgramPlan& plan,
     std::string program_symbol_stem);

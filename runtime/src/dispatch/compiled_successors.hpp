@@ -1,5 +1,6 @@
 #pragma once
 
+#include "compiled_program.h"
 #include "compiled_registry.hpp"
 
 #include <cstdint>
@@ -12,6 +13,31 @@ struct CompiledSuccessorSpec final {
   CompiledImplementationId source_implementation_id{};
   CompiledImplementationId target_implementation_id{};
 };
+
+enum class SuccessorManifestImportErrorKind : std::uint8_t {
+  AbiMismatch,
+  MalformedManifest,
+  MalformedEntry,
+  NoncanonicalBindings,
+};
+
+class SuccessorManifestImportError final : public std::invalid_argument {
+ public:
+  explicit SuccessorManifestImportError(
+      SuccessorManifestImportErrorKind kind);
+
+  [[nodiscard]] SuccessorManifestImportErrorKind kind() const noexcept;
+
+ private:
+  SuccessorManifestImportErrorKind kind_;
+};
+
+// Deep-copies a versioned, data-only generated successor manifest. Empty
+// manifests are canonical only with a null binding pointer; nonempty manifests
+// require nonzero IDs, zero reserved fields, and strict source/target order.
+[[nodiscard]] std::vector<CompiledSuccessorSpec>
+import_compiled_successor_manifest(
+    const PspCompiledSuccessorManifestV1& manifest);
 
 enum class SuccessorBuildErrorKind : std::uint8_t {
   MissingSource,

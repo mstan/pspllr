@@ -774,11 +774,12 @@ functions; the complete graph also emits one data-only manifest and
 integer-only invocation switch byte-identically on repeat. Generated C11
 host/suffix/terminal differentials and adversarial owner/ID/offset/symbol/
 successor mutations gate that seam. Recursive worklist completion,
-indirect-target resolution, registry construction, and reachable compiled
-execution remain open. A replayed successor-plan pass now
+indirect-target resolution, and reachable compiled execution remain open. A
+replayed successor-plan pass now
 partitions every consumed static edge and resolves its final shared target
 identity/offset, including owner expansions and aliases. The runtime seals
-those source/target implementation pairs to one immutable registry and the
+those source/target implementation pairs, now imported from a versioned
+generated successor manifest, to one immutable registry and the
 outer dispatcher performs provenance-only handoff after quiescent block
 completion; exact two-block compiled redispatch and unchanged missing-binding
 fallback are covered. No new physical-PSP observation is required for this

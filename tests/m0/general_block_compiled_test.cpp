@@ -1,5 +1,6 @@
 #include "compiled_dispatcher.hpp"
 #include "compiled_program.h"
+#include "compiled_program.hpp"
 #include "compiled_registry.hpp"
 #include "compiled_runtime.hpp"
 
@@ -75,6 +76,8 @@ extern "C" int psprecomp_generated_general_main_shared_terminal(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" const PspCompiledProgramManifestV1*
 psprecomp_generated_general_main_shared_program_manifest(void);
+extern "C" const PspCompiledSuccessorManifestV1*
+psprecomp_generated_general_main_shared_program_successors(void);
 extern "C" std::uint32_t
 psprecomp_generated_general_main_shared_program_invoke(
     std::uint32_t implementation_id, PspCompiledRuntime* runtime,
@@ -424,7 +427,7 @@ void generated_shared_entry_differential() {
       manifest != nullptr &&
           manifest->abi_version ==
               PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION &&
-          manifest->artifact_count == 1U &&
+          manifest->artifact_count == 2U &&
           manifest->artifacts != nullptr &&
           manifest->artifacts[0].profile ==
               PSPRECOMP_COMPILED_PROFILE_MAIN &&
@@ -437,11 +440,29 @@ void generated_shared_entry_differential() {
           manifest->artifacts[0].entries[2].implementation_id == 3U &&
           manifest->artifacts[0].entries[0].block->entry_pc == kPc &&
           manifest->artifacts[0].entries[1].block->entry_pc == kPc + 4U &&
-          manifest->artifacts[0].entries[2].block->entry_pc == kPc + 8U,
+          manifest->artifacts[0].entries[2].block->entry_pc == kPc + 8U &&
+          manifest->artifacts[1].entry_count == 1U &&
+          manifest->artifacts[1].entries[0].implementation_id == 4U &&
+          manifest->artifacts[1].entries[0].block->entry_pc == kPc + 16U,
       "shared generated program manifest lost exact artifact geometry");
+  const auto* successor_manifest =
+      psprecomp_generated_general_main_shared_program_successors();
+  check(
+      successor_manifest != nullptr &&
+          successor_manifest->abi_version ==
+              PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION &&
+          successor_manifest->binding_count == 3U &&
+          successor_manifest->bindings != nullptr &&
+          successor_manifest->bindings[0].source_implementation_id == 1U &&
+          successor_manifest->bindings[0].target_implementation_id == 4U &&
+          successor_manifest->bindings[1].source_implementation_id == 2U &&
+          successor_manifest->bindings[1].target_implementation_id == 4U &&
+          successor_manifest->bindings[2].source_implementation_id == 3U &&
+          successor_manifest->bindings[2].target_implementation_id == 4U,
+      "shared generated successor manifest lost canonical ID pairs");
   check(
       psprecomp_generated_general_main_shared_program_invoke(
-          4U, nullptr, nullptr, nullptr) ==
+          5U, nullptr, nullptr, nullptr) ==
               PSPRECOMP_COMPILED_INVOKE_UNKNOWN_ID &&
           psprecomp_generated_general_main_shared_program_invoke(
               2U, nullptr, nullptr, nullptr) ==
@@ -512,6 +533,9 @@ void generated_shared_entry_differential() {
           "shared dispatcher reference did not retire");
     expected.retired_cycles += timing.cost(step.instruction);
   }
+  expected.provenance =
+      likely_state(kPc + 16U, "general_main_shared_target_body")
+          .provenance;
   auto dispatched = likely_state(kPc + 4U, "general_main_shared_body");
   dispatched.write_gpr(8U, 1U);
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
@@ -523,19 +547,14 @@ void generated_shared_entry_differential() {
         words[index];
   }
   pdispatch::CompiledBlockRegistry registry(
-      {{
-          "general_main_shared_body_artifact",
-          pcpu::CoreId::Main,
-          dispatched.provenance,
-          {{kPc, kPc + 16U}},
-          {
-              {1U, kPc, kPc + 4U, 0U, false},
-              {2U, kPc + 4U, kPc + 8U, 0U, false},
-              {3U, kPc + 8U, kPc + 12U, 0U, false},
-          },
-      }});
+      pdispatch::import_compiled_program_manifest(*manifest));
+  pdispatch::CompiledSuccessorBindings successors(
+      registry,
+      pdispatch::import_compiled_successor_manifest(
+          *successor_manifest));
   SharedGeneratedProgram program;
-  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pdispatch::SingleMainCompiledDispatcher dispatcher(
+      registry, program, &successors);
   pcpu::CooperativeScheduler scheduler;
   const auto summary = dispatcher.run(
       dispatched, media_engine, dispatched_memory, interpreter, scheduler,
@@ -544,6 +563,7 @@ void generated_shared_entry_differential() {
       summary.reason ==
               pdispatch::CompiledDispatchStopReason::InstructionBudget &&
           summary.instructions == 3U &&
+          summary.successor_bindings == 1U &&
           summary.implementation_id == 2U && program.calls == 1U &&
           program.last_id == 2U &&
           pcpu::same_cpu_state(dispatched, expected) &&

@@ -4168,12 +4168,45 @@ CEmitResult emit_rooted_compiled_program_c(
          << "  UINT32_C(" << plan.artifacts.size()
          << "), UINT32_C(0), psprecomp_" << program_symbol_stem
          << "_artifacts\n"
-         << "};\n\n"
+         << "};\n\n";
+  if (!plan.successors.empty()) {
+    source << "static const PspCompiledSuccessorEntryV1 psprecomp_"
+           << program_symbol_stem << "_successor_bindings[] = {\n";
+    for (std::size_t index = 0U; index < plan.successors.size(); ++index) {
+      const auto& successor = plan.successors[index];
+      source << "  {UINT32_C("
+             << successor.source_implementation_id << "), UINT32_C("
+             << successor.target_implementation_id
+             << "), UINT32_C(0), UINT32_C(0)}"
+             << (index + 1U == plan.successors.size() ? "\n"
+                                                       : ",\n");
+    }
+    source << "};\n";
+  }
+  source << "static const PspCompiledSuccessorManifestV1 psprecomp_"
+         << program_symbol_stem << "_successor_program = {\n"
+         << "  PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION,\n"
+         << "  (uint32_t)sizeof(PspCompiledSuccessorManifestV1),\n"
+         << "  UINT32_C(" << plan.successors.size()
+         << "), UINT32_C(0), ";
+  if (plan.successors.empty()) {
+    source << "(const PspCompiledSuccessorEntryV1 *)0\n";
+  } else {
+    source << "psprecomp_" << program_symbol_stem
+           << "_successor_bindings\n";
+  }
+  source << "};\n\n"
          << "const PspCompiledProgramManifestV1 *\n"
          << "psprecomp_generated_" << program_symbol_stem
          << "_manifest(void) {\n"
          << "  return &psprecomp_" << program_symbol_stem
          << "_program;\n"
+         << "}\n\n"
+         << "const PspCompiledSuccessorManifestV1 *\n"
+         << "psprecomp_generated_" << program_symbol_stem
+         << "_successors(void) {\n"
+         << "  return &psprecomp_" << program_symbol_stem
+         << "_successor_program;\n"
          << "}\n\n"
          << "uint32_t psprecomp_generated_" << program_symbol_stem
          << "_invoke(\n"

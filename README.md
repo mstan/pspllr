@@ -293,8 +293,10 @@ manifest, and an integer invocation switch. The full graph is byte-stable on
 repeat and rejects mutated owners, IDs, offsets, symbols, and successors
 atomically. A generated C11 host/suffix/terminal fixture executes through the
 same manifest/invocation path with interpreter parity. Recursive worklist
-completion, indirect targets, registry construction from this plan, and
-reachable compiled execution remain open.
+completion, indirect targets, and reachable compiled execution remain open.
+The same generated translation unit now publishes a versioned successor
+manifest; strict import constructs the registry-sealed successor object used
+for exact provenance handoff after a suffix-wrapper dispatch.
 
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.

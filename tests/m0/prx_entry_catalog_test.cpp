@@ -3831,6 +3831,9 @@ void real_cpu_branch_module_entry_is_planned() {
               "psprecomp_generated_cpu_branch_rooted_program_invoke") !=
               std::string::npos &&
           emitted_program.source.find(
+              "psprecomp_generated_cpu_branch_rooted_program_successors") !=
+              std::string::npos &&
+          emitted_program.source.find(
               "psprecomp_cpu_branch_rooted_program_artifact_146_entries") !=
               std::string::npos &&
           emitted_program.source.find(

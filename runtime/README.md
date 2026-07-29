@@ -79,7 +79,13 @@ a miss changes nothing and retains interpreter fallback. The outer dispatcher
 applies this only after the compiled runtime is fully quiescent. Directed tests
 run two adjacent blocks with distinct edge identities compiled-to-compiled,
 then prove that omitting the binding executes the second instruction through
-the interpreter without provenance mutation.
+the interpreter without provenance mutation. Generated programs may publish
+the pairs through `PspCompiledSuccessorManifestV1`; import requires the exact
+ABI/size, null-only empty representation, zero reserved fields, nonzero IDs,
+and strict source/target ordering before deep-copying the data. The generated
+shared-body fixture imports both its program and successor manifests, executes
+a suffix wrapper, and performs the provenance-only handoff to its next
+artifact through the outer dispatcher.
 
 Within that selected-instruction path, the compiled runtime now always performs
 the one live fetch and exact word comparison before decode, execution gate,

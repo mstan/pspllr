@@ -149,6 +149,9 @@ invocation switch. The complete real graph emits byte-identically on repeat;
 mutated owners, artifact IDs, wrapper IDs/offsets/symbols, or successor
 records reject without returning partial source. A smaller generated C11
 fixture compiles under the normal warning gate and executes host, suffix, and
-terminal wrappers against the interpreter. Registry construction, recursive
-worklist completion, indirect-target resolution, and runnable reachable-image
-execution remain later seams.
+terminal wrappers against the interpreter, including manifest import into the
+selection registry and exact suffix dispatch. Recursive worklist completion,
+indirect-target resolution, and runnable reachable-image execution remain
+later seams. The same translation unit publishes a versioned canonical
+successor manifest; strict runtime import constructs the registry-sealed
+successor object used by that suffix dispatch.

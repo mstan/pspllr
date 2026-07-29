@@ -280,6 +280,8 @@ entry wrapper, and exact source/target ID pairs for all consumed static edges.
 Final emission validates that immutable plan again, emits each instruction
 body once with ordinary-entry wrappers, and emits the descriptor-backed
 manifest plus integer invocation switch in the same C translation unit.
+It also emits a separately versioned, canonical successor manifest whose
+strict runtime importer deep-copies the ID pairs before registry sealing.
 Owner, ID, geometry, symbol, and successor mutations fail atomically.
 
 One generated-body exit is also eligible: a decoded `SW` with an exactly

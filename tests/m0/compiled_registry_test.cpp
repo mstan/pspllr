@@ -2,6 +2,7 @@
 #include "compiled_successors.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -386,6 +387,112 @@ void expect_successor_error(
   throw std::runtime_error(message);
 }
 
+void successor_manifest_import_is_versioned_and_canonical() {
+  const std::array<PspCompiledSuccessorEntryV1, 3U> entries{{
+      {601U, 602U, 0U, 0U},
+      {601U, 603U, 0U, 0U},
+      {604U, 602U, 0U, 0U},
+  }};
+  const PspCompiledSuccessorManifestV1 manifest{
+      PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION,
+      sizeof(PspCompiledSuccessorManifestV1),
+      static_cast<std::uint32_t>(entries.size()),
+      0U,
+      entries.data(),
+  };
+  const auto imported =
+      pdispatch::import_compiled_successor_manifest(manifest);
+  check(imported.size() == entries.size() &&
+            imported[0].source_implementation_id == 601U &&
+            imported[0].target_implementation_id == 602U &&
+            imported[1].target_implementation_id == 603U &&
+            imported[2].source_implementation_id == 604U,
+        "successor manifest import changed canonical bindings");
+  const PspCompiledSuccessorManifestV1 empty{
+      PSPRECOMP_COMPILED_SUCCESSOR_ABI_VERSION,
+      sizeof(PspCompiledSuccessorManifestV1),
+      0U,
+      0U,
+      nullptr,
+  };
+  check(pdispatch::import_compiled_successor_manifest(empty).empty(),
+        "canonical empty successor manifest did not import");
+
+  const auto expect_import_error =
+      [](PspCompiledSuccessorManifestV1 mutated,
+         const pdispatch::SuccessorManifestImportErrorKind expected,
+         const char* message) {
+        try {
+          static_cast<void>(
+              pdispatch::import_compiled_successor_manifest(mutated));
+        } catch (const pdispatch::SuccessorManifestImportError& error) {
+          check(error.kind() == expected, message);
+          return;
+        }
+        throw std::runtime_error(message);
+      };
+  auto bad_abi = manifest;
+  ++bad_abi.abi_version;
+  expect_import_error(
+      bad_abi,
+      pdispatch::SuccessorManifestImportErrorKind::AbiMismatch,
+      "successor manifest accepted a stale ABI");
+  auto bad_size = manifest;
+  --bad_size.struct_size;
+  expect_import_error(
+      bad_size,
+      pdispatch::SuccessorManifestImportErrorKind::AbiMismatch,
+      "successor manifest accepted a stale structure size");
+  auto bad_reserved = manifest;
+  bad_reserved.reserved = 1U;
+  expect_import_error(
+      bad_reserved,
+      pdispatch::SuccessorManifestImportErrorKind::MalformedManifest,
+      "successor manifest accepted a nonzero reserved field");
+  auto missing_entries = manifest;
+  missing_entries.bindings = nullptr;
+  expect_import_error(
+      missing_entries,
+      pdispatch::SuccessorManifestImportErrorKind::MalformedManifest,
+      "nonempty successor manifest accepted a null array");
+  auto stray_empty = empty;
+  stray_empty.bindings = entries.data();
+  expect_import_error(
+      stray_empty,
+      pdispatch::SuccessorManifestImportErrorKind::MalformedManifest,
+      "empty successor manifest accepted a stray array");
+  auto malformed_entries = entries;
+  malformed_entries[0].source_implementation_id = 0U;
+  auto malformed = manifest;
+  malformed.bindings = malformed_entries.data();
+  expect_import_error(
+      malformed,
+      pdispatch::SuccessorManifestImportErrorKind::MalformedEntry,
+      "successor manifest accepted implementation ID zero");
+  malformed_entries = entries;
+  malformed_entries[0].reserved1 = 1U;
+  malformed.bindings = malformed_entries.data();
+  expect_import_error(
+      malformed,
+      pdispatch::SuccessorManifestImportErrorKind::MalformedEntry,
+      "successor manifest accepted entry reserved data");
+  auto noncanonical_entries = entries;
+  std::swap(noncanonical_entries[0], noncanonical_entries[1]);
+  auto noncanonical = manifest;
+  noncanonical.bindings = noncanonical_entries.data();
+  expect_import_error(
+      noncanonical,
+      pdispatch::SuccessorManifestImportErrorKind::NoncanonicalBindings,
+      "successor manifest accepted reordered bindings");
+  noncanonical_entries = entries;
+  noncanonical_entries[1] = noncanonical_entries[0];
+  noncanonical.bindings = noncanonical_entries.data();
+  expect_import_error(
+      noncanonical,
+      pdispatch::SuccessorManifestImportErrorKind::NoncanonicalBindings,
+      "successor manifest accepted duplicate bindings");
+}
+
 void successor_binding_is_exact_and_provenance_only() {
   pdispatch::CompiledBlockRegistry registry(successor_specs());
   pdispatch::CompiledSuccessorBindings bindings(
@@ -496,6 +603,7 @@ int main() {
     selection_rejects_identity_and_frontier_drift();
     construction_rejects_ambiguous_or_malformed_data();
     grouped_aliases_versioning_and_deep_copy_are_explicit();
+    successor_manifest_import_is_versioned_and_canonical();
     successor_binding_is_exact_and_provenance_only();
   } catch (const std::exception& error) {
     std::cerr << "compiled registry test failed: " << error.what() << '\n';
