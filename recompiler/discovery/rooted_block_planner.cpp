@@ -4807,6 +4807,90 @@ RootedWorklistAdvanceResult advance_rooted_discovery_worklist(
           group_diagnostic);
 }
 
+RootedWorklistRunResult run_rooted_discovery_worklist(
+    const baremetal::LoadedPrx& loaded,
+    const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::string symbol_prefix,
+    const std::size_t action_budget) {
+  const auto reject =
+      [](const RootedWorklistRunStatus status,
+         const std::uint32_t source_node_id,
+         const std::optional<std::uint32_t> candidate_pc,
+         std::string diagnostic) {
+        RootedWorklistRunResult result;
+        result.status = status;
+        result.source_node_id = source_node_id;
+        result.candidate_pc = candidate_pc;
+        result.diagnostic = std::move(diagnostic);
+        return result;
+      };
+  if (action_budget == 0U) {
+    return reject(
+        RootedWorklistRunStatus::InvalidRequest, 0U, std::nullopt,
+        "rooted worklist run requires a nonzero action budget");
+  }
+
+  RootedDiscoveryGraphPlan current = supplied_graph;
+  RootedWorklistRunResult result;
+  for (std::size_t action = 0U; action < action_budget; ++action) {
+    auto step = advance_rooted_discovery_worklist(
+        loaded, catalog, current, symbol_prefix);
+    result.source_node_id = step.source_node_id;
+    result.candidate_pc = step.candidate_pc;
+    if (step.status == RootedWorklistAdvanceStatus::Advanced) {
+      if (!step.candidate_pc.has_value() ||
+          !step.graph.succeeded()) {
+        return reject(
+            RootedWorklistRunStatus::InvalidGraph,
+            step.source_node_id, step.candidate_pc,
+            "rooted worklist advanced without a complete candidate "
+            "and valid graph");
+      }
+      result.actions.push_back(
+          {step.source_node_id, *step.candidate_pc,
+           std::move(step.diagnostic)});
+      current = std::move(step.graph);
+      continue;
+    }
+    if (step.status == RootedWorklistAdvanceStatus::Complete) {
+      if (!step.graph.succeeded()) {
+        return reject(
+            RootedWorklistRunStatus::InvalidGraph,
+            step.source_node_id, step.candidate_pc,
+            "rooted worklist completed without a valid graph");
+      }
+      result.status = RootedWorklistRunStatus::Complete;
+      result.graph = std::move(step.graph);
+      result.diagnostic =
+          "rooted worklist run reached static completion after " +
+          std::to_string(result.actions.size()) + " actions";
+      return result;
+    }
+    if (step.status ==
+        RootedWorklistAdvanceStatus::RequiresPolicy) {
+      result.status = RootedWorklistRunStatus::RequiresPolicy;
+      result.graph = std::move(current);
+      result.diagnostic = std::move(step.diagnostic);
+      return result;
+    }
+    const auto status =
+        step.status == RootedWorklistAdvanceStatus::InvalidRequest
+            ? RootedWorklistRunStatus::InvalidRequest
+            : RootedWorklistRunStatus::InvalidGraph;
+    return reject(
+        status, step.source_node_id, step.candidate_pc,
+        std::move(step.diagnostic));
+  }
+
+  result.status = RootedWorklistRunStatus::BudgetExhausted;
+  result.graph = std::move(current);
+  result.diagnostic =
+      "rooted worklist run exhausted its action budget after " +
+      std::to_string(result.actions.size()) + " actions";
+  return result;
+}
+
 RootedSuccessorBindingPlan
 plan_rooted_discovery_successor_bindings(
     const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,

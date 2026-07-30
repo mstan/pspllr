@@ -797,11 +797,15 @@ fallback are covered. No new physical-PSP observation is required for this
 tranche.
 A replayed one-action worklist driver now selects the lowest pending
 source/PC and atomically handles exact-entry convergence, ordinary children,
-or complete two-entry suffix groups. It never guesses at unsupported grammar
-or ownership. The retained real graph deterministically stops at source 118,
-candidate `0x08807f54`, because the prospective owner captures an undeclared
-pending entry from another frontier. A transaction that admits that incoming
-interior alias is the next recursive-worklist seam.
+complete two-entry suffix groups, existing/incoming aliases, backward owner
+expansion, and borrowed delay words when their full evidence is present. It
+never guesses at unsupported grammar or ownership. The former source-118
+boundary at `0x08807f54` now appends the prospective owner and captures every
+pending interior entry in the same transaction. A bounded progressive driver
+retains the ordered action trace and returns an exactly resumable graph; direct
+eight-action execution and two four-action runs emit byte-identical compiled
+programs while advancing the retained graph from 147 to 155 nodes. Static
+worklist completion and efficient long-run traversal remain open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

@@ -163,9 +163,17 @@ successor object used by that suffix dispatch.
 `advance_rooted_discovery_worklist` is the first recursive driver seam. It
 replays the whole graph, selects the lowest source-node/PC pending static edge,
 and performs exactly one deterministic atomic action: declared-entry
-convergence, ordinary child append, or complete two-entry suffix group.
-Unsupported grammar and ownership choices are never guessed; they return
-`RequiresPolicy` with the exact source and candidate PC. On the real retained
-graph the next boundary is source 118 at `0x08807f54`, where a natural owner
-would capture another graph frontier's undeclared interior entry. That
-incoming-alias transaction remains the next explicit policy seam.
+convergence, ordinary child append, complete two-entry suffix group,
+evidence-complete alias transaction, backward owner expansion, or borrowed
+delay word. Unsupported grammar and ownership choices are never guessed; they
+return `RequiresPolicy` with the exact source and candidate PC. The former
+source-118 boundary at `0x08807f54` now appends its natural owner while
+capturing every pending interior entry in the same transaction.
+
+`run_rooted_discovery_worklist` repeats that exact seam under a nonzero action
+budget. It retains every accepted source/PC action in order and returns the
+valid graph reached on budget exhaustion, completion, or a policy stop.
+Resuming a four-action run for four more actions produces the same 155-node
+graph and byte-identical compiled C as one eight-action run from the
+147-node checkpoint. Invalid requests and stale replay evidence return no
+partial graph. Long-run static closure remains open.

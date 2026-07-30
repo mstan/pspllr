@@ -310,11 +310,16 @@ targets, and reachable compiled execution remain open.
 The same generated translation unit now publishes a versioned successor
 manifest; strict import constructs the registry-sealed successor object used
 for exact provenance handoff after a suffix-wrapper dispatch.
-Discovery also has a replayed one-action worklist driver: it deterministically
-consumes exact-entry convergence, ordinary children, and complete suffix
-groups, while returning an exact policy boundary instead of guessing at
-ownership. The 146-node graph's next such boundary is the incoming interior
-entry captured by the prospective `0x08807f54` owner.
+Discovery also has a replayed worklist driver: it deterministically consumes
+exact-entry convergence, ordinary children, suffix groups, evidence-complete
+alias transactions, backward owner expansion, and borrowed delay words while
+returning an exact policy boundary instead of guessing at ownership. The
+former incoming-interior boundary at `0x08807f54` is now one atomic
+child-and-alias transaction. Bounded execution retains an ordered action trace
+and an
+exactly resumable graph; an eight-action run and two four-action runs advance
+from 147 to 155 nodes and emit byte-identical compiled programs. Full static
+worklist completion remains open.
 
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.

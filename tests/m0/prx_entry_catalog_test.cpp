@@ -1682,6 +1682,14 @@ void real_cpu_branch_module_entry_is_planned() {
                 pd::RootedWorklistAdvanceStatus::InvalidRequest &&
             invalid_worklist_prefix.graph.nodes.empty(),
         "rooted worklist accepted a noncanonical symbol prefix");
+  const auto invalid_worklist_run_prefix =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, graph_root, "Invalid-Prefix", 1U);
+  check(invalid_worklist_run_prefix.status ==
+                pd::RootedWorklistRunStatus::InvalidRequest &&
+            invalid_worklist_run_prefix.graph.nodes.empty() &&
+            invalid_worklist_run_prefix.actions.empty(),
+        "bounded rooted worklist accepted a noncanonical symbol prefix");
   const auto graph_fallthrough_sibling =
       pd::append_rooted_discovery_child_block(
           loaded, catalog, graph_root, 0U, *fallthrough,
@@ -4064,6 +4072,96 @@ void real_cpu_branch_module_entry_is_planned() {
                 deep_worklist_step.graph.existing_aliases.size(),
         "explicit incoming-alias transaction diverged from the worklist: " +
             explicit_incoming.diagnostic);
+  const auto batch_eight =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, deep_worklist_step.graph,
+          "auto_cpu_branch_batch", 8U);
+  const auto repeated_batch_eight =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, deep_worklist_step.graph,
+          "auto_cpu_branch_batch", 8U);
+  const auto batch_four =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, deep_worklist_step.graph,
+          "auto_cpu_branch_batch", 4U);
+  const auto resumed_batch_four =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, batch_four.graph,
+          "auto_cpu_branch_batch", 4U);
+  const std::vector<std::uint32_t> expected_batch_sources{
+      120U, 122U, 122U, 123U, 123U, 124U, 125U, 125U};
+  const std::vector<std::uint32_t> expected_batch_pcs{
+      0x0880ba68U, 0x08813570U, 0x0881396cU, 0x088156e8U,
+      0x08815728U, 0x08815da0U, 0x0881877cU, 0x0881886cU};
+  const auto exact_batch_trace =
+      [&](const std::vector<pd::RootedWorklistAction>& actions,
+          const std::size_t begin) {
+        if (actions.size() + begin >
+            expected_batch_sources.size()) {
+          return false;
+        }
+        for (std::size_t index = 0U; index < actions.size();
+             ++index) {
+          if (actions[index].source_node_id !=
+                  expected_batch_sources[begin + index] ||
+              actions[index].candidate_pc !=
+                  expected_batch_pcs[begin + index] ||
+              actions[index].diagnostic.empty()) {
+            return false;
+          }
+        }
+        return true;
+      };
+  check(
+      batch_eight.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          batch_eight.stopped_cleanly() &&
+          batch_eight.graph.succeeded() &&
+          batch_eight.graph.nodes.size() == 155U &&
+          batch_eight.actions.size() == 8U &&
+          exact_batch_trace(batch_eight.actions, 0U) &&
+          repeated_batch_eight.status == batch_eight.status &&
+          repeated_batch_eight.graph.nodes.size() ==
+              batch_eight.graph.nodes.size() &&
+          exact_batch_trace(repeated_batch_eight.actions, 0U) &&
+          batch_four.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          batch_four.graph.nodes.size() == 151U &&
+          exact_batch_trace(batch_four.actions, 0U) &&
+          resumed_batch_four.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          resumed_batch_four.graph.nodes.size() ==
+              batch_eight.graph.nodes.size() &&
+          exact_batch_trace(resumed_batch_four.actions, 4U),
+      "bounded rooted worklist run is not deterministic or resumable: " +
+          batch_eight.diagnostic);
+  const auto batch_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, batch_eight.graph);
+  const auto resumed_batch_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, resumed_batch_four.graph);
+  const auto batch_source =
+      pd::emit_rooted_compiled_program_c(
+          batch_program, "cpu_branch_batch_program");
+  const auto resumed_batch_source =
+      pd::emit_rooted_compiled_program_c(
+          resumed_batch_program, "cpu_branch_batch_program");
+  check(batch_program.succeeded() &&
+            resumed_batch_program.succeeded() &&
+            batch_source.succeeded() &&
+            resumed_batch_source.succeeded() &&
+            batch_source.source == resumed_batch_source.source,
+        "resumed rooted worklist graph changed compiled output");
+  const auto zero_batch =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, deep_worklist_step.graph,
+          "auto_cpu_branch_batch", 0U);
+  check(zero_batch.status ==
+                pd::RootedWorklistRunStatus::InvalidRequest &&
+            zero_batch.graph.nodes.empty() &&
+            zero_batch.actions.empty(),
+        "zero-budget rooted worklist run did not fail closed");
   auto missing_incoming_bindings = exact_incoming_bindings;
   missing_incoming_bindings.pop_back();
   const auto missing_incoming_rejected =
@@ -4093,6 +4191,15 @@ void real_cpu_branch_module_entry_is_planned() {
                 pd::RootedWorklistAdvanceStatus::InvalidGraph &&
             stale_worklist_rejected.graph.nodes.empty(),
         "rooted worklist accepted a stale convergence graph");
+  const auto stale_worklist_run_rejected =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, stale_successor_graph,
+          "auto_cpu_branch_stale", 8U);
+  check(stale_worklist_run_rejected.status ==
+                pd::RootedWorklistRunStatus::InvalidGraph &&
+            stale_worklist_run_rejected.graph.nodes.empty() &&
+            stale_worklist_run_rejected.actions.empty(),
+        "bounded rooted worklist retained partial state from a stale graph");
   const auto reused_resolved_alias =
       pd::append_rooted_discovery_child_block(
           loaded, catalog, cross_sibling_resolved, 6U,

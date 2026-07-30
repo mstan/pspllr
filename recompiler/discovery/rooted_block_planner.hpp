@@ -291,6 +291,35 @@ struct RootedWorklistAdvanceResult final {
   }
 };
 
+enum class RootedWorklistRunStatus : std::uint8_t {
+  BudgetExhausted,
+  Complete,
+  RequiresPolicy,
+  InvalidRequest,
+  InvalidGraph,
+};
+
+struct RootedWorklistAction final {
+  std::uint32_t source_node_id{};
+  std::uint32_t candidate_pc{};
+  std::string diagnostic;
+};
+
+struct RootedWorklistRunResult final {
+  RootedWorklistRunStatus status{
+      RootedWorklistRunStatus::InvalidRequest};
+  RootedDiscoveryGraphPlan graph;
+  std::vector<RootedWorklistAction> actions;
+  std::uint32_t source_node_id{};
+  std::optional<std::uint32_t> candidate_pc;
+  std::string diagnostic;
+
+  [[nodiscard]] bool stopped_cleanly() const noexcept {
+    return status == RootedWorklistRunStatus::BudgetExhausted ||
+           status == RootedWorklistRunStatus::Complete;
+  }
+};
+
 enum class RootedSuccessorBindingPlanStatus : std::uint8_t {
   Success,
   InvalidGraph,
@@ -563,16 +592,29 @@ append_rooted_discovery_alias_group(
 // Replays the complete graph and advances its lexicographically first pending
 // static frontier by exactly one atomic action. Exact declared-entry
 // convergence is consumed directly; otherwise an ordinary child is attempted,
-// followed by a complete two-entry suffix-sharing group when required.
-// Ownership-interior aliases, backward expansion, unsupported grammar, and
-// other policy choices return RequiresPolicy with the exact source/PC and no
-// invented graph mutation. Symbols are derived deterministically from the
-// caller's valid lowercase stem.
+// followed by exact alias, owner-expansion, borrowed-delay, and complete
+// two-entry suffix-sharing transactions when their full evidence is already
+// present. Unsupported grammar and unproven ownership choices return
+// RequiresPolicy with the exact source/PC and no invented graph mutation.
+// Symbols are derived deterministically from the caller's valid lowercase
+// stem.
 [[nodiscard]] RootedWorklistAdvanceResult
 advance_rooted_discovery_worklist(
     const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
     const RootedDiscoveryGraphPlan& supplied_graph,
     std::string symbol_prefix);
+
+// Repeatedly applies the exact one-action driver up to a nonzero caller-owned
+// action budget. Each accepted action and its stable source/PC are retained in
+// order. Budget exhaustion returns the resumable graph; Complete and
+// RequiresPolicy return the exact valid frontier reached after prior actions.
+// Invalid input or replay discards graph output. This is a bounded progressive
+// driver, not one atomic all-or-nothing transaction.
+[[nodiscard]] RootedWorklistRunResult
+run_rooted_discovery_worklist(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::string symbol_prefix, std::size_t action_budget);
 
 // Replays one complete supplied graph, then derives every already-consumed
 // static edge as a provenance transition from its exact source owner to the
