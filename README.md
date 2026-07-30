@@ -71,9 +71,12 @@ shared by Main and ME but remain recognition-only pending FCSR and exception
 semantics. That decoder breadth pass produced 351,614 executable, 1,282
 recognized-unimplemented, and zero unknown. `HW-IRQ-002` subsequently promoted
 the exact 42 Main-RAM-corpus `MFIC/MTIC rd=0` words for Main-core kernel
-execution and MTIC values 0/1. The current totals are 351,656 executable,
-1,240 recognized-unimplemented, and zero unknown. Reset, user-mode, ME, and
-non-boolean MTIC cases still fail closed before effects.
+execution and MTIC values 0/1. Hardware-derived row/column results now also
+promote word-aligned `LVL.Q`/`LVR.Q`/`SVL.Q`/`SVR.Q` through an atomic masked
+quad-memory capability. Byte-misalignment, rejected memory transactions, and
+unproven fault commit remain fail-closed. The current totals are 352,020
+executable, 876 recognized-unimplemented, and zero unknown. Reset, user-mode,
+ME, and non-boolean MTIC cases still fail closed before effects.
 Shared Main/ME `ADD`, `ADDI`, and `SUB` now use unsigned host arithmetic plus
 explicit signed-overflow tests and enter guest ExcCode 12 before the
 destination write. This promotes 98,547 locked-firmware words from
@@ -84,7 +87,9 @@ operation exists; captured dispatcher fallback retains interpreter semantics.
 The broader firmware census was therefore 6,883,910 executable and 61,299
 metadata-only before `HW-IRQ-002`; its 44 MFIC and 174 MTIC words now raise
 the executable total to 6,884,128 and reduce recognized-unimplemented to
-171,625. The metadata remainder is still exactly
+171,625. Partial-quad promotion moves another 27,862 firmware words, yielding
+6,911,990 executable and 143,763 recognized-unimplemented. The metadata
+remainder is still exactly
 16,639 `CACHE` plus 22,101 `LL` and 22,559 `SC` candidates, which stay gated
 on `HW-CACHE-001` selector behavior and `HW-CPU-002` reservation invalidation.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct

@@ -242,6 +242,63 @@ class SparseMemory final : public pcpu::Memory {
     return true;
   }
 
+  bool load_u32x4_masked(
+      const pcpu::CpuState&, const std::uint32_t address,
+      const std::uint8_t word_mask,
+      std::array<std::uint32_t, 4>& values,
+      pcpu::MemoryFault& fault) override {
+    ++masked_load_calls;
+    last_masked_address = address;
+    last_word_mask = word_mask;
+    if (reject_masked) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address,
+               "synthetic masked load rejection"};
+      return false;
+    }
+    auto loaded = values;
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      if (!read(address + index * 4U, 4U, loaded[index], fault,
+                "masked quad data load is unmapped")) {
+        return false;
+      }
+    }
+    values = loaded;
+    return true;
+  }
+
+  bool store_u32x4_masked(
+      const pcpu::CpuState&, const std::uint32_t address,
+      const std::uint8_t word_mask,
+      const std::array<std::uint32_t, 4>& values,
+      pcpu::MemoryFault& fault) override {
+    ++masked_store_calls;
+    last_masked_address = address;
+    last_word_mask = word_mask;
+    if (reject_masked) {
+      fault = {pcpu::MemoryFaultKind::AddressError, address,
+               "synthetic masked store rejection"};
+      return false;
+    }
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      for (std::uint32_t byte = 0U; byte < 4U; ++byte) {
+        if (bytes_.find(address + index * 4U + byte) ==
+            bytes_.end()) {
+          fault = {pcpu::MemoryFaultKind::AddressError,
+                   address + index * 4U + byte,
+                   "masked quad data store is unmapped"};
+          return false;
+        }
+      }
+    }
+    for (std::uint32_t index = 0U; index < 4U; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      put_word(address + index * 4U, values[index]);
+    }
+    return true;
+  }
+
   pcpu::MemoryCapabilityStatus dispatch_barrier(
       const pcpu::MemoryBarrierReason reason) noexcept override {
     ++barrier_count;
@@ -252,6 +309,11 @@ class SparseMemory final : public pcpu::Memory {
   pcpu::MemoryCapabilityStatus barrier_result{
       pcpu::MemoryCapabilityStatus::Success};
   std::size_t barrier_count{};
+  std::size_t masked_load_calls{};
+  std::size_t masked_store_calls{};
+  std::uint32_t last_masked_address{};
+  std::uint8_t last_word_mask{};
+  bool reject_masked{};
   pcpu::MemoryBarrierReason last_barrier_reason{
       pcpu::MemoryBarrierReason::Synchronization};
 
@@ -775,7 +837,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 121U &&
+  check(executable == 125U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -786,7 +848,11 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kSub) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSync) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfic) &&
-            interpreter.supports(psprecomp::allegrex::InstructionId::kMtic),
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtic) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kLvlq) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kLvrq) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSvlq) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSvrq),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -1813,6 +1879,226 @@ void test_vfpu_raw_transport_and_transactional_memory() {
             nested.read_vpr(12U) == 0x22222222U &&
             nested.pc == 0xbfc00200U,
         "nested-EXL MFV CpU entry overwrote EPC/BD or transport state");
+}
+
+void test_vfpu_partial_quad_memory() {
+  constexpr std::uint32_t base = 0x3b40U;
+  constexpr std::uint32_t data = 0x900U;
+  constexpr std::uint32_t cu2 = 1U << 30U;
+  constexpr std::uint8_t base_register = 10U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 0x40U);
+  pcpu::Interpreter interpreter;
+
+  struct Operation {
+    std::uint32_t match;
+    bool left;
+    bool load;
+    const char* name;
+  };
+  constexpr std::array<Operation, 4> operations{{
+      {0xd4000000U, true, true, "LVL.Q"},
+      {0xd4000002U, false, true, "LVR.Q"},
+      {0xf4000000U, true, false, "SVL.Q"},
+      {0xf4000002U, false, false, "SVR.Q"},
+  }};
+
+  const auto quad_lanes = [](const std::uint8_t vector) {
+    const auto matrix = static_cast<std::uint8_t>((vector >> 2U) & 7U);
+    const auto selector = static_cast<std::uint8_t>(vector & 3U);
+    const bool row = (vector & 0x20U) != 0U;
+    std::array<std::uint8_t, 4> lanes{};
+    for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+      lanes[lane] = static_cast<std::uint8_t>(
+          matrix * 4U +
+          (row ? lane + selector * 32U : selector + lane * 32U));
+    }
+    return lanes;
+  };
+
+  // The row and column cases are the two hardware-pinned alias shapes in
+  // pspautotests. Exercise every word offset for each of the four operations.
+  for (const std::uint8_t vector :
+       std::array<std::uint8_t, 2>{0U, 0x20U}) {
+    const auto lanes = quad_lanes(vector);
+    for (const auto& operation : operations) {
+      for (std::uint8_t offset = 0U; offset < 4U; ++offset) {
+        memory.put_word(
+            base, vfpu_memory(operation.match, vector, base_register, 0));
+        for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+          memory.put_word(data + lane * 4U,
+                          0x51000000U | (vector << 8U) | lane);
+        }
+        pcpu::CpuState state(pcpu::CoreId::Main, base);
+        state.cop0.status = cu2;
+        state.write_gpr(base_register, data + offset * 4U);
+        for (std::uint8_t scalar = 0U; scalar < 128U; ++scalar) {
+          state.write_vpr(scalar, 0xdead0000U | scalar);
+        }
+
+        const auto count = static_cast<std::uint8_t>(
+            operation.left ? offset + 1U : 4U - offset);
+        std::uint8_t expected_mask = 0U;
+        std::array<bool, 4> selected_memory{};
+        std::array<bool, 4> selected_vector{};
+        std::array<std::uint8_t, 4> memory_for_vector{};
+        std::array<std::uint8_t, 4> vector_for_memory{};
+        for (std::uint8_t index = 0U; index < count; ++index) {
+          const auto memory_lane = static_cast<std::uint8_t>(
+              operation.left ? offset - index : offset + index);
+          const auto vector_lane = static_cast<std::uint8_t>(
+              operation.left ? 3U - index : index);
+          expected_mask = static_cast<std::uint8_t>(
+              expected_mask | (1U << memory_lane));
+          selected_memory[memory_lane] = true;
+          selected_vector[vector_lane] = true;
+          memory_for_vector[vector_lane] = memory_lane;
+          vector_for_memory[memory_lane] = vector_lane;
+        }
+
+        if (!operation.load) {
+          for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+            state.write_vpr(lanes[lane],
+                            0xa5000000U | (vector << 8U) | lane);
+          }
+          // An unselected undefined alias must not contaminate a partial
+          // store. Selected aliases are checked separately below.
+          for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+            if (!selected_vector[lane]) {
+              state.vfpu.valid[lanes[lane]] = false;
+              break;
+            }
+          }
+        }
+        const auto previous_load_calls = memory.masked_load_calls;
+        const auto previous_store_calls = memory.masked_store_calls;
+        const auto result = interpreter.step(state, memory);
+        check(result.status == pcpu::StepStatus::Retired &&
+                  state.pc == base + 4U &&
+                  memory.last_masked_address == data &&
+                  memory.last_word_mask == expected_mask &&
+                  memory.masked_load_calls ==
+                      previous_load_calls + (operation.load ? 1U : 0U) &&
+                  memory.masked_store_calls ==
+                      previous_store_calls + (operation.load ? 0U : 1U),
+              std::string(operation.name) +
+                  " did not retire through its exact masked transaction");
+
+        for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+          if (operation.load) {
+            const auto expected =
+                selected_vector[lane]
+                    ? (0x51000000U | (vector << 8U) |
+                       memory_for_vector[lane])
+                    : (0xdead0000U | lanes[lane]);
+            check(state.read_vpr(lanes[lane]) == expected,
+                  std::string(operation.name) +
+                      " wrote the wrong row/column scalar alias");
+          } else {
+            const auto expected =
+                selected_memory[lane]
+                    ? (0xa5000000U | (vector << 8U) |
+                       vector_for_memory[lane])
+                    : (0x51000000U | (vector << 8U) | lane);
+            check(memory.word(data + lane * 4U) == expected,
+                  std::string(operation.name) +
+                      " changed the wrong memory word");
+          }
+        }
+      }
+    }
+  }
+
+  memory.put_word(
+      base, vfpu_memory(0xf4000000U, 0x20U, base_register, 0));
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    memory.put_word(data + lane * 4U, 0x33000000U | lane);
+  }
+  pcpu::CpuState undefined_store(pcpu::CoreId::Main, base);
+  undefined_store.cop0.status = cu2;
+  undefined_store.write_gpr(base_register, data);
+  undefined_store.vfpu.valid[3U] = false;
+  const auto undefined_store_calls = memory.masked_store_calls;
+  check(interpreter.step(undefined_store, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            undefined_store.fault.kind ==
+                pcpu::FaultKind::UnpredictableInstruction &&
+            undefined_store.pc == base &&
+            memory.masked_store_calls == undefined_store_calls &&
+            memory.word(data) == 0x33000000U &&
+            memory.word(data + 12U) == 0x33000003U,
+        "SVL.Q observed an undefined selected VPR after memory effects");
+
+  memory.put_word(
+      base, vfpu_memory(0xd4000000U, 0x20U, base_register, 0));
+  pcpu::CpuState rejected_load(pcpu::CoreId::Main, base);
+  rejected_load.cop0.status = cu2;
+  rejected_load.write_gpr(base_register, data + 4U);
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    rejected_load.write_vpr(lane, 0x44000000U | lane);
+  }
+  const auto rejected_load_vpr = rejected_load.vfpu;
+  memory.reject_masked = true;
+  check(interpreter.step(rejected_load, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            rejected_load.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            rejected_load.pc == base &&
+            rejected_load.vfpu.vpr == rejected_load_vpr.vpr &&
+            rejected_load.vfpu.valid == rejected_load_vpr.valid,
+        "rejected LVL.Q partially committed VPR state or guessed a fault");
+
+  memory.put_word(
+      base, vfpu_memory(0xf4000002U, 0x20U, base_register, 0));
+  pcpu::CpuState rejected_store(pcpu::CoreId::Main, base);
+  rejected_store.cop0.status = cu2;
+  rejected_store.write_gpr(base_register, data + 4U);
+  for (std::uint8_t lane = 0U; lane < 4U; ++lane) {
+    rejected_store.write_vpr(lane, 0x55000000U | lane);
+  }
+  const std::array<std::uint32_t, 4> before_store{
+      memory.word(data), memory.word(data + 4U),
+      memory.word(data + 8U), memory.word(data + 12U)};
+  check(interpreter.step(rejected_store, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            rejected_store.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            rejected_store.pc == base &&
+            memory.word(data) == before_store[0] &&
+            memory.word(data + 4U) == before_store[1] &&
+            memory.word(data + 8U) == before_store[2] &&
+            memory.word(data + 12U) == before_store[3],
+        "rejected SVR.Q partially committed memory or guessed a fault");
+  memory.reject_masked = false;
+
+  const auto calls_before_misaligned =
+      memory.masked_load_calls + memory.masked_store_calls;
+  memory.put_word(
+      base, vfpu_memory(0xd4000002U, 0x20U, base_register, 0));
+  pcpu::CpuState misaligned(pcpu::CoreId::Main, base);
+  misaligned.cop0.status = cu2;
+  misaligned.write_gpr(base_register, data + 1U);
+  check(interpreter.step(misaligned, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            misaligned.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            misaligned.pc == base &&
+            memory.masked_load_calls + memory.masked_store_calls ==
+                calls_before_misaligned,
+        "byte-misaligned LVR.Q reached memory or invented an exception");
+
+  pcpu::CpuState disabled(pcpu::CoreId::Main, base);
+  disabled.write_gpr(base_register, data + 1U);
+  disabled.cop0.bad_virtual_address = 0x12345678U;
+  check(interpreter.step(disabled, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled.cop0.cause >> 28U) & 3U) == 2U &&
+            disabled.cop0.bad_virtual_address == 0x12345678U &&
+            memory.masked_load_calls + memory.masked_store_calls ==
+                calls_before_misaligned,
+        "CU2-disabled LVR.Q did not precede its unproven address behavior");
 }
 
 void test_vfpu_prefix_producers() {
@@ -3869,6 +4155,7 @@ int main() {
     test_cop1_raw_transport_and_unusable_exception();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
+    test_vfpu_partial_quad_memory();
     test_vfpu_prefix_producers();
     test_syscall_exception_entry();
     test_breakpoint_exception_entry();

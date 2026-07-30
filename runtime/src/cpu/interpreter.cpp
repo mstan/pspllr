@@ -308,6 +308,10 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kSvs:
     case allegrex::InstructionId::kLvq:
     case allegrex::InstructionId::kSvq:
+    case allegrex::InstructionId::kLvlq:
+    case allegrex::InstructionId::kLvrq:
+    case allegrex::InstructionId::kSvlq:
+    case allegrex::InstructionId::kSvrq:
     case allegrex::InstructionId::kVpfxs:
     case allegrex::InstructionId::kVpfxt:
     case allegrex::InstructionId::kVpfxd:
@@ -1142,6 +1146,100 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
             return address_exception(state, ExceptionCode::AddressErrorStore,
                                      word, address, decoded.instruction);
           }
+        }
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kLvlq:
+    case allegrex::InstructionId::kLvrq:
+    case allegrex::InstructionId::kSvlq:
+    case allegrex::InstructionId::kSvrq: {
+      constexpr std::uint32_t kCoprocessor2Usable = 1U << 30U;
+      if ((state.cop0.status & kCoprocessor2Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 2U);
+      }
+      const std::uint32_t address =
+          state.read_gpr(
+              static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(
+              decoded.operands[2].signed_value) *
+              4U;
+      if ((address & 3U) != 0U) {
+        return fault(
+            state, FaultKind::UnimplementedInstruction, word, state.pc,
+            "partial-quad byte-misalignment behavior is outside the "
+            "hardware-derived corpus evidence",
+            decoded.diagnostic);
+      }
+      const auto vector = static_cast<std::uint8_t>(
+          decoded.operands[1].raw |
+          (decoded.operands[3].raw << 5U));
+      const auto lanes = vfpu_quad_lanes(vector);
+      const auto offset =
+          static_cast<std::uint8_t>((address >> 2U) & 3U);
+      const bool left =
+          id == allegrex::InstructionId::kLvlq ||
+          id == allegrex::InstructionId::kSvlq;
+      const bool load =
+          id == allegrex::InstructionId::kLvlq ||
+          id == allegrex::InstructionId::kLvrq;
+      std::array<std::uint8_t, 4> memory_lanes{};
+      std::array<std::uint8_t, 4> vector_lanes{};
+      const auto count = static_cast<std::uint8_t>(
+          left ? offset + 1U : 4U - offset);
+      std::uint8_t word_mask = 0U;
+      for (std::uint8_t index = 0U; index < count; ++index) {
+        const auto memory_lane = static_cast<std::uint8_t>(
+            left ? offset - index : offset + index);
+        const auto vector_lane = static_cast<std::uint8_t>(
+            left ? 3U - index : index);
+        memory_lanes[index] = memory_lane;
+        vector_lanes[index] = vector_lane;
+        word_mask = static_cast<std::uint8_t>(
+            word_mask | (1U << memory_lane));
+      }
+      std::array<std::uint32_t, 4> values{};
+      const auto aligned_address = address & ~UINT32_C(15);
+      if (load) {
+        if (!memory.load_u32x4_masked(
+                state, aligned_address, word_mask, values,
+                memory_fault)) {
+          return fault(
+              state, FaultKind::UnimplementedInstruction, word,
+              state.pc,
+              "partial-quad load fault/unsupported-memory commit "
+              "behavior is outside the hardware-derived corpus evidence",
+              decoded.diagnostic);
+        }
+        for (std::uint8_t index = 0U; index < count; ++index) {
+          state.write_vpr(
+              lanes[vector_lanes[index]],
+              values[memory_lanes[index]]);
+        }
+      } else {
+        for (std::uint8_t index = 0U; index < count; ++index) {
+          const auto lane = lanes[vector_lanes[index]];
+          if (!state.vpr_is_valid(lane)) {
+            return fault(
+                state, FaultKind::UnpredictableInstruction, word,
+                state.pc,
+                "fail-closed partial-quad store read of undefined "
+                "reset VPR",
+                decoded.diagnostic);
+          }
+          values[memory_lanes[index]] = state.read_vpr(lane);
+        }
+        if (!memory.store_u32x4_masked(
+                state, aligned_address, word_mask, values,
+                memory_fault)) {
+          return fault(
+              state, FaultKind::UnimplementedInstruction, word,
+              state.pc,
+              "partial-quad store fault/unsupported-memory commit "
+              "behavior is outside the hardware-derived corpus evidence",
+              decoded.diagnostic);
         }
       }
       linear_advance(state, old_next_pc);

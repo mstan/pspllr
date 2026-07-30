@@ -56,6 +56,8 @@ cases = {
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'bc1f')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
     "lvq: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='integer_core_v1')",
+    "lvlq: semantics binding differs from generator contract":
+        "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'lvlq')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='vfpu_memory_v1')",
     "vpfxs: semantics binding differs from generator contract":
         "import dataclasses\nidx = next(i for i,r in enumerate(ROWS) if r.name == 'vpfxs')\nROWS[idx] = dataclasses.replace(ROWS[idx], semantics_binding='vfpu_transport_v1')",
     "mfc0_status: semantics binding differs from generator contract":

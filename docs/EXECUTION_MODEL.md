@@ -32,7 +32,7 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 121 instructions to the shared decoded
+The M0 executable slice currently binds 125 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
@@ -142,8 +142,14 @@ cannot read, apply, or consume state early. Three independent reviewed
 Main-core kernel execution and MTIC inputs 0/1. Process entry seeds the latch
 to 1, MFIC returns its exact 0/1 value, and MTIC changes the value before the
 immediately following instruction. This yields 351,656 executable and 1,240
-explicitly gated words. Reset, user-mode, ME, non-boolean MTIC, and pending-IRQ
-ordering remain fail-closed; partial-quad fault commit is still required.
+explicitly gated words before the partial-quad tranche. Hardware-derived
+row/column results now bind `LVL.Q`/`LVR.Q`/`SVL.Q`/`SVR.Q` for word-aligned
+addresses through a preflighted masked quad-memory transaction. Only selected
+VPR aliases and memory words participate; rejected transactions commit
+nothing. This yields 352,020 executable and 876 explicitly gated words.
+Byte-misalignment and memory-fault commit remain fail-closed rather than
+inventing guest exceptions. Reset, user-mode, ME, non-boolean MTIC, and
+pending-IRQ ordering also remain fail-closed.
 Generic asynchronous interrupt admission is now a separate scheduler boundary,
 not an instruction. A complete same-cycle event batch settles Cause.IP first;
 then runnable Main and ME cores are sampled in stable order. Status.IE must be

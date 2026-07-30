@@ -1236,6 +1236,103 @@ bool MachineMemory::store_u32x4(
   return true;
 }
 
+bool MachineMemory::load_u32x4_masked(
+    const cpu::CpuState& state, const std::uint32_t aligned_address,
+    const std::uint8_t word_mask,
+    std::array<std::uint32_t, 4>& values,
+    cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
+  (void)machine_privilege(state);
+  fault = {};
+  if ((aligned_address & 15U) != 0U ||
+      word_mask == 0U || (word_mask & 0xf0U) != 0U) {
+    fault = {cpu::MemoryFaultKind::AddressError, aligned_address,
+             "masked quad load requires one aligned nonempty word mask"};
+    return false;
+  }
+  std::uint32_t first = 0U;
+  while ((word_mask & (1U << first)) == 0U) ++first;
+  std::uint32_t last = 3U;
+  while ((word_mask & (1U << last)) == 0U) --last;
+  const auto first_address = aligned_address + first * 4U;
+  const auto span_size = (last - first + 1U) * 4U;
+  if (!impl_->begin_runtime_access(first_address, fault) ||
+      !impl_->core_supported(state, first_address, fault)) {
+    return false;
+  }
+  machine::AddressTranslation translation{};
+  if (!impl_->translate_span(
+          state, first_address, span_size, translation, fault)) {
+    return false;
+  }
+  auto loaded = values;
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    for (std::uint32_t index = first; index <= last; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      loaded[index] = impl_->bus_read(
+          translation.physical_address + (index - first) * 4U, 4U);
+    }
+  } else {
+    auto& cache = impl_->caches(state.core).data;
+    for (std::uint32_t index = first; index <= last; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      loaded[index] = impl_->cached_read(
+          cache, translation.physical_address + (index - first) * 4U,
+          4U);
+    }
+  }
+  values = loaded;
+  return true;
+}
+
+bool MachineMemory::store_u32x4_masked(
+    const cpu::CpuState& state, const std::uint32_t aligned_address,
+    const std::uint8_t word_mask,
+    const std::array<std::uint32_t, 4>& values,
+    cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
+  (void)machine_privilege(state);
+  fault = {};
+  if ((aligned_address & 15U) != 0U ||
+      word_mask == 0U || (word_mask & 0xf0U) != 0U) {
+    fault = {cpu::MemoryFaultKind::AddressError, aligned_address,
+             "masked quad store requires one aligned nonempty word mask"};
+    return false;
+  }
+  std::uint32_t first = 0U;
+  while ((word_mask & (1U << first)) == 0U) ++first;
+  std::uint32_t last = 3U;
+  while ((word_mask & (1U << last)) == 0U) --last;
+  const auto first_address = aligned_address + first * 4U;
+  const auto span_size = (last - first + 1U) * 4U;
+  if (!impl_->begin_runtime_access(first_address, fault) ||
+      !impl_->core_supported(state, first_address, fault)) {
+    return false;
+  }
+  machine::AddressTranslation translation{};
+  if (!impl_->translate_span(
+          state, first_address, span_size, translation, fault)) {
+    return false;
+  }
+  if (translation.cache_policy == machine::CachePolicy::Uncached) {
+    for (std::uint32_t index = first; index <= last; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      impl_->bus_write(
+          translation.physical_address + (index - first) * 4U,
+          values[index], 4U);
+    }
+  } else {
+    auto& cache = impl_->caches(state.core).data;
+    for (std::uint32_t index = first; index <= last; ++index) {
+      if ((word_mask & (1U << index)) == 0U) continue;
+      impl_->cached_write(
+          cache, translation.physical_address + (index - first) * 4U,
+          values[index], 4U);
+    }
+  }
+  return true;
+}
+
 bool MachineMemory::cpu_read(const cpu::CpuState& state,
                              const CpuReadKind kind,
                              const std::uint32_t virtual_address,

@@ -490,6 +490,106 @@ void test_transactional_quad_access() {
         "rejected quad store partially changed memory");
 }
 
+void test_transactional_masked_quad_access() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x2c00U;
+  for (std::uint32_t lane = 0U; lane < 4U; ++lane) {
+    write_device(memory, address + lane * 4U, 0x11000000U | lane);
+  }
+
+  std::array<std::uint32_t, 4> loaded{
+      0xa0a0a0a0U, 0xb0b0b0b0U, 0xc0c0c0c0U, 0xd0d0d0d0U};
+  check(memory.load_u32x4_masked(main, address, 0x06U, loaded, fault) &&
+            loaded[0] == 0xa0a0a0a0U &&
+            loaded[1] == 0x11000001U &&
+            loaded[2] == 0x11000002U &&
+            loaded[3] == 0xd0d0d0d0U,
+        "masked cached quad load changed unselected output words");
+
+  const std::array<std::uint32_t, 4> cached_values{
+      0x22000000U, 0x22000001U, 0x22000002U, 0x22000003U};
+  check(memory.store_u32x4_masked(
+            main, address, 0x09U, cached_values, fault) &&
+            read_data(memory, main, address) == 0x22000000U &&
+            read_data(memory, main, address + 4U) == 0x11000001U &&
+            read_data(memory, main, address + 8U) == 0x11000002U &&
+            read_data(memory, main, address + 12U) == 0x22000003U,
+        "masked cached quad store changed an unselected word");
+  check(read_device(memory, address) == 0x11000000U &&
+            read_device(memory, address + 12U) == 0x11000003U,
+        "masked cached quad store bypassed the data cache");
+  check(memory.cache_operation(main, pmem::CacheOperation::DataWriteback,
+                               address, 16U, fault),
+        fault.message);
+  check(read_device(memory, address) == 0x22000000U &&
+            read_device(memory, address + 4U) == 0x11000001U &&
+            read_device(memory, address + 8U) == 0x11000002U &&
+            read_device(memory, address + 12U) == 0x22000003U,
+        "masked cached quad writeback lost selection boundaries");
+
+  const auto uncached = address | 0x40000000U;
+  const std::array<std::uint32_t, 4> uncached_values{
+      0x33000000U, 0x33000001U, 0x33000002U, 0x33000003U};
+  check(memory.store_u32x4_masked(
+            main, uncached, 0x06U, uncached_values, fault) &&
+            read_device(memory, address) == 0x22000000U &&
+            read_device(memory, address + 4U) == 0x33000001U &&
+            read_device(memory, address + 8U) == 0x33000002U &&
+            read_device(memory, address + 12U) == 0x22000003U,
+        "masked uncached quad store was not immediate or stayed selected");
+  std::array<std::uint32_t, 4> uncached_load{
+      0x44000000U, 0x44000001U, 0x44000002U, 0x44000003U};
+  check(memory.load_u32x4_masked(
+            main, uncached, 0x09U, uncached_load, fault) &&
+            uncached_load[0] == 0x22000000U &&
+            uncached_load[1] == 0x44000001U &&
+            uncached_load[2] == 0x44000002U &&
+            uncached_load[3] == 0x22000003U,
+        "masked uncached quad load changed unselected output words");
+
+  const auto rejected_load = uncached_load;
+  check(!memory.load_u32x4_masked(
+            main, address + 4U, 0x01U, uncached_load, fault) &&
+            uncached_load == rejected_load &&
+            !memory.load_u32x4_masked(
+                main, address, 0x00U, uncached_load, fault) &&
+            uncached_load == rejected_load &&
+            !memory.load_u32x4_masked(
+                main, address, 0x10U, uncached_load, fault) &&
+            uncached_load == rejected_load,
+        "invalid masked quad load changed its output or was accepted");
+  const auto before_invalid_store = std::array<std::uint32_t, 4>{
+      read_device(memory, address), read_device(memory, address + 4U),
+      read_device(memory, address + 8U), read_device(memory, address + 12U)};
+  check(!memory.store_u32x4_masked(
+            main, address + 4U, 0x01U, cached_values, fault) &&
+            !memory.store_u32x4_masked(
+                main, address, 0x00U, cached_values, fault) &&
+            !memory.store_u32x4_masked(
+                main, address, 0x10U, cached_values, fault) &&
+            read_device(memory, address) == before_invalid_store[0] &&
+            read_device(memory, address + 4U) == before_invalid_store[1] &&
+            read_device(memory, address + 8U) == before_invalid_store[2] &&
+            read_device(memory, address + 12U) == before_invalid_store[3],
+        "invalid masked quad store changed memory or was accepted");
+
+  const auto end = pmem::kMainRamPhysicalBase +
+                   profile.identity().ram_size_bytes;
+  std::array<std::uint32_t, 4> rejected_span{
+      0x66000000U, 0x66000001U, 0x66000002U, 0x66000003U};
+  const auto rejected_span_sentinel = rejected_span;
+  check(!memory.load_u32x4_masked(
+            main, end, 0x03U, rejected_span, fault) &&
+            rejected_span == rejected_span_sentinel &&
+            !memory.store_u32x4_masked(
+                main, end, 0x03U, cached_values, fault),
+        "unmapped masked quad span was accepted or partially returned");
+}
+
 void test_geometry_rejected_before_allocation() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -1345,6 +1445,7 @@ int main() {
     test_cached_store_lease_rejections_and_barriers();
     test_cross_cpu_staleness_and_dirty_eviction();
     test_transactional_quad_access();
+    test_transactional_masked_quad_access();
     test_invalid_ksu_rejects_before_memory_effects();
     test_unknown_core_rejects_before_memory_effects();
     test_exception_vector_fetch_uses_kernel_mapping();

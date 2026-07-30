@@ -14,7 +14,7 @@ Shipping dependency graphs exclude developer oracle implementations. Every
 first-party compiled target links `psprecomp::warnings`.
 
 The currently buildable M0 CPU library is deliberately narrower than the
-future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 121
+future `psp-runtime`: it provides CPU state, a fail-closed interpreter for 125
 generated execution bindings, and a deterministic two-timeline scheduled-event
 loop. Its initial shipping memory target provides one 32 MiB Main-RAM backing
 and one 2 MiB VRAM backing, AddressMap-driven cached/uncached aliases, physical

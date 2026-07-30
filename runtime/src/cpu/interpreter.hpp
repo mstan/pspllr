@@ -168,6 +168,33 @@ class Memory {
   virtual bool store_u32x4(const CpuState& state, std::uint32_t address,
                            const std::array<std::uint32_t, 4>& values,
                            MemoryFault& fault) = 0;
+  // Partial-quad transfers name selected words within one 16-byte-aligned
+  // block. Implementations must validate the complete selected span before
+  // any cache, memory, or output effect. The default admits only the existing
+  // full-quad operation and rejects narrower masks without effects.
+  virtual bool load_u32x4_masked(
+      const CpuState& state, std::uint32_t aligned_address,
+      std::uint8_t word_mask, std::array<std::uint32_t, 4>& values,
+      MemoryFault& fault) {
+    if ((aligned_address & 15U) == 0U && word_mask == 0x0fU) {
+      return load_u32x4(state, aligned_address, values, fault);
+    }
+    fault = {MemoryFaultKind::AddressError, aligned_address,
+             "atomic masked quad load is unavailable"};
+    return false;
+  }
+  virtual bool store_u32x4_masked(
+      const CpuState& state, std::uint32_t aligned_address,
+      std::uint8_t word_mask,
+      const std::array<std::uint32_t, 4>& values,
+      MemoryFault& fault) {
+    if ((aligned_address & 15U) == 0U && word_mask == 0x0fU) {
+      return store_u32x4(state, aligned_address, values, fault);
+    }
+    fault = {MemoryFaultKind::AddressError, aligned_address,
+             "atomic masked quad store is unavailable"};
+    return false;
+  }
 
   bool load_u32(const CpuState& state, const std::uint32_t address,
                 std::uint32_t& value, MemoryFault& fault) {

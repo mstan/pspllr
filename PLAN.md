@@ -8,12 +8,12 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 121
+and an initial shared-decoder CPU/event executor exist. The executor binds 125
 scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, `BREAK`,
 and bounded Main-kernel `MFIC`/`MTIC`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
-maintains independent Main/ME timelines, and classifies 351,656 of 352,896
+maintains independent Main/ME timelines, and classifies 352,020 of 352,896
 words across the 14-PRX CPU/FPU/VFPU census as executable. Raw `MFC1`/`MTC1`
 and `LWC1`/`SWC1` transport moved 1,229 words
 from unknown to executable; correcting the hardware-proven `SEB` low bit moved
@@ -40,8 +40,11 @@ pending FCSR and exception semantics. That recognition tranche produced
 351,614 executable, 1,282 explicitly gated, and zero unknown. Three reviewed
 `HW-IRQ-002` hardware runs then promoted the 42 exact `MFIC/MTIC rd=0` words
 for Main-core kernel execution and MTIC values 0/1. The current census is
-351,656 executable, 1,240 explicitly gated, and zero unknown; reset,
-user-mode, ME, and non-boolean cases remain fail-closed.
+352,020 executable, 876 explicitly gated, and zero unknown. The additional
+364 words are word-aligned partial-quad VFPU loads/stores with hardware-pinned
+lane mapping and atomic masked memory effects; byte-misalignment and rejected
+memory/fault behavior remain fail-closed. Reset, user-mode, ME, and
+non-boolean interrupt-control cases remain fail-closed.
 Shared Main/ME `ADD`, `ADDI`, and `SUB` now enter guest arithmetic-overflow
 ExcCode 12 before destination effects, including correct delay-slot EPC/BD and
 nested-EXL behavior. Their explicit unsigned host formulas promote 98,547
@@ -50,7 +53,9 @@ locked-firmware words from metadata-only to executable. Exact zero-stype
 barrier before it retires, promoting another 1,027 words. This yielded
 6,883,910 executable and 61,299 metadata-only in the broader firmware census
 before interrupt-control promotion. The exact 44 MFIC and 174 MTIC firmware
-words now yield 6,884,128 executable and 171,625 recognized-unimplemented;
+words yield 6,884,128 executable and 171,625 recognized-unimplemented.
+Partial-quad promotion moves another 27,862 firmware words, yielding 6,911,990
+executable and 143,763 recognized-unimplemented;
 the remaining metadata set is still exactly
 16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` candidates; their selector and
 cross-agent reservation behavior remains gated on `HW-CACHE-001` and

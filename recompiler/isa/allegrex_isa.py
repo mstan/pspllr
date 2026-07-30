@@ -154,6 +154,10 @@ VFPU_MEMORY_EXEC = {
     "readiness": "executable",
     "semantics_binding": "vfpu_memory_v1",
 }
+VFPU_PARTIAL_MEMORY_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "vfpu_partial_memory_v1",
+}
 VFPU_PREFIX_EXEC = {
     "readiness": "executable",
     "semantics_binding": "vfpu_prefix_v1",
@@ -454,13 +458,13 @@ ROWS = [
     Row("vwbq", 0xF8000002, (RS, VT5, IMM14, VT1), ("main",),
         "recognized_unimplemented", vectors=v(0xF8000002)),
     Row("lvlq", 0xD4000000, (RS, VT5, IMM14, VT1), ("main",),
-        "recognized_unimplemented", vectors=v(0xD4000000)),
+        vectors=v(0xD4000000), **VFPU_PARTIAL_MEMORY_EXEC),
     Row("lvrq", 0xD4000002, (RS, VT5, IMM14, VT1), ("main",),
-        "recognized_unimplemented", vectors=v(0xD4000002)),
+        vectors=v(0xD4000002), **VFPU_PARTIAL_MEMORY_EXEC),
     Row("svlq", 0xF4000000, (RS, VT5, IMM14, VT1), ("main",),
-        "recognized_unimplemented", vectors=v(0xF4000000)),
+        vectors=v(0xF4000000), **VFPU_PARTIAL_MEMORY_EXEC),
     Row("svrq", 0xF4000002, (RS, VT5, IMM14, VT1), ("main",),
-        "recognized_unimplemented", vectors=v(0xF4000002)),
+        vectors=v(0xF4000002), **VFPU_PARTIAL_MEMORY_EXEC),
 
     # Allegrex SPECIAL3 extensions.
     Row("ext", 0x7C000000, (RS, RT, EXT_SIZE_MINUS_ONE, LSB),
@@ -550,6 +554,7 @@ SEMANTICS_BINDINGS = (
     "cop1_branch_v1",
     "vfpu_transport_v1",
     "vfpu_memory_v1",
+    "vfpu_partial_memory_v1",
     "vfpu_prefix_v1",
     "interrupt_control_v1",
 )

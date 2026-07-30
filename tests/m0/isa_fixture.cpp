@@ -430,13 +430,15 @@ int main() {
         "MFIC accepted an unproven IC register or nonzero fixed rs field");
   for (const std::uint32_t word :
        {0xD480000Cu, 0xD4800002u, 0xF4A1000Cu, 0xF4A10002u}) {
-    const auto blocked = decode_main(word);
-    check(blocked.status == DecodeStatus::kDecoded &&
-              blocked.instruction != nullptr &&
-              blocked.instruction->readiness ==
-                  ExecutionReadiness::kRecognizedUnimplemented &&
-              !execution_gate(blocked, gate_diagnostic),
-          "evidence-classified blocked instruction passed execution gate");
+    const auto promoted = decode_main(word);
+    check(promoted.status == DecodeStatus::kDecoded &&
+              promoted.instruction != nullptr &&
+              promoted.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              promoted.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kVfpuPartialMemoryV1 &&
+              execution_gate(promoted, gate_diagnostic),
+          "evidence-bounded partial VFPU memory missed its exact gate");
   }
   for (const std::uint32_t word : {0x70020024u, 0x70040026u}) {
     const auto promoted = decode_main(word);
