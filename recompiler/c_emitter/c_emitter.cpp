@@ -348,6 +348,7 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kLbu ||
            instruction.id == pisa::InstructionId::kLh ||
            instruction.id == pisa::InstructionId::kLhu ||
+           instruction.id == pisa::InstructionId::kLwl ||
            instruction.id == pisa::InstructionId::kLw ||
            instruction.id == pisa::InstructionId::kSb ||
            instruction.id == pisa::InstructionId::kSh ||
@@ -509,6 +510,8 @@ static CEmitResult process_main_block_c(
         instructions[delay_index].id ==
             pisa::InstructionId::kLhu ||
         instructions[delay_index].id ==
+            pisa::InstructionId::kLwl ||
+        instructions[delay_index].id ==
             pisa::InstructionId::kLw ||
         instructions[delay_index].id ==
             pisa::InstructionId::kSb ||
@@ -531,7 +534,7 @@ static CEmitResult process_main_block_c(
                     "ADDU, AND, ANDI, ORI, XORI, EXT, NOR, OR, XOR, MOVZ, MOVN, "
                     "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
-                    "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LW, "
+                    "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LW, "
                     "SB, SH, or SW");
     }
   }
@@ -813,6 +816,7 @@ static CEmitResult process_main_block_c(
             instruction.id == pisa::InstructionId::kLbu ||
             instruction.id == pisa::InstructionId::kLh ||
             instruction.id == pisa::InstructionId::kLhu ||
+            instruction.id == pisa::InstructionId::kLwl ||
             instruction.id == pisa::InstructionId::kLw ||
             instruction.id == pisa::InstructionId::kSb ||
             instruction.id == pisa::InstructionId::kSh ||
@@ -826,6 +830,8 @@ static CEmitResult process_main_block_c(
                                ? "lh"
                          : instruction.id == pisa::InstructionId::kLhu
                                ? "lhu"
+                               : instruction.id == pisa::InstructionId::kLwl
+                                     ? "lwl"
                                : instruction.id == pisa::InstructionId::kLw
                                      ? "lw"
                                      : instruction.id ==

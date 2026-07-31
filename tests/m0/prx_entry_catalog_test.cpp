@@ -4314,6 +4314,224 @@ void real_cpu_branch_module_entry_is_planned() {
       "split-then-resume incremental rooted worklist run changed compiled "
       "output relative to one direct run");
 
+  // --- Deep suffix-group existing-owner boundary ------------------------
+  // The committed 146-node checkpoint previously stopped after 2,109
+  // actions at this exact source/candidate because a complete sibling group
+  // had no evidence-complete existing/incoming-alias transaction.  Keep the
+  // prefix as a replayable probe, then prove the next one-action reference
+  // and the incremental driver take the same atomic group action.
+  constexpr std::size_t kDeepGroupPrefixActions = 2108U;
+  constexpr const char* kDeepGroupPrefix = "auto_cpu_branch_deep_group";
+  const auto deep_group_prefix = pd::run_rooted_discovery_worklist(
+      loaded, catalog, graph_deep_converged, kDeepGroupPrefix,
+      kDeepGroupPrefixActions);
+  const auto deep_group_step = pd::advance_rooted_discovery_worklist(
+      loaded, catalog, deep_group_prefix.graph, kDeepGroupPrefix);
+  const auto deep_group_incremental = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_prefix.graph, kDeepGroupPrefix, 1U);
+  const auto repeated_deep_group_incremental =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, deep_group_prefix.graph, kDeepGroupPrefix, 1U);
+  check(deep_group_prefix.status ==
+                pd::RootedWorklistRunStatus::BudgetExhausted &&
+            deep_group_prefix.actions.size() == kDeepGroupPrefixActions &&
+            deep_group_step.advanced() &&
+            deep_group_step.source_node_id == 1591U &&
+            deep_group_step.candidate_pc ==
+                std::optional<std::uint32_t>(0x088079e8U) &&
+            deep_group_incremental.status ==
+                pd::RootedWorklistRunStatus::BudgetExhausted &&
+            deep_group_incremental.actions.size() == 1U &&
+            deep_group_incremental.actions[0].source_node_id == 1591U &&
+            deep_group_incremental.actions[0].candidate_pc == 0x088079e8U &&
+            deep_group_incremental.graph.nodes.size() ==
+                deep_group_prefix.graph.nodes.size() + 1U &&
+            std::holds_alternative<pd::RootedAliasGroupPlan>(
+                deep_group_incremental.graph.nodes.back().plan) &&
+            repeated_deep_group_incremental.actions.size() == 1U &&
+            repeated_deep_group_incremental.actions[0].diagnostic ==
+                deep_group_incremental.actions[0].diagnostic,
+        "deep suffix-group existing-owner boundary did not cross "
+        "deterministically: " + deep_group_step.diagnostic);
+  const auto deep_group_transaction_id = static_cast<std::uint32_t>(
+      deep_group_incremental.graph.nodes.size());
+  std::vector<pd::RootedExistingAliasSymbolBinding>
+      deep_group_outgoing_bindings;
+  std::vector<pd::RootedIncomingAliasSymbolBinding>
+      deep_group_incoming_bindings;
+  for (const auto& alias : deep_group_incremental.graph.existing_aliases) {
+    if (alias.transaction_node_id != deep_group_transaction_id) continue;
+    if (alias.source_node_id == deep_group_transaction_id) {
+      deep_group_outgoing_bindings.push_back(
+          {alias.owner_node_id, alias.candidate.pc,
+           alias.identity.symbol_stem});
+    } else if (alias.owner_node_id == deep_group_transaction_id) {
+      deep_group_incoming_bindings.push_back(
+          {alias.source_node_id, alias.candidate.pc,
+           alias.identity.symbol_stem});
+    }
+  }
+  const auto& deep_group_plan = std::get<pd::RootedAliasGroupPlan>(
+      deep_group_incremental.graph.nodes.back().plan);
+  const auto explicit_deep_group =
+      pd::append_rooted_discovery_alias_group_with_aliases(
+          loaded, catalog, deep_group_prefix.graph, 1591U,
+          deep_group_plan.shared_request.identity.symbol_stem,
+          {{deep_group_plan.entries[0].candidate.pc,
+            deep_group_plan.entries[0].identity.symbol_stem},
+           {deep_group_plan.entries[1].candidate.pc,
+            deep_group_plan.entries[1].identity.symbol_stem}},
+          deep_group_outgoing_bindings, deep_group_incoming_bindings);
+  check(!deep_group_outgoing_bindings.empty() &&
+            explicit_deep_group.succeeded() &&
+            explicit_deep_group.existing_aliases.size() ==
+                deep_group_incremental.graph.existing_aliases.size(),
+        "deep suffix-group transaction did not retain complete ownership "
+        "aliases: " + explicit_deep_group.diagnostic);
+  auto missing_deep_group_outgoing = deep_group_outgoing_bindings;
+  missing_deep_group_outgoing.pop_back();
+  const auto missing_deep_group_rejected =
+      pd::append_rooted_discovery_alias_group_with_aliases(
+          loaded, catalog, deep_group_prefix.graph, 1591U,
+          "auto_cpu_branch_deep_group_missing",
+          {{deep_group_plan.entries[0].candidate.pc,
+            "auto_cpu_branch_deep_group_missing_low"},
+           {deep_group_plan.entries[1].candidate.pc,
+            "auto_cpu_branch_deep_group_missing_high"}},
+          std::move(missing_deep_group_outgoing),
+          deep_group_incoming_bindings);
+  auto mutated_deep_group_graph = deep_group_incremental.graph;
+  mutated_deep_group_graph.existing_aliases.back().word_offset ^= 1U;
+  const auto mutated_deep_group_rejected =
+      pd::advance_rooted_discovery_worklist(
+          loaded, catalog, mutated_deep_group_graph, kDeepGroupPrefix);
+  check(!missing_deep_group_rejected.succeeded() &&
+            missing_deep_group_rejected.nodes.empty() &&
+            mutated_deep_group_rejected.status ==
+                pd::RootedWorklistAdvanceStatus::InvalidGraph &&
+            mutated_deep_group_rejected.graph.nodes.empty(),
+        "deep suffix-group alias evidence was not fail-closed and atomic");
+  const auto deep_group_direct_two = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_prefix.graph, kDeepGroupPrefix, 2U);
+  const auto deep_group_split_first = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_prefix.graph, kDeepGroupPrefix, 1U);
+  const auto deep_group_split_resume = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_split_first.graph, kDeepGroupPrefix, 1U);
+  check(deep_group_direct_two.actions.size() == 2U &&
+            deep_group_split_first.actions.size() == 1U &&
+            deep_group_split_resume.actions.size() == 1U &&
+            deep_group_split_first.actions[0].source_node_id == 1591U &&
+            deep_group_split_first.actions[0].candidate_pc == 0x088079e8U &&
+            deep_group_direct_two.actions[0].diagnostic ==
+                deep_group_split_first.actions[0].diagnostic &&
+            deep_group_direct_two.actions[1].diagnostic ==
+                deep_group_split_resume.actions[0].diagnostic &&
+            deep_group_split_resume.graph.nodes.size() ==
+                deep_group_direct_two.graph.nodes.size(),
+        "deep suffix-group split-then-resume did not cross the boundary");
+
+  // The next frozen continuation reaches the formerly unsupported general
+  // Main block.  LWL admission advances its parser to the following LWR in
+  // the same terminal-bounded candidate window.  Because this task
+  // intentionally excludes LWR, pin that contradiction precisely: the
+  // continuation must stop at LWR without appending a partial graph node.
+  constexpr std::size_t kDeepLwlContinuationActions = 6U;
+  constexpr std::uint32_t kDeepLwlSourceNode = 1596U;
+  constexpr std::uint32_t kDeepLwlCandidate = UINT32_C(0x08807e5c);
+  constexpr std::uint32_t kDeepLwlInstructionPc = UINT32_C(0x08807e6c);
+  constexpr std::uint32_t kDeepLwlWord = UINT32_C(0x88820003);
+  constexpr std::uint32_t kDeepLwrInstructionPc = UINT32_C(0x08807e70);
+  constexpr std::uint32_t kDeepLwrWord = UINT32_C(0x98820000);
+  const auto read_frozen_word = [&loaded](const std::uint32_t address) {
+    for (const auto& segment : loaded.segments) {
+      if (address < segment.runtime_address) continue;
+      const auto offset = static_cast<std::size_t>(
+          address - segment.runtime_address);
+      if (offset + 4U > segment.bytes.size()) continue;
+      return static_cast<std::uint32_t>(segment.bytes[offset]) |
+             (static_cast<std::uint32_t>(segment.bytes[offset + 1U]) << 8U) |
+             (static_cast<std::uint32_t>(segment.bytes[offset + 2U]) << 16U) |
+             (static_cast<std::uint32_t>(segment.bytes[offset + 3U]) << 24U);
+    }
+    return UINT32_C(0);
+  };
+  const auto deep_lwl_direct = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
+      kDeepLwlContinuationActions);
+  const auto deep_lwl_repeated = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
+      kDeepLwlContinuationActions);
+  const auto deep_lwl_split_first = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix, 2U);
+  const auto deep_lwl_split_resume = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_lwl_split_first.graph, kDeepGroupPrefix, 4U);
+  std::vector<pd::RootedWorklistAction> deep_lwl_split_actions =
+      deep_lwl_split_first.actions;
+  deep_lwl_split_actions.insert(
+      deep_lwl_split_actions.end(), deep_lwl_split_resume.actions.begin(),
+      deep_lwl_split_resume.actions.end());
+  const auto deep_lwl_direct_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, deep_lwl_direct.graph);
+  const auto deep_lwl_repeated_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, deep_lwl_repeated.graph);
+  const auto deep_lwl_split_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, deep_lwl_split_resume.graph);
+  const auto deep_lwl_direct_source = pd::emit_rooted_compiled_program_c(
+      deep_lwl_direct_program, "cpu_branch_deep_lwl_continuation");
+  const auto deep_lwl_repeated_source = pd::emit_rooted_compiled_program_c(
+      deep_lwl_repeated_program, "cpu_branch_deep_lwl_continuation");
+  const auto deep_lwl_split_source = pd::emit_rooted_compiled_program_c(
+      deep_lwl_split_program, "cpu_branch_deep_lwl_continuation");
+  check(
+      read_frozen_word(kDeepLwlInstructionPc) == kDeepLwlWord &&
+          read_frozen_word(kDeepLwrInstructionPc) == kDeepLwrWord &&
+          deep_lwl_direct.status ==
+              pd::RootedWorklistRunStatus::RequiresPolicy &&
+          deep_lwl_direct.graph.succeeded() &&
+          deep_lwl_direct.actions.size() + 1U ==
+              kDeepLwlContinuationActions &&
+          deep_lwl_direct.graph.nodes.size() == 1638U &&
+          deep_lwl_direct.source_node_id == kDeepLwlSourceNode &&
+          deep_lwl_direct.candidate_pc == kDeepLwlCandidate &&
+          deep_lwl_direct.diagnostic.find(
+              "linear instruction is outside the general Main block slice "
+              "at 0x08807e70 word 0x98820000") != std::string::npos &&
+          deep_lwl_repeated.status == deep_lwl_direct.status &&
+          deep_lwl_repeated.graph.nodes.size() ==
+              deep_lwl_direct.graph.nodes.size() &&
+          deep_lwl_repeated.source_node_id == kDeepLwlSourceNode &&
+          deep_lwl_repeated.candidate_pc == kDeepLwlCandidate &&
+          deep_lwl_repeated.diagnostic == deep_lwl_direct.diagnostic &&
+          exact_action_trace_equal(deep_lwl_repeated.actions,
+                                   deep_lwl_direct.actions) &&
+          deep_lwl_split_first.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          deep_lwl_split_resume.status ==
+              pd::RootedWorklistRunStatus::RequiresPolicy &&
+          deep_lwl_split_actions.size() + 1U ==
+              kDeepLwlContinuationActions &&
+          deep_lwl_split_resume.graph.nodes.size() ==
+              deep_lwl_direct.graph.nodes.size() &&
+          deep_lwl_split_resume.source_node_id == kDeepLwlSourceNode &&
+          deep_lwl_split_resume.candidate_pc == kDeepLwlCandidate &&
+          deep_lwl_split_resume.diagnostic == deep_lwl_direct.diagnostic &&
+          exact_action_trace_equal(deep_lwl_split_actions,
+                                   deep_lwl_direct.actions) &&
+          deep_lwl_direct_program.succeeded() &&
+          deep_lwl_repeated_program.succeeded() &&
+          deep_lwl_split_program.succeeded() &&
+          deep_lwl_direct_source.succeeded() &&
+          deep_lwl_repeated_source.succeeded() &&
+          deep_lwl_split_source.succeeded() &&
+          deep_lwl_direct_source.source == deep_lwl_repeated_source.source &&
+          deep_lwl_direct_source.source == deep_lwl_split_source.source,
+      "six-attempt LWL continuation did not deterministically expose the "
+      "next unsupported LWR boundary without a partial graph node: " +
+      deep_lwl_direct.diagnostic);
+
   // Rejection paths at the new depth: zero budget and a tampered supplied
   // graph must both fail closed at run entry without any accumulated
   // progress.

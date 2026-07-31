@@ -589,6 +589,19 @@ append_rooted_discovery_alias_group(
     std::uint32_t parent_node_id, std::string group_symbol_stem,
     std::vector<RootedAliasSymbolBinding> entry_symbols);
 
+// Appends a complete two-entry suffix group while atomically declaring every
+// evidence-derived outgoing and incoming interior alias.  The bindings are
+// checked for complete coverage; neither an existing owner nor an earlier
+// pending entry is silently bypassed.
+[[nodiscard]] RootedDiscoveryGraphPlan
+append_rooted_discovery_alias_group_with_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    std::uint32_t parent_node_id, std::string group_symbol_stem,
+    std::vector<RootedAliasSymbolBinding> entry_symbols,
+    std::vector<RootedExistingAliasSymbolBinding> outgoing_aliases,
+    std::vector<RootedIncomingAliasSymbolBinding> incoming_aliases);
+
 // Replays the complete graph and advances its lexicographically first pending
 // static frontier by exactly one atomic action. Exact declared-entry
 // convergence is consumed directly; otherwise an ordinary child is attempted,

@@ -203,7 +203,7 @@ A temporary deep-traversal probe from the 146-node `graph_deep_converged`
 checkpoint measured the effect directly: 2,109 incremental actions (146 to
 1,634 nodes) completed in 16.3 seconds, where the prior full-replay-per-action
 driver needed roughly 2,800 seconds just to reach 2,000 nodes on the same
-fixture. The probe stopped at action 2,109 with `RequiresPolicy` at source
+fixture. The former probe stopped at action 2,109 with `RequiresPolicy` at source
 node 1591, candidate `0x088079e8`: `"rooted worklist requires explicit
 ownership or grammar policy: candidate contains a sibling entry and requires
 grouped aliases; group attempt: new frontier enters an undeclared interior
@@ -213,6 +213,9 @@ comparable to the ordinary-child transaction's, so a shared group host cannot
 yet consume a pending edge inside an unrelated already-owned span. The exact
 required policy is not unambiguous from the diagnostic alone (it would need a
 new hybrid alias-group-with-existing-owner-aliases transaction whose binding
-shape is not specified anywhere in the evidence), so it was not implemented;
-this diagnostic and the deeper checkpoint are the next open item. Long-run
-static closure remains open at that boundary.
+shape is not specified anywhere in the evidence). It is now implemented as a
+hybrid transaction whose bindings are derived from the loaded PRX and live
+graph, replayed exactly, and rejected without output if missing or mutated.
+The committed regression crosses that source-1591 candidate and covers the
+one-action reference, repeat, and split-resume equivalence. Long-run static
+closure remains open beyond the executed boundary.

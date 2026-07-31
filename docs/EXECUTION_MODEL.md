@@ -468,6 +468,12 @@ services, the one-shot authority pins `v0=0x08820000`, format
 `bgezall: ra order: 00000002\n` line, writes `v0=28`, and resumes without a
 guest retirement.
 
+The bounded general Main-block pipeline also lowers canonical `LWL` through
+one guarded runtime operation. It derives the live instruction's operands and
+performs the little-endian partial-word load and merge atomically; generated C
+supplies only the runtime, PC, expected word, and exit (and no decoded memory
+operands). This does not admit `LWR`, `SWL`, or `SWR` to that pipeline.
+
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is
 selected by coherent PC/delay context. Implementation 327 executes the main

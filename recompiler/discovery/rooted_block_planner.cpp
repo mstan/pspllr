@@ -3437,12 +3437,6 @@ std::optional<GraphReplayState> replay_discovery_graph(
             "discovery graph stores an unsuccessful alias group";
         return std::nullopt;
       }
-      if (!supplied_alias_plans.empty()) {
-        diagnostic =
-            "existing-alias plans may originate only from ordinary "
-            "child nodes";
-        return std::nullopt;
-      }
       if (supplied_borrowed_delay != nullptr) {
         diagnostic =
             "alias group cannot borrow an architectural delay word";
@@ -3468,6 +3462,72 @@ std::optional<GraphReplayState> replay_discovery_graph(
             "stored alias group is not the exact graph-wide "
             "authoritative replan";
         return std::nullopt;
+      }
+      RootedChildBlockPlan shared_host;
+      shared_host.status = RootedChildBlockPlanStatus::Success;
+      shared_host.request = replanned.shared_request;
+      shared_host.terminal = replanned.terminal;
+      shared_host.queue_candidates = replanned.queue_candidates;
+      shared_host.unresolved_edges = replanned.unresolved_edges;
+      GraphReplayState alias_state = state;
+      alias_state.consumed_candidates[supplied_node.parent_node_id][0] = true;
+      alias_state.consumed_candidates[supplied_node.parent_node_id][1] = true;
+      std::vector<RootedExistingAliasSymbolBinding> outgoing_bindings;
+      std::vector<RootedIncomingAliasSymbolBinding> incoming_bindings;
+      for (const auto* alias : supplied_alias_plans) {
+        if (alias->source_node_id == node_id) {
+          outgoing_bindings.push_back({alias->owner_node_id, alias->candidate.pc,
+                                       alias->identity.symbol_stem});
+        } else if (alias->owner_node_id == node_id) {
+          incoming_bindings.push_back({alias->source_node_id, alias->candidate.pc,
+                                       alias->identity.symbol_stem});
+        } else {
+          diagnostic = "stored existing alias is outside its group transaction node";
+          return std::nullopt;
+        }
+      }
+      std::vector<RootedExistingAliasEntryPlan> outgoing_plans;
+      std::vector<RootedExistingAliasEntryPlan> incoming_plans;
+      if (!plan_existing_aliases_for_child(
+              loaded, state, shared_host, std::move(outgoing_bindings),
+              outgoing_plans, diagnostic) ||
+          !plan_incoming_aliases_for_child(
+              loaded, alias_state, shared_host, std::move(incoming_bindings),
+              incoming_plans, diagnostic)) {
+        diagnostic = "stored alias group existing-alias replay failed: " + diagnostic;
+        return std::nullopt;
+      }
+      authoritative_alias_plans = std::move(outgoing_plans);
+      authoritative_alias_plans.insert(authoritative_alias_plans.end(),
+          std::make_move_iterator(incoming_plans.begin()),
+          std::make_move_iterator(incoming_plans.end()));
+      std::vector<std::string_view> replay_symbols;
+      replay_symbols.reserve(authoritative_alias_plans.size() +
+                             replanned.entries.size());
+      for (const auto& entry : replanned.entries) {
+        replay_symbols.push_back(entry.identity.symbol_stem);
+      }
+      for (const auto& alias : authoritative_alias_plans) {
+        replay_symbols.push_back(alias.identity.symbol_stem);
+      }
+      std::sort(replay_symbols.begin(), replay_symbols.end());
+      if (std::adjacent_find(replay_symbols.begin(), replay_symbols.end()) !=
+          replay_symbols.end()) {
+        diagnostic = "stored alias group reuses an entry or alias symbol";
+        return std::nullopt;
+      }
+      if (authoritative_alias_plans.size() != supplied_alias_plans.size()) {
+        diagnostic = "stored alias-group transaction count changed";
+        return std::nullopt;
+      }
+      for (const auto* supplied_alias : supplied_alias_plans) {
+        if (std::find_if(authoritative_alias_plans.begin(), authoritative_alias_plans.end(),
+              [&](const RootedExistingAliasEntryPlan& authoritative) {
+                return same_existing_alias_plan(*supplied_alias, authoritative);
+              }) == authoritative_alias_plans.end()) {
+          diagnostic = "stored alias group is not the exact authoritative alias replan";
+          return std::nullopt;
+        }
       }
       authoritative_plan = std::move(replanned);
     }
@@ -4101,6 +4161,8 @@ bool apply_append_rooted_discovery_alias_group(
     const baremetal::LoadedPrx& loaded, GraphReplayState& state,
     const std::uint32_t parent_node_id, std::string group_symbol_stem,
     std::vector<RootedAliasSymbolBinding> entry_symbols,
+    std::vector<RootedExistingAliasSymbolBinding> outgoing_aliases,
+    std::vector<RootedIncomingAliasSymbolBinding> incoming_aliases,
     RootedDiscoveryGraphStatus& status, std::string& diagnostic) {
   if (parent_node_id > state.graph.nodes.size()) {
     status = RootedDiscoveryGraphStatus::InvalidParent;
@@ -4136,9 +4198,67 @@ bool apply_append_rooted_discovery_alias_group(
     diagnostic = group.diagnostic;
     return false;
   }
+  std::vector<std::string_view> group_alias_symbols;
+  group_alias_symbols.reserve(
+      outgoing_aliases.size() + incoming_aliases.size());
+  for (const auto& binding : outgoing_aliases) {
+    group_alias_symbols.push_back(binding.symbol_stem);
+  }
+  for (const auto& binding : incoming_aliases) {
+    group_alias_symbols.push_back(binding.symbol_stem);
+  }
+  std::sort(group_alias_symbols.begin(), group_alias_symbols.end());
+  if (std::adjacent_find(group_alias_symbols.begin(),
+                         group_alias_symbols.end()) !=
+      group_alias_symbols.end()) {
+    status = RootedDiscoveryGraphStatus::OwnershipConflict;
+    diagnostic = "alias-group transaction reuses an alias symbol";
+    return false;
+  }
+  for (const auto& entry : group.entries) {
+    if (std::find(group_alias_symbols.begin(), group_alias_symbols.end(),
+                  std::string_view(entry.identity.symbol_stem)) !=
+        group_alias_symbols.end()) {
+      status = RootedDiscoveryGraphStatus::OwnershipConflict;
+      diagnostic = "alias-group transaction reuses a sibling entry symbol";
+      return false;
+    }
+  }
+  // Alias-group hosts have the same shared artifact shape as ordinary
+  // children.  Reuse the complete alias proof rather than making a special
+  // ownership exception for a sibling cohort.
+  RootedChildBlockPlan shared_host;
+  shared_host.status = RootedChildBlockPlanStatus::Success;
+  shared_host.request = group.shared_request;
+  shared_host.terminal = group.terminal;
+  shared_host.queue_candidates = group.queue_candidates;
+  shared_host.unresolved_edges = group.unresolved_edges;
+  GraphReplayState alias_state = state;
+  alias_state.consumed_candidates[parent_node_id][0] = true;
+  alias_state.consumed_candidates[parent_node_id][1] = true;
+  std::vector<RootedExistingAliasEntryPlan> outgoing_plans;
+  std::vector<RootedExistingAliasEntryPlan> incoming_plans;
+  std::string alias_diagnostic;
+  if (!plan_existing_aliases_for_child(
+          loaded, state, shared_host, std::move(outgoing_aliases),
+          outgoing_plans, alias_diagnostic) ||
+      !plan_incoming_aliases_for_child(
+          loaded, alias_state, shared_host, std::move(incoming_aliases),
+          incoming_plans, alias_diagnostic)) {
+    status = RootedDiscoveryGraphStatus::OwnershipConflict;
+    diagnostic = "alias-group existing-alias evidence is incomplete: " +
+                 alias_diagnostic;
+    return false;
+  }
+  outgoing_plans.insert(
+      outgoing_plans.end(), std::make_move_iterator(incoming_plans.begin()),
+      std::make_move_iterator(incoming_plans.end()));
+  const auto exemptions = alias_exemptions(outgoing_plans);
   std::string add_diagnostic;
   if (!add_graph_node(
-          state, parent_node_id, std::move(group), {}, add_diagnostic)) {
+          state, parent_node_id, std::move(group), exemptions,
+          add_diagnostic) ||
+      !apply_existing_alias_plans(state, outgoing_plans, add_diagnostic)) {
     status = RootedDiscoveryGraphStatus::OwnershipConflict;
     diagnostic = std::move(add_diagnostic);
     return false;
@@ -4596,12 +4716,59 @@ RootedWorklistStepOutcome step_rooted_discovery_worklist(
                  "_p" + fixed_hex((*source_queue)[index].pc, 8) +
                  "_entry"});
       }
+      // Derive both directions from the live authoritative graph.  This is
+      // deliberately evidence-only: apply_* below rejects if the captured
+      // bindings are not the complete collision set.
+      std::vector<RootedExistingAliasSymbolBinding> outgoing_bindings;
+      std::vector<RootedIncomingAliasSymbolBinding> incoming_bindings;
+      const auto prospective_group = plan_two_alias_group_from_authoritative_parent(
+          loaded,
+          {*graph_parent(state.graph, source_node_id).request,
+           *graph_parent(state.graph, source_node_id).terminal,
+           *source_queue},
+          graph_occupied_spans(state.spans), graph_symbol_views(state.symbols),
+          symbol_base + "_group", entries);
+      if (prospective_group.succeeded()) {
+        const auto begin = static_cast<std::uint64_t>(
+            prospective_group.shared_request.base_pc);
+        const auto end = begin + static_cast<std::uint64_t>(
+            prospective_group.shared_request.words.size()) * 4U;
+        const auto owner = static_cast<std::uint32_t>(state.graph.nodes.size() + 1U);
+        for (const auto& outgoing : prospective_group.queue_candidates) {
+          for (const auto& span : state.spans) {
+            if (outgoing.pc > span.begin && outgoing.pc < span.end &&
+                !declared_entry(span, outgoing.pc)) {
+              outgoing_bindings.push_back({span.owner_node_id, outgoing.pc,
+                  symbol_base + "_outgoing_n" + std::to_string(span.owner_node_id) +
+                  "_p" + fixed_hex(outgoing.pc, 8)});
+            }
+          }
+          if (outgoing.pc > begin && outgoing.pc < end) {
+            outgoing_bindings.push_back({owner, outgoing.pc,
+                symbol_base + "_outgoing_self_p" + fixed_hex(outgoing.pc, 8)});
+          }
+        }
+        for (std::size_t source = 0U; source < state.consumed_candidates.size(); ++source) {
+          if (source == source_node_id) continue;
+          const auto* queue = graph_queue(state.graph, static_cast<std::uint32_t>(source));
+          if (queue == nullptr) continue;
+          for (std::size_t index = 0U; index < queue->size(); ++index) {
+            if (!state.consumed_candidates[source][index] &&
+                (*queue)[index].pc > begin && (*queue)[index].pc < end) {
+              incoming_bindings.push_back({static_cast<std::uint32_t>(source),
+                  (*queue)[index].pc, symbol_base + "_incoming_n" +
+                  std::to_string(source) + "_p" + fixed_hex((*queue)[index].pc, 8)});
+            }
+          }
+        }
+      }
       GraphReplayState attempt = state;
       RootedDiscoveryGraphStatus unused_status{};
       std::string diagnostic;
       const bool ok = apply_append_rooted_discovery_alias_group(
           loaded, attempt, source_node_id, symbol_base + "_group",
-          std::move(entries), unused_status, diagnostic);
+          std::move(entries), std::move(outgoing_bindings),
+          std::move(incoming_bindings), unused_status, diagnostic);
       if (ok) {
         state = std::move(attempt);
         RootedWorklistStepOutcome result;
@@ -4946,7 +5113,32 @@ RootedDiscoveryGraphPlan append_rooted_discovery_alias_group(
   std::string diagnostic;
   if (!apply_append_rooted_discovery_alias_group(
           loaded, *replayed, parent_node_id, std::move(group_symbol_stem),
-          std::move(entry_symbols), status, diagnostic)) {
+          std::move(entry_symbols), {}, {}, status, diagnostic)) {
+    return reject_discovery_graph(status, std::move(diagnostic));
+  }
+  return std::move(replayed->graph);
+}
+
+RootedDiscoveryGraphPlan append_rooted_discovery_alias_group_with_aliases(
+    const baremetal::LoadedPrx& loaded, const PrxEntryCatalog& catalog,
+    const RootedDiscoveryGraphPlan& supplied_graph,
+    const std::uint32_t parent_node_id, std::string group_symbol_stem,
+    std::vector<RootedAliasSymbolBinding> entry_symbols,
+    std::vector<RootedExistingAliasSymbolBinding> outgoing_aliases,
+    std::vector<RootedIncomingAliasSymbolBinding> incoming_aliases) {
+  std::string replay_diagnostic;
+  auto replayed = replay_discovery_graph(loaded, catalog, supplied_graph,
+                                         replay_diagnostic);
+  if (!replayed.has_value()) {
+    return reject_discovery_graph(RootedDiscoveryGraphStatus::InvalidGraph,
+                                  std::move(replay_diagnostic));
+  }
+  RootedDiscoveryGraphStatus status = RootedDiscoveryGraphStatus::InvalidGraph;
+  std::string diagnostic;
+  if (!apply_append_rooted_discovery_alias_group(
+          loaded, *replayed, parent_node_id, std::move(group_symbol_stem),
+          std::move(entry_symbols), std::move(outgoing_aliases),
+          std::move(incoming_aliases), status, diagnostic)) {
     return reject_discovery_graph(status, std::move(diagnostic));
   }
   return std::move(replayed->graph);

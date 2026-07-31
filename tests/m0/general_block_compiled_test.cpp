@@ -100,6 +100,8 @@ extern "C" int psprecomp_generated_general_main_blezl_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_sra_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lwl_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_host(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_suffix(
@@ -2321,6 +2323,44 @@ void generated_lw_delay_differential() {
         "mutated generated LW delay reached data memory");
 }
 
+void generated_lwl_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00003500);
+  constexpr std::uint32_t kWord = UINT32_C(0x88820003);
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x00006000);
+  constexpr std::uint32_t kData = UINT32_C(0xaabbccdd);
+  constexpr std::uint32_t kOldValue = UINT32_C(0x11223344);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto expected = likely_state(kPc, "general_main_lwl_compiled");
+  expected.write_gpr(4U, kDataAddress);
+  expected.write_gpr(2U, kOldValue);
+  TestMemory expected_memory;
+  expected_memory.words[kPc] = kWord;
+  expected_memory.words[kDataAddress] = kData;
+  const auto expected_step = interpreter.step(expected, expected_memory);
+  check(expected_step.status == pcpu::StepStatus::Retired,
+        "generated LWL interpreter reference did not retire");
+  expected.retired_cycles += timing.cost(expected_step.instruction);
+
+  auto compiled = likely_state(kPc, "general_main_lwl_compiled");
+  compiled.write_gpr(4U, kDataAddress);
+  compiled.write_gpr(2U, kOldValue);
+  TestMemory memory;
+  memory.words[kPc] = kWord;
+  memory.words[kDataAddress] = kData;
+  PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_general_main_lwl_compiled(
+            &runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 1U && memory.fetches == 1U &&
+            memory.loads == 1U && compiled.read_gpr(2U) == kData &&
+            pcpu::same_cpu_state(compiled, expected) &&
+            runtime.quiescent_for_handoff(),
+        "generated LWL diverged from the interpreter");
+}
+
 }  // namespace
 
 int main() {
@@ -2359,6 +2399,7 @@ int main() {
   generated_lb_differential();
   generated_subu_differential();
   generated_lw_delay_differential();
+  generated_lwl_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   auto expected = initial_state();

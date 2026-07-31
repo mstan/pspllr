@@ -66,6 +66,9 @@ struct PspCompiledRuntime final {
   friend int psprecomp_compiled_execute_main_lw(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_lwl(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_lb(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;

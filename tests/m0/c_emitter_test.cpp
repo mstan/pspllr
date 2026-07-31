@@ -53,6 +53,13 @@ constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t lwl(const std::uint8_t rt, const std::uint8_t rs,
+                            const std::int16_t immediate) {
+  return 0x88000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
 constexpr std::uint32_t lbu(const std::uint8_t rt, const std::uint8_t rs,
                             const std::int16_t immediate) {
   return 0x90000000U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -589,6 +596,43 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x8fbf0004), exit") !=
                 std::string::npos,
         "general Main LW delay lost its exact guarded helper");
+  const auto lwl_body = precomp::emit_main_block_c(
+      main_block_request({lwl(2U, 4U, -3)}, "general_lwl_body"));
+  const auto lwl_delay = precomp::emit_main_block_c(
+      main_block_request(
+          {direct_jal(0x08809000U), lwl(2U, 4U, 3)},
+          "general_lwl_delay"));
+  check(
+      lwl_body.succeeded() && lwl_delay.succeeded() &&
+          count_occurrences(
+              lwl_body.source,
+              "psprecomp_compiled_execute_main_lwl") == 1U &&
+          count_occurrences(
+              lwl_delay.source,
+              "psprecomp_compiled_execute_main_lwl") == 1U &&
+          lwl_body.source.find(
+              "psprecomp_compiled_execute_main_lwl(\n"
+              "          runtime, UINT32_C(0x08808000), "
+              "UINT32_C(0x8882fffd), exit)") != std::string::npos &&
+          lwl_delay.source.find(
+              "psprecomp_compiled_execute_main_lwl(\n"
+              "          runtime, UINT32_C(0x08808004), "
+              "UINT32_C(0x88820003), exit)") != std::string::npos &&
+          lwl_body.source.find("psprecomp_compiled_read_gpr") ==
+              std::string::npos &&
+          lwl_body.source.find("psprecomp_compiled_write_gpr") ==
+              std::string::npos &&
+          lwl_body.source.find("psprecomp_compiled_load_word_and_retire") ==
+              std::string::npos &&
+          lwl_body.source.find("psprecomp_compiled_store(") ==
+              std::string::npos &&
+          lwl_body.source.find(" << ") == std::string::npos &&
+          lwl_body.source.find(" & ~") == std::string::npos,
+      "general Main LWL exposed decoded operands or merge arithmetic");
+  expect_main_block_rejection(
+      main_block_request({UINT32_C(0x98820003)}, "general_lwr_unsupported"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "linear instruction is outside");
   const auto subu_delay = precomp::emit_main_block_c(
       main_block_request(
           {direct_j(0x08809000U), subu(2U, 4U, 2U)},
