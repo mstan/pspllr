@@ -31,16 +31,25 @@ The current interpreter floor implements the first raw transport boundary:
 128 uninterpreted scalar words, main-only `MFV`/`MTV`, `LVS`/`SVS`, and aligned
 `LVQ`/`SVQ`. Quad row and column names are overlapping views over that storage.
 Quad memory access preflights all 16 bytes before architectural commit, and
-Status.CU2 rejection precedes address and alignment effects. VFPU controls,
-prefix consumption, arithmetic, and unaligned/partial quad operations remain
-fail-closed rather than being approximated. Reset VPR storage carries explicit
-validity: guest loads and MTV initialize it, while MFV/SVS/SVQ reads of an
-uninitialized scalar fail closed instead of turning C++ zero-initialization
-into an undocumented PSP reset value. `VWB.Q` is decoded separately from SVQ
-but remains recognized-unimplemented until its write-buffer/cache behavior is
-proven. `LVLQ/LVRQ/SVLQ/SVRQ` are also recognized separately but remain
-execution-gated: successful lane mapping is known, while later-word fault and
-partial cache/register commit behavior lacks a hardware oracle.
+Status.CU2 rejection precedes address and alignment effects. VFPU controls and
+prefix consumption remain fail-closed rather than being approximated. Reset VPR
+storage carries explicit validity: guest loads and MTV initialize it, while
+MFV/SVS/SVQ reads of an uninitialized scalar fail closed instead of turning
+C++ zero-initialization into an undocumented PSP reset value. `VWB.Q` is
+decoded separately from SVQ but remains recognized-unimplemented until its
+write-buffer/cache behavior is proven. `LVL.Q`/`LVR.Q`/`SVL.Q`/`SVR.Q` are also
+decoded separately and now execute for word-aligned effective addresses:
+row/column lane mapping is transcribed from local hardware-produced
+pspautotests evidence, and the partial transfer runs through a preflighted
+atomic masked-quad memory capability so a rejected or faulting transaction
+cannot partially commit register or memory effects. Loads write their selected
+VPRs only after the masked memory transaction succeeds; stores read and
+validate only the selected VPR aliases, and an undefined selected store
+operand fails closed as `UnpredictableInstruction` before any memory access.
+Byte-misaligned effective addresses and rejected or faulting masked
+transactions remain fail-closed as `UnimplementedInstruction` rather than
+inventing an AdEL/AdES path — precise PSP exception and partial-commit
+behavior on a later-word fault is still unproven.
 
 The declarative decoder nevertheless recognizes the exact operator, matrix,
 conversion, immediate, and control-move families present in the locked

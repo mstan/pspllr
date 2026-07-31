@@ -127,13 +127,19 @@ struct CMainBlockPlanResult final {
 //
 //   linear+
 //   linear* terminal safe-delay
+//   linear* exception-terminal
 //
-// Linear instructions are SLL (with the zero word optimized as NOP), ADDIU,
-// ADDU, ANDI, EXT, NOR, OR, SEB, SLLV, SRL, SLTI, SLTIU, SUBU, SLTU, LUI,
-// LB, LBU, LH, LW, SB, and SW.
-// Terminals are J, JAL, JR, JALR, BLTZ, BGEZ, BGTZ, BEQ, BNE, BEQL, and
-// BNEL. Safe delays are canonical zero-word NOP, SRL, SLLV, ADDIU, ADDU,
-// ANDI, EXT, NOR, OR, SEB, SLTI, SLTIU, SUBU, LUI, and exact LH/LW/SB/SW.
+// Linear instructions are SLL (with the zero word optimized as NOP), SRL,
+// SRA, SLLV, SRLV, SRAV, ADDIU, ADDU, SUBU, AND, ANDI, OR, ORI, NOR, XOR,
+// XORI, EXT, MOVZ, MOVN, MAX, MIN, SEB, SEH, SLTI, SLTIU, SLT, SLTU, LUI,
+// the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
+// MADDU, MSUB, MSUBU, DIV, DIVU), MFIC, MTIC, LB, LBU, LH, LHU, LW, SB,
+// SH, and SW. Terminals are J, JAL, JR, JALR, BLTZ, BGEZ, BLTZAL, BGEZAL,
+// BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
+// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK, which
+// end the block as its final instruction with no architectural delay slot.
+// Safe delays are every linear computational instruction above (memory
+// excluded) plus exact LB, LBU, LH, LHU, LW, SB, SH, and SW memory delays.
 // BEQL/BNEL execute that guarded delay only when taken and atomically annul it
 // otherwise. Memory, including likely-branch memory delays, and terminal
 // control are delegated to exact guarded runtime operations which derive all
