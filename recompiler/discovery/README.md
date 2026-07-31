@@ -176,4 +176,43 @@ valid graph reached on budget exhaustion, completion, or a policy stop.
 Resuming a four-action run for four more actions produces the same 155-node
 graph and byte-identical compiled C as one eight-action run from the
 147-node checkpoint. Invalid requests and stale replay evidence return no
-partial graph. Long-run static closure remains open.
+partial graph.
+
+Traversal is now incremental instead of quadratic. The one-action ladder
+(`advance_rooted_discovery_worklist`'s candidate scan plus its exact-entry,
+deferred-alias, ordinary-child, borrowed-delay, owner-expansion,
+existing/incoming/bidirectional-alias, and suffix-group attempts) is factored
+into `apply_*` functions that mutate a live `GraphReplayState` directly, and a
+`step_rooted_discovery_worklist` function that runs that exact ladder against
+the live state, trying each transaction on a scratch copy of the state and
+committing only the winning copy. `advance_rooted_discovery_worklist` keeps
+its exact prior semantics — one replay plus one step — so every existing
+caller and test observes no change. `run_rooted_discovery_worklist` now
+replays the supplied graph exactly once at entry, preserving the authoritative
+root/tamper check, and then iterates `step_rooted_discovery_worklist` directly
+against that one live state instead of replaying the whole graph before every
+action. Because both paths call the identical `apply_*`/planning helpers that
+`replay_discovery_graph` itself uses, the incremental result is proven
+equal to the pre-existing one-action-at-a-time driver by construction, and a
+committed test threads `advance_rooted_discovery_worklist` by hand for the
+same 96-action budget and confirms byte-identical compiled output, an exact
+diagnostic-for-diagnostic action trace, repeat determinism, and
+split-then-resume equivalence.
+
+A temporary deep-traversal probe from the 146-node `graph_deep_converged`
+checkpoint measured the effect directly: 2,109 incremental actions (146 to
+1,634 nodes) completed in 16.3 seconds, where the prior full-replay-per-action
+driver needed roughly 2,800 seconds just to reach 2,000 nodes on the same
+fixture. The probe stopped at action 2,109 with `RequiresPolicy` at source
+node 1591, candidate `0x088079e8`: `"rooted worklist requires explicit
+ownership or grammar policy: candidate contains a sibling entry and requires
+grouped aliases; group attempt: new frontier enters an undeclared interior
+owned by a non-ancestor graph node"`. This is an ownership-topology gap — the
+two-candidate suffix-group transaction has no existing/incoming-alias variant
+comparable to the ordinary-child transaction's, so a shared group host cannot
+yet consume a pending edge inside an unrelated already-owned span. The exact
+required policy is not unambiguous from the diagnostic alone (it would need a
+new hybrid alias-group-with-existing-owner-aliases transaction whose binding
+shape is not specified anywhere in the evidence), so it was not implemented;
+this diagnostic and the deeper checkpoint are the next open item. Long-run
+static closure remains open at that boundary.

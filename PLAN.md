@@ -809,8 +809,27 @@ boundary at `0x08807f54` now appends the prospective owner and captures every
 pending interior entry in the same transaction. A bounded progressive driver
 retains the ordered action trace and returns an exactly resumable graph; direct
 eight-action execution and two four-action runs emit byte-identical compiled
-programs while advancing the retained graph from 147 to 155 nodes. Static
-worklist completion and efficient long-run traversal remain open.
+programs while advancing the retained graph from 147 to 155 nodes.
+Traversal is now efficient: the one-action ladder is factored into `apply_*`
+transaction functions that mutate a live `GraphReplayState` in place, and
+`run_rooted_discovery_worklist` replays the supplied graph exactly once at
+entry (preserving its fail-closed authoritative-root/tamper check) instead of
+re-replaying the whole graph before every action, iterating the same shared
+helpers replay itself uses. A committed 96-action test proves this
+incremental path byte-identical, action-trace-identical, and repeat/resume
+deterministic against the pre-existing one-action-at-a-time driver threaded by
+hand. A temporary deep probe from the 146-node checkpoint measured the result:
+2,109 incremental actions (146 to 1,634 nodes) completed in 16.3 seconds versus
+roughly 2,800 seconds for the prior full-replay-per-action driver to merely
+reach 2,000 nodes on the same fixture. That probe stopped at source node 1591,
+candidate `0x088079e8`, with `RequiresPolicy`: "candidate contains a sibling
+entry and requires grouped aliases; group attempt: new frontier enters an
+undeclared interior owned by a non-ancestor graph node." This is an
+ownership-topology gap — the two-entry suffix-group transaction has no
+existing/incoming-alias variant analogous to the ordinary-child transaction's
+— but the exact required transaction shape is not unambiguous from the
+diagnostic alone, so it was reported rather than implemented. Static worklist
+completion remains open at that deeper boundary.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

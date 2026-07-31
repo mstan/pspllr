@@ -432,6 +432,10 @@ add_test(NAME psprecomp-loadcore-memory-adapter
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
 add_test(NAME psprecomp-compiled-cpu-branch
   COMMAND psprecomp-compiled-cpu-branch-test)
+# The complete twenty-seven-block cosimulation takes ~1300-1500 s of CPU on
+# the reference Windows machine, which had outgrown CTest's implicit 1500 s
+# default timeout; give the known-long run explicit headroom instead.
+set_tests_properties(psprecomp-compiled-cpu-branch PROPERTIES TIMEOUT 3600)
 add_test(NAME psprecomp-cpu-branch-general-bridge
   COMMAND psprecomp-cpu-branch-general-bridge-test)
 add_test(

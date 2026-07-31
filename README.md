@@ -323,8 +323,23 @@ former incoming-interior boundary at `0x08807f54` is now one atomic
 child-and-alias transaction. Bounded execution retains an ordered action trace
 and an
 exactly resumable graph; an eight-action run and two four-action runs advance
-from 147 to 155 nodes and emit byte-identical compiled programs. Full static
-worklist completion remains open.
+from 147 to 155 nodes and emit byte-identical compiled programs.
+The bounded driver now traverses incrementally instead of re-replaying the
+whole graph on every action: `run_rooted_discovery_worklist` replays the
+supplied graph once and then applies each further action directly to that
+live state through the same shared transaction helpers replay uses, so an
+N-action run costs proportionally to the graph produced instead of
+`actions x graph size`. A committed test proves this incremental path is
+exactly equivalent (byte-identical compiled output, identical action trace,
+repeat- and resume-deterministic) to threading the single-action driver by
+hand. A temporary deep probe from the 146-node checkpoint completed 2,109
+incremental actions (146 to 1,634 nodes) in 16.3 seconds — the same fixture's
+prior full-replay-per-action driver needed roughly 2,800 seconds just to reach
+2,000 nodes — then hit an ownership-topology `RequiresPolicy` boundary (a
+suffix-sharing group has no existing-owner-alias variant yet) whose exact
+required transaction is not unambiguous from the diagnostic, so it was
+reported rather than implemented. Full static worklist completion remains
+open at that deeper boundary.
 
 The first cycle-keyed same-process cosimulation checkpoint now compares the
 interpreter before the compiled engine at each exact Main-CPU cycle frontier.

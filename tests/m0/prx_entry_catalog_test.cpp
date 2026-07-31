@@ -4153,6 +4153,191 @@ void real_cpu_branch_module_entry_is_planned() {
             resumed_batch_source.succeeded() &&
             batch_source.source == resumed_batch_source.source,
         "resumed rooted worklist graph changed compiled output");
+
+  // --- Incremental traversal equivalence --------------------------------
+  // run_rooted_discovery_worklist now replays the supplied graph exactly
+  // once at entry and then iterates a live GraphReplayState directly
+  // instead of re-replaying the whole graph before every action. Prove
+  // that incremental path is exactly equivalent to threading
+  // advance_rooted_discovery_worklist one action at a time (which still
+  // replays on every call): same status, same node-for-node graph
+  // structure (verified through byte-identical compiled C, the strongest
+  // equality check this API exposes), and the exact same
+  // diagnostic-for-diagnostic action trace.
+  constexpr std::size_t kEquivalenceBudget = 96U;
+  constexpr const char* kEquivalencePrefix = "auto_cpu_branch_equivalence";
+  const auto incremental_equivalence_run =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged, kEquivalencePrefix,
+          kEquivalenceBudget);
+  auto manual_equivalence_graph = graph_deep_converged;
+  std::vector<pd::RootedWorklistAction> manual_equivalence_actions;
+  auto manual_equivalence_status =
+      pd::RootedWorklistRunStatus::BudgetExhausted;
+  for (std::size_t action = 0U; action < kEquivalenceBudget; ++action) {
+    auto step = pd::advance_rooted_discovery_worklist(
+        loaded, catalog, manual_equivalence_graph, kEquivalencePrefix);
+    if (step.status == pd::RootedWorklistAdvanceStatus::Advanced) {
+      check(step.candidate_pc.has_value() && step.graph.succeeded(),
+            "manual advance reference produced an incomplete action");
+      manual_equivalence_actions.push_back(
+          {step.source_node_id, *step.candidate_pc,
+           std::move(step.diagnostic)});
+      manual_equivalence_graph = std::move(step.graph);
+      continue;
+    }
+    if (step.status == pd::RootedWorklistAdvanceStatus::Complete) {
+      manual_equivalence_status = pd::RootedWorklistRunStatus::Complete;
+      manual_equivalence_graph = std::move(step.graph);
+      break;
+    }
+    if (step.status ==
+        pd::RootedWorklistAdvanceStatus::RequiresPolicy) {
+      manual_equivalence_status =
+          pd::RootedWorklistRunStatus::RequiresPolicy;
+      break;
+    }
+    check(false,
+          "manual advance reference hit an invalid status while proving "
+          "worklist equivalence: " + step.diagnostic);
+  }
+  const auto exact_action_trace_equal =
+      [](const std::vector<pd::RootedWorklistAction>& left,
+         const std::vector<pd::RootedWorklistAction>& right) {
+        if (left.size() != right.size()) return false;
+        for (std::size_t index = 0U; index < left.size(); ++index) {
+          if (left[index].source_node_id !=
+                  right[index].source_node_id ||
+              left[index].candidate_pc != right[index].candidate_pc ||
+              left[index].diagnostic != right[index].diagnostic) {
+            return false;
+          }
+        }
+        return true;
+      };
+  const auto incremental_equivalence_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, incremental_equivalence_run.graph);
+  const auto manual_equivalence_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, manual_equivalence_graph);
+  const auto incremental_equivalence_source =
+      pd::emit_rooted_compiled_program_c(
+          incremental_equivalence_program,
+          "cpu_branch_equivalence_program");
+  const auto manual_equivalence_source =
+      pd::emit_rooted_compiled_program_c(
+          manual_equivalence_program, "cpu_branch_equivalence_program");
+  check(
+      incremental_equivalence_run.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          incremental_equivalence_run.status ==
+              manual_equivalence_status &&
+          incremental_equivalence_run.graph.nodes.size() ==
+              manual_equivalence_graph.nodes.size() &&
+          incremental_equivalence_run.graph.existing_aliases.size() ==
+              manual_equivalence_graph.existing_aliases.size() &&
+          incremental_equivalence_run.graph.owner_expansions.size() ==
+              manual_equivalence_graph.owner_expansions.size() &&
+          incremental_equivalence_run.graph
+                  .existing_entry_resolutions.size() ==
+              manual_equivalence_graph.existing_entry_resolutions.size() &&
+          exact_action_trace_equal(incremental_equivalence_run.actions,
+                                    manual_equivalence_actions) &&
+          incremental_equivalence_program.succeeded() &&
+          manual_equivalence_program.succeeded() &&
+          incremental_equivalence_source.succeeded() &&
+          manual_equivalence_source.succeeded() &&
+          incremental_equivalence_source.source ==
+              manual_equivalence_source.source,
+      "incremental rooted worklist run diverged from the manual "
+      "one-action-at-a-time reference: " +
+          incremental_equivalence_run.diagnostic);
+
+  // Repeat determinism: two independent incremental runs from the exact
+  // same supplied graph must reach the same status, node count, action
+  // trace, and compiled output.
+  const auto repeated_equivalence_run =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged, kEquivalencePrefix,
+          kEquivalenceBudget);
+  check(
+      repeated_equivalence_run.status ==
+              incremental_equivalence_run.status &&
+          repeated_equivalence_run.graph.nodes.size() ==
+              incremental_equivalence_run.graph.nodes.size() &&
+          exact_action_trace_equal(
+              repeated_equivalence_run.actions,
+              incremental_equivalence_run.actions),
+      "repeated incremental rooted worklist run is not deterministic: " +
+          repeated_equivalence_run.diagnostic);
+
+  // Split-then-resume equivalence at the new depth: 60 actions followed by
+  // a resumed 36 actions must reach byte-identical compiled output and the
+  // same combined action trace as one direct 96-action run.
+  constexpr std::size_t kEquivalenceSplitFirst = 60U;
+  constexpr std::size_t kEquivalenceSplitSecond =
+      kEquivalenceBudget - kEquivalenceSplitFirst;
+  const auto split_first_run = pd::run_rooted_discovery_worklist(
+      loaded, catalog, graph_deep_converged, kEquivalencePrefix,
+      kEquivalenceSplitFirst);
+  const auto split_resumed_run = pd::run_rooted_discovery_worklist(
+      loaded, catalog, split_first_run.graph, kEquivalencePrefix,
+      kEquivalenceSplitSecond);
+  check(split_first_run.status ==
+                pd::RootedWorklistRunStatus::BudgetExhausted &&
+            split_first_run.actions.size() == kEquivalenceSplitFirst &&
+            split_resumed_run.status ==
+                pd::RootedWorklistRunStatus::BudgetExhausted &&
+            split_resumed_run.actions.size() == kEquivalenceSplitSecond &&
+            split_resumed_run.graph.nodes.size() ==
+                incremental_equivalence_run.graph.nodes.size(),
+        "split-then-resume incremental rooted worklist run diverged in "
+        "shape: " + split_resumed_run.diagnostic);
+  std::vector<pd::RootedWorklistAction> split_combined_actions =
+      split_first_run.actions;
+  split_combined_actions.insert(
+      split_combined_actions.end(), split_resumed_run.actions.begin(),
+      split_resumed_run.actions.end());
+  const auto split_resumed_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, split_resumed_run.graph);
+  const auto split_resumed_source = pd::emit_rooted_compiled_program_c(
+      split_resumed_program, "cpu_branch_equivalence_program");
+  check(
+      exact_action_trace_equal(split_combined_actions,
+                                incremental_equivalence_run.actions) &&
+          split_resumed_program.succeeded() &&
+          split_resumed_source.succeeded() &&
+          split_resumed_source.source ==
+              incremental_equivalence_source.source,
+      "split-then-resume incremental rooted worklist run changed compiled "
+      "output relative to one direct run");
+
+  // Rejection paths at the new depth: zero budget and a tampered supplied
+  // graph must both fail closed at run entry without any accumulated
+  // progress.
+  const auto zero_budget_equivalence_run =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged, kEquivalencePrefix, 0U);
+  check(zero_budget_equivalence_run.status ==
+                pd::RootedWorklistRunStatus::InvalidRequest &&
+            zero_budget_equivalence_run.graph.nodes.empty() &&
+            zero_budget_equivalence_run.actions.empty(),
+        "zero-budget incremental rooted worklist run did not fail closed");
+  auto tampered_equivalence_graph = graph_deep_converged;
+  tampered_equivalence_graph.existing_aliases[0].word_offset ^= 1U;
+  const auto tampered_equivalence_run =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, tampered_equivalence_graph,
+          kEquivalencePrefix, kEquivalenceBudget);
+  check(tampered_equivalence_run.status ==
+                pd::RootedWorklistRunStatus::InvalidGraph &&
+            tampered_equivalence_run.graph.nodes.empty() &&
+            tampered_equivalence_run.actions.empty(),
+        "tampered supplied graph was not rejected atomically at "
+        "incremental rooted worklist run entry");
+
   const auto zero_batch =
       pd::run_rooted_discovery_worklist(
           loaded, catalog, deep_worklist_step.graph,
