@@ -140,9 +140,10 @@ struct CMainBlockPlanResult final {
 // LUI,
 // the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
 // MADDU, MSUB, MSUBU, DIV, DIVU), MFIC, MTIC, LB, LBU, LH, LHU, LWL, LWR,
-// LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, and the COP1 transport rows (MFC1,
-// MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, and CTC1
-// to FCR0). Terminals are J, JAL, JR, JALR,
+// LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, ROTR, WSBW, the COP1 transport rows
+// (MFC1, MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, and
+// CTC1 to FCR0), and the COP0 control reads (MFC0 from Status, Cause, EPC,
+// EBase, or ErrorEPC). Terminals are J, JAL, JR, JALR,
 // BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
@@ -157,8 +158,17 @@ struct CMainBlockPlanResult final {
 // exception terminal it resumes at the ordinary pc+4 fallthrough rather than a
 // guest vector.
 // Safe delays are every linear computational instruction above (memory
-// excluded), the COP1 transport rows, and exact LB, LBU, LH, LHU, LWL, LWR,
-// LW, SB, SH, SWL, SWR, SW, LWC1, and SWC1 memory delays.
+// excluded), the COP1 transport rows, the COP0 control reads, and exact LB,
+// LBU, LH, LHU, LWL, LWR, LW, SB, SH, SWL, SWR, SW, LWC1, and SWC1 memory
+// delays. ROTR and WSBW are ordinary inline arithmetic; a ROTR by zero lowers
+// to the identity because the general form would shift by 32, which is
+// undefined in C rather than merely a different value.
+// The COP0 control reads are guarded because the value is runtime-owned COP0
+// state and the access is privilege gated: Status.CU0 restricts User execution
+// only, so privilege is decided before the bit is consulted, and a refused read
+// takes the same terminal coprocessor-unusable exit with detail 0. The MTC0
+// writes to EPC and ErrorEPC are executable but not admitted, because staging a
+// COP0 write to retire atomically is machinery this runtime does not have.
 // The two COP1 memory rows transfer uninterpreted 32-bit words to and from
 // the FPR file; no floating-point value ever crosses the compiled ABI, and
 // Status.CU1 is checked inside the guarded operation before any address or

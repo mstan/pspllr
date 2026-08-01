@@ -637,6 +637,39 @@ int main(int argc, char** argv) {
     std::cerr << sync_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest rotr_request{
+      {UINT32_C(0x00231fc2)},  // rotr v1,v1,31
+      UINT32_C(0x00006700),
+      likely_identity("general_main_rotr_compiled"),
+      false,
+      0U};
+  const auto rotr_result = precomp::emit_main_block_c(rotr_request);
+  if (!rotr_result.succeeded()) {
+    std::cerr << rotr_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest wsbw_request{
+      {UINT32_C(0x7c0358e0)},  // wsbw t3,v1
+      UINT32_C(0x00006800),
+      likely_identity("general_main_wsbw_compiled"),
+      false,
+      0U};
+  const auto wsbw_result = precomp::emit_main_block_c(wsbw_request);
+  if (!wsbw_result.succeeded()) {
+    std::cerr << wsbw_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest cop0_request{
+      {UINT32_C(0x40026000)},  // mfc0 v0,Status
+      UINT32_C(0x00006900),
+      likely_identity("general_main_cop0_read_compiled"),
+      false,
+      0U};
+  const auto cop0_result = precomp::emit_main_block_c(cop0_request);
+  if (!cop0_result.succeeded()) {
+    std::cerr << cop0_result.diagnostic.message << '\n';
+    return 1;
+  }
   const precomp::CMainBlockRequest ins_request{
       // ins: rs=t0(8), rt=t1(9), msb=11, lsb=4 (narrow field, non-zero lsb)
       {UINT32_C(0x7d095904)},
@@ -907,6 +940,12 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(cfc1_result.source.size()));
   output.write(sync_result.source.data(),
                static_cast<std::streamsize>(sync_result.source.size()));
+  output.write(rotr_result.source.data(),
+               static_cast<std::streamsize>(rotr_result.source.size()));
+  output.write(wsbw_result.source.data(),
+               static_cast<std::streamsize>(wsbw_result.source.size()));
+  output.write(cop0_result.source.data(),
+               static_cast<std::streamsize>(cop0_result.source.size()));
   output.write(ins_result.source.data(),
                static_cast<std::streamsize>(ins_result.source.size()));
   output.write(ins_full_result.source.data(),

@@ -555,6 +555,29 @@ is exactly why the two files carry separate pending masks. `CTC1` to FCR0
 retires with no architectural effect, matching the read-only implementation
 register; `CFC1` from FCR0 yields the pinned implementation word.
 
+The COP0 control reads — `MFC0` from Status, Cause, EPC, EBase, and ErrorEPC —
+are admitted as one guarded operation. They are guarded rather than inlined
+because the value is runtime-owned COP0 state and the access is privilege
+gated. `Status.CU0` restricts User execution only: kernel code reaches the
+control bank regardless, so privilege is decided before the bit is consulted,
+and a helper that tested only the bit would wrongly refuse kernel reads while
+one that tested only privilege would wrongly admit User reads. A refused read
+takes the same terminal `COPROCESSOR_UNUSABLE` exit as the COP1 rows, carrying
+detail 0 as the `Cause.CE` value. An indeterminate privilege — a KSU encoding
+that is neither Kernel nor User — is never guessed in either direction; the
+guarantee is stronger than this operation refusing it, because the compiled tier
+declines to enter a block at all in that state, so the operation's own check is
+defense in depth. `GPR 0` is never written.
+
+The `MTC0` writes to EPC and ErrorEPC are executable in the ISA and share the
+interpreter's case with those reads, but they are **not** admitted. Staging a
+COP0 write so that it retires atomically with the instruction needs a
+pending-COP0 path this runtime does not have, which is new machinery rather than
+a transcription of the read contract. `ROTR` and `WSBW` are admitted in the same
+tranche as ordinary inline arithmetic, with the one subtlety that a `ROTR` by
+zero lowers to the identity because the general complement would be a shift by
+32, undefined in C rather than merely a different value.
+
 `SYNC` is admitted as a third terminal class, the barrier terminal, distinct
 from both control terminals and the `SYSCALL`/`BREAK` exception terminals. It
 ends the block as its final instruction with no architectural delay slot, and it

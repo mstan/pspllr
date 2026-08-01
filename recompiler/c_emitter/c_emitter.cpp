@@ -97,6 +97,26 @@ bool cop1_transport_row(const pisa::InstructionId id) noexcept {
   }
 }
 
+// The COP0 control reads all lower to the one guarded
+// psprecomp_compiled_execute_main_cop0_read call, which decodes the row and the
+// destination register from the validated live word. Single membership test for
+// body admission, delay-slot admission, and emission alike. The MTC0 writes to
+// EPC and ErrorEPC are absent on purpose: they are executable, but staging a
+// COP0 write to retire atomically needs a pending-COP0 path the runtime does not
+// have yet.
+bool cop0_read_row(const pisa::InstructionId id) noexcept {
+  switch (id) {
+    case pisa::InstructionId::kMfc0Status:
+    case pisa::InstructionId::kMfc0Cause:
+    case pisa::InstructionId::kMfc0Epc:
+    case pisa::InstructionId::kMfc0Ebase:
+    case pisa::InstructionId::kMfc0ErrorEpc:
+      return true;
+    default:
+      return false;
+  }
+}
+
 bool valid_symbol_stem_impl(const std::string_view value) noexcept {
   if (value.empty() || value.size() > 127U || value.front() < 'a' ||
       value.front() > 'z') {
@@ -234,6 +254,10 @@ static CEmitResult process_main_block_c(
       case pisa::InstructionId::kSll:
       case pisa::InstructionId::kSrl:
       case pisa::InstructionId::kSra:
+      // ROTR shares this operand shape exactly: source, destination, then a
+      // constant amount, which is why the interpreter decodes it in the same
+      // case as SRL and SRA.
+      case pisa::InstructionId::kRotr:
         instruction.rt =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rd =
@@ -299,6 +323,10 @@ static CEmitResult process_main_block_c(
       }
       case pisa::InstructionId::kSeb:
       case pisa::InstructionId::kSeh:
+      // WSBW is the other (source, destination) unary in this family. The field
+      // named rs here is the encoding's rt: these hold the *source* register,
+      // which is what the name records.
+      case pisa::InstructionId::kWsbw:
         instruction.rs =
             static_cast<std::uint8_t>(decoded.operands[0].raw);
         instruction.rd =
@@ -443,7 +471,10 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kDivu ||
            instruction.id == pisa::InstructionId::kMfic ||
            instruction.id == pisa::InstructionId::kMtic ||
-           cop1_transport_row(instruction.id);
+           instruction.id == pisa::InstructionId::kRotr ||
+           instruction.id == pisa::InstructionId::kWsbw ||
+           cop1_transport_row(instruction.id) ||
+           cop0_read_row(instruction.id);
   };
   const auto is_terminal =
       [](const ValidatedInstruction& instruction) noexcept {
@@ -521,7 +552,10 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kDivu ||
                instruction.id == pisa::InstructionId::kMfic ||
                instruction.id == pisa::InstructionId::kMtic ||
-               cop1_transport_row(instruction.id);
+               instruction.id == pisa::InstructionId::kRotr ||
+               instruction.id == pisa::InstructionId::kWsbw ||
+               cop1_transport_row(instruction.id) ||
+               cop0_read_row(instruction.id);
       };
 
   std::size_t terminal_index = words.size();
@@ -637,12 +671,15 @@ static CEmitResult process_main_block_c(
                     "general Main block delay must be SLL, SRL, SRA, ADDIU, "
                     "ADDU, AND, ANDI, ORI, XORI, EXT, INS, NOR, OR, XOR, "
                     "MOVZ, MOVN, "
-                    "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
+                    "MAX, MIN, SEB, SEH, WSBW, ROTR, SLLV, SRLV, SRAV, "
+                    "SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
                     "LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, or a COP1 "
                     "transport row (MFC1, MTC1, MOV.S, CFC1 from FCR0, "
-                    "FCR25, FCR26, FCR27, FCR28, or FCR31, CTC1 to FCR0)");
+                    "FCR25, FCR26, FCR27, FCR28, or FCR31, CTC1 to FCR0), "
+                    "or a COP0 control read (MFC0 from Status, Cause, EPC, "
+                    "EBase, or ErrorEPC)");
     }
   }
 
@@ -958,6 +995,13 @@ static CEmitResult process_main_block_c(
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;
         }
+        if (cop0_read_row(instruction.id)) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_cop0_read(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
         if (instruction.id == pisa::InstructionId::kMfic ||
             instruction.id == pisa::InstructionId::kMtic) {
           source << indent
@@ -971,7 +1015,8 @@ static CEmitResult process_main_block_c(
                << hex32(words[index]) << ", exit)) return 0;\n";
         if ((instruction.id == pisa::InstructionId::kSll ||
              instruction.id == pisa::InstructionId::kSrl ||
-             instruction.id == pisa::InstructionId::kSra) &&
+             instruction.id == pisa::InstructionId::kSra ||
+             instruction.id == pisa::InstructionId::kRotr) &&
             words[index] != 0U) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rt)
@@ -988,6 +1033,19 @@ static CEmitResult process_main_block_c(
             source << "left >> "
                    << static_cast<unsigned>(instruction.immediate)
                    << "U";
+          } else if (instruction.id == pisa::InstructionId::kRotr) {
+            // A zero amount is emitted as the identity rather than a rotate,
+            // because the general form would shift left by 32 and that is
+            // undefined in C rather than merely a different result.
+            if (instruction.immediate == 0) {
+              source << "left";
+            } else {
+              source << "(left >> "
+                     << static_cast<unsigned>(instruction.immediate)
+                     << "U) | (left << "
+                     << 32U - static_cast<unsigned>(instruction.immediate)
+                     << "U)";
+            }
           } else if (instruction.immediate == 0) {
             source << "left";
           } else {
@@ -1168,6 +1226,20 @@ static CEmitResult process_main_block_c(
                  << static_cast<unsigned>(instruction.bit_lsb)
                  << "U) & " << hex32(mask)
                  << "), exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kWsbw) {
+          // Full 32-bit byte reversal, transcribed from the interpreter's
+          // unary family rather than expressed as two WSBH halves.
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, ((left & UINT32_C(0x000000ff)) << 24U) | "
+                    "((left & UINT32_C(0x0000ff00)) << 8U) | "
+                    "((left & UINT32_C(0x00ff0000)) >> 8U) | "
+                    "((left & UINT32_C(0xff000000)) >> 24U)"
+                 << ", exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSeb ||
                    instruction.id == pisa::InstructionId::kSeh) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "

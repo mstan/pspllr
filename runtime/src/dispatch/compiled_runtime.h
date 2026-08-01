@@ -261,6 +261,27 @@ int psprecomp_compiled_execute_main_interrupt_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
+ * Executes and retires one guarded Main-CPU COP0 control read: MFC0 from
+ * Status, Cause, EPC, EBase, or ErrorEPC. The runtime derives the destination
+ * register from the validated live word and reads the control value from its
+ * own COP0 state, so no COP0 value crosses the compiled ABI.
+ *
+ * Status.CU0 gates User execution only; kernel code reaches the control bank
+ * regardless, so privilege is decided before the bit is consulted. A User read
+ * with CU0 clear returns the terminal COPROCESSOR_UNUSABLE exit with detail 0,
+ * the Cause.CE value the guest exception will report. An indeterminate
+ * privilege is a terminal INVALID_CPU_STATE rather than a guess in either
+ * direction. GPR 0 is never written.
+ *
+ * The MTC0 writes to EPC and ErrorEPC are executable in the ISA but are not
+ * admitted here: staging a COP0 write to retire atomically needs a pending-COP0
+ * path this runtime does not yet have, which is new machinery rather than a
+ * transcription of the read contract above.
+ */
+int psprecomp_compiled_execute_main_cop0_read(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
  * Executes and retires one guarded Main-CPU SYNC and closes the block.
  *
  * This operation is a block epilogue, not a step before one: SYNC's

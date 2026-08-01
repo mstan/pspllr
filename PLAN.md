@@ -922,9 +922,22 @@ stayed blocked: the rooted planner asks for terminal transfer evidence through
 `SYNC` fell through it to a default rejection. The count moved only once the
 barrier terminal had evidence and a `BarrierFallthrough` discovery edge. The
 corpus census found what a green emission test could not.
-The actionable executable remainder is now 18 roots: `BREAK` 6, `MFC0` Status 3,
-`WSBW` 3, `SLL` 2, `SUB` 2, `MFC0` EPC 1, and `ROTR` 1. Behind them sit `CFC0`
-46 and `CACHE` 6, both hardware-queued.
+A final scalar tranche then admits `ROTR` and `WSBW` as inline arithmetic and
+the five executable COP0 control reads — `MFC0` from Status, Cause, EPC, EBase,
+and ErrorEPC — as one guarded operation. `Status.CU0` gates User execution only,
+so privilege is decided before the bit is consulted; a refused read takes the
+same terminal coprocessor-unusable exit with detail 0. The `MTC0` writes to EPC
+and ErrorEPC are executable but deliberately excluded: staging a COP0 write to
+retire atomically needs a pending-COP0 path that does not exist, which is new
+machinery rather than a transcription.
+Blocked roots fall **175 to 170** — 12,781 planned, 98.7 %. The tranche cleared
+eight roots across four rows and revealed three blockers hidden behind them: one
+more `CACHE`, one `CTC0`, and one `MTC0` Status. Both new rows are COP0 writes
+and stay fail-closed, which is the first-blocker caveat reproducing in the small.
+The executable remainder is 11 roots and none is a plain admission: `BREAK` 6 is
+uninvestigated, `SUB` 2 traps on overflow and needs a designed exception path,
+`SLL` 2 is a window ending without a terminal, and `SYNC` 1 is the delay-slot
+case refused by design. Behind them sit `CFC0` 46 and `CACHE` 7, hardware-queued.
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a

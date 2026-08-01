@@ -340,10 +340,10 @@ decoder-recognition only. The tool also asserts that every root lands in
 exactly one bucket, because the first version of this census summed to 444
 of 446 and silently dropped two roots.
 
-Measured 2026-08-01, after the COP1 memory and transport tranches and the SYNC
-barrier terminal: 286 modules loaded and catalogued (2 failed to load), yielding
-**12,951 catalog roots, of which 12,776 root blocks plan successfully — 98.6 %**.
-The 175 that do not, by blocking row:
+Measured 2026-08-01, after the COP1 memory and transport tranches, the SYNC
+barrier terminal, and the ROTR/WSBW/COP0-read tranche: 286 modules loaded and
+catalogued (2 failed to load), yielding **12,951 catalog roots, of which 12,781
+root blocks plan successfully — 98.7 %**. The 170 that do not, by blocking row:
 
 | blocking row | roots | readiness | status |
 |---|---|---|---|
@@ -352,23 +352,28 @@ The 175 that do not, by blocking row:
 | `cvtsw` | 21 | recognized-unimplemented | decoder-only; no measured semantics |
 | `muls` | 20 | recognized-unimplemented | decoder-only; no measured semantics |
 | `cles` | 12 | recognized-unimplemented | decoder-only; no measured semantics |
+| `cache` | 7 | metadata-only | hardware-queued, `HW-CACHE-001` |
 | `break` (`0x000001cd`) | 6 | executable | admitted only as a final exception terminal |
-| `cache` | 6 | metadata-only | hardware-queued, `HW-CACHE-001` |
 | `ceqs` | 6 | recognized-unimplemented | decoder-only; no measured semantics |
 | `adds` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
 | `divs` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
 | `subs` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
-| `mfc0_status` | 3 | executable | admissible, not yet admitted |
-| `wsbw` | 3 | executable | admissible, not yet admitted |
 | `ctc1_fcr31` | 2 | recognized-unimplemented | needs write-before-FPE exception code 15 |
 | `negs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
 | `sll` (`0x00000000`) | 2 | executable | window ended without a terminal; no row implicated |
-| `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a guarded helper |
+| `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a designed exception path |
 | `<undecoded>` (`0x4003b000`) | 1 | not in ISA table | `MFC0` rd=22, `HW-CP0-002` |
+| `ctc0` | 1 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
 | `mfc0_count` | 1 | recognized-unimplemented | hardware-queued |
-| `mfc0_epc` | 1 | executable | admissible, not yet admitted |
-| `rotr` (`0x00231fc2`) | 1 | executable | admissible, not yet admitted |
+| `mtc0_status` | 1 | recognized-unimplemented | gated COP0 write, `HW-CP0-001` |
 | `sync` | 1 | executable | in a branch delay slot; fail-closed by design |
+
+That tranche cleared four rows outright — `wsbw` 3, `mfc0_status` 3, `mfc0_epc` 1,
+and `rotr` 1, eight roots — while revealing three blockers that had been hidden
+behind them: one more `cache`, one `ctc0`, and one `mtc0_status`. Net movement is
+therefore 5, and the two new rows are both COP0 *writes*, which stay fail-closed
+by design. This is the first-blocker caveat below behaving exactly as described,
+in the small.
 
 `SYNC` fell from 16 roots to 1. The survivor is a `SYNC` in a branch delay slot,
 which the grammar refuses deliberately: a barrier that revokes dispatch
@@ -414,9 +419,12 @@ are now admitted. What remains inverts the priority again: the largest blocked
 group is the recognition-only single-precision arithmetic and comparison family
 at 100 roots, and it is **not admissible on emitter evidence at all** — it has no
 measured semantics, so it needs a specification or a hardware oracle rather than
-a grammar change. `CFC0` 46 is likewise hardware-queued. The actionable
-executable remainder is only **18 roots**: `break` 6, `mfc0_status` 3, `wsbw` 3,
-`sll` 2, `sub` 2, `mfc0_epc` 1, and `rotr` 1.
+a grammar change. `CFC0` 46 is likewise hardware-queued. The executable
+remainder is down to **11 roots**, and none of them is a plain admission:
+`break` 6 is uninvestigated, `sub` 2 traps on overflow and needs a designed
+exception path rather than a transcription, `sll` 2 is a window that ends
+without a terminal so no row admission can fix it, and `sync` 1 sits in a delay
+slot and is refused deliberately.
 
 Contrary to the earlier note, this needed **no ABI extension**. Every
 executable COP1 row is register transport, control, or a branch, and all of

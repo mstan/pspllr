@@ -1007,6 +1007,97 @@ void test_general_main_block_emitter() {
           "SYNC barrier evidence invented a transfer target or link");
   }
 
+  // ROTR and WSBW are pure GPR arithmetic, so they lower to inline generated C
+  // like SRL and SEB rather than to a guarded runtime call. Both words below are
+  // the real ones the firmware corpus roots on.
+  {
+    constexpr std::uint32_t kRotr = UINT32_C(0x00231fc2);   // rotr v1,v1,31
+    constexpr std::uint32_t kWsbw = UINT32_C(0x7c0358e0);   // wsbw t3,v1
+    const auto rotr_body = precomp::emit_main_block_c(
+        main_block_request({kRotr}, "general_rotr_body"));
+    const auto rotr_delay = precomp::emit_main_block_c(main_block_request(
+        {direct_jal(0x08809000U), kRotr}, "general_rotr_delay"));
+    const auto wsbw_body = precomp::emit_main_block_c(
+        main_block_request({kWsbw}, "general_wsbw_body"));
+    const auto wsbw_delay = precomp::emit_main_block_c(main_block_request(
+        {direct_jal(0x08809000U), kWsbw}, "general_wsbw_delay"));
+    check(rotr_body.succeeded() && rotr_delay.succeeded() &&
+              wsbw_body.succeeded() && wsbw_delay.succeeded(),
+          "general Main block rejected ROTR or WSBW");
+    // A rotate by 31 becomes a right shift of 31 or-ed with a left shift of 1.
+    // The complement must never be emitted as a shift by 32, which is undefined.
+    check(rotr_body.source.find(
+              "runtime, 3U, (left >> 31U) | (left << 1U), exit)") !=
+              std::string::npos,
+          "general Main ROTR did not lower to the pinned inline rotate");
+    // A rotate by zero must lower to the identity. The general form would
+    // complement to a shift by 32, which is undefined behaviour in C rather
+    // than a merely different value, so this case cannot share that path.
+    const auto rotr_zero = precomp::emit_main_block_c(main_block_request(
+        {UINT32_C(0x00231802)}, "general_rotr_zero"));  // rotr v1,v1,0
+    check(rotr_zero.succeeded() &&
+              rotr_zero.source.find("runtime, 3U, left, exit)") !=
+                  std::string::npos &&
+              rotr_zero.source.find("<< 32U") == std::string::npos,
+          "general Main ROTR by zero did not lower to the identity");
+    check(wsbw_body.source.find(
+              "runtime, 11U, ((left & UINT32_C(0x000000ff)) << 24U)") !=
+              std::string::npos,
+          "general Main WSBW did not lower to the pinned inline byte reversal");
+    // Neither may become a guarded call, and neither may borrow the other's
+    // helper: they are arithmetic, not runtime operations.
+    check(rotr_body.source.find("psprecomp_compiled_execute_main_") ==
+                  std::string::npos &&
+              wsbw_body.source.find("psprecomp_compiled_execute_main_") ==
+                  std::string::npos,
+          "ROTR or WSBW lowered to a guarded runtime operation");
+  }
+
+  // The COP0 control reads do the opposite: each lowers to the one guarded
+  // control-read call, because the value comes from runtime-owned COP0 state and
+  // the access is privilege gated.
+  {
+    constexpr std::uint32_t kMfc0Status = UINT32_C(0x40026000);
+    constexpr std::uint32_t kMfc0Epc = UINT32_C(0x40067000);
+    constexpr std::uint32_t kMtc0Epc = UINT32_C(0x40827000);
+    for (const auto word : {kMfc0Status, kMfc0Epc}) {
+      const auto body = precomp::emit_main_block_c(
+          main_block_request({word}, "general_cop0_read_body"));
+      const auto delay = precomp::emit_main_block_c(main_block_request(
+          {direct_jal(0x08809000U), word}, "general_cop0_read_delay"));
+      check(body.succeeded() && delay.succeeded(),
+            "general Main block rejected an admitted COP0 control read");
+      check(count_occurrences(
+                body.source,
+                "psprecomp_compiled_execute_main_cop0_read") == 1U &&
+                count_occurrences(
+                    delay.source,
+                    "psprecomp_compiled_execute_main_cop0_read") == 1U,
+            "a COP0 control read did not lower to exactly one guarded call");
+      check(body.source.find("psprecomp_compiled_write_gpr") ==
+                std::string::npos,
+            "a COP0 control read exposed its destination to generated C");
+    }
+    const auto cop0_pinned = precomp::emit_main_block_c(
+        main_block_request({kMfc0Status}, "general_cop0_pin"));
+    check(cop0_pinned.succeeded() &&
+              cop0_pinned.source.find(
+                  "psprecomp_compiled_execute_main_cop0_read(\n"
+                  "          runtime, UINT32_C(0x08808000), "
+                  "UINT32_C(0x40026000), exit)") != std::string::npos,
+          "general Main COP0 read did not pin its guarded call and live word");
+
+    // MTC0 to EPC is executable in the ISA but writes COP0 state, which has no
+    // atomic staging path yet, so it must stay rejected rather than be folded
+    // into the read operation.
+    const auto write_body = precomp::emit_main_block_c(
+        main_block_request({kMtc0Epc}, "general_mtc0_epc_body"));
+    const auto write_delay = precomp::emit_main_block_c(main_block_request(
+        {direct_jal(0x08809000U), kMtc0Epc}, "general_mtc0_epc_delay"));
+    check(!write_body.succeeded() && !write_delay.succeeded(),
+          "general Main block admitted an MTC0 COP0 write");
+  }
+
   // INS (SPECIAL3 0x7C000004) is supported in a general Main block body and
   // as a safe delay slot. It reads both rs and rt before writing rt, and
   // emits inline generated arithmetic like EXT (no runtime helper

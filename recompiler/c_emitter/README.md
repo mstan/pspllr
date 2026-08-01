@@ -36,12 +36,13 @@ A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
     | AND | ANDI | OR | ORI | NOR | XOR | XORI | MOVZ | MOVN
     | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | INS | SEB | SEH | LUI
     | MFHI | MTHI | MFLO | MTLO | MULT | MULTU | MADD | MADDU
-    | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC
+    | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC | ROTR | WSBW
 M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SWL | SWR | SW
     | LWC1 | SWC1
 T   = MFC1 | MTC1 | MOV.S | CTC1 FCR0
     | CFC1 (FCR0 | FCR25 | FCR26 | FCR27 | FCR28 | FCR31)
-L   = A | T | M
+K   = MFC0 (Status | Cause | EPC | EBase | ErrorEPC)
+L   = A | T | K | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE
 CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
@@ -52,11 +53,11 @@ B   = L+ | L* (C | CL) (D | M) | L* X | L* S
 ```
 
 `A` is the linear computational set, `T` the exact guarded COP1 transport set,
-`M` the exact guarded memory set, and `L` their union. `A`, `T`, and the
-canonical zero word are safe delays on their own; `M` reaches a delay slot
-solely through the exact guarded memory path. `T` needs no memory carve-out
-because no transport row has a memory effect, which is why it joins `D`
-directly alongside `MFIC` and `MTIC`.
+`K` the exact guarded COP0 control-read set, `M` the exact guarded memory set,
+and `L` their union. `A`, `T`, `K`, and the canonical zero word are safe delays
+on their own; `M` reaches a delay slot solely through the exact guarded memory
+path. `T` and `K` need no memory carve-out because neither has a memory effect,
+which is why they join `D` directly alongside `MFIC` and `MTIC`.
 `X` and `S` each end the block as its final instruction with no architectural
 delay slot. `S` is a terminal because `SYNC`'s memory-ordering barrier revokes
 the block's own compiled dispatch authority, so nothing after it could retire
@@ -169,6 +170,24 @@ refuses any row whose readiness is not executable, so widening a membership
 list cannot admit one by itself. A refused recognition-only row retains its
 captured fetch so the interpreter replays it precisely, which is what
 distinguishes it from a generated-code protocol failure.
+
+`K` is the executable COP0 control-read set. Each row lowers to the single
+guarded `psprecomp_compiled_execute_main_cop0_read` call, because the value
+comes from runtime-owned COP0 state and the access is privilege gated.
+`Status.CU0` gates User execution only — kernel code reaches the control bank
+regardless — so privilege is decided first and the bit is consulted only for
+User. A refused read returns the same terminal coprocessor-unusable exit as the
+COP1 rows, with detail 0. An indeterminate privilege is never guessed in either
+direction, and the guarantee is stronger than this operation refusing it: the
+compiled tier will not enter a block at all in that state. The `MTC0` writes to
+EPC and ErrorEPC are executable in the ISA but stay rejected, because staging a
+COP0 write to retire atomically needs a pending-COP0 path that does not exist
+yet — new machinery, not a transcription of the read contract.
+
+`ROTR` and `WSBW` join `A` as inline generated arithmetic rather than guarded
+calls, since both are pure GPR computation. A `ROTR` by zero lowers to the
+identity: the general form would complement to a shift by 32, which is
+undefined in C rather than merely a different value.
 
 `EXT` and `INS` are the SPECIAL3 bitfield pair and are lowered as inline
 generated arithmetic rather than a guarded runtime call, because neither has a

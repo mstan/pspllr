@@ -1054,6 +1054,14 @@ bool cop1_usable(const PspCompiledRuntime::Impl& impl) noexcept {
   return (impl.state.cop0.status & kCoprocessor1Usable) != 0U;
 }
 
+// Status.CU0 is architectural bit 28. Unlike CU1 it only gates User execution:
+// kernel code reaches the COP0 control bank regardless, which is why the
+// interpreter tests privilege first and consults this bit only for User.
+bool cop0_usable(const PspCompiledRuntime::Impl& impl) noexcept {
+  constexpr std::uint32_t kCoprocessor0Usable = UINT32_C(1) << 28U;
+  return (impl.state.cop0.status & kCoprocessor0Usable) != 0U;
+}
+
 int reject_coprocessor_unusable(PspCompiledRuntime::Impl& impl,
                                 PspCompiledExitV1& output,
                                 const std::uint32_t pc,
@@ -2092,6 +2100,90 @@ extern "C" int psprecomp_compiled_execute_main_interrupt_control(
       }
       impl.pending_interrupt_control = value != 0U;
       impl.pending_interrupt_control_valid = true;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_cop0_read(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+
+    using Id = pallegrex::InstructionId;
+    const auto id = impl.instruction->id;
+    const bool admitted =
+        id == Id::kMfc0Status || id == Id::kMfc0Cause ||
+        id == Id::kMfc0Epc || id == Id::kMfc0Ebase ||
+        id == Id::kMfc0ErrorEpc;
+    if (!admitted) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    // CU0 gates User execution only, so privilege is decided before the bit is
+    // consulted. An indeterminate privilege is not an architectural state the
+    // compiled tier may guess at: it declines and lets the interpreter, which
+    // owns the full privilege model, resolve the instruction.
+    const auto privilege = current_dispatch_privilege(impl);
+    if (!privilege.has_value()) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
+    if (*privilege == pcpu::PrivilegeMode::User && !cop0_usable(impl)) {
+      return reject_coprocessor_unusable(impl, *output, pc, expected_word, 0U);
+    }
+
+    const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    std::uint32_t value = 0U;
+    switch (id) {
+      case Id::kMfc0Status:
+        value = impl.state.cop0.status;
+        break;
+      case Id::kMfc0Cause:
+        value = impl.state.cop0.cause;
+        break;
+      case Id::kMfc0Epc:
+        value = impl.state.cop0.epc;
+        break;
+      case Id::kMfc0Ebase:
+        value = impl.state.cop0.exception_base;
+        break;
+      case Id::kMfc0ErrorEpc:
+        value = impl.state.cop0.error_epc;
+        break;
+      default:
+        return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    // GPR 0 stays hardwired zero; the shared commit loop also skips index 0.
+    if (rt != 0U) {
+      impl.pending_gpr[rt] = value;
+      impl.pending_gpr_mask |= UINT32_C(1) << rt;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
   } catch (...) {

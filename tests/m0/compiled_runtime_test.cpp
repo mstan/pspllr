@@ -3416,6 +3416,199 @@ void exact_main_cop1_transport_atomic_tests() {
   }
 }
 
+void exact_main_cop0_read_atomic_tests() {
+  // Real firmware words where the corpus has them, constructed from the pinned
+  // ISA bases otherwise. rt occupies bits 20:16.
+  constexpr std::uint32_t kMfc0Status = UINT32_C(0x40026000);   // mfc0 v0,Status
+  constexpr std::uint32_t kMfc0Cause = UINT32_C(0x40026800);    // mfc0 v0,Cause
+  constexpr std::uint32_t kMfc0Epc = UINT32_C(0x40067000);      // mfc0 a2,EPC
+  constexpr std::uint32_t kMfc0Ebase = UINT32_C(0x4002c800);    // mfc0 v0,EBase
+  constexpr std::uint32_t kMfc0ErrorEpc = UINT32_C(0x4002f000);
+  constexpr std::uint32_t kMfc0StatusToZero = UINT32_C(0x40006000);
+  // Executable in the ISA but deliberately outside this operation.
+  constexpr std::uint32_t kMtc0Epc = UINT32_C(0x40827000);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kCoprocessor0Usable = UINT32_C(1) << 28U;
+  constexpr std::uint32_t kUserKsu = UINT32_C(2) << 3U;
+  constexpr std::uint32_t kIndeterminateKsu = UINT32_C(1) << 3U;
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  const auto seed_cop0 = [](pcpu::CpuState& state) {
+    state.cop0.cause = UINT32_C(0x00000c00);
+    state.cop0.epc = UINT32_C(0x08801234);
+    state.cop0.exception_base = UINT32_C(0x88000000);
+    state.cop0.error_epc = UINT32_C(0x0880abcd);
+  };
+
+  // 1. Every admitted control read matches the interpreter exactly, in kernel
+  // mode where CU0 does not gate the access.
+  const std::uint32_t words[] = {kMfc0Status, kMfc0Cause, kMfc0Epc,
+                                 kMfc0Ebase, kMfc0ErrorEpc};
+  std::uint32_t pc = UINT32_C(0xc100);
+  for (const auto word : words) {
+    pc += UINT32_C(0x100);
+    auto expected = state_at(pc);
+    seed_cop0(expected);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "COP0 control read reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    seed_cop0(compiled);
+    TestMemory memory;
+    memory.words[compiled.pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop0_read(
+                  &runtime, compiled.pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main COP0 control read did not retire");
+    check(same_architectural_state(compiled, expected) &&
+              memory.load_count == 0U && memory.store_count == 0U &&
+              output.retired_instructions == 1U,
+          "exact Main COP0 control read diverged from the interpreter");
+  }
+
+  // 2. CU0 gates User execution only. The same read succeeds in kernel mode
+  // with CU0 clear and is refused in User mode with CU0 clear, so a helper that
+  // tested only the bit or only the privilege would fail one of these.
+  {
+    constexpr auto user_pc = UINT32_C(0xc800);
+    auto state = state_at(user_pc);
+    seed_cop0(state);
+    state.cop0.status |= kUserKsu;
+    state.cop0.status &= ~kCoprocessor0Usable;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[user_pc] = kMfc0Status;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "User COP0 read setup did not enter");
+    const auto refused = psprecomp_compiled_execute_main_cop0_read(
+        &runtime, user_pc, kMfc0Status, &output);
+    check(refused == 0, "a User COP0 read with CU0 clear was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  std::string("User COP0 read exit reason: got ") +
+                      std::to_string(output.reason));
+    check(output.detail == 0U,
+          "refused COP0 read did not report coprocessor 0 as Cause.CE");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "refused COP0 read left an effect or staged authority");
+  }
+  {
+    // Same User mode, CU0 now set: the access is allowed.
+    constexpr auto user_pc = UINT32_C(0xc900);
+    auto expected = state_at(user_pc);
+    seed_cop0(expected);
+    expected.cop0.status |= kUserKsu | kCoprocessor0Usable;
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kMfc0Status;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "User COP0 read with CU0 set did not retire in the interpreter");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(user_pc);
+    seed_cop0(compiled);
+    compiled.cop0.status |= kUserKsu | kCoprocessor0Usable;
+    TestMemory memory;
+    memory.words[compiled.pc] = kMfc0Status;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop0_read(
+                  &runtime, compiled.pc, kMfc0Status, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "a User COP0 read with CU0 set was refused");
+    check(same_architectural_state(compiled, expected),
+          "User COP0 read with CU0 set diverged from the interpreter");
+  }
+
+  // 3. An indeterminate privilege is never guessed in either direction. KSU 1
+  // is neither Kernel nor User, and the guarantee is stronger than this
+  // operation refusing it: the compiled tier will not even enter a block in
+  // that state, so no COP0 read can begin under it. The operation's own
+  // privilege check is therefore defense in depth behind this, not the only
+  // barrier.
+  {
+    constexpr auto pc_unknown = UINT32_C(0xca00);
+    auto state = state_at(pc_unknown);
+    seed_cop0(state);
+    state.cop0.status |= kIndeterminateKsu;
+    state.cop0.status &= ~kCoprocessor0Usable;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc_unknown] = kMfc0Status;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    const auto entered =
+        psprecomp_compiled_enter(&runtime, &block, &output);
+    check(entered == 0,
+          std::string("a block was entered under indeterminate privilege: "
+                      "reason ") +
+              std::to_string(output.reason));
+    check(same_architectural_state(state, before),
+          "a refused entry under indeterminate privilege changed state");
+  }
+
+  // 4. GPR 0 stays hardwired zero.
+  {
+    constexpr auto zero_pc = UINT32_C(0xcb00);
+    auto state = state_at(zero_pc);
+    seed_cop0(state);
+    TestMemory memory;
+    memory.words[zero_pc] = kMfc0StatusToZero;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop0_read(
+                  &runtime, zero_pc, kMfc0StatusToZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "COP0 read into GPR 0 did not retire");
+    check(state.read_gpr(0U) == 0U,
+          "COP0 read wrote the hardwired-zero register");
+  }
+
+  // 5. MTC0 to EPC is executable in the ISA but is not this operation's row, so
+  // it stays a protocol rejection rather than being silently treated as a read.
+  // A wrong opcode is rejected the same way.
+  for (const auto word : {kMtc0Epc, kAddiu}) {
+    const auto reject_pc =
+        word == kMtc0Epc ? UINT32_C(0xcc00) : UINT32_C(0xcd00);
+    auto state = state_at(reject_pc);
+    seed_cop0(state);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[reject_pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "inadmissible COP0 setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_read(&runtime, reject_pc, word,
+                                                    &output) == 0,
+          "an inadmissible word was accepted by the COP0 read operation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  std::string("inadmissible COP0 exit reason: got ") +
+                      std::to_string(output.reason));
+    check(same_architectural_state(state, before),
+          "an inadmissible COP0 word changed architectural state");
+  }
+}
+
 void exact_main_barrier_atomic_tests() {
   // The only SYNC word the firmware corpus roots on.
   constexpr std::uint32_t kSync = UINT32_C(0x0000000f);
@@ -4999,6 +5192,7 @@ int main() {
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
   exact_main_cop1_transport_atomic_tests();
+  exact_main_cop0_read_atomic_tests();
   exact_main_barrier_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();

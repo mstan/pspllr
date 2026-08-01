@@ -122,6 +122,12 @@ extern "C" int psprecomp_generated_general_main_cfc1_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_sync_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_rotr_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_wsbw_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_cop0_read_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_full_compiled(
@@ -2841,6 +2847,72 @@ void generated_cop1_transport_differential() {
   }
 }
 
+void generated_scalar_and_cop0_differential() {
+  struct Case final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* symbol;
+    int (*entry)(PspCompiledRuntime*, PspCompiledExitV1*);
+  };
+  const Case cases[] = {
+      {UINT32_C(0x00006700), UINT32_C(0x00231fc2),
+       "general_main_rotr_compiled",
+       &psprecomp_generated_general_main_rotr_compiled},
+      {UINT32_C(0x00006800), UINT32_C(0x7c0358e0),
+       "general_main_wsbw_compiled",
+       &psprecomp_generated_general_main_wsbw_compiled},
+      {UINT32_C(0x00006900), UINT32_C(0x40026000),
+       "general_main_cop0_read_compiled",
+       &psprecomp_generated_general_main_cop0_read_compiled},
+  };
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& entry : cases) {
+    // An asymmetric value: a rotate or byte reversal that got the direction or
+    // the shift complement wrong would still produce a plausible-looking word,
+    // so the seed must distinguish every byte position.
+    const auto seed = [](pcpu::CpuState& state) {
+      state.write_gpr(3U, UINT32_C(0x12345678));
+      state.write_gpr(11U, UINT32_C(0xdeadbeef));
+      state.cop0.cause = UINT32_C(0x00000c00);
+      state.cop0.epc = UINT32_C(0x08801234);
+    };
+
+    auto expected = likely_state(entry.pc, entry.symbol);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[entry.pc] = entry.word;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          std::string("generated scalar/COP0 reference did not retire: ") +
+              entry.symbol);
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = likely_state(entry.pc, entry.symbol);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[entry.pc] = entry.word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    const auto result = entry.entry(&runtime, &output);
+    check(result != 0,
+          std::string("generated scalar/COP0 block did not complete: ") +
+              entry.symbol + " reason " + std::to_string(output.reason));
+    check(output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.loads == 0U && memory.stores == 0U,
+          std::string("generated scalar/COP0 block miscounted: ") +
+              entry.symbol);
+    check(memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          std::string("generated scalar/COP0 block diverged from the "
+                      "interpreter: ") +
+              entry.symbol);
+  }
+}
+
 void generated_sync_differential() {
   constexpr std::uint32_t kPc = UINT32_C(0x00006600);
   constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
@@ -3047,6 +3119,7 @@ int main() {
   generated_cop1_memory_differential();
   generated_cop1_transport_differential();
   generated_sync_differential();
+  generated_scalar_and_cop0_differential();
   generated_ins_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
