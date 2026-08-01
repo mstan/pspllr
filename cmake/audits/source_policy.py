@@ -21,8 +21,8 @@ SOURCE_SUFFIXES = {
 SOURCE_NAMES = {"CMakeLists.txt"}
 
 TOP_LEVEL_FILES = {
-    ".gitignore", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md", "PLAN.md",
-    "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
+    ".gitignore", "AGENTS.md", "CLAUDE.md", "CMakeLists.txt", "DEBUG.md",
+    "PLAN.md", "PRINCIPLES.md", "README.md", "TCP.md", "build.ps1",
 }
 TOP_LEVEL_DIRECTORIES = {
     "cmake", "docs", "generated", "profiles", "recompiler", "runtime", "tests", "tools",
