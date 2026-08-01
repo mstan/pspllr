@@ -220,36 +220,40 @@ The committed regression crosses that source-1591 candidate and covers the
 one-action reference, repeat, and split-resume equivalence. Long-run static
 closure remains open beyond the executed boundary.
 
-Continuing six attempts from that `deep_group_incremental` checkpoint now
-reaches the next measured boundary. Exact `LWL` and `LWR` lowering carries the
-general Main block parser past `0x08807e6c` (`0x88820003`, `lwl v0,3(a0)`) and
-`0x08807e70` (`0x98820000`, `lwr v0,0(a0)`) inside the same terminal-bounded
-candidate window. The run stops with:
+Continuing from that `deep_group_incremental` checkpoint now crosses the
+remaining unaligned-access boundaries and then closes. Exact `LWL`, `LWR`,
+`SWL`, and `SWR` lowering admits the whole unaligned word-copy idiom in the
+frozen image:
 
-- status `RequiresPolicy`
-- 5 accepted actions
-- 1,638 graph nodes
-- source node 1,596
-- candidate `0x08807e5c`
-- obstruction PC `0x08807e78`, word `0xa8620003` (`swl v0,3(v1)`)
-- diagnostic: `"rooted worklist requires explicit ownership or grammar policy:
-  candidate window is not one supported terminal Main block: linear
-  instruction is outside the general Main block slice at 0x08807e78 word
-  0xa8620003; group attempt: lower sibling is not one supported natural alias
-  host"`
+- `0x08807e6c`: `0x88820003` (`lwl v0,3(a0)`)
+- `0x08807e70`: `0x98820000` (`lwr v0,0(a0)`)
+- `0x08807e78`: `0xa8620003` (`swl v0,3(v1)`)
+- `0x08807e7c`: the matching `swr`
 
-Crossing the `LWR` boundary moved only the reported obstruction: the accepted
-action count, node count, source node, and candidate window are unchanged from
-the previous `LWR` boundary, and the regression asserts that directly. It also
-asserts the diagnostic no longer names `0x08807e6c` or `0x08807e70`, and that
-direct, repeated, and 2+4 split/resume traversal produce identical action
-traces, identical node counts, and byte-identical emitted C.
+so the terminal-bounded candidate window at `0x08807e5c` (source node 1,596)
+is accepted rather than refused. The bounded six-action crossing accepts all
+six actions, reaches 1,639 nodes, and stays trace-identical under repeat and a
+2+4 split/resume with byte-identical emitted C.
 
-`SWL` is not reachable by reusing the existing store path.
+Continued without an artificial stop, the same run reaches **executed static
+completion**: status `Complete` after 840 actions and 2,187 nodes, strictly
+inside a 4,000-action budget. Completion here is the planner's own condition —
+every candidate in every node's frontier queue consumed — so no reachable
+candidate remains unretired in this rooted graph. The committed regression
+executes the completion run twice and asserts an identical action trace,
+identical node count, and byte-identical emitted C, and confirms the complete
+graph still plans and emits a compiled program.
+
+Scope: this is completion of the rooted discovery worklist for this root set
+from this committed checkpoint, established by execution rather than by
+argument. It is not whole-firmware discovery closure and not a milestone gate.
+Other root sets remain untouched by this measurement.
+
+`SWL`/`SWR` were not reachable by reusing the existing store path.
 `psprecomp_compiled_store` admits only naturally aligned 1-, 2-, and 4-byte
-stores: it rejects any other width outright and raises the architectural
-misaligned-store address error otherwise, which `SWL`/`SWR` must not take.
-`SWL` needs a 3-byte width at `byte_offset == 2`, and `SWR` needs one at
-`byte_offset == 1` together with an unaligned access address. Crossing that
-boundary therefore needs an additional guarded store entry point for exact
-partial stores, not a fourth caller of the existing one.
+stores and otherwise raises the architectural misaligned-store address error,
+which `SWL`/`SWR` must not take. They stage instead under a second internal
+exact-partial store contract admitting the 3-byte width with no natural
+alignment. The cached-store-lease path needed no change: it reports
+`Unsupported` for a 3-byte or unaligned request, and the staged transfer falls
+through to the authoritative byte-granular generic store.

@@ -156,6 +156,18 @@ int psprecomp_compiled_execute_main_lwl(
 int psprecomp_compiled_execute_main_lwr(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/* Executes and retires one guarded Main-CPU SWL or SWR. The runtime derives
+ * the base, source, signed displacement, access address, access size, and
+ * shifted source value from the validated live word and CPU state, and stages
+ * the transfer under the exact-partial store contract, which admits the
+ * 3-byte width and imposes no natural alignment. Generated code supplies only
+ * fetch identity. */
+int psprecomp_compiled_execute_main_swl(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_swr(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_lb(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;

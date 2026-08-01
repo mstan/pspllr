@@ -827,19 +827,30 @@ derives and atomically stores the complete existing-owner/incoming-alias
 bindings before adding the group. Replay recomputes those bindings from the
 loaded PRX and rejects missing or mutated stored evidence without graph
 output. The probe covers the one-action reference, repeat, and split-resume
-equivalence across this boundary. Exact `LWL` and then `LWR` lowering carried
-the general Main block parser past `0x08807e6c` (`lwl v0,3(a0)`) and
-`0x08807e70` (`lwr v0,0(a0)`). Six attempts from that checkpoint now stop with
-`RequiresPolicy`, 5 accepted actions, 1,638 graph nodes, source node 1,596,
-candidate `0x08807e5c`, at PC `0x08807e78` word `0xa8620003` (`swl v0,3(v1)`);
-crossing `LWR` moved only the reported obstruction, and the committed
-regression asserts the unchanged counts as well as direct/repeat/split-resume
-action-trace and emitted-C identity. `SWL` is not reachable by reusing the
-existing store path: `psprecomp_compiled_store` admits only naturally aligned
-1-, 2-, and 4-byte stores and otherwise raises the architectural
-misaligned-store address error, which `SWL`/`SWR` must not take, so crossing
-that boundary needs an additional guarded entry point for exact partial
-stores. Static worklist completion beyond the executed boundary remains open.
+equivalence across this boundary. Exact `LWL`, `LWR`, `SWL`, and `SWR`
+lowering then carried the general Main block parser across the whole unaligned
+word-copy idiom at `0x08807e6c`..`0x08807e7c`, so the terminal-bounded
+candidate window at `0x08807e5c` is accepted rather than refused. `SWL`/`SWR`
+were not reachable by reusing the existing store path: `psprecomp_compiled_store`
+admits only naturally aligned 1-, 2-, and 4-byte stores and otherwise raises
+the architectural misaligned-store address error, which `SWL`/`SWR` must not
+take, so they stage under a second internal exact-partial store contract that
+admits the 3-byte width and imposes no natural alignment. Both contracts share
+one staging body; the aligned-scalar contract is unchanged.
+
+With that idiom admitted, the rooted worklist continued from the same
+`deep_group_incremental` checkpoint reaches **executed static completion**:
+status `Complete` after 840 actions and 2,187 graph nodes, strictly inside a
+4,000-action budget, with every frontier candidate on every node consumed. The
+committed regression executes that run twice and asserts an identical action
+trace, identical node count, and byte-identical emitted C, and separately pins
+the bounded six-action crossing as repeat- and split/resume-deterministic. The
+complete graph also plans and emits a compiled program successfully.
+
+This is completion of the rooted discovery worklist for this root set from
+this committed checkpoint, measured by execution — not a claim of
+whole-firmware discovery closure, and not a milestone gate. Other root sets
+and the M0 observable gate are unaffected.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

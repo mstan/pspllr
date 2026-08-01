@@ -353,6 +353,8 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kLw ||
            instruction.id == pisa::InstructionId::kSb ||
            instruction.id == pisa::InstructionId::kSh ||
+           instruction.id == pisa::InstructionId::kSwl ||
+           instruction.id == pisa::InstructionId::kSwr ||
            instruction.id == pisa::InstructionId::kSw ||
            instruction.id == pisa::InstructionId::kMfhi ||
            instruction.id == pisa::InstructionId::kMthi ||
@@ -521,6 +523,10 @@ static CEmitResult process_main_block_c(
         instructions[delay_index].id ==
             pisa::InstructionId::kSh ||
         instructions[delay_index].id ==
+            pisa::InstructionId::kSwl ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kSwr ||
+        instructions[delay_index].id ==
             pisa::InstructionId::kSw;
     if (!is_safe_delay(instructions[delay_index], delay_index) &&
         !exact_memory_delay) {
@@ -538,7 +544,7 @@ static CEmitResult process_main_block_c(
                     "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
-                    "LW, SB, SH, or SW");
+                    "LW, SB, SH, SWL, SWR, or SW");
     }
   }
 
@@ -824,6 +830,8 @@ static CEmitResult process_main_block_c(
             instruction.id == pisa::InstructionId::kLw ||
             instruction.id == pisa::InstructionId::kSb ||
             instruction.id == pisa::InstructionId::kSh ||
+            instruction.id == pisa::InstructionId::kSwl ||
+            instruction.id == pisa::InstructionId::kSwr ||
             instruction.id == pisa::InstructionId::kSw) {
           source << indent << "if (!psprecomp_compiled_execute_main_"
                  << (instruction.id == pisa::InstructionId::kLb
@@ -846,6 +854,12 @@ static CEmitResult process_main_block_c(
                                      : instruction.id ==
                                                pisa::InstructionId::kSh
                                            ? "sh"
+                                     : instruction.id ==
+                                               pisa::InstructionId::kSwl
+                                           ? "swl"
+                                     : instruction.id ==
+                                               pisa::InstructionId::kSwr
+                                           ? "swr"
                                            : "sw")
                  << "(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "

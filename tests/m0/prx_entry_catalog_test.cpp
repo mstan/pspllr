@@ -4431,22 +4431,24 @@ void real_cpu_branch_module_entry_is_planned() {
         "deep suffix-group split-then-resume did not cross the boundary");
 
   // The next frozen continuation reaches the formerly unsupported general
-  // Main block.  Exact LWL and LWR lowering now carries its parser past both
-  // unaligned loads in the same terminal-bounded candidate window, onto the
-  // following SWL.  Because this task intentionally excludes SWL and SWR, pin
-  // that contradiction precisely: the continuation must stop at SWL without
-  // appending a partial graph node.  Crossing the LWR boundary must not move
-  // the accepted action count, node count, source node, or candidate window;
-  // only the reported obstruction advances.
-  constexpr std::size_t kDeepLwlContinuationActions = 6U;
-  constexpr std::uint32_t kDeepLwlSourceNode = 1596U;
-  constexpr std::uint32_t kDeepLwlCandidate = UINT32_C(0x08807e5c);
+  // Main block.  Exact LWL, LWR, SWL, and SWR lowering now admits the whole
+  // unaligned word-copy idiom at 0x08807e6c..0x08807e7c, so the
+  // terminal-bounded candidate window at 0x08807e5c is accepted rather than
+  // refused.  Two things are pinned here: the bounded six-action crossing
+  // stays deterministic under repeat and split/resume, and the unbounded
+  // continuation from the same checkpoint reaches executed static completion.
+  constexpr std::size_t kDeepCrossingActions = 6U;
+  constexpr std::size_t kDeepCompletionBudget = 4000U;
+  constexpr std::size_t kDeepCompletionActions = 840U;
+  constexpr std::size_t kDeepCrossingNodes = 1639U;
+  constexpr std::size_t kDeepCompletionNodes = 2187U;
   constexpr std::uint32_t kDeepLwlInstructionPc = UINT32_C(0x08807e6c);
   constexpr std::uint32_t kDeepLwlWord = UINT32_C(0x88820003);
   constexpr std::uint32_t kDeepLwrInstructionPc = UINT32_C(0x08807e70);
   constexpr std::uint32_t kDeepLwrWord = UINT32_C(0x98820000);
   constexpr std::uint32_t kDeepSwlInstructionPc = UINT32_C(0x08807e78);
   constexpr std::uint32_t kDeepSwlWord = UINT32_C(0xa8620003);
+  constexpr std::uint32_t kDeepSwrInstructionPc = UINT32_C(0x08807e7c);
   const auto read_frozen_word = [&loaded](const std::uint32_t address) {
     for (const auto& segment : loaded.segments) {
       if (address < segment.runtime_address) continue;
@@ -4460,87 +4462,107 @@ void real_cpu_branch_module_entry_is_planned() {
     }
     return UINT32_C(0);
   };
-  const auto deep_lwl_direct = pd::run_rooted_discovery_worklist(
+
+  // Bounded crossing: the six actions that previously stopped at LWR, then at
+  // SWL, are now all accepted, and stay trace-identical under repeat and a
+  // 2+4 split/resume.
+  const auto deep_cross_direct = pd::run_rooted_discovery_worklist(
       loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
-      kDeepLwlContinuationActions);
-  const auto deep_lwl_repeated = pd::run_rooted_discovery_worklist(
+      kDeepCrossingActions);
+  const auto deep_cross_repeated = pd::run_rooted_discovery_worklist(
       loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
-      kDeepLwlContinuationActions);
-  const auto deep_lwl_split_first = pd::run_rooted_discovery_worklist(
+      kDeepCrossingActions);
+  const auto deep_cross_split_first = pd::run_rooted_discovery_worklist(
       loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix, 2U);
-  const auto deep_lwl_split_resume = pd::run_rooted_discovery_worklist(
-      loaded, catalog, deep_lwl_split_first.graph, kDeepGroupPrefix, 4U);
-  std::vector<pd::RootedWorklistAction> deep_lwl_split_actions =
-      deep_lwl_split_first.actions;
-  deep_lwl_split_actions.insert(
-      deep_lwl_split_actions.end(), deep_lwl_split_resume.actions.begin(),
-      deep_lwl_split_resume.actions.end());
-  const auto deep_lwl_direct_program =
+  const auto deep_cross_split_resume = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_cross_split_first.graph, kDeepGroupPrefix, 4U);
+  std::vector<pd::RootedWorklistAction> deep_cross_split_actions =
+      deep_cross_split_first.actions;
+  deep_cross_split_actions.insert(
+      deep_cross_split_actions.end(), deep_cross_split_resume.actions.begin(),
+      deep_cross_split_resume.actions.end());
+  const auto deep_cross_direct_program =
       pd::plan_rooted_discovery_compiled_program(
-          loaded, catalog, deep_lwl_direct.graph);
-  const auto deep_lwl_repeated_program =
+          loaded, catalog, deep_cross_direct.graph);
+  const auto deep_cross_split_program =
       pd::plan_rooted_discovery_compiled_program(
-          loaded, catalog, deep_lwl_repeated.graph);
-  const auto deep_lwl_split_program =
-      pd::plan_rooted_discovery_compiled_program(
-          loaded, catalog, deep_lwl_split_resume.graph);
-  const auto deep_lwl_direct_source = pd::emit_rooted_compiled_program_c(
-      deep_lwl_direct_program, "cpu_branch_deep_lwl_continuation");
-  const auto deep_lwl_repeated_source = pd::emit_rooted_compiled_program_c(
-      deep_lwl_repeated_program, "cpu_branch_deep_lwl_continuation");
-  const auto deep_lwl_split_source = pd::emit_rooted_compiled_program_c(
-      deep_lwl_split_program, "cpu_branch_deep_lwl_continuation");
+          loaded, catalog, deep_cross_split_resume.graph);
+  const auto deep_cross_direct_source = pd::emit_rooted_compiled_program_c(
+      deep_cross_direct_program, "cpu_branch_deep_unaligned_crossing");
+  const auto deep_cross_split_source = pd::emit_rooted_compiled_program_c(
+      deep_cross_split_program, "cpu_branch_deep_unaligned_crossing");
   check(
       read_frozen_word(kDeepLwlInstructionPc) == kDeepLwlWord &&
           read_frozen_word(kDeepLwrInstructionPc) == kDeepLwrWord &&
           read_frozen_word(kDeepSwlInstructionPc) == kDeepSwlWord &&
-          deep_lwl_direct.status ==
-              pd::RootedWorklistRunStatus::RequiresPolicy &&
-          deep_lwl_direct.graph.succeeded() &&
-          deep_lwl_direct.actions.size() + 1U ==
-              kDeepLwlContinuationActions &&
-          deep_lwl_direct.graph.nodes.size() == 1638U &&
-          deep_lwl_direct.source_node_id == kDeepLwlSourceNode &&
-          deep_lwl_direct.candidate_pc == kDeepLwlCandidate &&
-          deep_lwl_direct.diagnostic.find(
-              "linear instruction is outside the general Main block slice "
-              "at 0x08807e78 word 0xa8620003") != std::string::npos &&
-          deep_lwl_direct.diagnostic.find("0x08807e6c") == std::string::npos &&
-          deep_lwl_direct.diagnostic.find("0x08807e70") == std::string::npos &&
-          deep_lwl_repeated.status == deep_lwl_direct.status &&
-          deep_lwl_repeated.graph.nodes.size() ==
-              deep_lwl_direct.graph.nodes.size() &&
-          deep_lwl_repeated.source_node_id == kDeepLwlSourceNode &&
-          deep_lwl_repeated.candidate_pc == kDeepLwlCandidate &&
-          deep_lwl_repeated.diagnostic == deep_lwl_direct.diagnostic &&
-          exact_action_trace_equal(deep_lwl_repeated.actions,
-                                   deep_lwl_direct.actions) &&
-          deep_lwl_split_first.status ==
+          deep_cross_direct.status ==
               pd::RootedWorklistRunStatus::BudgetExhausted &&
-          deep_lwl_split_resume.status ==
-              pd::RootedWorklistRunStatus::RequiresPolicy &&
-          deep_lwl_split_actions.size() + 1U ==
-              kDeepLwlContinuationActions &&
-          deep_lwl_split_resume.graph.nodes.size() ==
-              deep_lwl_direct.graph.nodes.size() &&
-          deep_lwl_split_resume.source_node_id == kDeepLwlSourceNode &&
-          deep_lwl_split_resume.candidate_pc == kDeepLwlCandidate &&
-          deep_lwl_split_resume.diagnostic == deep_lwl_direct.diagnostic &&
-          exact_action_trace_equal(deep_lwl_split_actions,
-                                   deep_lwl_direct.actions) &&
-          deep_lwl_direct_program.succeeded() &&
-          deep_lwl_repeated_program.succeeded() &&
-          deep_lwl_split_program.succeeded() &&
-          deep_lwl_direct_source.succeeded() &&
-          deep_lwl_repeated_source.succeeded() &&
-          deep_lwl_split_source.succeeded() &&
-          deep_lwl_direct_source.source == deep_lwl_repeated_source.source &&
-          deep_lwl_direct_source.source == deep_lwl_split_source.source,
-      "six-attempt LWL/LWR continuation did not deterministically expose the "
-      "next unsupported SWL boundary without a partial graph node: nodes=" +
-      std::to_string(deep_lwl_direct.graph.nodes.size()) + " actions=" +
-      std::to_string(deep_lwl_direct.actions.size()) + " diagnostic=" +
-      deep_lwl_direct.diagnostic);
+          deep_cross_direct.graph.succeeded() &&
+          deep_cross_direct.actions.size() == kDeepCrossingActions &&
+          deep_cross_direct.graph.nodes.size() == kDeepCrossingNodes &&
+          deep_cross_repeated.status == deep_cross_direct.status &&
+          deep_cross_repeated.graph.nodes.size() ==
+              deep_cross_direct.graph.nodes.size() &&
+          exact_action_trace_equal(deep_cross_repeated.actions,
+                                   deep_cross_direct.actions) &&
+          deep_cross_split_first.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          deep_cross_split_resume.status ==
+              pd::RootedWorklistRunStatus::BudgetExhausted &&
+          deep_cross_split_actions.size() == kDeepCrossingActions &&
+          deep_cross_split_resume.graph.nodes.size() ==
+              deep_cross_direct.graph.nodes.size() &&
+          exact_action_trace_equal(deep_cross_split_actions,
+                                   deep_cross_direct.actions) &&
+          deep_cross_direct_source.succeeded() &&
+          deep_cross_split_source.succeeded() &&
+          deep_cross_direct_source.source == deep_cross_split_source.source,
+      "unaligned-idiom crossing was not deterministic: nodes=" +
+          std::to_string(deep_cross_direct.graph.nodes.size()) + " actions=" +
+          std::to_string(deep_cross_direct.actions.size()) + " swr_word=" +
+          std::to_string(read_frozen_word(kDeepSwrInstructionPc)) +
+          " diagnostic=" + deep_cross_direct.diagnostic);
+
+  // Executed static completion. This is a measured run, not an inference: the
+  // worklist retires every reachable candidate from this checkpoint, reports
+  // Complete strictly inside its budget, and a second identical run
+  // reproduces its exact action trace, node count, and emitted C.
+  const auto deep_complete_direct = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
+      kDeepCompletionBudget);
+  const auto deep_complete_repeated = pd::run_rooted_discovery_worklist(
+      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
+      kDeepCompletionBudget);
+  const auto deep_complete_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, deep_complete_direct.graph);
+  const auto deep_complete_repeat_program =
+      pd::plan_rooted_discovery_compiled_program(
+          loaded, catalog, deep_complete_repeated.graph);
+  const auto deep_complete_source = pd::emit_rooted_compiled_program_c(
+      deep_complete_program, "cpu_branch_deep_static_completion");
+  const auto deep_complete_repeat_source = pd::emit_rooted_compiled_program_c(
+      deep_complete_repeat_program, "cpu_branch_deep_static_completion");
+  check(
+      deep_complete_direct.status == pd::RootedWorklistRunStatus::Complete &&
+          deep_complete_direct.graph.succeeded() &&
+          deep_complete_direct.actions.size() == kDeepCompletionActions &&
+          deep_complete_direct.graph.nodes.size() == kDeepCompletionNodes &&
+          deep_complete_direct.actions.size() < kDeepCompletionBudget &&
+          deep_complete_repeated.status == deep_complete_direct.status &&
+          deep_complete_repeated.actions.size() ==
+              deep_complete_direct.actions.size() &&
+          deep_complete_repeated.graph.nodes.size() ==
+              deep_complete_direct.graph.nodes.size() &&
+          exact_action_trace_equal(deep_complete_repeated.actions,
+                                   deep_complete_direct.actions) &&
+          deep_complete_source.succeeded() &&
+          deep_complete_repeat_source.succeeded() &&
+          deep_complete_source.source == deep_complete_repeat_source.source,
+      "rooted worklist did not reach reproducible static completion: nodes=" +
+          std::to_string(deep_complete_direct.graph.nodes.size()) +
+          " actions=" + std::to_string(deep_complete_direct.actions.size()) +
+          " diagnostic=" + deep_complete_direct.diagnostic);
 
   // Rejection paths at the new depth: zero budget and a tampered supplied
   // graph must both fail closed at run entry without any accumulated

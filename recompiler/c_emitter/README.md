@@ -105,11 +105,21 @@ address itself, takes `4 - byte_offset` bytes, and merges them into the low
 bytes. Both read the base before staging the destination, so `rs == rt` uses
 the pre-instruction base, and both perform the authoritative access when the
 destination is `zero` without writing GPR zero. No shift, mask, or merge
-arithmetic appears in generated C. `SWL` and `SWR` are deliberately excluded:
-they need a 3-byte width, and an unaligned access address for `SWR`, which the
-`psprecomp_compiled_store` contract rejects. It admits only naturally aligned
-1-, 2-, and 4-byte stores and otherwise raises the architectural
-misaligned-store address error, which `SWL`/`SWR` must not take.
+arithmetic appears in generated C.
+
+`SWL` and `SWR` use one shared exact helper parameterised only by which
+opcode it accepts. `SWL` aligns its access down to the containing word,
+transfers `byte_offset + 1` bytes, and supplies the high bytes of the source;
+`SWR` accesses the unaligned effective address itself, transfers
+`4 - byte_offset` bytes, and supplies the low bytes. The shifted source is
+passed unmasked and the transfer width discards the bytes above it, matching
+the interpreter. The source is read before the transfer is staged, so
+`rs == rt` uses the pre-instruction source. No shift, mask, address, width,
+or value arithmetic appears in generated C. These stage under an internal
+exact-partial store contract that admits the 3-byte width and imposes no
+natural alignment; the architectural aligned-scalar contract used by `SB`,
+`SH`, and `SW` is unchanged and still raises the misaligned-store address
+error.
 
 `emit_main_shared_block_c` uses that same complete validation pass for one
 owner with multiple ordinary entry PCs. It canonicalizes the entry set,

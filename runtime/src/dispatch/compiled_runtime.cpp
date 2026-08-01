@@ -987,6 +987,23 @@ int reject_exact_opcode(PspCompiledRuntime::Impl& impl,
               0U, pc, expected_word);
 }
 
+// Which store-width contract a staged store is held to. AlignedScalar is the
+// architectural SB/SH/SW contract: exactly 1, 2, or 4 bytes, naturally
+// aligned, raising the misaligned-store address error otherwise.
+// ExactPartial additionally admits the 3-byte width and imposes no natural
+// alignment, because the SWL/SWR transfer width is derived from the effective
+// address and a partial transfer has no natural alignment to violate.
+enum class StoreWidthContract { AlignedScalar, ExactPartial };
+
+// Not noexcept: the memory classification and lease callbacks may throw, and
+// the extern "C" entry points below own the single catch that converts a host
+// exception into a structured exit. Marking these helpers noexcept would
+// terminate instead of unwinding to that handler.
+int stage_exact_store(PspCompiledRuntime::Impl& impl, std::uint32_t address,
+                      std::uint32_t value, std::uint32_t size,
+                      StoreWidthContract contract,
+                      PspCompiledExitV1* output);
+
 std::uint32_t exact_memory_address(
     const PspCompiledRuntime::Impl& impl) noexcept {
   const auto base_index =
@@ -1529,6 +1546,93 @@ extern "C" int psprecomp_compiled_execute_main_sh(
       return 0;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+namespace {
+
+// Shared exact lowering for the two partial-word stores. Both derive every
+// operand from the validated live word and CPU state; the caller supplies
+// only which opcode it is willing to accept. SWL aligns the access down to
+// the containing word, transfers byte_offset + 1 bytes, and supplies the
+// high bytes of rt; SWR accesses the unaligned effective address itself,
+// transfers 4 - byte_offset bytes, and supplies the low bytes. This matches
+// the interpreter's shared kSwl/kSwr case exactly, including passing the
+// shifted source through unmasked and letting the memory width discard the
+// bytes above it.
+int execute_main_partial_store(PspCompiledRuntime::Impl& impl,
+                               const std::uint32_t pc,
+                               const std::uint32_t expected_word,
+                               const bool left,
+                               PspCompiledExitV1* const output) {
+  if (!impl.entered || impl.instruction_active) {
+    return begin_instruction_impl(impl, pc, expected_word,
+                                  ExactLikelyControl::None, *output);
+  }
+  if (require_dispatch_identity(impl, *output) == 0) return 0;
+  if (impl.state.core != pcpu::CoreId::Main) {
+    return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+  }
+  if (begin_instruction_impl(impl, pc, expected_word,
+                             ExactLikelyControl::None, *output) == 0) {
+    return 0;
+  }
+  const auto required = left ? pallegrex::InstructionId::kSwl
+                             : pallegrex::InstructionId::kSwr;
+  if (impl.instruction == nullptr || impl.instruction->id != required) {
+    return reject_exact_opcode(impl, *output, pc, expected_word);
+  }
+  if (impl.pending_gpr_mask != 0U || impl.pending_store) {
+    return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+  }
+  const auto source_index =
+      static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+  // The source is read before any transfer is staged, so rs == rt uses the
+  // pre-instruction source value.
+  const auto address = exact_memory_address(impl);
+  const auto byte_offset = address & 3U;
+  const auto size = left ? byte_offset + 1U : 4U - byte_offset;
+  const auto access_address = left ? address & ~UINT32_C(3) : address;
+  const auto shift = left ? (3U - byte_offset) * 8U : 0U;
+  const auto value = impl.state.read_gpr(source_index) >> shift;
+  if (stage_exact_store(impl, access_address, value, size,
+                        StoreWidthContract::ExactPartial, output) == 0) {
+    return 0;
+  }
+  return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+}
+
+}  // namespace
+
+extern "C" int psprecomp_compiled_execute_main_swl(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    return execute_main_partial_store(*runtime->impl_, pc, expected_word,
+                                      true, output);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_swr(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    return execute_main_partial_store(*runtime->impl_, pc, expected_word,
+                                      false, output);
   } catch (...) {
     return host_exception(
         runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
@@ -2083,6 +2187,94 @@ extern "C" int psprecomp_compiled_write_gpr(
   }
 }
 
+namespace {
+
+int stage_exact_store(PspCompiledRuntime::Impl& impl,
+                      const std::uint32_t address, const std::uint32_t value,
+                      const std::uint32_t size,
+                      const StoreWidthContract contract,
+                      PspCompiledExitV1* const output) {
+  if (require_active(impl, *output) == 0) return 0;
+  // The scalar contract admits only the three architectural widths; the
+  // exact-partial contract additionally admits the 3-byte width that SWL
+  // and SWR derive, and imposes no natural alignment because a partial
+  // unaligned transfer has none.
+  const bool width_supported =
+      contract == StoreWidthContract::AlignedScalar
+          ? (size == 1U || size == 2U || size == 4U)
+          : (size >= 1U && size <= 4U);
+  if (impl.pending_store || !width_supported) {
+    return fail(impl, *output,
+                PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, size, address);
+  }
+  if (contract == StoreWidthContract::AlignedScalar &&
+      (address & (size - 1U)) != 0U) {
+    if (captured_misaligned_sw_matches(impl, address, size)) {
+      return captured_fetch_exit(
+          impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+          static_cast<std::uint32_t>(
+              pcpu::MemoryFaultKind::AddressError),
+          address, impl.captured_expected_word);
+    }
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                static_cast<std::uint32_t>(
+                    pcpu::MemoryFaultKind::AddressError),
+                address);
+  }
+  if (!abandon_captured_fetch(impl)) {
+    return fail(impl, *output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+  }
+  impl.pending_store = true;
+  impl.store_address = address;
+  impl.store_value = value;
+  impl.store_size = size;
+  if (impl.dispatch_claimed) {
+    const auto lease_status = impl.memory.acquire_cached_store_lease(
+        impl.dispatch_token, impl.state, address, size,
+        impl.store_lease);
+    switch (lease_status) {
+      case pcpu::MemoryCapabilityStatus::Unsupported:
+        impl.store_leased = false;
+        break;
+      case pcpu::MemoryCapabilityStatus::Rejected:
+        return fail(
+            impl, *output,
+            PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH, 0U,
+            address);
+      case pcpu::MemoryCapabilityStatus::Success:
+        impl.store_leased = true;
+        break;
+      default:
+        return fail(
+            impl, *output,
+            PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH, 0U,
+            address);
+    }
+  }
+  if (!impl.store_leased) {
+    const auto canonical = impl.memory.cached_main_ram_span_offset(
+        impl.state, address, size);
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (canonical.has_value()) {
+      impl.store_classified = true;
+      impl.store_canonical_address = *canonical;
+      impl.store_invocation_generation = impl.invocation_generation;
+      impl.store_core = impl.state.core;
+      impl.store_privilege = *current_dispatch_privilege(impl);
+      impl.store_memory = &impl.memory;
+    }
+  }
+  initialize_exit(*output);
+  return 1;
+}
+
+}  // namespace
+
 extern "C" int psprecomp_compiled_store(
     PspCompiledRuntime* runtime, const std::uint32_t address,
     const std::uint32_t value, const std::uint32_t size,
@@ -2091,75 +2283,8 @@ extern "C" int psprecomp_compiled_store(
     if (!ready(runtime, output)) {
       return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
-    auto& impl = *runtime->impl_;
-    if (require_active(impl, *output) == 0) return 0;
-    if (impl.pending_store || (size != 1U && size != 2U && size != 4U)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION, size, address);
-    }
-    if ((address & (size - 1U)) != 0U) {
-      if (captured_misaligned_sw_matches(impl, address, size)) {
-        return captured_fetch_exit(
-            impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
-            static_cast<std::uint32_t>(
-                pcpu::MemoryFaultKind::AddressError),
-            address, impl.captured_expected_word);
-      }
-      if (!abandon_captured_fetch(impl)) {
-        return fail(impl, *output,
-                    PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
-      }
-      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
-                  static_cast<std::uint32_t>(
-                      pcpu::MemoryFaultKind::AddressError),
-                  address);
-    }
-    if (!abandon_captured_fetch(impl)) {
-      return fail(impl, *output,
-                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
-    }
-    impl.pending_store = true;
-    impl.store_address = address;
-    impl.store_value = value;
-    impl.store_size = size;
-    if (impl.dispatch_claimed) {
-      const auto lease_status = impl.memory.acquire_cached_store_lease(
-          impl.dispatch_token, impl.state, address, size,
-          impl.store_lease);
-      switch (lease_status) {
-        case pcpu::MemoryCapabilityStatus::Unsupported:
-          impl.store_leased = false;
-          break;
-        case pcpu::MemoryCapabilityStatus::Rejected:
-          return fail(
-              impl, *output,
-              PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH, 0U,
-              address);
-        case pcpu::MemoryCapabilityStatus::Success:
-          impl.store_leased = true;
-          break;
-        default:
-          return fail(
-              impl, *output,
-              PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH, 0U,
-              address);
-      }
-    }
-    if (!impl.store_leased) {
-      const auto canonical = impl.memory.cached_main_ram_span_offset(
-          impl.state, address, size);
-      if (require_dispatch_identity(impl, *output) == 0) return 0;
-      if (canonical.has_value()) {
-        impl.store_classified = true;
-        impl.store_canonical_address = *canonical;
-        impl.store_invocation_generation = impl.invocation_generation;
-        impl.store_core = impl.state.core;
-        impl.store_privilege = *current_dispatch_privilege(impl);
-        impl.store_memory = &impl.memory;
-      }
-    }
-    initialize_exit(*output);
-    return 1;
+    return stage_exact_store(*runtime->impl_, address, value, size,
+                             StoreWidthContract::AlignedScalar, output);
   } catch (...) {
     return host_exception(runtime != nullptr && runtime->valid()
                               ? runtime->impl_.get()

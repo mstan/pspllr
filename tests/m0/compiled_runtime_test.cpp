@@ -28,6 +28,10 @@ static_assert(noexcept(
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lwr(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
+    psprecomp_compiled_execute_main_swl(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
+    psprecomp_compiled_execute_main_swr(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
     psprecomp_compiled_execute_main_lb(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lbu(nullptr, 0U, 0U, nullptr)));
@@ -319,6 +323,8 @@ class TestMemory final : public pcpu::Memory {
       return false;
     }
     words[address] = value;
+    last_store_address = address;
+    last_store_value = value;
     last_store_size = size;
     return true;
   }
@@ -354,6 +360,8 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t store_count{};
   std::uint32_t last_load_address{};
   std::uint32_t last_load_size{};
+  std::uint32_t last_store_address{};
+  std::uint32_t last_store_value{};
   std::uint32_t last_store_size{};
   static constexpr std::uint64_t kDispatchMagic = UINT64_C(0x4453505445535431);
   static constexpr std::uint64_t kLeaseMagic = UINT64_C(0x4c53455445535431);
@@ -2287,6 +2295,679 @@ void exact_main_lwr_atomic_tests() {
   }
 }
 
+void exact_main_swl_swr_atomic_tests() {
+  constexpr std::uint32_t kSwlBase = UINT32_C(0xa8220000);
+  constexpr std::uint32_t kSwrBase = UINT32_C(0xb8220000);
+  constexpr std::uint32_t kSwlNegative = UINT32_C(0xa822ffff);
+  constexpr std::uint32_t kSwrNegative = UINT32_C(0xb822ffff);
+  constexpr std::uint32_t kSwlAlias = UINT32_C(0xa8210001);
+  constexpr std::uint32_t kSwrAlias = UINT32_C(0xb8210001);
+  constexpr std::uint32_t kSwlZero = UINT32_C(0xa8200002);
+  constexpr std::uint32_t kSwrZero = UINT32_C(0xb8200002);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kSw = UINT32_C(0xac620000);  // sw v0, 0(v1)
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x2000);
+  constexpr std::uint32_t kOldValue = UINT32_C(0x11223344);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1a. All four SWL byte offsets. The access address is always the
+  // containing word (address & ~3), the size is byte_offset + 1, and the
+  // stored value is the source shifted right by (3 - byte_offset) * 8,
+  // unmasked. Expected values are hand-derived from kOldValue's bytes so
+  // this does not simply re-run production's own shift formula.
+  struct SwlCase final {
+    std::uint32_t byte_offset;
+    std::uint32_t expected_value;
+  };
+  const std::array<SwlCase, 4U> swl_cases{{
+      {0U, UINT32_C(0x00000011)},
+      {1U, UINT32_C(0x00001122)},
+      {2U, UINT32_C(0x00112233)},
+      {3U, kOldValue},
+  }};
+  for (const auto& test : swl_cases) {
+    const auto pc = UINT32_C(0x7600) + test.byte_offset * 4U;
+    const auto word = kSwlBase | test.byte_offset;
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = word;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "SWL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected_memory.last_store_address == kDataAddress &&
+              expected_memory.last_store_size == test.byte_offset + 1U &&
+              expected_memory.last_store_value == test.expected_value,
+          "SWL interpreter reference stored an unexpected access");
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main SWL did not derive, store, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              memory.fetch_count == 1U && memory.store_count == 1U &&
+              memory.last_store_address == kDataAddress &&
+              memory.last_store_size == test.byte_offset + 1U &&
+              memory.last_store_value == test.expected_value &&
+              output.retired_instructions == 1U,
+          "exact Main SWL access or value diverged from interpreter");
+  }
+
+  // 1b. All four SWR byte offsets. The access address is the unaligned
+  // address itself, the size is 4 - byte_offset, and the stored value is
+  // the full, unshifted source (SWR's shift is always 0).
+  const std::array<std::uint32_t, 4U> swr_offsets{{0U, 1U, 2U, 3U}};
+  for (const auto byte_offset : swr_offsets) {
+    const auto pc = UINT32_C(0x7620) + byte_offset * 4U;
+    const auto word = kSwrBase | byte_offset;
+    const auto access_address = kDataAddress + byte_offset;
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = word;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "SWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected_memory.last_store_address == access_address &&
+              expected_memory.last_store_size == 4U - byte_offset &&
+              expected_memory.last_store_value == kOldValue,
+          "SWR interpreter reference stored an unexpected access");
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main SWR did not derive, store, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              memory.fetch_count == 1U && memory.store_count == 1U &&
+              memory.last_store_address == access_address &&
+              memory.last_store_size == 4U - byte_offset &&
+              memory.last_store_value == kOldValue &&
+              output.retired_instructions == 1U,
+          "exact Main SWR access or value diverged from interpreter");
+  }
+
+  {
+    // 2a. Negative-displacement SWL wraps its effective address; byte
+    // offset 3 selects size 4 and no shift, so the unmasked source is
+    // stored whole at the word containing 0xffffffff.
+    const auto pc = UINT32_C(0x7640);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, 0U);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwlNegative;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "wrapping SWL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, 0U);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = kSwlNegative;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlNegative, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "negative-displacement SWL was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_store_address == UINT32_C(0xfffffffc) &&
+              memory.last_store_size == 4U &&
+              memory.last_store_value == kOldValue,
+          "negative-displacement SWL did not wrap its effective address");
+  }
+
+  {
+    // 2b. Negative-displacement SWR: byte offset 3 selects size 1 at the
+    // unaligned wrapped address itself.
+    const auto pc = UINT32_C(0x7650);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, 0U);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwrNegative;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "wrapping SWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, 0U);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = kSwrNegative;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrNegative, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "negative-displacement SWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_store_address == UINT32_C(0xffffffff) &&
+              memory.last_store_size == 1U &&
+              memory.last_store_value == kOldValue,
+          "negative-displacement SWR did not use its unaligned address");
+  }
+
+  {
+    // 3a. rs == rt SWL. A store has no write-back, so this proves the
+    // helper reads the shared base/source register exactly once and
+    // derives both the address and the value from that one value.
+    const auto pc = UINT32_C(0x7660);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwlAlias;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "rs==rt SWL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kSwlAlias;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlAlias, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "rs==rt SWL was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_store_address == kDataAddress &&
+              memory.last_store_size == 2U &&
+              memory.last_store_value == (kDataAddress >> 16U),
+          "rs==rt SWL did not use its pre-instruction source value");
+  }
+
+  {
+    // 3b. rs == rt SWR.
+    const auto pc = UINT32_C(0x7670);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwrAlias;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "rs==rt SWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kSwrAlias;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrAlias, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "rs==rt SWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_store_address == kDataAddress + 1U &&
+              memory.last_store_size == 3U &&
+              memory.last_store_value == kDataAddress,
+          "rs==rt SWR did not use its pre-instruction source value");
+  }
+
+  {
+    // 4a. rt == zero SWL: GPR zero reads as 0, so the stored value must be
+    // 0 >> shift == 0, but the store must still occur at the derived
+    // address and size.
+    const auto pc = UINT32_C(0x7680);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwlZero;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "rt==zero SWL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kSwlZero;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "rt==zero SWL was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_gpr(0U) == 0U && memory.store_count == 1U &&
+              memory.last_store_address == kDataAddress &&
+              memory.last_store_size == 3U && memory.last_store_value == 0U,
+          "rt==zero SWL skipped its authoritative store or stored garbage");
+  }
+
+  {
+    // 4b. rt == zero SWR.
+    const auto pc = UINT32_C(0x7690);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kSwrZero;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "rt==zero SWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kSwrZero;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "rt==zero SWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_gpr(0U) == 0U && memory.store_count == 1U &&
+              memory.last_store_address == kDataAddress + 2U &&
+              memory.last_store_size == 2U && memory.last_store_value == 0U,
+          "rt==zero SWR skipped its authoritative store or stored garbage");
+  }
+
+  {
+    // 5a. Store-fault atomicity for SWL: Memory rejects the store, so no
+    // architectural state may change and the captured fetch must be
+    // abandoned with dispatch released.
+    const auto pc = UINT32_C(0x76a0);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.reject_stores = true;
+    memory.words[pc] = kSwlBase | 1U;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlBase | 1U, &output) == 0,
+          "faulting SWL was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                  "faulting SWL exit");
+    check(same_architectural_state(state, before) &&
+              output.detail == static_cast<std::uint32_t>(
+                                   pcpu::MemoryFaultKind::AddressError) &&
+              output.address == kDataAddress && memory.store_count == 1U &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending && runtime.quiescent_for_handoff(),
+          "faulted SWL partially committed or retained dispatch state");
+  }
+
+  {
+    // 5b. Store-fault atomicity for SWR.
+    const auto pc = UINT32_C(0x76b0);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.reject_stores = true;
+    memory.words[pc] = kSwrBase | 1U;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrBase | 1U, &output) == 0,
+          "faulting SWR was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                  "faulting SWR exit");
+    check(same_architectural_state(state, before) &&
+              output.detail == static_cast<std::uint32_t>(
+                                   pcpu::MemoryFaultKind::AddressError) &&
+              output.address == kDataAddress + 1U &&
+              memory.store_count == 1U && memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending && runtime.quiescent_for_handoff(),
+          "faulted SWR partially committed or retained dispatch state");
+  }
+
+  {
+    // 6a. Content mismatch for SWL: the captured fetch replay must be
+    // preserved and no store performed.
+    const auto pc = UINT32_C(0x76c0);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlBase, &output) == 0,
+          "changed live SWL word was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "changed SWL word exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == kAddiu && output.expected_word == kSwlBase &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U && memory.capture_pending &&
+              memory.store_count == 0U && !runtime.quiescent_for_handoff(),
+          "changed SWL word lost captured-fetch replay or exposed effects");
+  }
+
+  {
+    // 6b. Content mismatch for SWR.
+    const auto pc = UINT32_C(0x76d0);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrBase, &output) == 0,
+          "changed live SWR word was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "changed SWR word exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == kAddiu && output.expected_word == kSwrBase &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U && memory.capture_pending &&
+              memory.store_count == 0U && !runtime.quiescent_for_handoff(),
+          "changed SWR word lost captured-fetch replay or exposed effects");
+  }
+
+  {
+    // 7a. Wrong opcode: the SWL helper must reject a non-SWL instruction.
+    const auto pc = UINT32_C(0x76e0);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kAddiu, &output) == 0,
+          "wrong opcode was accepted by the SWL helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong SWL helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "wrong SWL helper opcode retained replay or staged effects");
+  }
+
+  {
+    // 7b. Wrong opcode: the SWR helper must reject a non-SWR instruction.
+    const auto pc = UINT32_C(0x76f0);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kAddiu, &output) == 0,
+          "wrong opcode was accepted by the SWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong SWR helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "wrong SWR helper opcode retained replay or staged effects");
+  }
+
+  {
+    // 7c. The SWL and SWR helpers must not accept each other's opcode: a
+    // canonical SWR word driven through the SWL helper is rejected too.
+    const auto pc = UINT32_C(0x7700);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kSwrBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwrBase, &output) == 0,
+          "SWR opcode was accepted by the SWL helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "SWR-through-SWL helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "SWR-through-SWL helper opcode retained replay or staged effects");
+  }
+
+  {
+    // 7d. Symmetric case: a canonical SWL word driven through the SWR
+    // helper is rejected too.
+    const auto pc = UINT32_C(0x7710);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kSwlBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwlBase, &output) == 0,
+          "SWL opcode was accepted by the SWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "SWL-through-SWR helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "SWL-through-SWR helper opcode retained replay or staged effects");
+  }
+
+  {
+    // 8a. Active-instruction misuse for SWL.
+    const auto pc = UINT32_C(0x7720);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kSwlBase;
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, pc, kSwlBase, &output) != 0 &&
+              psprecomp_compiled_write_gpr(
+                  &runtime, 2U, UINT32_C(0xdeadbeef), &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlBase, &output) == 0,
+          "SWL helper accepted an active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction SWL exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 1U &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "active-instruction SWL exposed staged architectural state");
+  }
+
+  {
+    // 8b. Active-instruction misuse for SWR.
+    const auto pc = UINT32_C(0x7730);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kSwrBase;
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, pc, kSwrBase, &output) != 0 &&
+              psprecomp_compiled_write_gpr(
+                  &runtime, 2U, UINT32_C(0xdeadbeef), &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrBase, &output) == 0,
+          "SWR helper accepted an active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction SWR exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 1U &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "active-instruction SWR exposed staged architectural state");
+  }
+
+  {
+    // 8c. Media Engine must not enter the exact Main SWL helper.
+    const auto pc = UINT32_C(0x7740);
+    auto state = state_at(pc);
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kSwlBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swl(
+                  &runtime, pc, kSwlBase, &output) == 0,
+          "Media Engine entered the exact Main SWL helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact Main SWL profile exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 0U &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "SWL profile rejection reached memory or retained authority");
+  }
+
+  {
+    // 8d. Media Engine must not enter the exact Main SWR helper.
+    const auto pc = UINT32_C(0x7750);
+    auto state = state_at(pc);
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kSwrBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swr(
+                  &runtime, pc, kSwrBase, &output) == 0,
+          "Media Engine entered the exact Main SWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact Main SWR profile exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 0U &&
+              memory.store_count == 0U && runtime.quiescent_for_handoff(),
+          "SWR profile rejection reached memory or retained authority");
+  }
+
+  {
+    // 9a. Regression guard: a genuinely misaligned SW must still produce
+    // the architectural store address error through
+    // psprecomp_compiled_store, unaffected by the ExactPartial contract
+    // added for SWL/SWR.
+    const auto pc = UINT32_C(0x7760);
+    auto state = state_at(pc);
+    const auto before_gpr = state.gpr;
+    TestMemory memory;
+    memory.words[pc] = kSw;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(&runtime, pc, kSw,
+                                                   &output) != 0 &&
+              psprecomp_compiled_store(&runtime, UINT32_C(0x8001),
+                                       UINT32_C(0xabcdef01), 4U,
+                                       &output) == 0,
+          "misaligned aligned-scalar store reached Memory");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                  "misaligned aligned-scalar store exit");
+    check(state.pc == pc && state.retired_cycles == 0U &&
+              state.gpr == before_gpr && memory.store_count == 0U,
+          "misaligned aligned-scalar store exposed partial effects");
+  }
+
+  {
+    // 9b. Regression guard: width 3 through the public aligned-scalar
+    // entry point psprecomp_compiled_store must still be rejected
+    // PROTOCOL_VIOLATION; only the ExactPartial contract used internally
+    // by SWL/SWR admits that width.
+    const auto pc = UINT32_C(0x7770);
+    auto state = state_at(pc);
+    const auto before_gpr = state.gpr;
+    TestMemory memory;
+    memory.words[pc] = kSw;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(&runtime, pc, kSw,
+                                                   &output) != 0 &&
+              psprecomp_compiled_store(&runtime, UINT32_C(0x8000), 1U, 3U,
+                                       &output) == 0,
+          "aligned-scalar entry point accepted width 3");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "aligned-scalar width-3 exit");
+    check(state.pc == pc && state.retired_cycles == 0U &&
+              state.gpr == before_gpr && memory.store_count == 0U,
+          "aligned-scalar width-3 rejection changed state");
+  }
+}
+
 void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kAddiu =
       UINT32_C(0x24020009);  // addiu v0,zero,9
@@ -3691,6 +4372,7 @@ int main() {
   exact_main_lw_sw_atomic_tests();
   exact_main_lwl_atomic_tests();
   exact_main_lwr_atomic_tests();
+  exact_main_swl_swr_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();

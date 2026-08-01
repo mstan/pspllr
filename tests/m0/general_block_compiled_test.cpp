@@ -104,6 +104,10 @@ extern "C" int psprecomp_generated_general_main_lwl_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_lwr_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_swl_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_swr_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_host(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_suffix(
@@ -182,17 +186,30 @@ class TestMemory final : public pcpu::Memory {
              const std::uint32_t value, const std::uint32_t size,
              pcpu::MemoryFault& fault) override {
     ++stores;
-    if ((size != 1U && size != 2U && size != 4U) ||
+    // Size 3 is the ExactPartial store width SWL/SWR derive for
+    // byte_offset == 2 (SWL) or byte_offset == 1 (SWR): both the
+    // interpreter and the compiled runtime issue it at an inherently
+    // unaligned address by construction, so this fake must accept it with
+    // no alignment check, mirroring the runtime's ExactPartial store
+    // contract. Only the 2- and 4-byte aligned-scalar stores (SH/SW) carry
+    // a hardware alignment requirement on this path; that rejection is
+    // unchanged.
+    if ((size < 1U || size > 4U) ||
         (size == 2U && (address & 1U) != 0U) ||
         (size == 4U && (address & 3U) != 0U)) {
       fault = {pcpu::MemoryFaultKind::AddressError, address,
                "invalid scalar store"};
       return false;
     }
-    words[address] =
+    const std::uint32_t stored =
         size == 1U ? value & UINT32_C(0xff)
                    : size == 2U ? value & UINT32_C(0xffff)
-                                : value;
+                                : size == 3U ? value & UINT32_C(0xffffff)
+                                             : value;
+    words[address] = stored;
+    last_store_address = address;
+    last_store_size = size;
+    last_store_value = stored;
     return true;
   }
 
@@ -216,6 +233,9 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t stores{};
   std::uint32_t last_load_address{};
   std::uint32_t last_load_size{};
+  std::uint32_t last_store_address{};
+  std::uint32_t last_store_size{};
+  std::uint32_t last_store_value{};
 
  private:
   bool read(const std::uint32_t address, std::uint32_t& value,
@@ -2451,6 +2471,184 @@ void generated_lwr_differential() {
   }
 }
 
+void generated_swl_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00005e00);
+  constexpr std::uint32_t kWord = UINT32_C(0xa8890003);  // swl t1,3(a0)
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x00006200);
+  constexpr std::uint32_t kOldMemoryValue = UINT32_C(0x11223344);
+  constexpr std::uint32_t kSourceValue = UINT32_C(0xdeadbeef);
+
+  struct Case final {
+    std::uint32_t byte_offset;
+    std::uint32_t base;
+    std::uint32_t access_address;
+    std::uint32_t size;
+    std::uint32_t expected_stored;
+  };
+  // SWL aligns its access down to the word containing the effective
+  // address and transfers byte_offset + 1 bytes taken from the high end
+  // of rt (shift = (3 - byte_offset) * 8), unmasked before the store
+  // narrows it. The fixed instruction word is swl t1,3(a0), so
+  // base = access_address + byte_offset - 3 places the effective address
+  // (base + 3) at access_address + byte_offset.
+  const std::array<Case, 4U> cases{{
+      {0U, kDataAddress - 3U, kDataAddress, 1U, UINT32_C(0x000000de)},
+      {1U, kDataAddress - 2U, kDataAddress, 2U, UINT32_C(0x0000dead)},
+      {2U, kDataAddress - 1U, kDataAddress, 3U, UINT32_C(0x00deadbe)},
+      {3U, kDataAddress, kDataAddress, 4U, UINT32_C(0xdeadbeef)},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    check((test.base + UINT32_C(3)) == kDataAddress + test.byte_offset,
+          "SWL case base/imm(3) did not produce the intended effective "
+          "address");
+    check(((kDataAddress + test.byte_offset) & 3U) == test.byte_offset,
+          "SWL case effective address did not carry the intended byte "
+          "offset");
+    check((kDataAddress + test.byte_offset) - test.byte_offset ==
+              test.access_address,
+          "SWL case access address was not the word containing the "
+          "effective address");
+    check(test.size == test.byte_offset + UINT32_C(1),
+          "SWL case size did not match byte_offset + 1");
+    const auto shift = (UINT32_C(3) - test.byte_offset) * UINT32_C(8);
+    const std::uint32_t independent_shifted = kSourceValue >> shift;
+    const std::uint32_t independent_stored =
+        test.size == 1U ? independent_shifted & UINT32_C(0xff)
+        : test.size == 2U ? independent_shifted & UINT32_C(0xffff)
+        : test.size == 3U ? independent_shifted & UINT32_C(0xffffff)
+                          : independent_shifted;
+    check(independent_stored == test.expected_stored,
+          "SWL case independent shift/mask derivation disagreed with the "
+          "declared expectation");
+
+    auto expected = likely_state(kPc, "general_main_swl_compiled");
+    expected.write_gpr(4U, test.base);
+    expected.write_gpr(9U, kSourceValue);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[test.access_address] = kOldMemoryValue;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "generated SWL interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected_memory.words[test.access_address] ==
+              test.expected_stored,
+          "independent SWL store derivation disagreed with the "
+          "interpreter reference");
+
+    auto compiled = likely_state(kPc, "general_main_swl_compiled");
+    compiled.write_gpr(4U, test.base);
+    compiled.write_gpr(9U, kSourceValue);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[test.access_address] = kOldMemoryValue;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_swl_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.stores == 1U &&
+              memory.last_store_address == test.access_address &&
+              memory.last_store_size == test.size &&
+              memory.last_store_value == test.expected_stored &&
+              memory.words[test.access_address] == test.expected_stored &&
+              memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SWL diverged from the interpreter");
+  }
+}
+
+void generated_swr_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00005f00);
+  constexpr std::uint32_t kWord = UINT32_C(0xb8890003);  // swr t1,3(a0)
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x00006300);
+  constexpr std::uint32_t kOldMemoryValue = UINT32_C(0x55667788);
+  constexpr std::uint32_t kSourceValue = UINT32_C(0xdeadbeef);
+
+  struct Case final {
+    std::uint32_t byte_offset;
+    std::uint32_t base;
+    std::uint32_t access_address;
+    std::uint32_t size;
+    std::uint32_t expected_stored;
+  };
+  // SWR accesses the unaligned effective address itself and transfers
+  // 4 - byte_offset bytes taken unshifted (and therefore unmasked before
+  // the store narrows it) from rt. The fixed instruction word is
+  // swr t1,3(a0), so base = access_address - 3 places the effective
+  // address (base + 3) at access_address.
+  const std::array<Case, 4U> cases{{
+      {0U, kDataAddress - 3U, kDataAddress, 4U, UINT32_C(0xdeadbeef)},
+      {1U, kDataAddress - 2U, kDataAddress + 1U, 3U,
+       UINT32_C(0x00adbeef)},
+      {2U, kDataAddress - 1U, kDataAddress + 2U, 2U, UINT32_C(0x0000beef)},
+      {3U, kDataAddress, kDataAddress + 3U, 1U, UINT32_C(0x000000ef)},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    check((test.base + UINT32_C(3)) == test.access_address,
+          "SWR case base/imm(3) did not produce the intended access "
+          "address");
+    check((test.access_address & 3U) == test.byte_offset,
+          "SWR case access address did not carry the intended byte "
+          "offset");
+    check(test.size == UINT32_C(4) - test.byte_offset,
+          "SWR case access size did not match 4 - byte_offset");
+    const std::uint32_t independent_stored =
+        test.size == 1U ? kSourceValue & UINT32_C(0xff)
+        : test.size == 2U ? kSourceValue & UINT32_C(0xffff)
+        : test.size == 3U ? kSourceValue & UINT32_C(0xffffff)
+                          : kSourceValue;
+    check(independent_stored == test.expected_stored,
+          "SWR case independent mask derivation disagreed with the "
+          "declared expectation");
+
+    auto expected = likely_state(kPc, "general_main_swr_compiled");
+    expected.write_gpr(4U, test.base);
+    expected.write_gpr(9U, kSourceValue);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[test.access_address] = kOldMemoryValue;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "generated SWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected_memory.words[test.access_address] ==
+              test.expected_stored,
+          "independent SWR store derivation disagreed with the "
+          "interpreter reference");
+
+    auto compiled = likely_state(kPc, "general_main_swr_compiled");
+    compiled.write_gpr(4U, test.base);
+    compiled.write_gpr(9U, kSourceValue);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[test.access_address] = kOldMemoryValue;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_swr_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.stores == 1U &&
+              memory.last_store_address == test.access_address &&
+              memory.last_store_size == test.size &&
+              memory.last_store_value == test.expected_stored &&
+              memory.words[test.access_address] == test.expected_stored &&
+              memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SWR diverged from the interpreter");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -2491,6 +2689,8 @@ int main() {
   generated_lw_delay_differential();
   generated_lwl_differential();
   generated_lwr_differential();
+  generated_swl_differential();
+  generated_swr_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   auto expected = initial_state();

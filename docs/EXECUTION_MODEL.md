@@ -479,11 +479,33 @@ destination; `LWR` accesses the unaligned effective address itself, takes
 `4 - byte_offset` bytes, and merges them into the low bytes. Both perform the
 authoritative access when the destination is `zero` and retire without writing
 GPR zero. An `LWR` span always ends on the containing word boundary, so it
-never crosses a page. This does not admit `SWL` or `SWR` to that pipeline:
-those need a 3-byte width, and an unaligned access address for `SWR`, which
-`psprecomp_compiled_store` rejects by contract. It admits only naturally
-aligned 1-, 2-, and 4-byte stores and otherwise raises the architectural
-misaligned-store address error, which `SWL`/`SWR` must not take.
+never crosses a page.
+
+`SWL` and `SWR` are lowered the same way, through one shared guarded
+operation parameterised only by which of the two opcodes it accepts. Each
+derives the base, source, signed displacement, access address, access size,
+and shifted source value from the validated live word and CPU state, and
+matches the interpreter exactly: `SWL` aligns the access down to the
+containing word, transfers `byte_offset + 1` bytes, and supplies the high
+bytes of the source; `SWR` accesses the unaligned effective address itself,
+transfers `4 - byte_offset` bytes, and supplies the low bytes. The shifted
+source is passed unmasked and the transfer width discards the bytes above it,
+exactly as the interpreter does. The source is read before any transfer is
+staged, so `rs == rt` uses the pre-instruction source.
+
+Staging those transfers required a second store-width contract rather than a
+fourth caller of the existing one. `psprecomp_compiled_store` keeps the
+architectural aligned-scalar contract: exactly 1, 2, or 4 bytes, naturally
+aligned, raising the misaligned-store address error otherwise. The internal
+exact-partial contract additionally admits the 3-byte width that `SWL` at
+`byte_offset == 2` and `SWR` at `byte_offset == 1` derive, and imposes no
+natural alignment, because a partial transfer whose width is derived from the
+effective address has no natural alignment to violate. Both contracts share
+one staging body, so lease acquisition, classification, captured-fetch
+release, and retire-time commit are identical for every store. The
+cached-store-lease path needed no change: it reports `Unsupported` for a
+3-byte or unaligned request and the staged transfer falls through to the
+authoritative generic store, which is byte-granular.
 
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is

@@ -88,6 +88,16 @@ constexpr std::uint32_t lbu(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+// SPECIAL3 INS: still unsupported by the general Main block body predicate
+// (see recompiler/c_emitter/c_emitter.cpp `is_linear`, which omits kIns).
+constexpr std::uint32_t ins(const std::uint8_t rt, const std::uint8_t rs,
+                            const std::uint8_t msb, const std::uint8_t lsb) {
+  return 0x7c000004U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         (static_cast<std::uint32_t>(msb) << 11U) |
+         (static_cast<std::uint32_t>(lsb) << 6U);
+}
+
 constexpr std::uint32_t lb(const std::uint8_t rt, const std::uint8_t rs,
                            const std::int16_t immediate) {
   return 0x80000000U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -688,67 +698,122 @@ void test_general_main_block_emitter() {
               std::string::npos,
       "general Main LWR exposed decoded operands or merge arithmetic");
 
+  const auto swl_body = precomp::emit_main_block_c(
+      main_block_request({swl(2U, 4U, -3)}, "general_swl_body"));
+  const auto swl_delay = precomp::emit_main_block_c(
+      main_block_request(
+          {direct_jal(0x08809000U), swl(2U, 4U, 3)},
+          "general_swl_delay"));
+  check(
+      swl_body.succeeded() && swl_delay.succeeded() &&
+          count_occurrences(
+              swl_body.source,
+              "psprecomp_compiled_execute_main_swl") == 1U &&
+          count_occurrences(
+              swl_delay.source,
+              "psprecomp_compiled_execute_main_swl") == 1U &&
+          swl_body.source.find(
+              "psprecomp_compiled_execute_main_swl(\n"
+              "          runtime, UINT32_C(0x08808000), "
+              "UINT32_C(0xa882fffd), exit)") != std::string::npos &&
+          swl_delay.source.find(
+              "psprecomp_compiled_execute_main_swl(\n"
+              "          runtime, UINT32_C(0x08808004), "
+              "UINT32_C(0xa8820003), exit)") != std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_read_gpr") ==
+              std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_write_gpr") ==
+              std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_store(") ==
+              std::string::npos &&
+          swl_body.source.find(" << ") == std::string::npos &&
+          swl_body.source.find(" >> ") == std::string::npos &&
+          swl_body.source.find(" & ~") == std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_execute_main_swr") ==
+              std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_execute_main_lwl") ==
+              std::string::npos &&
+          swl_body.source.find("psprecomp_compiled_execute_main_lwr") ==
+              std::string::npos,
+      "general Main SWL exposed decoded operands or merge arithmetic");
+  const auto swr_body = precomp::emit_main_block_c(
+      main_block_request({swr(2U, 4U, -3)}, "general_swr_body"));
+  const auto swr_delay = precomp::emit_main_block_c(
+      main_block_request(
+          {direct_jal(0x08809000U), swr(2U, 4U, 3)},
+          "general_swr_delay"));
+  check(
+      swr_body.succeeded() && swr_delay.succeeded() &&
+          count_occurrences(
+              swr_body.source,
+              "psprecomp_compiled_execute_main_swr") == 1U &&
+          count_occurrences(
+              swr_delay.source,
+              "psprecomp_compiled_execute_main_swr") == 1U &&
+          swr_body.source.find(
+              "psprecomp_compiled_execute_main_swr(\n"
+              "          runtime, UINT32_C(0x08808000), "
+              "UINT32_C(0xb882fffd), exit)") != std::string::npos &&
+          swr_delay.source.find(
+              "psprecomp_compiled_execute_main_swr(\n"
+              "          runtime, UINT32_C(0x08808004), "
+              "UINT32_C(0xb8820003), exit)") != std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_read_gpr") ==
+              std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_write_gpr") ==
+              std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_store(") ==
+              std::string::npos &&
+          swr_body.source.find(" << ") == std::string::npos &&
+          swr_body.source.find(" >> ") == std::string::npos &&
+          swr_body.source.find(" & ~") == std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_execute_main_swl") ==
+              std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_execute_main_lwl") ==
+              std::string::npos &&
+          swr_body.source.find("psprecomp_compiled_execute_main_lwr") ==
+              std::string::npos,
+      "general Main SWR exposed decoded operands or merge arithmetic");
+
+  // INS (SPECIAL3 0x7C000004) remains outside the general Main block body
+  // predicate: `is_linear` in c_emitter.cpp enumerates every supported
+  // linear opcode and does not include kIns, even though INS decodes and
+  // passes the executable canonical decode gate. Confirmed by running this
+  // test: status UnsupportedInstruction, diagnostic "linear instruction is
+  // outside the general Main block slice".
   expect_main_block_rejection(
-      main_block_request({swl(2U, 4U, -3)}, "general_swl_unsupported_body"),
+      main_block_request(
+          {ins(2U, 4U, 7U, 3U)}, "general_ins_unsupported_body"),
       precomp::CEmitStatus::UnsupportedInstruction,
       "linear instruction is outside the general Main block slice");
-  expect_main_block_rejection(
-      main_block_request({swr(2U, 4U, -3)}, "general_swr_unsupported_body"),
-      precomp::CEmitStatus::UnsupportedInstruction,
-      "linear instruction is outside the general Main block slice");
-  const auto swl_unsupported_body = precomp::emit_main_block_c(
-      main_block_request({swl(2U, 4U, -3)}, "general_swl_body_evidence"));
-  check(!swl_unsupported_body.succeeded() &&
-            swl_unsupported_body.status ==
+  const auto ins_unsupported_body = precomp::emit_main_block_c(
+      main_block_request(
+          {ins(2U, 4U, 7U, 3U)}, "general_ins_body_evidence"));
+  check(!ins_unsupported_body.succeeded() &&
+            ins_unsupported_body.status ==
                 precomp::CEmitStatus::UnsupportedInstruction &&
-            swl_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
-            swl_unsupported_body.diagnostic.raw_word ==
-                swl(2U, 4U, -3),
-        "general Main SWL body rejection lost the offending PC or word");
-  const auto swr_unsupported_body = precomp::emit_main_block_c(
-      main_block_request({swr(2U, 4U, -3)}, "general_swr_body_evidence"));
-  check(!swr_unsupported_body.succeeded() &&
-            swr_unsupported_body.status ==
-                precomp::CEmitStatus::UnsupportedInstruction &&
-            swr_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
-            swr_unsupported_body.diagnostic.raw_word ==
-                swr(2U, 4U, -3),
-        "general Main SWR body rejection lost the offending PC or word");
+            ins_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
+            ins_unsupported_body.diagnostic.raw_word ==
+                ins(2U, 4U, 7U, 3U),
+        "general Main INS body rejection lost the offending PC or word");
 
   expect_main_block_rejection(
       main_block_request(
-          {direct_jal(0x08809000U), swl(2U, 4U, 3)},
-          "general_swl_unsupported_delay"),
+          {direct_jal(0x08809000U), ins(2U, 4U, 7U, 3U)},
+          "general_ins_unsupported_delay"),
       precomp::CEmitStatus::InvalidControlFlow,
-      "LWL, LWR, LW, SB, SH, or SW");
-  expect_main_block_rejection(
+      "LWL, LWR, LW, SB, SH, SWL, SWR, or SW");
+  const auto ins_unsupported_delay = precomp::emit_main_block_c(
       main_block_request(
-          {direct_jal(0x08809000U), swr(2U, 4U, 3)},
-          "general_swr_unsupported_delay"),
-      precomp::CEmitStatus::InvalidControlFlow,
-      "LWL, LWR, LW, SB, SH, or SW");
-  const auto swl_unsupported_delay = precomp::emit_main_block_c(
-      main_block_request(
-          {direct_jal(0x08809000U), swl(2U, 4U, 3)},
-          "general_swl_delay_evidence"));
-  check(!swl_unsupported_delay.succeeded() &&
-            swl_unsupported_delay.status ==
+          {direct_jal(0x08809000U), ins(2U, 4U, 7U, 3U)},
+          "general_ins_delay_evidence"));
+  check(!ins_unsupported_delay.succeeded() &&
+            ins_unsupported_delay.status ==
                 precomp::CEmitStatus::InvalidControlFlow &&
-            swl_unsupported_delay.diagnostic.pc == UINT32_C(0x08808004) &&
-            swl_unsupported_delay.diagnostic.raw_word ==
-                swl(2U, 4U, 3),
-        "general Main SWL delay rejection lost the offending PC or word");
-  const auto swr_unsupported_delay = precomp::emit_main_block_c(
-      main_block_request(
-          {direct_jal(0x08809000U), swr(2U, 4U, 3)},
-          "general_swr_delay_evidence"));
-  check(!swr_unsupported_delay.succeeded() &&
-            swr_unsupported_delay.status ==
-                precomp::CEmitStatus::InvalidControlFlow &&
-            swr_unsupported_delay.diagnostic.pc == UINT32_C(0x08808004) &&
-            swr_unsupported_delay.diagnostic.raw_word ==
-                swr(2U, 4U, 3),
-        "general Main SWR delay rejection lost the offending PC or word");
+            ins_unsupported_delay.diagnostic.pc == UINT32_C(0x08808004) &&
+            ins_unsupported_delay.diagnostic.raw_word ==
+                ins(2U, 4U, 7U, 3U),
+        "general Main INS delay rejection lost the offending PC or word");
 
   const auto subu_delay = precomp::emit_main_block_c(
       main_block_request(

@@ -535,6 +535,28 @@ int main(int argc, char** argv) {
     std::cerr << lwr_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest swl_request{
+      {UINT32_C(0xa8890003)},  // swl t1,3(a0)
+      UINT32_C(0x00005e00),
+      likely_identity("general_main_swl_compiled"),
+      false,
+      0U};
+  const auto swl_result = precomp::emit_main_block_c(swl_request);
+  if (!swl_result.succeeded()) {
+    std::cerr << swl_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest swr_request{
+      {UINT32_C(0xb8890003)},  // swr t1,3(a0)
+      UINT32_C(0x00005f00),
+      likely_identity("general_main_swr_compiled"),
+      false,
+      0U};
+  const auto swr_result = precomp::emit_main_block_c(swr_request);
+  if (!swr_result.succeeded()) {
+    std::cerr << swr_result.diagnostic.message << '\n';
+    return 1;
+  }
   const precomp::CMainBlockRequest shared_request{
       {UINT32_C(0x24080001), UINT32_C(0x24090002),
        UINT32_C(0x11090002), UINT32_C(0x240a0003)},
@@ -723,6 +745,10 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(lwl_result.source.size()));
   output.write(lwr_result.source.data(),
                static_cast<std::streamsize>(lwr_result.source.size()));
+  output.write(swl_result.source.data(),
+               static_cast<std::streamsize>(swl_result.source.size()));
+  output.write(swr_result.source.data(),
+               static_cast<std::streamsize>(swr_result.source.size()));
   output.write(
       shared_program_result.source.data(),
       static_cast<std::streamsize>(shared_program_result.source.size()));
