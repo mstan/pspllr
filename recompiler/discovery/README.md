@@ -235,19 +235,29 @@ is accepted rather than refused. The bounded six-action crossing accepts all
 six actions, reaches 1,639 nodes, and stays trace-identical under repeat and a
 2+4 split/resume with byte-identical emitted C.
 
-Continued without an artificial stop, the same run reaches **executed static
-completion**: status `Complete` after 840 actions and 2,187 nodes, strictly
-inside a 4,000-action budget. Completion here is the planner's own condition —
-every candidate in every node's frontier queue consumed — so no reachable
-candidate remains unretired in this rooted graph. The committed regression
-executes the completion run twice and asserts an identical action trace,
-identical node count, and byte-identical emitted C, and confirms the complete
-graph still plans and emits a compiled program.
+Continued without an artificial stop, the run reaches **executed static
+completion**. Completion here is the planner's own condition — every candidate
+in every node's frontier queue consumed — so no reachable candidate remains
+unretired in this rooted graph. It is measured along two different paths:
+
+- continued from `deep_group_incremental`: `Complete` after 840 actions,
+  2,187 nodes, inside a 4,000-action budget;
+- one pass from the committed 146-node `graph_deep_converged` checkpoint:
+  `Complete` after 2,949 actions, the same 2,187 nodes, inside a 6,000-action
+  budget.
+
+The committed regression asserts those are the same closure rather than two
+similar-looking ones: 2,949 is exactly 2,108 prefix actions plus the one
+incremental action plus the 840 continued actions, the single run's action
+trace equals that concatenated staged trace element for element, and both
+graphs emit byte-identical C. So the worklist is path-independent across an
+arbitrary split of the same traversal, not merely repeat-deterministic. The
+complete graph still plans and emits a compiled program.
 
 Scope: this is completion of the rooted discovery worklist for this root set
-from this committed checkpoint, established by execution rather than by
-argument. It is not whole-firmware discovery closure and not a milestone gate.
-Other root sets remain untouched by this measurement.
+from the committed 146-node checkpoint, established by execution rather than
+by argument. It is not whole-firmware discovery closure and not a milestone
+gate. Other root sets remain untouched by this measurement.
 
 `SWL`/`SWR` were not reachable by reusing the existing store path.
 `psprecomp_compiled_store` admits only naturally aligned 1-, 2-, and 4-byte

@@ -838,14 +838,18 @@ take, so they stage under a second internal exact-partial store contract that
 admits the 3-byte width and imposes no natural alignment. Both contracts share
 one staging body; the aligned-scalar contract is unchanged.
 
-With that idiom admitted, the rooted worklist continued from the same
-`deep_group_incremental` checkpoint reaches **executed static completion**:
-status `Complete` after 840 actions and 2,187 graph nodes, strictly inside a
-4,000-action budget, with every frontier candidate on every node consumed. The
-committed regression executes that run twice and asserts an identical action
-trace, identical node count, and byte-identical emitted C, and separately pins
-the bounded six-action crossing as repeat- and split/resume-deterministic. The
-complete graph also plans and emits a compiled program successfully.
+With that idiom admitted, the rooted worklist reaches **executed static
+completion**: every frontier candidate on every node is consumed. Continued
+from the `deep_group_incremental` checkpoint it reports `Complete` after 840
+actions at 2,187 graph nodes; run in one pass from the committed 146-node
+`graph_deep_converged` checkpoint it reports `Complete` after 2,949 actions at
+the same 2,187 nodes, both strictly inside their budgets. The committed
+regression asserts those two paths are the same closure: the single run's
+action trace is exactly the concatenation of the 2,108-action prefix, the one
+incremental action, and the 840 continued actions, and both emit byte-identical
+C. It separately pins the bounded six-action crossing as repeat- and
+split/resume-deterministic. The complete graph also plans and emits a compiled
+program successfully.
 
 This is completion of the rooted discovery worklist for this root set from
 this committed checkpoint, measured by execution — not a claim of

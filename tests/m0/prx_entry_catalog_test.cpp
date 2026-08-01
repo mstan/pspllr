@@ -4440,6 +4440,12 @@ void real_cpu_branch_module_entry_is_planned() {
   constexpr std::size_t kDeepCrossingActions = 6U;
   constexpr std::size_t kDeepCompletionBudget = 4000U;
   constexpr std::size_t kDeepCompletionActions = 840U;
+  // The same closure measured in one run from the committed 146-node
+  // checkpoint: 2,108 prefix actions plus the one incremental action plus the
+  // 840 continued actions.
+  constexpr std::size_t kDeepCheckpointBudget = 6000U;
+  constexpr std::size_t kDeepCheckpointActions =
+      kDeepGroupPrefixActions + 1U + kDeepCompletionActions;
   constexpr std::size_t kDeepCrossingNodes = 1639U;
   constexpr std::size_t kDeepCompletionNodes = 2187U;
   constexpr std::uint32_t kDeepLwlInstructionPc = UINT32_C(0x08807e6c);
@@ -4530,39 +4536,65 @@ void real_cpu_branch_module_entry_is_planned() {
   const auto deep_complete_direct = pd::run_rooted_discovery_worklist(
       loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
       kDeepCompletionBudget);
-  const auto deep_complete_repeated = pd::run_rooted_discovery_worklist(
-      loaded, catalog, deep_group_incremental.graph, kDeepGroupPrefix,
-      kDeepCompletionBudget);
+  // The same completion reached in one run from the committed 146-node
+  // checkpoint, rather than continued from a mid-worklist graph. This is both
+  // the stronger completion statement and a path-independence check: the
+  // single run must produce exactly the action trace of the 2108 + 1 + 840
+  // staged split, the same node count, and byte-identical emitted C.
+  const auto deep_complete_from_checkpoint =
+      pd::run_rooted_discovery_worklist(
+          loaded, catalog, graph_deep_converged, kDeepGroupPrefix,
+          kDeepCheckpointBudget);
+  std::vector<pd::RootedWorklistAction> deep_staged_actions =
+      deep_group_prefix.actions;
+  deep_staged_actions.insert(deep_staged_actions.end(),
+                             deep_group_incremental.actions.begin(),
+                             deep_group_incremental.actions.end());
+  deep_staged_actions.insert(deep_staged_actions.end(),
+                             deep_complete_direct.actions.begin(),
+                             deep_complete_direct.actions.end());
   const auto deep_complete_program =
       pd::plan_rooted_discovery_compiled_program(
           loaded, catalog, deep_complete_direct.graph);
-  const auto deep_complete_repeat_program =
+  const auto deep_checkpoint_program =
       pd::plan_rooted_discovery_compiled_program(
-          loaded, catalog, deep_complete_repeated.graph);
+          loaded, catalog, deep_complete_from_checkpoint.graph);
   const auto deep_complete_source = pd::emit_rooted_compiled_program_c(
       deep_complete_program, "cpu_branch_deep_static_completion");
-  const auto deep_complete_repeat_source = pd::emit_rooted_compiled_program_c(
-      deep_complete_repeat_program, "cpu_branch_deep_static_completion");
+  const auto deep_checkpoint_source = pd::emit_rooted_compiled_program_c(
+      deep_checkpoint_program, "cpu_branch_deep_static_completion");
   check(
       deep_complete_direct.status == pd::RootedWorklistRunStatus::Complete &&
           deep_complete_direct.graph.succeeded() &&
           deep_complete_direct.actions.size() == kDeepCompletionActions &&
           deep_complete_direct.graph.nodes.size() == kDeepCompletionNodes &&
           deep_complete_direct.actions.size() < kDeepCompletionBudget &&
-          deep_complete_repeated.status == deep_complete_direct.status &&
-          deep_complete_repeated.actions.size() ==
-              deep_complete_direct.actions.size() &&
-          deep_complete_repeated.graph.nodes.size() ==
-              deep_complete_direct.graph.nodes.size() &&
-          exact_action_trace_equal(deep_complete_repeated.actions,
-                                   deep_complete_direct.actions) &&
+          deep_complete_from_checkpoint.status ==
+              pd::RootedWorklistRunStatus::Complete &&
+          deep_complete_from_checkpoint.graph.succeeded() &&
+          deep_complete_from_checkpoint.actions.size() ==
+              kDeepCheckpointActions &&
+          deep_complete_from_checkpoint.actions.size() <
+              kDeepCheckpointBudget &&
+          deep_staged_actions.size() == kDeepCheckpointActions &&
+          deep_complete_from_checkpoint.graph.nodes.size() ==
+              kDeepCompletionNodes &&
+          exact_action_trace_equal(deep_complete_from_checkpoint.actions,
+                                   deep_staged_actions) &&
           deep_complete_source.succeeded() &&
-          deep_complete_repeat_source.succeeded() &&
-          deep_complete_source.source == deep_complete_repeat_source.source,
-      "rooted worklist did not reach reproducible static completion: nodes=" +
+          deep_checkpoint_source.succeeded() &&
+          deep_complete_source.source == deep_checkpoint_source.source,
+      "rooted worklist did not reach path-independent static completion: "
+      "continued_nodes=" +
           std::to_string(deep_complete_direct.graph.nodes.size()) +
-          " actions=" + std::to_string(deep_complete_direct.actions.size()) +
-          " diagnostic=" + deep_complete_direct.diagnostic);
+          " continued_actions=" +
+          std::to_string(deep_complete_direct.actions.size()) +
+          " checkpoint_nodes=" +
+          std::to_string(deep_complete_from_checkpoint.graph.nodes.size()) +
+          " checkpoint_actions=" +
+          std::to_string(deep_complete_from_checkpoint.actions.size()) +
+          " staged_actions=" + std::to_string(deep_staged_actions.size()) +
+          " diagnostic=" + deep_complete_from_checkpoint.diagnostic);
 
   // Rejection paths at the new depth: zero budget and a tampered supplied
   // graph must both fail closed at run entry without any accumulated
