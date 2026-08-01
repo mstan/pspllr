@@ -861,8 +861,15 @@ obstruction the firmware sweep found, moving completed roots from 48 to 49.
 Closing the sweep's root accounting then exposed a population it had been
 discarding: of 169 roots, 49 complete, 44 do not plan, 68 stop at `CFC0 $13`,
 and **8 stop elsewhere — 7 at `SYNC` and 1 at `MFC0` from COP0 register 22**.
-`SYNC` is the largest remaining actionable group and is a compiled-ABI
-question rather than a hardware one: it is executable in the interpreter, but
+A corpus-wide root-plan census then reprioritised the whole tranche. Across
+all 286 loadable Flash0 modules there are 12,951 catalog roots, of which
+12,505 root blocks plan successfully (96.6%). Of the 446 that do not, the
+`COP1`/`LWC1`/`SWC1` family accounts for **358** against `CFC0`'s 46, so the
+next largest lever is floating point, not COP0. Those rows are already
+executable in the interpreter; the gap is emitter admission plus FPR
+transport across the compiled ABI, which today exposes only GPR access.
+Within `threadman.prx` specifically, `SYNC` is the largest remaining
+actionable group and is a compiled-ABI question rather than a hardware one: it is executable in the interpreter, but
 the compiled begin/retire ABI rejects it pending a dedicated barrier
 operation, because a zero-stype `SYNC` revokes compiled dispatch authority
 before linear retirement. Real firmware is a separate, now-measured frontier. Loaded through the

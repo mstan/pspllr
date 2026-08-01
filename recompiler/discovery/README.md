@@ -315,6 +315,47 @@ rather than guessed at.
 `MFC0` from register 22 is not in the ISA table at all and belongs to the
 `HW-CP0-002` identity/Config question.
 
+## Corpus-wide root-plan census
+
+`threadman.prx` is one module. To prioritise the next tranche rather than
+guess from it, every Flash0 module was root-planned once. This is a one-off
+measurement reproduced by cataloguing each `.prx` under the locked 6.61 F0
+dump with the loadcore dialect at the `0x88000000` kernel base, calling
+`plan_rooted_main_block` for every catalog entry, and grouping the rejected
+words by instruction class. It is deliberately not a committed regression:
+the sweep takes about 520 s, far beyond what the suite should carry.
+
+Measured 2026-08-01: 286 modules loaded and catalogued (2 failed to load),
+yielding **12,951 catalog roots, of which 12,505 root blocks plan
+successfully — 96.6 %**. The 446 that do not cluster sharply:
+
+| blocking class | roots | status |
+|---|---|---|
+| `COP1` (op `0x11`) | 159 | executable in the ISA, not admitted by the emitter |
+| `SWC1` (op `0x39`) | 140 | as above |
+| `LWC1` (op `0x31`) | 59 | as above |
+| `CFC0` | 46 | hardware-queued, `HW-COP0CTL-001` |
+| `SYNC` | 16 | compiled-ABI barrier decision, see above |
+| `BREAK` (`0x000001cd`) | 6 | admitted only as a final exception terminal |
+| `CACHE` (op `0x2f`) | 6 | hardware-queued, `HW-CACHE-001` |
+| `MFC0` | 6 | hardware-queued, `HW-CP0-002` |
+| `WSBW` (`0x7c0358e0`, `0x7c0948e0`) | 3 | executable, not admitted |
+| `SUB` (`0x00e63022`) | 2 | executable, but traps on overflow |
+| `ROTR` (`0x00231fc2`) | 1 | executable, not admitted |
+
+The headline is that the next tranche is **floating point, not COP0**. The
+`COP1`/`LWC1`/`SWC1` family accounts for 358 of the 446 blocked roots, eight
+times the `CFC0` count that dominates `threadman.prx` alone. Those rows are
+already executable in the interpreter with hardware-pinned `FCR0` and
+raw uninterpreted FPR words, so the gap is emitter admission plus FPR
+transport across the compiled ABI, which today exposes only
+`psprecomp_compiled_read_gpr`/`write_gpr`. That is a real ABI extension, not
+a lowering, and it is the largest single lever available.
+
+`WSBW` and `ROTR` are pure computational rows of exactly the shape `INS` took
+and would be small admissions, but together they unblock four roots against
+the family's 358, so they are recorded rather than taken first.
+
 That is the load-bearing claim the regression pins: control index 13 read
 through `CFC0` is the only instruction blocking firmware discovery, so it
 fails loudly if any other instruction ever becomes the obstruction. It also
