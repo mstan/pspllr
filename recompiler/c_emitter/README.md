@@ -46,8 +46,9 @@ C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE
 CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
 X   = SYSCALL | BREAK
+S   = SYNC
 D   = zero-word NOP | A | T
-B   = L+ | L* (C | CL) (D | M) | L* X
+B   = L+ | L* (C | CL) (D | M) | L* X | L* S
 ```
 
 `A` is the linear computational set, `T` the exact guarded COP1 transport set,
@@ -56,7 +57,15 @@ canonical zero word are safe delays on their own; `M` reaches a delay slot
 solely through the exact guarded memory path. `T` needs no memory carve-out
 because no transport row has a memory effect, which is why it joins `D`
 directly alongside `MFIC` and `MTIC`.
-`X` ends the block as its final instruction with no architectural delay slot.
+`X` and `S` each end the block as its final instruction with no architectural
+delay slot. `S` is a terminal because `SYNC`'s memory-ordering barrier revokes
+the block's own compiled dispatch authority, so nothing after it could retire
+under that authority; making it a terminal states the stop rather than letting
+it happen implicitly. Its guarded operation is the block epilogue and is emitted
+as the block's `return`, with no trailing `psprecomp_compiled_leave`, because
+`leave` still requires the authority the barrier surrendered. `S` resumes at the
+ordinary pc+4 fallthrough, which is what distinguishes it from `X`'s guest
+vector entry, and `SYNC` is not a safe delay in any position.
 The doc comment on `emit_main_block_c` in `c_emitter.hpp` is the authoritative
 statement of this grammar; this block restates it.
 

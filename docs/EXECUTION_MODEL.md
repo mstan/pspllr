@@ -53,9 +53,11 @@ BEV/EBase, and non-arithmetic state contract. These rows promote 98,547
 locked-firmware words from metadata-only to executable. Exact zero-stype
 `SYNC` invokes one runtime ordering barrier, revoking compiled dispatch
 authority before linear retirement; a rejected barrier faults before guest
-effects. The generic compiled begin/retire ABI rejects `SYNC` until it has a
-dedicated barrier operation; captured dispatcher fallback replays the fetched
-word through the interpreter and therefore still performs the barrier. It
+effects. The generic compiled begin/retire ABI still rejects `SYNC`; it is
+admitted only through its dedicated barrier operation, which the compiled tier
+now has (see the barrier terminal below). Captured dispatcher fallback replays
+the fetched word through the interpreter and therefore still performs the
+barrier. It
 promotes another 1,027 firmware words, yielding 6,883,910
 executable and 61,299 metadata-only there. The 14-PRX census contains none of
 these four forms. The remaining firmware metadata candidates are exactly
@@ -552,6 +554,35 @@ captured fetch is relinquished by the shared retirement path rather than early.
 is exactly why the two files carry separate pending masks. `CTC1` to FCR0
 retires with no architectural effect, matching the read-only implementation
 register; `CFC1` from FCR0 yields the pinned implementation word.
+
+`SYNC` is admitted as a third terminal class, the barrier terminal, distinct
+from both control terminals and the `SYSCALL`/`BREAK` exception terminals. It
+ends the block as its final instruction with no architectural delay slot, and it
+is a terminal for a structural reason rather than an architectural one: its
+memory-ordering barrier revokes the block's own compiled dispatch authority, so
+no instruction after it could retire under that authority. Making it a terminal
+states that stop in the grammar instead of letting execution stop implicitly
+part-way through an emitted block.
+
+Its guarded operation is the block epilogue, not a step before one, and
+generated code returns that call's result directly with no trailing
+`psprecomp_compiled_leave` — `leave` revalidates the dispatch authority the
+barrier has just surrendered and would reject the close as a runtime barrier.
+For the same reason the operation retires `SYNC` inline rather than through the
+shared commit path, whose `require_active` performs that same revalidation; this
+mirrors the exception terminal, which hand-rolls retirement for its own reasons.
+The barrier is fired **before** retirement so that a barrier the memory model
+rejects retires nothing, matching the interpreter, which faults without
+advancing. The captured fetch is relinquished before the barrier, because the
+ticket is held under the authority the barrier revokes. Since `SYNC` has no
+register or memory effect and the barrier is a host-side coherence action rather
+than guest state, nothing guest-visible occurs between the two, and the exit
+reports the ordinary pc+4 fallthrough as the resume point.
+
+`SYNC` is not a safe delay in any position, and it remains refused through every
+path other than the dedicated barrier operation: the generic begin path gates it
+on an explicit dedicated-ABI declaration, so it cannot retire without the
+barrier-aware epilogue.
 
 The remaining COP1 rows are unaffected. Single-precision arithmetic, the
 unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to FCR31

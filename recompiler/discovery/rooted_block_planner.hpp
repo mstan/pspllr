@@ -55,6 +55,10 @@ enum class RootedEdgeKind : std::uint8_t {
   IndirectCallTarget,
   LikelyBranchTaken,
   LikelyBranchAnnulFallthrough,
+  // The statically known successor of a SYNC barrier terminal. It is its own
+  // kind rather than a BranchFallthrough because no branch was evaluated and no
+  // delay slot separates it from the terminal.
+  BarrierFallthrough,
 };
 
 enum class RootedEdgeResolution : std::uint8_t {

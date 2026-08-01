@@ -901,15 +901,37 @@ The consequence is a reprioritisation. The largest remaining blocked group is
 now that recognition-only single-precision arithmetic family at 100 roots, and
 it is **not** admissible — it has no measured semantics, so admitting it would
 invent behavior, and it needs a specification or an oracle rather than an
-emitter change. Behind it sit `CFC0` 46 (hardware-queued), `SYNC` 16, `BREAK`
-6, and `CACHE` 6 (hardware-queued). The actionable executable remainder is only
-34 roots: `SYNC` 16, `BREAK` 6, `MFC0` Status 3, `WSBW` 3, `SLL` 2, `SUB` 2,
-`MFC0` EPC 1, and `ROTR` 1.
-Within `threadman.prx` specifically, `SYNC` is the largest remaining
-actionable group and is a compiled-ABI question rather than a hardware one: it is executable in the interpreter, but
-the compiled begin/retire ABI rejects it pending a dedicated barrier
-operation, because a zero-stype `SYNC` revokes compiled dispatch authority
-before linear retirement. Real firmware is a separate, now-measured frontier. Loaded through the
+emitter change.
+`SYNC` is then admitted as a third terminal class, the barrier terminal, on an
+explicit decision to state the stop in the grammar rather than let it happen
+implicitly. Its barrier revokes the block's own dispatch authority, so its
+guarded operation is the block epilogue: it retires inline and closes the block
+itself, because both the ordinary block exit and the shared commit path
+revalidate the authority the barrier surrendered. The barrier fires before
+retirement so a rejected barrier retires nothing, matching the interpreter.
+Blocked roots fall **190 to 175** and planned roots rise to 12,776 — 98.6 %.
+`SYNC` falls from 16 roots to 1; the survivor is a `SYNC` in a branch delay slot,
+refused deliberately because a barrier that revokes authority while a transfer is
+still pending is an unspecified contract. Within `threadman.prx` the seven roots
+that previously stopped at `SYNC` now complete, moving completed roots 49 to 56
+and leaving a residual of one, the hardware-queued `MFC0` rd=22.
+Admitting it also exposed that the block grammar is not the only gate. The
+grammar accepted `SYNC` at once and the emission tests proved it, yet every root
+stayed blocked: the rooted planner asks for terminal transfer evidence through
+`plan_main_block_prefix`, a switch `emit_main_block_c` never exercises, and
+`SYNC` fell through it to a default rejection. The count moved only once the
+barrier terminal had evidence and a `BarrierFallthrough` discovery edge. The
+corpus census found what a green emission test could not.
+The actionable executable remainder is now 18 roots: `BREAK` 6, `MFC0` Status 3,
+`WSBW` 3, `SLL` 2, `SUB` 2, `MFC0` EPC 1, and `ROTR` 1. Behind them sit `CFC0`
+46 and `CACHE` 6, both hardware-queued.
+Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
+group and was a compiled-ABI question rather than a hardware one: executable in
+the interpreter, but rejected by the generic compiled begin/retire ABI because a
+zero-stype `SYNC` revokes compiled dispatch authority before linear retirement.
+The dedicated barrier operation described above resolves it; the generic ABI
+still rejects `SYNC`, which is now the point rather than a limitation, since only
+the barrier-aware epilogue may retire one. Real firmware is a separate, now-measured frontier. Loaded through the
 loadcore REL2 dialect at the `0x88000000` kernel base, `threadman.prx`
 catalogs 169 roots; from its first root the worklist advances 4 actions to 4
 nodes and stops with `RequiresPolicy` at `0x880011ec` word `0x40456800`. That

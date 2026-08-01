@@ -260,6 +260,25 @@ int psprecomp_compiled_execute_main_hilo(
 int psprecomp_compiled_execute_main_interrupt_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires one guarded Main-CPU SYNC and closes the block.
+ *
+ * This operation is a block epilogue, not a step before one: SYNC's
+ * memory-ordering barrier revokes the compiled dispatch authority that
+ * psprecomp_compiled_leave still requires, so nothing after it could retire
+ * under that authority. Generated code therefore returns this call's result
+ * directly and never follows it with a leave. On success the exit reports
+ * BLOCK_COMPLETE with the ordinary pc+4 fallthrough as the resume point, since
+ * SYNC is architecturally linear and has no register or memory effect.
+ *
+ * The captured fetch is relinquished before the barrier fires, because the
+ * ticket is held under the authority the barrier revokes. A barrier the memory
+ * model rejects is a terminal MEMORY_DISPATCH_REJECTED exit and retires
+ * nothing.
+ */
+int psprecomp_compiled_execute_main_barrier(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /* Executes and retires one guarded Main-CPU SYSCALL or BREAK exception. */
 int psprecomp_compiled_execute_main_exception(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,

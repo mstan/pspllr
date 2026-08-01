@@ -193,7 +193,15 @@ int main(int argc, char** argv) {
       row.words.insert(word);
       row.modules.insert(module_name);
       if (row.first_diagnostic.empty()) {
-        row.first_diagnostic = module_name + ": " + plan.diagnostic;
+        // The outer diagnostic only says the window was not one supported
+        // block. The structural grammar message names the rule that actually
+        // refused, which is what distinguishes "this row is inadmissible" from
+        // "this row is admitted but appeared in a position the grammar forbids".
+        row.first_diagnostic = module_name + ": root " +
+                               hex32(catalog.entries[index].pc) + " word " +
+                               hex32(plan.grammar_diagnostic.pc) + ": " +
+                               plan.diagnostic + " [" +
+                               plan.grammar_diagnostic.message + "]";
       }
     }
   }

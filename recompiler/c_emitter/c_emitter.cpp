@@ -468,7 +468,12 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kBgtzl ||
                instruction.id == pisa::InstructionId::kBlezl ||
                instruction.id == pisa::InstructionId::kSyscall ||
-               instruction.id == pisa::InstructionId::kBreak;
+               instruction.id == pisa::InstructionId::kBreak ||
+               // SYNC terminates a block because its memory-ordering barrier
+               // revokes the block's own compiled dispatch authority. Nothing
+               // after it could retire under that authority, so the grammar
+               // states the stop rather than letting it happen implicitly.
+               instruction.id == pisa::InstructionId::kSync;
       };
   const auto is_safe_delay =
       [](const ValidatedInstruction& instruction,
@@ -534,27 +539,37 @@ static CEmitResult process_main_block_c(
            pisa::InstructionId::kSyscall ||
        instructions[terminal_index].id ==
            pisa::InstructionId::kBreak);
+  const bool barrier_terminal =
+      controlled &&
+      instructions[terminal_index].id == pisa::InstructionId::kSync;
+  // Both terminal classes end the block as its final instruction with no
+  // architectural delay slot. They differ only in where control resumes, which
+  // is the runtime's decision and not the grammar's: an exception terminal
+  // enters a guest vector, while the barrier terminal falls through to pc+4.
+  const bool final_terminal = exception_terminal || barrier_terminal;
   if (has_terminal != nullptr) *has_terminal = controlled;
   if (terminal_word_index != nullptr) *terminal_word_index = terminal_index;
   if (controlled) {
     const auto terminal_pc =
         base_pc + static_cast<std::uint32_t>(terminal_index * 4U);
-    if (!exception_terminal &&
+    if (!final_terminal &&
         terminal_index + 1U == words.size()) {
       return reject(CEmitStatus::InvalidControlFlow, terminal_pc,
                     words[terminal_index],
                     "terminal Main control has no architectural delay slot");
     }
-    if ((!exception_terminal &&
+    if ((!final_terminal &&
          terminal_index != words.size() - 2U) ||
-        (exception_terminal &&
+        (final_terminal &&
          terminal_index != words.size() - 1U)) {
       return reject(
           CEmitStatus::InvalidControlFlow, terminal_pc, words[terminal_index],
           exception_terminal
               ? "terminal Main exception must be the final instruction"
-              : "terminal Main control must appear exactly once immediately "
-                "before the final delay slot");
+              : barrier_terminal
+                    ? "terminal Main SYNC barrier must be the final instruction"
+                    : "terminal Main control must appear exactly once "
+                      "immediately before the final delay slot");
     }
   }
 
@@ -575,7 +590,7 @@ static CEmitResult process_main_block_c(
                   "slice");
   }
 
-  if (controlled && !exception_terminal) {
+  if (controlled && !final_terminal) {
     const auto delay_index = terminal_index + 1U;
     const auto delay_pc =
         base_pc + static_cast<std::uint32_t>(delay_index * 4U);
@@ -754,6 +769,12 @@ static CEmitResult process_main_block_c(
         break;
       case pisa::InstructionId::kBreak:
         evidence.kind = CMainTerminalKind::Breakpoint;
+        break;
+      case pisa::InstructionId::kSync:
+        evidence.kind = CMainTerminalKind::Barrier;
+        // SYNC has no delay slot, so its successor is the very next
+        // instruction, not terminal_pc + 8 as it is for the branch terminals.
+        evidence.fallthrough_pc = evidence.terminal_pc + 4U;
         break;
       default:
         return reject(CEmitStatus::InvalidControlFlow, evidence.terminal_pc,
@@ -1257,6 +1278,14 @@ static CEmitResult process_main_block_c(
              << "          runtime, " << hex32(terminal_pc) << ", "
              << hex32(words[terminal_index])
              << ", exit)) return 0;\n";
+    } else if (barrier_terminal) {
+      // The barrier operation is this block's epilogue, not a step before it:
+      // its own barrier surrenders the dispatch authority that
+      // psprecomp_compiled_leave would still require, so it closes the block
+      // and reports the pc+4 resume point itself.
+      source << "  return psprecomp_compiled_execute_main_barrier(\n"
+             << "          runtime, " << hex32(terminal_pc) << ", "
+             << hex32(words[terminal_index]) << ", exit);\n";
     } else if (likely_branch) {
       source << "  if (!psprecomp_compiled_execute_main_likely_branch(\n"
              << "          runtime, " << hex32(terminal_pc) << ", "
@@ -1268,7 +1297,7 @@ static CEmitResult process_main_block_c(
              << "          runtime, " << hex32(terminal_pc) << ", "
              << hex32(words[terminal_index]) << ", exit)) return 0;\n";
     }
-    if (!exception_terminal) {
+    if (!final_terminal) {
       append_linear(instructions[terminal_index + 1U],
                     terminal_index + 1U,
                     likely_branch ? "    " : "  ");
@@ -1277,8 +1306,10 @@ static CEmitResult process_main_block_c(
       }
     }
   }
-  source << "  return psprecomp_compiled_leave(runtime, exit);\n"
-         << "}\n";
+  if (!barrier_terminal) {
+    source << "  return psprecomp_compiled_leave(runtime, exit);\n";
+  }
+  source << "}\n";
   if (shared_body) {
     for (const auto& entry : canonical_shared_entries) {
       const auto word_offset = (entry.pc - base_pc) / 4U;

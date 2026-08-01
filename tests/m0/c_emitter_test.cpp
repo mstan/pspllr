@@ -939,6 +939,74 @@ void test_general_main_block_emitter() {
           "general Main block admitted recognition-only CTC1 FCR31");
   }
 
+  // SYNC is a terminal because its memory-ordering barrier revokes the block's
+  // own dispatch authority. It must be the final instruction, and the barrier
+  // operation is the block epilogue: no psprecomp_compiled_leave may follow it,
+  // because leave would demand the authority the barrier surrendered.
+  {
+    constexpr std::uint32_t kSync = UINT32_C(0x0000000f);
+    const auto sync_only = precomp::emit_main_block_c(
+        main_block_request({kSync}, "general_sync_only"));
+    const auto sync_after_linear = precomp::emit_main_block_c(
+        main_block_request({addiu(2U, 0U, 7), kSync},
+                           "general_sync_after_linear"));
+    check(sync_only.succeeded() && sync_after_linear.succeeded(),
+          "general Main block rejected SYNC as its final instruction");
+    check(sync_only.source.find(
+              "return psprecomp_compiled_execute_main_barrier(\n"
+              "          runtime, UINT32_C(0x08808000), "
+              "UINT32_C(0x0000000f), exit);") != std::string::npos,
+          "general Main SYNC did not pin its guarded barrier epilogue");
+    check(sync_only.source.find("psprecomp_compiled_leave") ==
+                  std::string::npos &&
+              sync_after_linear.source.find("psprecomp_compiled_leave") ==
+                  std::string::npos,
+          "a SYNC-terminated block still called leave after surrendering "
+          "dispatch authority");
+    check(count_occurrences(
+              sync_after_linear.source,
+              "psprecomp_compiled_execute_main_barrier") == 1U,
+          "SYNC did not lower to exactly one guarded barrier operation");
+
+    // A SYNC that is not final would leave instructions that could never retire
+    // under the revoked authority, and it is not a safe delay either.
+    const auto sync_not_final = precomp::emit_main_block_c(
+        main_block_request({kSync, addiu(2U, 0U, 7)},
+                           "general_sync_not_final"));
+    const auto sync_in_delay = precomp::emit_main_block_c(
+        main_block_request({direct_jal(0x08809000U), kSync},
+                           "general_sync_in_delay"));
+    check(!sync_not_final.succeeded() && !sync_in_delay.succeeded(),
+          "general Main block admitted SYNC outside the final terminal slot");
+
+    // The rooted planner reaches this grammar through plan_main_block_prefix,
+    // which asks for terminal transfer evidence; emit_main_block_c does not.
+    // Admitting SYNC in the grammar alone therefore left the planner still
+    // rejecting it for lacking evidence, and the corpus census caught what the
+    // emission tests above could not. Pin the evidence here so that gap between
+    // the two entry points cannot reopen silently.
+    const auto planned = precomp::plan_main_block_prefix(main_block_request(
+        {addiu(2U, 0U, 7), kSync, addiu(3U, 0U, 9)}, "general_sync_planned"));
+    check(planned.succeeded(),
+          std::string("prefix planner rejected a SYNC-terminated window: ") +
+              planned.validation.diagnostic.message);
+    check(planned.terminal.has_value(),
+          "prefix planner produced no terminal evidence for SYNC");
+    check(planned.terminal->kind == precomp::CMainTerminalKind::Barrier,
+          "SYNC did not report the barrier terminal kind");
+    check(planned.request.words.size() == 2U,
+          "prefix planner did not stop the block at the SYNC");
+    // No delay slot separates a barrier terminal from its successor, so the
+    // fallthrough is terminal_pc + 4 rather than the branches' terminal_pc + 8.
+    check(planned.terminal->terminal_pc == UINT32_C(0x08808004) &&
+              planned.terminal->fallthrough_pc.has_value() &&
+              *planned.terminal->fallthrough_pc == UINT32_C(0x08808008),
+          "SYNC barrier evidence did not report the pc+4 fallthrough successor");
+    check(!planned.terminal->direct_target_pc.has_value() &&
+              !planned.terminal->link_continuation_pc.has_value(),
+          "SYNC barrier evidence invented a transfer target or link");
+  }
+
   // INS (SPECIAL3 0x7C000004) is supported in a general Main block body and
   // as a safe delay slot. It reads both rs and rt before writing rt, and
   // emits inline generated arithmetic like EXT (no runtime helper

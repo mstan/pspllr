@@ -13,7 +13,11 @@ rejections by the ISA row that blocked them, which is how the next emitter
 tranche is prioritised. It is a `DEV_ORACLE` measurement, not a registered
 test: the corpus sweep takes minutes. It accepts a single `.prx` so its first
 result can be validated against a case the suite already pins before its
-corpus-wide numbers are believed. Later tool
+corpus-wide numbers are believed. Each row also reports the first root it saw,
+that root's pc, the offending word's pc, and the structural grammar message that
+refused it, because the outer diagnostic only says the window was not one
+supported block: the grammar message is what distinguishes an inadmissible row
+from an admitted row appearing in a position the grammar forbids. Later tool
 families named by the plan include regeneration, cosimulation
 coordination, coverage/miss collection, the `pspref` external-oracle frontend,
 hardware-oracle protocol tooling, and runtime shard-worker support. Oracle

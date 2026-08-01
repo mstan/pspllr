@@ -85,6 +85,10 @@ enum class CMainTerminalKind : std::uint8_t {
   BranchNonNegativeLinkLikely,
   Syscall,
   Breakpoint,
+  // SYNC. Unlike the two exception terminals its successor is statically known:
+  // it is architecturally linear, so control resumes at the instruction after
+  // it with no delay slot in between.
+  Barrier,
 };
 
 // Exact control evidence produced by the same decode/validation pass that
@@ -128,6 +132,7 @@ struct CMainBlockPlanResult final {
 //   linear+
 //   linear* terminal safe-delay
 //   linear* exception-terminal
+//   linear* barrier-terminal
 //
 // Linear instructions are SLL (with the zero word optimized as NOP), SRL,
 // SRA, SLLV, SRLV, SRAV, ADDIU, ADDU, SUBU, AND, ANDI, OR, ORI, NOR, XOR,
@@ -141,8 +146,16 @@ struct CMainBlockPlanResult final {
 // BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
-// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK, which
-// end the block as its final instruction with no architectural delay slot.
+// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK and the
+// barrier terminal SYNC, each of which ends the block as its final
+// instruction with no architectural delay slot. SYNC is a terminal because its
+// memory-ordering barrier revokes the block's own compiled dispatch authority,
+// so nothing after it could retire under that authority; the grammar states
+// that stop instead of letting it happen implicitly. Its guarded operation is
+// the block epilogue and is emitted as the block's return, with no trailing
+// leave, because leave would still require the surrendered authority. Unlike an
+// exception terminal it resumes at the ordinary pc+4 fallthrough rather than a
+// guest vector.
 // Safe delays are every linear computational instruction above (memory
 // excluded), the COP1 transport rows, and exact LB, LBU, LH, LHU, LWL, LWR,
 // LW, SB, SH, SWL, SWR, SW, LWC1, and SWC1 memory delays.

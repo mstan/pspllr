@@ -401,18 +401,20 @@ void firmware_threadman_discovery_frontier() {
   // instruction that blocks discovery. If any other instruction ever becomes
   // the obstruction, that is new information and this fails loudly.
   //
-  // 49 of the 169 roots already reach full static completion on real
+  // 56 of the 169 roots already reach full static completion on real
   // firmware, so the blocked roots are the actionable remainder rather than
-  // the whole module. Admitting INS moved this from 48 to 49, which is the
-  // kind of movement this count exists to make visible.
-  constexpr std::size_t kCompletedRoots = 49U;
+  // the whole module. Admitting INS moved this from 48 to 49, and admitting
+  // SYNC as a barrier terminal moved it from 49 to 56, which is the kind of
+  // movement this count exists to make visible.
+  constexpr std::size_t kCompletedRoots = 56U;
   // Roots whose own block will not plan, and roots that stop for a reason
-  // other than a decode-gate rejection. The residual eight are 7x SYNC
-  // (0x0000000f), which the compiled ABI rejects pending a dedicated barrier
-  // operation, and 1x MFC0 from COP0 register 22 (0x4007b000), which is
-  // hardware-queued.
+  // other than a decode-gate rejection. The residual is now a single root,
+  // 1x MFC0 from COP0 register 22 (0x4007b000), which is hardware-queued. The
+  // other seven were SYNC (0x0000000f): the compiled ABI rejected them pending
+  // a dedicated barrier operation, which now exists, so they complete and are
+  // counted above. The 44 unplanned are unchanged and remain all CFC0.
   constexpr std::size_t kUnplannedRoots = 44U;
-  constexpr std::size_t kResidualStops = 8U;
+  constexpr std::size_t kResidualStops = 1U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
         const auto at = diagnostic.find("decode gate at ");
@@ -1065,6 +1067,26 @@ void rooted_frontier_classification() {
                     pd::RootedEdgeKind::BranchTaken,
                     pd::RootedEdgeKind::BranchFallthrough},
         "equal branch successors were not merged deterministically");
+
+  // A SYNC barrier terminal has a statically known successor, unlike the
+  // SYSCALL and BREAK terminals whose control leaves through a guest vector.
+  // Discovery must follow it, or the instructions after a SYNC would only ever
+  // be found if some other edge happened to reach them.
+  const auto barrier_terminal =
+      plan_words(kBase, {0U, UINT32_C(0x0000000f)}, "frontier_sync_barrier");
+  check(barrier_terminal.succeeded() &&
+            barrier_terminal.terminal.has_value() &&
+            barrier_terminal.terminal->kind == pr::CMainTerminalKind::Barrier,
+        "a SYNC-terminated window did not plan as a barrier terminal");
+  check(barrier_terminal.queue_candidates.size() == 1U &&
+            // pc+4, not the branch terminals' pc+8: no delay slot intervenes.
+            barrier_terminal.queue_candidates[0].pc == kBase + 8U &&
+            barrier_terminal.queue_candidates[0].origins ==
+                std::vector<pd::RootedEdgeKind>{
+                    pd::RootedEdgeKind::BarrierFallthrough},
+        "SYNC did not queue exactly its pc+4 fallthrough successor");
+  check(barrier_terminal.unresolved_edges.empty(),
+        "SYNC barrier terminal produced an unresolved edge");
 
   const auto merged_likely_branch = plan_words(
       kBase, {branch_word(20U, 2U, 3U, 1), 0U},

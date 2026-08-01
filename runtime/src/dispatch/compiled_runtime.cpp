@@ -722,11 +722,23 @@ enum class ExactLikelyControl {
   MainLikelyBranch,
 };
 
+// Which dedicated compiled ABI the caller implements. SYNC is refused by the
+// generic begin path because retiring it requires a barrier-aware epilogue:
+// its barrier surrenders the dispatch authority the ordinary block exit still
+// demands. Only the dedicated barrier operation may begin one, and it says so
+// explicitly rather than the gate having to infer intent.
+enum class DedicatedAbi {
+  None,
+  Barrier,
+};
+
 int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
                            const std::uint32_t pc,
                            const std::uint32_t expected_word,
                            const ExactLikelyControl exact_likely_control,
-                           PspCompiledExitV1& output) {
+                           PspCompiledExitV1& output,
+                           const DedicatedAbi dedicated_abi =
+                               DedicatedAbi::None) {
   if (!impl.entered || impl.instruction_active) {
     return fail(impl, output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
   }
@@ -821,7 +833,8 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
       exact_likely_control == ExactLikelyControl::MainLikelyBranch;
   const bool requires_dedicated_compiled_abi =
       decoded.instruction != nullptr &&
-      decoded.instruction->id == pallegrex::InstructionId::kSync;
+      decoded.instruction->id == pallegrex::InstructionId::kSync &&
+      dedicated_abi != DedicatedAbi::Barrier;
   if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
       decoded.instruction == nullptr ||
       !pallegrex::execution_gate(decoded, diagnostic) ||
@@ -2081,6 +2094,102 @@ extern "C" int psprecomp_compiled_execute_main_interrupt_control(
       impl.pending_interrupt_control_valid = true;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_barrier(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output,
+                                    DedicatedAbi::Barrier);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output,
+                               DedicatedAbi::Barrier) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kSync) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    // The captured fetch is relinquished before the barrier fires, because the
+    // barrier revokes the dispatch authority the fetch ticket is held under and
+    // abandoning it afterwards would be rejected.
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    // The barrier precedes retirement so that a rejected barrier retires
+    // nothing, matching the interpreter, which faults without advancing.
+    if (impl.memory.dispatch_barrier(
+            pcpu::MemoryBarrierReason::Synchronization) !=
+        pcpu::MemoryCapabilityStatus::Success) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+
+    // Retirement is performed inline rather than through commit_instruction,
+    // for the same reason the exception terminal does its own: that path begins
+    // with require_active, which revalidates the dispatch authority the barrier
+    // just revoked and would reject this retirement as a runtime barrier. SYNC
+    // has no register or memory effect, so this is the plain linear advance
+    // commit_instruction would have applied, and the barrier is a host-side
+    // coherence action rather than guest state, so nothing guest-visible
+    // happens between the two.
+    impl.state.pc = impl.old_next_pc;
+    impl.state.next_pc = impl.old_next_pc + 4U;
+    impl.state.in_delay_slot = false;
+    impl.state.delay_slot_owner_pc = 0U;
+    impl.state.fault = {};
+    impl.state.retired_cycles += impl.instruction_cost;
+    ++impl.invocation_retired;
+    --impl.remaining_budget;
+    discard_instruction(impl);
+
+    // This operation is the block epilogue. psprecomp_compiled_leave cannot be
+    // used here because it requires the dispatch authority the barrier above
+    // deliberately surrendered, so the close is performed directly.
+    initialize_exit(*output);
+    output->reason = PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE;
+    output->pc = impl.state.pc;
+    output->next_pc = impl.state.next_pc;
+    output->retired_instructions = impl.invocation_retired;
+    output->retired_cycles = impl.state.retired_cycles;
+    if (impl.dispatch_claimed) {
+      // A non-Success status is expected: the barrier already revoked this
+      // token. It is only tolerated when the release actually cleared the
+      // claim, which release_dispatch does when the memory side agrees the
+      // dispatch is no longer active. Anything else is a real failure and must
+      // not be masked by the barrier.
+      static_cast<void>(release_dispatch(impl));
+      if (impl.dispatch_claimed) {
+        return fail(impl, *output,
+                    PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+      }
+    }
+    impl.entered = false;
+    impl.invocation_generation = 0U;
+    return 1;
   } catch (...) {
     return host_exception(
         runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,

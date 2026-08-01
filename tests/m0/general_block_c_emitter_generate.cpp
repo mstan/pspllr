@@ -623,6 +623,20 @@ int main(int argc, char** argv) {
     std::cerr << cfc1_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest sync_request{
+      // addiu v0,zero,7 then sync: a linear body followed by the barrier
+      // terminal, so the generated block proves the body retires and the
+      // barrier operation closes the block.
+      {UINT32_C(0x24020007), UINT32_C(0x0000000f)},
+      UINT32_C(0x00006600),
+      likely_identity("general_main_sync_compiled"),
+      false,
+      0U};
+  const auto sync_result = precomp::emit_main_block_c(sync_request);
+  if (!sync_result.succeeded()) {
+    std::cerr << sync_result.diagnostic.message << '\n';
+    return 1;
+  }
   const precomp::CMainBlockRequest ins_request{
       // ins: rs=t0(8), rt=t1(9), msb=11, lsb=4 (narrow field, non-zero lsb)
       {UINT32_C(0x7d095904)},
@@ -891,6 +905,8 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(movs_result.source.size()));
   output.write(cfc1_result.source.data(),
                static_cast<std::streamsize>(cfc1_result.source.size()));
+  output.write(sync_result.source.data(),
+               static_cast<std::streamsize>(sync_result.source.size()));
   output.write(ins_result.source.data(),
                static_cast<std::streamsize>(ins_result.source.size()));
   output.write(ins_full_result.source.data(),

@@ -120,6 +120,8 @@ extern "C" int psprecomp_generated_general_main_movs_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_cfc1_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_sync_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_full_compiled(
@@ -249,10 +251,22 @@ class TestMemory final : public pcpu::Memory {
     return false;
   }
 
+  // This fake carries no dispatch capability, so a barrier has nothing to
+  // revoke; it succeeds and is counted. The base default returns Unsupported,
+  // which SYNC's guarded operation and the interpreter alike would treat as a
+  // rejected barrier, so a differential over SYNC needs this override to
+  // compare two retirements rather than two refusals.
+  [[nodiscard]] pcpu::MemoryCapabilityStatus dispatch_barrier(
+      pcpu::MemoryBarrierReason) noexcept override {
+    ++dispatch_barriers;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
   std::unordered_map<std::uint32_t, std::uint32_t> words;
   std::uint32_t fetches{};
   std::uint32_t loads{};
   std::uint32_t stores{};
+  std::uint32_t dispatch_barriers{};
   std::uint32_t last_load_address{};
   std::uint32_t last_load_size{};
   std::uint32_t last_store_address{};
@@ -2827,6 +2841,49 @@ void generated_cop1_transport_differential() {
   }
 }
 
+void generated_sync_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00006600);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kSync = UINT32_C(0x0000000f);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  auto expected = likely_state(kPc, "general_main_sync_compiled");
+  TestMemory expected_memory;
+  expected_memory.words[kPc] = kAddiu;
+  expected_memory.words[kPc + 4U] = kSync;
+  for (const auto word : {kAddiu, kSync}) {
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          std::string("generated SYNC block reference did not retire word ") +
+              std::to_string(word));
+    expected.retired_cycles += timing.cost(step.instruction);
+  }
+
+  auto compiled = likely_state(kPc, "general_main_sync_compiled");
+  TestMemory memory;
+  memory.words[kPc] = kAddiu;
+  memory.words[kPc + 4U] = kSync;
+  PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+  PspCompiledExitV1 output{};
+  const auto result =
+      psprecomp_generated_general_main_sync_compiled(&runtime, &output);
+  check(result != 0,
+        std::string("generated SYNC block did not complete: reason ") +
+            std::to_string(output.reason));
+  check(output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 2U && memory.fetches == 2U &&
+            memory.dispatch_barriers == 1U && memory.stores == 0U,
+        "generated SYNC block did not retire both words behind one barrier");
+  // The barrier terminal resumes at the instruction after the SYNC.
+  check(output.pc == kPc + 8U && output.next_pc == kPc + 12U,
+        "generated SYNC block did not report the pc+4 fallthrough resume");
+  check(memory.words == expected_memory.words &&
+            pcpu::same_cpu_state(compiled, expected) &&
+            runtime.quiescent_for_handoff(),
+        "generated SYNC block diverged from the interpreter");
+}
+
 void generated_ins_differential() {
   struct Case final {
     std::uint32_t pc;
@@ -2989,6 +3046,7 @@ int main() {
   generated_swr_differential();
   generated_cop1_memory_differential();
   generated_cop1_transport_differential();
+  generated_sync_differential();
   generated_ins_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;

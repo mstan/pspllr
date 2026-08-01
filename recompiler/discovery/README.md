@@ -340,10 +340,10 @@ decoder-recognition only. The tool also asserts that every root lands in
 exactly one bucket, because the first version of this census summed to 444
 of 446 and silently dropped two roots.
 
-Measured 2026-08-01, after the COP1 memory and transport tranches: 286 modules
-loaded and catalogued (2 failed to load), yielding **12,951 catalog roots, of
-which 12,761 root blocks plan successfully — 98.5 %**. The 190 that do not, by
-blocking row:
+Measured 2026-08-01, after the COP1 memory and transport tranches and the SYNC
+barrier terminal: 286 modules loaded and catalogued (2 failed to load), yielding
+**12,951 catalog roots, of which 12,776 root blocks plan successfully — 98.6 %**.
+The 175 that do not, by blocking row:
 
 | blocking row | roots | readiness | status |
 |---|---|---|---|
@@ -351,7 +351,6 @@ blocking row:
 | `clts` | 27 | recognized-unimplemented | decoder-only; no measured semantics |
 | `cvtsw` | 21 | recognized-unimplemented | decoder-only; no measured semantics |
 | `muls` | 20 | recognized-unimplemented | decoder-only; no measured semantics |
-| `sync` | 16 | executable | compiled-ABI barrier decision, see above |
 | `cles` | 12 | recognized-unimplemented | decoder-only; no measured semantics |
 | `break` (`0x000001cd`) | 6 | executable | admitted only as a final exception terminal |
 | `cache` | 6 | metadata-only | hardware-queued, `HW-CACHE-001` |
@@ -369,6 +368,23 @@ blocking row:
 | `mfc0_count` | 1 | recognized-unimplemented | hardware-queued |
 | `mfc0_epc` | 1 | executable | admissible, not yet admitted |
 | `rotr` (`0x00231fc2`) | 1 | executable | admissible, not yet admitted |
+| `sync` | 1 | executable | in a branch delay slot; fail-closed by design |
+
+`SYNC` fell from 16 roots to 1. The survivor is a `SYNC` in a branch delay slot,
+which the grammar refuses deliberately: a barrier that revokes dispatch
+authority while a control transfer is still pending is a different contract from
+the barrier terminal, and it has not been specified.
+
+Admitting `SYNC` also exposed that this census measures a path the emission tests
+do not. The block grammar accepted `SYNC` immediately, and the emitter tests
+proved it, yet every `SYNC` root stayed blocked: the rooted planner reaches the
+grammar through `plan_main_block_prefix`, which asks for terminal transfer
+evidence, whereas `emit_main_block_c` passes none and never exercises that
+switch. `SYNC` fell through it to the `default:` rejection. The count moved only
+after the barrier terminal gained evidence and a `BarrierFallthrough` discovery
+edge. Both are now pinned by unit tests, but the corpus measurement is what
+found the gap, which is the argument for re-measuring after every admission
+rather than trusting a green emission test.
 
 The previous measurement of this table, taken before either COP1 tranche,
 reported 446 blocked roots led by `swc1` 140, `mtc1` 132, and `lwc1` 59. That
@@ -393,14 +409,14 @@ attach semantics that have not been measured. The earlier table also recorded
 queued, while `mfc0_status` (3) and `mfc0_epc` (1) are executable and
 admissible.
 
-The floating-point-over-COP0 headline held, and both COP1 tranches are now
-admitted. What remains inverts the priority again: the largest blocked group is
-the recognition-only single-precision arithmetic and comparison family at 100
-roots, and it is **not admissible on emitter evidence at all** — it has no
+The floating-point-over-COP0 headline held, and both COP1 tranches plus `SYNC`
+are now admitted. What remains inverts the priority again: the largest blocked
+group is the recognition-only single-precision arithmetic and comparison family
+at 100 roots, and it is **not admissible on emitter evidence at all** — it has no
 measured semantics, so it needs a specification or a hardware oracle rather than
 a grammar change. `CFC0` 46 is likewise hardware-queued. The actionable
-executable remainder is only **34 roots**: `sync` 16, `break` 6,
-`mfc0_status` 3, `wsbw` 3, `sll` 2, `sub` 2, `mfc0_epc` 1, and `rotr` 1.
+executable remainder is only **18 roots**: `break` 6, `mfc0_status` 3, `wsbw` 3,
+`sll` 2, `sub` 2, `mfc0_epc` 1, and `rotr` 1.
 
 Contrary to the earlier note, this needed **no ABI extension**. Every
 executable COP1 row is register transport, control, or a branch, and all of

@@ -575,6 +575,15 @@ void classify_frontier(
       break;
     case CMainTerminalKind::Syscall:
     case CMainTerminalKind::Breakpoint:
+      // Control leaves through a guest exception vector, which is not a
+      // statically known successor, so these contribute no edge.
+      break;
+    case CMainTerminalKind::Barrier:
+      // A barrier terminal does have a statically known successor: SYNC is
+      // architecturally linear and its block simply ends at it.
+      add_static_edge(loaded, RootedEdgeKind::BarrierFallthrough,
+                      terminal.terminal_pc, *terminal.fallthrough_pc,
+                      identity, queue, unresolved);
       break;
   }
   candidates.reserve(queue.size());

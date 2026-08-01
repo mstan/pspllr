@@ -181,6 +181,11 @@ class TestMemory final : public pcpu::Memory {
   pcpu::MemoryCapabilityStatus dispatch_barrier(
       pcpu::MemoryBarrierReason) noexcept override {
     ++dispatch_barrier_count;
+    // Modelling a refused barrier is what pins the barrier-before-retirement
+    // ordering: the rejection must leave nothing retired.
+    if (dispatch_barrier_rejects) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
     if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Success;
     capability_owner = nullptr;
     capability_generation = 0U;
@@ -245,6 +250,12 @@ class TestMemory final : public pcpu::Memory {
   pcpu::MemoryCapabilityStatus abandon_captured_fetch(
       const void* owner,
       const pcpu::CapturedFetchTicket& ticket) noexcept override {
+    // Refusing the abandon is how a caller that releases the ticket under
+    // still-valid authority is distinguished from one that lets a later
+    // best-effort cleanup swallow the failure.
+    if (capture_abandon_rejects) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
     if (!capture_pending || owner != captured_owner ||
         &ticket != captured_ticket) {
       return pcpu::MemoryCapabilityStatus::Rejected;
@@ -383,6 +394,8 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t dispatch_begin_count{};
   std::uint32_t dispatch_release_count{};
   std::uint32_t dispatch_barrier_count{};
+  bool dispatch_barrier_rejects{};
+  bool capture_abandon_rejects{};
   std::uint32_t lease_acquire_count{};
   std::uint32_t lease_commit_count{};
   bool capture_enabled{};
@@ -3403,6 +3416,182 @@ void exact_main_cop1_transport_atomic_tests() {
   }
 }
 
+void exact_main_barrier_atomic_tests() {
+  // The only SYNC word the firmware corpus roots on.
+  constexpr std::uint32_t kSync = UINT32_C(0x0000000f);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1. SYNC retires linearly and closes the block itself. With dispatch
+  // machinery live the barrier revokes this block's own authority, which is
+  // precisely why the operation cannot defer its close to
+  // psprecomp_compiled_leave.
+  for (const bool dispatch : {true, false}) {
+    const auto pc = dispatch ? UINT32_C(0xb100) : UINT32_C(0xb200);
+    auto expected = state_at(pc);
+    TestMemory expected_memory;
+    expected_memory.dispatch_enabled = dispatch;
+    expected_memory.words[pc] = kSync;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "exact Main SYNC interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    TestMemory memory;
+    memory.dispatch_enabled = dispatch;
+    memory.capture_enabled = dispatch;
+    memory.words[pc] = kSync;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "exact Main SYNC setup did not enter");
+    // Sequenced into a local before the message is built: argument evaluation
+    // order is unspecified, so folding the call into check()'s condition while
+    // reading output.reason in its message can report the pre-call exit.
+    const auto barrier_result =
+        psprecomp_compiled_execute_main_barrier(&runtime, pc, kSync, &output);
+    check(barrier_result != 0,
+          std::string("exact Main SYNC barrier did not retire and close the "
+                      "block: reason ") +
+              std::to_string(output.reason) + " with dispatch " +
+              std::to_string(static_cast<int>(dispatch)));
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE,
+                  "exact Main SYNC exit reason");
+    check(memory.dispatch_barrier_count == 1U,
+          "exact Main SYNC did not fire exactly one memory-ordering barrier");
+    check(same_architectural_state(compiled, expected),
+          "exact Main SYNC diverged from the interpreter");
+    // SYNC is architecturally linear, so the block resumes at the fallthrough.
+    check(output.pc == pc + 4U && output.next_pc == pc + 8U,
+          "exact Main SYNC did not report the pc+4 fallthrough resume point");
+    check(output.retired_instructions == 1U && memory.load_count == 0U &&
+              memory.store_count == 0U,
+          "exact Main SYNC retired the wrong count or touched memory");
+    // The block is closed by this operation alone: no leave call follows it,
+    // so all authority must already be surrendered.
+    check(runtime.quiescent_for_handoff(),
+          "exact Main SYNC left staged or dispatch authority behind");
+  }
+
+  // 2. A wrong opcode handed to the barrier operation stays a protocol
+  // rejection, and no barrier is fired for it.
+  {
+    constexpr auto pc = UINT32_C(0xb300);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode barrier setup did not enter");
+    check(psprecomp_compiled_execute_main_barrier(&runtime, pc, kAddiu,
+                                                  &output) == 0,
+          "a wrong opcode was accepted by the barrier operation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong-opcode barrier exit reason");
+    check(memory.dispatch_barrier_count == 0U,
+          "a rejected barrier operation still fired a memory-ordering barrier");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong-opcode barrier retained staged or dispatch authority");
+  }
+
+  // 3. A barrier the memory model refuses retires nothing, matching the
+  // interpreter, which faults without advancing. This is what pins the barrier
+  // ahead of retirement rather than after it.
+  {
+    constexpr auto pc = UINT32_C(0xb500);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.dispatch_barrier_rejects = true;
+    memory.words[pc] = kSync;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "rejected-barrier setup did not enter");
+    const auto rejected =
+        psprecomp_compiled_execute_main_barrier(&runtime, pc, kSync, &output);
+    check(rejected == 0,
+          "a refused memory-ordering barrier was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                  std::string("refused barrier exit reason: got ") +
+                      std::to_string(output.reason));
+    check(memory.dispatch_barrier_count == 1U,
+          "the refused barrier was not attempted exactly once");
+    check(same_architectural_state(state, before) &&
+              output.retired_instructions == 0U,
+          "a refused memory-ordering barrier still retired the SYNC");
+    check(runtime.quiescent_for_handoff(),
+          "a refused barrier retained staged or dispatch authority");
+  }
+
+  // 4. The captured fetch is released while the block still holds valid
+  // authority, ahead of the barrier, and a refused release is reported rather
+  // than swallowed. Deferring the release to the epilogue's best-effort cleanup
+  // would lose this rejection, because that path ignores its result.
+  {
+    constexpr auto pc = UINT32_C(0xb600);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.capture_abandon_rejects = true;
+    memory.words[pc] = kSync;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "refused-abandon setup did not enter");
+    const auto refused =
+        psprecomp_compiled_execute_main_barrier(&runtime, pc, kSync, &output);
+    check(refused == 0,
+          "a refused captured-fetch release was accepted by the barrier");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                  std::string("refused-abandon exit reason: got ") +
+                      std::to_string(output.reason));
+    check(memory.dispatch_barrier_count == 0U,
+          "the barrier fired despite a refused captured-fetch release");
+    check(same_architectural_state(state, before) &&
+              output.retired_instructions == 0U,
+          "a refused captured-fetch release still retired the SYNC");
+  }
+
+  // 5. SYNC remains refused through every path other than the dedicated
+  // barrier operation. Without this the dedicated-ABI gate could be widened by
+  // accident and a SYNC would retire without its barrier-aware epilogue.
+  {
+    constexpr auto pc = UINT32_C(0xb400);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kSync;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "generic-path SYNC setup did not enter");
+    check(psprecomp_compiled_begin_instruction(&runtime, pc, kSync,
+                                               &output) == 0,
+          "the generic begin path accepted a SYNC");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "generic-path SYNC exit reason");
+    check(memory.dispatch_barrier_count == 0U,
+          "a refused generic-path SYNC still fired a barrier");
+    check(same_architectural_state(state, before),
+          "a refused generic-path SYNC changed architectural state");
+  }
+}
+
 void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kAddiu =
       UINT32_C(0x24020009);  // addiu v0,zero,9
@@ -4810,6 +4999,7 @@ int main() {
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
   exact_main_cop1_transport_atomic_tests();
+  exact_main_barrier_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();
