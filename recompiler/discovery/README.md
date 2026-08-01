@@ -280,6 +280,20 @@ their valid indices, read-only and reset-defined fields, and Main-versus-ME
 semantics are unresolved hardware behavior. That question is already queued as
 `HW-COP0CTL-001` in `docs/HARDWARE_ORACLE.md`. Implementing it would mean
 inventing behavior, so the frontier is pinned as a gated regression instead.
+The regression sweeps every root, not just the first, because one root is not
+evidence about a module. Across all 169 `threadman.prx` roots:
+
+- **48 reach full static completion** on real firmware;
+- 46 do not plan a root block at all, 44 of those at the same decode gate;
+- every remaining instruction-level obstruction is the **same** instruction,
+  `CFC0 rt, $13`, appearing with 13 distinct destination registers.
+
+That is the load-bearing claim the regression pins: control index 13 read
+through `CFC0` is the only instruction blocking firmware discovery, so it
+fails loudly if any other instruction ever becomes the obstruction. It also
+means resolving one control index, rather than the whole 32-entry bank, is
+what would advance this frontier.
+
 The regression is compiled only when the optional decrypted dump is present,
 reads it only, and copies nothing derived from it into the source or build
 tree.

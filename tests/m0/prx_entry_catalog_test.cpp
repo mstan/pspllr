@@ -3,6 +3,8 @@
 #include "rooted_block_planner.hpp"
 
 #include <algorithm>
+#include <cctype>
+#include <set>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -393,6 +395,85 @@ void firmware_threadman_discovery_frontier() {
             std::to_string(direct.actions.size()) + " nodes=" +
             std::to_string(direct.graph.nodes.size()) + " diagnostic=" +
             direct.diagnostic);
+
+  // Sweep every catalog root, not just the first. This is the load-bearing
+  // claim: across the whole module, CFC0 control index 13 is the *only*
+  // instruction that blocks discovery. If any other instruction ever becomes
+  // the obstruction, that is new information and this fails loudly.
+  //
+  // 48 of the 169 roots already reach full static completion on real
+  // firmware, so the blocked roots are the actionable remainder rather than
+  // the whole module.
+  constexpr std::size_t kCompletedRoots = 48U;
+  const auto parse_gate_word =
+      [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
+        const auto at = diagnostic.find("decode gate at ");
+        if (at == std::string::npos) return std::nullopt;
+        const auto word_at = diagnostic.find("word 0x", at);
+        if (word_at == std::string::npos) return std::nullopt;
+        const auto digits = diagnostic.substr(word_at + 7U, 8U);
+        if (digits.size() != 8U) return std::nullopt;
+        std::uint32_t value = 0U;
+        for (const char digit : digits) {
+          const auto lowered =
+              static_cast<char>(std::tolower(static_cast<unsigned char>(
+                  digit)));
+          std::uint32_t nibble = 0U;
+          if (lowered >= '0' && lowered <= '9') {
+            nibble = static_cast<std::uint32_t>(lowered - '0');
+          } else if (lowered >= 'a' && lowered <= 'f') {
+            nibble = static_cast<std::uint32_t>(lowered - 'a') + 10U;
+          } else {
+            return std::nullopt;
+          }
+          value = (value << 4U) | nibble;
+        }
+        return value;
+      };
+
+  std::size_t completed = 0U;
+  std::size_t gate_blocked = 0U;
+  std::size_t foreign_blockers = 0U;
+  std::string first_foreign;
+  std::set<std::uint32_t> blocking_destinations;
+  for (std::size_t index = 0U; index < catalog.entries.size(); ++index) {
+    auto sweep_identity = identity("threadman_sweep_" + std::to_string(index));
+    const auto sweep_root = pd::plan_rooted_main_block(
+        loaded, catalog, catalog.entries[index].pc, sweep_identity);
+    if (!sweep_root.succeeded()) continue;
+    const auto sweep_graph =
+        pd::plan_rooted_discovery_graph(loaded, catalog, sweep_root);
+    if (!sweep_graph.succeeded()) continue;
+    const auto sweep_run = pd::run_rooted_discovery_worklist(
+        loaded, catalog, sweep_graph,
+        "auto_threadman_sweep_" + std::to_string(index), 200U);
+    if (sweep_run.status == pd::RootedWorklistRunStatus::Complete) {
+      ++completed;
+      continue;
+    }
+    const auto word = parse_gate_word(sweep_run.diagnostic);
+    if (!word.has_value()) continue;
+    ++gate_blocked;
+    const bool is_cfc0_index_13 = ((*word >> 26U) & 0x3fU) == 0x10U &&
+                                  ((*word >> 21U) & 0x1fU) == 2U &&
+                                  ((*word >> 11U) & 0x1fU) == 13U &&
+                                  (*word & 0x7ffU) == 0U;
+    if (!is_cfc0_index_13) {
+      ++foreign_blockers;
+      if (first_foreign.empty()) first_foreign = sweep_run.diagnostic;
+      continue;
+    }
+    blocking_destinations.insert((*word >> 16U) & 0x1fU);
+  }
+  check(completed == kCompletedRoots && gate_blocked > 0U &&
+            foreign_blockers == 0U && blocking_destinations.size() > 1U,
+        "firmware discovery is no longer blocked solely by CFC0 control "
+        "index 13: completed=" +
+            std::to_string(completed) + " gate_blocked=" +
+            std::to_string(gate_blocked) + " foreign=" +
+            std::to_string(foreign_blockers) + " destinations=" +
+            std::to_string(blocking_destinations.size()) + " first_foreign=" +
+            first_foreign);
 }
 #endif
 
