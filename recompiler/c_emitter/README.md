@@ -39,18 +39,23 @@ A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
     | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC
 M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SWL | SWR | SW
     | LWC1 | SWC1
-L   = A | M
+T   = MFC1 | MTC1 | MOV.S | CTC1 FCR0
+    | CFC1 (FCR0 | FCR25 | FCR26 | FCR27 | FCR28 | FCR31)
+L   = A | T | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE
 CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
 X   = SYSCALL | BREAK
-D   = zero-word NOP | A
+D   = zero-word NOP | A | T
 B   = L+ | L* (C | CL) (D | M) | L* X
 ```
 
-`A` is the linear computational set, `M` the exact guarded memory set, and
-`L` their union. Only `A` and the canonical zero word are safe delays on their
-own; `M` reaches a delay slot solely through the exact guarded memory path.
+`A` is the linear computational set, `T` the exact guarded COP1 transport set,
+`M` the exact guarded memory set, and `L` their union. `A`, `T`, and the
+canonical zero word are safe delays on their own; `M` reaches a delay slot
+solely through the exact guarded memory path. `T` needs no memory carve-out
+because no transport row has a memory effect, which is why it joins `D`
+directly alongside `MFIC` and `MTIC`.
 `X` ends the block as its final instruction with no architectural delay slot.
 The doc comment on `emit_main_block_c` in `c_emitter.hpp` is the authoritative
 statement of this grammar; this block restates it.
@@ -133,10 +138,28 @@ and are held to the aligned-scalar store contract. The helper checks
 terminal coprocessor-unusable exit when it is clear, leaving the guest
 exception entry to the interpreter.
 
+`T` is the executable COP1 transport set: `MFC1`, `MTC1`, `MOV.S`, the pinned
+`CFC1` control reads from FCR0, FCR25, FCR26, FCR27, FCR28, and FCR31, and
+`CTC1` to FCR0. All of them lower to the single guarded
+`psprecomp_compiled_execute_main_cop1_transport` helper, which decodes the row
+and every register index from the live word. They are register-to-register
+moves of uninterpreted 32-bit words, so like `LWC1`/`SWC1` they required no ABI
+extension: the runtime owns both register files and no floating-point value
+crosses into generated C. `Status.CU1` is checked before any register is read
+or staged, returning the same terminal coprocessor-unusable exit when clear.
+`GPR 0` is never written while `FPR 0` is an ordinary destination, which is why
+the runtime stages the two files under separate masks. `CTC1` to FCR0 retires
+with no architectural effect, matching the read-only implementation register.
+
 The rest of the COP1 opcode is *not* admitted. Single-precision arithmetic,
 the unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to
 FCR31 are decoder-recognition only, so the block grammar rejects them; they
-share the COP1 major opcode with the rows above but not their readiness.
+share the COP1 major opcode with the rows above but not their readiness. That
+rejection does not rest on the block grammar alone: the shared execution gate
+refuses any row whose readiness is not executable, so widening a membership
+list cannot admit one by itself. A refused recognition-only row retains its
+captured fetch so the interpreter replays it precisely, which is what
+distinguishes it from a generated-code protocol failure.
 
 `EXT` and `INS` are the SPECIAL3 bitfield pair and are lowered as inline
 generated arithmetic rather than a guarded runtime call, because neither has a

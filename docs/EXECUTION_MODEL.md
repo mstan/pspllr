@@ -535,13 +535,35 @@ address is an address error that leaves the FPR or memory unchanged.
 Destinations stage in a COP1-specific pending set because FPR 0 is an
 ordinary architectural register with no hardwired-zero exemption.
 
+The COP1 transport rows — `MFC1`, `MTC1`, `MOV.S`, the pinned `CFC1` control
+reads from FCR0, FCR25, FCR26, FCR27, FCR28, and FCR31, and `CTC1` to FCR0 —
+are admitted as one guarded operation,
+`psprecomp_compiled_execute_main_cop1_transport`, which decodes the row and
+every register index from the validated live word. They confirmed the
+prediction that no ABI extension is needed: each is a register-to-register move
+of an uninterpreted 32-bit word between files the runtime already owns, so no
+floating-point value crosses the ABI here either. `Status.CU1` is checked
+before any register is read or staged, returning the same terminal
+`COPROCESSOR_UNUSABLE` exit with `Cause.CE` 1 when clear. Because no transport
+row has a memory effect, they are ordinary non-memory safe delays alongside
+`MFIC` and `MTIC` rather than needing the exact-memory delay carve-out, and the
+captured fetch is relinquished by the shared retirement path rather than early.
+`GPR 0` is never staged while `FPR 0` is staged like any other register, which
+is exactly why the two files carry separate pending masks. `CTC1` to FCR0
+retires with no architectural effect, matching the read-only implementation
+register; `CFC1` from FCR0 yields the pinned implementation word.
+
 The remaining COP1 rows are unaffected. Single-precision arithmetic, the
 unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to FCR31
 stay decoder-recognition only and remain fail-closed; the general Main block
-grammar rejects them. Admission of the executable transport, control, and
-branch rows — `MFC1`, `MTC1`, `MOV.S`, the pinned `CFC1` reads, `CTC1` to
-FCR0, and `BC1F/T/FL/TL` — is a separate tranche and likewise needs no FPR
-transport across the ABI.
+grammar rejects them. That fail-closed property does not depend on the grammar
+alone: the shared execution gate refuses any row whose `ExecutionReadiness` is
+not executable, before any helper's membership list is consulted, so widening a
+membership list cannot admit a recognition-only row on its own. Such a refusal
+retains the captured fetch so the interpreter replays the instruction
+precisely, which is what distinguishes it from the wrong-helper protocol
+rejection above. `BC1F/T/FL/TL` remain a separate tranche; being branches, they
+need the delay and likely-annul machinery rather than this transport shape.
 
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is

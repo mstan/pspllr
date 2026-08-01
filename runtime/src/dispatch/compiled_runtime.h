@@ -222,6 +222,28 @@ int psprecomp_compiled_execute_main_swc1(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
+ * Executes and retires one guarded Main-CPU COP1 transport instruction: MFC1,
+ * MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, or CTC1
+ * to FCR0. The runtime derives every register index from the validated live
+ * word; generated code supplies only fetch identity.
+ *
+ * These rows move whole uninterpreted 32-bit words between the GPR file, the
+ * FPR file, and the pinned FCR control reads, so no floating-point value
+ * crosses the compiled ABI and no ABI extension is required. Signed zero and
+ * NaN payloads are therefore preserved exactly. GPR 0 is never written; FPR 0
+ * is an ordinary destination.
+ *
+ * Status.CU1 is checked before any register is read or staged. A disabled
+ * COP1 returns the terminal COPROCESSOR_UNUSABLE exit with detail 1 and
+ * leaves the GPR and FPR files unobserved, because entering the guest
+ * CoprocessorUnusable exception is the interpreter's path. CTC1 to FCR31 is
+ * deliberately excluded: it would have to raise an unimplemented-operation
+ * FPE, which is not specified here.
+ */
+int psprecomp_compiled_execute_main_cop1_transport(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
  * Executes and retires one guarded Main-CPU scalar HI/LO instruction:
  * MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD, MADDU, MSUB, MSUBU, DIV, or
  * DIVU. All decoded operands and HI/LO effects are derived from the live word

@@ -1637,6 +1637,113 @@ extern "C" int psprecomp_compiled_execute_main_swc1(
   }
 }
 
+extern "C" int psprecomp_compiled_execute_main_cop1_transport(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+
+    using Id = pallegrex::InstructionId;
+    const auto id = impl.instruction->id;
+    const bool admitted =
+        id == Id::kMfc1 || id == Id::kMtc1 || id == Id::kMovs ||
+        id == Id::kCfc1Fcr0 || id == Id::kCfc1Fcr25 ||
+        id == Id::kCfc1Fcr26 || id == Id::kCfc1Fcr27 ||
+        id == Id::kCfc1Fcr28 || id == Id::kCfc1Fcr31 ||
+        id == Id::kCtc1Fcr0;
+    if (!admitted) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    // CU1 gates every transport row and is checked before any register is read
+    // or staged, so a disabled COP1 leaves the whole transfer unobserved.
+    if (!cop1_usable(impl)) {
+      return reject_coprocessor_unusable(impl, *output, pc, expected_word, 1U);
+    }
+
+    // No transport row touches memory, so the captured fetch stays held until
+    // commit_instruction relinquishes it, exactly as for the HI/LO rows.
+    const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto fs = static_cast<std::uint8_t>((impl.raw_word >> 11U) & 31U);
+    const auto fd = static_cast<std::uint8_t>((impl.raw_word >> 6U) & 31U);
+    // GPR 0 is hardwired zero and is never staged. FPR 0 has no such
+    // exemption, so the FPR stores below stage index 0 like any other.
+    // The index-0 guard here is defense in depth rather than the sole
+    // enforcement: the shared GPR commit loop already starts at index 1, so a
+    // staged GPR 0 could not reach the register file either way. It is kept
+    // because the exact LW path states the same contract at its own staging
+    // site, and stating it locally is what makes the GPR/FPR asymmetry legible.
+    const auto stage_gpr = [&impl](const std::uint8_t index,
+                                   const std::uint32_t value) noexcept {
+      if (index == 0U) return;
+      impl.pending_gpr[index] = value;
+      impl.pending_gpr_mask |= UINT32_C(1) << index;
+    };
+    switch (id) {
+      case Id::kMfc1:
+        stage_gpr(rt, impl.state.read_fpr(fs));
+        break;
+      case Id::kMtc1:
+        impl.pending_fpr[fs] = impl.state.read_gpr(rt);
+        impl.pending_fpr_mask |= UINT32_C(1) << fs;
+        break;
+      case Id::kMovs:
+        impl.pending_fpr[fd] = impl.state.read_fpr(fs);
+        impl.pending_fpr_mask |= UINT32_C(1) << fd;
+        break;
+      case Id::kCfc1Fcr0:
+        // The pinned FCR0 implementation and revision word, transcribed from
+        // the interpreter rather than recomputed here.
+        stage_gpr(rt, UINT32_C(0x00003351));
+        break;
+      case Id::kCfc1Fcr31:
+        stage_gpr(rt, impl.state.cop1.fcr31);
+        break;
+      case Id::kCfc1Fcr25:
+      case Id::kCfc1Fcr26:
+      case Id::kCfc1Fcr27:
+      case Id::kCfc1Fcr28:
+        // These four control reads yield zero in the pinned specification
+        // these rows were transcribed from.
+        stage_gpr(rt, 0U);
+        break;
+      case Id::kCtc1Fcr0:
+        // A write to the read-only implementation register retires with no
+        // architectural effect.
+        break;
+      default:
+        return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
 extern "C" int psprecomp_compiled_execute_main_sb(
     PspCompiledRuntime* runtime, const std::uint32_t pc,
     const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {

@@ -105,6 +105,9 @@ struct PspCompiledRuntime final {
   friend int psprecomp_compiled_execute_main_swc1(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_cop1_transport(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_hilo(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;

@@ -72,6 +72,31 @@ const char* exact_memory_helper_name(
   }
 }
 
+// The COP1 transport rows all lower to the one guarded
+// psprecomp_compiled_execute_main_cop1_transport call, which decodes the row
+// from the validated live word. This predicate is the single membership test
+// used by body admission, delay-slot admission, and emission alike, so those
+// three cannot disagree about which rows are admitted. CTC1 to FCR31 is absent
+// on purpose: it is recognition-only and would need an unimplemented-operation
+// FPE that is not specified.
+bool cop1_transport_row(const pisa::InstructionId id) noexcept {
+  switch (id) {
+    case pisa::InstructionId::kMfc1:
+    case pisa::InstructionId::kMtc1:
+    case pisa::InstructionId::kMovs:
+    case pisa::InstructionId::kCfc1Fcr0:
+    case pisa::InstructionId::kCfc1Fcr25:
+    case pisa::InstructionId::kCfc1Fcr26:
+    case pisa::InstructionId::kCfc1Fcr27:
+    case pisa::InstructionId::kCfc1Fcr28:
+    case pisa::InstructionId::kCfc1Fcr31:
+    case pisa::InstructionId::kCtc1Fcr0:
+      return true;
+    default:
+      return false;
+  }
+}
+
 bool valid_symbol_stem_impl(const std::string_view value) noexcept {
   if (value.empty() || value.size() > 127U || value.front() < 'a' ||
       value.front() > 'z') {
@@ -417,7 +442,8 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kDiv ||
            instruction.id == pisa::InstructionId::kDivu ||
            instruction.id == pisa::InstructionId::kMfic ||
-           instruction.id == pisa::InstructionId::kMtic;
+           instruction.id == pisa::InstructionId::kMtic ||
+           cop1_transport_row(instruction.id);
   };
   const auto is_terminal =
       [](const ValidatedInstruction& instruction) noexcept {
@@ -489,7 +515,8 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kDiv ||
                instruction.id == pisa::InstructionId::kDivu ||
                instruction.id == pisa::InstructionId::kMfic ||
-               instruction.id == pisa::InstructionId::kMtic;
+               instruction.id == pisa::InstructionId::kMtic ||
+               cop1_transport_row(instruction.id);
       };
 
   std::size_t terminal_index = words.size();
@@ -598,7 +625,9 @@ static CEmitResult process_main_block_c(
                     "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
-                    "LW, SB, SH, SWL, SWR, SW, LWC1, or SWC1");
+                    "LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, or a COP1 "
+                    "transport row (MFC1, MTC1, MOV.S, CFC1 from FCR0, "
+                    "FCR25, FCR26, FCR27, FCR28, or FCR31, CTC1 to FCR0)");
     }
   }
 
@@ -897,6 +926,13 @@ static CEmitResult process_main_block_c(
             instruction.id == pisa::InstructionId::kDivu) {
           source << indent
                  << "if (!psprecomp_compiled_execute_main_hilo(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
+        if (cop1_transport_row(instruction.id)) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_cop1_transport(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;

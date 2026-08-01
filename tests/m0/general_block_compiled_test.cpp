@@ -112,6 +112,14 @@ extern "C" int psprecomp_generated_general_main_lwc1_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_swc1_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_mfc1_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_mtc1_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_movs_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_cfc1_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_full_compiled(
@@ -2750,6 +2758,75 @@ void generated_cop1_memory_differential() {
   }
 }
 
+void generated_cop1_transport_differential() {
+  constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
+  // A signaling-NaN payload with the sign bit set: any host floating-point
+  // round trip would quiet or renormalize it, so an exact match proves each
+  // generated path moved an uninterpreted word.
+  constexpr std::uint32_t kPayload = UINT32_C(0xff800001);
+  constexpr std::uint32_t kGprSeed = UINT32_C(0x13572468);
+  constexpr std::uint32_t kFcr31Value = UINT32_C(0x0100000c);
+  struct Case final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* symbol;
+    int (*entry)(PspCompiledRuntime*, PspCompiledExitV1*);
+  };
+  const Case cases[] = {
+      {UINT32_C(0x00006200), UINT32_C(0x44021800),
+       "general_main_mfc1_compiled",
+       &psprecomp_generated_general_main_mfc1_compiled},
+      {UINT32_C(0x00006300), UINT32_C(0x44822800),
+       "general_main_mtc1_compiled",
+       &psprecomp_generated_general_main_mtc1_compiled},
+      {UINT32_C(0x00006400), UINT32_C(0x46001906),
+       "general_main_movs_compiled",
+       &psprecomp_generated_general_main_movs_compiled},
+      {UINT32_C(0x00006500), UINT32_C(0x4442f800),
+       "general_main_cfc1_compiled",
+       &psprecomp_generated_general_main_cfc1_compiled},
+  };
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& entry : cases) {
+    const auto seed = [&](pcpu::CpuState& state) {
+      state.cop0.status |= kCoprocessor1Usable;
+      state.write_gpr(2U, kGprSeed);
+      state.write_fpr(3U, kPayload);
+      state.write_fpr(5U, UINT32_C(0xcafebabe));
+      state.cop1.fcr31 = kFcr31Value;
+    };
+
+    auto expected = likely_state(entry.pc, entry.symbol);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[entry.pc] = entry.word;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          std::string("generated COP1 transport reference did not retire: ") +
+              entry.symbol);
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = likely_state(entry.pc, entry.symbol);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[entry.pc] = entry.word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(entry.entry(&runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.stores == 0U &&
+              memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          std::string("generated COP1 transport diverged from the "
+                      "interpreter: ") +
+              entry.symbol);
+  }
+}
+
 void generated_ins_differential() {
   struct Case final {
     std::uint32_t pc;
@@ -2911,6 +2988,7 @@ int main() {
   generated_swl_differential();
   generated_swr_differential();
   generated_cop1_memory_differential();
+  generated_cop1_transport_differential();
   generated_ins_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;

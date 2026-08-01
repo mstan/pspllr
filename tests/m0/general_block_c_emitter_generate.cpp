@@ -579,6 +579,50 @@ int main(int argc, char** argv) {
     std::cerr << swc1_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest mfc1_request{
+      {UINT32_C(0x44021800)},  // mfc1 v0,$f3
+      UINT32_C(0x00006200),
+      likely_identity("general_main_mfc1_compiled"),
+      false,
+      0U};
+  const auto mfc1_result = precomp::emit_main_block_c(mfc1_request);
+  if (!mfc1_result.succeeded()) {
+    std::cerr << mfc1_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest mtc1_request{
+      {UINT32_C(0x44822800)},  // mtc1 v0,$f5
+      UINT32_C(0x00006300),
+      likely_identity("general_main_mtc1_compiled"),
+      false,
+      0U};
+  const auto mtc1_result = precomp::emit_main_block_c(mtc1_request);
+  if (!mtc1_result.succeeded()) {
+    std::cerr << mtc1_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest movs_request{
+      {UINT32_C(0x46001906)},  // mov.s $f4,$f3
+      UINT32_C(0x00006400),
+      likely_identity("general_main_movs_compiled"),
+      false,
+      0U};
+  const auto movs_result = precomp::emit_main_block_c(movs_request);
+  if (!movs_result.succeeded()) {
+    std::cerr << movs_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest cfc1_request{
+      {UINT32_C(0x4442f800)},  // cfc1 v0,$31
+      UINT32_C(0x00006500),
+      likely_identity("general_main_cfc1_compiled"),
+      false,
+      0U};
+  const auto cfc1_result = precomp::emit_main_block_c(cfc1_request);
+  if (!cfc1_result.succeeded()) {
+    std::cerr << cfc1_result.diagnostic.message << '\n';
+    return 1;
+  }
   const precomp::CMainBlockRequest ins_request{
       // ins: rs=t0(8), rt=t1(9), msb=11, lsb=4 (narrow field, non-zero lsb)
       {UINT32_C(0x7d095904)},
@@ -839,6 +883,14 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(lwc1_result.source.size()));
   output.write(swc1_result.source.data(),
                static_cast<std::streamsize>(swc1_result.source.size()));
+  output.write(mfc1_result.source.data(),
+               static_cast<std::streamsize>(mfc1_result.source.size()));
+  output.write(mtc1_result.source.data(),
+               static_cast<std::streamsize>(mtc1_result.source.size()));
+  output.write(movs_result.source.data(),
+               static_cast<std::streamsize>(movs_result.source.size()));
+  output.write(cfc1_result.source.data(),
+               static_cast<std::streamsize>(cfc1_result.source.size()));
   output.write(ins_result.source.data(),
                static_cast<std::streamsize>(ins_result.source.size()));
   output.write(ins_full_result.source.data(),

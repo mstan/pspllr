@@ -883,8 +883,28 @@ needed value transport are exactly the recognition-only arithmetic rows,
 which are not admissible at all. `Status.CU1` is checked before any address
 or transfer effect, and a disabled COP1 returns a distinct terminal
 coprocessor-unusable exit rather than entering a guest exception the compiled
-tier does not own. The remaining COP1 transport rows — `MTC1` 132, `MOV.S`
-13, `MFC1` 6, `CFC1` FCR31 2 — are the next tranche at 153 roots.
+tier does not own.
+The COP1 transport rows — `MFC1`, `MTC1`, `MOV.S`, the pinned `CFC1` control
+reads, and `CTC1` to FCR0 — are now admitted as well, as one guarded transport
+operation, confirming that prediction: still no ABI extension.
+Re-measuring the corpus after both tranches corrected what the 352 figure
+meant. Blocked roots fall **446 to 190** and planned roots rise 12,505 to
+12,761, a gain of **256**, not 352. The census attributes each root to its
+*first* blocking row only, so 352 counted roots whose first blocker was an
+admissible COP1 row, not roots that a COP1 admission would fully unblock. The
+96-root remainder advanced past its transport or memory blocker and stopped at
+a *later* recognition-only single-precision row: `CLT.S` 27, `CVT.S.W` 21,
+`MUL.S` 20, `CLE.S` 12, `C.EQ.S` 6, `ADD.S` 4, `DIV.S` 4, `SUB.S` 4, and
+`NEG.S` 2, which is exactly the 96 by which those buckets grew. Accounting is
+complete with zero unattributed roots at both measurements.
+The consequence is a reprioritisation. The largest remaining blocked group is
+now that recognition-only single-precision arithmetic family at 100 roots, and
+it is **not** admissible — it has no measured semantics, so admitting it would
+invent behavior, and it needs a specification or an oracle rather than an
+emitter change. Behind it sit `CFC0` 46 (hardware-queued), `SYNC` 16, `BREAK`
+6, and `CACHE` 6 (hardware-queued). The actionable executable remainder is only
+34 roots: `SYNC` 16, `BREAK` 6, `MFC0` Status 3, `WSBW` 3, `SLL` 2, `SUB` 2,
+`MFC0` EPC 1, and `ROTR` 1.
 Within `threadman.prx` specifically, `SYNC` is the largest remaining
 actionable group and is a compiled-ABI question rather than a hardware one: it is executable in the interpreter, but
 the compiled begin/retire ABI rejects it pending a dedicated barrier

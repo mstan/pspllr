@@ -3189,6 +3189,220 @@ void exact_main_cop1_memory_atomic_tests() {
   }
 }
 
+void exact_main_cop1_transport_atomic_tests() {
+  // Encodings derive from the pinned ISA base words: MFC1 0x44000000,
+  // MTC1 0x44800000, CFC1 0x44400000, CTC1 0x44C00000 with the FCR number in
+  // the fs field, and MOV.S 0x46000006. rt occupies bits 20:16, fs bits 15:11,
+  // fd bits 10:6.
+  constexpr std::uint32_t kMfc1 = UINT32_C(0x44021800);      // mfc1 v0,$f3
+  constexpr std::uint32_t kMfc1ToZero = UINT32_C(0x44001800);  // mfc1 zero,$f3
+  constexpr std::uint32_t kMtc1 = UINT32_C(0x44822800);       // mtc1 v0,$f5
+  constexpr std::uint32_t kMtc1ToFpr0 = UINT32_C(0x44820000);  // mtc1 v0,$f0
+  constexpr std::uint32_t kMovS = UINT32_C(0x46001906);       // mov.s $f4,$f3
+  constexpr std::uint32_t kCfc1Fcr31 = UINT32_C(0x4442f800);  // cfc1 v0,$31
+  constexpr std::uint32_t kCfc1Fcr0 = UINT32_C(0x44420000);   // cfc1 v0,$0
+  constexpr std::uint32_t kCfc1Fcr25 = UINT32_C(0x4442c800);  // cfc1 v0,$25
+  constexpr std::uint32_t kCtc1Fcr0 = UINT32_C(0x44c20000);   // ctc1 v0,$0
+  // Recognition-only: admitting it would have to invent an FPE.
+  constexpr std::uint32_t kCtc1Fcr31 = UINT32_C(0x44c2f800);  // ctc1 v0,$31
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
+  constexpr std::uint32_t kNanPayload = UINT32_C(0xff800001);
+  constexpr std::uint32_t kFcr31Value = UINT32_C(0x0100000c);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1. Every admitted transport row matches the interpreter exactly, including
+  // raw NaN payloads, which no host floating-point round trip would survive.
+  struct TransportCase final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* name;
+  };
+  const TransportCase cases[] = {
+      {UINT32_C(0xa100), kMfc1, "MFC1"},
+      {UINT32_C(0xa200), kMfc1ToZero, "MFC1 to GPR 0"},
+      {UINT32_C(0xa300), kMtc1, "MTC1"},
+      {UINT32_C(0xa400), kMtc1ToFpr0, "MTC1 to FPR 0"},
+      {UINT32_C(0xa500), kMovS, "MOV.S"},
+      {UINT32_C(0xa600), kCfc1Fcr31, "CFC1 FCR31"},
+      {UINT32_C(0xa700), kCfc1Fcr0, "CFC1 FCR0"},
+      {UINT32_C(0xa800), kCfc1Fcr25, "CFC1 FCR25"},
+      {UINT32_C(0xa900), kCtc1Fcr0, "CTC1 FCR0"},
+  };
+  for (const auto& entry : cases) {
+    const auto seed = [&](pcpu::CpuState& state) {
+      state.cop0.status |= kCoprocessor1Usable;
+      state.write_gpr(2U, UINT32_C(0x13572468));
+      state.write_fpr(3U, kNanPayload);
+      state.write_fpr(5U, UINT32_C(0xcafebabe));
+      state.cop1.fcr31 = kFcr31Value;
+    };
+
+    auto expected = state_at(entry.pc);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = entry.word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          std::string("COP1 transport interpreter reference did not retire: ") +
+              entry.name);
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(entry.pc);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[compiled.pc] = entry.word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop1_transport(
+                  &runtime, compiled.pc, entry.word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          std::string("exact Main COP1 transport did not retire: ") +
+              entry.name);
+    check(same_architectural_state(compiled, expected),
+          std::string("exact Main COP1 transport diverged from the "
+                      "interpreter: ") +
+              entry.name);
+    check(memory.fetch_count == 1U && memory.load_count == 0U &&
+              memory.store_count == 0U && output.retired_instructions == 1U,
+          std::string("COP1 transport touched memory or miscounted: ") +
+              entry.name);
+  }
+
+  // 2. The register-file asymmetry both directions: GPR 0 stays hardwired
+  // while FPR 0 is an ordinary destination. A commit loop that treated the two
+  // files alike would pass one of these and fail the other.
+  {
+    auto state = state_at(UINT32_C(0xaa00));
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_fpr(3U, kNanPayload);
+    TestMemory memory;
+    memory.words[state.pc] = kMfc1ToZero;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop1_transport(
+                  &runtime, state.pc, kMfc1ToZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "MFC1 into GPR 0 did not retire");
+    check(state.read_gpr(0U) == 0U,
+          "MFC1 wrote the hardwired-zero register");
+  }
+  {
+    auto state = state_at(UINT32_C(0xab00));
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(2U, kNanPayload);
+    TestMemory memory;
+    memory.words[state.pc] = kMtc1ToFpr0;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop1_transport(
+                  &runtime, state.pc, kMtc1ToFpr0, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "MTC1 into FPR 0 did not retire");
+    check(state.read_fpr(0U) == kNanPayload,
+          "MTC1 treated FPR 0 as a hardwired-zero register");
+  }
+
+  // 3. Status.CU1 clear is the same distinct terminal exit the COP1 memory
+  // rows take, and it precedes every register effect.
+  for (const auto& entry : cases) {
+    const auto pc = entry.pc + UINT32_C(0x1000);
+    auto state = state_at(pc);
+    state.write_gpr(2U, UINT32_C(0x13572468));
+    state.write_fpr(3U, kNanPayload);
+    state.cop1.fcr31 = kFcr31Value;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = entry.word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "COP1-disabled transport setup did not enter");
+    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
+                                                         entry.word,
+                                                         &output) == 0,
+          std::string("disabled COP1 transport was accepted: ") + entry.name);
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  std::string("disabled COP1 transport exit reason for ") +
+                      entry.name + ": got reason " +
+                      std::to_string(output.reason));
+    check(output.detail == 1U,
+          "disabled COP1 transport did not report coprocessor 1 as Cause.CE");
+    check(same_architectural_state(state, before) && !memory.capture_pending &&
+              runtime.quiescent_for_handoff(),
+          std::string("disabled COP1 transport left an effect or staged "
+                      "authority: ") +
+              entry.name);
+  }
+
+  // 4. CTC1 to FCR31 is recognition-only, so the shared execution gate refuses
+  // it before this helper's membership list is ever consulted, and the captured
+  // fetch is retained so the interpreter can replay the instruction precisely.
+  // That gate keys on ExecutionReadiness, so the guarantee holds for every
+  // recognition-only row regardless of what any helper admits: admitting one by
+  // widening a membership list alone is structurally impossible.
+  {
+    constexpr auto pc = UINT32_C(0xac00);
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(2U, UINT32_C(0x13572468));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kCtc1Fcr31;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "CTC1 FCR31 setup did not enter");
+    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
+                                                         kCtc1Fcr31,
+                                                         &output) == 0,
+          "recognition-only CTC1 FCR31 was accepted by the transport helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "recognition-only CTC1 FCR31 exit reason");
+    check(same_architectural_state(state, before),
+          "refused CTC1 FCR31 changed architectural state");
+    check(memory.capture_pending,
+          "refused CTC1 FCR31 did not retain the captured fetch for replay");
+  }
+
+  // 5. A word that clears the execution gate but is not one of this helper's
+  // rows is a generated-code protocol failure rather than a fallback request,
+  // so it relinquishes the captured fetch and all staged authority. Neither
+  // rejection is confused with the coprocessor-unusable exit above.
+  {
+    constexpr auto pc = UINT32_C(0xad00);
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(2U, UINT32_C(0x13572468));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode COP1 transport setup did not enter");
+    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc, kAddiu,
+                                                         &output) == 0,
+          "a wrong opcode was accepted by the COP1 transport helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong-opcode COP1 transport exit reason");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong-opcode COP1 transport retained staged or dispatch authority");
+  }
+}
+
 void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kAddiu =
       UINT32_C(0x24020009);  // addiu v0,zero,9
@@ -4595,6 +4809,7 @@ int main() {
   exact_main_lwr_atomic_tests();
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
+  exact_main_cop1_transport_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();

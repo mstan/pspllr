@@ -340,49 +340,67 @@ decoder-recognition only. The tool also asserts that every root lands in
 exactly one bucket, because the first version of this census summed to 444
 of 446 and silently dropped two roots.
 
-Measured 2026-08-01: 286 modules loaded and catalogued (2 failed to load),
-yielding **12,951 catalog roots, of which 12,505 root blocks plan
-successfully — 96.6 %**. The 446 that do not, by blocking row:
+Measured 2026-08-01, after the COP1 memory and transport tranches: 286 modules
+loaded and catalogued (2 failed to load), yielding **12,951 catalog roots, of
+which 12,761 root blocks plan successfully — 98.5 %**. The 190 that do not, by
+blocking row:
 
 | blocking row | roots | readiness | status |
 |---|---|---|---|
-| `swc1` | 140 | executable | **admitted** |
-| `mtc1` | 132 | executable | admissible, not yet admitted |
-| `lwc1` | 59 | executable | **admitted** |
 | `cfc0` | 46 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
+| `clts` | 27 | recognized-unimplemented | decoder-only; no measured semantics |
+| `cvtsw` | 21 | recognized-unimplemented | decoder-only; no measured semantics |
+| `muls` | 20 | recognized-unimplemented | decoder-only; no measured semantics |
 | `sync` | 16 | executable | compiled-ABI barrier decision, see above |
-| `movs` | 13 | executable | admissible, not yet admitted |
+| `cles` | 12 | recognized-unimplemented | decoder-only; no measured semantics |
 | `break` (`0x000001cd`) | 6 | executable | admitted only as a final exception terminal |
 | `cache` | 6 | metadata-only | hardware-queued, `HW-CACHE-001` |
-| `mfc1` | 6 | executable | admissible, not yet admitted |
+| `ceqs` | 6 | recognized-unimplemented | decoder-only; no measured semantics |
+| `adds` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
+| `divs` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
+| `subs` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
 | `mfc0_status` | 3 | executable | admissible, not yet admitted |
 | `wsbw` | 3 | executable | admissible, not yet admitted |
-| `cfc1_fcr31` | 2 | executable | admissible, not yet admitted |
 | `ctc1_fcr31` | 2 | recognized-unimplemented | needs write-before-FPE exception code 15 |
-| `muls` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
+| `negs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
 | `sll` (`0x00000000`) | 2 | executable | window ended without a terminal; no row implicated |
 | `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a guarded helper |
-| `subs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
 | `<undecoded>` (`0x4003b000`) | 1 | not in ISA table | `MFC0` rd=22, `HW-CP0-002` |
 | `mfc0_count` | 1 | recognized-unimplemented | hardware-queued |
 | `mfc0_epc` | 1 | executable | admissible, not yet admitted |
 | `rotr` (`0x00231fc2`) | 1 | executable | admissible, not yet admitted |
 
-This supersedes an earlier opcode-grouped table that reported `COP1` (op
-`0x11`) as a single bucket of 159 roots described as "executable in the ISA".
-That bucket in fact decomposes as `mtc1` 132, `movs` 13, `mfc1` 6,
-`cfc1_fcr31` 2, `ctc1_fcr31` 2, `muls` 2, and `subs` 2 — so **six of the 159
-are recognition-only and cannot be admitted at all**. Admitting them would
-attach semantics that have not been measured. The COP1 family is therefore
-**352 admissible roots, not 358**. The earlier table also recorded `MFC0` as
-a single hardware-queued bucket of 6; only 2 of those are actually queued,
-while `mfc0_status` (3) and `mfc0_epc` (1) are executable and admissible.
+The previous measurement of this table, taken before either COP1 tranche,
+reported 446 blocked roots led by `swc1` 140, `mtc1` 132, and `lwc1` 59. That
+comparison is what establishes the census's central caveat: **a root is
+attributed to its first blocking row only, so a bucket's size is an upper bound
+on what admitting that row can unblock, never a prediction.** Admitting the
+COP1 memory pair (199) and the transport rows (153) — 352 first-blocker roots —
+moved only **256** roots into the planned set. The other 96 advanced past their
+COP1 blocker and stopped at a *later* recognition-only single-precision row,
+which is precisely the 96 by which the `clts`, `cvtsw`, `muls`, `cles`, `ceqs`,
+`adds`, `divs`, `subs`, and `negs` buckets grew. Both measurements accounted for
+every root with zero unattributed, which is what makes the shift readable rather
+than a discrepancy.
 
-The headline still holds: the next tranche is **floating point, not COP0**,
-and the family is roughly eight times the `CFC0` count that dominates
-`threadman.prx` alone. The largest single group is the COP1 memory pair at
-199 roots, which is admitted; the next is `mtc1`/`movs`/`mfc1`/`cfc1_fcr31`
-at 153.
+Both tables supersede an earlier opcode-grouped one that reported `COP1` (op
+`0x11`) as a single bucket of 159 roots described as "executable in the ISA".
+That bucket in fact decomposed as `mtc1` 132, `movs` 13, `mfc1` 6,
+`cfc1_fcr31` 2, `ctc1_fcr31` 2, `muls` 2, and `subs` 2 — so **six of the 159
+were recognition-only and cannot be admitted at all**. Admitting them would
+attach semantics that have not been measured. The earlier table also recorded
+`MFC0` as a single hardware-queued bucket of 6; only 2 of those are actually
+queued, while `mfc0_status` (3) and `mfc0_epc` (1) are executable and
+admissible.
+
+The floating-point-over-COP0 headline held, and both COP1 tranches are now
+admitted. What remains inverts the priority again: the largest blocked group is
+the recognition-only single-precision arithmetic and comparison family at 100
+roots, and it is **not admissible on emitter evidence at all** — it has no
+measured semantics, so it needs a specification or a hardware oracle rather than
+a grammar change. `CFC0` 46 is likewise hardware-queued. The actionable
+executable remainder is only **34 roots**: `sync` 16, `break` 6,
+`mfc0_status` 3, `wsbw` 3, `sll` 2, `sub` 2, `mfc0_epc` 1, and `rotr` 1.
 
 Contrary to the earlier note, this needed **no ABI extension**. Every
 executable COP1 row is register transport, control, or a branch, and all of

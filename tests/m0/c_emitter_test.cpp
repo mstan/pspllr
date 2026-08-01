@@ -869,6 +869,76 @@ void test_general_main_block_emitter() {
           "general Main block admitted a recognition-only COP1 row");
   }
 
+  // The COP1 transport rows are register-to-register, so they lower to the one
+  // guarded transport call in a body and in a safe delay slot, with no register
+  // index and no FPR value crossing into generated C.
+  constexpr std::uint32_t kMfc1Word = UINT32_C(0x44021800);   // mfc1 v0,$f3
+  constexpr std::uint32_t kMtc1Word = UINT32_C(0x44822800);   // mtc1 v0,$f5
+  constexpr std::uint32_t kMovSWord = UINT32_C(0x46001906);   // mov.s $f4,$f3
+  constexpr std::uint32_t kCfc1Fcr31Word = UINT32_C(0x4442f800);  // cfc1 v0,$31
+  constexpr std::uint32_t kCfc1Fcr0Word = UINT32_C(0x44420000);   // cfc1 v0,$0
+  constexpr std::uint32_t kCtc1Fcr0Word = UINT32_C(0x44c20000);   // ctc1 v0,$0
+  for (const auto word : {kMfc1Word, kMtc1Word, kMovSWord, kCfc1Fcr31Word,
+                          kCfc1Fcr0Word, kCtc1Fcr0Word}) {
+    const auto transport_body = precomp::emit_main_block_c(
+        main_block_request({word}, "general_cop1_transport_body"));
+    const auto transport_delay = precomp::emit_main_block_c(
+        main_block_request({direct_jal(0x08809000U), word},
+                           "general_cop1_transport_delay"));
+    check(transport_body.succeeded() && transport_delay.succeeded(),
+          "general Main block rejected an admitted COP1 transport row");
+    check(count_occurrences(
+              transport_body.source,
+              "psprecomp_compiled_execute_main_cop1_transport") == 1U &&
+              count_occurrences(
+                  transport_delay.source,
+                  "psprecomp_compiled_execute_main_cop1_transport") == 1U,
+          "a COP1 transport row did not lower to exactly one guarded call");
+    check(transport_body.source.find("fpr") == std::string::npos &&
+              transport_body.source.find("psprecomp_compiled_read_gpr") ==
+                  std::string::npos &&
+              transport_body.source.find("psprecomp_compiled_write_gpr") ==
+                  std::string::npos &&
+              transport_body.source.find(
+                  "psprecomp_compiled_execute_main_hilo(") ==
+                  std::string::npos,
+          "a COP1 transport row exposed register state to generated C");
+  }
+
+  // Two rows pinned exactly, so a renamed helper or a dropped live word cannot
+  // pass on call-count alone.
+  const auto mfc1_body = precomp::emit_main_block_c(
+      main_block_request({kMfc1Word}, "general_mfc1_body"));
+  const auto movs_delay = precomp::emit_main_block_c(
+      main_block_request({direct_jal(0x08809000U), kMovSWord},
+                         "general_movs_delay"));
+  check(mfc1_body.succeeded() &&
+            mfc1_body.source.find(
+                "psprecomp_compiled_execute_main_cop1_transport(\n"
+                "          runtime, UINT32_C(0x08808000), "
+                "UINT32_C(0x44021800), exit)") != std::string::npos,
+        "general Main MFC1 did not pin its guarded call and live word");
+  check(movs_delay.succeeded() &&
+            movs_delay.source.find(
+                "psprecomp_compiled_execute_main_cop1_transport(\n"
+                "          runtime, UINT32_C(0x08808004), "
+                "UINT32_C(0x46001906), exit)") != std::string::npos,
+        "general Main MOV.S delay did not pin its guarded call and live word");
+
+  // CTC1 to FCR31 is recognition-only: it would need an unimplemented-operation
+  // FPE that is not specified, so it must stay rejected in both positions even
+  // though it shares its encoding family with the admitted transport rows.
+  {
+    constexpr std::uint32_t kCtc1Fcr31Word = UINT32_C(0x44c2f800);
+    const auto blocked_body = precomp::emit_main_block_c(
+        main_block_request({kCtc1Fcr31Word}, "general_ctc1_fcr31_body"));
+    const auto blocked_delay = precomp::emit_main_block_c(
+        main_block_request({direct_jal(0x08809000U), kCtc1Fcr31Word},
+                           "general_ctc1_fcr31_delay"));
+    check(!blocked_body.succeeded() && !blocked_delay.succeeded(),
+          "general Main block admitted recognition-only CTC1 FCR31");
+  }
+
   // INS (SPECIAL3 0x7C000004) is supported in a general Main block body and
   // as a safe delay slot. It reads both rs and rt before writing rt, and
   // emits inline generated arithmetic like EXT (no runtime helper
