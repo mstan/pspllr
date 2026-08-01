@@ -401,10 +401,18 @@ void firmware_threadman_discovery_frontier() {
   // instruction that blocks discovery. If any other instruction ever becomes
   // the obstruction, that is new information and this fails loudly.
   //
-  // 48 of the 169 roots already reach full static completion on real
+  // 49 of the 169 roots already reach full static completion on real
   // firmware, so the blocked roots are the actionable remainder rather than
-  // the whole module.
-  constexpr std::size_t kCompletedRoots = 48U;
+  // the whole module. Admitting INS moved this from 48 to 49, which is the
+  // kind of movement this count exists to make visible.
+  constexpr std::size_t kCompletedRoots = 49U;
+  // Roots whose own block will not plan, and roots that stop for a reason
+  // other than a decode-gate rejection. The residual eight are 7x SYNC
+  // (0x0000000f), which the compiled ABI rejects pending a dedicated barrier
+  // operation, and 1x MFC0 from COP0 register 22 (0x4007b000), which is
+  // hardware-queued.
+  constexpr std::size_t kUnplannedRoots = 44U;
+  constexpr std::size_t kResidualStops = 8U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
         const auto at = diagnostic.find("decode gate at ");
@@ -434,16 +442,24 @@ void firmware_threadman_discovery_frontier() {
   std::size_t completed = 0U;
   std::size_t gate_blocked = 0U;
   std::size_t foreign_blockers = 0U;
+  std::size_t unplanned_roots = 0U;
+  std::size_t residual_stops = 0U;
   std::string first_foreign;
   std::set<std::uint32_t> blocking_destinations;
   for (std::size_t index = 0U; index < catalog.entries.size(); ++index) {
     auto sweep_identity = identity("threadman_sweep_" + std::to_string(index));
     const auto sweep_root = pd::plan_rooted_main_block(
         loaded, catalog, catalog.entries[index].pc, sweep_identity);
-    if (!sweep_root.succeeded()) continue;
+    if (!sweep_root.succeeded()) {
+      ++unplanned_roots;
+      continue;
+    }
     const auto sweep_graph =
         pd::plan_rooted_discovery_graph(loaded, catalog, sweep_root);
-    if (!sweep_graph.succeeded()) continue;
+    if (!sweep_graph.succeeded()) {
+      ++unplanned_roots;
+      continue;
+    }
     const auto sweep_run = pd::run_rooted_discovery_worklist(
         loaded, catalog, sweep_graph,
         "auto_threadman_sweep_" + std::to_string(index), 200U);
@@ -452,7 +468,13 @@ void firmware_threadman_discovery_frontier() {
       continue;
     }
     const auto word = parse_gate_word(sweep_run.diagnostic);
-    if (!word.has_value()) continue;
+    if (!word.has_value()) {
+      // Stops that are not decode-gate rejections. These were previously
+      // dropped without being counted, which hid a whole population; every
+      // root is now accounted for so that cannot recur silently.
+      ++residual_stops;
+      continue;
+    }
     ++gate_blocked;
     const bool is_cfc0_index_13 = ((*word >> 26U) & 0x3fU) == 0x10U &&
                                   ((*word >> 21U) & 0x1fU) == 2U &&
@@ -465,12 +487,24 @@ void firmware_threadman_discovery_frontier() {
     }
     blocking_destinations.insert((*word >> 16U) & 0x1fU);
   }
+  // Every root lands in exactly one bucket. This total is asserted because
+  // an earlier version of this sweep silently discarded the roots that stop
+  // for a non-decode-gate reason, and that hidden population turned out to
+  // contain real, actionable work.
+  const auto accounted =
+      completed + gate_blocked + unplanned_roots + residual_stops;
   check(completed == kCompletedRoots && gate_blocked > 0U &&
-            foreign_blockers == 0U && blocking_destinations.size() > 1U,
-        "firmware discovery is no longer blocked solely by CFC0 control "
-        "index 13: completed=" +
+            foreign_blockers == 0U && blocking_destinations.size() > 1U &&
+            unplanned_roots == kUnplannedRoots &&
+            residual_stops == kResidualStops &&
+            accounted == catalog.entries.size(),
+        "firmware discovery root accounting changed: completed=" +
             std::to_string(completed) + " gate_blocked=" +
-            std::to_string(gate_blocked) + " foreign=" +
+            std::to_string(gate_blocked) + " unplanned=" +
+            std::to_string(unplanned_roots) + " residual=" +
+            std::to_string(residual_stops) + " accounted=" +
+            std::to_string(accounted) + " of " +
+            std::to_string(catalog.entries.size()) + " foreign=" +
             std::to_string(foreign_blockers) + " destinations=" +
             std::to_string(blocking_destinations.size()) + " first_foreign=" +
             first_foreign);

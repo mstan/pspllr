@@ -557,6 +557,70 @@ int main(int argc, char** argv) {
     std::cerr << swr_result.diagnostic.message << '\n';
     return 1;
   }
+  const precomp::CMainBlockRequest ins_request{
+      // ins: rs=t0(8), rt=t1(9), msb=11, lsb=4 (narrow field, non-zero lsb)
+      {UINT32_C(0x7d095904)},
+      UINT32_C(0x00006400),
+      likely_identity("general_main_ins_compiled"),
+      false,
+      0U};
+  const auto ins_result = precomp::emit_main_block_c(ins_request);
+  if (!ins_result.succeeded()) {
+    std::cerr << ins_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest ins_full_request{
+      // ins: rs=t2(10), rt=t3(11), msb=31, lsb=0 (full-width field)
+      {UINT32_C(0x7d4bf804)},
+      UINT32_C(0x00006500),
+      likely_identity("general_main_ins_full_compiled"),
+      false,
+      0U};
+  const auto ins_full_result = precomp::emit_main_block_c(ins_full_request);
+  if (!ins_full_result.succeeded()) {
+    std::cerr << ins_full_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest ins_single_bit_request{
+      // ins: rs=t4(12), rt=t5(13), msb=20, lsb=20 (single-bit field)
+      {UINT32_C(0x7d8da504)},
+      UINT32_C(0x00006600),
+      likely_identity("general_main_ins_single_bit_compiled"),
+      false,
+      0U};
+  const auto ins_single_bit_result =
+      precomp::emit_main_block_c(ins_single_bit_request);
+  if (!ins_single_bit_result.succeeded()) {
+    std::cerr << ins_single_bit_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest ins_same_reg_request{
+      // ins: rs=t6(14), rt=t6(14), msb=15, lsb=8 (rs == rt)
+      {UINT32_C(0x7dce7a04)},
+      UINT32_C(0x00006700),
+      likely_identity("general_main_ins_same_reg_compiled"),
+      false,
+      0U};
+  const auto ins_same_reg_result =
+      precomp::emit_main_block_c(ins_same_reg_request);
+  if (!ins_same_reg_result.succeeded()) {
+    std::cerr << ins_same_reg_result.diagnostic.message << '\n';
+    return 1;
+  }
+  const precomp::CMainBlockRequest ins_mask_discard_request{
+      // ins: rs=t7(15), rt=s0(16), msb=3, lsb=0 (source bits above field
+      // width must be discarded by the mask)
+      {UINT32_C(0x7df01804)},
+      UINT32_C(0x00006800),
+      likely_identity("general_main_ins_mask_discard_compiled"),
+      false,
+      0U};
+  const auto ins_mask_discard_result =
+      precomp::emit_main_block_c(ins_mask_discard_request);
+  if (!ins_mask_discard_result.succeeded()) {
+    std::cerr << ins_mask_discard_result.diagnostic.message << '\n';
+    return 1;
+  }
   const precomp::CMainBlockRequest shared_request{
       {UINT32_C(0x24080001), UINT32_C(0x24090002),
        UINT32_C(0x11090002), UINT32_C(0x240a0003)},
@@ -749,6 +813,19 @@ int main(int argc, char** argv) {
                static_cast<std::streamsize>(swl_result.source.size()));
   output.write(swr_result.source.data(),
                static_cast<std::streamsize>(swr_result.source.size()));
+  output.write(ins_result.source.data(),
+               static_cast<std::streamsize>(ins_result.source.size()));
+  output.write(ins_full_result.source.data(),
+               static_cast<std::streamsize>(ins_full_result.source.size()));
+  output.write(
+      ins_single_bit_result.source.data(),
+      static_cast<std::streamsize>(ins_single_bit_result.source.size()));
+  output.write(
+      ins_same_reg_result.source.data(),
+      static_cast<std::streamsize>(ins_same_reg_result.source.size()));
+  output.write(
+      ins_mask_discard_result.source.data(),
+      static_cast<std::streamsize>(ins_mask_discard_result.source.size()));
   output.write(
       shared_program_result.source.data(),
       static_cast<std::streamsize>(shared_program_result.source.size()));

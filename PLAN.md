@@ -856,7 +856,16 @@ program successfully.
 root the catalog yields for `cpu_branch.prx`. It is measured by execution, and
 it is still not whole-firmware discovery closure and not a milestone gate.
 
-Real firmware is a separate, now-measured frontier. Loaded through the
+Admitting `INS` alongside the already-supported `EXT` closed one non-COP0
+obstruction the firmware sweep found, moving completed roots from 48 to 49.
+Closing the sweep's root accounting then exposed a population it had been
+discarding: of 169 roots, 49 complete, 44 do not plan, 68 stop at `CFC0 $13`,
+and **8 stop elsewhere — 7 at `SYNC` and 1 at `MFC0` from COP0 register 22**.
+`SYNC` is the largest remaining actionable group and is a compiled-ABI
+question rather than a hardware one: it is executable in the interpreter, but
+the compiled begin/retire ABI rejects it pending a dedicated barrier
+operation, because a zero-stype `SYNC` revokes compiled dispatch authority
+before linear retirement. Real firmware is a separate, now-measured frontier. Loaded through the
 loadcore REL2 dialect at the `0x88000000` kernel base, `threadman.prx`
 catalogs 169 roots; from its first root the worklist advances 4 actions to 4
 nodes and stops with `RequiresPolicy` at `0x880011ec` word `0x40456800`. That

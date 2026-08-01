@@ -283,10 +283,37 @@ inventing behavior, so the frontier is pinned as a gated regression instead.
 The regression sweeps every root, not just the first, because one root is not
 evidence about a module. Across all 169 `threadman.prx` roots:
 
-- **48 reach full static completion** on real firmware;
-- 46 do not plan a root block at all, 44 of those at the same decode gate;
-- every remaining instruction-level obstruction is the **same** instruction,
-  `CFC0 rt, $13`, appearing with 13 distinct destination registers.
+- **49 reach full static completion** on real firmware;
+- 44 do not plan a root block at all, all at the same `CFC0 $13` decode gate;
+- 68 advance and then stop, every one of them at that same `CFC0 rt, $13`,
+  across 15 distinct destination registers;
+- 8 stop for a different reason: **7 at `SYNC`** (`0x0000000f`) and 1 at
+  `MFC0` from COP0 register 22 (`0x4007b000`).
+
+49 + 68 + 44 + 8 = 169, and the regression asserts that total. It is asserted
+because an earlier version of this sweep counted only decode-gate stops and
+silently discarded the rest, which hid the `SYNC` population entirely. Every
+root now lands in exactly one bucket.
+
+The two residual causes are different in kind. `SYNC` is executable in the
+ISA and in the interpreter; the compiled begin/retire ABI rejects it on
+purpose until it has a dedicated barrier operation, because a zero-stype
+`SYNC` revokes compiled dispatch authority before linear retirement and the
+generic linear path has nowhere to put that. That is a compiled-ABI design
+question, not a hardware one, and it is the largest remaining actionable
+group. The blocking fact is measured, not assumed:
+`MachineMemory::dispatch_barrier` calls `revoke_dispatch()` unconditionally
+for every reason including `Synchronization`, so a compiled `SYNC` destroys
+the dispatch authority its own block is still executing under. It therefore
+cannot be a plain linear operation the way `INS` or the loads are. The
+nearest existing precedent is the exception terminals `SYSCALL` and `BREAK`,
+which end a block as its final instruction; whether `SYNC` should become a
+terminal of that shape, with the block split at the `SYNC` and a fallthrough
+successor, has not been validated here and is left as a design decision
+rather than guessed at.
+
+`MFC0` from register 22 is not in the ISA table at all and belongs to the
+`HW-CP0-002` identity/Config question.
 
 That is the load-bearing claim the regression pins: control index 13 read
 through `CFC0` is the only instruction blocking firmware discovery, so it

@@ -108,6 +108,16 @@ extern "C" int psprecomp_generated_general_main_swl_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_swr_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ins_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ins_full_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ins_single_bit_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ins_same_reg_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_ins_mask_discard_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_host(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_suffix(
@@ -2649,6 +2659,124 @@ void generated_swr_differential() {
   }
 }
 
+void generated_ins_differential() {
+  struct Case final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* symbol;
+    GeneratedBlock generated;
+    std::uint8_t rs;
+    std::uint8_t rt;
+    std::uint32_t left;
+    std::uint32_t right;
+    std::uint32_t expected;
+    const char* label;
+  };
+  // Each case bakes a different msb/lsb (and, for the same-register case, a
+  // different rs/rt pairing) directly into the instruction word, so unlike
+  // EXT's single fixed encoding these five cases require five distinct
+  // compiled blocks. Expected values are derived independently from the
+  // spec (mask = ((size == 32) ? 0xffffffff : (1 << size) - 1) << lsb;
+  // rt' = (rt & ~mask) | ((rs << lsb) & mask)), not copied from the
+  // interpreter, and are cross-checked against the interpreter's actual
+  // result below.
+  const std::array<Case, 5U> cases{{
+      // rs=t0(8), rt=t1(9), msb=11, lsb=4, size=8, mask=0x00000ff0.
+      // A narrow field at a non-zero lsb: both the shift and both masks
+      // matter. A wrong shift amount misplaces the 8-bit field entirely; a
+      // wrong mask leaks bits of 0x12345678 outside [4,11] into rt or fails
+      // to clear rt's prior bits in that range; swapping rs/rt would merge
+      // 0x89abcdef's low bits into t1 instead of 0x12345678's, giving a
+      // different field value since the two seeds disagree in bits [0,8).
+      {UINT32_C(0x00006400), UINT32_C(0x7d095904),
+       "general_main_ins_compiled",
+       psprecomp_generated_general_main_ins_compiled, 8U, 9U,
+       UINT32_C(0x12345678), UINT32_C(0x89abcdef), UINT32_C(0x89abc78f),
+       "narrow field at non-zero lsb"},
+      // rs=t2(10), rt=t3(11), msb=31, lsb=0, size=32, mask=0xffffffff.
+      // Exercises the `size == 32` guard against a `1u << 32` UB shift; the
+      // result must be exactly the source, so a mask computed as
+      // (1 << 32) - 1 (undefined, frequently evaluating to 0 on this
+      // toolchain) would leave rt entirely unchanged (0x11111111) instead
+      // of 0xdeadbeef, and a swapped rs/rt would produce 0x11111111 too.
+      {UINT32_C(0x00006500), UINT32_C(0x7d4bf804),
+       "general_main_ins_full_compiled",
+       psprecomp_generated_general_main_ins_full_compiled, 10U, 11U,
+       UINT32_C(0xdeadbeef), UINT32_C(0x11111111), UINT32_C(0xdeadbeef),
+       "full-width 32-bit field"},
+      // rs=t4(12), rt=t5(13), msb=20, lsb=20, size=1, mask=0x00100000.
+      // A single-bit field: only bit 0 of rs (here 1) determines the
+      // written bit. A wrong shift amount writes some other bit of rt
+      // instead of bit 20, leaving bit 20 at its preserved value of 0 and
+      // producing 0xffefffff instead of 0xffffffff; a wrong mask (e.g. one
+      // bit too wide) also touches bit 19 or 21, corrupting an otherwise
+      // all-ones neighbor that would stay ambiguous, so this case pins bit
+      // 20 exactly via the independently derived expectation.
+      {UINT32_C(0x00006600), UINT32_C(0x7d8da504),
+       "general_main_ins_single_bit_compiled",
+       psprecomp_generated_general_main_ins_single_bit_compiled, 12U, 13U,
+       UINT32_C(0x00000001), UINT32_C(0xffefffff), UINT32_C(0xffffffff),
+       "single-bit field"},
+      // rs=t6(14), rt=t6(14): the destination is also the source. Both
+      // reads (of rs and of rt) happen before the write, so this is
+      // well-defined and reads the same pre-write value twice; the
+      // computation is otherwise identical to the narrow non-zero-lsb
+      // case, just with rs and rt aliased to one register.
+      {UINT32_C(0x00006700), UINT32_C(0x7dce7a04),
+       "general_main_ins_same_reg_compiled",
+       psprecomp_generated_general_main_ins_same_reg_compiled, 14U, 14U,
+       UINT32_C(0x89abcdef), UINT32_C(0x89abcdef), UINT32_C(0x89abefef),
+       "rs == rt"},
+      // rs=t7(15), rt=s0(16), msb=3, lsb=0, size=4, mask=0x0000000f.
+      // The source (0xffffffff) has bits far above the 4-bit field width;
+      // if the emitted code ORed in the shifted source without ANDing it
+      // against the mask, every one-bit of the source above the field
+      // would leak into rt, producing 0xffffffff instead of the correctly
+      // masked 0x89abcdef. This proves the mask is applied to the shifted
+      // source, not just the shift.
+      {UINT32_C(0x00006800), UINT32_C(0x7df01804),
+       "general_main_ins_mask_discard_compiled",
+       psprecomp_generated_general_main_ins_mask_discard_compiled, 15U, 16U,
+       UINT32_C(0xffffffff), UINT32_C(0x89abcde0), UINT32_C(0x89abcdef),
+       "source bits above field width"},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    auto expected = likely_state(test.pc, test.symbol);
+    expected.write_gpr(test.rs, test.left);
+    expected.write_gpr(test.rt, test.right);
+    TestMemory expected_memory;
+    expected_memory.words[test.pc] = test.word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          std::string(test.label) +
+              " INS interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+    check(expected.read_gpr(test.rt) == test.expected,
+          std::string(test.label) +
+              " independent INS derivation disagreed with the interpreter "
+              "reference");
+
+    auto compiled = likely_state(test.pc, test.symbol);
+    compiled.write_gpr(test.rs, test.left);
+    compiled.write_gpr(test.rt, test.right);
+    TestMemory memory;
+    memory.words[test.pc] = test.word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(test.generated(&runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              compiled.read_gpr(test.rt) == test.expected &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          std::string(test.label) +
+              " generated INS diverged from the interpreter");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -2691,6 +2819,7 @@ int main() {
   generated_lwr_differential();
   generated_swl_differential();
   generated_swr_differential();
+  generated_ins_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   auto expected = initial_state();

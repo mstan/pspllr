@@ -131,7 +131,8 @@ struct CMainBlockPlanResult final {
 //
 // Linear instructions are SLL (with the zero word optimized as NOP), SRL,
 // SRA, SLLV, SRLV, SRAV, ADDIU, ADDU, SUBU, AND, ANDI, OR, ORI, NOR, XOR,
-// XORI, EXT, MOVZ, MOVN, MAX, MIN, SEB, SEH, SLTI, SLTIU, SLT, SLTU, LUI,
+// XORI, EXT, INS, MOVZ, MOVN, MAX, MIN, SEB, SEH, SLTI, SLTIU, SLT, SLTU,
+// LUI,
 // the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
 // MADDU, MSUB, MSUBU, DIV, DIVU), MFIC, MTIC, LB, LBU, LH, LHU, LWL, LWR,
 // LW, SB, SH, SWL, SWR, and SW. Terminals are J, JAL, JR, JALR, BLTZ, BGEZ,

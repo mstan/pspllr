@@ -88,8 +88,9 @@ constexpr std::uint32_t lbu(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
-// SPECIAL3 INS: still unsupported by the general Main block body predicate
-// (see recompiler/c_emitter/c_emitter.cpp `is_linear`, which omits kIns).
+// SPECIAL3 INS: supported by the general Main block body predicate and as
+// a safe delay slot (see recompiler/c_emitter/c_emitter.cpp `is_linear` /
+// `is_safe_delay`, both of which include kIns).
 constexpr std::uint32_t ins(const std::uint8_t rt, const std::uint8_t rs,
                             const std::uint8_t msb, const std::uint8_t lsb) {
   return 0x7c000004U | (static_cast<std::uint32_t>(rs) << 21U) |
@@ -775,45 +776,154 @@ void test_general_main_block_emitter() {
               std::string::npos,
       "general Main SWR exposed decoded operands or merge arithmetic");
 
-  // INS (SPECIAL3 0x7C000004) remains outside the general Main block body
-  // predicate: `is_linear` in c_emitter.cpp enumerates every supported
-  // linear opcode and does not include kIns, even though INS decodes and
-  // passes the executable canonical decode gate. Confirmed by running this
-  // test: status UnsupportedInstruction, diagnostic "linear instruction is
-  // outside the general Main block slice".
+  // INS (SPECIAL3 0x7C000004) is supported in a general Main block body and
+  // as a safe delay slot. It reads both rs and rt before writing rt, and
+  // emits inline generated arithmetic like EXT (no runtime helper
+  // indirection). Masks below are derived by hand from msb/lsb, not copied
+  // from the emitter.
+  const auto ins_body = precomp::emit_main_block_c(
+      main_block_request({ins(2U, 3U, 7U, 4U)}, "general_ins_body"));
+  check(ins_body.succeeded(), ins_body.diagnostic.message);
+  check(
+      count_occurrences(
+          ins_body.source, "psprecomp_compiled_read_gpr") == 2U &&
+          count_occurrences(
+              ins_body.source, "psprecomp_compiled_write_gpr") == 1U &&
+          ins_body.source.find(
+              "psprecomp_compiled_read_gpr(runtime, 3U, &left, exit)) "
+              "return 0;\n"
+              "  if (!psprecomp_compiled_read_gpr(runtime, 2U, &right, "
+              "exit)) return 0;\n"
+              "  if (!psprecomp_compiled_write_gpr(\n"
+              "          runtime, 2U, (right & UINT32_C(0xffffff0f)) | "
+              "((left << 4U) & UINT32_C(0x000000f0)), exit)) return "
+              "0;\n") != std::string::npos,
+      "general Main INS body lost its inline read/read/write bitfield "
+      "merge (msb=7, lsb=4 => size=4, mask=0x000000f0)");
+
+  // rs == rt: both reads target the same register before the single write.
+  const auto ins_rs_eq_rt = precomp::emit_main_block_c(main_block_request(
+      {ins(5U, 5U, 15U, 8U)}, "general_ins_rs_eq_rt"));
+  check(ins_rs_eq_rt.succeeded(), ins_rs_eq_rt.diagnostic.message);
+  check(
+      count_occurrences(
+          ins_rs_eq_rt.source, "psprecomp_compiled_read_gpr") == 2U &&
+          count_occurrences(
+              ins_rs_eq_rt.source, "psprecomp_compiled_write_gpr") == 1U &&
+          ins_rs_eq_rt.source.find(
+              "psprecomp_compiled_read_gpr(runtime, 5U, &left, exit)) "
+              "return 0;\n"
+              "  if (!psprecomp_compiled_read_gpr(runtime, 5U, &right, "
+              "exit)) return 0;\n"
+              "  if (!psprecomp_compiled_write_gpr(\n"
+              "          runtime, 5U, (right & UINT32_C(0xffff00ff)) | "
+              "((left << 8U) & UINT32_C(0x0000ff00)), exit)) return "
+              "0;\n") != std::string::npos,
+      "general Main INS with rs == rt lost the read-both-then-write-once "
+      "ordering (msb=15, lsb=8 => size=8, mask=0x0000ff00)");
+
+  // Full-width field: lsb == 0, msb == 31, size == 32 exercises the
+  // numeric_limits guard instead of an undefined 1u << 32 shift.
+  const auto ins_full_width = precomp::emit_main_block_c(main_block_request(
+      {ins(6U, 7U, 31U, 0U)}, "general_ins_full_width"));
+  check(ins_full_width.succeeded(), ins_full_width.diagnostic.message);
+  check(
+      ins_full_width.source.find(
+          "psprecomp_compiled_read_gpr(runtime, 7U, &left, exit)) "
+          "return 0;\n"
+          "  if (!psprecomp_compiled_read_gpr(runtime, 6U, &right, "
+          "exit)) return 0;\n"
+          "  if (!psprecomp_compiled_write_gpr(\n"
+          "          runtime, 6U, (right & UINT32_C(0x00000000)) | "
+          "((left << 0U) & UINT32_C(0xffffffff)), exit)) return 0;\n") !=
+          std::string::npos,
+      "general Main INS full-width field lost the all-ones mask from the "
+      "size==32 guard");
+
+  // INS is a safe delay slot: both source registers are read and the
+  // merge write happens at the delay-slot PC.
+  const auto ins_delay = precomp::emit_main_block_c(main_block_request(
+      {direct_jal(0x08809000U), ins(2U, 4U, 7U, 3U)}, "general_ins_delay"));
+  check(ins_delay.succeeded(), ins_delay.diagnostic.message);
+  check(
+      ins_delay.source.find(
+          "psprecomp_compiled_read_gpr(runtime, 4U, &left, exit)) "
+          "return 0;\n"
+          "  if (!psprecomp_compiled_read_gpr(runtime, 2U, &right, "
+          "exit)) return 0;\n"
+          "  if (!psprecomp_compiled_write_gpr(\n"
+          "          runtime, 2U, (right & UINT32_C(0xffffff07)) | "
+          "((left << 3U) & UINT32_C(0x000000f8)), exit)) return 0;\n") !=
+          std::string::npos,
+      "general Main INS delay slot lost its inline bitfield merge "
+      "(msb=7, lsb=3 => size=5, mask=0x000000f8)");
+
+  // msb < lsb is architecturally UNPREDICTABLE and must fail closed with
+  // the offending PC and raw word, in both body and delay-slot position.
   expect_main_block_rejection(
       main_block_request(
-          {ins(2U, 4U, 7U, 3U)}, "general_ins_unsupported_body"),
-      precomp::CEmitStatus::UnsupportedInstruction,
-      "linear instruction is outside the general Main block slice");
-  const auto ins_unsupported_body = precomp::emit_main_block_c(
+          {ins(2U, 4U, 3U, 7U)}, "general_ins_unpredictable_body"),
+      precomp::CEmitStatus::DecodeRejected,
+      "INS bitfield range is architecturally UNPREDICTABLE");
+  const auto ins_unpredictable_body = precomp::emit_main_block_c(
       main_block_request(
-          {ins(2U, 4U, 7U, 3U)}, "general_ins_body_evidence"));
-  check(!ins_unsupported_body.succeeded() &&
-            ins_unsupported_body.status ==
-                precomp::CEmitStatus::UnsupportedInstruction &&
-            ins_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
-            ins_unsupported_body.diagnostic.raw_word ==
-                ins(2U, 4U, 7U, 3U),
-        "general Main INS body rejection lost the offending PC or word");
+          {ins(2U, 4U, 3U, 7U)},
+          "general_ins_unpredictable_body_evidence"));
+  check(!ins_unpredictable_body.succeeded() &&
+            ins_unpredictable_body.status ==
+                precomp::CEmitStatus::DecodeRejected &&
+            ins_unpredictable_body.diagnostic.pc == UINT32_C(0x08808000) &&
+            ins_unpredictable_body.diagnostic.raw_word ==
+                ins(2U, 4U, 3U, 7U),
+        "general Main INS unpredictable-range body rejection lost the "
+        "offending PC or word");
 
   expect_main_block_rejection(
       main_block_request(
-          {direct_jal(0x08809000U), ins(2U, 4U, 7U, 3U)},
-          "general_ins_unsupported_delay"),
-      precomp::CEmitStatus::InvalidControlFlow,
-      "LWL, LWR, LW, SB, SH, SWL, SWR, or SW");
-  const auto ins_unsupported_delay = precomp::emit_main_block_c(
+          {direct_jal(0x08809000U), ins(2U, 4U, 3U, 7U)},
+          "general_ins_unpredictable_delay"),
+      precomp::CEmitStatus::DecodeRejected,
+      "INS bitfield range is architecturally UNPREDICTABLE");
+  const auto ins_unpredictable_delay = precomp::emit_main_block_c(
       main_block_request(
-          {direct_jal(0x08809000U), ins(2U, 4U, 7U, 3U)},
-          "general_ins_delay_evidence"));
-  check(!ins_unsupported_delay.succeeded() &&
-            ins_unsupported_delay.status ==
-                precomp::CEmitStatus::InvalidControlFlow &&
-            ins_unsupported_delay.diagnostic.pc == UINT32_C(0x08808004) &&
-            ins_unsupported_delay.diagnostic.raw_word ==
-                ins(2U, 4U, 7U, 3U),
-        "general Main INS delay rejection lost the offending PC or word");
+          {direct_jal(0x08809000U), ins(2U, 4U, 3U, 7U)},
+          "general_ins_unpredictable_delay_evidence"));
+  check(!ins_unpredictable_delay.succeeded() &&
+            ins_unpredictable_delay.status ==
+                precomp::CEmitStatus::DecodeRejected &&
+            ins_unpredictable_delay.diagnostic.pc ==
+                UINT32_C(0x08808004) &&
+            ins_unpredictable_delay.diagnostic.raw_word ==
+                ins(2U, 4U, 3U, 7U),
+        "general Main INS unpredictable-range delay rejection lost the "
+        "offending PC or word");
+
+  // CFC0 (COP0 control-from, rs=2) is recognized by the ISA table but
+  // marked recognized_unimplemented in recompiler/isa/allegrex_isa.py, so
+  // it is genuinely still unsupported today -- exactly what currently
+  // blocks firmware discovery. Canonical firmware word: COP0 rs=2 (CFC0),
+  // rt=5, rd=13. Confirmed by running this test: CFC0 is recognized by
+  // decode but fails the executable canonical decode gate before ever
+  // reaching the general Main block linear-instruction predicate, so the
+  // observed status is DecodeRejected with "block instruction failed the
+  // executable canonical decode gate" (not UnsupportedInstruction /
+  // "linear instruction is outside the general Main block slice", which
+  // was this file's prior, now-incorrect, assumption for INS).
+  expect_main_block_rejection(
+      main_block_request(
+          {0x40456800U}, "general_cfc0_unsupported_body"),
+      precomp::CEmitStatus::DecodeRejected,
+      "block instruction failed the executable canonical decode gate");
+  const auto cfc0_unsupported_body = precomp::emit_main_block_c(
+      main_block_request(
+          {0x40456800U}, "general_cfc0_body_evidence"));
+  check(!cfc0_unsupported_body.succeeded() &&
+            cfc0_unsupported_body.status ==
+                precomp::CEmitStatus::DecodeRejected &&
+            cfc0_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
+            cfc0_unsupported_body.diagnostic.raw_word ==
+                UINT32_C(0x40456800),
+        "general Main CFC0 rejection lost the offending PC or word");
 
   const auto subu_delay = precomp::emit_main_block_c(
       main_block_request(

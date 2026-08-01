@@ -227,6 +227,26 @@ static CEmitResult process_main_block_c(
                         "UNPREDICTABLE");
         }
         break;
+      case pisa::InstructionId::kIns: {
+        instruction.rs =
+            static_cast<std::uint8_t>(decoded.operands[0].raw);
+        instruction.rt =
+            static_cast<std::uint8_t>(decoded.operands[1].raw);
+        // INS carries msb/lsb rather than EXT's size-1/lsb. A range with
+        // msb < lsb is architecturally UNPREDICTABLE, so it is rejected
+        // before any register effect, exactly as the interpreter faults
+        // closed on it.
+        const auto msb = decoded.operands[2].raw;
+        const auto lsb = decoded.operands[3].raw;
+        if (msb < lsb) {
+          return reject(CEmitStatus::DecodeRejected, pc, words[index],
+                        "INS bitfield range is architecturally "
+                        "UNPREDICTABLE");
+        }
+        instruction.bit_size = static_cast<std::uint8_t>(msb - lsb + 1U);
+        instruction.bit_lsb = static_cast<std::uint8_t>(lsb);
+        break;
+      }
       case pisa::InstructionId::kSeb:
       case pisa::InstructionId::kSeh:
         instruction.rs =
@@ -326,6 +346,7 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kOri ||
            instruction.id == pisa::InstructionId::kXori ||
            instruction.id == pisa::InstructionId::kExt ||
+           instruction.id == pisa::InstructionId::kIns ||
            instruction.id == pisa::InstructionId::kNor ||
            instruction.id == pisa::InstructionId::kOr ||
            instruction.id == pisa::InstructionId::kXor ||
@@ -409,6 +430,7 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kOri ||
                instruction.id == pisa::InstructionId::kXori ||
                instruction.id == pisa::InstructionId::kExt ||
+               instruction.id == pisa::InstructionId::kIns ||
                instruction.id == pisa::InstructionId::kNor ||
                instruction.id == pisa::InstructionId::kOr ||
                instruction.id == pisa::InstructionId::kXor ||
@@ -540,7 +562,8 @@ static CEmitResult process_main_block_c(
       return reject(CEmitStatus::InvalidControlFlow, delay_pc,
                     words[delay_index],
                     "general Main block delay must be SLL, SRL, SRA, ADDIU, "
-                    "ADDU, AND, ANDI, ORI, XORI, EXT, NOR, OR, XOR, MOVZ, MOVN, "
+                    "ADDU, AND, ANDI, ORI, XORI, EXT, INS, NOR, OR, XOR, "
+                    "MOVZ, MOVN, "
                     "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
@@ -1070,6 +1093,30 @@ static CEmitResult process_main_block_c(
                  << static_cast<unsigned>(instruction.bit_lsb)
                  << "U) & " << hex32(mask)
                  << ", exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kIns) {
+          // INS merges a validated bitfield of rs into rt, so it reads
+          // both registers before writing. The mask is derived here from
+          // the validated msb/lsb; generated C carries no decode.
+          const auto low_mask =
+              instruction.bit_size == 32U
+                  ? std::numeric_limits<std::uint32_t>::max()
+                  : (UINT32_C(1) << instruction.bit_size) - 1U;
+          const auto mask = static_cast<std::uint32_t>(
+              low_mask << instruction.bit_lsb);
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rt)
+                 << "U, &right, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rt)
+                 << "U, (right & " << hex32(~mask)
+                 << ") | ((left << "
+                 << static_cast<unsigned>(instruction.bit_lsb)
+                 << "U) & " << hex32(mask)
+                 << "), exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSeb ||
                    instruction.id == pisa::InstructionId::kSeh) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "

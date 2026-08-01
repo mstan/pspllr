@@ -34,7 +34,7 @@ fixture-shaped checkpoint. It accepts one to 128 words with exact grammar
 ```text
 A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
     | AND | ANDI | OR | ORI | NOR | XOR | XORI | MOVZ | MOVN
-    | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | SEB | SEH | LUI
+    | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | INS | SEB | SEH | LUI
     | MFHI | MTHI | MFLO | MTLO | MULT | MULTU | MADD | MADDU
     | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC
 M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SW
@@ -120,6 +120,15 @@ exact-partial store contract that admits the 3-byte width and imposes no
 natural alignment; the architectural aligned-scalar contract used by `SB`,
 `SH`, and `SW` is unchanged and still raises the misaligned-store address
 error.
+
+`EXT` and `INS` are the SPECIAL3 bitfield pair and are lowered as inline
+generated arithmetic rather than a guarded runtime call, because neither has a
+memory, exception, or control effect beyond its decoded GPR write. `INS` reads
+both `rs` and `rt` before writing, since its destination is also a source, and
+merges with a mask derived at emit time from the validated `msb`/`lsb`. A
+range with `msb < lsb` is architecturally UNPREDICTABLE and is rejected as
+`DecodeRejected` before any register effect, matching the interpreter's
+fail-closed fault rather than inventing a result. Both are safe delays.
 
 `emit_main_shared_block_c` uses that same complete validation pass for one
 owner with multiple ordinary entry PCs. It canonicalizes the entry set,
