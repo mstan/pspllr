@@ -135,14 +135,21 @@ struct CMainBlockPlanResult final {
 // LUI,
 // the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
 // MADDU, MSUB, MSUBU, DIV, DIVU), MFIC, MTIC, LB, LBU, LH, LHU, LWL, LWR,
-// LW, SB, SH, SWL, SWR, and SW. Terminals are J, JAL, JR, JALR, BLTZ, BGEZ,
+// LW, SB, SH, SWL, SWR, SW, LWC1, and SWC1. Terminals are J, JAL, JR, JALR,
+// BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
 // BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK, which
 // end the block as its final instruction with no architectural delay slot.
 // Safe delays are every linear computational instruction above (memory
-// excluded) plus exact LB, LBU, LH, LHU, LWL, LWR, LW, SB, SH, SWL, SWR, and
-// SW memory delays.
+// excluded) plus exact LB, LBU, LH, LHU, LWL, LWR, LW, SB, SH, SWL, SWR, SW,
+// LWC1, and SWC1 memory delays.
+// The two COP1 memory rows transfer uninterpreted 32-bit words to and from
+// the FPR file; no floating-point value ever crosses the compiled ABI, and
+// Status.CU1 is checked inside the guarded operation before any address or
+// transfer effect. The remaining COP1 rows — single-precision arithmetic,
+// unary, conversion, and comparison — are decoder-recognition only and are
+// not admitted here.
 // BEQL/BNEL execute that guarded delay only when taken and atomically annul it
 // otherwise. Memory, including likely-branch memory delays, and terminal
 // control are delegated to exact guarded runtime operations which derive all

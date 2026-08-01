@@ -507,6 +507,42 @@ cached-store-lease path needed no change: it reports `Unsupported` for a
 3-byte or unaligned request and the staged transfer falls through to the
 authoritative generic store, which is byte-granular.
 
+`LWC1` and `SWC1` are the two COP1 memory rows the compiled tier admits, and
+they extend the exact memory set without extending the ABI. Each derives the
+base register, the COP1 register, the sign-extended displacement, and the
+effective address from the validated live word; generated code supplies only
+fetch identity and never observes or supplies a floating-point value. Words
+transfer uninterpreted, so signed zero and NaN payloads survive exactly.
+`Status.CU1` is checked before any address or transfer effect, matching the
+interpreter's ordering. A disabled COP1 returns the terminal
+`COPROCESSOR_UNUSABLE` exit carrying the coprocessor number as the `Cause.CE`
+value the guest exception will report, and leaves the FPR, memory, and
+address computation unobserved: entering the guest CoprocessorUnusable
+exception is the interpreter's path, which owns that entry, and the compiled
+tier declines rather than inventing one. That exit is deliberately distinct
+from `UNSUPPORTED_INSTRUCTION`, which means generated code invoked the wrong
+exact helper and is a protocol defect rather than an ordinary architectural
+state. That exit relinquishes the captured fetch and reaches the dispatcher
+as an ordinary terminal `CompiledExit`. Making it captured-fetch replayable
+instead — so the interpreter enters the guest exception precisely, as it
+already does for pre-memory misaligned scalar accesses — is a live option
+and structurally justified, because CU1 is checked before any effect. It is
+recorded rather than taken: `consume_captured_fetch_exit` attests every
+admitted reason individually, so adding one means designing its attestation
+clause, not extending a list. Both rows are naturally aligned scalar words held to the
+aligned-scalar contract, not the exact-partial one, so a misaligned effective
+address is an address error that leaves the FPR or memory unchanged.
+Destinations stage in a COP1-specific pending set because FPR 0 is an
+ordinary architectural register with no hardwired-zero exemption.
+
+The remaining COP1 rows are unaffected. Single-precision arithmetic, the
+unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to FCR31
+stay decoder-recognition only and remain fail-closed; the general Main block
+grammar rejects them. Admission of the executable transport, control, and
+branch rows — `MFC1`, `MTC1`, `MOV.S`, the pinned `CFC1` reads, `CTC1` to
+FCR0, and `BC1F/T/FL/TL` — is a separate tranche and likewise needs no FPR
+transport across the ABI.
+
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is
 selected by coherent PC/delay context. Implementation 327 executes the main

@@ -108,6 +108,10 @@ extern "C" int psprecomp_generated_general_main_swl_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_swr_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lwc1_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_swc1_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_ins_full_compiled(
@@ -2659,6 +2663,93 @@ void generated_swr_differential() {
   }
 }
 
+void generated_cop1_memory_differential() {
+  constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
+  constexpr std::uint32_t kBase = UINT32_C(0x2100);
+  constexpr std::uint32_t kAccessAddress = kBase + 4U;
+  // A signaling-NaN payload with the sign bit set: any host floating-point
+  // round trip would quiet or renormalize it, so an exact match proves the
+  // generated path moved an uninterpreted word.
+  constexpr std::uint32_t kPayload = UINT32_C(0xff800001);
+  constexpr std::uint32_t kOldMemoryValue = UINT32_C(0x11223344);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  {
+    constexpr std::uint32_t kPc = UINT32_C(0x00006000);
+    constexpr std::uint32_t kWord = UINT32_C(0xc4820004);
+    auto expected = likely_state(kPc, "general_main_lwc1_compiled");
+    expected.cop0.status |= kCoprocessor1Usable;
+    expected.write_gpr(4U, kBase);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[kAccessAddress] = kPayload;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "generated LWC1 interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected.read_fpr(2U) == kPayload,
+          "generated LWC1 reference did not land the raw payload in $f2");
+
+    auto compiled = likely_state(kPc, "general_main_lwc1_compiled");
+    compiled.cop0.status |= kCoprocessor1Usable;
+    compiled.write_gpr(4U, kBase);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[kAccessAddress] = kPayload;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_lwc1_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.stores == 0U && compiled.read_fpr(2U) == kPayload &&
+              memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated LWC1 diverged from the interpreter");
+  }
+
+  {
+    constexpr std::uint32_t kPc = UINT32_C(0x00006100);
+    constexpr std::uint32_t kWord = UINT32_C(0xe4830004);
+    auto expected = likely_state(kPc, "general_main_swc1_compiled");
+    expected.cop0.status |= kCoprocessor1Usable;
+    expected.write_gpr(4U, kBase);
+    expected.write_fpr(3U, kPayload);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[kAccessAddress] = kOldMemoryValue;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired &&
+              expected_memory.words[kAccessAddress] == kPayload,
+          "generated SWC1 interpreter reference did not store the payload");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = likely_state(kPc, "general_main_swc1_compiled");
+    compiled.cop0.status |= kCoprocessor1Usable;
+    compiled.write_gpr(4U, kBase);
+    compiled.write_fpr(3U, kPayload);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[kAccessAddress] = kOldMemoryValue;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_swc1_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.stores == 1U &&
+              memory.last_store_address == kAccessAddress &&
+              memory.last_store_size == 4U &&
+              memory.last_store_value == kPayload &&
+              memory.words == expected_memory.words &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated SWC1 diverged from the interpreter");
+  }
+}
+
 void generated_ins_differential() {
   struct Case final {
     std::uint32_t pc;
@@ -2819,6 +2910,7 @@ int main() {
   generated_lwr_differential();
   generated_swl_differential();
   generated_swr_differential();
+  generated_cop1_memory_differential();
   generated_ins_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;

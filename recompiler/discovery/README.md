@@ -318,43 +318,84 @@ rather than guessed at.
 ## Corpus-wide root-plan census
 
 `threadman.prx` is one module. To prioritise the next tranche rather than
-guess from it, every Flash0 module was root-planned once. This is a one-off
-measurement reproduced by cataloguing each `.prx` under the locked 6.61 F0
-dump with the loadcore dialect at the `0x88000000` kernel base, calling
-`plan_rooted_main_block` for every catalog entry, and grouping the rejected
-words by instruction class. It is deliberately not a committed regression:
-the sweep takes about 520 s, far beyond what the suite should carry.
+guess from it, every Flash0 module is root-planned once. The measurement is
+the `psprecomp-root-plan-census` tool (`tools/census`, `DEV_ORACLE`): it
+catalogues each `.prx` under the locked 6.61 F0 dump with the loadcore
+dialect at the `0x88000000` kernel base, calls `plan_rooted_main_block` for
+every catalog entry, and groups the rejections by the **ISA row** that
+blocked them. It is deliberately not a registered test: the sweep takes
+about 520 s, far beyond what the suite should carry.
+
+    psprecomp-root-plan-census <flash0-directory-or-single-prx>
+
+It also accepts a single module, because its first result must be validated
+against a case whose accounting is already pinned before its corpus numbers
+are believed: on `threadman.prx` it must report 169 roots with 44 blocked,
+all `cfc0`, matching `kUnplannedRoots` in the entry-catalog regression.
+
+Attribution is by decoded ISA row, not by major opcode. Grouping by opcode
+conflates disjoint populations: opcode `0x11` is the COP1 major opcode, and
+the ISA table splits it into executable transport rows and rows that are
+decoder-recognition only. The tool also asserts that every root lands in
+exactly one bucket, because the first version of this census summed to 444
+of 446 and silently dropped two roots.
 
 Measured 2026-08-01: 286 modules loaded and catalogued (2 failed to load),
 yielding **12,951 catalog roots, of which 12,505 root blocks plan
-successfully — 96.6 %**. The 446 that do not cluster sharply:
+successfully — 96.6 %**. The 446 that do not, by blocking row:
 
-| blocking class | roots | status |
-|---|---|---|
-| `COP1` (op `0x11`) | 159 | executable in the ISA, not admitted by the emitter |
-| `SWC1` (op `0x39`) | 140 | as above |
-| `LWC1` (op `0x31`) | 59 | as above |
-| `CFC0` | 46 | hardware-queued, `HW-COP0CTL-001` |
-| `SYNC` | 16 | compiled-ABI barrier decision, see above |
-| `BREAK` (`0x000001cd`) | 6 | admitted only as a final exception terminal |
-| `CACHE` (op `0x2f`) | 6 | hardware-queued, `HW-CACHE-001` |
-| `MFC0` | 6 | hardware-queued, `HW-CP0-002` |
-| `WSBW` (`0x7c0358e0`, `0x7c0948e0`) | 3 | executable, not admitted |
-| `SUB` (`0x00e63022`) | 2 | executable, but traps on overflow |
-| `ROTR` (`0x00231fc2`) | 1 | executable, not admitted |
+| blocking row | roots | readiness | status |
+|---|---|---|---|
+| `swc1` | 140 | executable | **admitted** |
+| `mtc1` | 132 | executable | admissible, not yet admitted |
+| `lwc1` | 59 | executable | **admitted** |
+| `cfc0` | 46 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
+| `sync` | 16 | executable | compiled-ABI barrier decision, see above |
+| `movs` | 13 | executable | admissible, not yet admitted |
+| `break` (`0x000001cd`) | 6 | executable | admitted only as a final exception terminal |
+| `cache` | 6 | metadata-only | hardware-queued, `HW-CACHE-001` |
+| `mfc1` | 6 | executable | admissible, not yet admitted |
+| `mfc0_status` | 3 | executable | admissible, not yet admitted |
+| `wsbw` | 3 | executable | admissible, not yet admitted |
+| `cfc1_fcr31` | 2 | executable | admissible, not yet admitted |
+| `ctc1_fcr31` | 2 | recognized-unimplemented | needs write-before-FPE exception code 15 |
+| `muls` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
+| `sll` (`0x00000000`) | 2 | executable | window ended without a terminal; no row implicated |
+| `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a guarded helper |
+| `subs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
+| `<undecoded>` (`0x4003b000`) | 1 | not in ISA table | `MFC0` rd=22, `HW-CP0-002` |
+| `mfc0_count` | 1 | recognized-unimplemented | hardware-queued |
+| `mfc0_epc` | 1 | executable | admissible, not yet admitted |
+| `rotr` (`0x00231fc2`) | 1 | executable | admissible, not yet admitted |
 
-The headline is that the next tranche is **floating point, not COP0**. The
-`COP1`/`LWC1`/`SWC1` family accounts for 358 of the 446 blocked roots, eight
-times the `CFC0` count that dominates `threadman.prx` alone. Those rows are
-already executable in the interpreter with hardware-pinned `FCR0` and
-raw uninterpreted FPR words, so the gap is emitter admission plus FPR
-transport across the compiled ABI, which today exposes only
-`psprecomp_compiled_read_gpr`/`write_gpr`. That is a real ABI extension, not
-a lowering, and it is the largest single lever available.
+This supersedes an earlier opcode-grouped table that reported `COP1` (op
+`0x11`) as a single bucket of 159 roots described as "executable in the ISA".
+That bucket in fact decomposes as `mtc1` 132, `movs` 13, `mfc1` 6,
+`cfc1_fcr31` 2, `ctc1_fcr31` 2, `muls` 2, and `subs` 2 — so **six of the 159
+are recognition-only and cannot be admitted at all**. Admitting them would
+attach semantics that have not been measured. The COP1 family is therefore
+**352 admissible roots, not 358**. The earlier table also recorded `MFC0` as
+a single hardware-queued bucket of 6; only 2 of those are actually queued,
+while `mfc0_status` (3) and `mfc0_epc` (1) are executable and admissible.
+
+The headline still holds: the next tranche is **floating point, not COP0**,
+and the family is roughly eight times the `CFC0` count that dominates
+`threadman.prx` alone. The largest single group is the COP1 memory pair at
+199 roots, which is admitted; the next is `mtc1`/`movs`/`mfc1`/`cfc1_fcr31`
+at 153.
+
+Contrary to the earlier note, this needed **no ABI extension**. Every
+executable COP1 row is register transport, control, or a branch, and all of
+its operands are architectural registers the runtime already owns. Under the
+established exact-helper contract the runtime derives every operand from the
+validated live word and generated code supplies only fetch identity, so no
+FPR value ever crosses the compiled boundary. The rows that *would* have
+needed value transport are precisely the recognition-only arithmetic rows,
+which are not admissible.
 
 `WSBW` and `ROTR` are pure computational rows of exactly the shape `INS` took
 and would be small admissions, but together they unblock four roots against
-the family's 358, so they are recorded rather than taken first.
+the family's 352, so they are recorded rather than taken first.
 
 That is the load-bearing claim the regression pins: control index 13 read
 through `CFC0` is the only instruction blocking firmware discovery, so it

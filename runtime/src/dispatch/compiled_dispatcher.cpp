@@ -73,7 +73,7 @@ bool safe_registry_miss(const CompiledSelectionStatus status) noexcept {
 
 bool known_exit_reason(const std::uint32_t reason) noexcept {
   return reason >= PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
-         reason <= PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT;
+         reason <= PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE;
 }
 
 bool add_count(std::size_t& destination, const std::size_t value) noexcept {

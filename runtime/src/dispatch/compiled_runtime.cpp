@@ -73,6 +73,11 @@ struct PspCompiledRuntime::Impl final {
   const pallegrex::InstructionInfo* instruction{};
   std::array<std::uint32_t, 32> pending_gpr{};
   std::uint32_t pending_gpr_mask{};
+  // COP1 destinations stage separately from GPRs because FPR 0 is an ordinary
+  // architectural register: it has no hardwired-zero exemption, so the mask
+  // covers all 32 indices rather than 31.
+  std::array<std::uint32_t, 32> pending_fpr{};
+  std::uint32_t pending_fpr_mask{};
   std::uint32_t pending_hi{};
   std::uint32_t pending_lo{};
   bool pending_hi_valid{};
@@ -117,6 +122,7 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.instruction_cost = 0U;
   runtime.instruction = nullptr;
   runtime.pending_gpr_mask = 0U;
+  runtime.pending_fpr_mask = 0U;
   runtime.pending_hi = 0U;
   runtime.pending_lo = 0U;
   runtime.pending_hi_valid = false;
@@ -483,6 +489,14 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
                               runtime.pending_gpr[index]);
     }
   }
+  // FPR 0 is a real destination, so this loop starts at zero rather than
+  // skipping index 0 the way the GPR loop above must.
+  for (std::uint32_t index = 0U; index < 32U; ++index) {
+    if ((runtime.pending_fpr_mask & (UINT32_C(1) << index)) != 0U) {
+      runtime.state.write_fpr(static_cast<std::uint8_t>(index),
+                              runtime.pending_fpr[index]);
+    }
+  }
   if (runtime.pending_hi_valid) runtime.state.hi = runtime.pending_hi;
   if (runtime.pending_lo_valid) runtime.state.lo = runtime.pending_lo;
   if (runtime.pending_interrupt_control_valid) {
@@ -537,7 +551,8 @@ bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
   return !impl.entered && !impl.instruction_active &&
          !impl.dispatch_claimed && impl.invocation_generation == 0U &&
          !impl.captured_fetch_pending &&
-         impl.pending_gpr_mask == 0U && !impl.pending_hi_valid &&
+         impl.pending_gpr_mask == 0U && impl.pending_fpr_mask == 0U &&
+         !impl.pending_hi_valid &&
          !impl.pending_lo_valid &&
          !impl.pending_interrupt_control_valid && !impl.pending_store &&
          !impl.store_leased;
@@ -1014,6 +1029,33 @@ std::uint32_t exact_memory_address(
   return impl.state.read_gpr(base_index) + displacement;
 }
 
+// Status.CU1 is architectural bit 29. It is checked before any transfer or
+// address effect, matching the interpreter's COP1 memory path exactly. The
+// compiled tier does not enter the guest CoprocessorUnusable exception
+// itself: SYSCALL and BREAK have dedicated exception bindings, COP1 does not,
+// so a disabled COP1 exits terminally before any effect and the dispatcher
+// replays the instruction in the interpreter, which owns that entry path.
+// Inventing an exception entry here would be inventing behavior.
+bool cop1_usable(const PspCompiledRuntime::Impl& impl) noexcept {
+  constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
+  return (impl.state.cop0.status & kCoprocessor1Usable) != 0U;
+}
+
+int reject_coprocessor_unusable(PspCompiledRuntime::Impl& impl,
+                                PspCompiledExitV1& output,
+                                const std::uint32_t pc,
+                                const std::uint32_t expected_word,
+                                const std::uint32_t coprocessor) noexcept {
+  // Relinquish the captured fetch and all staged authority before returning,
+  // so the interpreter replays the instruction from unmodified state.
+  if (!abandon_captured_fetch(impl)) {
+    return fail(impl, output,
+                PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+  }
+  return fail(impl, output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+              coprocessor, pc, expected_word);
+}
+
 }  // namespace
 
 extern "C" int psprecomp_compiled_execute_main_lw(
@@ -1462,6 +1504,128 @@ extern "C" int psprecomp_compiled_execute_main_sw(
         static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
     const auto address = exact_memory_address(impl);
     const auto value = impl.state.read_gpr(source_index);
+    if (psprecomp_compiled_store(runtime, address, value, 4U, output) == 0) {
+      return 0;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_lwc1(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kLwc1) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    // CU1 precedes the effective address, so a disabled COP1 leaves the
+    // destination FPR and the address computation entirely unobserved.
+    if (!cop1_usable(impl)) {
+      return reject_coprocessor_unusable(impl, *output, pc, expected_word, 1U);
+    }
+    const auto destination =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto address = exact_memory_address(impl);
+    // The aligned COP1 transfer reuses the scalar word fault path, and an
+    // address error leaves the destination FPR unchanged.
+    if ((address & 3U) != 0U) {
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+            static_cast<std::uint32_t>(pcpu::MemoryFaultKind::AddressError),
+            address, impl.captured_expected_word);
+      }
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(
+                      pcpu::MemoryFaultKind::AddressError),
+                  address);
+    }
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    pcpu::MemoryFault memory_fault;
+    std::uint32_t value = 0U;
+    if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(memory_fault.kind),
+                  memory_fault.address);
+    }
+    if (require_active(impl, *output) == 0) return 0;
+    // The loaded word is stored uninterpreted: no host floating-point
+    // conversion, so signed zero and NaN payloads survive exactly.
+    impl.pending_fpr[destination] = value;
+    impl.pending_fpr_mask |= UINT32_C(1) << destination;
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_swc1(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kSwc1) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    // CU1 precedes the effective address and the source read alike.
+    if (!cop1_usable(impl)) {
+      return reject_coprocessor_unusable(impl, *output, pc, expected_word, 1U);
+    }
+    const auto source_index =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto address = exact_memory_address(impl);
+    // SWC1 is a naturally aligned scalar word store, so it is held to the
+    // architectural AlignedScalar contract rather than the SWL/SWR partial
+    // one: a misaligned effective address is an address error, not a
+    // narrowed transfer.
+    const auto value = impl.state.read_fpr(source_index);
     if (psprecomp_compiled_store(runtime, address, value, 4U, output) == 0) {
       return 0;
     }

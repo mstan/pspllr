@@ -47,6 +47,31 @@ std::string hex32(const std::uint32_t value) {
   return output.str();
 }
 
+// The exact memory set M: each row lowers to exactly one guarded runtime
+// call named after it. This single table is both the membership test and the
+// helper-name map, so the two cannot drift apart the way a separate
+// membership condition and name mapping could.
+const char* exact_memory_helper_name(
+    const pisa::InstructionId id) noexcept {
+  switch (id) {
+    case pisa::InstructionId::kLb: return "lb";
+    case pisa::InstructionId::kLbu: return "lbu";
+    case pisa::InstructionId::kLh: return "lh";
+    case pisa::InstructionId::kLhu: return "lhu";
+    case pisa::InstructionId::kLwl: return "lwl";
+    case pisa::InstructionId::kLwr: return "lwr";
+    case pisa::InstructionId::kLw: return "lw";
+    case pisa::InstructionId::kSb: return "sb";
+    case pisa::InstructionId::kSh: return "sh";
+    case pisa::InstructionId::kSwl: return "swl";
+    case pisa::InstructionId::kSwr: return "swr";
+    case pisa::InstructionId::kSw: return "sw";
+    case pisa::InstructionId::kLwc1: return "lwc1";
+    case pisa::InstructionId::kSwc1: return "swc1";
+    default: return nullptr;
+  }
+}
+
 bool valid_symbol_stem_impl(const std::string_view value) noexcept {
   if (value.empty() || value.size() > 127U || value.front() < 'a' ||
       value.front() > 'z') {
@@ -377,6 +402,8 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kSwl ||
            instruction.id == pisa::InstructionId::kSwr ||
            instruction.id == pisa::InstructionId::kSw ||
+           instruction.id == pisa::InstructionId::kLwc1 ||
+           instruction.id == pisa::InstructionId::kSwc1 ||
            instruction.id == pisa::InstructionId::kMfhi ||
            instruction.id == pisa::InstructionId::kMthi ||
            instruction.id == pisa::InstructionId::kMflo ||
@@ -549,7 +576,11 @@ static CEmitResult process_main_block_c(
         instructions[delay_index].id ==
             pisa::InstructionId::kSwr ||
         instructions[delay_index].id ==
-            pisa::InstructionId::kSw;
+            pisa::InstructionId::kSw ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kLwc1 ||
+        instructions[delay_index].id ==
+            pisa::InstructionId::kSwc1;
     if (!is_safe_delay(instructions[delay_index], delay_index) &&
         !exact_memory_delay) {
       if (instructions[delay_index].control !=
@@ -567,7 +598,7 @@ static CEmitResult process_main_block_c(
                     "MAX, MIN, SEB, SEH, SLLV, SRLV, SRAV, SLTI, SLTIU, "
                     "SLT, SLTU, SUBU, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
-                    "LW, SB, SH, SWL, SWR, or SW");
+                    "LW, SB, SH, SWL, SWR, SW, LWC1, or SWC1");
     }
   }
 
@@ -844,46 +875,9 @@ static CEmitResult process_main_block_c(
                                  const std::string_view indent) {
         const auto pc =
             base_pc + static_cast<std::uint32_t>(index * 4U);
-        if (instruction.id == pisa::InstructionId::kLb ||
-            instruction.id == pisa::InstructionId::kLbu ||
-            instruction.id == pisa::InstructionId::kLh ||
-            instruction.id == pisa::InstructionId::kLhu ||
-            instruction.id == pisa::InstructionId::kLwl ||
-            instruction.id == pisa::InstructionId::kLwr ||
-            instruction.id == pisa::InstructionId::kLw ||
-            instruction.id == pisa::InstructionId::kSb ||
-            instruction.id == pisa::InstructionId::kSh ||
-            instruction.id == pisa::InstructionId::kSwl ||
-            instruction.id == pisa::InstructionId::kSwr ||
-            instruction.id == pisa::InstructionId::kSw) {
-          source << indent << "if (!psprecomp_compiled_execute_main_"
-                 << (instruction.id == pisa::InstructionId::kLb
-                         ? "lb"
-                         : instruction.id == pisa::InstructionId::kLbu
-                               ? "lbu"
-                         : instruction.id == pisa::InstructionId::kLh
-                               ? "lh"
-                         : instruction.id == pisa::InstructionId::kLhu
-                               ? "lhu"
-                               : instruction.id == pisa::InstructionId::kLwl
-                                     ? "lwl"
-                               : instruction.id == pisa::InstructionId::kLwr
-                                     ? "lwr"
-                               : instruction.id == pisa::InstructionId::kLw
-                                     ? "lw"
-                                     : instruction.id ==
-                                               pisa::InstructionId::kSb
-                                           ? "sb"
-                                     : instruction.id ==
-                                               pisa::InstructionId::kSh
-                                           ? "sh"
-                                     : instruction.id ==
-                                               pisa::InstructionId::kSwl
-                                           ? "swl"
-                                     : instruction.id ==
-                                               pisa::InstructionId::kSwr
-                                           ? "swr"
-                                           : "sw")
+        if (const auto* helper = exact_memory_helper_name(instruction.id);
+            helper != nullptr) {
+          source << indent << "if (!psprecomp_compiled_execute_main_" << helper
                  << "(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
                  << hex32(words[index]) << ", exit)) return 0;\n";

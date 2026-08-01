@@ -2968,6 +2968,227 @@ void exact_main_swl_swr_atomic_tests() {
   }
 }
 
+void exact_main_cop1_memory_atomic_tests() {
+  // lwc1 $f2, 0(at) / swc1 $f3, 0(at) / lwc1 $f0, 0(at) / lwc1 $f2, 2(at)
+  constexpr std::uint32_t kLwc1 = UINT32_C(0xc4220000);
+  constexpr std::uint32_t kSwc1 = UINT32_C(0xe4230000);
+  constexpr std::uint32_t kLwc1Fpr0 = UINT32_C(0xc4200000);
+  constexpr std::uint32_t kLwc1Misaligned = UINT32_C(0xc4220002);
+  constexpr std::uint32_t kSwc1Misaligned = UINT32_C(0xe4230002);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x2000);
+  // A signaling-NaN payload with the sign bit set. Any host floating-point
+  // round trip would quiet or renormalize this; an uninterpreted 32-bit copy
+  // preserves it exactly.
+  constexpr std::uint32_t kNanPayload = UINT32_C(0xff800001);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1. LWC1 transfers the raw word into the destination FPR and matches the
+  // interpreter exactly, including the NaN payload.
+  {
+    auto expected = state_at(UINT32_C(0x9100));
+    expected.cop0.status |= kCoprocessor1Usable;
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kLwc1;
+    expected_memory.words[kDataAddress] = kNanPayload;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "exact Main LWC1 interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+    check(expected.read_fpr(2U) == kNanPayload,
+          "LWC1 interpreter reference did not preserve the raw payload");
+
+    auto compiled = state_at(UINT32_C(0x9100));
+    compiled.cop0.status |= kCoprocessor1Usable;
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[compiled.pc] = kLwc1;
+    memory.words[kDataAddress] = kNanPayload;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwc1(
+                  &runtime, compiled.pc, kLwc1, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main LWC1 did not derive, load, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_fpr(2U) == kNanPayload &&
+              memory.fetch_count == 1U && memory.load_count == 1U &&
+              memory.store_count == 0U && output.retired_instructions == 1U,
+          "exact Main LWC1 diverged from interpreter or access counts");
+  }
+
+  // 2. FPR 0 is an ordinary destination. A commit loop copied from the GPR
+  // path would skip index 0 and silently drop this transfer.
+  {
+    auto expected = state_at(UINT32_C(0x9200));
+    expected.cop0.status |= kCoprocessor1Usable;
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kLwc1Fpr0;
+    expected_memory.words[kDataAddress] = kNanPayload;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired &&
+              expected.read_fpr(0U) == kNanPayload,
+          "LWC1 FPR-zero interpreter reference did not write index 0");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(UINT32_C(0x9200));
+    compiled.cop0.status |= kCoprocessor1Usable;
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[compiled.pc] = kLwc1Fpr0;
+    memory.words[kDataAddress] = kNanPayload;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwc1(
+                  &runtime, compiled.pc, kLwc1Fpr0, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main LWC1 into FPR 0 did not retire");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_fpr(0U) == kNanPayload,
+          "exact Main LWC1 treated FPR 0 as a hardwired-zero register");
+  }
+
+  // 3. SWC1 stores the raw source FPR as one naturally aligned scalar word.
+  {
+    auto expected = state_at(UINT32_C(0x9300));
+    expected.cop0.status |= kCoprocessor1Usable;
+    expected.write_gpr(1U, kDataAddress);
+    expected.write_fpr(3U, kNanPayload);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kSwc1;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "exact Main SWC1 interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(UINT32_C(0x9300));
+    compiled.cop0.status |= kCoprocessor1Usable;
+    compiled.write_gpr(1U, kDataAddress);
+    compiled.write_fpr(3U, kNanPayload);
+    TestMemory memory;
+    memory.words[compiled.pc] = kSwc1;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_swc1(
+                  &runtime, compiled.pc, kSwc1, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main SWC1 did not derive, store, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              memory.words[kDataAddress] == kNanPayload &&
+              memory.last_store_size == 4U && memory.store_count == 1U &&
+              memory.load_count == 0U && output.retired_instructions == 1U,
+          "exact Main SWC1 diverged from interpreter or store contract");
+  }
+
+  // 4. Status.CU1 clear is a distinct terminal exit carrying the coprocessor
+  // number, taken before any address or transfer effect.
+  for (const bool load : {true, false}) {
+    const auto pc = load ? UINT32_C(0x9400) : UINT32_C(0x9500);
+    const auto word = load ? kLwc1 : kSwc1;
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_fpr(3U, kNanPayload);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = word;
+    memory.words[kDataAddress] = UINT32_C(0x5a5a5a5a);
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "COP1-disabled setup did not enter");
+    const auto accepted =
+        load ? psprecomp_compiled_execute_main_lwc1(&runtime, pc, word,
+                                                    &output)
+             : psprecomp_compiled_execute_main_swc1(&runtime, pc, word,
+                                                    &output);
+    check(accepted == 0, "disabled COP1 was accepted by an exact helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  std::string("disabled COP1 exit reason for ") +
+                      (load ? "LWC1" : "SWC1") + ": got reason " +
+                      std::to_string(output.reason) + " detail " +
+                      std::to_string(output.detail));
+    check(output.detail == 1U,
+          "disabled COP1 exit did not report coprocessor 1 as Cause.CE");
+    check(same_architectural_state(state, before) &&
+              memory.load_count == 0U && memory.store_count == 0U &&
+              memory.words[kDataAddress] == UINT32_C(0x5a5a5a5a) &&
+              !memory.capture_pending && runtime.quiescent_for_handoff(),
+          "disabled COP1 rejection left an effect or staged authority");
+  }
+
+  // 5. A misaligned effective address faults before the transfer and leaves
+  // the FPR and memory unchanged.
+  for (const bool load : {true, false}) {
+    const auto pc = load ? UINT32_C(0x9600) : UINT32_C(0x9700);
+    const auto word = load ? kLwc1Misaligned : kSwc1Misaligned;
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(1U, kDataAddress);
+    state.write_fpr(2U, UINT32_C(0xdeadbeef));
+    state.write_fpr(3U, kNanPayload);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = word;
+    memory.words[kDataAddress] = UINT32_C(0x5a5a5a5a);
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "misaligned COP1 setup did not enter");
+    const auto accepted =
+        load ? psprecomp_compiled_execute_main_lwc1(&runtime, pc, word,
+                                                    &output)
+             : psprecomp_compiled_execute_main_swc1(&runtime, pc, word,
+                                                    &output);
+    check(accepted == 0, "misaligned COP1 access was accepted");
+    expect_reason(output,
+                  load ? PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT
+                       : PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT,
+                  "misaligned COP1 access exit reason");
+    check(same_architectural_state(state, before) &&
+              memory.load_count == 0U && memory.store_count == 0U &&
+              memory.words[kDataAddress] == UINT32_C(0x5a5a5a5a),
+          "misaligned COP1 access changed the FPR or memory");
+  }
+
+  // 6. Invoking a COP1 helper for another opcode stays a protocol rejection,
+  // distinct from the coprocessor-unusable exit above.
+  for (const bool load : {true, false}) {
+    const auto pc = load ? UINT32_C(0x9800) : UINT32_C(0x9900);
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode COP1 setup did not enter");
+    const auto accepted =
+        load ? psprecomp_compiled_execute_main_lwc1(&runtime, pc, kAddiu,
+                                                    &output)
+             : psprecomp_compiled_execute_main_swc1(&runtime, pc, kAddiu,
+                                                    &output);
+    check(accepted == 0, "wrong opcode was accepted by a COP1 helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong COP1 opcode exit");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong COP1 opcode retained staged or dispatch authority");
+  }
+}
+
 void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kAddiu =
       UINT32_C(0x24020009);  // addiu v0,zero,9
@@ -4373,6 +4594,7 @@ int main() {
   exact_main_lwl_atomic_tests();
   exact_main_lwr_atomic_tests();
   exact_main_swl_swr_atomic_tests();
+  exact_main_cop1_memory_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();

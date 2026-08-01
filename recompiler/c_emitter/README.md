@@ -37,7 +37,8 @@ A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
     | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | INS | SEB | SEH | LUI
     | MFHI | MTHI | MFLO | MTLO | MULT | MULTU | MADD | MADDU
     | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC
-M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SW
+M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SWL | SWR | SW
+    | LWC1 | SWC1
 L   = A | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE
@@ -120,6 +121,22 @@ exact-partial store contract that admits the 3-byte width and imposes no
 natural alignment; the architectural aligned-scalar contract used by `SB`,
 `SH`, and `SW` is unchanged and still raises the misaligned-store address
 error.
+
+`LWC1` and `SWC1` are the two executable COP1 memory rows and join `M` on the
+same terms as the integer rows: one guarded helper each, deriving the base
+register, the COP1 register, the displacement, and the effective address from
+the live word. No floating-point value crosses into generated C, so admitting
+them required no ABI extension — the FPR file is runtime state throughout.
+They transfer uninterpreted words, preserving signed zero and NaN payloads,
+and are held to the aligned-scalar store contract. The helper checks
+`Status.CU1` before any address or transfer effect and returns a distinct
+terminal coprocessor-unusable exit when it is clear, leaving the guest
+exception entry to the interpreter.
+
+The rest of the COP1 opcode is *not* admitted. Single-precision arithmetic,
+the unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to
+FCR31 are decoder-recognition only, so the block grammar rejects them; they
+share the COP1 major opcode with the rows above but not their readiness.
 
 `EXT` and `INS` are the SPECIAL3 bitfield pair and are lowered as inline
 generated arithmetic rather than a guarded runtime call, because neither has a

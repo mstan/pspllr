@@ -42,7 +42,17 @@ typedef enum PspCompiledExitReason {
   PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH = 18,
   PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED = 19,
   PSPRECOMP_COMPILED_EXIT_RUNTIME_BARRIER = 20,
-  PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT = 21
+  PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT = 21,
+  /*
+   * Status.CUx was clear for an admitted coprocessor operation. The detail
+   * field carries the coprocessor number, which is the Cause.CE value the
+   * guest exception will report. This is deliberately distinct from
+   * UNSUPPORTED_INSTRUCTION: that reason means generated code invoked the
+   * wrong exact helper, which is a protocol defect, whereas this is an
+   * ordinary architectural state the compiled tier declines to enter an
+   * exception for. Conflating them would hide a real class of bug.
+   */
+  PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE = 22
 } PspCompiledExitReason;
 
 typedef struct PspCompiledBlockV1 {
@@ -190,6 +200,28 @@ int psprecomp_compiled_execute_main_sw(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
+ * Executes and retires one guarded Main-CPU LWC1 or SWC1. The runtime derives
+ * the base register, the COP1 destination or source register, the
+ * sign-extended displacement, and the effective address from the validated
+ * live word; generated code supplies only fetch identity and never observes
+ * or supplies an FPR value. Words transfer uninterpreted, so signed zero and
+ * NaN payloads are preserved exactly.
+ *
+ * Status.CU1 is checked before any address or transfer effect. A disabled
+ * COP1 returns the terminal COPROCESSOR_UNUSABLE exit with detail 1 and
+ * leaves the FPR, memory, and address computation unobserved, because
+ * entering the guest CoprocessorUnusable exception is the interpreter's
+ * path, not the compiled tier's. The transfer is a naturally aligned scalar
+ * word held to the AlignedScalar store contract; a misaligned effective
+ * address is an address error that leaves the FPR or memory unchanged.
+ */
+int psprecomp_compiled_execute_main_lwc1(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+int psprecomp_compiled_execute_main_swc1(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
  * Executes and retires one guarded Main-CPU scalar HI/LO instruction:
  * MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD, MADDU, MSUB, MSUBU, DIV, or
  * DIVU. All decoded operands and HI/LO effects are derived from the live word
@@ -310,6 +342,9 @@ PSPRECOMP_COMPILED_STATIC_ASSERT(
 PSPRECOMP_COMPILED_STATIC_ASSERT(
     PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT == 21,
     "compiled data-load exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE == 22,
+    "compiled coprocessor-unusable exit reason value drift");
 
 #undef PSPRECOMP_COMPILED_STATIC_ASSERT
 #undef PSPRECOMP_COMPILED_NOEXCEPT

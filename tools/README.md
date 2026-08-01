@@ -7,7 +7,13 @@ material, and derived native shards may not.
 `crucible/` is the standalone P0 cache-coherency differential harness.
 `profile/` validates and projects the locked machine-profile identity.
 `baremetal/` inventories the hardware-derived CPU corpus and loads its PRX
-inputs without executing guest instructions or binding services. Later tool
+inputs without executing guest instructions or binding services.
+`census/` root-plans every catalog entry in every Flash0 module and groups the
+rejections by the ISA row that blocked them, which is how the next emitter
+tranche is prioritised. It is a `DEV_ORACLE` measurement, not a registered
+test: the corpus sweep takes minutes. It accepts a single `.prx` so its first
+result can be validated against a case the suite already pins before its
+corpus-wide numbers are believed. Later tool
 families named by the plan include regeneration, cosimulation
 coordination, coverage/miss collection, the `pspref` external-oracle frontend,
 hardware-oracle protocol tooling, and runtime shard-worker support. Oracle

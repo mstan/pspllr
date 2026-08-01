@@ -864,10 +864,27 @@ and **8 stop elsewhere — 7 at `SYNC` and 1 at `MFC0` from COP0 register 22**.
 A corpus-wide root-plan census then reprioritised the whole tranche. Across
 all 286 loadable Flash0 modules there are 12,951 catalog roots, of which
 12,505 root blocks plan successfully (96.6%). Of the 446 that do not, the
-`COP1`/`LWC1`/`SWC1` family accounts for **358** against `CFC0`'s 46, so the
-next largest lever is floating point, not COP0. Those rows are already
-executable in the interpreter; the gap is emitter admission plus FPR
-transport across the compiled ABI, which today exposes only GPR access.
+COP1 family is the largest group by far, against `CFC0`'s 46, so the next
+largest lever is floating point, not COP0. That census is now the retained
+`psprecomp-root-plan-census` tool and attributes each blocked root to the
+**ISA row** that blocked it rather than to a major opcode. Re-measuring at
+that resolution corrected the earlier figure: the `COP1` op-`0x11` bucket of
+159 decomposes into 153 executable rows plus 6 that are decoder-recognition
+only, so the family is **352 admissible roots, not 358**. It likewise split
+the earlier `MFC0` bucket of 6 into 4 admissible executable rows and 2
+genuinely hardware-queued ones, and closed a two-root accounting gap the
+first census had left unlisted.
+Exact Main `LWC1` and `SWC1` are now admitted, which covers 199 of those
+roots — the single largest group. Contrary to the earlier note this needed
+**no ABI extension**: every executable COP1 row is register transport,
+control, or a branch, so the runtime derives all operands from the live word
+and no FPR value crosses the compiled boundary. The rows that would have
+needed value transport are exactly the recognition-only arithmetic rows,
+which are not admissible at all. `Status.CU1` is checked before any address
+or transfer effect, and a disabled COP1 returns a distinct terminal
+coprocessor-unusable exit rather than entering a guest exception the compiled
+tier does not own. The remaining COP1 transport rows — `MTC1` 132, `MOV.S`
+13, `MFC1` 6, `CFC1` FCR31 2 — are the next tranche at 153 roots.
 Within `threadman.prx` specifically, `SYNC` is the largest remaining
 actionable group and is a compiled-ABI question rather than a hardware one: it is executable in the interpreter, but
 the compiled begin/retire ABI rejects it pending a dedicated barrier
