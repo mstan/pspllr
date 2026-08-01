@@ -73,7 +73,7 @@ bool safe_registry_miss(const CompiledSelectionStatus status) noexcept {
 
 bool known_exit_reason(const std::uint32_t reason) noexcept {
   return reason >= PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
-         reason <= PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE;
+         reason <= PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW;
 }
 
 bool add_count(std::size_t& destination, const std::size_t value) noexcept {
@@ -298,7 +298,11 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
           compiled_exit.reason ==
               PSPRECOMP_COMPILED_EXIT_CONTROL_IN_DELAY_SLOT ||
           compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT ||
-          compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT;
+          compiled_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT ||
+          // A trapping ADD/SUB overflow declines rather than entering the guest
+          // exception, so the interpreter replays it and performs the entry.
+          compiled_exit.reason ==
+              PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW;
       if (captured_fetch_exit) {
         cpu::StepResult replay;
         if (runtime.consume_captured_fetch_exit(compiled_exit, interpreter,

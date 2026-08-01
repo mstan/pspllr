@@ -3416,6 +3416,153 @@ void exact_main_cop1_transport_atomic_tests() {
   }
 }
 
+void exact_main_trapping_arith_atomic_tests() {
+  constexpr std::uint32_t kSub = UINT32_C(0x00851022);        // sub v0,a0,a1
+  constexpr std::uint32_t kAdd = UINT32_C(0x00851020);        // add v0,a0,a1
+  constexpr std::uint32_t kSubToZero = UINT32_C(0x00850022);  // sub zero,a0,a1
+  // Non-trapping and therefore not this operation's row: it is inlined.
+  constexpr std::uint32_t kAddu = UINT32_C(0x00851021);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1. The ordinary non-overflowing path retires like any linear operation.
+  for (const bool subtract : {true, false}) {
+    const auto pc = subtract ? UINT32_C(0xd100) : UINT32_C(0xd200);
+    const auto word = subtract ? kSub : kAdd;
+    const auto seed = [](pcpu::CpuState& state) {
+      state.write_gpr(4U, UINT32_C(100));
+      state.write_gpr(5U, UINT32_C(40));
+    };
+
+    auto expected = state_at(pc);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "trapping-arith reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_trapping_arith(
+                  &runtime, pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "non-overflowing trapping arithmetic did not retire");
+    check(same_architectural_state(compiled, expected),
+          "non-overflowing trapping arithmetic diverged from the interpreter");
+  }
+
+  // 2. Overflow declines with the captured fetch retained and no effect at all.
+  // detail and address are zero: an ALU overflow has neither a fault kind nor a
+  // faulting address, unlike the memory faults that share the replay path.
+  for (const bool subtract : {true, false}) {
+    const auto pc = subtract ? UINT32_C(0xd300) : UINT32_C(0xd400);
+    const auto word = subtract ? kSub : kAdd;
+    auto state = state_at(pc);
+    // INT_MIN - 1 and INT_MAX + 1 respectively.
+    state.write_gpr(4U, subtract ? UINT32_C(0x80000000) : UINT32_C(0x7fffffff));
+    state.write_gpr(5U, UINT32_C(1));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "overflow setup did not enter");
+    const auto declined = psprecomp_compiled_execute_main_trapping_arith(
+        &runtime, pc, word, &output);
+    check(declined == 0, "an overflowing trapping instruction was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW,
+                  std::string("overflow exit reason: got ") +
+                      std::to_string(output.reason));
+    check(output.detail == 0U && output.address == 0U,
+          "overflow exit invented a fault kind or faulting address");
+    check(output.retired_instructions == 0U &&
+              same_architectural_state(state, before),
+          "a declined overflow retired or changed architectural state");
+    check(memory.capture_pending,
+          "a declined overflow did not retain the captured fetch for replay");
+  }
+
+  // The replay itself is deliberately not reachable from here:
+  // consume_captured_fetch_exit is private to the hardened dispatcher, so the
+  // end-to-end proof that the interpreter performs the exception entry lives in
+  // the dispatcher test rather than being unlocked by weakening that boundary.
+
+  // 3. With no captured fetch there is nothing to replay through, so the same
+  // overflow is a plain terminal exit that still retires nothing.
+  {
+    constexpr auto pc = UINT32_C(0xd700);
+    auto state = state_at(pc);
+    state.write_gpr(4U, UINT32_C(0x80000000));
+    state.write_gpr(5U, UINT32_C(1));
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kSub;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "uncaptured-overflow setup did not enter");
+    check(psprecomp_compiled_execute_main_trapping_arith(&runtime, pc, kSub,
+                                                         &output) == 0,
+          "an uncaptured overflow was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW,
+                  "uncaptured overflow exit reason");
+    check(output.retired_instructions == 0U &&
+              same_architectural_state(state, before),
+          "an uncaptured overflow retired or changed state");
+  }
+
+  // 4. GPR 0 stays hardwired zero, and ADDU is not this operation's row: it
+  // cannot trap, so generated code inlines it instead.
+  {
+    constexpr auto pc = UINT32_C(0xd800);
+    auto state = state_at(pc);
+    state.write_gpr(4U, UINT32_C(100));
+    state.write_gpr(5U, UINT32_C(40));
+    TestMemory memory;
+    memory.words[pc] = kSubToZero;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_trapping_arith(
+                  &runtime, pc, kSubToZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "SUB into GPR 0 did not retire");
+    check(state.read_gpr(0U) == 0U,
+          "SUB wrote the hardwired-zero register");
+  }
+  {
+    constexpr auto pc = UINT32_C(0xd900);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "ADDU rejection setup did not enter");
+    check(psprecomp_compiled_execute_main_trapping_arith(&runtime, pc, kAddu,
+                                                         &output) == 0,
+          "the non-trapping ADDU was accepted by the trapping operation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "ADDU-to-trapping-operation exit reason");
+    check(same_architectural_state(state, before),
+          "a rejected ADDU changed architectural state");
+  }
+}
+
 void exact_main_cop0_read_atomic_tests() {
   // Real firmware words where the corpus has them, constructed from the pinned
   // ISA bases otherwise. rt occupies bits 20:16.
@@ -5192,6 +5339,7 @@ int main() {
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
   exact_main_cop1_transport_atomic_tests();
+  exact_main_trapping_arith_atomic_tests();
   exact_main_cop0_read_atomic_tests();
   exact_main_barrier_atomic_tests();
   exact_main_control_atomic_tests();

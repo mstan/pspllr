@@ -529,6 +529,49 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
   return 1;
 }
 
+// Signed overflow predicates, transcribed from the interpreter's
+// signed_add_overflows and signed_subtract_overflows. The predicate necessarily
+// exists on both sides of the boundary: the compiled operation must decide
+// whether to decline, and the replay attestation must re-derive that same
+// decision independently rather than trust the exit record. Only the predicate
+// is duplicated; the architectural exception entry itself still lives solely in
+// the interpreter.
+bool signed_add_overflows(const std::uint32_t left, const std::uint32_t right,
+                          const std::uint32_t result) noexcept {
+  return ((~(left ^ right) & (left ^ result)) & UINT32_C(0x80000000)) != 0U;
+}
+
+bool signed_subtract_overflows(const std::uint32_t left,
+                               const std::uint32_t right,
+                               const std::uint32_t result) noexcept {
+  return (((left ^ right) & (left ^ result)) & UINT32_C(0x80000000)) != 0U;
+}
+
+// True only when `word` decodes to a trapping ADD or SUB that genuinely
+// overflows against `state`'s current register file. Used both to decide the
+// decline and, at replay time, to attest it.
+bool trapping_arith_overflows(const pcpu::CpuState& state,
+                              const std::uint32_t word) {
+  const auto decoded =
+      pallegrex::decode(word, state.profile(), decode_context(state));
+  if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
+      decoded.instruction == nullptr) {
+    return false;
+  }
+  const bool subtract =
+      decoded.instruction->id == pallegrex::InstructionId::kSub;
+  if (!subtract && decoded.instruction->id != pallegrex::InstructionId::kAdd) {
+    return false;
+  }
+  const auto left =
+      state.read_gpr(static_cast<std::uint8_t>((word >> 21U) & 31U));
+  const auto right =
+      state.read_gpr(static_cast<std::uint8_t>((word >> 16U) & 31U));
+  const auto result = subtract ? left - right : left + right;
+  return subtract ? signed_subtract_overflows(left, right, result)
+                  : signed_add_overflows(left, right, result);
+}
+
 }  // namespace
 
 PspCompiledRuntime::PspCompiledRuntime(pcpu::CpuState& state,
@@ -577,6 +620,8 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       captured_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_STORE_FAULT;
   const bool data_load_fault =
       captured_exit.reason == PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT;
+  const bool arithmetic_overflow =
+      captured_exit.reason == PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW;
   const auto attested_detail = impl.captured_exit_detail;
   const auto attested_address = impl.captured_exit_address;
   const auto attested_raw_word =
@@ -600,7 +645,7 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       captured_exit.retired_cycles != impl.state.retired_cycles ||
       captured_exit.reserved != 0U ||
       (!content_mismatch && !equal_word_exit && !fetch_fault &&
-       !data_store_fault && !data_load_fault) ||
+       !data_store_fault && !data_load_fault && !arithmetic_overflow) ||
       (fetch_fault == impl.captured_fetch_outcome.fetched) ||
       (!fetch_fault &&
        ((captured_exit.raw_word != captured_exit.expected_word) !=
@@ -608,7 +653,18 @@ bool PspCompiledRuntime::consume_captured_fetch_exit(
       ((data_store_fault || data_load_fault) &&
        (captured_exit.detail != static_cast<std::uint32_t>(
                                       pcpu::MemoryFaultKind::AddressError) ||
-        (captured_exit.address & 3U) == 0U))) {
+        (captured_exit.address & 3U) == 0U)) ||
+      // Arithmetic-overflow attestation. The memory faults above are pinned by
+      // a fault kind and a misaligned address; a trapping ALU overflow has
+      // neither, so those fields must be exactly zero and the claim is instead
+      // re-derived from first principles: the live word must decode to a
+      // trapping ADD or SUB, and that instruction must genuinely overflow when
+      // recomputed against the current register file. A compiled defect that
+      // declined a non-overflowing ADD or SUB cannot smuggle it into the
+      // interpreter, because the replay simply refuses.
+      (arithmetic_overflow &&
+       (captured_exit.detail != 0U || captured_exit.address != 0U ||
+        !trapping_arith_overflows(impl.state, captured_exit.raw_word)))) {
     return false;
   }
   pcpu::CapturedFetchOutcome accepted_outcome{};
@@ -2100,6 +2156,77 @@ extern "C" int psprecomp_compiled_execute_main_interrupt_control(
       }
       impl.pending_interrupt_control = value != 0U;
       impl.pending_interrupt_control_valid = true;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_trapping_arith(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    using Id = pallegrex::InstructionId;
+    if (impl.instruction == nullptr ||
+        (impl.instruction->id != Id::kAdd &&
+         impl.instruction->id != Id::kSub)) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+
+    const bool subtract = impl.instruction->id == Id::kSub;
+    const auto rs = static_cast<std::uint8_t>((impl.raw_word >> 21U) & 31U);
+    const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto rd = static_cast<std::uint8_t>((impl.raw_word >> 11U) & 31U);
+    const auto left = impl.state.read_gpr(rs);
+    const auto right = impl.state.read_gpr(rt);
+    const auto result = subtract ? left - right : left + right;
+    const bool overflow = subtract
+                              ? signed_subtract_overflows(left, right, result)
+                              : signed_add_overflows(left, right, result);
+    if (overflow) {
+      // Nothing has been staged, so state is still exactly what the interpreter
+      // needs to re-execute from. Retain the captured fetch and let it perform
+      // the architectural entry; the compiled tier does not transcribe COP0
+      // exception sequencing a second time. Detail and address are zero because
+      // a trapping ALU overflow has neither a fault kind nor an address.
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(impl, *output,
+                                   PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW,
+                                   0U, 0U, impl.captured_expected_word);
+      }
+      // Without a captured fetch there is nothing to replay through, so this is
+      // an ordinary terminal exit that retires nothing.
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW);
+    }
+    // GPR 0 stays hardwired zero; the shared commit loop also skips index 0.
+    if (rd != 0U) {
+      impl.pending_gpr[rd] = result;
+      impl.pending_gpr_mask |= UINT32_C(1) << rd;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
   } catch (...) {

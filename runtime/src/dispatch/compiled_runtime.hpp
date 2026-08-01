@@ -114,6 +114,9 @@ struct PspCompiledRuntime final {
   friend int psprecomp_compiled_execute_main_cop0_read(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
+  friend int psprecomp_compiled_execute_main_trapping_arith(
+      PspCompiledRuntime*, std::uint32_t, std::uint32_t,
+      PspCompiledExitV1*) noexcept;
   friend int psprecomp_compiled_execute_main_hilo(
       PspCompiledRuntime*, std::uint32_t, std::uint32_t,
       PspCompiledExitV1*) noexcept;
