@@ -94,7 +94,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-IRQ-002` | H0 | RESOLVED | For Main-core kernel execution, what do exact `MFIC/MTIC rd=0` forms report for MTIC inputs 0/1, and when is the change instruction-visible? | Three clean loads produced the same 384 observations: entry/restore/settled state 1 and post-MTIC-zero state 0 at every tested spacing, including zero NOPs | Only Main-core kernel execution, exact rd=0 words, MTIC inputs 0/1, and the reviewed trace profile; reset, user mode, ME, other inputs, and pending-IRQ ordering remain excluded |
 | `HW-TIME-001` | H0 | SPECIFIED | What are Count reset/rate at PSP clock settings, write rebase, Compare match, rollover, timer IP, and acknowledgement? | Require explicit Count samples in loader tests; never derive them from host time or retired instructions | Live Count/Compare and timer-IRQ consumers |
 | `HW-INTC-001` | H0 | SPECIFIED | What are PSP INTC routing, priority, masks, edge/level acknowledgement, and collision order? | Keep devices behind deterministic synthetic IRQ events | Real InterruptManager/device handler completion at M2a |
-| `HW-COP0CTL-001` | H1 | SPECIFIED | Which `CFC0/CTC0` controls are valid, special/read-only, reset-defined, or Main/ME-specific? | Exact Main all-index encodings are recognized but non-executable; inventory firmware uses and transport only explicitly seeded raw fields | Reached control-bank execution and full exception/syscall context save/restore |
+| `HW-COP0CTL-001` | H1 | SPECIFIED | Which `CFC0/CTC0` controls are valid, special/read-only, reset-defined, or Main/ME-specific? | Exact Main all-index encodings are recognized but non-executable, and transport only explicitly seeded raw fields. The "inventory firmware uses" route is measured and **inconclusive**: see the control note below. Exactly one use is reachability-confirmed, `CFC0 rd=13` at `threadman.prx` `0x880011ec` | Reached control-bank execution and full exception/syscall context save/restore |
 | `HW-SYSCALL-001` | H1 | SPECIFIED | Does one registered syscall round trip preserve the inferred control bank, exception state, table selection, and return ordering? | Build loader/registry/table plumbing and validate structural invariants | M2a real-syscall exit gate |
 | `HW-BOOT-001` | H1 | SPECIFIED | What are cold/reboot entry `a3`, Count samples, and other guest-observable reset/checkpoint values? | Continue the versioned clean-room synthetic handoff with explicit injected samples | Only a reached reset value or optional full-boot convergence |
 | `HW-BOOT-002` | H1 | DISCOVERED | What exact module load/fail sequence does the locked 01g/6.61 profile produce? | Use manifest/uOFW discovery and JPCSP-LLE as a lead, not hardware truth | M2b module-load/fail oracle gate |
@@ -168,6 +168,19 @@ other persistent console state.
 - interpreter/AOT parity, negative gates, provenance, and cosimulation tools;
 - software-only boot/handler discovery using the locked firmware and uOFW;
 - classification of uncertain operations as recognized-unimplemented.
+
+A firmware instruction inventory over executable `PT_LOAD` bytes is only
+evidence when it carries a control, because those segments also contain
+literal pools, tables, and padding that decode as plausible instructions.
+Counting an *undefined* encoding of the same shape measures that floor. For
+the COP0 control bank over the locked 6.61 Flash0 corpus (288 ELF files,
+8,275,776 executable words), the canonical rows yield 298 `CFC0` and 115
+`CTC0`, while the undefined `rs=3` and `rs=7` COP0 forms yield 88 and 156 by
+the same method. `CTC0` therefore sits *below* its own noise control, and the
+per-index counts cluster at the same indices in both, so "all 32 indices are
+used" is an artifact rather than a finding. Only reachability-confirmed uses
+count toward `HW-COP0CTL-001`, which today means rooted discovery, and that
+currently stops on the very instruction in question.
 
 Architecture manuals, the locked 6.61 firmware, uOFW, pspautotests, and
 independently authored emulators can advance represented surfaces. Emulator
