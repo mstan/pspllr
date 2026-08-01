@@ -333,6 +333,17 @@ against a case whose accounting is already pinned before its corpus numbers
 are believed: on `threadman.prx` it must report 169 roots with 44 blocked,
 all `cfc0`, matching `kUnplannedRoots` in the entry-catalog regression.
 
+One rejection implicates no instruction at all and is bucketed separately.
+When the prefix planner exhausts its window without finding a terminal it
+rejects with the root's own pc and a **literal zero word**
+(`c_emitter.cpp`, the fallback in `plan_main_block_prefix`). Decoding that zero
+yields `SLL $0,$0,0`, the canonical all-zero encoding, so an earlier version of
+this census filed those roots under `sll` and made a window-length problem look
+like an instruction problem. They are now reported as `<window-exhausted>`,
+recognised by the zero word together with a diagnostic pc equal to the root pc.
+The two failures demand opposite responses — one wants a bigger window or block
+bound, the other wants a row admitted — so they must not share a bucket.
+
 Attribution is by decoded ISA row, not by major opcode. Grouping by opcode
 conflates disjoint populations: opcode `0x11` is the COP1 major opcode, and
 the ISA table splits it into executable transport rows and rows that are
@@ -360,7 +371,7 @@ root blocks plan successfully — 98.7 %**. The 170 that do not, by blocking row
 | `subs` | 4 | recognized-unimplemented | decoder-only; no measured semantics |
 | `ctc1_fcr31` | 2 | recognized-unimplemented | needs write-before-FPE exception code 15 |
 | `negs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
-| `sll` (`0x00000000`) | 2 | executable | window ended without a terminal; no row implicated |
+| `<window-exhausted>` | 2 | no row implicated | the 128-word planning window ended before any terminal |
 | `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a designed exception path |
 | `<undecoded>` (`0x4003b000`) | 1 | not in ISA table | `MFC0` rd=22, `HW-CP0-002` |
 | `ctc0` | 1 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
@@ -421,10 +432,23 @@ at 100 roots, and it is **not admissible on emitter evidence at all** — it has
 measured semantics, so it needs a specification or a hardware oracle rather than
 a grammar change. `CFC0` 46 is likewise hardware-queued. The executable
 remainder is down to **11 roots**, and none of them is a plain admission:
-`break` 6 is uninvestigated, `sub` 2 traps on overflow and needs a designed
-exception path rather than a transcription, `sll` 2 is a window that ends
-without a terminal so no row admission can fix it, and `sync` 1 sits in a delay
-slot and is refused deliberately.
+
+- `break` 6 — `BREAK` sits in a **branch delay slot**, where the grammar refuses
+  any non-linear control instruction. The runtime already implements the hard
+  part correctly: the exception path sets `EPC` to the delay slot's owning
+  branch and sets `Cause.BD`. So this is a block-shape decision, not missing
+  machinery.
+- `sub` 2 — traps on overflow, so it needs a designed exception path rather than
+  a transcription. `ADD` is in the identical unadmitted state and should move
+  with it.
+- `<window-exhausted>` 2 — no row implicated. One is a real, complete function in
+  `lowio.prx` at `0x8800ab0c` whose `jr ra` terminal sits **9 words past** the
+  128-word planning window; note that raising the window alone is insufficient,
+  because `process_main_block_c` independently bounds a block at 128
+  instructions, so the block bound is the actual lever. The other, in
+  `skype_skyhost.prx` at `0x881cde70`, is roughly 17,000 consecutive zero words —
+  a placeholder body rather than truncated code, which no window size fixes.
+- `sync` 1 — in a branch delay slot, refused deliberately.
 
 Contrary to the earlier note, this needed **no ABI extension**. Every
 executable COP1 row is register transport, control, or a branch, and all of

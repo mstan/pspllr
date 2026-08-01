@@ -934,10 +934,21 @@ Blocked roots fall **175 to 170** — 12,781 planned, 98.7 %. The tranche cleare
 eight roots across four rows and revealed three blockers hidden behind them: one
 more `CACHE`, one `CTC0`, and one `MTC0` Status. Both new rows are COP0 writes
 and stay fail-closed, which is the first-blocker caveat reproducing in the small.
-The executable remainder is 11 roots and none is a plain admission: `BREAK` 6 is
-uninvestigated, `SUB` 2 traps on overflow and needs a designed exception path,
-`SLL` 2 is a window ending without a terminal, and `SYNC` 1 is the delay-slot
-case refused by design. Behind them sit `CFC0` 46 and `CACHE` 7, hardware-queued.
+The executable remainder is 11 roots and none is a plain admission. `BREAK` 6 is
+`BREAK` in a **branch delay slot**, where the grammar refuses any non-linear
+control instruction; the runtime already sets `EPC` to the owning branch and
+`Cause.BD`, so this is a block-shape decision rather than missing machinery.
+`SUB` 2 traps on overflow and needs a designed exception path, and `ADD` is in
+the identical unadmitted state. The 2 roots previously filed under `SLL` were a
+**census misattribution**: window exhaustion rejects with a literal zero word,
+which decodes to the canonical all-zero `SLL`, so a window-length problem was
+being reported as an instruction problem. They are now bucketed as
+`<window-exhausted>`. One is a real complete function in `lowio.prx` whose
+terminal sits 9 words past the 128-word window — and raising the window alone
+would not help, because the emitter independently bounds a block at 128
+instructions, so the block bound is the lever. The other is ~17,000 zero words,
+a placeholder body no window size fixes. `SYNC` 1 is the delay-slot case refused
+by design. Behind them sit `CFC0` 46 and `CACHE` 7, hardware-queued.
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a

@@ -178,9 +178,20 @@ int main(int argc, char** argv) {
         ++unattributed_roots;
         continue;
       }
-      const auto decoded = pa::decode_main(word);
+      // Window exhaustion implicates no instruction at all. When the prefix
+      // planner runs out of window without finding a terminal it rejects with
+      // the root's own pc and a literal zero word, so decoding that word would
+      // silently file the root under SLL, the canonical all-zero encoding, and
+      // make a window-length problem look like an instruction problem. The two
+      // demand opposite responses, so they get separate buckets.
+      const bool window_exhausted =
+          word == 0U && plan.grammar_diagnostic.pc == catalog.entries[index].pc;
       RowKey key;
-      if (decoded.status == pa::DecodeStatus::kDecoded &&
+      const auto decoded = pa::decode_main(word);
+      if (window_exhausted) {
+        key.mnemonic = "<window-exhausted>";
+        key.readiness = "no-row-implicated";
+      } else if (decoded.status == pa::DecodeStatus::kDecoded &&
           decoded.instruction != nullptr) {
         key.mnemonic = std::string(decoded.instruction->mnemonic);
         key.readiness = readiness_name(decoded.instruction->readiness);
