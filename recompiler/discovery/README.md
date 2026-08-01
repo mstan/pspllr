@@ -254,10 +254,35 @@ graphs emit byte-identical C. So the worklist is path-independent across an
 arbitrary split of the same traversal, not merely repeat-deterministic. The
 complete graph still plans and emits a compiled program.
 
-Scope: this is completion of the rooted discovery worklist for this root set
-from the committed 146-node checkpoint, established by execution rather than
-by argument. It is not whole-firmware discovery closure and not a milestone
-gate. Other root sets remain untouched by this measurement.
+`catalog_prx_entries` yields exactly one root for this image, the module entry
+`0x088040ac`, and the regression pins that count. So the closure covers every
+root the catalog yields for `cpu_branch.prx`, not merely the one that happened
+to be chosen. It is still not whole-firmware discovery closure and not a
+milestone gate.
+
+## Where discovery stops on real firmware
+
+`cpu_branch.prx` is a small pspautotests fixture. Real firmware is a different
+scale and a different frontier, so it is measured rather than inferred. Loaded
+through the same loadcore REL2 dialect and `0x88000000` kernel base the loader
+oracle uses, `threadman.prx` catalogs **169 roots** against the fixture's one.
+From its first root the worklist advances 4 actions to 4 nodes and then stops
+with `RequiresPolicy`:
+
+> `block instruction failed the executable canonical decode gate at`
+> `0x880011ec word 0x40456800`
+
+That obstruction is **not** an instruction-lowering gap of the kind LWL, LWR,
+SWL, and SWR closed. `0x40456800` is COP0 with `rs == 2`: a `CFC0` control
+transfer, `rt = 5`, `rd = 13`. The ISA table admits the exact Main all-index
+`CFC0`/`CTC0` encodings as recognized-but-not-executable on purpose, because
+their valid indices, read-only and reset-defined fields, and Main-versus-ME
+semantics are unresolved hardware behavior. That question is already queued as
+`HW-COP0CTL-001` in `docs/HARDWARE_ORACLE.md`. Implementing it would mean
+inventing behavior, so the frontier is pinned as a gated regression instead.
+The regression is compiled only when the optional decrypted dump is present,
+reads it only, and copies nothing derived from it into the source or build
+tree.
 
 `SWL`/`SWR` were not reachable by reusing the existing store path.
 `psprecomp_compiled_store` admits only naturally aligned 1-, 2-, and 4-byte

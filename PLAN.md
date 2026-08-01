@@ -851,10 +851,22 @@ C. It separately pins the bounded six-action crossing as repeat- and
 split/resume-deterministic. The complete graph also plans and emits a compiled
 program successfully.
 
-This is completion of the rooted discovery worklist for this root set from
-this committed checkpoint, measured by execution — not a claim of
-whole-firmware discovery closure, and not a milestone gate. Other root sets
-and the M0 observable gate are unaffected.
+`catalog_prx_entries` yields exactly one root for that image, the module entry
+`0x088040ac`, and the regression pins that count, so the closure covers every
+root the catalog yields for `cpu_branch.prx`. It is measured by execution, and
+it is still not whole-firmware discovery closure and not a milestone gate.
+
+Real firmware is a separate, now-measured frontier. Loaded through the
+loadcore REL2 dialect at the `0x88000000` kernel base, `threadman.prx`
+catalogs 169 roots; from its first root the worklist advances 4 actions to 4
+nodes and stops with `RequiresPolicy` at `0x880011ec` word `0x40456800`. That
+word is `CFC0` (COP0, `rs == 2`, `rt = 5`, `rd = 13`), which the ISA table
+admits as recognized-but-not-executable because its valid indices, read-only
+and reset-defined fields, and Main-versus-ME semantics are unresolved hardware
+behavior, already queued as `HW-COP0CTL-001`. So the next discovery boundary on
+firmware is a hardware-evidence question, not an instruction-lowering one, and
+it is pinned as a gated regression rather than guessed. The M0 observable gate
+is unaffected.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

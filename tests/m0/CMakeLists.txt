@@ -91,6 +91,13 @@ target_compile_definitions(psprecomp-prx-entry-catalog-test PRIVATE
   PSP_CPU_BRANCH_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.prx")
 target_compile_features(psprecomp-prx-entry-catalog-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-prx-entry-catalog-test)
+# The entry catalog test reuses the same optional decrypted dump to pin where
+# rooted discovery first stops on real firmware. It reads the dump only;
+# nothing derived from it is copied into the source or build tree.
+if(EXISTS "${PSPRECOMP_FIRMWARE_THREADMAN}")
+  target_compile_definitions(psprecomp-prx-entry-catalog-test PRIVATE
+    PSP_FIRMWARE_THREADMAN="${PSPRECOMP_FIRMWARE_THREADMAN}")
+endif()
 
 add_executable(psprecomp-cpu-executor-test cpu_executor_test.cpp)
 target_link_libraries(psprecomp-cpu-executor-test PRIVATE

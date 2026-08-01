@@ -289,6 +289,12 @@ void real_cpu_branch_module_entry_is_cataloged() {
   const auto catalog = pd::catalog_prx_entries(
       loaded, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(catalog.succeeded(), catalog.diagnostic);
+  // The module entry is the image's only authoritative root. Pinning the
+  // count matters because the rooted worklist is driven to static completion
+  // from exactly this root: with one catalog entry, that closure covers every
+  // root the catalog yields for this image, not merely the one chosen.
+  check(catalog.entries.size() == 1U,
+        "real cpu_branch catalog no longer yields exactly one root");
   const auto found = std::find_if(
       catalog.entries.begin(), catalog.entries.end(),
       [](const pd::PrxEntry& entry) { return entry.pc == kExpectedEntry; });
@@ -301,6 +307,94 @@ void real_cpu_branch_module_entry_is_cataloged() {
             (found->segment.flags & pb::kElfProgramFlagExecutable) != 0U,
         "real cpu_branch module entry lost executable authoritative evidence");
 }
+
+#ifdef PSP_FIRMWARE_THREADMAN
+// Rooted discovery is driven to executed static completion on the
+// pspautotests cpu_branch fixture, whose catalog yields exactly one root.
+// Real firmware is a different scale and a different frontier, so pin where
+// discovery actually stops there rather than inferring it.
+//
+// threadman.prx is loaded through the same loadcore REL2 dialect and kernel
+// base the loader oracle uses, so this shares that test's relocation
+// evidence. The dump is read only; nothing derived from it is written to the
+// source or build tree.
+//
+// The stop is not an instruction-lowering gap this tranche could close. The
+// obstruction is CFC0 (`0x40456800`, rs=2, rt=5, rd=13), a COP0 control
+// transfer the ISA table deliberately admits as recognized-but-not-executable
+// because its valid indices, read-only and reset-defined fields, and
+// Main-versus-ME semantics are unresolved hardware behavior. That question is
+// already queued as HW-COP0CTL-001 in docs/HARDWARE_ORACLE.md. Guessing it
+// would invent behavior, so the frontier is recorded here instead.
+void firmware_threadman_discovery_frontier() {
+  constexpr std::uint32_t kKernelBase = 0x88000000U;
+  constexpr std::size_t kFirmwareRoots = 169U;
+  constexpr std::size_t kFrontierActions = 4U;
+  constexpr std::size_t kFrontierNodes = 4U;
+  constexpr std::uint32_t kFrontierWord = 0x40456800U;
+  constexpr const char* kPrefix = "auto_threadman_frontier";
+
+  const auto loaded =
+      pb::PrxImage::from_file(PSP_FIRMWARE_THREADMAN,
+                              pb::RelocationDialect::loadcore)
+          .load(kKernelBase);
+  const auto catalog = pd::catalog_prx_entries(
+      loaded, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
+  check(catalog.succeeded() && catalog.entries.size() == kFirmwareRoots,
+        "firmware threadman catalog root inventory changed: " +
+            std::to_string(catalog.entries.size()));
+
+  // The obstruction word must be a CFC0 encoding, not merely some
+  // unsupported word: opcode COP0 with rs == 2. Deriving this from the word
+  // keeps the pin honest if the frozen bytes ever move.
+  check(((kFrontierWord >> 26U) & 0x3fU) == 0x10U &&
+            ((kFrontierWord >> 21U) & 0x1fU) == 2U,
+        "pinned firmware frontier word is not a COP0 CFC0 encoding");
+
+  auto root_identity = identity("threadman_frontier_root");
+  const auto root = pd::plan_rooted_main_block(
+      loaded, catalog, catalog.entries.front().pc, root_identity);
+  check(root.succeeded(),
+        "firmware threadman root block no longer plans: " + root.diagnostic);
+  const auto graph =
+      pd::plan_rooted_discovery_graph(loaded, catalog, root);
+  check(graph.succeeded(),
+        "firmware threadman root graph no longer plans: " + graph.diagnostic);
+
+  const auto same_frontier_trace =
+      [](const std::vector<pd::RootedWorklistAction>& left,
+         const std::vector<pd::RootedWorklistAction>& right) {
+        if (left.size() != right.size()) return false;
+        for (std::size_t index = 0U; index < left.size(); ++index) {
+          if (left[index].source_node_id != right[index].source_node_id ||
+              left[index].candidate_pc != right[index].candidate_pc ||
+              left[index].diagnostic != right[index].diagnostic) {
+            return false;
+          }
+        }
+        return true;
+      };
+  const auto direct = pd::run_rooted_discovery_worklist(
+      loaded, catalog, graph, kPrefix, 4000U);
+  const auto repeated = pd::run_rooted_discovery_worklist(
+      loaded, catalog, graph, kPrefix, 4000U);
+  check(direct.status == pd::RootedWorklistRunStatus::RequiresPolicy &&
+            direct.graph.succeeded() &&
+            direct.actions.size() == kFrontierActions &&
+            direct.graph.nodes.size() == kFrontierNodes &&
+            direct.diagnostic.find(
+                "block instruction failed the executable canonical decode "
+                "gate at 0x880011ec word 0x40456800") != std::string::npos &&
+            repeated.status == direct.status &&
+            repeated.actions.size() == direct.actions.size() &&
+            repeated.graph.nodes.size() == direct.graph.nodes.size() &&
+            same_frontier_trace(repeated.actions, direct.actions),
+        "firmware threadman discovery frontier moved: actions=" +
+            std::to_string(direct.actions.size()) + " nodes=" +
+            std::to_string(direct.graph.nodes.size()) + " diagnostic=" +
+            direct.diagnostic);
+}
+#endif
 
 void relocated_image_identity_is_canonical() {
   constexpr std::uint32_t kBase = 0x08810000U;
@@ -4961,6 +5055,9 @@ int main() {
     rooted_frontier_classification();
     rooted_child_planning();
     real_cpu_branch_module_entry_is_planned();
+#ifdef PSP_FIRMWARE_THREADMAN
+  firmware_threadman_discovery_frontier();
+#endif
     malformed_images_reject_atomically();
     std::cout << "PRX entry catalog tests passed\n";
     return EXIT_SUCCESS;
