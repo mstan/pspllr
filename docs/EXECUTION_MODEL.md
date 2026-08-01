@@ -468,11 +468,22 @@ services, the one-shot authority pins `v0=0x08820000`, format
 `bgezall: ra order: 00000002\n` line, writes `v0=28`, and resumes without a
 guest retirement.
 
-The bounded general Main-block pipeline also lowers canonical `LWL` through
-one guarded runtime operation. It derives the live instruction's operands and
-performs the little-endian partial-word load and merge atomically; generated C
-supplies only the runtime, PC, expected word, and exit (and no decoded memory
-operands). This does not admit `LWR`, `SWL`, or `SWR` to that pipeline.
+The bounded general Main-block pipeline also lowers canonical `LWL` and `LWR`
+through one guarded runtime operation each. Each derives the live
+instruction's operands and performs the little-endian partial-word load and
+merge atomically; generated C supplies only the runtime, PC, expected word,
+and exit (and no decoded memory operands). The two differ exactly as the
+interpreter does: `LWL` aligns its access down to the containing word, takes
+`byte_offset + 1` bytes, and merges them into the high bytes of the
+destination; `LWR` accesses the unaligned effective address itself, takes
+`4 - byte_offset` bytes, and merges them into the low bytes. Both perform the
+authoritative access when the destination is `zero` and retire without writing
+GPR zero. An `LWR` span always ends on the containing word boundary, so it
+never crosses a page. This does not admit `SWL` or `SWR` to that pipeline:
+those need a 3-byte width, and an unaligned access address for `SWR`, which
+`psprecomp_compiled_store` rejects by contract. It admits only naturally
+aligned 1-, 2-, and 4-byte stores and otherwise raises the architectural
+misaligned-store address error, which `SWL`/`SWR` must not take.
 
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is

@@ -1097,6 +1097,74 @@ extern "C" int psprecomp_compiled_execute_main_lwl(
   }
 }
 
+extern "C" int psprecomp_compiled_execute_main_lwr(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
+  try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        impl.instruction->id != pallegrex::InstructionId::kLwr) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_store) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    const auto destination =
+        static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    // LWR reads the source base before staging the destination, so a
+    // rs == rt instruction still uses the pre-instruction base value.
+    const auto address = exact_memory_address(impl);
+    const auto byte_offset = address & 3U;
+    // Unlike LWL, the LWR access begins at the unaligned effective address
+    // and runs to the end of the containing word.
+    const auto access_address = address;
+    const auto size = 4U - byte_offset;
+    const auto old_value = impl.state.read_gpr(destination);
+    if (!abandon_captured_fetch(impl)) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
+    }
+    pcpu::MemoryFault memory_fault;
+    std::uint32_t loaded = 0U;
+    if (!impl.memory.load(impl.state, access_address, size, loaded,
+                          memory_fault)) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  static_cast<std::uint32_t>(memory_fault.kind),
+                  memory_fault.address);
+    }
+    if (require_active(impl, *output) == 0) return 0;
+    if (destination != 0U) {
+      // LWR merges into the low bytes of the destination, so the shift is
+      // always zero and the mask covers exactly the transferred bytes.
+      const auto mask =
+          size == 4U ? UINT32_MAX : (UINT32_C(1) << (size * 8U)) - 1U;
+      impl.pending_gpr[destination] = (old_value & ~mask) | (loaded & mask);
+      impl.pending_gpr_mask |= UINT32_C(1) << destination;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
 extern "C" int psprecomp_compiled_execute_main_lbu(
     PspCompiledRuntime* runtime, const std::uint32_t pc,
     const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {

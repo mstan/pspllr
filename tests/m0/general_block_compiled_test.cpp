@@ -102,6 +102,8 @@ extern "C" int psprecomp_generated_general_main_sra_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_lwl_compiled(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
+extern "C" int psprecomp_generated_general_main_lwr_compiled(
+    PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_host(
     PspCompiledRuntime* runtime, PspCompiledExitV1* exit);
 extern "C" int psprecomp_generated_general_main_shared_suffix(
@@ -154,7 +156,13 @@ class TestMemory final : public pcpu::Memory {
             const std::uint32_t size, std::uint32_t& value,
             pcpu::MemoryFault& fault) override {
     ++loads;
-    if ((size != 1U && size != 2U && size != 4U) ||
+    // Size 3 is a valid LWR access width (4 - byte_offset for
+    // byte_offset == 1): both the interpreter and the compiled runtime
+    // issue it at an unaligned address, so this fake must accept it. Only
+    // the 2- and 4-byte scalar accesses carry a hardware alignment
+    // requirement; a 3-byte access is inherently unaligned by
+    // construction and has none.
+    if ((size < 1U || size > 4U) ||
         (size == 2U && (address & 1U) != 0U) ||
         (size == 4U && (address & 3U) != 0U)) {
       fault = {pcpu::MemoryFaultKind::AddressError, address,
@@ -164,6 +172,9 @@ class TestMemory final : public pcpu::Memory {
     if (!read(address, value, fault)) return false;
     if (size == 1U) value &= UINT32_C(0xff);
     if (size == 2U) value &= UINT32_C(0xffff);
+    if (size == 3U) value &= UINT32_C(0xffffff);
+    last_load_address = address;
+    last_load_size = size;
     return true;
   }
 
@@ -203,6 +214,8 @@ class TestMemory final : public pcpu::Memory {
   std::uint32_t fetches{};
   std::uint32_t loads{};
   std::uint32_t stores{};
+  std::uint32_t last_load_address{};
+  std::uint32_t last_load_size{};
 
  private:
   bool read(const std::uint32_t address, std::uint32_t& value,
@@ -2361,6 +2374,83 @@ void generated_lwl_differential() {
         "generated LWL diverged from the interpreter");
 }
 
+void generated_lwr_differential() {
+  constexpr std::uint32_t kPc = UINT32_C(0x00005d00);
+  constexpr std::uint32_t kWord = UINT32_C(0x98820003);  // lwr v0,3(a0)
+  constexpr std::uint32_t kWordAddress = UINT32_C(0x00006100);
+  constexpr std::uint32_t kWordValue = UINT32_C(0xaabbccdd);
+  constexpr std::uint32_t kOldValue = UINT32_C(0x11223344);
+
+  struct Case final {
+    std::uint32_t byte_offset;
+    std::uint32_t base;
+    std::uint32_t access_address;
+    std::uint32_t size;
+    std::uint32_t expected_merged;
+  };
+  // LWR reads `size = 4 - byte_offset` bytes starting at the unaligned
+  // effective address itself (unlike LWL, which aligns the access down to
+  // the containing word). kWordValue == 0xaabbccdd stored little-endian at
+  // kWordAddress has bytes dd, cc, bb, aa at +0, +1, +2, +3, so the real
+  // memory read starting at kWordAddress + byte_offset is
+  // kWordValue >> (8 * byte_offset); that is what each case seeds below.
+  // The fixed instruction word is lwr v0,3(a0), so base = access - 3.
+  const std::array<Case, 3U> cases{{
+      {1U, kWordAddress - 2U, kWordAddress + 1U, 3U, UINT32_C(0x11aabbcc)},
+      {2U, kWordAddress - 1U, kWordAddress + 2U, 2U, UINT32_C(0x1122aabb)},
+      {3U, kWordAddress, kWordAddress + 3U, 1U, UINT32_C(0x112233aa)},
+  }};
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+
+  for (const auto& test : cases) {
+    check((test.base + UINT32_C(3)) == test.access_address,
+          "LWR case base/imm(3) did not produce the intended access "
+          "address");
+    check((test.access_address & 3U) == test.byte_offset,
+          "LWR case access address did not carry the intended byte "
+          "offset");
+    check(test.size == UINT32_C(4) - test.byte_offset,
+          "LWR case access size did not match 4 - byte_offset");
+
+    auto expected = likely_state(kPc, "general_main_lwr_compiled");
+    expected.write_gpr(4U, test.base);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[kPc] = kWord;
+    expected_memory.words[test.access_address] =
+        kWordValue >> (8U * test.byte_offset);
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "generated LWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected.read_gpr(2U) == test.expected_merged,
+          "independent LWR merge derivation disagreed with the "
+          "interpreter reference");
+
+    auto compiled = likely_state(kPc, "general_main_lwr_compiled");
+    compiled.write_gpr(4U, test.base);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[kPc] = kWord;
+    memory.words[test.access_address] =
+        kWordValue >> (8U * test.byte_offset);
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    PspCompiledExitV1 output{};
+    check(psprecomp_generated_general_main_lwr_compiled(
+              &runtime, &output) != 0 &&
+              output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+              output.retired_instructions == 1U && memory.fetches == 1U &&
+              memory.loads == 1U &&
+              memory.last_load_address == test.access_address &&
+              memory.last_load_size == test.size &&
+              compiled.read_gpr(2U) == test.expected_merged &&
+              pcpu::same_cpu_state(compiled, expected) &&
+              runtime.quiescent_for_handoff(),
+          "generated LWR diverged from the interpreter");
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -2400,6 +2490,7 @@ int main() {
   generated_subu_differential();
   generated_lw_delay_differential();
   generated_lwl_differential();
+  generated_lwr_differential();
   pcpu::InstructionTiming timing;
   pcpu::Interpreter interpreter;
   auto expected = initial_state();

@@ -219,3 +219,37 @@ graph, replayed exactly, and rejected without output if missing or mutated.
 The committed regression crosses that source-1591 candidate and covers the
 one-action reference, repeat, and split-resume equivalence. Long-run static
 closure remains open beyond the executed boundary.
+
+Continuing six attempts from that `deep_group_incremental` checkpoint now
+reaches the next measured boundary. Exact `LWL` and `LWR` lowering carries the
+general Main block parser past `0x08807e6c` (`0x88820003`, `lwl v0,3(a0)`) and
+`0x08807e70` (`0x98820000`, `lwr v0,0(a0)`) inside the same terminal-bounded
+candidate window. The run stops with:
+
+- status `RequiresPolicy`
+- 5 accepted actions
+- 1,638 graph nodes
+- source node 1,596
+- candidate `0x08807e5c`
+- obstruction PC `0x08807e78`, word `0xa8620003` (`swl v0,3(v1)`)
+- diagnostic: `"rooted worklist requires explicit ownership or grammar policy:
+  candidate window is not one supported terminal Main block: linear
+  instruction is outside the general Main block slice at 0x08807e78 word
+  0xa8620003; group attempt: lower sibling is not one supported natural alias
+  host"`
+
+Crossing the `LWR` boundary moved only the reported obstruction: the accepted
+action count, node count, source node, and candidate window are unchanged from
+the previous `LWR` boundary, and the regression asserts that directly. It also
+asserts the diagnostic no longer names `0x08807e6c` or `0x08807e70`, and that
+direct, repeated, and 2+4 split/resume traversal produce identical action
+traces, identical node counts, and byte-identical emitted C.
+
+`SWL` is not reachable by reusing the existing store path.
+`psprecomp_compiled_store` admits only naturally aligned 1-, 2-, and 4-byte
+stores: it rejects any other width outright and raises the architectural
+misaligned-store address error otherwise, which `SWL`/`SWR` must not take.
+`SWL` needs a 3-byte width at `byte_offset == 2`, and `SWR` needs one at
+`byte_offset == 1` together with an unaligned access address. Crossing that
+boundary therefore needs an additional guarded store entry point for exact
+partial stores, not a fourth caller of the existing one.

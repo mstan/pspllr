@@ -827,8 +827,19 @@ derives and atomically stores the complete existing-owner/incoming-alias
 bindings before adding the group. Replay recomputes those bindings from the
 loaded PRX and rejects missing or mutated stored evidence without graph
 output. The probe covers the one-action reference, repeat, and split-resume
-equivalence across this boundary. Static worklist completion beyond the
-executed boundary remains open.
+equivalence across this boundary. Exact `LWL` and then `LWR` lowering carried
+the general Main block parser past `0x08807e6c` (`lwl v0,3(a0)`) and
+`0x08807e70` (`lwr v0,0(a0)`). Six attempts from that checkpoint now stop with
+`RequiresPolicy`, 5 accepted actions, 1,638 graph nodes, source node 1,596,
+candidate `0x08807e5c`, at PC `0x08807e78` word `0xa8620003` (`swl v0,3(v1)`);
+crossing `LWR` moved only the reported obstruction, and the committed
+regression asserts the unchanged counts as well as direct/repeat/split-resume
+action-trace and emitted-C identity. `SWL` is not reachable by reusing the
+existing store path: `psprecomp_compiled_store` admits only naturally aligned
+1-, 2-, and 4-byte stores and otherwise raises the architectural
+misaligned-store address error, which `SWL`/`SWR` must not take, so crossing
+that boundary needs an additional guarded entry point for exact partial
+stores. Static worklist completion beyond the executed boundary remains open.
 Historical design review, 2026-07-15: checkpoint after the 2026-07-13 full
 family-repo exploration and two-round external
 design review in the ChatGPT "Recomp" project (Extra High reasoning, sourced

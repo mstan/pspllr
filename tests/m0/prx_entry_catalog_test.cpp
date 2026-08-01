@@ -4431,10 +4431,13 @@ void real_cpu_branch_module_entry_is_planned() {
         "deep suffix-group split-then-resume did not cross the boundary");
 
   // The next frozen continuation reaches the formerly unsupported general
-  // Main block.  LWL admission advances its parser to the following LWR in
-  // the same terminal-bounded candidate window.  Because this task
-  // intentionally excludes LWR, pin that contradiction precisely: the
-  // continuation must stop at LWR without appending a partial graph node.
+  // Main block.  Exact LWL and LWR lowering now carries its parser past both
+  // unaligned loads in the same terminal-bounded candidate window, onto the
+  // following SWL.  Because this task intentionally excludes SWL and SWR, pin
+  // that contradiction precisely: the continuation must stop at SWL without
+  // appending a partial graph node.  Crossing the LWR boundary must not move
+  // the accepted action count, node count, source node, or candidate window;
+  // only the reported obstruction advances.
   constexpr std::size_t kDeepLwlContinuationActions = 6U;
   constexpr std::uint32_t kDeepLwlSourceNode = 1596U;
   constexpr std::uint32_t kDeepLwlCandidate = UINT32_C(0x08807e5c);
@@ -4442,6 +4445,8 @@ void real_cpu_branch_module_entry_is_planned() {
   constexpr std::uint32_t kDeepLwlWord = UINT32_C(0x88820003);
   constexpr std::uint32_t kDeepLwrInstructionPc = UINT32_C(0x08807e70);
   constexpr std::uint32_t kDeepLwrWord = UINT32_C(0x98820000);
+  constexpr std::uint32_t kDeepSwlInstructionPc = UINT32_C(0x08807e78);
+  constexpr std::uint32_t kDeepSwlWord = UINT32_C(0xa8620003);
   const auto read_frozen_word = [&loaded](const std::uint32_t address) {
     for (const auto& segment : loaded.segments) {
       if (address < segment.runtime_address) continue;
@@ -4488,6 +4493,7 @@ void real_cpu_branch_module_entry_is_planned() {
   check(
       read_frozen_word(kDeepLwlInstructionPc) == kDeepLwlWord &&
           read_frozen_word(kDeepLwrInstructionPc) == kDeepLwrWord &&
+          read_frozen_word(kDeepSwlInstructionPc) == kDeepSwlWord &&
           deep_lwl_direct.status ==
               pd::RootedWorklistRunStatus::RequiresPolicy &&
           deep_lwl_direct.graph.succeeded() &&
@@ -4498,7 +4504,9 @@ void real_cpu_branch_module_entry_is_planned() {
           deep_lwl_direct.candidate_pc == kDeepLwlCandidate &&
           deep_lwl_direct.diagnostic.find(
               "linear instruction is outside the general Main block slice "
-              "at 0x08807e70 word 0x98820000") != std::string::npos &&
+              "at 0x08807e78 word 0xa8620003") != std::string::npos &&
+          deep_lwl_direct.diagnostic.find("0x08807e6c") == std::string::npos &&
+          deep_lwl_direct.diagnostic.find("0x08807e70") == std::string::npos &&
           deep_lwl_repeated.status == deep_lwl_direct.status &&
           deep_lwl_repeated.graph.nodes.size() ==
               deep_lwl_direct.graph.nodes.size() &&
@@ -4528,8 +4536,10 @@ void real_cpu_branch_module_entry_is_planned() {
           deep_lwl_split_source.succeeded() &&
           deep_lwl_direct_source.source == deep_lwl_repeated_source.source &&
           deep_lwl_direct_source.source == deep_lwl_split_source.source,
-      "six-attempt LWL continuation did not deterministically expose the "
-      "next unsupported LWR boundary without a partial graph node: " +
+      "six-attempt LWL/LWR continuation did not deterministically expose the "
+      "next unsupported SWL boundary without a partial graph node: nodes=" +
+      std::to_string(deep_lwl_direct.graph.nodes.size()) + " actions=" +
+      std::to_string(deep_lwl_direct.actions.size()) + " diagnostic=" +
       deep_lwl_direct.diagnostic);
 
   // Rejection paths at the new depth: zero budget and a tampered supplied

@@ -26,6 +26,8 @@ static_assert(noexcept(
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lwl(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
+    psprecomp_compiled_execute_main_lwr(nullptr, 0U, 0U, nullptr)));
+static_assert(noexcept(
     psprecomp_compiled_execute_main_lb(nullptr, 0U, 0U, nullptr)));
 static_assert(noexcept(
     psprecomp_compiled_execute_main_lbu(nullptr, 0U, 0U, nullptr)));
@@ -1956,6 +1958,335 @@ void exact_main_lwl_atomic_tests() {
   }
 }
 
+void exact_main_lwr_atomic_tests() {
+  constexpr std::uint32_t kLwrBase = UINT32_C(0x98220000);
+  constexpr std::uint32_t kLwrNegative = UINT32_C(0x9822ffff);
+  constexpr std::uint32_t kLwrAlias = UINT32_C(0x98210001);
+  constexpr std::uint32_t kLwrZero = UINT32_C(0x98200002);
+  constexpr std::uint32_t kLwlBase = UINT32_C(0x88220000);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  constexpr std::uint32_t kDataAddress = UINT32_C(0x2000);
+  constexpr std::uint32_t kData = UINT32_C(0xaabbccdd);
+  constexpr std::uint32_t kOldValue = UINT32_C(0x11223344);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // TestMemory::load is keyed on an exact address and simply masks the
+  // stored word to the low `size` bytes; it does not model byte-addressed
+  // memory. LWL always accesses a word-aligned address, so a single seed
+  // at the aligned address was enough. LWR's access address is unaligned,
+  // so each unaligned address the test touches must be seeded with the
+  // value real little-endian memory would return starting there. With
+  // kData == 0xaabbccdd at kDataAddress (bytes dd, cc, bb, aa at offsets
+  // 0..3), the real little-endian read starting at kDataAddress + n is
+  // exactly `kData >> (n * 8)`, so that shift is used below to keep the
+  // fake memory faithful at every unaligned address it seeds.
+
+  struct MergeCase final {
+    std::uint32_t byte_offset;
+    std::uint32_t expected_value;
+  };
+  const std::array<MergeCase, 4U> merge_cases{{
+      {0U, kData},
+      {1U, UINT32_C(0x11aabbcc)},
+      {2U, UINT32_C(0x1122aabb)},
+      {3U, UINT32_C(0x112233aa)},
+  }};
+  for (const auto& test : merge_cases) {
+    const auto pc = UINT32_C(0x7500) + test.byte_offset * 4U;
+    const auto word = kLwrBase | test.byte_offset;
+    const auto unaligned_address = kDataAddress + test.byte_offset;
+    const auto seed = kData >> (test.byte_offset * 8U);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = word;
+    expected_memory.words[unaligned_address] = seed;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "LWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+    check(expected.read_gpr(2U) == test.expected_value,
+          "LWR interpreter reference merged an unexpected value");
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = word;
+    memory.words[unaligned_address] = seed;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main LWR did not derive, load, and retire atomically");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_gpr(2U) == test.expected_value &&
+              memory.fetch_count == 1U && memory.load_count == 1U &&
+              memory.last_load_address == unaligned_address &&
+              memory.last_load_size == 4U - test.byte_offset &&
+              output.retired_instructions == 1U,
+          "exact Main LWR merge or access size diverged from interpreter");
+  }
+
+  {
+    // Negative displacement wraps the effective address to 0xffffffff,
+    // whose low two bits select byte_offset 3 and thus size 1.
+    const auto pc = UINT32_C(0x7520);
+    constexpr auto kWrapAddress = UINT32_C(0xffffffff);
+    constexpr auto kWrapSeed = UINT32_C(0x000000c7);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, 0U);
+    expected.write_gpr(2U, kOldValue);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kLwrNegative;
+    expected_memory.words[kWrapAddress] = kWrapSeed;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "wrapping LWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, 0U);
+    compiled.write_gpr(2U, kOldValue);
+    TestMemory memory;
+    memory.words[pc] = kLwrNegative;
+    memory.words[kWrapAddress] = kWrapSeed;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrNegative, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "negative-displacement LWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_load_address == kWrapAddress &&
+              memory.last_load_size == 1U,
+          "negative-displacement LWR did not use its unaligned address");
+  }
+
+  {
+    // rs == rt: the effective address must be derived from the
+    // pre-instruction base value before the destination is overwritten.
+    const auto pc = UINT32_C(0x7530);
+    const auto unaligned_address = kDataAddress + 1U;
+    const auto seed = kData >> 8U;
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kLwrAlias;
+    expected_memory.words[unaligned_address] = seed;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "rs==rt LWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kLwrAlias;
+    memory.words[unaligned_address] = seed;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrAlias, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "rs==rt LWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              memory.last_load_address == unaligned_address &&
+              memory.last_load_size == 3U,
+          "rs==rt LWR did not capture its source before its destination");
+  }
+
+  {
+    // rt == zero must still perform the authoritative load and retire,
+    // without changing GPR zero.
+    const auto pc = UINT32_C(0x7540);
+    const auto unaligned_address = kDataAddress + 2U;
+    const auto seed = kData >> 16U;
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, kDataAddress);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kLwrZero;
+    expected_memory.words[unaligned_address] = seed;
+    const auto expected_step = interpreter.step(expected, expected_memory);
+    check(expected_step.status == pcpu::StepStatus::Retired,
+          "zero-destination LWR interpreter reference did not retire");
+    expected.retired_cycles += timing.cost(expected_step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, kDataAddress);
+    TestMemory memory;
+    memory.words[pc] = kLwrZero;
+    memory.words[unaligned_address] = seed;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrZero, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "zero-destination LWR was not executed");
+    check(same_architectural_state(compiled, expected) &&
+              compiled.read_gpr(0U) == 0U && memory.load_count == 1U &&
+              memory.last_load_size == 2U,
+          "zero-destination LWR skipped its authoritative data access");
+  }
+
+  {
+    const auto pc = UINT32_C(0x7550);
+    const auto unaligned_address = kDataAddress + 1U;
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kLwrBase | 1U;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrBase | 1U, &output) == 0,
+          "faulting LWR was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                  "faulting LWR exit");
+    check(same_architectural_state(state, before) &&
+              output.detail == static_cast<std::uint32_t>(
+                                   pcpu::MemoryFaultKind::BusError) &&
+              output.address == unaligned_address && memory.load_count == 1U &&
+              memory.capture_count == 1U &&
+              memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U &&
+              !memory.capture_pending && runtime.quiescent_for_handoff(),
+          "bus-faulted LWR partially committed or retained dispatch state");
+  }
+
+  {
+    const auto pc = UINT32_C(0x7560);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrBase, &output) == 0,
+          "changed live LWR word was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_CONTENT_MISMATCH,
+                  "changed LWR word exit");
+    check(same_architectural_state(state, before) &&
+              output.raw_word == kAddiu && output.expected_word == kLwrBase &&
+              memory.capture_count == 1U && memory.capture_abandon_count == 0U &&
+              memory.dispatch_release_count == 0U && memory.capture_pending &&
+              memory.load_count == 0U && !runtime.quiescent_for_handoff(),
+          "changed LWR word lost captured-fetch replay or exposed effects");
+  }
+
+  {
+    const auto pc = UINT32_C(0x7570);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kAddiu, &output) == 0,
+          "wrong opcode was accepted by the LWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong LWR helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U && memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.load_count == 0U && runtime.quiescent_for_handoff(),
+          "wrong LWR helper opcode retained replay or staged effects");
+  }
+
+  {
+    // The LWL and LWR helpers must not accept each other's opcode, so a
+    // canonical LWL word driven through the LWR helper is rejected too.
+    const auto pc = UINT32_C(0x7580);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kLwlBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwlBase, &output) == 0,
+          "LWL opcode was accepted by the LWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "LWL-through-LWR helper opcode exit");
+    check(same_architectural_state(state, before) &&
+              memory.capture_count == 1U && memory.capture_abandon_count == 1U &&
+              memory.dispatch_release_count == 1U && !memory.capture_pending &&
+              memory.load_count == 0U && runtime.quiescent_for_handoff(),
+          "LWL-through-LWR helper opcode retained replay or staged effects");
+  }
+
+  {
+    const auto pc = UINT32_C(0x7590);
+    auto state = state_at(pc);
+    state.write_gpr(1U, kDataAddress);
+    state.write_gpr(2U, kOldValue);
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kLwrBase;
+    PspCompiledRuntime runtime(state, memory, timing, 2U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_begin_instruction(
+                  &runtime, pc, kLwrBase, &output) != 0 &&
+              psprecomp_compiled_write_gpr(
+                  &runtime, 2U, UINT32_C(0xdeadbeef), &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrBase, &output) == 0,
+          "LWR helper accepted an active instruction");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION,
+                  "active-instruction LWR exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 1U &&
+              memory.load_count == 0U && runtime.quiescent_for_handoff(),
+          "active-instruction LWR exposed staged architectural state");
+  }
+
+  {
+    const auto pc = UINT32_C(0x75a0);
+    auto state = state_at(pc);
+    state.core = pcpu::CoreId::MediaEngine;
+    const auto before = state;
+    TestMemory memory;
+    memory.words[pc] = kLwrBase;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_lwr(
+                  &runtime, pc, kLwrBase, &output) == 0,
+          "Media Engine entered the exact Main LWR helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH,
+                  "exact Main LWR profile exit");
+    check(same_architectural_state(state, before) && memory.fetch_count == 0U &&
+              memory.load_count == 0U && runtime.quiescent_for_handoff(),
+          "LWR profile rejection reached memory or retained authority");
+  }
+}
+
 void exact_main_control_atomic_tests() {
   constexpr std::uint32_t kAddiu =
       UINT32_C(0x24020009);  // addiu v0,zero,9
@@ -3359,6 +3690,7 @@ int main() {
   load_word_and_retire_tests();
   exact_main_lw_sw_atomic_tests();
   exact_main_lwl_atomic_tests();
+  exact_main_lwr_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();
   exact_main_likely_branch_atomic_tests();

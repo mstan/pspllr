@@ -32,15 +32,27 @@ coverage.
 fixture-shaped checkpoint. It accepts one to 128 words with exact grammar
 
 ```text
-L   = SLL | SRL | SLLV | ADDIU | ADDU | SUBU | ANDI | OR | NOR
-    | SLTI | SLTIU | SLTU | EXT | SEB | LUI | LBU | LH | LW | SB | SW
-C   = J | JAL | JR | JALR | BLTZ | BGEZ | BGTZ | BEQ | BNE
-CL  = BEQL | BNEL
-D   = zero-word NOP | SRL | SLLV | ADDIU | ADDU | SUBU | ANDI
-    | OR | NOR | SLTI | SLTIU | EXT | SEB | LUI
-M   = LH | LW | SB | SW
-B   = L+ | L* (C | CL) (D | M)
+A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
+    | AND | ANDI | OR | ORI | NOR | XOR | XORI | MOVZ | MOVN
+    | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | SEB | SEH | LUI
+    | MFHI | MTHI | MFLO | MTLO | MULT | MULTU | MADD | MADDU
+    | MSUB | MSUBU | DIV | DIVU | MFIC | MTIC
+M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SW
+L   = A | M
+C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
+    | BGTZ | BLEZ | BEQ | BNE
+CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
+X   = SYSCALL | BREAK
+D   = zero-word NOP | A
+B   = L+ | L* (C | CL) (D | M) | L* X
 ```
+
+`A` is the linear computational set, `M` the exact guarded memory set, and
+`L` their union. Only `A` and the canonical zero word are safe delays on their
+own; `M` reaches a delay slot solely through the exact guarded memory path.
+`X` ends the block as its final instruction with no architectural delay slot.
+The doc comment on `emit_main_block_c` in `c_emitter.hpp` is the authoritative
+statement of this grammar; this block restates it.
 
 The request carries nonempty immutable module, segment, edge, relocated-image
 digest, last-writer, and nonzero instruction-visibility identity. It describes
@@ -49,8 +61,8 @@ rejected. All words are decoded, execution-gated, canonicalized, and checked
 against the complete topology before source generation starts, so failure
 never exposes a partial C translation.
 
-Generated `LBU`/`LH`/`LW` and `SB`/`SW` call exact guarded Main memory
-operations. Non-likely terminal control calls one exact guarded Main control
+Generated `M` instructions call exact guarded Main memory operations, one
+guarded runtime call per instruction. Non-likely terminal control calls one exact guarded Main control
 operation. `BEQL` and
 `BNEL` call a separate exact operation which returns a taken-delay decision
 only after atomically retiring the live branch; generated C lexically guards
@@ -76,13 +88,28 @@ defined unsigned host subtraction, including wraparound and `rd==rt`.
 `LBU` uses a dedicated exact helper which derives the base, sign-extended
 displacement, destination, and one-byte width from the guarded live word and
 zero-extends only after the authoritative memory access succeeds.
-Exact `LH`, `LW`, `SB`, and `SW` are also admitted after terminal control,
-including a taken likely branch. The terminal first establishes the
-architectural delay state; the exact Main memory helper then derives the live
-operands, guards the delay word, performs the data access before
-architectural retirement, and leaves at the transfer target. An untaken
-likely branch annuls the delay before its word or data address is touched.
-`LBU` remains linear-only in this tranche.
+Every `M` instruction is also admitted after terminal control, including a
+taken likely branch. The terminal first establishes the architectural delay
+state; the exact Main memory helper then derives the live operands, guards the
+delay word, performs the data access before architectural retirement, and
+leaves at the transfer target. An untaken likely branch annuls the delay
+before its word or data address is touched.
+
+`LWL` and `LWR` each use a dedicated exact helper which derives the base,
+destination, sign-extended displacement, access address, access size, previous
+destination value, and little-endian merge from the guarded live word and CPU
+state. They differ exactly as the interpreter does: `LWL` aligns its access
+down to the containing word, takes `byte_offset + 1` bytes, and merges them
+into the high bytes of the destination; `LWR` accesses the unaligned effective
+address itself, takes `4 - byte_offset` bytes, and merges them into the low
+bytes. Both read the base before staging the destination, so `rs == rt` uses
+the pre-instruction base, and both perform the authoritative access when the
+destination is `zero` without writing GPR zero. No shift, mask, or merge
+arithmetic appears in generated C. `SWL` and `SWR` are deliberately excluded:
+they need a 3-byte width, and an unaligned access address for `SWR`, which the
+`psprecomp_compiled_store` contract rejects. It admits only naturally aligned
+1-, 2-, and 4-byte stores and otherwise raises the architectural
+misaligned-store address error, which `SWL`/`SWR` must not take.
 
 `emit_main_shared_block_c` uses that same complete validation pass for one
 owner with multiple ordinary entry PCs. It canonicalizes the entry set,

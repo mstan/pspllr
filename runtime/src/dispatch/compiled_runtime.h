@@ -128,8 +128,8 @@ int psprecomp_compiled_execute_main_likely_branch(
     uint32_t* delay_executes,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
- * Executes and retires exactly one guarded Main-CPU LB, LBU, LH, LWL, LW,
- * SB, SH, or SW.
+ * Executes and retires exactly one guarded Main-CPU LB, LBU, LH, LWL, LWR,
+ * LW, SB, SH, or SW.
  * The helpers derive both register indices, the sign-extended displacement,
  * effective address, transferred value, and opcode-fixed transfer width from
  * the validated live instruction. Generated code supplies no memory operands.
@@ -147,6 +147,13 @@ int psprecomp_compiled_execute_main_lw(
  * size, old destination value, and little-endian merge from the validated
  * live word and CPU state. Generated code supplies only fetch identity. */
 int psprecomp_compiled_execute_main_lwl(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/* Executes and retires one guarded Main-CPU LWR. The runtime derives the
+ * base, destination, signed displacement, unaligned access address, access
+ * size, old destination value, and little-endian merge from the validated
+ * live word and CPU state. Generated code supplies only fetch identity. */
+int psprecomp_compiled_execute_main_lwr(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 int psprecomp_compiled_execute_main_lb(
