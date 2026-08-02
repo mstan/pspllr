@@ -1687,22 +1687,65 @@ would otherwise have to rediscover each one.
   and deoptimizes" half is unimplemented in the candidate model. Delay-slot and
   interrupt-adjacent cache-op ordering — an explicit trace-coverage requirement —
   is deliberately unmodelled and deferred to M0 by the crucible's README.
-- **The compiled dispatcher is not wired into the machine.** `compiled_dispatcher`
-  is referenced only by its own build file, its own source, and tests; nothing in
-  `scheduler.cpp` or the corpus runner calls it. Every compiled-tier admission is
-  therefore exercised by tests, not by the running system. Consistent with M1
-  being unstarted, but it bounds what "working" currently means.
-- **Trapping ADD/SUB is parked on branch `wip/trapping-arith-replay`.** The
-  decline-and-replay design is implemented and runtime-verified; the replay path
-  is **not** verified and its attestation clause has never been exercised. The
-  failure is narrowed to the dispatcher test fixture rather than the runtime: the
-  fixture never captures the fetch on that path, so the operation correctly takes
-  its no-capture terminal branch. Do not merge without closing that.
+- **There is no production build yet, and that is deliberate rather than
+  broken.** `recompiler/CMakeLists.txt` and `runtime/CMakeLists.txt` do not
+  exist, so the `psprecomp-fw`, `psprecomp-game`, and `psp-runtime` targets the
+  root `CMakeLists.txt` requires are absent. This is staged, not rotted: the root
+  file checks for each subdirectory file *before* adding it and fails with a
+  named `FATAL_ERROR` if full mode is requested without it, and `build.ps1`
+  defaults to `PSPRECOMP_FOUNDATION_ONLY=ON`, which is why everything builds and
+  the suite passes without touching that path. The consequence to keep in view is
+  that the project currently consists of foundation libraries plus tests, with no
+  machine boot loop: `CooperativeScheduler` is instantiated in exactly one place
+  in the whole tree, the corpus harness.
+- **The compiled dispatcher is not wired into anything that runs.**
+  `compiled_dispatcher` is referenced only by its own build file, its own source,
+  and tests; nothing in `scheduler.cpp` or the corpus runner calls it. Nor is
+  there a production producer for what it consumes — no production code
+  constructs a `CompiledBlockRegistry`, a `CompiledProgramAdapter`, or a
+  manifest. The emission library `emit_rooted_compiled_program_c` is marked
+  `ROLE SHIPPING`, but its only caller in the tree is a test generator, and the
+  only manifests that exist are hand-authored inside those generators. So every
+  compiled-tier admission this burndown landed is exercised by tests, not by a
+  running system.
+- **Smallest honest first step toward that**, if it is wanted before M1: extend
+  the corpus runner, which already owns the one `CooperativeScheduler`, with an
+  additive opt-in entry point that drives `SingleMainCompiledDispatcher::run()`
+  over a fixture that already has a generated manifest, and assert the result is
+  byte-identical to the interpreter-only path on the same sha256-pinned fixture.
+  That reuses existing cosim machinery and stays reversible. It is explicitly not
+  a claim on M1, which requires lockstep parity over the whole corpus.
+- **Trapping ADD/SUB landed, replay verified** (merged from
+  `wip/trapping-arith-replay`). The interim failure was a fixture gap rather than
+  a defect, and is worth remembering as a diagnostic pattern: the captured fetch
+  is only attempted while dispatch is claimed, so a fixture that enabled capture
+  without enabling dispatch skipped capture *silently*, the guarded operation
+  correctly took its no-capture terminal branch, and the attestation correctly
+  refused a capture it had never been handed. Three components each behaving
+  correctly produced a failure that looked like a defect in the newest one.
+  The attestation's overflow re-derivation is defence in depth, not the sole
+  barrier: mutation testing shows removing it survives, because the
+  attested-reason check already blocks every externally reachable path.
 - **Two decisions await a human.** `BREAK` in a branch delay slot is a
   block-shape question, not missing machinery — the runtime already sets `EPC` to
   the owning branch and `Cause.BD`. The 128-instruction block bound blocks one
   real, complete function whose terminal sits nine words past it; the window and
   the bound must move together.
+- **The 128 bound, costed.** It is six independent literal copies, not one shared
+  constant: `c_emitter.cpp` at the `kMaximumInstructionCount` definition, its
+  rejection message, the prefix planner's growth cap and its `needs_more_words`
+  arithmetic; `rooted_block_planner.cpp` in both the root and child window
+  computations; and `tools/baremetal/block_topology_census.py` in Python, which
+  cannot share the C++ constant. It is **not** ABI-visible — neither
+  `PspCompiledBlockV1` nor `PspCompiledExitV1` carries an instruction count — so
+  this is a constant change, not a struct bump. Nothing in the emitter is sized
+  per-instruction, so there is no overflow risk; generated functions simply get
+  proportionally longer. Three tests pin it, including whole-corpus aggregate
+  counts in the Python census test that must be regenerated rather than
+  hand-edited. Measured payoff: **exactly one additional plannable root**, since
+  the only other window-exhausted root is a placeholder blob no bound reaches.
+  Recorded so the decision is made against the real number rather than an
+  intuition that it unlocks a class of functions.
 
 1. **P0 outcome unknown** — if no fast path survives the crucible, the
    fallback is region-scoped strict modeling (scratchpad/kernel RAM strict,
