@@ -98,7 +98,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-SYSCALL-001` | H1 | SPECIFIED | Does one registered syscall round trip preserve the inferred control bank, exception state, table selection, and return ordering? | Build loader/registry/table plumbing and validate structural invariants | M2a real-syscall exit gate |
 | `HW-BOOT-001` | H1 | SPECIFIED | What are cold/reboot entry `a3`, Count samples, and other guest-observable reset/checkpoint values? | Continue the versioned clean-room synthetic handoff with explicit injected samples | Only a reached reset value or optional full-boot convergence |
 | `HW-BOOT-002` | H1 | DISCOVERED | What exact module load/fail sequence does the locked 01g/6.61 profile produce? | Use manifest/uOFW discovery and JPCSP-LLE as a lead, not hardware truth | M2b module-load/fail oracle gate |
-| `HW-CACHE-001` | H1 | SPECIFIED | What are Main I/D geometry, alias indexing, natural victim order, dirty eviction, and exact CACHE selectors? | Use the strict provisional Main-RAM visibility model; keep CACHE rows gated | Behavior depending on natural eviction or reached CACHE rows |
+| `HW-CACHE-001` | H1 | READY | What are Main I/D geometry, alias indexing, natural victim order, dirty eviction, and exact CACHE selectors? | Use the strict provisional Main-RAM visibility model; keep CACHE rows gated | Behavior depending on natural eviction or reached CACHE rows |
 | `HW-CACHE-002` | H1 | SPECIFIED | How do Main, ME, DMA/KIRK, and GE observe dirty/clean partial-line handoffs? | Keep each agent behind explicit cache/device visibility seams | Named KIRK/DMAC M1.5, GE M4b, or ME M6 crossing reached |
 | `HW-MEM-001` | H1 | SPECIFIED | What are scratchpad aliases/cacheability/privilege/boundaries and VRAM mirror lane transforms? | Keep metadata-only views and unsupported regions fail closed | First reachable scratchpad access; M4 VRAM CPU/GE gate |
 | `HW-MEM-002` | H2 | SPECIFIED | For only traced MMIO/ROM locations, what are reset values, widths, masks/W1C, side effects, aliases, and faults? | Whitelist from firmware traces/uOFW/JPCSP; never sweep MMIO or fabricate open-bus values | First reached named device register or opt-in full-boot ROM access |
@@ -147,6 +147,43 @@ The reviewed aggregate is
 `hardware-results/HW-IRQ-002-20260729.json`. It grants no claim about CPU
 reset, user-mode privilege behavior, the Media Engine, MTIC values outside
 0/1, or pending-interrupt acknowledgement/delivery order.
+
+`HW-CACHE-001` became `READY` on 2026-08-02. The sixth `tools/psp/` bundle,
+`tools/psp/cache_line/`, carries a bare `PSP_MODULE_KERNEL` payload
+(36 cells: 6 documented-safe MIPS32 CACHE encodings x clean/dirty state x
+self/near(+64)/far(+4096) congruent-address boundary, 8 repeats each, 288
+trials), hand-encoded `.word` sequences (no CACHE-mnemonic assembler
+dependency, matching the reviewed IRQ-control precedent for MFIC/MTIC),
+cached and `0xA0000000`-alias uncached observers per cell,
+`inspect_cache_probe.py`/`normalize_cache_probe.py`/`aggregate_cache_runs.py`,
+a preservation-first runbook, and a documented (never-authoritative) PPSSPP
+headless lead procedure via `run_ppsspp_lead.py`. It never executes the two
+reserved CACHE cache-selectors or any op outside the six listed, and it
+never asserts a "correct" cached/uncached value -- that is exactly what this
+row asks. No PSPSDK toolchain was available to build or statically inspect
+this bundle before marking it `READY`; **building it and running
+`inspect_cache_probe.py` to completion is the first required step of its
+own runbook**, before any live PSPLink invocation. `python
+test_cache_probe.py` was run on the authoring host and its normalizer/
+aggregator rejection tests pass, independent of the PSPSDK toolchain.
+`HW-VFPU-004` is not itself `READY` -- the underlying provenance question is
+unchanged -- but its recapture disposition tooling is: `tools/psp/
+vfpu_recapture/` documents the exact `refs/pspautotests/gentest.py`
+recapture mechanism and ships `compare_recapture.py` (byte-exact,
+fail-closed, tested) to diff a fresh hardware capture of the eight vfpu
+`.expected` transcripts against the shipped files without ever overwriting
+them in place.
+
+Per the device-readiness policy above, the payload, build path, host
+parser, safety notes, and an emulator lead procedure are now finished for
+both `HW-CACHE-001` and the `HW-VFPU-004` recapture tooling. Consistent with
+"finish ... then offer one batched probe bundle" and "ask again only when
+the user volunteers readiness," these two are recorded here as ready to be
+offered together as one batched hardware bundle alongside any other H0/H1
+row that independently reaches the same state; this note does not itself
+constitute asking the user, and grants no claim about cache geometry,
+natural eviction, reserved selectors, ME/DMA/KIRK/GE visibility, or vfpu
+provenance until a real capture is reviewed.
 
 ## Probe shape
 
