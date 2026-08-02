@@ -298,6 +298,10 @@ enum class AdapterMode {
   MutatedLoadAddress,
   MutatedLoadRaw,
   MutatedLoadExpected,
+  // A trapping SUB that overflows. The compiled tier declines rather than
+  // entering the exception, so the dispatcher must replay it.
+  ArithmeticOverflow,
+  MutatedOverflowRaw,
   LyingActive,
   MalformedOutput,
   WrongConvention,
@@ -412,12 +416,32 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
                mode == AdapterMode::MutatedLoadRaw ||
                mode == AdapterMode::MutatedLoadExpected) {
       expected = UINT32_C(0x8c220001);  // lw v0,1(at)
+    } else if (mode == AdapterMode::ArithmeticOverflow ||
+               mode == AdapterMode::MutatedOverflowRaw) {
+      expected = UINT32_C(0x00851022);  // sub v0,a0,a1
     }
     if (mode == AdapterMode::AlignedStoreFailure) {
       expected = UINT32_C(0xac220000);  // sw v0,0(at)
     }
     if (mode == AdapterMode::AlignedLoadFailure) {
       expected = UINT32_C(0x8c220000);  // lw v0,0(at)
+    }
+    // The trapping-arithmetic operation owns a whole instruction, beginning it
+    // itself, so it runs instead of the generic begin below rather than after
+    // it the way the fine-grained load and store helpers do.
+    if (mode == AdapterMode::ArithmeticOverflow ||
+        mode == AdapterMode::MutatedOverflowRaw) {
+      if (psprecomp_compiled_execute_main_trapping_arith(
+              &runtime, descriptor.entry_pc, expected, &output) == 0) {
+        require(output.reason ==
+                    PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW,
+                "the overflowing SUB declined for the wrong reason");
+        if (mode == AdapterMode::MutatedOverflowRaw) {
+          output.raw_word ^= 1U;
+        }
+        return {PSPRECOMP_COMPILED_INVOKE_DISPATCHED, 0};
+      }
+      require(false, "overflowing generated SUB did not decline");
     }
     if (psprecomp_compiled_begin_instruction(&runtime, descriptor.entry_pc,
                                               expected,
@@ -706,6 +730,12 @@ struct Fixture final {
         mode == AdapterMode::MutatedLoadExpected) {
       main.write_gpr(1U, UINT32_C(0x2000));
     }
+    if (mode == AdapterMode::ArithmeticOverflow ||
+        mode == AdapterMode::MutatedOverflowRaw) {
+      // INT_MIN - 1 overflows.
+      main.write_gpr(4U, UINT32_C(0x80000000));
+      main.write_gpr(5U, UINT32_C(1));
+    }
     if (mode == AdapterMode::ControlInDelaySlot ||
         mode == AdapterMode::FetchFaultInDelaySlot ||
         mode == AdapterMode::MisalignedStoreInDelaySlot ||
@@ -718,6 +748,12 @@ struct Fixture final {
     memory.words[kEntry] = 0U;
     memory.words[kEntry + 4U] = 0U;
     memory.words[kEntry + 8U] = 0U;
+    if (mode == AdapterMode::ArithmeticOverflow ||
+        mode == AdapterMode::MutatedOverflowRaw) {
+      // The captured fetch must return the real instruction, because the replay
+      // re-executes exactly the word that was fetched.
+      memory.words[kEntry] = UINT32_C(0x00851022);  // sub v0,a0,a1
+    }
   }
 
   pcpu::CpuState main;
@@ -730,6 +766,80 @@ struct Fixture final {
   TestProgram program;
   pdispatch::SingleMainCompiledDispatcher dispatcher;
 };
+
+void test_arithmetic_overflow_replays_into_the_interpreter() {
+  // The compiled tier computes the overflow but declines to enter the guest
+  // exception, so the dispatcher must replay the retained fetch and let the
+  // interpreter perform the architectural entry. This is the end-to-end proof
+  // that exception entry stays in exactly one place.
+  {
+    Fixture fixture(AdapterMode::ArithmeticOverflow);
+    // Both flags are required. The fetch is only captured while dispatch is
+    // claimed, so without dispatch_enabled the capture is skipped silently and
+    // the decline degrades to an ordinary terminal exit with nothing to replay.
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+
+    // Reference: the same instruction stepped directly by the interpreter.
+    pcpu::CpuState reference(pcpu::CoreId::Main, kEntry);
+    reference.provenance = provenance();
+    reference.write_gpr(4U, UINT32_C(0x80000000));
+    reference.write_gpr(5U, UINT32_C(1));
+    TestMemory reference_memory;
+    reference_memory.words[kEntry] = UINT32_C(0x00851022);
+    const auto reference_step =
+        fixture.interpreter.step(reference, reference_memory);
+    require(reference_step.status == pcpu::StepStatus::ExceptionEntered,
+            "overflow reference did not enter the exception");
+    // The dispatcher, not the interpreter, accounts the replayed instruction's
+    // cost, so the reference has to do the same to be comparable.
+    reference.retired_cycles += fixture.timing.cost(reference_step.instruction);
+
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(fixture.memory.capture_pending ||
+                result.reason !=
+                    pdispatch::CompiledDispatchStopReason::CompiledExit,
+            "the overflow declined without ever capturing the fetch");
+    require(result.reason != pdispatch::CompiledDispatchStopReason::CompiledExit,
+            "the overflow replay was refused by the attestation");
+    require(result.reason !=
+                pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+            "the overflow replay tripped a protocol violation");
+    require(result.instructions == 1U,
+            "the replayed overflow was not accounted as one instruction");
+    require(pcpu::same_cpu_state(fixture.main, reference),
+            "the replayed overflow diverged from a direct interpreter step");
+    // The interpreter, not the compiled tier, wrote the exception state.
+    require(fixture.main.cop0.epc == kEntry,
+            "the overflow replay did not record the faulting pc in EPC");
+    require(fixture.main.pending_exception,
+            "the overflow replay did not leave a pending exception");
+  }
+
+  // A tampered exit record is refused by the attestation and never replays.
+  {
+    Fixture fixture(AdapterMode::MutatedOverflowRaw);
+    fixture.memory.dispatch_enabled = true;
+    fixture.memory.capture_enabled = true;
+    const auto before = fixture.main;
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    // Tampering is escalated rather than merely declined: the refused replay
+    // leaves the captured fetch outstanding, so the runtime is not quiescent
+    // and the dispatcher reports a protocol violation instead of an ordinary
+    // terminal exit.
+    require(result.reason ==
+                pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
+            "a tampered overflow exit was replayed instead of refused");
+    require(result.instructions == 0U,
+            "a refused overflow replay still counted an instruction");
+    require(pcpu::same_cpu_state(fixture.main, before),
+            "a refused overflow replay still changed architectural state");
+  }
+}
 
 void test_compiled_then_exact_interpreter_miss() {
   Fixture fixture(AdapterMode::OneInstruction);
@@ -2221,6 +2331,7 @@ void test_dual_runnable_and_event_core_handoff_are_rejected() {
 }  // namespace
 
 int main() {
+  test_arithmetic_overflow_replays_into_the_interpreter();
   test_compiled_then_exact_interpreter_miss();
   test_exact_successor_binding_redispatches_distinct_provenance();
   test_instruction_boundary_precedes_selection_and_fetch();

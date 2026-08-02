@@ -143,7 +143,12 @@ struct CMainBlockPlanResult final {
 // LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, ROTR, WSBW, the COP1 transport rows
 // (MFC1, MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, and
 // CTC1 to FCR0), and the COP0 control reads (MFC0 from Status, Cause, EPC,
-// EBase, or ErrorEPC). Terminals are J, JAL, JR, JALR,
+// EBase, or ErrorEPC), and the trapping arithmetic pair ADD and SUB, which are
+// guarded rather than inlined because they can raise ArithmeticOverflow: on
+// overflow the runtime declines with the captured fetch retained so the
+// interpreter performs the architectural entry, rather than the compiled tier
+// transcribing COP0 exception sequencing a second time. Their non-trapping
+// ADDU and SUBU counterparts stay inline. Terminals are J, JAL, JR, JALR,
 // BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,

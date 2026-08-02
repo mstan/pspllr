@@ -52,7 +52,17 @@ typedef enum PspCompiledExitReason {
    * ordinary architectural state the compiled tier declines to enter an
    * exception for. Conflating them would hide a real class of bug.
    */
-  PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE = 22
+  PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE = 22,
+  /*
+   * A trapping ADD or SUB overflowed. The compiled tier computes the overflow
+   * but does not enter the guest ArithmeticOverflow exception itself: it
+   * declines with the captured fetch retained so the interpreter replays the
+   * instruction and performs the architectural entry exactly once, in one
+   * place. Nothing is staged or written before this exit, so the replay starts
+   * from unmodified state. detail and address are both zero; unlike the memory
+   * faults there is no faulting address to report.
+   */
+  PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW = 23
 } PspCompiledExitReason;
 
 typedef struct PspCompiledBlockV1 {
@@ -261,6 +271,28 @@ int psprecomp_compiled_execute_main_interrupt_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
+ * Executes and retires one guarded Main-CPU trapping ADD or SUB.
+ *
+ * These are the signed-overflow-trapping forms; ADDU and SUBU are inlined by
+ * generated code because they cannot trap. On the ordinary path this stages the
+ * destination register and retires like any other linear operation.
+ *
+ * On overflow it does NOT enter the guest exception. It declines with the
+ * captured fetch retained, returning ARITHMETIC_OVERFLOW so the dispatcher
+ * replays the instruction through the interpreter, which performs the
+ * architectural entry. That keeps exception entry in one place rather than
+ * transcribing COP0 sequencing a second time. Nothing is staged or written
+ * before the decline, so the replay begins from unmodified state, and the
+ * replay attestation independently re-derives the overflow from the live word
+ * and register file before accepting it.
+ *
+ * Where no captured fetch is available to replay, the same overflow is a plain
+ * terminal exit and retires nothing.
+ */
+int psprecomp_compiled_execute_main_trapping_arith(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
  * Executes and retires one guarded Main-CPU COP0 control read: MFC0 from
  * Status, Cause, EPC, EBase, or ErrorEPC. The runtime derives the destination
  * register from the validated live word and reads the control value from its
@@ -407,6 +439,9 @@ PSPRECOMP_COMPILED_STATIC_ASSERT(
 PSPRECOMP_COMPILED_STATIC_ASSERT(
     PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE == 22,
     "compiled coprocessor-unusable exit reason value drift");
+PSPRECOMP_COMPILED_STATIC_ASSERT(
+    PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW == 23,
+    "compiled arithmetic-overflow exit reason value drift");
 
 #undef PSPRECOMP_COMPILED_STATIC_ASSERT
 #undef PSPRECOMP_COMPILED_NOEXCEPT

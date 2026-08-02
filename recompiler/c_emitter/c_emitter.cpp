@@ -332,6 +332,10 @@ static CEmitResult process_main_block_c(
         instruction.rd =
             static_cast<std::uint8_t>(decoded.operands[1].raw);
         break;
+      // ADD and SUB share the (rs, rt, rd) shape of their non-trapping ADDU and
+      // SUBU counterparts; only their overflow behaviour differs.
+      case pisa::InstructionId::kAdd:
+      case pisa::InstructionId::kSub:
       case pisa::InstructionId::kAddu:
       case pisa::InstructionId::kAnd:
       case pisa::InstructionId::kNor:
@@ -473,6 +477,8 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kMtic ||
            instruction.id == pisa::InstructionId::kRotr ||
            instruction.id == pisa::InstructionId::kWsbw ||
+           instruction.id == pisa::InstructionId::kAdd ||
+           instruction.id == pisa::InstructionId::kSub ||
            cop1_transport_row(instruction.id) ||
            cop0_read_row(instruction.id);
   };
@@ -554,6 +560,8 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kMtic ||
                instruction.id == pisa::InstructionId::kRotr ||
                instruction.id == pisa::InstructionId::kWsbw ||
+               instruction.id == pisa::InstructionId::kAdd ||
+               instruction.id == pisa::InstructionId::kSub ||
                cop1_transport_row(instruction.id) ||
                cop0_read_row(instruction.id);
       };
@@ -673,7 +681,7 @@ static CEmitResult process_main_block_c(
                     "MOVZ, MOVN, "
                     "MAX, MIN, SEB, SEH, WSBW, ROTR, SLLV, SRLV, SRAV, "
                     "SLTI, SLTIU, "
-                    "SLT, SLTU, SUBU, "
+                    "SLT, SLTU, SUBU, ADD, SUB, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
                     "LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, or a COP1 "
                     "transport row (MFC1, MTC1, MOV.S, CFC1 from FCR0, "
@@ -998,6 +1006,17 @@ static CEmitResult process_main_block_c(
         if (cop0_read_row(instruction.id)) {
           source << indent
                  << "if (!psprecomp_compiled_execute_main_cop0_read(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
+        // ADD and SUB are guarded rather than inlined like ADDU and SUBU,
+        // because they can trap on signed overflow and the runtime owns that
+        // decision along with the decline that hands entry to the interpreter.
+        if (instruction.id == pisa::InstructionId::kAdd ||
+            instruction.id == pisa::InstructionId::kSub) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_trapping_arith(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;

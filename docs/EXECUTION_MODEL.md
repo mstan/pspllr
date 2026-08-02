@@ -555,6 +555,38 @@ is exactly why the two files carry separate pending masks. `CTC1` to FCR0
 retires with no architectural effect, matching the read-only implementation
 register; `CFC1` from FCR0 yields the pinned implementation word.
 
+The trapping arithmetic pair `ADD` and `SUB` is admitted through a third
+response to an architectural trap, distinct from both the ones above. `SYSCALL`
+and `BREAK` **enter** the guest exception inline, because they have dedicated
+bindings. A disabled coprocessor **declines terminally** and leaves entry to the
+interpreter without a replay. Trapping overflow instead **declines and is
+replayed**: the guarded operation computes the overflow, stages nothing, and
+returns `ARITHMETIC_OVERFLOW` with the captured fetch retained, and the
+dispatcher hands the instruction to `consume_captured_fetch_exit`, which
+re-executes it through the interpreter so the architectural entry happens
+exactly once and in one place. `detail` and `address` are both zero: unlike the
+memory faults sharing that replay path, a trapping ALU overflow has neither a
+fault kind nor a faulting address. Where no captured fetch exists there is
+nothing to replay through, so the same overflow degrades to a plain terminal
+exit that retires nothing.
+
+Admitting a new replayable reason means designing its attestation clause, which
+is what the note further down predicted. The clause added here does not trust
+the exit record: it requires `detail` and `address` to be exactly zero and then
+**re-derives the overflow from first principles**, decoding the attested live
+word and recomputing the signed-overflow predicate against the current register
+file. A compiled defect that declined a non-overflowing `ADD` or `SUB` cannot
+route it into the interpreter's exception path, because the replay simply
+refuses. A refused replay leaves the captured fetch outstanding, so the runtime
+is not quiescent and the dispatcher escalates to a protocol violation rather
+than an ordinary terminal exit — tampering is treated as a defect, not a
+fallback. Mutation testing confirms the re-derivation is defence in depth rather
+than the sole barrier: with the attested-reason check already in place, no
+externally reachable input was found that the re-derivation alone rejects.
+The overflow predicate is necessarily duplicated across the boundary — the
+operation must decide whether to decline and the attestation must independently
+confirm it — but only the predicate, never the exception entry.
+
 The COP0 control reads — `MFC0` from Status, Cause, EPC, EBase, and ErrorEPC —
 are admitted as one guarded operation. They are guarded rather than inlined
 because the value is runtime-owned COP0 state and the access is privilege
