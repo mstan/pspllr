@@ -270,7 +270,9 @@ target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
   PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
   PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected"
   PSP_CPU_BRANCH2_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.prx"
-  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected")
+  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected"
+  PSP_FPU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/fpu/fpu.prx"
+  PSP_FPU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/fpu/fpu.expected")
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
 
@@ -286,7 +288,9 @@ target_compile_definitions(psprecomp-fixture-measure-test PRIVATE
   PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
   PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected"
   PSP_CPU_BRANCH2_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.prx"
-  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected")
+  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected"
+  PSP_FPU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/fpu/fpu.prx"
+  PSP_FPU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/fpu/fpu.expected")
 target_compile_features(psprecomp-fixture-measure-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-fixture-measure-test)
 

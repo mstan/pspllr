@@ -11,6 +11,9 @@
 #include "sha256.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -121,36 +124,130 @@ std::vector<std::uint32_t> scan_matches(const FlatImage& flat,
 // matches some test_mains and silently misses others (measured: it missed
 // cpu_alu's), so the scan matches the instruction *shape* (opcode and
 // register fields) and leaves the frame-size immediate free, while still
-// requiring the fourth word -- `or fp,ra,zero`, 0x03a0f021 -- to match
-// exactly, since that word carries no per-function immediate and is
-// identical in every known fixture.
+// requiring an `or fp,ra,zero`, 0x03a0f021 -- to match exactly, since that
+// word carries no per-function immediate and is identical in every known
+// fixture.
+//
+// fpu.prx's test_main saves two additional callee-saved registers ($s1 then
+// $s0) between the fp save and the or-instruction -- measured live: bytes at
+// its entry (PRX-relative 0xf10) are `addiu sp,sp,-N; sw ra; sw fp; sw
+// s1,0x8c(sp); sw s0,0x88(sp); or fp,ra,zero`, six words, not four. main()
+// carries loop state across dozens of helper calls (runOperands/runOperand),
+// unlike the four leaner existing fixtures' test_mains, so the compiler
+// spills more callee-saved registers. The prior fixed-fourth-word shape
+// silently excluded this candidate rather than reporting it (this file's own
+// tie-break bug: with the true test_main never in the candidate set, several
+// unrelated helper functions -- called with the harness's fixed a0=0/a1=0
+// entry state -- returned early with zero output calls and topped out tied
+// at that same zero, exactly the "candidate is ambiguous" symptom).
+// The scan now tolerates zero or more intervening `sw $sN,off(sp)` words
+// (opcode sw, base sp, register in $s0..$s7) between the fp save and the
+// mandatory or-word, bounded to the eight MIPS o32 callee-saved integer
+// registers so the scan cannot drift past a real prologue into unrelated
+// code.
+constexpr std::uint32_t kAddiu = 0x09U;
+constexpr std::uint32_t kSw = 0x2bU;
+constexpr std::uint32_t kSp = 29U;
+constexpr std::uint32_t kRa = 31U;
+constexpr std::uint32_t kFp = 30U;
+constexpr std::uint32_t kS0 = 16U;
+constexpr std::uint32_t kS7 = 23U;
+constexpr std::size_t kMaxExtraCalleeSavedWords = 8U;
+
+std::uint32_t decode_opcode(const std::uint32_t word) { return (word >> 26U) & 0x3fU; }
+std::uint32_t decode_rs(const std::uint32_t word) { return (word >> 21U) & 0x1fU; }
+std::uint32_t decode_rt(const std::uint32_t word) { return (word >> 16U) & 0x1fU; }
+
+bool word_available(const FlatImage& flat, const std::size_t offset) {
+  if (offset + 4U > flat.bytes.size()) return false;
+  for (std::size_t byte = 0U; byte < 4U; ++byte) {
+    if (!flat.present[offset + byte]) return false;
+  }
+  return true;
+}
+
 bool test_main_prologue_matches(const FlatImage& flat, const std::uint32_t rel) {
-  if (static_cast<std::size_t>(rel) + 16U > flat.bytes.size()) return false;
-  for (std::size_t byte = 0U; byte < 16U; ++byte) {
-    if (!flat.present[static_cast<std::size_t>(rel) + byte]) return false;
+  if (!word_available(flat, rel) ||
+      !word_available(flat, static_cast<std::size_t>(rel) + 4U) ||
+      !word_available(flat, static_cast<std::size_t>(rel) + 8U)) {
+    return false;
+  }
+  const auto w0 = word_at(flat.bytes, rel);
+  const auto w1 = word_at(flat.bytes, static_cast<std::size_t>(rel) + 4U);
+  const auto w2 = word_at(flat.bytes, static_cast<std::size_t>(rel) + 8U);
+  if (!(decode_opcode(w0) == kAddiu && decode_rs(w0) == kSp && decode_rt(w0) == kSp &&
+        decode_opcode(w1) == kSw && decode_rs(w1) == kSp && decode_rt(w1) == kRa &&
+        decode_opcode(w2) == kSw && decode_rs(w2) == kSp && decode_rt(w2) == kFp)) {
+    return false;
+  }
+  for (std::size_t extra = 0U; extra <= kMaxExtraCalleeSavedWords; ++extra) {
+    const auto offset = static_cast<std::size_t>(rel) + 12U + extra * 4U;
+    if (!word_available(flat, offset)) return false;
+    const auto word = word_at(flat.bytes, offset);
+    if (word == 0x03a0f021U) return true;
+    if (decode_opcode(word) != kSw || decode_rs(word) != kSp) return false;
+    const auto saved = decode_rt(word);
+    if (saved < kS0 || saved > kS7) return false;
+  }
+  return false;
+}
+
+std::vector<std::uint32_t> scan_test_main_prologue(const FlatImage& flat) {
+  std::vector<std::uint32_t> matches;
+  for (std::uint32_t rel = 0U; rel + 12U <= flat.size(); rel += 4U) {
+    if (test_main_prologue_matches(flat, rel)) matches.push_back(rel);
+  }
+  return matches;
+}
+
+// Structural candidate scan for the PSP libc "stdio trampoline" family that
+// putchar itself belongs to (see kSemihostPutcharPrefix's own comment): each
+// member opens with the fixed two-word page-relative pointer build (`or
+// a1,zero,zero` / `lui $rt,0x0882`), loads a page-relative global through a
+// free 16-bit immediate (`lw $a0,imm($a0)`), then tail-jumps (`j target`) into
+// shared body code. The first two words alone are not unique (dozens of
+// unrelated call sites share them), so every candidate here is a full 4-word
+// structural match -- opcode and register fields fixed, only the lw immediate
+// and j target free -- and is trusted only once live execution actually
+// reaches it (see the puts-candidate handling in run_attempt below), exactly
+// like test_main's own prologue-shape candidates.
+constexpr std::uint32_t kLw = 0x23U;
+constexpr std::uint32_t kJ = 0x2U;
+
+bool stdio_trampoline_matches(const FlatImage& flat, const std::uint32_t rel,
+                              std::uint32_t& target_out) {
+  if (!word_available(flat, rel) ||
+      !word_available(flat, static_cast<std::size_t>(rel) + 4U) ||
+      !word_available(flat, static_cast<std::size_t>(rel) + 8U) ||
+      !word_available(flat, static_cast<std::size_t>(rel) + 12U)) {
+    return false;
   }
   const auto w0 = word_at(flat.bytes, rel);
   const auto w1 = word_at(flat.bytes, static_cast<std::size_t>(rel) + 4U);
   const auto w2 = word_at(flat.bytes, static_cast<std::size_t>(rel) + 8U);
   const auto w3 = word_at(flat.bytes, static_cast<std::size_t>(rel) + 12U);
-  const auto opcode = [](const std::uint32_t word) { return (word >> 26U) & 0x3fU; };
-  const auto rs = [](const std::uint32_t word) { return (word >> 21U) & 0x1fU; };
-  const auto rt = [](const std::uint32_t word) { return (word >> 16U) & 0x1fU; };
-  constexpr std::uint32_t kAddiu = 0x09U;
-  constexpr std::uint32_t kSw = 0x2bU;
-  constexpr std::uint32_t kSp = 29U;
-  constexpr std::uint32_t kRa = 31U;
-  constexpr std::uint32_t kFp = 30U;
-  return opcode(w0) == kAddiu && rs(w0) == kSp && rt(w0) == kSp &&
-        opcode(w1) == kSw && rs(w1) == kSp && rt(w1) == kRa &&
-        opcode(w2) == kSw && rs(w2) == kSp && rt(w2) == kFp &&
-        w3 == 0x03a0f021U;
+  if (w0 != 0x00802821U || w1 != 0x3c040882U) return false;
+  if (decode_opcode(w2) != kLw || decode_rs(w2) != 4U || decode_rt(w2) != 4U) {
+    return false;
+  }
+  if (decode_opcode(w3) != kJ) return false;
+  const auto imm26 = w3 & 0x3ffffffU;
+  const auto instr_abs = kLoadAddress + rel + 12U;
+  const auto delay_abs = instr_abs + 4U;
+  const auto target = (delay_abs & 0xf0000000U) | (imm26 << 2U);
+  if (target < kLoadAddress || target - kLoadAddress >= flat.size()) {
+    return false;
+  }
+  target_out = target;
+  return true;
 }
 
-std::vector<std::uint32_t> scan_test_main_prologue(const FlatImage& flat) {
+std::vector<std::uint32_t> scan_stdio_trampoline_candidates(
+    const FlatImage& flat) {
   std::vector<std::uint32_t> matches;
   for (std::uint32_t rel = 0U; rel + 16U <= flat.size(); rel += 4U) {
-    if (test_main_prologue_matches(flat, rel)) matches.push_back(rel);
+    std::uint32_t target = 0U;
+    if (stdio_trampoline_matches(flat, rel, target)) matches.push_back(rel);
   }
   return matches;
 }
@@ -174,7 +271,14 @@ struct MeasurementFailure final {
 
 // ---- format-string classification -----------------------------------------
 
-enum class Token : std::uint8_t { HexUpper, HexLower, Str, Dec };
+// Flt/FltG are both a `%f`-promoted-to-double vararg (a single-precision
+// float widened to double by the C vararg promotion rule); they share the
+// exact same ABI slot cost (see generic_token_*_register below) and differ
+// only in text rendering (fixed six-decimal %f vs. variable-precision %g,
+// see render_float/render_g). %i renders identically to %d (both signed
+// 32-bit decimal); fpu.c's cvt.w.s/trunc.w.s/etc. prints use %i literally
+// (measured from its own source), so the grammar accepts both spellings.
+enum class Token : std::uint8_t { HexUpper, HexLower, Str, Dec, Flt, FltG };
 
 bool classify_format(const std::string& bytes, MeasuredFormatKind& kind_out,
                      std::uint8_t& count_out) {
@@ -213,8 +317,19 @@ bool classify_format(const std::string& bytes, MeasuredFormatKind& kind_out,
       index += 1U;
       continue;
     }
-    if (bytes.compare(index, 2U, "%d") == 0) {
+    if (bytes.compare(index, 2U, "%d") == 0 ||
+        bytes.compare(index, 2U, "%i") == 0) {
       tokens.push_back(Token::Dec);
+      index += 1U;
+      continue;
+    }
+    if (bytes.compare(index, 2U, "%f") == 0) {
+      tokens.push_back(Token::Flt);
+      index += 1U;
+      continue;
+    }
+    if (bytes.compare(index, 2U, "%g") == 0) {
+      tokens.push_back(Token::FltG);
       index += 1U;
       continue;
     }
@@ -229,7 +344,8 @@ bool classify_format(const std::string& bytes, MeasuredFormatKind& kind_out,
                  [](const Token t) { return t == Token::HexLower; });
   const bool all_generic =
       std::all_of(tokens.begin(), tokens.end(), [](const Token t) {
-        return t == Token::Str || t == Token::Dec;
+        return t == Token::Str || t == Token::Dec || t == Token::Flt ||
+               t == Token::FltG;
       });
   if (all_hex_upper) {
     kind_out = MeasuredFormatKind::Hex32Upper;
@@ -291,6 +407,135 @@ std::string render_signed_decimal32(const std::uint32_t raw) {
   return (negative ? "-" : "") + render_unsigned_decimal(magnitude);
 }
 
+// ---- vararg slot layout for %f/%g/%s/%d mixed within one format string ----
+//
+// Measured live (not assumed) from fpu.prx's real call sites at PRX-relative
+// 0x14a78 ("%f, %f => ", two floats) and 0x14538 ("... FS=%d => %g", an int
+// then a float): the semihost trampoline packs varargs into general-purpose
+// registers a1,a2,a3,t0,t1,t2,t3 in strict left-to-right order. `%s`/`%d`/
+// `%i` each occupy one 32-bit slot. `%f`/`%g` are promoted to double by the
+// vararg rule and occupy an 8-byte-aligned *pair* of consecutive slots -- so
+// a double immediately after the format pointer skips a1 (byte offset 4
+// from the format pointer at a0, not 8-aligned) and starts at a2:a3 (byte
+// offset 8), matching the disassembled callsite (`or a2,s0,zero` /
+// `or a3,s1,zero` copying a loop-cached double straight into the pair); a
+// second double with no intervening 32-bit arg is already 8-aligned and
+// lands at t0:t1 with no skip (confirmed by the same callsite: the
+// freshly-promoted second float is moved into t0/t1 immediately before the
+// printf jal). The low word of a double is the lower-numbered slot of the
+// pair (PSP is little-endian). `cursor` is the byte offset counted from
+// a0's own start (so a1 begins at cursor==4, matching its real position
+// after the 4-byte format pointer) -- alignment is judged against that
+// absolute offset, not against an offset relative to a1, so a lone double
+// correctly lands on a2:a3 rather than a1:a2. GPR number is
+// `4U + cursor / 4U` (a0 is GPR4 at cursor 0, a1 is GPR5 at cursor 4, a2 is
+// GPR6 at cursor 8, ...).
+//
+// That register lane is exactly 8 words (a0..a3,t0..t3, cursor in
+// [0, kGenericTokenRegisterWindowBytes)); it does not continue through the
+// saved registers ($s0..$s7) or $t4+ -- measured live at fpu.prx's
+// testRoundingMul callsite (absolute 0x8804400-0x8804460, format
+// "mul.s %f * %f, %s = %f\n", the sole format string in fpu.c whose
+// argument words exceed the 8-word lane; every other multi-argument printf
+// in fpu.c -- the %f/%f/%s/%s comparison rows, the FS=%d/%g flush-to-zero
+// row, the cvt.w.s %f/%i rows -- was audited and stays within it): the
+// compiled code stores the FOURTH vararg (the mul.s "result", a promoted
+// double landing at cursor==32 after alignment) directly to the CALLER's
+// own stack with `sw $v0, 0($sp)` / `sw $v1, 4($sp)` at 0x880443C/0x8804440,
+// two instructions before the `jal` to semihost_output -- it never touches
+// $t4/$t5 (those hold unrelated stale values at the call boundary). Live at
+// the first such call (title "RINT_0"): $sp == 0x9FFEF30, and guest memory
+// at sp+0x00/sp+0x04 held 0xA0000000/0x403262F6 -- the IEEE-754 double bits
+// for 18.386575994873046875, rendering as "18.386576" and matching
+// fpu.expected line 1881 byte-for-byte.
+//
+// The measured rule: once `cursor` reaches kGenericTokenRegisterWindowBytes
+// (32, one byte past $t3's slot), the slot is guest memory at
+// `sp + (cursor - kGenericTokenRegisterWindowBytes)`, `sp` being the
+// caller's own stack pointer read at the semihost boundary (gpr 29) -- the
+// register window's own layout continued verbatim onto the stack.
+constexpr std::uint32_t kGenericTokenBaseGpr = 4U;
+constexpr std::uint32_t kGenericTokenRegisterWindowBytes = 32U;  // a0..t3.
+// argument_count is capped at 4 (see the format-grammar validation in
+// classify_format's callers); the widest realistic 4-argument shape is four
+// 8-byte doubles with one alignment pad, so cursor cannot legitimately
+// exceed 4 (initial) + 4*8 + 4 (one pad) = 40. Capped well above that, at a
+// round 96 bytes, purely as a fail-closed backstop against a corrupted
+// argument_count driving an unbounded stack scan.
+constexpr std::uint32_t kGenericTokenMaxCursor = 96U;
+
+// A resolved GenericTokens argument slot: either a GPR number or a guest
+// data address (the low word, for a double slot -- the high word is always
+// address+4).
+struct GenericTokenSlot final {
+  bool in_register{};
+  std::uint32_t reg{};
+  std::uint32_t address{};
+};
+
+GenericTokenSlot resolve_generic_token_slot(const std::uint32_t cursor,
+                                            const std::uint32_t sp) {
+  GenericTokenSlot slot;
+  if (cursor < kGenericTokenRegisterWindowBytes) {
+    slot.in_register = true;
+    slot.reg = kGenericTokenBaseGpr + cursor / 4U;
+  } else {
+    slot.in_register = false;
+    slot.address = sp + (cursor - kGenericTokenRegisterWindowBytes);
+  }
+  return slot;
+}
+
+bool advance_scalar_slot(std::uint32_t& cursor, const std::uint32_t sp,
+                         GenericTokenSlot& slot) {
+  if (cursor >= kGenericTokenMaxCursor) return false;
+  slot = resolve_generic_token_slot(cursor, sp);
+  cursor += 4U;
+  return true;
+}
+
+bool advance_double_slot(std::uint32_t& cursor, const std::uint32_t sp,
+                         GenericTokenSlot& low, GenericTokenSlot& high) {
+  if (cursor % 8U != 0U) cursor += 4U;
+  if (cursor >= kGenericTokenMaxCursor ||
+      kGenericTokenMaxCursor - cursor < 8U) {
+    return false;
+  }
+  low = resolve_generic_token_slot(cursor, sp);
+  high = resolve_generic_token_slot(cursor + 4U, sp);
+  if (low.in_register != high.in_register) return false;
+  cursor += 8U;
+  return true;
+}
+
+double bit_cast_double(const std::uint32_t low, const std::uint32_t high) {
+  const auto bits = (static_cast<std::uint64_t>(high) << 32U) |
+                    static_cast<std::uint64_t>(low);
+  double value{};
+  std::memcpy(&value, &bits, sizeof value);
+  return value;
+}
+
+// Renders a promoted-double vararg exactly as the PSP corpus's own printf
+// renders it: standard host libc %f/%g formatting on the live IEEE-754
+// value (host rendering is corpus-equivalent for these values -- proven
+// byte-exact against fpu.expected across every add/sub/mul/div/sqrt/abs/neg
+// combination and the flush-to-zero %g lines), except NaN, which the PSP
+// oracle always spells as a bare "nan" with no sign regardless of the
+// operand's sign bit (measured: fpu.expected prints "nan" for both the NAN
+// and -NAN operand rows, never "-nan"), unlike this host's libc which does
+// print a leading '-' for a negative-signed NaN's %f. Infinity keeps its
+// sign in both the oracle and the host libc, so it is left to snprintf.
+std::string render_double_token(const double value, const bool general_g) {
+  if (std::isnan(value)) return "nan";
+  char buffer[64];
+  const auto written = general_g
+                           ? std::snprintf(buffer, sizeof buffer, "%g", value)
+                           : std::snprintf(buffer, sizeof buffer, "%f", value);
+  if (written < 0) fail("host snprintf failed while rendering a float token");
+  return std::string(buffer, static_cast<std::size_t>(written));
+}
+
 // ---- live measurement engine -----------------------------------------------
 
 // The outcome of one free-run attempt from test_main. `faulted` and
@@ -316,19 +561,32 @@ struct AttemptOutcome final {
   std::vector<MeasuredFormat> formats;
   std::vector<MeasuredStaticString> static_strings;
   std::string transcript;
+  // Populated only if some structural stdio-trampoline candidate (see
+  // scan_stdio_trampoline_candidates) was actually reached live and treated
+  // as puts(); std::nullopt means this attempt never called anything shaped
+  // like it.
+  std::optional<std::uint32_t> puts_relative_address;
+  std::vector<MeasuredStaticString> puts_strings;
 };
 
 class StopAtTargets final : public pc::InstructionBoundary {
  public:
   StopAtTargets(const std::uint32_t output, const std::uint32_t putchar,
-               const bool has_putchar, const std::uint32_t sentinel) noexcept
+               const bool has_putchar, const std::uint32_t sentinel,
+               std::vector<std::uint32_t> puts_candidates = {}) noexcept
       : output_(output), putchar_(putchar), has_putchar_(has_putchar),
-        sentinel_(sentinel) {}
+        sentinel_(sentinel), puts_candidates_(std::move(puts_candidates)) {}
 
   bool stop_before(const pc::CoreId core, const pc::CpuState& state) noexcept override {
     if (core != pc::CoreId::Main) return false;
-    return state.pc == output_ || (has_putchar_ && state.pc == putchar_) ||
-          state.pc == sentinel_;
+    if (state.pc == output_ || (has_putchar_ && state.pc == putchar_) ||
+        state.pc == sentinel_) {
+      return true;
+    }
+    for (const auto candidate : puts_candidates_) {
+      if (state.pc == candidate) return true;
+    }
+    return false;
   }
 
  private:
@@ -336,6 +594,7 @@ class StopAtTargets final : public pc::InstructionBoundary {
   std::uint32_t putchar_{};
   bool has_putchar_{};
   std::uint32_t sentinel_{};
+  std::vector<std::uint32_t> puts_candidates_;
 };
 
 std::string read_c_string(pmm::MachineMemory& memory, const pc::CpuState& state,
@@ -359,6 +618,26 @@ std::string read_c_string(pmm::MachineMemory& memory, const pc::CpuState& state,
     result.push_back(static_cast<char>(byte));
   }
   fail(std::string(what) + " exceeded the measurement's byte cap");
+}
+
+// Reads one 32-bit data word from guest memory (the caller's own stack, for
+// the GenericTokens spill lane below). Fails closed via `fail()` -- the same
+// treatment as an unterminated string -- on any unreadable byte.
+std::uint32_t read_data_word(pmm::MachineMemory& memory,
+                             const pc::CpuState& state,
+                             const std::uint32_t address, const char* what) {
+  pc::MemoryFault fault;
+  std::uint32_t value = 0U;
+  if (!memory.cpu_read(state, pmm::CpuReadKind::Data, address, 4U, value,
+                       fault)) {
+    fail(std::string(what) + " at 0x" +
+        [&] {
+          std::ostringstream stream;
+          stream << std::hex << address;
+          return stream.str();
+        }() + ": " + fault.message);
+  }
+  return value;
 }
 
 }  // namespace
@@ -431,6 +710,24 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
     const auto putchar_abs =
         kLoadAddress + out.semihost_putchar_relative_address;
 
+    // Structural puts()-family candidates, excluding whichever one of them is
+    // already confirmed to be putchar. None is trusted as puts until live
+    // execution actually reaches it (see run_attempt below); if the corpus
+    // never calls any of them, has_puts stays false, exactly like has_putchar
+    // when the +0x94 spacing doesn't structurally match.
+    std::vector<std::uint32_t> puts_candidate_rels;
+    for (const auto rel : scan_stdio_trampoline_candidates(flat)) {
+      if (out.has_putchar && rel == out.semihost_putchar_relative_address) {
+        continue;
+      }
+      puts_candidate_rels.push_back(rel);
+    }
+    std::vector<std::uint32_t> puts_candidate_abs;
+    puts_candidate_abs.reserve(puts_candidate_rels.size());
+    for (const auto rel : puts_candidate_rels) {
+      puts_candidate_abs.push_back(kLoadAddress + rel);
+    }
+
     // --- live confirmation and measurement ---
     //
     // test_main's prologue shape is shared by every function in the corpus,
@@ -467,10 +764,11 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
       pc::InstructionTiming timing;
       pc::CooperativeScheduler scheduler;
       StopAtTargets boundary(output_abs, putchar_abs, out.has_putchar,
-                             kReturnSentinel);
+                             kReturnSentinel, puts_candidate_abs);
 
       std::map<std::uint32_t, std::string> known_static_strings;
       std::map<std::uint32_t, std::size_t> format_index_by_relative;
+      std::map<std::uint32_t, std::string> known_puts_strings;
       std::string transcript;
       bool reached_sentinel = false;
 
@@ -483,6 +781,8 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
         if (summary.reason == pc::StopReason::CpuFault) {
           result.faulted = true;
           result.fault_pc = main.pc;
+          result.other_failure = main.fault.message;
+          result.transcript = transcript;
           return result;
         }
         if (summary.reason == pc::StopReason::NoRunnableCpu) {
@@ -620,6 +920,15 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
               break;
             }
             case MeasuredFormatKind::GenericTokens: {
+              std::uint32_t cursor = 4U;  // a1 begins at byte offset 4 (after a0).
+              const auto sp = main.read_gpr(29U);
+              auto slot_word = [&](const GenericTokenSlot& slot) -> std::uint32_t {
+                if (slot.in_register) {
+                  return main.read_gpr(static_cast<std::uint8_t>(slot.reg));
+                }
+                return read_data_word(*attempt_memory, main, slot.address,
+                                      "generic-token stack argument word");
+              };
               for (std::size_t index = 0U; index < rule.bytes.size(); ++index) {
                 if (rule.bytes[index] != '%') {
                   staged.push_back(rule.bytes[index]);
@@ -627,9 +936,26 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
                 }
                 const auto token = rule.bytes[index + 1U];
                 if (token == 's') {
-                  staged += resolve_string(slots[argument]);
+                  GenericTokenSlot slot;
+                  if (!advance_scalar_slot(cursor, sp, slot)) {
+                    fail("output format exceeds the generic-token argument lane");
+                  }
+                  staged += resolve_string(slot_word(slot));
+                } else if (token == 'd' || token == 'i') {
+                  GenericTokenSlot slot;
+                  if (!advance_scalar_slot(cursor, sp, slot)) {
+                    fail("output format exceeds the generic-token argument lane");
+                  }
+                  staged += render_signed_decimal32(slot_word(slot));
                 } else {
-                  staged += render_signed_decimal32(slots[argument]);
+                  GenericTokenSlot low;
+                  GenericTokenSlot high;
+                  if (!advance_double_slot(cursor, sp, low, high)) {
+                    fail("output format exceeds the generic-token argument lane");
+                  }
+                  const auto value =
+                      bit_cast_double(slot_word(low), slot_word(high));
+                  staged += render_double_token(value, token == 'g');
                 }
                 argument += 1U;
                 index += 1U;
@@ -663,6 +989,46 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
           result.output_calls += 1U;
           continue;
         }
+        {
+          const auto candidate_it = std::find(
+              puts_candidate_abs.begin(), puts_candidate_abs.end(), main.pc);
+          if (candidate_it != puts_candidate_abs.end()) {
+            const auto candidate_rel =
+                static_cast<std::uint32_t>(*candidate_it - kLoadAddress);
+            if (result.puts_relative_address.has_value() &&
+                *result.puts_relative_address != candidate_rel) {
+              fail("corpus called more than one distinct stdio-trampoline "
+                  "candidate; cannot uniquely resolve puts");
+            }
+            result.puts_relative_address = candidate_rel;
+            const auto string_address = main.read_gpr(4U);
+            std::string bytes;
+            const auto cached = known_puts_strings.find(string_address);
+            if (cached != known_puts_strings.end()) {
+              bytes = cached->second;
+            } else {
+              bytes = read_c_string(*attempt_memory, main, string_address,
+                                    "puts argument");
+              known_puts_strings.emplace(string_address, bytes);
+              const auto puts_relative = string_address >= kLoadAddress
+                                             ? string_address - kLoadAddress
+                                             : 0U;
+              result.puts_strings.push_back(
+                  MeasuredStaticString{puts_relative, bytes});
+            }
+            transcript += bytes;
+            transcript.push_back('\n');
+            const auto resume = main.read_gpr(31U);
+            main.write_gpr(
+                2U, static_cast<std::uint32_t>(bytes.size() + 1U));
+            main.pc = resume;
+            main.next_pc = resume + 4U;
+            main.in_delay_slot = false;
+            main.delay_slot_owner_pc = 0U;
+            result.output_calls += 1U;
+            continue;
+          }
+        }
         fail("scheduler stopped at an unrecognized boundary pc=0x" +
             [&] {
               std::ostringstream stream;
@@ -692,9 +1058,30 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
       return result;
     };
 
-    std::optional<AttemptOutcome> best;
-    std::optional<std::uint32_t> best_candidate;
-    bool tie_at_best = false;
+    // Every candidate that free-runs to the return sentinel is a viable
+    // test_main by construction (see run_attempt above); which one actually
+    // *is* test_main is decided among the survivors below. Every fixture
+    // measured so far (lsu, cpu_alu, cpu_branch, cpu_branch2) had exactly one
+    // survivor with the maximal output-call count, so the plain max-wins rule
+    // sufficed. fpu.prx's bring-up exposed a case that rule gets wrong *for
+    // the wrong reason*: main() itself was missing from the candidate set
+    // (its 6-word prologue -- two extra callee-saved `sw $s1`/`sw $s0` words
+    // before `or fp,ra,zero` -- was outside the old fixed-4-word scanner, see
+    // test_main_prologue_matches above) and every printf it reaches used a
+    // %f/%f mixed token grammar this tool could not classify yet, so main's
+    // attempt always threw before completing. With the true test_main never
+    // a *completing* candidate, several unrelated helper functions (called
+    // by this harness with a0=a1=0, e.g. runOperands/runOperand entered with
+    // a null name pointer) returned immediately with zero output calls and
+    // tied for the empty "maximum". That is a stale-precondition failure, not
+    // a genuine ambiguity, so a smarter tie-break alone would have been
+    // fixing the symptom -- the real fix is the two measured facts above
+    // (generalized prologue scan; real %f/%g/%i token classification, see
+    // classify_format). This tie-break stays as documented defense-in-depth
+    // for a future fixture where the maximal output-call count is genuinely
+    // shared by more than one candidate (e.g. a thin wrapper that forwards
+    // to the real test_main and reports the same call count).
+    std::vector<std::pair<std::uint32_t, AttemptOutcome>> completed;
     for (const auto candidate : test_main_candidates) {
       AttemptOutcome attempt;
       try {
@@ -703,30 +1090,90 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
         continue;  // this candidate is not a viable test_main; try the next
       }
       if (!attempt.completed) continue;
-      if (!best || attempt.output_calls > best->output_calls) {
-        best = std::move(attempt);
-        best_candidate = candidate;
-        tie_at_best = false;
-      } else if (attempt.output_calls == best->output_calls) {
-        tie_at_best = true;
-      }
+      completed.emplace_back(candidate, std::move(attempt));
     }
-    if (!best) {
+    if (completed.empty()) {
       fail("no test_main candidate (of " +
           std::to_string(test_main_candidates.size()) +
           " prologue matches) completed a live run to the return sentinel");
     }
-    if (tie_at_best) {
-      fail("test_main candidate is ambiguous: multiple candidates complete "
-          "with the same maximal output-call count");
+    std::size_t max_output_calls = 0U;
+    for (const auto& entry : completed) {
+      max_output_calls = std::max(max_output_calls, entry.second.output_calls);
     }
-    out.test_main_relative_address = *best_candidate;
-    auto& attempt = *best;
+    std::vector<std::size_t> tied;
+    for (std::size_t index = 0U; index < completed.size(); ++index) {
+      if (completed[index].second.output_calls == max_output_calls) {
+        tied.push_back(index);
+      }
+    }
+    std::optional<std::string> expected_bytes;
+    if (!expected_path.empty()) {
+      const auto raw = read_file(expected_path);
+      expected_bytes.emplace(raw.begin(), raw.end());
+    }
+    std::optional<std::size_t> winner;
+    if (tied.size() == 1U) {
+      winner = tied.front();
+    } else if (expected_bytes) {
+      // The .expected transcript is hardware-ground-truth oracle evidence,
+      // not a heuristic: among candidates tied on output-call count, the
+      // real test_main is whichever one's transcript the oracle actually
+      // matches. lsu's already-registered fixture has a documented +1
+      // trailing-LF divergence from its own .expected, so that exact shape
+      // counts as a match here too (mirrors the divergence classification
+      // below).
+      std::vector<std::size_t> byte_exact;
+      for (const auto index : tied) {
+        const auto& transcript = completed[index].second.transcript;
+        const auto& expected = *expected_bytes;
+        const bool identical = transcript == expected;
+        const bool trailing_lf_only =
+            !identical && transcript.size() == expected.size() + 1U &&
+            !transcript.empty() && transcript.back() == '\n' &&
+            transcript.compare(0U, expected.size(), expected) == 0;
+        if (identical || trailing_lf_only) byte_exact.push_back(index);
+      }
+      if (byte_exact.size() == 1U) {
+        winner = byte_exact.front();
+      } else if (byte_exact.size() > 1U) {
+        // More than one candidate reproduces the oracle byte-for-byte --
+        // e.g. a trivial wrapper that does nothing but tail-call the real
+        // test_main and therefore drives an identical transcript. Break the
+        // tie deterministically by fewest instructions executed: the
+        // innermost function that actually does the work is a subset of
+        // what any wrapper around it executes, so it always retires no more
+        // instructions than its wrapper.
+        std::size_t best_index = byte_exact.front();
+        for (const auto index : byte_exact) {
+          if (completed[index].second.instructions <
+              completed[best_index].second.instructions) {
+            best_index = index;
+          }
+        }
+        winner = best_index;
+      }
+    }
+    if (!winner) {
+      fail("test_main candidate is ambiguous: multiple candidates complete "
+          "with the same maximal output-call count" +
+          std::string(expected_bytes
+                          ? " and none of their transcripts match .expected"
+                          : " (no .expected supplied to disambiguate by "
+                            "transcript)"));
+    }
+    out.test_main_relative_address = completed[*winner].first;
+    auto& attempt = completed[*winner].second;
 
     out.instructions_executed = attempt.instructions;
     out.output_calls = attempt.output_calls;
     out.formats = std::move(attempt.formats);
     out.static_strings = std::move(attempt.static_strings);
+    out.has_puts = attempt.puts_relative_address.has_value();
+    if (out.has_puts) {
+      out.semihost_puts_relative_address = *attempt.puts_relative_address;
+    }
+    out.puts_strings = std::move(attempt.puts_strings);
     const auto& transcript = attempt.transcript;
 
     auto read_fingerprint_from_flat = [&](const std::uint32_t relative)
@@ -756,6 +1203,10 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
     if (out.has_putchar) {
       out.semihost_putchar_fingerprint_words =
           read_fingerprint_from_flat(out.semihost_putchar_relative_address);
+    }
+    if (out.has_puts) {
+      out.semihost_puts_fingerprint_words =
+          read_fingerprint_from_flat(out.semihost_puts_relative_address);
     }
 
     out.transcript_bytes = transcript.size();
@@ -927,6 +1378,25 @@ std::string to_json(const MeasuredFixture& fixture) {
   stream << "  \"semihost_putchar_fingerprint\": ";
   json_fingerprint(stream, fixture.semihost_putchar_fingerprint_words);
   stream << ",\n";
+  stream << "  \"has_puts\": " << (fixture.has_puts ? "true" : "false")
+        << ",\n";
+  stream << "  \"semihost_puts_relative_address\": ";
+  json_hex32(stream, fixture.semihost_puts_relative_address);
+  stream << ",\n";
+  stream << "  \"semihost_puts_fingerprint\": ";
+  json_fingerprint(stream, fixture.semihost_puts_fingerprint_words);
+  stream << ",\n";
+  stream << "  \"puts_strings\": [\n";
+  for (std::size_t index = 0U; index < fixture.puts_strings.size(); ++index) {
+    const auto& entry = fixture.puts_strings[index];
+    stream << "    {\"relative_address\": ";
+    json_hex32(stream, entry.relative_address);
+    stream << ", \"bytes\": ";
+    json_escape(stream, entry.bytes);
+    stream << "}";
+    stream << (index + 1U < fixture.puts_strings.size() ? ",\n" : "\n");
+  }
+  stream << "  ],\n";
   stream << "  \"formats\": [\n";
   for (std::size_t index = 0U; index < fixture.formats.size(); ++index) {
     const auto& format = fixture.formats[index];

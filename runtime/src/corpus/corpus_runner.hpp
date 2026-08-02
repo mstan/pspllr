@@ -57,6 +57,8 @@ enum class RejectionProbe : std::uint8_t {
   FormatGrammarMismatch,
   DisallowedStaticStringAddress,
   StaticStringContentMismatch,
+  DisallowedPutsStringAddress,
+  PutsStringContentMismatch,
   InvalidPutcharValue,
   OutputAtImport,
   DuplicateBoundary,
@@ -424,6 +426,10 @@ struct FixtureDescriptorView final {
   std::uint32_t semihost_putchar_relative_address{};
   std::array<std::uint32_t, 4> semihost_putchar_fingerprint_words{};
   std::uint8_t semihost_putchar_value{'\n'};
+  bool has_puts{};
+  std::uint32_t semihost_puts_relative_address{};
+  std::array<std::uint32_t, 4> semihost_puts_fingerprint_words{};
+  std::vector<StaticStringRuleView> puts_strings;
   std::size_t maximum_format_bytes{};
   std::size_t maximum_transcript_bytes{};
   std::vector<FormatRuleView> formats;

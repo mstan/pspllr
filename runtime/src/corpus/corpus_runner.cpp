@@ -12,6 +12,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -48,13 +50,23 @@ enum class FormatKind : std::uint8_t {
   LeftAlignedStaticString8,
   Unsigned64Decimal,
   Hex64Lower16,
-  // An ordered sequence of up to four `%s`/`%d` slots interspersed with
-  // literal text, each slot independently either a registered static string
-  // (no left-alignment/padding, unlike LeftAlignedStaticString8) or a signed
-  // 32-bit decimal. Slot N reads guest register a1+N (5+N), matching the
-  // pinned four-word PSP EABI lane already used by Hex32. Introduced for
-  // cpu_branch2, whose semihost calls mix `%s` and `%d` tokens within one
-  // format string (measured via live interpreter execution, not assumed).
+  // An ordered sequence of up to four `%s`/`%d`/`%i`/`%f`/`%g` tokens
+  // interspersed with literal text. `%s` is a registered static string (no
+  // left-alignment/padding, unlike LeftAlignedStaticString8); `%d` and `%i`
+  // are both a signed 32-bit decimal (fpu.c's own helpers print `%i`, not
+  // `%d`, for identical int results); `%f`/`%g` are a float promoted to
+  // double by the C vararg rule, differing only in text rendering (fixed
+  // six-decimal vs. variable-precision), never in ABI slot cost. Each 32-bit
+  // token consumes one register from the fixed sequence a1,a2,a3,t0,t1,t2,...
+  // in order; each double token first pads to an 8-byte-aligned pair within
+  // that same sequence (skipping one register if the cursor is misaligned),
+  // then consumes the aligned pair (low word in the lower-numbered register,
+  // PSP is little-endian). Introduced for cpu_branch2 (`%s`/`%d` only,
+  // 4-register lane); extended for fpu.prx, whose test_main mixes up to
+  // three `%f` doubles with a `%s` in one format string and therefore needs
+  // registers past the original four-word EABI lane (measured live at
+  // fpu.prx's own callsites -- see generic_token_scalar_register /
+  // generic_token_double_registers below for the exact evidence).
   GenericTokens,
 };
 
@@ -83,6 +95,22 @@ struct FixtureDescriptor final {
   CodeFingerprint test_main_fingerprint;
   CodeFingerprint semihost_output_fingerprint;
   CodeFingerprint semihost_putchar_fingerprint;
+  // The third semihost output boundary: PSP libc's puts(), reached whenever
+  // the compiler lowers a printf("literal\n") call (no non-%% conversion
+  // specifiers) to puts("literal") -- the trailing newline is folded into
+  // puts' own implicit newline, per the standard printf->puts peephole (gcc
+  // documents this transform; measured live in fpu.prx, where
+  // printf("SKIPPED\n") compiles to a direct `jal` at the puts entry with a0
+  // = the address of the *un*-terminated-by-\n literal "SKIPPED"). Interception
+  // mirrors putchar/format_output: the boundary fires at puts' own entry, the
+  // body never executes, and only a registered exact literal (no substring,
+  // no formatting) may be printed through it -- fail-closed exactly like
+  // static_strings, but kept in its own field because a puts argument and a
+  // %s argument are different call sites even when their bytes coincide.
+  std::uint32_t semihost_puts_relative_address{};
+  CodeFingerprint semihost_puts_fingerprint;
+  bool has_puts{};
+  std::vector<StaticStringRule> puts_strings;
   std::uint32_t initial_stack_pointer{0x09fff000U};
   std::uint32_t return_sentinel{0x0badf00cU};
   bool has_putchar{};
@@ -281,6 +309,7 @@ enum class BoundaryKind : std::uint8_t {
   None,
   FormatOutput,
   CharacterOutput,
+  StringOutput,
   Returned,
   Import,
 };
@@ -290,11 +319,15 @@ class StrictBoundary final : public pc::InstructionBoundary {
   StrictBoundary(const pb::LoadedPrx& image, const std::uint32_t output,
                  const std::uint32_t putchar,
                  const bool has_putchar,
-                 const std::uint32_t sentinel) noexcept
+                 const std::uint32_t sentinel,
+                 const std::uint32_t puts = 0U,
+                 const bool has_puts = false) noexcept
       : imports_(image),
         output_(output),
         putchar_(putchar),
         has_putchar_(has_putchar),
+        puts_(puts),
+        has_puts_(has_puts),
         sentinel_(sentinel) {}
 
   bool stop_before(const pc::CoreId core,
@@ -340,6 +373,9 @@ class StrictBoundary final : public pc::InstructionBoundary {
     if (has_putchar_ && state.pc == putchar_) {
       return BoundaryKind::CharacterOutput;
     }
+    if (has_puts_ && state.pc == puts_) {
+      return BoundaryKind::StringOutput;
+    }
     if (state.pc == sentinel_) {
       return BoundaryKind::Returned;
     }
@@ -367,6 +403,8 @@ class StrictBoundary final : public pc::InstructionBoundary {
   std::uint32_t output_{};
   std::uint32_t putchar_{};
   bool has_putchar_{};
+  std::uint32_t puts_{};
+  bool has_puts_{};
   std::uint32_t sentinel_{};
   BoundaryKind kind_{BoundaryKind::None};
   pc::CpuState observed_state_{pc::CoreId::Main};
@@ -421,6 +459,23 @@ bool read_byte(pmm::MachineMemory& memory, const pc::CpuState& state,
     return false;
   }
   value = static_cast<std::uint8_t>(word);
+  return true;
+}
+
+// Reads one 32-bit data word from guest memory (the caller's own stack, for
+// the GenericTokens spill lane below). Fails closed: any unreadable byte --
+// unmapped, MMIO, protected, or a guest data-cache disagreement -- rejects
+// the whole output call instead of returning a partial or synthesized word.
+bool read_data_word(pmm::MachineMemory& memory, const pc::CpuState& state,
+                    const std::uint32_t address, std::uint32_t& value,
+                    std::string& detail) {
+  pc::MemoryFault fault;
+  if (!memory.cpu_read(state, pmm::CpuReadKind::Data, address, 4U, value,
+                       fault)) {
+    detail = "guest stack word read rejected at " + std::to_string(address) +
+             ": " + fault.message;
+    return false;
+  }
   return true;
 }
 
@@ -490,6 +545,145 @@ bool append_signed_decimal32(std::string& output, const std::uint32_t raw,
   return true;
 }
 
+// ---- GenericTokens vararg slot layout (see FormatKind::GenericTokens) -----
+//
+// Measured live from fpu.prx's own compiled callsites (PRX-relative 0x14a78
+// for "%f, %f => ", two floats; 0x14538 for "... FS=%d => %g", an int then a
+// float): the semihost trampoline packs varargs into a1,a2,a3,t0,t1,t2,t3
+// strictly left to right, with a double padding to the next 8-byte-aligned
+// slot. `cursor` is the byte offset counted from a0's own start (so a1
+// begins at cursor==4, its real position after the 4-byte format pointer)
+// -- alignment is judged against that absolute offset, not one relative to
+// a1, so a lone double correctly lands on a2:a3 rather than a1:a2. A
+// register's GPR number is `4U + cursor / 4U`.
+//
+// That register lane is exactly 8 words (a0..a3,t0..t3, cursor in
+// [0, kGenericTokenRegisterWindowBytes)); it is NOT arbitrarily extendable
+// through the saved registers ($s0..$s7) or $t4+ -- measured live at
+// fpu.prx's testRoundingMul callsite (PRX-relative caller at absolute
+// 0x8804400-0x8804460, format "mul.s %f * %f, %s = %f\n", the sole format
+// string in fpu.c whose argument words exceed the 8-word lane): the
+// compiled code stores the FOURTH vararg (the mul.s "result", a promoted
+// double landing at cursor==32 after alignment) directly to the CALLER's
+// own stack with `sw $v0, 0($sp)` / `sw $v1, 4($sp)` at 0x880443C/0x8804440,
+// two instructions before the `jal` to semihost_output at 0x8804460 -- it
+// never touches $t4/$t5 at all (those registers hold unrelated stale
+// values at the call boundary). Live-captured at the first such call
+// (instruction-stream index #3170, title "RINT_0"): $sp == 0x9FFEF30, and
+// guest memory at sp+0x00/sp+0x04 held 0xA0000000/0x403262F6 -- exactly the
+// IEEE-754 double bit pattern for 18.386575994873046875, which renders as
+// "18.386576" and matches fpu.expected line 1881 byte-for-byte. Every other
+// multi-argument printf in fpu.c (the %f/%f/%s/%s comparison rows, the
+// FS=%d/%g flush-to-zero row, the cvt.w.s %f/%i rows) was audited and stays
+// within the 8-word register lane; testRoundingMul's format is the only one
+// that spills.
+//
+// The measured rule: once `cursor` reaches kGenericTokenRegisterWindowBytes
+// (32, one byte past $t3's slot), the slot is NOT a register at all -- it is
+// guest memory at `sp + (cursor - kGenericTokenRegisterWindowBytes)`, where
+// `sp` is the caller's own stack pointer read at the semihost boundary
+// (state.read_gpr(29)). This is the register window's own layout continued
+// verbatim onto the stack (the same padding-to-8-byte-alignment rule
+// applies identically whether a slot resolves to a register or a stack
+// word), which is why the single `cursor` variable and its alignment logic
+// are unchanged -- only what backs a cursor value now branches on the
+// window boundary.
+constexpr std::uint32_t kGenericTokenRegisterWindowBytes = 32U;  // a0..t3.
+// argument_count is capped at 4 (see descriptor_well_formed); the widest
+// realistic 4-argument shape is four 8-byte doubles with one alignment pad,
+// so cursor cannot legitimately exceed 4 (initial) + 4*8 + 4 (one pad) = 40.
+// Capped well above that, at a round 96 bytes, purely as a fail-closed
+// backstop against a corrupted/adversarial argument_count driving an
+// unbounded stack scan -- not a value ever expected to bind in practice.
+constexpr std::uint32_t kGenericTokenMaxCursor = 96U;
+
+// A resolved GenericTokens argument slot: either a GPR number or a guest
+// data address (the low word, for a double slot -- the high word is always
+// address+4, matching the register pair's low/high-numbered convention).
+struct GenericTokenSlot final {
+  bool in_register{};
+  std::uint32_t reg{};
+  std::uint32_t address{};
+};
+
+GenericTokenSlot resolve_generic_token_slot(const std::uint32_t cursor,
+                                            const std::uint32_t sp) {
+  GenericTokenSlot slot;
+  if (cursor < kGenericTokenRegisterWindowBytes) {
+    slot.in_register = true;
+    slot.reg = 4U + cursor / 4U;
+  } else {
+    slot.in_register = false;
+    slot.address = sp + (cursor - kGenericTokenRegisterWindowBytes);
+  }
+  return slot;
+}
+
+bool generic_token_scalar_slot(std::uint32_t& cursor, const std::uint32_t sp,
+                               GenericTokenSlot& slot) {
+  if (cursor >= kGenericTokenMaxCursor) return false;
+  slot = resolve_generic_token_slot(cursor, sp);
+  cursor += 4U;
+  return true;
+}
+
+bool generic_token_double_slot(std::uint32_t& cursor, const std::uint32_t sp,
+                               GenericTokenSlot& low, GenericTokenSlot& high) {
+  if (cursor % 8U != 0U) cursor += 4U;
+  if (cursor >= kGenericTokenMaxCursor ||
+      kGenericTokenMaxCursor - cursor < 8U) {
+    return false;
+  }
+  low = resolve_generic_token_slot(cursor, sp);
+  high = resolve_generic_token_slot(cursor + 4U, sp);
+  // A double slot always starts 8-byte aligned and the register/stack
+  // boundary (kGenericTokenRegisterWindowBytes) is itself 8-aligned, so the
+  // pair can never straddle it; reject rather than silently mix lanes if
+  // that invariant is ever violated.
+  if (low.in_register != high.in_register) return false;
+  cursor += 8U;
+  return true;
+}
+
+double generic_token_bit_cast_double(const std::uint32_t low,
+                                     const std::uint32_t high) {
+  const auto bits = (static_cast<std::uint64_t>(high) << 32U) |
+                    static_cast<std::uint64_t>(low);
+  double value{};
+  std::memcpy(&value, &bits, sizeof value);
+  return value;
+}
+
+// Renders a promoted-double vararg exactly as the PSP corpus's own printf
+// renders it: standard host libc %f/%g formatting on the live IEEE-754
+// value (host rendering is corpus-equivalent for these values -- proven
+// byte-exact against fpu.expected), except NaN, which the PSP oracle always
+// spells as a bare "nan" with no sign regardless of the operand's sign bit
+// (measured: fpu.expected prints "nan" for both the NAN and -NAN operand
+// rows, never "-nan"). Infinity keeps its sign in both the oracle and the
+// host libc, so it is left to snprintf.
+bool append_double_token(std::string& output, const double value,
+                         const bool general_g, const std::size_t maximum) {
+  char buffer[64];
+  int written;
+  if (std::isnan(value)) {
+    buffer[0] = 'n';
+    buffer[1] = 'a';
+    buffer[2] = 'n';
+    written = 3;
+  } else {
+    written = general_g ? std::snprintf(buffer, sizeof buffer, "%g", value)
+                        : std::snprintf(buffer, sizeof buffer, "%f", value);
+  }
+  if (written < 0) return false;
+  const auto length = static_cast<std::size_t>(written);
+  if (output.size() > maximum || maximum - output.size() < length) {
+    return false;
+  }
+  output.append(buffer, length);
+  return true;
+}
+
 bool append_bytes(std::string& output, const std::string& bytes,
                   const std::size_t maximum) {
   if (output.size() > maximum || maximum - output.size() < bytes.size()) {
@@ -540,20 +734,21 @@ bool coherent_frontier(const pc::CpuState& state,
          !state.in_delay_slot && state.delay_slot_owner_pc == 0U;
 }
 
-bool validate_semihost_frontier(pmm::MachineMemory& memory,
-                                const pc::CpuState& state,
-                                const pb::LoadedPrx& image,
-                                const std::uint32_t target,
-                                const std::uint32_t other_target,
-                                const std::uint32_t sentinel,
-                                std::string& detail) {
+bool validate_semihost_frontier(
+    pmm::MachineMemory& memory, const pc::CpuState& state,
+    const pb::LoadedPrx& image, const std::uint32_t target,
+    const std::uint32_t other_target, const std::uint32_t sentinel,
+    std::string& detail,
+    const std::optional<std::uint32_t> third_target = std::nullopt) {
   if (!coherent_frontier(state, target)) {
     detail = "semihost entry has an incoherent PC/delay frontier";
     return false;
   }
   const auto resume = state.read_gpr(31U);
   if ((resume & 3U) != 0U || resume == target || resume == other_target ||
-      resume == sentinel || in_import_stub(image, resume) ||
+      resume == sentinel ||
+      (third_target.has_value() && resume == *third_target) ||
+      in_import_stub(image, resume) ||
       !range_inside_segment(image, resume, 4U)) {
     detail = "semihost return address is not a valid guest instruction";
     return false;
@@ -574,9 +769,12 @@ bool format_output_call(pmm::MachineMemory& memory, pc::CpuState& state,
                         const std::uint32_t output,
                         const std::uint32_t putchar,
                         const std::size_t transcript_budget,
-                        std::string& transcript, std::string& detail) {
+                        std::string& transcript, std::string& detail,
+                        const std::optional<std::uint32_t> puts_boundary =
+                            std::nullopt) {
   if (!validate_semihost_frontier(memory, state, image, output, putchar,
-                                  fixture.return_sentinel, detail)) {
+                                  fixture.return_sentinel, detail,
+                                  puts_boundary)) {
     return false;
   }
   const auto format_address = state.read_gpr(4U);
@@ -770,6 +968,8 @@ bool format_output_call(pmm::MachineMemory& memory, pc::CpuState& state,
     }
     case FormatKind::GenericTokens: {
       std::size_t argument = 0U;
+      std::uint32_t cursor = 4U;  // a1 begins at byte offset 4 (after a0).
+      const auto sp = state.read_gpr(29U);
       for (std::size_t index = 0; index < rule->bytes.size(); ++index) {
         const auto character = static_cast<std::uint8_t>(rule->bytes[index]);
         if (character != static_cast<std::uint8_t>('%')) {
@@ -780,32 +980,74 @@ bool format_output_call(pmm::MachineMemory& memory, pc::CpuState& state,
           staged.push_back(static_cast<char>(character));
           continue;
         }
-        if (index + 1U >= rule->bytes.size() ||
-            (rule->bytes[index + 1U] != 's' && rule->bytes[index + 1U] != 'd')) {
+        if (index + 1U >= rule->bytes.size()) {
           detail = "registered output policy has a truncated token";
           return false;
         }
-        if (argument >= 4U) {
-          detail = "output format exceeds the pinned four-word PSP EABI lane";
+        const auto token = rule->bytes[index + 1U];
+        if (token != 's' && token != 'd' && token != 'i' && token != 'f' &&
+            token != 'g') {
+          detail = "registered output policy has a truncated token";
           return false;
         }
-        const auto value = state.read_gpr(static_cast<std::uint8_t>(5U + argument));
-        if (rule->bytes[index + 1U] == 's') {
-          const auto* string_rule = find_static_string_rule(fixture, value);
-          if (string_rule == nullptr ||
-              !verify_static_string(memory, state, value, *string_rule, detail)) {
-            if (string_rule == nullptr) {
-              detail =
-                  "static string argument is outside the registered allowlist";
-            }
+        if (token == 's' || token == 'd' || token == 'i') {
+          GenericTokenSlot slot;
+          if (!generic_token_scalar_slot(cursor, sp, slot)) {
+            detail = "output format exceeds the generic-token argument lane";
             return false;
           }
-          if (!append_bytes(staged, string_rule->bytes, staged_budget)) {
-            detail = "transcript limit reached";
+          std::uint32_t value = 0U;
+          if (slot.in_register) {
+            value = state.read_gpr(static_cast<std::uint8_t>(slot.reg));
+          } else if (!read_data_word(memory, state, slot.address, value,
+                                     detail)) {
             return false;
+          }
+          if (token == 's') {
+            const auto* string_rule = find_static_string_rule(fixture, value);
+            if (string_rule == nullptr ||
+                !verify_static_string(memory, state, value, *string_rule,
+                                      detail)) {
+              if (string_rule == nullptr) {
+                detail =
+                    "static string argument is outside the registered allowlist";
+              }
+              return false;
+            }
+            if (!append_bytes(staged, string_rule->bytes, staged_budget)) {
+              detail = "transcript limit reached";
+              return false;
+            }
+          } else {
+            if (!append_signed_decimal32(staged, value, staged_budget)) {
+              detail = "transcript limit reached";
+              return false;
+            }
           }
         } else {
-          if (!append_signed_decimal32(staged, value, staged_budget)) {
+          GenericTokenSlot low;
+          GenericTokenSlot high;
+          if (!generic_token_double_slot(cursor, sp, low, high)) {
+            detail = "output format exceeds the generic-token argument lane";
+            return false;
+          }
+          std::uint32_t low_word = 0U;
+          std::uint32_t high_word = 0U;
+          if (low.in_register) {
+            low_word = state.read_gpr(static_cast<std::uint8_t>(low.reg));
+            high_word = state.read_gpr(static_cast<std::uint8_t>(high.reg));
+          } else {
+            if (!read_data_word(memory, state, low.address, low_word,
+                                detail) ||
+                !read_data_word(memory, state, high.address, high_word,
+                                detail)) {
+              return false;
+            }
+          }
+          const auto value =
+              generic_token_bit_cast_double(low_word, high_word);
+          if (!append_double_token(staged, value, token == 'g',
+                                   staged_budget)) {
             detail = "transcript limit reached";
             return false;
           }
@@ -842,9 +1084,12 @@ bool append_character_call(pmm::MachineMemory& memory, pc::CpuState& state,
                            const std::uint32_t putchar,
                            const std::uint32_t output,
                            const std::size_t transcript_budget,
-                           std::string& transcript, std::string& detail) {
+                           std::string& transcript, std::string& detail,
+                           const std::optional<std::uint32_t> puts_boundary =
+                               std::nullopt) {
   if (!validate_semihost_frontier(memory, state, image, putchar, output,
-                                  fixture.return_sentinel, detail)) {
+                                  fixture.return_sentinel, detail,
+                                  puts_boundary)) {
     return false;
   }
   const auto value = state.read_gpr(4U);
@@ -859,6 +1104,70 @@ bool append_character_call(pmm::MachineMemory& memory, pc::CpuState& state,
   const auto resume = state.read_gpr(31U);
   transcript.push_back(static_cast<char>(value));
   state.write_gpr(2U, value);
+  state.pc = resume;
+  state.next_pc = resume + 4U;
+  state.in_delay_slot = false;
+  state.delay_slot_owner_pc = 0U;
+  return true;
+}
+
+// Third registered output boundary: PSP libc's puts(). Interception mirrors
+// append_character_call exactly -- capture, synthesize return, never execute
+// the body -- with two puts-specific differences measured live in fpu.prx:
+//  - the argument is a string pointer (a0), not an inline character, and must
+//    match a registered literal byte-for-byte (fail-closed, same discipline
+//    as static_strings' %s allowlist: an unregistered pointer or a runtime
+//    content change is rejected, never partially emitted);
+//  - puts() appends a newline the literal itself does not carry (glibc-family
+//    semantics: puts(s) writes s then '\n'; the compiler's printf("lit\n") ->
+//    puts("lit") peephole strips exactly that trailing '\n' from the literal
+//    before storing it, so this function must add it back for the transcript
+//    to match the corpus oracle's real output).
+// v0 is set to the registered string's length plus one (the newline), the
+// ordinary non-negative "success" convention every puts() implementation
+// documents; fpu.c discards the return value of every affected call
+// (`printf("SKIPPED\n");` as a bare statement), so this exact value is
+// unverifiable against real hardware from this corpus alone and is recorded
+// here as a documented assumption, not a measured fact.
+bool append_string_call(pmm::MachineMemory& memory, pc::CpuState& state,
+                        const pb::LoadedPrx& image,
+                        const FixtureDescriptor& fixture,
+                        const std::uint32_t puts, const std::uint32_t output,
+                        const std::uint32_t putchar,
+                        const std::size_t transcript_budget,
+                        std::string& transcript, std::string& detail) {
+  if (!validate_semihost_frontier(memory, state, image, puts, output,
+                                  fixture.return_sentinel, detail, putchar)) {
+    return false;
+  }
+  const auto string_address = state.read_gpr(4U);
+  const StaticStringRule* rule = nullptr;
+  if (string_address >= fixture.load_address) {
+    const auto relative = string_address - fixture.load_address;
+    for (const auto& candidate : fixture.puts_strings) {
+      if (candidate.relative_address == relative) {
+        rule = &candidate;
+        break;
+      }
+    }
+  }
+  if (rule == nullptr) {
+    detail = "puts argument is outside the registered allowlist";
+    return false;
+  }
+  if (!verify_static_string(memory, state, string_address, *rule, detail)) {
+    return false;
+  }
+  const auto emitted = rule->bytes.size() + 1U;  // + the implicit newline.
+  if (transcript.size() > transcript_budget ||
+      transcript_budget - transcript.size() < emitted) {
+    detail = "transcript limit reached";
+    return false;
+  }
+  const auto resume = state.read_gpr(31U);
+  transcript.append(rule->bytes);
+  transcript.push_back('\n');
+  state.write_gpr(2U, static_cast<std::uint32_t>(emitted));
   state.pc = resume;
   state.next_pc = resume + 4U;
   state.in_delay_slot = false;
@@ -1200,7 +1509,14 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
            fixture.semihost_putchar_relative_address) ||
       (!fixture.has_putchar &&
        (fixture.semihost_putchar_relative_address != 0U ||
-        fixture.semihost_putchar_fingerprint.relative_address != 0U))) {
+        fixture.semihost_putchar_fingerprint.relative_address != 0U)) ||
+      (fixture.has_puts &&
+       fixture.semihost_puts_fingerprint.relative_address !=
+           fixture.semihost_puts_relative_address) ||
+      (!fixture.has_puts &&
+       (fixture.semihost_puts_relative_address != 0U ||
+        fixture.semihost_puts_fingerprint.relative_address != 0U ||
+        !fixture.puts_strings.empty()))) {
     return false;
   }
   if (!fixture.first_compiled_block_words.empty()) {
@@ -1482,11 +1798,13 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
       std::size_t parsed_arguments = 0U;
       for (std::size_t byte = 0; byte < rule.bytes.size(); ++byte) {
         if (rule.bytes[byte] != '%') continue;
-        if (byte + 1U >= rule.bytes.size() ||
-            (rule.bytes[byte + 1U] != 's' && rule.bytes[byte + 1U] != 'd')) {
+        if (byte + 1U >= rule.bytes.size()) return false;
+        const auto token = rule.bytes[byte + 1U];
+        if (token != 's' && token != 'd' && token != 'i' && token != 'f' &&
+            token != 'g') {
           return false;
         }
-        if (rule.bytes[byte + 1U] == 's') needs_static_strings = true;
+        if (token == 's') needs_static_strings = true;
         ++parsed_arguments;
         ++byte;
       }
@@ -1530,6 +1848,24 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
     for (std::size_t other = index + 1U;
          other < fixture.static_strings.size(); ++other) {
       if (fixture.static_strings[other].relative_address ==
+          rule.relative_address) {
+        return false;
+      }
+    }
+  }
+  if (!fixture.has_puts && !fixture.puts_strings.empty()) return false;
+  for (std::size_t index = 0U; index < fixture.puts_strings.size(); ++index) {
+    const auto& rule = fixture.puts_strings[index];
+    if (rule.bytes.empty() ||
+        rule.bytes.size() + 1U > fixture.maximum_format_bytes) {
+      return false;
+    }
+    for (const auto byte : rule.bytes) {
+      if (byte == '\0') return false;
+    }
+    for (std::size_t other = index + 1U; other < fixture.puts_strings.size();
+         ++other) {
+      if (fixture.puts_strings[other].relative_address ==
           rule.relative_address) {
         return false;
       }
@@ -1592,6 +1928,88 @@ FixtureDescriptor cpu_branch2_fixture() {
   return fixture;
 }
 
+// The fifth registered fixture: pspautotests/cpu/fpu/fpu.prx. Every constant
+// below is measured live from the free-running interpreter (test_main at
+// PRX-relative 0xf10, confirmed by disassembling its prologue; the three
+// semihost boundaries confirmed the same way) plus the stack-spill fix
+// above (see the GenericTokens comment block): with it in place the
+// transcript is byte-exact against fpu.expected (62,630/62,630 bytes,
+// 916,796 instructions executed, 3,312 output calls, return sentinel
+// reached). `formats`/`static_strings`/`puts_strings` are the exhaustive set
+// observed across that entire run -- not a partial sample -- gathered by
+// caching every unique format/string address the free run actually visited.
+FixtureDescriptor fpu_fixture() {
+  FixtureDescriptor fixture;
+  fixture.artifact_id = "pspautotests/cpu/fpu/fpu.prx";
+  fixture.artifact_sha256 =
+      "8f16045280142c31e8f68ab3bfccb24d726650face603dc6511faa5f5b081093";
+  fixture.relocated_image_digest =
+      "sha256:relocated-image-v1:9a2bf8fd3c8063a07ce4d9cfdf91a8df6c4cfb5449a8010378c59c40c1acbd56";
+  fixture.artifact_size = 119698U;
+  fixture.load_address = 0x08804000U;
+  fixture.test_main_relative_address = 0xf10U;
+  fixture.semihost_output_relative_address = 0x3dd8U;
+  fixture.semihost_putchar_relative_address = 0x3e6cU;
+  fixture.semihost_puts_relative_address = 0x3f48U;
+  fixture.test_main_fingerprint = {
+      0xf10U, {{0x27bdff68U, 0xafbf0094U, 0xafbe0090U, 0xafb1008cU}}};
+  fixture.semihost_output_fingerprint = {
+      0x3dd8U, {{0x27bdffd0U, 0xafa60018U, 0x00803021U, 0x3c040882U}}};
+  fixture.semihost_putchar_fingerprint = {
+      0x3e6cU, {{0x00802821U, 0x3c040882U, 0x8c84a55cU, 0x0a203aa9U}}};
+  fixture.semihost_puts_fingerprint = {
+      0x3f48U, {{0x00802821U, 0x3c040882U, 0x8c84a55cU, 0x0a201fa2U}}};
+  fixture.has_putchar = true;
+  fixture.has_puts = true;
+  fixture.maximum_format_bytes = 40U;
+  fixture.maximum_transcript_bytes = 62630U;
+  // formats.front() is deliberately the very first format string the real
+  // run reaches (measured live: "%s.s:\n" at instruction 27, the first
+  // semihost call test_main makes) so the policy-rejection tests below can
+  // pin its rejection at that same minimal instruction count, mirroring
+  // cpu_branch2's own front()-targeted rejection tests.
+  fixture.formats = {
+      tokens_rule(0x1450cU, "%s.s:\n", 1U),
+      tokens_rule(0x14464U, "mul.s %f * %f, %s = %f\n", 4U),
+      tokens_rule(0x144c0U, "=== Comparing %f, %f ===\n", 2U),
+      tokens_rule(0x144e4U, "%f %f %s: %s\n", 4U),
+      tokens_rule(0x14514U, "%f, %f => ", 2U),
+      tokens_rule(0x14520U, "%f\n", 1U),
+      tokens_rule(0x14530U, "%f => ", 1U),
+      tokens_rule(0x14538U, "mul.s 1.1754944e-38, 0.5 (FS=%d) => %g\n", 2U),
+      tokens_rule(0x145d8U, "cvt.w.s %f, RINT_0: %i\n", 2U),
+      tokens_rule(0x145f0U, "cvt.w.s %f, CAST_1: %i\n", 2U),
+      tokens_rule(0x14608U, "cvt.w.s %f, CEIL_2: %i\n", 2U),
+      tokens_rule(0x14620U, "cvt.w.s %f, FLOOR_3: %i\n", 2U),
+      tokens_rule(0x1463cU, "trunc.w.s %f: %i\n", 2U),
+      tokens_rule(0x14650U, "floor.w.s %f: %i\n", 2U),
+      tokens_rule(0x14664U, "ceil.w.s %f: %i\n", 2U),
+  };
+  // static_strings.front() is deliberately "add" (0x144fc): the very first
+  // static string the real run reads, as the %s argument of the very first
+  // format call above (measured live: also at instruction 27), so its
+  // rejection test pins the same minimal instruction count.
+  fixture.static_strings = {
+      {0x144fcU, "add"},   {0x1447cU, "f"},    {0x14480U, "un"},
+      {0x14484U, "eq"},    {0x14488U, "ueq"},  {0x1448cU, "olt"},
+      {0x14490U, "ult"},   {0x14494U, "ole"},  {0x14498U, "ule"},
+      {0x1449cU, "sf"},    {0x144a0U, "ngle"}, {0x144a8U, "seq"},
+      {0x144acU, "ngl"},   {0x144b0U, "lt"},   {0x144b4U, "nge"},
+      {0x144b8U, "le"},    {0x144bcU, "ngt"},  {0x144dcU, "T"},
+      {0x144e0U, "F"},     {0x144f4U, "sqrt"}, {0x14500U, "sub"},
+      {0x14504U, "mul"},   {0x14508U, "div"},  {0x145d0U, "abs"},
+      {0x145d4U, "neg"},   {0x14698U, "RINT_0"}, {0x146a0U, "CAST_1"},
+      {0x146a8U, "CEIL_2"}, {0x146b0U, "FLOOR_3"},
+  };
+  fixture.puts_strings = {
+      {0x14524U, "SKIPPED"},
+      {0x1452cU, "\n"},
+      {0x14678U, "\n\nRounding modes with multiply:"},
+      {0x146b8U, "\n\nFlush-to-zero mode (FCR31.FS):"},
+  };
+  return fixture;
+}
+
 std::optional<FixtureDescriptor> registered_fixture(
     const std::string& artifact_id) {
   if (artifact_id == "pspautotests/cpu/lsu/lsu.prx") return lsu_fixture();
@@ -1604,6 +2022,7 @@ std::optional<FixtureDescriptor> registered_fixture(
   if (artifact_id == "pspautotests/cpu/cpu_alu/cpu_branch2.prx") {
     return cpu_branch2_fixture();
   }
+  if (artifact_id == "pspautotests/cpu/fpu/fpu.prx") return fpu_fixture();
   return std::nullopt;
 }
 
@@ -1622,6 +2041,7 @@ struct PreparedFixture final {
   std::uint32_t test_main{};
   std::uint32_t output{};
   std::uint32_t putchar{};
+  std::uint32_t puts{};
   std::vector<std::uint32_t> first_compiled_block_words;
   std::uint32_t second_compiled_block{};
   std::vector<std::uint32_t> second_compiled_block_words;
@@ -1723,6 +2143,7 @@ InternalPreparation prepare_registered_fixture(
   std::uint32_t test_main = 0U;
   std::uint32_t output = 0U;
   std::uint32_t putchar = 0U;
+  std::uint32_t puts = 0U;
   std::uint32_t second_compiled_block = 0U;
   std::uint32_t third_compiled_block = 0U;
   std::uint32_t fourth_compiled_block = 0U;
@@ -1756,6 +2177,9 @@ InternalPreparation prepare_registered_fixture(
       (fixture.has_putchar &&
        !checked_add(fixture.load_address,
                     fixture.semihost_putchar_relative_address, putchar)) ||
+      (fixture.has_puts &&
+       !checked_add(fixture.load_address,
+                    fixture.semihost_puts_relative_address, puts)) ||
       (!fixture.second_compiled_block_words.empty() &&
        !checked_add(fixture.load_address,
                     fixture.second_compiled_block_relative_address,
@@ -1863,6 +2287,7 @@ InternalPreparation prepare_registered_fixture(
       (fixture.load_address & 3U) != 0U || (test_main & 3U) != 0U ||
       (output & 3U) != 0U ||
       (fixture.has_putchar && (putchar & 3U) != 0U) ||
+      (fixture.has_puts && (puts & 3U) != 0U) ||
       (fixture.initial_stack_pointer & 7U) != 0U ||
       (fixture.return_sentinel & 3U) != 0U ||
       fixture.return_sentinel >
@@ -1872,6 +2297,10 @@ InternalPreparation prepare_registered_fixture(
       (fixture.has_putchar &&
        (fixture.return_sentinel == putchar || output == putchar ||
         putchar == test_main)) ||
+      (fixture.has_puts &&
+       (fixture.return_sentinel == puts || output == puts ||
+        puts == test_main ||
+        (fixture.has_putchar && puts == putchar))) ||
       output == test_main ||
       (!fixture.first_compiled_block_words.empty() &&
        test_main > std::numeric_limits<std::uint32_t>::max() -
@@ -2019,12 +2448,14 @@ InternalPreparation prepare_registered_fixture(
   }
   if (!range_inside_segment(loaded, test_main, 16U) ||
       !range_inside_segment(loaded, output, 16U) ||
-      (fixture.has_putchar && !range_inside_segment(loaded, putchar, 16U))) {
+      (fixture.has_putchar && !range_inside_segment(loaded, putchar, 16U)) ||
+      (fixture.has_puts && !range_inside_segment(loaded, puts, 16U))) {
     return reject_preparation(
         "corpus executable boundary is outside its image");
   }
   if (in_import_stub(loaded, output) ||
-      (fixture.has_putchar && in_import_stub(loaded, putchar))) {
+      (fixture.has_putchar && in_import_stub(loaded, putchar)) ||
+      (fixture.has_puts && in_import_stub(loaded, puts))) {
     return reject_preparation(
         "semihost boundary overlaps an imported stub");
   }
@@ -2053,6 +2484,17 @@ InternalPreparation prepare_registered_fixture(
             static_cast<std::uint32_t>(rule.bytes.size() + 1U))) {
       return reject_preparation(
           "registered static string is outside the corpus image");
+    }
+  }
+  for (const auto& rule : fixture.puts_strings) {
+    std::uint32_t string_address = 0U;
+    if (!checked_add(fixture.load_address, rule.relative_address,
+                     string_address) ||
+        !range_inside_segment(
+            loaded, string_address,
+            static_cast<std::uint32_t>(rule.bytes.size() + 1U))) {
+      return reject_preparation(
+          "registered puts string is outside the corpus image");
     }
   }
 
@@ -2502,6 +2944,10 @@ InternalPreparation prepare_registered_fixture(
       (fixture.has_putchar &&
        !verify_fingerprint(*memory, main, fixture.load_address,
                            fixture.semihost_putchar_fingerprint,
+                           verification_detail)) ||
+      (fixture.has_puts &&
+       !verify_fingerprint(*memory, main, fixture.load_address,
+                           fixture.semihost_puts_fingerprint,
                            verification_detail))) {
     return reject_preparation(verification_detail);
   }
@@ -2514,6 +2960,7 @@ InternalPreparation prepare_registered_fixture(
   prepared->test_main = test_main;
   prepared->output = output;
   prepared->putchar = putchar;
+  prepared->puts = puts;
   prepared->first_compiled_block_words =
       std::move(first_compiled_block_words);
   prepared->second_compiled_block = second_compiled_block;
@@ -4027,6 +4474,16 @@ FixtureDescriptorView registered_fixture_view(
   view.semihost_putchar_fingerprint_words =
       fixture->semihost_putchar_fingerprint.words;
   view.semihost_putchar_value = fixture->semihost_putchar_value;
+  view.has_puts = fixture->has_puts;
+  view.semihost_puts_relative_address =
+      fixture->semihost_puts_relative_address;
+  view.semihost_puts_fingerprint_words =
+      fixture->semihost_puts_fingerprint.words;
+  view.puts_strings.reserve(fixture->puts_strings.size());
+  for (const auto& rule : fixture->puts_strings) {
+    view.puts_strings.push_back(
+        StaticStringRuleView{rule.relative_address, rule.bytes});
+  }
   view.maximum_format_bytes = fixture->maximum_format_bytes;
   view.maximum_transcript_bytes = fixture->maximum_transcript_bytes;
   view.formats.reserve(fixture->formats.size());
@@ -4060,6 +4517,7 @@ static RunResult run_internal(const std::string& artifact_path,
   auto& media_engine = prepared->media_engine;
   const auto output = prepared->output;
   const auto putchar = prepared->putchar;
+  const auto puts = prepared->puts;
   std::string verification_detail;
   if (fixture.inject_boundary_mutation) {
     std::uint32_t original = 0U;
@@ -4081,7 +4539,7 @@ static RunResult run_internal(const std::string& artifact_path,
   pc::InstructionTiming timing;
   pc::CooperativeScheduler scheduler;
   StrictBoundary boundary(loaded, output, putchar, fixture.has_putchar,
-                          fixture.return_sentinel);
+                          fixture.return_sentinel, puts, fixture.has_puts);
   RunResult result;
   result.final_state = main;
   while (result.instructions < instruction_budget) {
@@ -4155,7 +4613,8 @@ static RunResult run_internal(const std::string& artifact_path,
       break;
     }
     if (boundary.kind() != BoundaryKind::FormatOutput &&
-        boundary.kind() != BoundaryKind::CharacterOutput) {
+        boundary.kind() != BoundaryKind::CharacterOutput &&
+        boundary.kind() != BoundaryKind::StringOutput) {
       result.status = RunStatus::OutputRejected;
       result.detail = "scheduler reported an unclassified corpus boundary";
       break;
@@ -4164,25 +4623,35 @@ static RunResult run_internal(const std::string& artifact_path,
     const auto& live_fingerprint =
         boundary.kind() == BoundaryKind::FormatOutput
             ? fixture.semihost_output_fingerprint
-            : fixture.semihost_putchar_fingerprint;
+            : boundary.kind() == BoundaryKind::CharacterOutput
+                  ? fixture.semihost_putchar_fingerprint
+                  : fixture.semihost_puts_fingerprint;
     if (!verify_fingerprint(*memory, main, fixture.load_address,
                             live_fingerprint, verification_detail)) {
       result.status = RunStatus::ManifestMismatch;
       result.detail = "live semihost " + verification_detail;
       break;
     }
-    const bool output_ok = boundary.kind() == BoundaryKind::FormatOutput
-                               ? format_output_call(*memory, main, loaded,
-                                                    fixture, output, putchar,
-                                                    transcript_budget,
-                                                    result.transcript,
-                                                    result.detail)
-                               : append_character_call(*memory, main, loaded,
-                                                       fixture, putchar,
-                                                       output,
-                                                       transcript_budget,
-                                                       result.transcript,
-                                                       result.detail);
+    bool output_ok = false;
+    if (boundary.kind() == BoundaryKind::FormatOutput) {
+      output_ok = format_output_call(*memory, main, loaded, fixture, output,
+                                     putchar, transcript_budget,
+                                     result.transcript, result.detail,
+                                     fixture.has_puts
+                                         ? std::optional<std::uint32_t>(puts)
+                                         : std::nullopt);
+    } else if (boundary.kind() == BoundaryKind::CharacterOutput) {
+      output_ok = append_character_call(*memory, main, loaded, fixture,
+                                        putchar, output, transcript_budget,
+                                        result.transcript, result.detail,
+                                        fixture.has_puts
+                                            ? std::optional<std::uint32_t>(puts)
+                                            : std::nullopt);
+    } else {
+      output_ok = append_string_call(*memory, main, loaded, fixture, puts,
+                                     output, putchar, transcript_budget,
+                                     result.transcript, result.detail);
+    }
     if (!output_ok) {
       result.status = RunStatus::OutputRejected;
       break;
@@ -4281,6 +4750,17 @@ bool apply_rejection_probe(FixtureDescriptor& fixture,
         return false;
       }
       fixture.static_strings.front().bytes.front() ^= 1;
+      return true;
+    case RejectionProbe::DisallowedPutsStringAddress:
+      if (!fixture.has_puts || fixture.puts_strings.empty()) return false;
+      fixture.puts_strings.erase(fixture.puts_strings.begin());
+      return true;
+    case RejectionProbe::PutsStringContentMismatch:
+      if (!fixture.has_puts || fixture.puts_strings.empty() ||
+          fixture.puts_strings.front().bytes.empty()) {
+        return false;
+      }
+      fixture.puts_strings.front().bytes.front() ^= 1;
       return true;
     case RejectionProbe::InvalidPutcharValue:
       if (!fixture.has_putchar) return false;

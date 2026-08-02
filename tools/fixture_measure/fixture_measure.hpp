@@ -82,6 +82,18 @@ struct MeasuredFixture final {
   std::uint32_t semihost_putchar_relative_address{};
   std::array<std::uint32_t, 4> semihost_putchar_fingerprint_words{};
 
+  // The third semihost boundary: PSP libc's puts(), reached whenever the
+  // compiler lowers a printf("literal\n") call to puts("literal") (see
+  // corpus_runner.cpp's FixtureDescriptor::semihost_puts_relative_address for
+  // the full rationale). Discovered the same way test_main is: a structural
+  // byte-shape scan proposes candidates, and only a candidate actually hit
+  // live during the real free-run is ever reported here. `false`/default
+  // means the corpus never called anything matching that shape.
+  bool has_puts{};
+  std::uint32_t semihost_puts_relative_address{};
+  std::array<std::uint32_t, 4> semihost_puts_fingerprint_words{};
+  std::vector<MeasuredStaticString> puts_strings;
+
   std::vector<MeasuredFormat> formats;
   std::vector<MeasuredStaticString> static_strings;
 
@@ -106,15 +118,21 @@ struct MeasuredFixture final {
 // derive a corpus-relative ID from an arbitrary filesystem path without
 // guessing); it is echoed back verbatim and used for nothing else.
 // The default covers every currently registered fixture with a comfortable
-// margin (the largest, cpu_alu, completes in 106,273 instructions) while
-// staying small enough that the many test_main candidates that turn out to
-// be wrong (see fixture_measure.cpp) fail fast instead of free-running to a
-// multi-million-instruction cap apiece.
+// margin (the largest, fpu, completes in 921,845 instructions -- measured
+// live; cpu_alu is the next largest at 106,273) while staying small enough
+// that the many test_main candidates that turn out to be wrong (see
+// fixture_measure.cpp) fail fast instead of free-running to a
+// multi-million-instruction cap apiece. A too-small default silently
+// misidentifies test_main: fpu.prx's real test_main candidate used to run
+// out of this exact budget before reaching the return sentinel, so it never
+// joined the completed-candidate set and an unrelated, quickly-returning
+// helper function won the tie-break instead (its output_calls tied for the
+// coincidental maximum among candidates that actually completed).
 [[nodiscard]] MeasuredFixture measure_fixture(const std::string& prx_path,
                                               const std::string& expected_path,
                                               const std::string& artifact_id,
                                               std::size_t instruction_budget =
-                                                  500'000U);
+                                                  1'000'000U);
 
 // Deterministic JSON rendering of a MeasuredFixture, used by the CLI. Byte
 // strings are escaped as JSON strings; every field above appears under its

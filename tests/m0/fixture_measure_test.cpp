@@ -179,6 +179,15 @@ int main() {
     check_fixture(PSP_CPU_BRANCH2_PRX, PSP_CPU_BRANCH2_EXPECTED,
                  "pspautotests/cpu/cpu_alu/cpu_branch2.prx", 25069U, 1460U,
                  /*identical=*/true, "identical");
+    // fpu.prx: the fifth registered fixture. It needs a larger discovery
+    // budget than the tool's default (see measure_fixture's own comment) --
+    // its real test_main free-runs 921,845 instructions, well past the
+    // four leaner fixtures' worst case (cpu_alu at 106,273) -- and needs
+    // the GenericTokens stack-spill lane for the mul.s rounding format's
+    // fourth argument (see resolve_generic_token_slot in corpus_runner.cpp
+    // and advance_double_slot in fixture_measure.cpp).
+    check_fixture(PSP_FPU_PRX, PSP_FPU_EXPECTED, "pspautotests/cpu/fpu/fpu.prx",
+                 921845U, 3675U, /*identical=*/true, "identical");
     std::cout << "Offline fixture-measurement tool matches the registered "
                  "corpus_runner descriptors\n";
   } catch (const std::exception& error) {

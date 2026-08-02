@@ -26,6 +26,7 @@ constexpr char kBranchId[] =
     "pspautotests/cpu/cpu_alu/cpu_branch.prx";
 constexpr char kBranch2Id[] =
     "pspautotests/cpu/cpu_alu/cpu_branch2.prx";
+constexpr char kFpuId[] = "pspautotests/cpu/fpu/fpu.prx";
 constexpr std::uint32_t kSentinel = 0x0badf00cU;
 
 void check(const bool condition, const std::string& message) {
@@ -162,6 +163,35 @@ void test_registered_fixtures() {
         "cpu_branch2 relocated digest: " +
             branch2.final_state.provenance.post_relocation_digest);
   check_budget_edges(PSP_CPU_BRANCH2_PRX, kBranch2Id, 25069U, branch2, 16459U);
+
+  // fpu.prx: the fifth registered fixture. Its transcript is byte-exact only
+  // once the GenericTokens stack-spill lane is honored (see
+  // resolve_generic_token_slot in corpus_runner.cpp) -- the mul.s rounding
+  // format's fourth argument (a promoted double) is read from the caller's
+  // own stack at sp+0/sp+4, never from $t4/$t5, matching the measured
+  // testRoundingMul callsite disassembly.
+  const auto fpu_expected = read_file(PSP_FPU_EXPECTED);
+  check(fpu_expected.size() == 62630U &&
+            digest(fpu_expected) ==
+                "a6bf14fb2a1bdedf4d3ed6adf7674074f26b8618ba45fe0a022acc432b207cf9",
+        "fpu expected-output artifact identity changed");
+  const auto fpu =
+      pcorpus::run_registered(PSP_FPU_PRX, kFpuId, 921845U, 62630U);
+  // output_calls counts every semihost boundary hit (format + putchar +
+  // puts), not just formatted-printf calls: 3312 GenericTokens format calls,
+  // 362 puts() calls (folded no-conversion printf literals), and 1 direct
+  // putchar() call (fpu.c's lone bare `printf("\n")`, which folds to
+  // putchar('\n') rather than puts("")).
+  check_completion_frontier(fpu, 921845U, 3675U);
+  check(fpu.transcript == fpu_expected &&
+            digest(fpu.transcript) ==
+                "a6bf14fb2a1bdedf4d3ed6adf7674074f26b8618ba45fe0a022acc432b207cf9",
+        "fpu transcript did not match its byte-exact oracle");
+  check(fpu.final_state.provenance.post_relocation_digest ==
+            "sha256:relocated-image-v1:9a2bf8fd3c8063a07ce4d9cfdf91a8df6c4cfb5449a8010378c59c40c1acbd56",
+        "fpu relocated digest: " +
+            fpu.final_state.provenance.post_relocation_digest);
+  check_budget_edges(PSP_FPU_PRX, kFpuId, 921845U, fpu, 62630U);
 }
 
 class MutatedArtifact final {
@@ -3113,6 +3143,83 @@ void test_cpu_alu_policy_rejections() {
         "same-size cpu_alu artifact with stale content was accepted");
 }
 
+void test_fpu_policy_rejections() {
+  const auto expected = read_file(PSP_FPU_EXPECTED);
+  check(expected.size() == 62630U,
+        "fpu rejection oracle has an unexpected size");
+
+  // Grammar mismatch is rejected at fixture-validation time, before any
+  // guest instruction executes -- identical shape to every other fixture.
+  const auto grammar = pcorpus::run_rejection_probe(
+      PSP_FPU_PRX, kFpuId, 1U, pcorpus::RejectionProbe::FormatGrammarMismatch,
+      62630U);
+  check(grammar.status == pcorpus::RunStatus::ManifestMismatch &&
+            grammar.instructions == 0U && grammar.output_calls == 0U &&
+            grammar.transcript.empty(),
+        "fpu accepted a grammar/format mismatch");
+
+  // The registered fixture's first format rule ("%s.s:\n") is test_main's
+  // very first semihost call (measured: 27 instructions in), so corrupting
+  // it must reject before any output is committed.
+  for (const auto value : {pcorpus::RejectionProbe::DisallowedFormatAddress,
+                           pcorpus::RejectionProbe::FormatContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_FPU_PRX, kFpuId, 100U, value, 62630U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.instructions == 27U && result.output_calls == 0U &&
+              result.transcript.empty() && result.final_state.pc == 0x08807dd8U,
+          "fpu format allowlist was broadened or committed partially");
+  }
+  const auto short_transcript =
+      pcorpus::run_registered(PSP_FPU_PRX, kFpuId, 100U, 6U);
+  check(short_transcript.status == pcorpus::RunStatus::OutputRejected &&
+            short_transcript.instructions == 27U &&
+            short_transcript.output_calls == 0U &&
+            short_transcript.transcript.empty(),
+        "fpu transcript budget leaked a partial first format");
+
+  // The first registered static string ("add") is first read as a `%s`
+  // argument on that same first semihost call, so corrupting it rejects at
+  // the identical instruction count with nothing yet committed.
+  for (const auto value :
+       {pcorpus::RejectionProbe::DisallowedStaticStringAddress,
+        pcorpus::RejectionProbe::StaticStringContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_FPU_PRX, kFpuId, 100U, value, 62630U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.instructions == 27U && result.output_calls == 0U &&
+              result.transcript.empty() && result.final_state.pc == 0x08807dd8U,
+          "fpu static-string rejection was broadened or committed partially");
+  }
+
+  // fpu is the first registered fixture with a puts() boundary. The first
+  // registered puts string ("SKIPPED") is first reached after 38 formatted
+  // output calls have already committed 622 transcript bytes (measured
+  // live); corrupting it must reject at that exact point with the prior 38
+  // calls' output intact and not one byte of "SKIPPED\n" leaked -- proving
+  // the puts lane is fail-closed exactly like the format/static-string
+  // lanes, not merely permissive because it is newer.
+  for (const auto value : {pcorpus::RejectionProbe::DisallowedPutsStringAddress,
+                           pcorpus::RejectionProbe::PutsStringContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_FPU_PRX, kFpuId, 20000U, value, 62630U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.instructions == 9662U && result.output_calls == 38U &&
+              result.final_state.pc == 0x08807f48U &&
+              result.transcript == expected.substr(0U, 622U),
+          "fpu puts-string rejection was broadened or committed partially");
+  }
+
+  MutatedArtifact mutated(PSP_FPU_PRX, "psprecomp-fpu-mutated");
+  const auto stale =
+      pcorpus::run_registered(mutated.path(), kFpuId, 1U, 62630U);
+  check(stale.status == pcorpus::RunStatus::ManifestMismatch &&
+            stale.instructions == 0U && stale.output_calls == 0U &&
+            stale.transcript.empty() &&
+            stale.detail.find("SHA-256") != std::string::npos,
+        "same-size fpu artifact with stale content was accepted");
+}
+
 }  // namespace
 
 int main() {
@@ -3134,6 +3241,7 @@ int main() {
     test_cpu_branch_policy_rejections();
     test_cpu_branch2_policy_rejections();
     test_cpu_alu_policy_rejections();
+    test_fpu_policy_rejections();
     std::cout << "Registered strict corpus runner tests passed\n";
     return 0;
   } catch (const std::exception& error) {

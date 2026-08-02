@@ -157,6 +157,35 @@ EABI lane already used by the hex grammar. Thirty-six distinct guest strings
 exact internal `putchar` entry admits only LF. These are separate typed
 policies, not a configurable or general-purpose `printf` host service.
 
+The fifth lane pins `pspautotests/cpu/fpu/fpu.prx`, enters relative address
+`0xf10`, and admits fifteen exact `GenericTokens` format addresses whose
+tokens mix `%s`/`%d`/`%i`/`%f`/`%g` in one string (up to four slots per
+format; `%f`/`%g` are a float promoted to double by the C vararg rule, `%i`
+renders identically to `%d`). The token lane packs scalars into one GPR each
+and doubles into an 8-byte-aligned register pair, both counted from a
+running byte cursor that starts at 4 (immediately after the format pointer
+in `a0`): cursor values below 32 read GPRs `a1..a3`/`t0..t3` (`4 + cursor/4`);
+cursor values at or above 32 read guest memory at `sp + (cursor - 32)`
+instead, `sp` being the live value of the caller's own stack pointer at the
+semihost boundary. This is measured, not inferred, from the one format that
+needs it: `"mul.s %f * %f, %s = %f\n"` (two floats, a title string, and a
+result float -- seven 32-bit words after the format pointer) stores its
+fourth argument, the promoted `result` double, to the caller's own stack at
+`sp+0`/`sp+4` with two `sw` instructions two instructions before the `jal` to
+the output boundary; it never touches `$t4`/`$t5`. Every other multi-argument
+format in this lane fits entirely within the eight-word register range.
+Twenty-nine distinct guest strings (comparison-predicate names, operation
+names, and rounding-mode labels) are the only accepted `%s` arguments. This
+is the first lane with a live `puts()` boundary: four exact, NUL-inclusive
+guest strings (`"SKIPPED"`, a lone LF, and two multi-line section headers)
+are the only accepted literals, reached whenever the compiler lowers a
+no-conversion `printf("literal\n")` to `puts("literal")`; puts() also
+supplies the transcript's trailing LF itself. Its exact internal `putchar`
+entry admits only LF, reached by the corpus's own single bare
+`printf("\n")` (which folds to a direct `putchar('\n')` rather than an empty
+`puts("")`). These are separate typed policies, not a configurable or
+general-purpose `printf` host service.
+
 The return sentinel is aligned and outside every installed segment, import,
 and semihost boundary. Imports win boundary classification. Semihost entry and
 return states require coherent PC/next-PC/delay state and an aligned,
@@ -171,10 +200,13 @@ The branch lane retires exactly 191 instructions/cycles, makes nine output
 calls, and matches its 239-byte expected artifact byte for byte. The
 `cpu_branch2` lane retires exactly 25,069 instructions/cycles, makes 1,460
 output calls (1,204 formatted plus 256 LF `putchar` calls), and matches its
-16,459-byte expected artifact byte for byte. Their N-1 budgets stop before
-completion and N/N+1 results are identical.
+16,459-byte expected artifact byte for byte. The `fpu` lane retires exactly
+921,845 instructions/cycles, makes 3,675 output calls (3,312 formatted, 362
+`puts()` calls, and 1 LF `putchar` call), and matches its 62,630-byte
+expected artifact byte for byte. Their N-1 budgets stop before completion and
+N/N+1 results are identical.
 
-All four resolved test-main closures reach an aligned return sentinel without an
+All five resolved test-main closures reach an aligned return sentinel without an
 import or ISA rejection. This is CPU/memory execution evidence, not full PRX
 execution: startup, threads, imports, kernel behavior, and the rest of `.text`
 do not run. In particular, MFIC/MTIC words elsewhere in LSU are outside these
