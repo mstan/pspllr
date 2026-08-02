@@ -91,6 +91,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "cfc1_fcr28": "cop1_control_v1",
     "cfc1_fcr31": "cop1_control_v1",
     "ctc1_fcr0": "cop1_control_v1",
+    "ctc1_fcr31": "cop1_control_v1",
     "bc1f": "cop1_branch_v1",
     "bc1t": "cop1_branch_v1",
     "bc1fl": "cop1_branch_v1",

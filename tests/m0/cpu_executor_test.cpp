@@ -900,7 +900,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 155U &&
+  check(executable == 156U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
@@ -949,7 +949,9 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kSvlq) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSvrq) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kLl) &&
-            interpreter.supports(psprecomp::allegrex::InstructionId::kSc),
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSc) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kCtc1Fcr31),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -1962,8 +1964,10 @@ void test_cop1_scalar_convert_family() {
   pcpu::Interpreter interpreter;
   for (const auto& convert_case : kCases) {
     // cvt.w.s under each of the four RM encodings, seeded directly into
-    // fcr31 bits 1..0 (CTC1 to FCR31 remains blocked, so the harness seeds
-    // state the same way test_cop1_control_and_branch_family does).
+    // fcr31 bits 1..0 for isolated per-RM sweep coverage (CTC1 to FCR31 is
+    // executable now -- see test_cop1_fcr31_write_family for the integration
+    // proof that a CTC1-written RM is consumed -- but seeding directly here
+    // keeps this sweep independent of that instruction's own gate).
     const std::int32_t cvt_expected[4] = {
         convert_case.cvt_rn, convert_case.cvt_rz, convert_case.cvt_rup,
         convert_case.cvt_rdown};
@@ -2523,6 +2527,219 @@ void test_cop1_scalar_arith_family() {
             interpreter.supports(InstructionId::kDivs) &&
             interpreter.supports(InstructionId::kSqrts),
         "arithmetic family missing from interpreter support table");
+}
+
+void test_cop1_fcr31_write_family() {
+  // CTC1-to-FCR31 is the fifth promoted scalar-COP1 slice and a PARTIAL
+  // admission: the corpus-proven write mask (fpu_math.hpp's
+  // kFcr31ProvenWritableMask, transcribed from
+  // refs/pspautotests/tests/cpu/fpu/fcr.expected's updatefcr31 read-back
+  // sequence) always executes, but a write that would leave any
+  // exception-ENABLE bit (bits 11..7) nonzero fails closed instead, because
+  // fcr.c never arms an enable and then triggers the corresponding
+  // floating-point exception -- the write-before-FPE path stays
+  // corpus-unrepresented (HW-FPU-001).
+  constexpr std::uint32_t base = 0x4a00U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  pcpu::Interpreter interpreter;
+
+  // --- 1. Every non-enable corpus update row, transcribed verbatim from
+  // fcr.expected: (written value, expected read-back). Each row starts from
+  // a fresh CpuState, matching fcr.c's updatefcr31() being a full-register
+  // CTC1 write rather than a read-modify-write from software's perspective.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x40U);
+    memory.put_word(base, cop1_control(true, 8U, 31U));  // ctc1 t0,$31
+    struct UpdateRow final {
+      std::uint32_t written;
+      std::uint32_t expected;
+      const char* name;
+    };
+    constexpr UpdateRow kRows[] = {
+        {0x00000003U, 0x00000003U, "Update rounding mode (RM)"},
+        {0x0000007CU, 0x0000007CU, "Update flags"},
+        {0x0001F000U, 0x0001F000U, "Update cause"},
+        {0x01000000U, 0x01000000U, "Update flushing (FS)"},
+        {0x00400000U, 0x00000000U, "Update flushing (FO)"},
+        {0x00200000U, 0x00000000U, "Update flushing (FN)"},
+        {0x00800000U, 0x00800000U, "Update FCC"},
+        {0xFE000000U, 0x00000000U, "Update FCC1-7"},
+        {0x001C0000U, 0x00000000U, "Update unknown"},
+    };
+    for (const auto& row : kRows) {
+      pcpu::CpuState exec(pcpu::CoreId::Main, base);
+      exec.cop0.status = cu1;
+      exec.write_gpr(8U, row.written);
+      check(interpreter.step(exec, memory).status ==
+                    pcpu::StepStatus::Retired &&
+                exec.cop1.fcr31 == row.expected,
+            std::string("CTC1 FCR31 write diverged from fcr.expected's ") +
+                row.name);
+    }
+  }
+
+  // --- 1b. A write is a full-register overwrite, not a merge: a prior
+  // nonzero field is cleared by a later write whose value has zero bits
+  // there, exactly as fcr.expected's "Update enables" row (0x00000f80)
+  // clears the immediately preceding "Update flags" result (0x0000007c)
+  // rather than accumulating 0x00000ffc. Reproduced here with two
+  // non-enable fields (flags then cause) so the merge check itself is not
+  // gated by the enable rule below.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 8U, 31U));
+    memory.put_word(base + 4U, cop1_control(true, 9U, 31U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, base);
+    exec.cop0.status = cu1;
+    exec.write_gpr(8U, 0x0000007CU);
+    exec.write_gpr(9U, 0x0001F000U);
+    check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+              exec.cop1.fcr31 == 0x0000007CU &&
+              interpreter.step(exec, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              exec.cop1.fcr31 == 0x0001F000U,
+        "CTC1 FCR31 merged fields across writes instead of overwriting");
+  }
+
+  // --- 2. The enable-gate fault: any write that would leave a nonzero
+  // exception-enable bit (11..7) fails closed with UnimplementedInstruction,
+  // changes no state, and does not advance pc. Exercised at each individual
+  // enable bit position, the full enable-field corpus row (0x00000f80)
+  // itself, and combined with quiet non-enable payload bits to prove the
+  // whole instruction is rejected rather than partially applied.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x40U);
+    constexpr std::uint32_t kEnableBits[] = {
+        1U << 7U, 1U << 8U, 1U << 9U, 1U << 10U, 1U << 11U,
+        0x00000F80U,               // the full enable field, as fcr.c writes it.
+        0x00000F80U | 0x0000007CU, // enables plus a quiet flags payload.
+    };
+    for (const auto enable_word : kEnableBits) {
+      memory.put_word(base, cop1_control(true, 9U, 31U));  // ctc1 t1,$31
+      pcpu::CpuState exec(pcpu::CoreId::Main, base);
+      exec.cop0.status = cu1;
+      exec.cop1.fcr31 = 0x12345678U;
+      exec.write_gpr(9U, enable_word);
+      check(interpreter.step(exec, memory).status ==
+                    pcpu::StepStatus::Faulted &&
+                exec.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+                exec.pc == base && exec.cop1.fcr31 == 0x12345678U,
+            "CTC1 FCR31 enable-bit write did not fail closed");
+    }
+  }
+
+  // --- 3. CU1-disabled: CTC1 FCR31 takes CpU before any register or
+  // control effect, matching every other COP1 transport/control row.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 10U, 31U));  // ctc1 t2,$31
+    pcpu::CpuState exec(pcpu::CoreId::Main, base);
+    exec.cop0.bad_virtual_address = 0x13131313U;
+    exec.cop1.fcr31 = 0xa5a5a5a5U;
+    exec.write_gpr(10U, 0x00000003U);
+    check(interpreter.step(exec, memory).status ==
+                  pcpu::StepStatus::ExceptionEntered &&
+              ((exec.cop0.cause >> 2U) & 0x1fU) == 11U &&
+              ((exec.cop0.cause >> 28U) & 3U) == 1U &&
+              exec.cop0.bad_virtual_address == 0x13131313U &&
+              exec.cop1.fcr31 == 0xa5a5a5a5U &&
+              exec.read_gpr(10U) == 0x00000003U,
+          "CU1-disabled CTC1 FCR31 changed source/control state");
+  }
+
+  // --- 4. ctc1_fcr31 is Main-only, like every other FCR control row
+  // (cfc1_fcr0/25/26/27/28/31, ctc1_fcr0); the Media Engine profile rejects
+  // it as a profile violation rather than executing or decoder-gating it.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 11U, 31U));
+    pcpu::CpuState exec(pcpu::CoreId::MediaEngine, base);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = 0x22222222U;
+    exec.write_gpr(11U, 0x00000003U);
+    check(interpreter.step(exec, memory).status == pcpu::StepStatus::Faulted &&
+              exec.fault.kind == pcpu::FaultKind::ProfileViolation &&
+              exec.cop1.fcr31 == 0x22222222U,
+          "Media Engine executed the Main-only CTC1 FCR31 row");
+  }
+
+  // --- 5. Integration: the RM field CTC1 writes is the same fcr31 bits
+  // 1..0 CVT.W.S already reads, so writing RM=1 (truncate) through CTC1 and
+  // then executing CVT.W.S on a tie value proves the two rows are wired
+  // through the same architected state rather than each reading an
+  // independently seeded field.
+  {
+    constexpr std::uint32_t kFunctCvtWS = 0x24U;
+    constexpr std::uint32_t kOneAndHalf = 0x3fc00000U;  // 1.5f
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 12U, 31U));       // ctc1 t3,$31
+    memory.put_word(base + 4U, cop1_convert_w_s(kFunctCvtWS, 5U, 4U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, base);
+    exec.cop0.status = cu1;
+    exec.write_gpr(12U, 0x00000001U);  // RM = 1 (truncate toward zero).
+    exec.write_fpr(4U, kOneAndHalf);
+    check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+              exec.cop1.fcr31 == 0x00000001U &&
+              interpreter.step(exec, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              static_cast<std::int32_t>(exec.read_fpr(5U)) == 1,
+          "CTC1-written RM was not consumed by the following CVT.W.S");
+  }
+
+  // --- 6. Integration: the FS field CTC1 writes is the same fcr31 bit 24
+  // the arithmetic family's shared round_and_pack path reads, reproducing
+  // the corpus flush-to-zero pair (fpu.expected: mul.s 1.1754944e-38 * 0.5
+  // is 5.87747e-39 unflushed, 0 flushed) with the FS bit set through CTC1
+  // rather than seeded directly into CpuState.
+  {
+    constexpr std::uint32_t kMul = 0x02U;
+    constexpr std::uint32_t kSmall = 0x00800000U;  // 1.1754944e-38
+    constexpr std::uint32_t kHalf = 0x3f000000U;
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 13U, 31U));  // ctc1 t4,$31
+    memory.put_word(base + 4U, cop1_arith_s(kMul, 10U, 9U, 20U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, base);
+    exec.cop0.status = cu1;
+    exec.write_gpr(13U, 1U << 24U);  // FS.
+    exec.write_fpr(9U, kSmall);
+    exec.write_fpr(20U, kHalf);
+    check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+              exec.cop1.fcr31 == (1U << 24U) &&
+              interpreter.step(exec, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              exec.read_fpr(10U) == 0U,
+          "CTC1-written FS was not consumed by the following MUL.S flush");
+  }
+
+  // --- 7. Integration: the FCC0 bit CTC1 writes is the same fcr31 bit 23
+  // BC1T already reads, so writing FCC0=1 through CTC1 and then executing
+  // BC1T proves the branch consumes the CTC1-written condition.
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x10U);
+    memory.put_word(base, cop1_control(true, 14U, 31U));  // ctc1 t5,$31
+    memory.put_word(base + 4U, cop1_branch(0x45010000U, 3));  // bc1t +3
+    pcpu::CpuState exec(pcpu::CoreId::Main, base);
+    exec.cop0.status = cu1;
+    exec.write_gpr(14U, 1U << 23U);  // FCC0.
+    check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+              exec.cop1.fcr31 == (1U << 23U) &&
+              interpreter.step(exec, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              exec.pc == base + 8U && exec.next_pc == base + 20U &&
+              exec.in_delay_slot,
+          "CTC1-written FCC0 was not consumed by the following BC1T");
+  }
+
+  check(interpreter.supports(psprecomp::allegrex::InstructionId::kCtc1Fcr31),
+        "CTC1 FCR31 missing from interpreter support table");
 }
 
 void test_cop1_control_and_branch_family() {
@@ -5393,6 +5610,7 @@ int main() {
     test_cop1_scalar_compare_family();
     test_cop1_scalar_convert_family();
     test_cop1_scalar_arith_family();
+    test_cop1_fcr31_write_family();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();

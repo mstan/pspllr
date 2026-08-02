@@ -3218,8 +3218,13 @@ void exact_main_cop1_transport_atomic_tests() {
   constexpr std::uint32_t kCfc1Fcr0 = UINT32_C(0x44420000);   // cfc1 v0,$0
   constexpr std::uint32_t kCfc1Fcr25 = UINT32_C(0x4442c800);  // cfc1 v0,$25
   constexpr std::uint32_t kCtc1Fcr0 = UINT32_C(0x44c20000);   // ctc1 v0,$0
-  // Recognition-only: admitting it would have to invent an FPE.
-  constexpr std::uint32_t kCtc1Fcr31 = UINT32_C(0x44c2f800);  // ctc1 v0,$31
+  // CTC1 to FCR31 is now interpreter-executable (gated fail-closed only on a
+  // write that would enable a floating-point exception), so it no longer
+  // demonstrates "the shared execution gate refuses a recognition-only row
+  // before this helper's membership list is consulted" -- it now reaches
+  // this helper's own admitted-list rejection instead (case 4 below uses a
+  // genuinely still-recognition-only COP0 control write, CTC0, for that
+  // property).
   constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
   constexpr std::uint32_t kCoprocessor1Usable = UINT32_C(1) << 29U;
   constexpr std::uint32_t kNanPayload = UINT32_C(0xff800001);
@@ -3357,14 +3362,55 @@ void exact_main_cop1_transport_atomic_tests() {
               entry.name);
   }
 
-  // 4. CTC1 to FCR31 is recognition-only, so the shared execution gate refuses
-  // it before this helper's membership list is ever consulted, and the captured
-  // fetch is retained so the interpreter can replay the instruction precisely.
-  // That gate keys on ExecutionReadiness, so the guarantee holds for every
-  // recognition-only row regardless of what any helper admits: admitting one by
-  // widening a membership list alone is structurally impossible.
+  // 4. A genuinely still-recognition-only row (CTC0, the COP0 control write:
+  // its special fields and Main-versus-ME semantics remain hardware-queued)
+  // proves the shared execution gate refuses it before this helper's
+  // membership list is ever consulted, and the captured fetch is retained so
+  // the interpreter can replay the instruction precisely. That gate keys on
+  // ExecutionReadiness, so the guarantee holds for every recognition-only row
+  // regardless of what any helper admits: admitting one by widening a
+  // membership list alone is structurally impossible. CTC1 to FCR31 used to
+  // be this case's example row, but it is now interpreter-executable (its
+  // ISA readiness gate no longer fires); it instead reaches this same
+  // helper's own admitted-list rejection, exercised as a distinct
+  // wrong-exact-opcode case alongside case 5 below.
   {
     constexpr auto pc = UINT32_C(0xac00);
+    constexpr std::uint32_t kCtc0 = UINT32_C(0x40c00000);  // ctc0 zero,$0
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(2U, UINT32_C(0x13572468));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kCtc0;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "CTC0 setup did not enter");
+    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
+                                                         kCtc0,
+                                                         &output) == 0,
+          "recognition-only CTC0 was accepted by the COP1 transport helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "recognition-only CTC0 exit reason");
+    check(same_architectural_state(state, before),
+          "refused CTC0 changed architectural state");
+    check(memory.capture_pending,
+          "refused CTC0 did not retain the captured fetch for replay");
+  }
+
+  // 4b. CTC1 to FCR31 is now ISA-executable, so it clears the execution gate
+  // but is still not one of this helper's admitted rows (its own
+  // admitted-list in compiled_runtime.cpp does not include kCtc1Fcr31). This
+  // is the same "wrong exact opcode" protocol-violation category as case 5
+  // below: the captured fetch is abandoned rather than retained, because
+  // invoking this exact helper for a row it does not implement is a
+  // generated-code defect, not an ordinary interpreter-fallback request.
+  {
+    constexpr auto pc = UINT32_C(0xacc0);
+    constexpr std::uint32_t kCtc1Fcr31 = UINT32_C(0x44c2f800);  // ctc1 v0,$31
     auto state = state_at(pc);
     state.cop0.status |= kCoprocessor1Usable;
     state.write_gpr(2U, UINT32_C(0x13572468));
@@ -3376,17 +3422,18 @@ void exact_main_cop1_transport_atomic_tests() {
     PspCompiledRuntime runtime(state, memory, timing, 1U);
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
-          "CTC1 FCR31 setup did not enter");
+          "executable CTC1 FCR31 setup did not enter");
     check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
                                                          kCtc1Fcr31,
                                                          &output) == 0,
-          "recognition-only CTC1 FCR31 was accepted by the transport helper");
+          "emitter-inadmissible CTC1 FCR31 was accepted by the transport "
+          "helper");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
-                  "recognition-only CTC1 FCR31 exit reason");
-    check(same_architectural_state(state, before),
-          "refused CTC1 FCR31 changed architectural state");
-    check(memory.capture_pending,
-          "refused CTC1 FCR31 did not retain the captured fetch for replay");
+                  "emitter-inadmissible CTC1 FCR31 exit reason");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "refused executable-but-inadmissible CTC1 FCR31 retained staged "
+          "or dispatch authority");
   }
 
   // 5. A word that clears the execution gate but is not one of this helper's

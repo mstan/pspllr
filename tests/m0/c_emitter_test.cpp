@@ -925,9 +925,14 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x46001906), exit)") != std::string::npos,
         "general Main MOV.S delay did not pin its guarded call and live word");
 
-  // CTC1 to FCR31 is recognition-only: it would need an unimplemented-operation
-  // FPE that is not specified, so it must stay rejected in both positions even
-  // though it shares its encoding family with the admitted transport rows.
+  // CTC1 to FCR31 is now interpreter-executable (the corpus-proven write
+  // mask, gated fail-closed on any write that would enable a floating-point
+  // exception -- see fpu_math.hpp's kFcr31ProvenWritableMask), but the C
+  // emitter's block grammar admits no CTC1-FCR31 case: cop1_transport_row()
+  // only lists CFC1 reads and CTC1-to-FCR0, so it must stay rejected in both
+  // positions even though it shares its encoding family with those admitted
+  // transport rows and its own ISA readiness is executable, exactly like the
+  // sign/compare/convert/arithmetic scalar-COP1 families before it.
   {
     constexpr std::uint32_t kCtc1Fcr31Word = UINT32_C(0x44c2f800);
     const auto blocked_body = precomp::emit_main_block_c(
@@ -936,7 +941,7 @@ void test_general_main_block_emitter() {
         main_block_request({direct_jal(0x08809000U), kCtc1Fcr31Word},
                            "general_ctc1_fcr31_delay"));
     check(!blocked_body.succeeded() && !blocked_delay.succeeded(),
-          "general Main block admitted recognition-only CTC1 FCR31");
+          "general Main block admitted emitter-inadmissible CTC1 FCR31");
   }
 
   // SYNC is a terminal because its memory-ordering barrier revokes the block's

@@ -207,14 +207,14 @@ Since every int32 magnitude is representable as a single (possibly rounded),
 `CVT.S.W` has no saturation case. None of the five rows reads any `fcr31` bit
 other than the rounding-mode field (`CVT.W.S`/`CVT.S.W` only), and none
 writes any `fcr31` bit at all — unlike the compare family, there is no result
-bit to record. `CTC1` to FCR31 therefore remains the only way (still blocked)
-to change the rounding mode from architected code; these tests seed `fcr31`
-bits directly in `CpuState`, the same substitute the compare family's FCC0
-tests use.
+bit to record. `CTC1` to FCR31 is the only way to change the rounding mode
+from architected code; at this point in the plan it is still blocked (see the
+fifth slice below for its later partial promotion), so these tests seed
+`fcr31` bits directly in `CpuState`, the same substitute the compare family's
+FCC0 tests use.
 `ADD.S`, `SUB.S`, `MUL.S`, `DIV.S` (functions `0x00`-`0x03`) and `SQRT.S`
-(function `0x04`, binding `cop1_arith_v1`) are the fourth and final promoted
-scalar-arithmetic slice, closing the plan: every scalar COP1 row except
-`CTC1`-to-FCR31 is now executable. Each op is an integer bit-manipulation
+(function `0x04`, binding `cop1_arith_v1`) are the fourth of what is now five
+promoted scalar-arithmetic slices. Each op is an integer bit-manipulation
 IEEE-754 single implementation (`runtime/src/cpu/fpu_math.hpp`'s `add_s`/
 `sub_s`/`mul_s`/`div_s`/`sqrt_s`), never a host float: mantissas are aligned,
 combined (add/sub via guard/round/sticky bit alignment; mul via a 24x24-bit
@@ -245,6 +245,53 @@ single-mechanism judgment call, not a per-op invention — the alternative
 (hardcoding round-to-nearest-even for the other four) would contradict the
 one proven mechanism without any corpus evidence either way. None of the five
 writes any `fcr31` bit.
+`CTC1` to FCR31 (binding `cop1_control_v1`, shared with the already-executable
+`CFC1`/`CTC1`-to-FCR0 control rows) is the fifth promoted scalar-COP1 slice
+and a PARTIAL admission rather than a full one. It executes the corpus-proven
+write mask (`fpu_math.hpp`'s `kFcr31ProvenWritableMask` = `0x0181ffff`,
+transcribed row-for-row from `refs/pspautotests/tests/cpu/fpu/fcr.expected`'s
+`updatefcr31` sequence): RM bits `1..0`, flags bits `6..2`, the exception-
+enable field bits `11..7`, cause bits `16..12`, `FCC0` bit `23`, and `FS` bit
+`24` all propagate exactly as written; every other bit (`FO` bit `22`, `FN`
+bit `21`, `FCC1`-`7` bits `31..25`, and reserved bits `20..18`) reads back as
+zero regardless of what is written, and cause bit `17` (`E`, unimplemented
+operation) is deliberately excluded from the mask because `fcr.c`'s own call
+for it is commented out `// Crashes.` — the corpus records that writing it
+is dangerous on real hardware, never what it actually does, so masking it to
+always-zero is the fail-closed choice, not a transcribed one. Each write is a
+full-register overwrite, not a merge with the prior value: `fcr.expected`'s
+own sequence proves this directly (`updatefcr31(0x00000f80)`'s enables-field
+write reads back as exactly `0x00000f80`, not `0x00000ffc`, clearing the
+immediately preceding flags-field write rather than accumulating it). The
+partial admission is the exception-enable field: a write that would leave any
+of bits `11..7` nonzero fails closed with `UnimplementedInstruction` instead
+of executing, because no `fcr.c` row ever arms an enable bit and then
+triggers the corresponding floating-point exception — the write-before-
+floating-point-exception path (an enabled exception actually firing) stays
+corpus-unrepresented (`HW-FPU-001`). The scalar arithmetic family never
+writes cause or flag bits, so an enabled trap on, for example, inexact would
+make real hardware jump to a handler while this runtime would simply return a
+value — invented behavior — hence the gate rather than a silent no-op or a
+guessed trap delivery. Writes with an all-zero enable field execute normally;
+every other field of the write, including cause and flags, still applies
+under the proven mask even when the instruction as a whole is later gated on
+a *different* write's enable bits, because the gate is evaluated once per
+instruction from the raw written word, not accumulated across instructions.
+Integration is confirmed both ways: a `CTC1`-written `RM` is consumed by a
+following `CVT.W.S`, a `CTC1`-written `FS` is consumed by a following
+`MUL.S` flush-to-zero pair, and a `CTC1`-written `FCC0` is consumed by a
+following `BC1T`, so the five previously-promoted scalar-COP1 slices and this
+one now share one live `fcr31`, not five independently seeded copies. Like
+the other four scalar-COP1 slices, this is interpreter-only: the C emitter's
+`cop1_transport_row()` membership list still does not include CTC1-to-FCR31
+(only the `CFC1` control reads and `CTC1`-to-FCR0 are listed there), so the
+two `CTC1`-to-FCR31 first-blocker roots identified earlier in the corpus stay
+blocked, reattributed from `recognized-unimplemented` to `executable` exactly
+as the four prior slices' first-blocker roots were. Firmware word census
+moves from executable `6,983,559` to `6,983,574` and recognized_unimplemented
+`116,854` to `116,839` (+/-15, the firmware's full `ctc1_fcr31` word count);
+metadata_only and unknown are unchanged. Root-plan census
+total/planned/blocked/unattributed hold at `12,951`/`12,783`/`168`/`0`.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
 cannot read, apply, or consume state early. Three independent reviewed
 `HW-IRQ-002` runs promote the 42 exact `MFIC/MTIC rd=0` words only for
@@ -768,26 +815,34 @@ path other than the dedicated barrier operation: the generic begin path gates it
 on an explicit dedicated-ABI declaration, so it cannot retire without the
 barrier-aware epilogue.
 
-The remaining COP1 rows are unaffected. Only `CTC1` to FCR31 stays
-decoder-recognition only and remains fail-closed; the general Main block
-grammar rejects it. Every other scalar COP1 row -- `ABS.S`/`NEG.S`, the 16
-`C.cond.S` compares, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W`,
-and now `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S` -- is executable at the
-ISA/interpreter level (`cop1_sign_v1`/`cop1_compare_v1`/`cop1_convert_v1`/
-`cop1_arith_v1`) but the C emitter's block grammar admits no
-scalar-COP1-arithmetic row for any of the four bindings, so all four promoted
-families still fall through the same recognition-only rejection path here:
-the general Main block grammar rejects them exactly as it rejects
-`CTC1`-to-FCR31. That fail-closed property does not depend on the grammar
+The remaining COP1 rows are unaffected. Every scalar COP1 row -- `ABS.S`/
+`NEG.S`, the 16 `C.cond.S` compares, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/
+`CVT.W.S`/`CVT.S.W`, `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and now
+`CTC1`-to-FCR31 -- is executable at the ISA/interpreter level
+(`cop1_sign_v1`/`cop1_compare_v1`/`cop1_convert_v1`/`cop1_arith_v1`/
+`cop1_control_v1`) but the C emitter's block grammar admits no
+scalar-COP1-arithmetic row for any of the first four bindings, and its
+`cop1_transport_row()` membership list -- which is what makes `cop1_control_v1`'s
+other rows (the pinned `CFC1` reads and `CTC1`-to-FCR0) emitter-admissible --
+still does not list `CTC1`-to-FCR31, so all five
+promoted families still fall through the same emitter-inadmissible rejection
+path here: the general Main block grammar rejects them exactly as it did
+before this slice. That fail-closed property does not depend on the grammar
 alone: the shared execution gate refuses any row whose `ExecutionReadiness`
 is not executable, before any helper's membership list is consulted, so
-widening a membership list cannot admit a recognition-only row on its own;
-for the executable-but-emitter-inadmissible sign, compare, convert, and
-arithmetic rows, it is specifically the absence of a scalar-COP1-arithmetic
-case in the emitter's own dispatch (not the shared gate) that keeps them out
-of compiled blocks. Such a refusal retains the
-captured fetch so the interpreter replays the instruction precisely, which is
-what distinguishes it from the wrong-helper protocol rejection above.
+widening a membership list cannot admit a recognition-only row on its own --
+but `CTC1`-to-FCR31 is no longer a recognition-only row, so that gate no
+longer refuses it. It is refused purely because the emitter's own grammar and
+the guarded transport helper's own admitted-list both omit it: for the
+sign/compare/convert/arithmetic families, and for `CTC1`-to-FCR31 exercised
+directly against the guarded transport helper (bypassing the emitter, which
+would never emit such a call), the same guarded operation's `reject_exact_
+opcode` path fires -- a generated-code protocol violation, since invoking an
+exact helper for a row it does not implement is a defect, not an ordinary
+interpreter-fallback request. Such a refusal abandons the captured fetch
+(the wrong-exact-opcode protocol violation), unlike a genuine
+`ExecutionReadiness` gate refusal, which retains the captured fetch so the
+interpreter can replay the instruction precisely.
 `BC1F/T/FL/TL` remain a separate tranche; being branches, they
 need the delay and likely-annul machinery rather than this transport shape.
 

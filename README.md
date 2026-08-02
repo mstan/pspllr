@@ -145,6 +145,19 @@ operand magnitude never drives. Every op is RM-aware from `fcr31` bits 1..0,
 the same mechanism `CVT.W.S` already reads; none writes any `fcr31` bit. This
 promotes 18,222 firmware words, yielding 6,983,559 executable and 116,854
 recognized-unimplemented; metadata-only and unknown are unchanged.
+`CTC1`-to-FCR31 (`cop1_control_v1`) is then promoted as a fifth scalar-COP1
+slice, and a PARTIAL admission: it executes the corpus-proven write mask
+transcribed row-for-row from `fcr.expected`'s `updatefcr31` sequence (RM
+bits `1..0`, flags `6..2`, the exception-enable field `11..7`, cause
+`16..12`, `FCC0` bit `23`, and `FS` bit `24` all propagate exactly as
+written; every other bit reads back as zero) as a full-register overwrite,
+but any write that would leave an exception-enable bit nonzero fails closed
+as `UnimplementedInstruction` instead of executing, because no `fcr.c` row
+ever arms an enable bit and then triggers the corresponding floating-point
+exception -- the write-before-floating-point-exception path stays
+corpus-unrepresented (`HW-FPU-001`). This promotes 15 firmware words,
+yielding 6,983,574 executable and 116,839 recognized-unimplemented;
+metadata-only and unknown are unchanged.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

@@ -181,8 +181,10 @@ struct CMainBlockPlanResult final {
 // the same uninterpreted-word and CU1-first contract, so they are admitted as
 // ordinary non-memory delays alongside MFIC and MTIC rather than as memory
 // delays. The remaining COP1 rows — single-precision arithmetic, unary,
-// conversion, comparison, and CTC1 to FCR31 — are decoder-recognition only
-// and are not admitted here.
+// conversion, comparison, and CTC1 to FCR31 — are interpreter-executable ISA
+// rows but are not admitted here: the emitter's own dispatch has no case for
+// any of their bindings (cop1_sign_v1/cop1_compare_v1/cop1_convert_v1/
+// cop1_arith_v1/cop1_control_v1's CTC1-FCR31 variant), not a readiness gate.
 // BEQL/BNEL execute that guarded delay only when taken and atomically annul it
 // otherwise. Memory, including likely-branch memory delays, and terminal
 // control are delegated to exact guarded runtime operations which derive all

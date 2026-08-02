@@ -3,12 +3,15 @@
 //
 // The earlier one-off census grouped blocking words by major opcode. That
 // conflates disjoint populations: opcode 0x11 is the COP1 major opcode, and
-// the ISA table splits it into executable rows (MFC1, MTC1, MOV.S, the pinned
-// CFC1 control reads, CTC1 to FCR0, and the BC1 branches) and rows that are
-// decoder-recognition only (single-precision arithmetic, the unary and
-// conversion forms, every C.cond.S comparison, and CTC1 to FCR31). Only the
-// executable rows are candidates for emitter admission; admitting the others
-// would attach semantics the project has not measured.
+// the ISA table splits it into rows the C emitter admits (MFC1, MTC1, MOV.S,
+// the pinned CFC1 control reads, and CTC1 to FCR0) and rows that are
+// executable at the ISA/interpreter level but not admitted into any compiled
+// block (single-precision arithmetic, the unary and conversion forms, every
+// C.cond.S comparison, and CTC1 to FCR31 -- the last gated fail-closed on any
+// write that would enable a floating-point exception). Only the
+// emitter-admitted rows are candidates for further emitter work; admitting
+// the rest would attach semantics the project has not measured for the
+// compiled tier specifically (the interpreter has already measured them).
 //
 // So this reports the mnemonic and execution readiness of each blocking word
 // rather than its opcode field, which is the resolution the prioritisation

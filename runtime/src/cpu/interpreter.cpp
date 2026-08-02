@@ -330,6 +330,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kCfc1Fcr28:
     case allegrex::InstructionId::kCfc1Fcr31:
     case allegrex::InstructionId::kCtc1Fcr0:
+    case allegrex::InstructionId::kCtc1Fcr31:
     case allegrex::InstructionId::kBc1f:
     case allegrex::InstructionId::kBc1t:
     case allegrex::InstructionId::kBc1fl:
@@ -933,6 +934,40 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
                        : 0U);
         state.write_gpr(gpr, value);
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kCtc1Fcr31: {
+      // CTC1-to-FCR31: the fifth promoted scalar-COP1 slice, and a PARTIAL
+      // admission. The corpus-proven write mask (fpu_math.hpp's
+      // kFcr31ProvenWritableMask, transcribed from fcr.expected's
+      // updatefcr31 sequence) always executes as a full-register write --
+      // every bit outside the mask reads back as zero, matching hardware.
+      // A write that would leave any exception-ENABLE bit (bits 11..7)
+      // nonzero fails closed instead: fcr.c never arms an enable and then
+      // triggers the corresponding trap, so the write-before-floating-point-
+      // exception path stays corpus-unrepresented (HW-FPU-001). Our
+      // arithmetic ops never write cause/flag bits, so an enabled trap on
+      // (e.g.) inexact would make real hardware jump to a handler while this
+      // runtime simply returns a value -- invented behavior -- hence the
+      // gate. Writes with zero enables execute; writes that would set one or
+      // more enables fault rather than silently discard the requested trap
+      // arming.
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto written = state.read_gpr(gpr);
+      if ((written & fpu::kFcr31EnableFieldMask) != 0U) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "CTC1 FCR31 write would enable a floating-point "
+                     "exception, which is corpus-unrepresented",
+                     decoded.diagnostic);
+      }
+      state.cop1.fcr31 = written & fpu::kFcr31ProvenWritableMask;
       linear_advance(state, old_next_pc);
       break;
     }

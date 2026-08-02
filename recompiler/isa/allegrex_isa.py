@@ -355,8 +355,10 @@ ROWS = [
     ],
     Row("cvtsw", 0x46800020, (FS, FD), vectors=v(0x46800020),
         **COP1_CONVERT_EXEC),
-    # PSP hardware pins FCR0 and FCR25-28/31 reads. Unsupported control
-    # indices and CTC1-to-FCR31 stay unknown until FP trap state is modeled.
+    # PSP hardware pins FCR0 and FCR25-28/31 reads. CTC1-to-FCR31 executes
+    # the corpus-proven write mask (fcr.expected); a write that would leave
+    # any exception-ENABLE bit nonzero fails closed instead, since the
+    # write-before-floating-point-exception path stays corpus-unrepresented.
     Row("cfc1_fcr0", 0x44400000, (RT,), ("main",), vectors=v(0x44400000),
         **COP1_CONTROL_EXEC),
     Row("cfc1_fcr25", 0x4440C800, (RT,), ("main",), vectors=v(0x4440C800),
@@ -371,8 +373,8 @@ ROWS = [
         **COP1_CONTROL_EXEC),
     Row("ctc1_fcr0", 0x44C00000, (RT,), ("main",), vectors=v(0x44C00000),
         **COP1_CONTROL_EXEC),
-    Row("ctc1_fcr31", 0x44C0F800, (RT,), ("main",),
-        "recognized_unimplemented", vectors=v(0x44C0F800)),
+    Row("ctc1_fcr31", 0x44C0F800, (RT,), ("main",), vectors=v(0x44C0F800),
+        **COP1_CONTROL_EXEC),
     Row("bc1f", 0x45000000, (IMM,), control="branch",
         vectors=v(0x45000000), **COP1_BRANCH_EXEC),
     Row("bc1t", 0x45010000, (IMM,), control="branch",

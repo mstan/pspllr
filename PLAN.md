@@ -993,6 +993,34 @@ recognized_unimplemented 135,076 to 116,854 (+18,222 = adds 6,090 + subs
 unchanged. 14-PRX corpus: executable +203 (adds 49 + subs 56 + muls 80 +
 divs 16 + sqrts 2). Emitter admission of the arithmetic family — the last
 remaining scalar COP1 gap — remains future work.
+`CTC1`-to-FCR31 (`cop1_control_v1`) is a fifth scalar-COP1 slice and a
+PARTIAL admission: the corpus-proven write mask (`fcr.expected`'s
+`updatefcr31` sequence; RM `1..0`, flags `6..2`, enables `11..7`, cause
+`16..12`, `FCC0` bit `23`, `FS` bit `24` all propagate exactly as written,
+every other bit reads back as zero) always executes as a full-register
+overwrite, but a write that would leave any exception-enable bit (`11..7`)
+nonzero fails closed with `UnimplementedInstruction` instead, because no
+`fcr.c` row ever arms an enable and then triggers the corresponding
+floating-point exception — the write-before-floating-point-exception path
+stays corpus-unrepresented (`HW-FPU-001`). This is again interpreter-only:
+the emitter's `cop1_transport_row()` membership list still omits
+`CTC1`-to-FCR31 (only the pinned `CFC1` reads and `CTC1`-to-FCR0 are listed),
+so the two `CTC1`-to-FCR31 first-blocker roots identified earlier stay
+blocked, reattributed from `recognized-unimplemented` to `executable`.
+Re-measuring after the promotion confirms total/planned/blocked/unattributed
+hold at 12,951/12,783/168/0. Firmware word census moves from executable
+6,983,559 to 6,983,574 and recognized_unimplemented 116,854 to 116,839
+(+/-15, the firmware's full `ctc1_fcr31` word count); metadata_only and
+unknown are unchanged. 14-PRX corpus: `ctc1_fcr31`'s 5 words were already
+counted as executable-family COP1-control words before this slice (the
+14-PRX census pins `cfc1_fcr0`/`cfc1_fcr25`-`28`/`cfc1_fcr31`/`ctc1_fcr0`/
+`ctc1_fcr31` together), so the corpus's readiness totals move only insofar
+as `ctc1_fcr31` itself reattributes from `recognized_unimplemented` to
+`executable` (580 to 575 recognized-unimplemented, 352316 to 352321
+executable, total unchanged at 352896). Emitter admission of CTC1-to-FCR31
+and the rest of scalar COP1 remains future work; the write-before-
+floating-point-exception path (an enabled exception actually firing) remains
+a separate, still-open gap under `HW-FPU-001`.
 `SYNC` is then admitted as a third terminal class, the barrier terminal, on an
 explicit decision to state the stop in the grammar rather than let it happen
 implicitly. Its barrier revokes the block's own dispatch authority, so its

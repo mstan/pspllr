@@ -124,6 +124,39 @@ enum class RoundingMode : std::uint8_t {
   return (fcr31 & (1U << 24U)) != 0U;
 }
 
+// FCR31 write mask, transcribed from refs/pspautotests/tests/cpu/fpu/fcr.c's
+// updatefcr31() sequence and fcr.expected's read-back values. Each
+// updatefcr31() call is a full-register CTC1 write (there is no software-side
+// read-modify-write), so every field outside this mask reads back as zero
+// regardless of what was written, and every field inside it reads back
+// exactly as written: RM bits 1..0 ("Update rounding mode" writes 0x00000003,
+// reads back 0x00000003), flags bits 6..2 ("Update flags" 0x0000007c ->
+// 0x0000007c, clearing the previously-written RM bits, which proves the
+// write is a full overwrite, not a merge), enables bits 11..7 ("Update
+// enables" 0x00000f80 -> 0x00000f80), cause bits 16..12 ("Update cause"
+// 0x0001f000 -> 0x0001f000), FCC0 bit 23 ("Update FCC" 0x00800000 ->
+// 0x00800000), and FS bit 24 ("Update flushing (FS)" 0x01000000 ->
+// 0x01000000). FO bit 22, FN bit 21, FCC1-7 bits 31..25, and reserved bits
+// 20..18 always read back as zero no matter what is written ("Update
+// flushing (FO)"/"(FN)", "Update FCC1-7", and "Update unknown" all reduce to
+// fcr31 == 0x00000000). Cause bit 17 (E, unimplemented operation) is
+// deliberately excluded from the mask rather than transcribed as writable:
+// fcr.c's own call for it, updatefcr31(0x00020000), is commented out with
+// "// Crashes.", so hardware behavior for that bit is corpus-dangerous and
+// never actually measured; masking it to always-zero is the fail-closed
+// choice, not a corpus-proven one.
+constexpr std::uint32_t kFcr31ProvenWritableMask = 0x0181FFFFU;
+
+// FCR31 bits 11..7 (the exception-enable field). No fcr.c row ever arms an
+// enable bit and then triggers the corresponding floating-point exception --
+// the enable-field corpus row (0x00000f80) only proves the bits read back,
+// never that hardware traps on a subsequent arithmetic op -- so a CTC1 write
+// that would leave any enable bit set is corpus-unrepresented
+// write-before-FPE territory (HW-FPU-001) rather than a proven no-op. The
+// interpreter fails closed on it instead of silently arming a trap this
+// runtime can never fire.
+constexpr std::uint32_t kFcr31EnableFieldMask = 0x00000F80U;
+
 // CVT.W.S/TRUNC.W.S/CEIL.W.S/FLOOR.W.S: convert a raw single-precision word
 // to a raw signed-32-bit integer word, entirely from the bit pattern (no
 // host float/int cast, which cannot express PSP's per-op rounding rule and

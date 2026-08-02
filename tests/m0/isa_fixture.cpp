@@ -490,9 +490,9 @@ int main() {
   check(ctc1_fcr31.status == DecodeStatus::kDecoded &&
             ctc1_fcr31.instruction != nullptr &&
             ctc1_fcr31.instruction->readiness ==
-                ExecutionReadiness::kRecognizedUnimplemented &&
-            !execution_gate(ctc1_fcr31, gate_diagnostic),
-        "CTC1 FCR31 did not remain loudly execution-gated");
+                ExecutionReadiness::kExecutable &&
+            execution_gate(ctc1_fcr31, gate_diagnostic),
+        "CTC1 FCR31 did not promote to executable ISA readiness");
   check(decode_main(0x45040000u).status == DecodeStatus::kUnknown,
         "BC1 accepted a reserved condition-selector encoding");
   check(decode_media_engine(0x44420000u).status ==
