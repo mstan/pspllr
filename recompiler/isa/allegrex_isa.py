@@ -146,6 +146,10 @@ COP1_COMPARE_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_compare_v1",
 }
+COP1_CONVERT_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_convert_v1",
+}
 COP1_CONTROL_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_control_v1",
@@ -290,8 +294,14 @@ ROWS = [
     # FCC0 (fcr31 bit 23) from a transcribed corpus predicate table, take no
     # NaN gate (unlike the sign ops, NaN operands ARE corpus-represented for
     # compares), and never touch any other fcr31 bit -- flag/cause/enable
-    # semantics stay open under HW-FPU-001. Remaining unary/conversion/
-    # arithmetic rows stay recognition-only pending later slices.
+    # semantics stay open under HW-FPU-001. TRUNC.W.S/CEIL.W.S/FLOOR.W.S/
+    # CVT.W.S/CVT.S.W (functions 0x0D/0x0E/0x0F/0x24 and format-20 function
+    # 0x20) are the third promoted slice: bit-exact W.S/S.W conversions
+    # (cop1_convert_v1) with a transcribed corpus rounding/saturation table;
+    # CVT.W.S reads fcr31 bits 1..0 for its rounding mode, the other three
+    # apply a fixed rule; none writes fcr31. Remaining unary/arithmetic rows
+    # (ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S) stay recognition-only pending later
+    # slices.
     *[
         cop1_blocked_row(name, 0x46000000 | function, (FT, FS, FD))
         for function, name in (
@@ -310,6 +320,12 @@ ROWS = [
         cop1_blocked_row(name, 0x46000000 | function, (FS, FD))
         for function, name in (
             (0x04, "sqrts"),
+        )
+    ],
+    *[
+        Row(name, 0x46000000 | function, (FS, FD),
+            vectors=v(0x46000000 | function), **COP1_CONVERT_EXEC)
+        for function, name in (
             (0x0D, "truncws"), (0x0E, "ceilws"), (0x0F, "floorws"),
             (0x24, "cvtws"),
         )
@@ -328,7 +344,8 @@ ROWS = [
             (0x3E, "cles"), (0x3F, "cngts"),
         )
     ],
-    cop1_blocked_row("cvtsw", 0x46800020, (FS, FD)),
+    Row("cvtsw", 0x46800020, (FS, FD), vectors=v(0x46800020),
+        **COP1_CONVERT_EXEC),
     # PSP hardware pins FCR0 and FCR25-28/31 reads. Unsupported control
     # indices and CTC1-to-FCR31 stay unknown until FP trap state is modeled.
     Row("cfc1_fcr0", 0x44400000, (RT,), ("main",), vectors=v(0x44400000),
@@ -578,6 +595,7 @@ SEMANTICS_BINDINGS = (
     "cop1_move_v1",
     "cop1_sign_v1",
     "cop1_compare_v1",
+    "cop1_convert_v1",
     "cop1_control_v1",
     "cop1_branch_v1",
     "vfpu_transport_v1",

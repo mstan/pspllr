@@ -944,6 +944,28 @@ executable 6,957,164 to 6,959,975 and recognized_unimplemented 143,249 to
 140,438 (+/-2,811 = ceqs 629 + cults 2 + cngls 1 + clts 1,618 + cles 561);
 metadata_only and unknown are unchanged. Emitter admission of the compare
 family (or the rest of scalar arithmetic) remains future work.
+`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W` are the third promoted
+scalar-COP1 slice, `cop1_convert_v1`: bit-exact W.S/S.W conversion between a
+raw single-precision word and a raw signed-32-bit integer word, with the
+saturation/rounding table for the four W.S rows transcribed row-for-row from
+`fpu.expected`'s `testConvert` corpus (28 values) and `CVT.W.S` alone reading
+its rounding mode from `fcr31` bits 1..0 (verified against `fpu.c`'s
+`cvtws()`, which writes its `rm` argument straight into those bits via
+`ctc1`); `CVT.S.W` is spec transcription from the MIPS IV `CVT.fmt`
+description, not a corpus measurement. This is again interpreter-only: the C
+emitter's block grammar admits no scalar-COP1-convert row, so the `CVT.S.W`
+21 first-blocker roots identified above stay blocked exactly as before,
+reattributed from `recognized-unimplemented` to `executable`;
+`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S` contribute no first-blocker roots in this
+corpus (like `ABS.S`), so their words do not appear in the blocked breakdown
+at all. Re-measuring after the promotion confirms
+total/planned/blocked/unattributed hold at 12,951/12,783/168/0. Firmware
+word census moves from executable 6,959,975 to 6,965,337 and
+recognized_unimplemented 140,438 to 135,076 (+5,362 = truncws 1,728 + ceilws
+3 + floorws 10 + cvtws 0 + cvtsw 3,621); metadata_only and unknown are
+unchanged. 14-PRX corpus: executable +46 (truncws 15 + ceilws 1 + floorws 1
++ cvtws 1 + cvtsw 28). Emitter admission of the convert family (or the rest
+of scalar arithmetic) remains future work.
 `SYNC` is then admitted as a third terminal class, the barrier terminal, on an
 explicit decision to state the stop in the grammar rather than let it happen
 implicitly. Its barrier revokes the block's own dispatch authority, so its

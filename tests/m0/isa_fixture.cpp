@@ -364,11 +364,6 @@ int main() {
       {0x460208C2u, "muls", 0xFFE0003Fu},
       {0x460208C3u, "divs", 0xFFE0003Fu},
       {0x46000844u, "sqrts", 0xFFFF003Fu},
-      {0x4600084Du, "truncws", 0xFFFF003Fu},
-      {0x4600084Eu, "ceilws", 0xFFFF003Fu},
-      {0x4600084Fu, "floorws", 0xFFFF003Fu},
-      {0x46000864u, "cvtws", 0xFFFF003Fu},
-      {0x46800860u, "cvtsw", 0xFFFF003Fu},
   };
   for (const auto& vector : blocked_cop1_vectors) {
     const auto main = decode_main(vector.word);
@@ -423,6 +418,39 @@ int main() {
               execution_gate(main, gate_diagnostic) &&
               execution_gate(media_engine, gate_diagnostic),
           "C.cond.S row lost its promoted executable cop1_compare_v1 contract");
+  }
+  // TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W are the third promoted
+  // scalar-COP1 slice: bound to cop1_convert_v1, shared by Main and ME like
+  // ABS.S/NEG.S/C.cond.S. The first four share format 16 (S) and the
+  // (FS, FD) operand shape with ABS.S/NEG.S; CVT.S.W alone uses format 20
+  // (W) -- same operand shape and mask, different fixed format bits.
+  struct ExecutableConvertVector {
+    std::uint32_t word;
+    std::string_view name;
+  };
+  constexpr ExecutableConvertVector convert_vectors[] = {
+      {0x4600084Du, "truncws"}, {0x4600084Eu, "ceilws"},
+      {0x4600084Fu, "floorws"}, {0x46000864u, "cvtws"},
+      {0x46800860u, "cvtsw"},
+  };
+  for (const auto& vector : convert_vectors) {
+    const auto main = decode_main(vector.word);
+    const auto media_engine = decode_media_engine(vector.word);
+    check(main.status == DecodeStatus::kDecoded &&
+              media_engine.status == DecodeStatus::kDecoded &&
+              main.instruction != nullptr &&
+              media_engine.instruction == main.instruction &&
+              main.instruction->mnemonic == vector.name &&
+              main.instruction->mask == 0xFFFF003Fu &&
+              main.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              main.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop1ConvertV1 &&
+              canonical_encoding(main) == vector.word &&
+              execution_gate(main, gate_diagnostic) &&
+              execution_gate(media_engine, gate_diagnostic),
+          "W.S/S.W conversion row lost its promoted executable "
+          "cop1_convert_v1 contract");
   }
   for (const std::uint32_t word :
        {0x46010804u, 0x4601080Du, 0x46810820u,

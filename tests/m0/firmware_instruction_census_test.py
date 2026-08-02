@@ -167,9 +167,9 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 6959975,
+            "executable": 6965337,
             "metadata_only": 16639,
-            "recognized_unimplemented": 140438,
+            "recognized_unimplemented": 135076,
             "unknown": 1158724,
         })
         self.assertEqual(

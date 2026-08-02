@@ -118,6 +118,17 @@ from `fpu.expected`'s `testCompare` matrix. Unlike `ABS.S`/`NEG.S`, NaN
 operands are corpus-represented for compares, so there is no NaN gate. This
 promotes 2,811 firmware words, yielding 6,959,975 executable and 140,438
 recognized-unimplemented; metadata-only and unknown are unchanged.
+`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W` are then promoted as
+the third scalar-COP1 slice, `cop1_convert_v1`: bit-exact W.S/S.W conversion
+between a raw single-precision word and a raw signed-32-bit integer word,
+transcribed row-for-row from `fpu.expected`'s `testConvert` corpus (NaN and
+`+infinity` saturate to `2147483647`, `-infinity` saturates to
+`-2147483648`); `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S` apply a fixed rounding
+rule, and `CVT.W.S` alone reads its rounding mode from `fcr31` bits 1..0.
+`CVT.S.W` is spec transcription from the MIPS IV `CVT.fmt` description rather
+than a corpus measurement. None of the five rows writes any `fcr31` bit. This
+promotes 5,362 firmware words, yielding 6,965,337 executable and 135,076
+recognized-unimplemented; metadata-only and unknown are unchanged.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

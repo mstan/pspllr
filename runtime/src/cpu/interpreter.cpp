@@ -313,6 +313,11 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kCnges:
     case allegrex::InstructionId::kCles:
     case allegrex::InstructionId::kCngts:
+    case allegrex::InstructionId::kTruncws:
+    case allegrex::InstructionId::kCeilws:
+    case allegrex::InstructionId::kFloorws:
+    case allegrex::InstructionId::kCvtws:
+    case allegrex::InstructionId::kCvtsw:
     case allegrex::InstructionId::kCfc1Fcr0:
     case allegrex::InstructionId::kCfc1Fcr25:
     case allegrex::InstructionId::kCfc1Fcr26:
@@ -708,6 +713,73 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       } else {
         state.cop1.fcr31 &= ~kFcc0Bit;
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kTruncws:
+    case allegrex::InstructionId::kCeilws:
+    case allegrex::InstructionId::kFloorws:
+    case allegrex::InstructionId::kCvtws: {
+      // TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S: the third promoted scalar-COP1
+      // slice. All four convert a raw single word to a raw signed-32-bit
+      // integer word (fpu_math.hpp's convert_s_to_w), never through a host
+      // float/int cast. NaN results are corpus-proven (fpu.expected: NaN
+      // saturates to 2147483647 for every one of these ops), so unlike
+      // ABS.S/NEG.S there is no NaN gate. TRUNC/CEIL/FLOOR always apply
+      // their fixed rounding rule regardless of FCR31; only CVT.W.S reads
+      // the current rounding mode from fcr31 bits 1..0 (verified against
+      // fpu.c's cvtws()/fpu.expected's rounding-mode rows). None of the four
+      // write fcr31.
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto source = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto operand = state.read_fpr(source);
+      fpu::RoundingMode rm;
+      switch (id) {
+        case allegrex::InstructionId::kTruncws:
+          rm = fpu::RoundingMode::kRoundToZero;
+          break;
+        case allegrex::InstructionId::kCeilws:
+          rm = fpu::RoundingMode::kRoundUp;
+          break;
+        case allegrex::InstructionId::kFloorws:
+          rm = fpu::RoundingMode::kRoundDown;
+          break;
+        case allegrex::InstructionId::kCvtws:
+        default:
+          rm = fpu::rounding_mode_from_fcr31(state.cop1.fcr31);
+          break;
+      }
+      const auto result = fpu::convert_s_to_w(operand, rm);
+      state.write_fpr(destination, result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kCvtsw: {
+      // CVT.S.W: the fifth row of the third promoted scalar-COP1 slice.
+      // Converts a raw signed-32-bit integer word to a raw single word
+      // (fpu_math.hpp's convert_w_to_s), applying the current fcr31
+      // rounding mode per the MIPS IV CVT.fmt specification (not directly
+      // corpus-exercised; see convert_w_to_s). Every int32 magnitude is
+      // representable, so there is no saturation/NaN case. fcr31 is read,
+      // never written.
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto source = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto operand = state.read_fpr(source);
+      const auto rm = fpu::rounding_mode_from_fcr31(state.cop1.fcr31);
+      const auto result = fpu::convert_w_to_s(operand, rm);
+      state.write_fpr(destination, result);
       linear_advance(state, old_next_pc);
       break;
     }

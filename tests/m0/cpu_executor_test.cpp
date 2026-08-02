@@ -530,6 +530,24 @@ constexpr std::uint32_t cop1_compare_s(const std::uint8_t cond,
          (static_cast<std::uint32_t>(fs) << 11U);
 }
 
+// TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S: format-16 (S), same (FS, FD) shape
+// as ABS.S/NEG.S, distinguished by the funct field (0x0D/0x0E/0x0F/0x24).
+constexpr std::uint32_t cop1_convert_w_s(const std::uint32_t function,
+                                         const std::uint8_t destination,
+                                         const std::uint8_t source) {
+  return 0x46000000U | function |
+         (static_cast<std::uint32_t>(source) << 11U) |
+         (static_cast<std::uint32_t>(destination) << 6U);
+}
+
+// CVT.S.W: format-20 (W), the only member of the scalar-COP1 convert slice
+// with a different fmt field (20 rather than 16).
+constexpr std::uint32_t cop1_cvt_s_w(const std::uint8_t destination,
+                                     const std::uint8_t source) {
+  return 0x46800020U | (static_cast<std::uint32_t>(source) << 11U) |
+         (static_cast<std::uint32_t>(destination) << 6U);
+}
+
 constexpr std::uint32_t cop1_control(const bool write,
                                      const std::uint8_t gpr,
                                      const std::uint8_t control) {
@@ -869,7 +887,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 145U &&
+  check(executable == 150U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCfs) &&
@@ -889,6 +907,14 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kCnges) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCles) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCngts) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kTruncws) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kCeilws) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kFloorws) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCvtws) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCvtsw) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -1834,6 +1860,242 @@ void test_cop1_scalar_compare_family() {
             not_taken.read_gpr(5U) == 9U &&
             not_taken.pc == not_taken_fallthrough_pc,
         "compare->BC1F took the branch when FCC0 was set");
+}
+
+void test_cop1_scalar_convert_family() {
+  // TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W are the third promoted
+  // scalar-COP1 slice. Every W.S expected value below is transcribed
+  // verbatim from refs/pspautotests/tests/cpu/fpu/fpu.expected's
+  // testConvert corpus (the `cvt.w.s <value>, <RM>: <n>` /
+  // `trunc.w.s`/`floor.w.s`/`ceil.w.s` rows over the 28-value corpus).
+  // CVT.S.W is not directly exercised by fpu.c; its expected words are
+  // computed by hand from the IEEE-754/MIPS-IV CVT.fmt specification (see
+  // fpu_math.hpp's convert_w_to_s) and cross-checked against a standalone
+  // build of the same fpu_math.hpp helpers.
+  constexpr std::uint32_t base = 0x4800U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+
+  // funct 0x0D/0x0E/0x0F/0x24 in format 16 (S); RM only matters for CVT.W.S.
+  constexpr std::uint32_t kFunctTrunc = 0x0DU;
+  constexpr std::uint32_t kFunctCeil = 0x0EU;
+  constexpr std::uint32_t kFunctFloor = 0x0FU;
+  constexpr std::uint32_t kFunctCvtWS = 0x24U;
+
+  constexpr std::uint32_t kHalf = 0x3f000000U;         // 0.5
+  constexpr std::uint32_t kOneAndHalf = 0x3fc00000U;    // 1.5
+  constexpr std::uint32_t kTwoAndHalf = 0x40200000U;    // 2.5
+  constexpr std::uint32_t kThreeAndHalf = 0x40600000U;  // 3.5
+  constexpr std::uint32_t kNegHalf = 0xbf000000U;       // -0.5
+  constexpr std::uint32_t kNegOneAndHalf = 0xbfc00000U; // -1.5
+  constexpr std::uint32_t kNegTwoAndHalf = 0xc0200000U; // -2.5
+  constexpr std::uint32_t kNegThreeAndHalf = 0xc0600000U;  // -3.5
+  constexpr std::uint32_t kPointOne = 0x3dcccccdU;      // 0.1
+  constexpr std::uint32_t kNegPointOne = 0xbdcccccdU;   // -0.1
+  constexpr std::uint32_t kInfinity = 0x7f800000U;
+  constexpr std::uint32_t kNegInfinity = 0xff800000U;
+  constexpr std::uint32_t kQuietNan = 0x7fc00000U;
+  constexpr std::uint32_t kNegQuietNan = 0xffc00000U;
+  constexpr std::int32_t kIntMax = 2147483647;
+  constexpr std::int32_t kIntMin = static_cast<std::int32_t>(0x80000000U);
+
+  struct WsCase final {
+    std::uint32_t operand;
+    // cvt.w.s under RINT_0/CAST_1/CEIL_2/FLOOR_3 (fcr31 RM bits 0..3), then
+    // the fixed-rounding trunc/floor/ceil results.
+    std::int32_t cvt_rn;
+    std::int32_t cvt_rz;
+    std::int32_t cvt_rup;
+    std::int32_t cvt_rdown;
+    std::int32_t trunc;
+    std::int32_t floor;
+    std::int32_t ceil;
+  };
+  // Every row transcribed from fpu.expected lines 1682-1877.
+  constexpr WsCase kCases[] = {
+      // Ties: RN-even evidence (0.5->0 even, 1.5->2 even, 2.5->2 even,
+      // 3.5->4 even; negative ties mirror the same even-magnitude rule).
+      {kHalf, 0, 0, 1, 0, 0, 0, 1},
+      {kOneAndHalf, 2, 1, 2, 1, 1, 1, 2},
+      {kTwoAndHalf, 2, 2, 3, 2, 2, 2, 3},
+      {kThreeAndHalf, 4, 3, 4, 3, 3, 3, 4},
+      {kNegHalf, 0, 0, 0, -1, 0, -1, 0},
+      {kNegOneAndHalf, -2, -1, -1, -2, -1, -2, -1},
+      {kNegTwoAndHalf, -2, -2, -2, -3, -2, -3, -2},
+      {kNegThreeAndHalf, -4, -3, -3, -4, -3, -4, -3},
+      // Non-tie fractions, both signs.
+      {kPointOne, 0, 0, 1, 0, 0, 0, 1},
+      {kNegPointOne, 0, 0, 0, -1, 0, -1, 0},
+      // Saturation: NaN (quiet, either sign) matches +infinity; -infinity
+      // saturates to INT_MIN. Every rounding mode and every op agrees.
+      {kInfinity, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax},
+      {kNegInfinity, kIntMin, kIntMin, kIntMin, kIntMin, kIntMin, kIntMin, kIntMin},
+      {kQuietNan, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax},
+      {kNegQuietNan, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax, kIntMax},
+  };
+  // fpu.c's 28-value testConvert corpus tops out at 1000.0f; it has no
+  // finite-magnitude row that overflows int32 range (the exponent>=31
+  // saturation path in convert_s_to_w is a documented generalization from
+  // the infinity/NaN corpus rows, not a directly measured corpus value, so
+  // it is intentionally not asserted here as a "corpus" row).
+
+  SparseMemory memory;
+  memory.map_zero(base, 0x600U);
+  std::uint32_t cursor = base;
+  pcpu::Interpreter interpreter;
+  for (const auto& convert_case : kCases) {
+    // cvt.w.s under each of the four RM encodings, seeded directly into
+    // fcr31 bits 1..0 (CTC1 to FCR31 remains blocked, so the harness seeds
+    // state the same way test_cop1_control_and_branch_family does).
+    const std::int32_t cvt_expected[4] = {
+        convert_case.cvt_rn, convert_case.cvt_rz, convert_case.cvt_rup,
+        convert_case.cvt_rdown};
+    for (std::uint32_t rm = 0U; rm < 4U; ++rm) {
+      memory.put_word(cursor, cop1_convert_w_s(kFunctCvtWS, 5U, 4U));
+      pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+      exec.cop0.status = cu1;
+      exec.cop1.fcr31 = rm;  // FCC0 and every other bit clear.
+      exec.write_fpr(4U, convert_case.operand);
+      const auto result = interpreter.step(exec, memory);
+      check(result.status == pcpu::StepStatus::Retired &&
+                static_cast<std::int32_t>(exec.read_fpr(5U)) ==
+                    cvt_expected[rm] &&
+                exec.cop1.fcr31 == rm,
+            "CVT.W.S diverged from the transcribed corpus rounding table or "
+            "wrote fcr31");
+      cursor += 4U;
+    }
+    // TRUNC.W.S/FLOOR.W.S/CEIL.W.S: fixed rounding, insensitive to a seeded
+    // nonzero RM (seed the opposite-looking RM, RUP=2, to prove it is
+    // ignored) and to a nonzero FCC0/other fcr31 bits.
+    constexpr std::uint32_t kSeededFcr31 = 0x00800002U;  // FCC0 set, RM=RUP.
+    struct FixedCase final {
+      std::uint32_t function;
+      std::int32_t expected;
+      const char* label;
+    };
+    const FixedCase fixed_cases[] = {
+        {kFunctTrunc, convert_case.trunc, "TRUNC.W.S"},
+        {kFunctFloor, convert_case.floor, "FLOOR.W.S"},
+        {kFunctCeil, convert_case.ceil, "CEIL.W.S"},
+    };
+    for (const auto& fixed_case : fixed_cases) {
+      memory.put_word(cursor, cop1_convert_w_s(fixed_case.function, 7U, 6U));
+      pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+      exec.cop0.status = cu1;
+      exec.cop1.fcr31 = kSeededFcr31;
+      exec.write_fpr(6U, convert_case.operand);
+      const auto result = interpreter.step(exec, memory);
+      check(result.status == pcpu::StepStatus::Retired &&
+                static_cast<std::int32_t>(exec.read_fpr(7U)) ==
+                    fixed_case.expected &&
+                exec.cop1.fcr31 == kSeededFcr31,
+            std::string(fixed_case.label) +
+                " diverged from its fixed-rounding corpus row or was "
+                "perturbed by a seeded RM/fcr31 bit");
+      cursor += 4U;
+    }
+  }
+
+  // CVT.S.W: int32 -> single, RM-aware per the MIPS IV CVT.fmt
+  // specification (fpu_math.hpp's convert_w_to_s). Expected words computed
+  // by hand from IEEE-754: zero and small exact integers need no rounding;
+  // INT_MAX/INT_MIN and 0x02000003 exercise the mantissa-overflow and
+  // round-to-nearest-even paths beyond the 24-bit exact range.
+  struct SwCase final {
+    std::uint32_t operand;
+    std::uint32_t expected;
+    const char* label;
+  };
+  constexpr SwCase kSwCases[] = {
+      {0x00000000U, 0x00000000U, "0"},
+      {0x00000001U, 0x3f800000U, "1"},
+      {0xffffffffU, 0xbf800000U, "-1"},
+      {0x00000005U, 0x40a00000U, "5"},
+      {0xfffffffbU, 0xc0a00000U, "-5"},
+      {0x7fffffffU, 0x4f000000U, "INT_MAX (rounds up to 2147483648.0)"},
+      {0x80000000U, 0xcf000000U, "INT_MIN (exact, -2147483648.0)"},
+      {0x02000003U, 0x4c000001U, "0x02000003 RN-even beyond 2^24"},
+  };
+  for (const auto& sw_case : kSwCases) {
+    memory.put_word(cursor, cop1_cvt_s_w(9U, 8U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = 0U;  // RN, the corpus-implied default rounding mode.
+    exec.write_fpr(8U, sw_case.operand);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(9U) == sw_case.expected && exec.cop1.fcr31 == 0U,
+          std::string("CVT.S.W(") + sw_case.label +
+              ") diverged from its hand-computed IEEE-754 word or wrote "
+              "fcr31");
+    cursor += 4U;
+  }
+
+  // CU1-disabled: CpU entry before any transfer/effect, matching the
+  // ABS.S/NEG.S/C.cond.S idiom, exercised once per row of the five-op
+  // family.
+  struct DisabledCase final {
+    std::uint32_t word;
+    const char* label;
+  };
+  const DisabledCase disabled_cases[] = {
+      {cop1_convert_w_s(kFunctTrunc, 11U, 10U), "TRUNC.W.S"},
+      {cop1_convert_w_s(kFunctCeil, 11U, 10U), "CEIL.W.S"},
+      {cop1_convert_w_s(kFunctFloor, 11U, 10U), "FLOOR.W.S"},
+      {cop1_convert_w_s(kFunctCvtWS, 11U, 10U), "CVT.W.S"},
+      {cop1_cvt_s_w(11U, 10U), "CVT.S.W"},
+  };
+  for (const auto& disabled_case : disabled_cases) {
+    memory.put_word(cursor, disabled_case.word);
+    pcpu::CpuState disabled(pcpu::CoreId::Main, cursor);
+    disabled.cop0.bad_virtual_address = 0x12345678U;
+    disabled.cop0.cause = 2U << 28U;
+    disabled.cop1.fcr31 = 0x0055aa00U;
+    disabled.write_fpr(10U, 0x11223344U);
+    disabled.write_fpr(11U, 0x55667788U);
+    disabled.in_delay_slot = true;
+    disabled.delay_slot_owner_pc = cursor - 4U;
+    check(interpreter.step(disabled, memory).status ==
+                  pcpu::StepStatus::ExceptionEntered &&
+              ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+              ((disabled.cop0.cause >> 28U) & 3U) == 1U &&
+              disabled.cop0.bad_virtual_address == 0x12345678U &&
+              disabled.cop0.epc == cursor - 4U &&
+              (disabled.cop0.cause & 0x80000000U) != 0U &&
+              disabled.cop1.fcr31 == 0x0055aa00U &&
+              disabled.read_fpr(10U) == 0x11223344U &&
+              disabled.read_fpr(11U) == 0x55667788U,
+          std::string("delay-slot CU1-disabled ") + disabled_case.label +
+              " changed state or missed CpU EPC/BD/CE");
+    cursor += 4U;
+  }
+
+  // Shared ME COP1 profile: the convert family executes identically off the
+  // Main core, like ABS.S/NEG.S/C.cond.S.
+  SparseMemory me_memory;
+  me_memory.map_zero(base, 0x20U);
+  me_memory.put_word(base, cop1_convert_w_s(kFunctTrunc, 13U, 12U));
+  me_memory.put_word(base + 4U, cop1_cvt_s_w(15U, 14U));
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu1;
+  media_engine.cop1.fcr31 = 0U;
+  media_engine.write_fpr(12U, kOneAndHalf);
+  media_engine.write_fpr(14U, 5U);
+  check(interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            static_cast<std::int32_t>(media_engine.read_fpr(13U)) == 1 &&
+            interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(15U) == 0x40a00000U,
+        "shared ME COP1 profile did not execute the W.S/S.W convert family");
+
+  check(interpreter.supports(psprecomp::allegrex::InstructionId::kTruncws) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCeilws) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kFloorws) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCvtws) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCvtsw),
+        "convert family missing from interpreter support table");
 }
 
 void test_cop1_control_and_branch_family() {
@@ -4702,6 +4964,7 @@ int main() {
     test_cop1_raw_transport_and_unusable_exception();
     test_cop1_scalar_sign_family();
     test_cop1_scalar_compare_family();
+    test_cop1_scalar_convert_family();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();
