@@ -24,6 +24,8 @@ constexpr char kLsuId[] = "pspautotests/cpu/lsu/lsu.prx";
 constexpr char kAluId[] = "pspautotests/cpu/cpu_alu/cpu_alu.prx";
 constexpr char kBranchId[] =
     "pspautotests/cpu/cpu_alu/cpu_branch.prx";
+constexpr char kBranch2Id[] =
+    "pspautotests/cpu/cpu_alu/cpu_branch2.prx";
 constexpr std::uint32_t kSentinel = 0x0badf00cU;
 
 void check(const bool condition, const std::string& message) {
@@ -142,6 +144,24 @@ void test_registered_fixtures() {
         "cpu_branch relocated digest: " +
             branch.final_state.provenance.post_relocation_digest);
   check_budget_edges(PSP_CPU_BRANCH_PRX, kBranchId, 191U, branch);
+
+  const auto branch2_expected = read_file(PSP_CPU_BRANCH2_EXPECTED);
+  check(branch2_expected.size() == 16459U &&
+            digest(branch2_expected) ==
+                "beb98627ec48e2123a4cfe75e8e982019190a4b1b59e23a403eac78f46b5302d",
+        "cpu_branch2 expected-output artifact identity changed");
+  const auto branch2 =
+      pcorpus::run_registered(PSP_CPU_BRANCH2_PRX, kBranch2Id, 25069U, 16459U);
+  check_completion_frontier(branch2, 25069U, 1460U);
+  check(branch2.transcript == branch2_expected &&
+            digest(branch2.transcript) ==
+                "beb98627ec48e2123a4cfe75e8e982019190a4b1b59e23a403eac78f46b5302d",
+        "cpu_branch2 transcript did not match its byte-exact oracle");
+  check(branch2.final_state.provenance.post_relocation_digest ==
+            "sha256:relocated-image-v1:323880508c252d146cb3d3a2d02c4f3249751af673da553f169f4676af0e16d1",
+        "cpu_branch2 relocated digest: " +
+            branch2.final_state.provenance.post_relocation_digest);
+  check_budget_edges(PSP_CPU_BRANCH2_PRX, kBranch2Id, 25069U, branch2, 16459U);
 }
 
 class MutatedArtifact final {
@@ -2964,6 +2984,66 @@ void test_cpu_branch_policy_rejections() {
         "cpu_branch transcript budget leaked a partial lowercase format");
 }
 
+void test_cpu_branch2_policy_rejections() {
+  const auto expected = read_file(PSP_CPU_BRANCH2_EXPECTED);
+  check(expected.size() == 16459U,
+        "cpu_branch2 rejection oracle has an unexpected size");
+
+  const auto grammar = pcorpus::run_rejection_probe(
+      PSP_CPU_BRANCH2_PRX, kBranch2Id, 1U,
+      pcorpus::RejectionProbe::FormatGrammarMismatch, 16459U);
+  check(grammar.status == pcorpus::RunStatus::ManifestMismatch &&
+            grammar.instructions == 0U && grammar.output_calls == 0U &&
+            grammar.transcript.empty(),
+        "cpu_branch2 accepted a grammar/format mismatch");
+
+  // The registered fixture's first format rule ("%s:\n") is the very first
+  // semihost call cpu_branch2 makes (measured: 18 instructions in), so
+  // corrupting it must reject before any output is committed.
+  for (const auto value : {pcorpus::RejectionProbe::DisallowedFormatAddress,
+                           pcorpus::RejectionProbe::FormatContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_CPU_BRANCH2_PRX, kBranch2Id, 100U, value, 16459U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.instructions == 18U && result.output_calls == 0U &&
+              result.transcript.empty() && result.final_state.pc == 0x08810d08U,
+          "cpu_branch2 format allowlist was broadened or committed partially");
+  }
+  const auto short_transcript =
+      pcorpus::run_registered(PSP_CPU_BRANCH2_PRX, kBranch2Id, 100U, 4U);
+  check(short_transcript.status == pcorpus::RunStatus::OutputRejected &&
+            short_transcript.instructions == 18U &&
+            short_transcript.output_calls == 0U &&
+            short_transcript.transcript.empty(),
+        "cpu_branch2 transcript budget leaked a partial first format");
+
+  // The first registered static string ("followed") is first read as a `%s`
+  // argument on the third semihost call (measured: 75 instructions in, after
+  // two successful calls), so corrupting it must reject there without
+  // disturbing the first two committed calls.
+  for (const auto value :
+       {pcorpus::RejectionProbe::DisallowedStaticStringAddress,
+        pcorpus::RejectionProbe::StaticStringContentMismatch}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_CPU_BRANCH2_PRX, kBranch2Id, 100U, value, 16459U);
+    check(result.status == pcorpus::RunStatus::OutputRejected &&
+              result.instructions == 75U && result.output_calls == 2U &&
+              result.final_state.pc == 0x08810d08U &&
+              result.transcript == expected.substr(0U, 17U),
+          "cpu_branch2 static-string rejection was broadened or committed "
+          "partially");
+  }
+
+  MutatedArtifact mutated(PSP_CPU_BRANCH2_PRX, "psprecomp-cpu-branch2-mutated");
+  const auto stale =
+      pcorpus::run_registered(mutated.path(), kBranch2Id, 1U, 16459U);
+  check(stale.status == pcorpus::RunStatus::ManifestMismatch &&
+            stale.instructions == 0U && stale.output_calls == 0U &&
+            stale.transcript.empty() &&
+            stale.detail.find("SHA-256") != std::string::npos,
+        "same-size cpu_branch2 artifact with stale content was accepted");
+}
+
 void test_cpu_alu_policy_rejections() {
   const auto expected = read_file(PSP_CPU_ALU_EXPECTED);
   check(expected.size() == 33489U,
@@ -3052,6 +3132,7 @@ int main() {
     test_registry_and_input_rejections();
     test_descriptor_and_boundary_rejections();
     test_cpu_branch_policy_rejections();
+    test_cpu_branch2_policy_rejections();
     test_cpu_alu_policy_rejections();
     std::cout << "Registered strict corpus runner tests passed\n";
     return 0;

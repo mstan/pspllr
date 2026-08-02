@@ -146,8 +146,16 @@ NUL-inclusive guest strings, and its exact internal `putchar` entry admits
 only LF. The third lane pins `cpu_alu/cpu_branch.prx`, enters relative address
 `0x063c`, and admits only its nine exact single-argument lowercase `%08x`
 strings at the one internal formatter boundary. It has no synthetic putchar
-target. These are separate typed policies, not a configurable or
-general-purpose `printf` host service.
+target. The fourth lane pins `cpu_alu/cpu_branch2.prx`, enters relative
+address `0x8cd0`, and admits eight exact format addresses built from an
+ordered `%s`/`%d` token grammar (`GenericTokens`): each slot is independently
+either a registered, unpadded static string or a signed 32-bit decimal, up to
+four slots per format, read from the same pinned `a1..a3`/`t0` four-word PSP
+EABI lane already used by the hex grammar. Thirty-six distinct guest strings
+(nineteen branch/jump mnemonics, eight `PRINT_BRANCH` flag phrases, and nine
+`BRRO`/`BRO` macro-argument names) are the only accepted `%s` arguments. Its
+exact internal `putchar` entry admits only LF. These are separate typed
+policies, not a configurable or general-purpose `printf` host service.
 
 The return sentinel is aligned and outside every installed segment, import,
 and semihost boundary. Imports win boundary classification. Semihost entry and
@@ -160,10 +168,13 @@ have typed, pre-effect exits. The LSU lane retires exactly 2,557 instructions.
 The `cpu_alu` lane retires exactly 106,273 instructions, makes 2,763 output
 calls, and matches its 33,489-byte, 83-line expected artifact byte for byte.
 The branch lane retires exactly 191 instructions/cycles, makes nine output
-calls, and matches its 239-byte expected artifact byte for byte. Their N-1
-budgets stop before completion and N/N+1 results are identical.
+calls, and matches its 239-byte expected artifact byte for byte. The
+`cpu_branch2` lane retires exactly 25,069 instructions/cycles, makes 1,460
+output calls (1,204 formatted plus 256 LF `putchar` calls), and matches its
+16,459-byte expected artifact byte for byte. Their N-1 budgets stop before
+completion and N/N+1 results are identical.
 
-All three resolved test-main closures reach an aligned return sentinel without an
+All four resolved test-main closures reach an aligned return sentinel without an
 import or ISA rejection. This is CPU/memory execution evidence, not full PRX
 execution: startup, threads, imports, kernel behavior, and the rest of `.text`
 do not run. In particular, MFIC/MTIC words elsewhere in LSU are outside these

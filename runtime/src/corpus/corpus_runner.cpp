@@ -47,6 +47,14 @@ enum class FormatKind : std::uint8_t {
   LeftAlignedStaticString8,
   Unsigned64Decimal,
   Hex64Lower16,
+  // An ordered sequence of up to four `%s`/`%d` slots interspersed with
+  // literal text, each slot independently either a registered static string
+  // (no left-alignment/padding, unlike LeftAlignedStaticString8) or a signed
+  // 32-bit decimal. Slot N reads guest register a1+N (5+N), matching the
+  // pinned four-word PSP EABI lane already used by Hex32. Introduced for
+  // cpu_branch2, whose semihost calls mix `%s` and `%d` tokens within one
+  // format string (measured via live interpreter execution, not assumed).
+  GenericTokens,
 };
 
 struct FormatRule final {
@@ -448,6 +456,33 @@ bool append_unsigned_decimal(std::string& output, std::uint64_t value,
   return true;
 }
 
+bool append_signed_decimal32(std::string& output, const std::uint32_t raw,
+                             const std::size_t maximum) {
+  const auto value = static_cast<std::int32_t>(raw);
+  std::array<char, 11> reversed{};
+  std::size_t count = 0U;
+  if (value == std::numeric_limits<std::int32_t>::min()) {
+    static constexpr char kMin[] = "-2147483648";
+    if (output.size() > maximum || maximum - output.size() < sizeof(kMin) - 1U) {
+      return false;
+    }
+    output.append(kMin, sizeof(kMin) - 1U);
+    return true;
+  }
+  const bool negative = value < 0;
+  std::uint32_t magnitude =
+      negative ? static_cast<std::uint32_t>(-value) : static_cast<std::uint32_t>(value);
+  do {
+    reversed[count++] = static_cast<char>('0' + magnitude % 10U);
+    magnitude /= 10U;
+  } while (magnitude != 0U);
+  const auto needed = count + (negative ? 1U : 0U);
+  if (output.size() > maximum || maximum - output.size() < needed) return false;
+  if (negative) output.push_back('-');
+  while (count != 0U) output.push_back(reversed[--count]);
+  return true;
+}
+
 bool append_bytes(std::string& output, const std::string& bytes,
                   const std::size_t maximum) {
   if (output.size() > maximum || maximum - output.size() < bytes.size()) {
@@ -726,6 +761,57 @@ bool format_output_call(pmm::MachineMemory& memory, pc::CpuState& state,
       }
       break;
     }
+    case FormatKind::GenericTokens: {
+      std::size_t argument = 0U;
+      for (std::size_t index = 0; index < rule->bytes.size(); ++index) {
+        const auto character = static_cast<std::uint8_t>(rule->bytes[index]);
+        if (character != static_cast<std::uint8_t>('%')) {
+          if (staged.size() == staged_budget) {
+            detail = "transcript limit reached";
+            return false;
+          }
+          staged.push_back(static_cast<char>(character));
+          continue;
+        }
+        if (index + 1U >= rule->bytes.size() ||
+            (rule->bytes[index + 1U] != 's' && rule->bytes[index + 1U] != 'd')) {
+          detail = "registered output policy has a truncated token";
+          return false;
+        }
+        if (argument >= 4U) {
+          detail = "output format exceeds the pinned four-word PSP EABI lane";
+          return false;
+        }
+        const auto value = state.read_gpr(static_cast<std::uint8_t>(5U + argument));
+        if (rule->bytes[index + 1U] == 's') {
+          const auto* string_rule = find_static_string_rule(fixture, value);
+          if (string_rule == nullptr ||
+              !verify_static_string(memory, state, value, *string_rule, detail)) {
+            if (string_rule == nullptr) {
+              detail =
+                  "static string argument is outside the registered allowlist";
+            }
+            return false;
+          }
+          if (!append_bytes(staged, string_rule->bytes, staged_budget)) {
+            detail = "transcript limit reached";
+            return false;
+          }
+        } else {
+          if (!append_signed_decimal32(staged, value, staged_budget)) {
+            detail = "transcript limit reached";
+            return false;
+          }
+        }
+        ++index;
+        ++argument;
+      }
+      if (argument != rule->argument_count) {
+        detail = "registered output policy argument count is inconsistent";
+        return false;
+      }
+      break;
+    }
   }
   const auto call_size = staged.size();
   if (call_size > static_cast<std::size_t>(
@@ -793,6 +879,11 @@ FormatRule decimal64_rule(const std::uint32_t rva, const char* bytes) {
 
 FormatRule hex64_rule(const std::uint32_t rva, const char* bytes) {
   return {rva, bytes, FormatKind::Hex64Lower16, HexCase::Lower, 1U};
+}
+
+FormatRule tokens_rule(const std::uint32_t rva, const char* bytes,
+                       const std::uint8_t arguments) {
+  return {rva, bytes, FormatKind::GenericTokens, HexCase::Upper, arguments};
 }
 
 FixtureDescriptor lsu_fixture() {
@@ -1379,6 +1470,20 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
         byte += 3U;
       }
       if (parsed_arguments != rule.argument_count) return false;
+    } else if (rule.kind == FormatKind::GenericTokens) {
+      if (rule.argument_count == 0U || rule.argument_count > 4U) return false;
+      std::size_t parsed_arguments = 0U;
+      for (std::size_t byte = 0; byte < rule.bytes.size(); ++byte) {
+        if (rule.bytes[byte] != '%') continue;
+        if (byte + 1U >= rule.bytes.size() ||
+            (rule.bytes[byte + 1U] != 's' && rule.bytes[byte + 1U] != 'd')) {
+          return false;
+        }
+        if (rule.bytes[byte + 1U] == 's') needs_static_strings = true;
+        ++parsed_arguments;
+        ++byte;
+      }
+      if (parsed_arguments != rule.argument_count) return false;
     } else {
       const char* token = nullptr;
       if (rule.kind == FormatKind::LeftAlignedStaticString8) {
@@ -1426,6 +1531,60 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
   return true;
 }
 
+FixtureDescriptor cpu_branch2_fixture() {
+  FixtureDescriptor fixture;
+  fixture.artifact_id = "pspautotests/cpu/cpu_alu/cpu_branch2.prx";
+  fixture.artifact_sha256 =
+      "f10654c472a9fe49c21c8042c3920f3895fb968885d30822a28de9bffde00464";
+  fixture.relocated_image_digest =
+      "sha256:relocated-image-v1:323880508c252d146cb3d3a2d02c4f3249751af673da553f169f4676af0e16d1";
+  fixture.artifact_size = 194290U;
+  fixture.load_address = 0x08804000U;
+  fixture.test_main_relative_address = 0x8cd0U;
+  fixture.semihost_output_relative_address = 0xcd08U;
+  fixture.semihost_putchar_relative_address = 0xcd9cU;
+  fixture.test_main_fingerprint = {
+      0x8cd0U, {{0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U}}};
+  fixture.semihost_output_fingerprint = {
+      0xcd08U, {{0x27bdffd0U, 0xafa60018U, 0x00803021U, 0x3c040882U}}};
+  fixture.semihost_putchar_fingerprint = {
+      0xcd9cU, {{0x00802821U, 0x3c040882U, 0x8c846f7cU, 0x0a206067U}}};
+  fixture.has_putchar = true;
+  fixture.maximum_format_bytes = 32U;
+  fixture.maximum_transcript_bytes = 16459U;
+  fixture.formats = {
+      tokens_rule(0x20accU, "%s:\n", 1U),
+      tokens_rule(0x20af8U, "  %s %d, %d: ", 3U),
+      tokens_rule(0x20a68U, "%s, ", 1U),
+      tokens_rule(0x20ac8U, "%s", 1U),
+      tokens_rule(0x20ad8U, "  %s: ", 1U),
+      tokens_rule(0x20b08U, "  %s %s, %s: ", 3U),
+      tokens_rule(0x20b88U, "  %s %d: ", 2U),
+      tokens_rule(0x20b94U, "  %s %s: ", 2U),
+  };
+  fixture.static_strings = {
+      {0x20a54U, "followed"},           {0x20a60U, "skipped"},
+      {0x20a70U, "set ra"},             {0x20a78U, "ignored ra"},
+      {0x20a84U, "ran delay slot"},     {0x20a94U, "skipped delay slot"},
+      {0x20aa8U, "used delay ra"},      {0x20ab8U, "used link ra"},
+      {0x20ad4U, "jr"},                 {0x20ae0U, "jalr"},
+      {0x20ae8U, "jal"},                {0x20aecU, "j"},
+      {0x20af0U, "bnel"},               {0x20b18U, "C_ZERO"},
+      {0x20b20U, "C_ONE"},              {0x20b28U, "C_NEGONE"},
+      {0x20b34U, "C_S16_MAX"},          {0x20b40U, "C_S16_MIN"},
+      {0x20b4cU, "C_S32_MAX"},          {0x20b58U, "C_S32_MIN"},
+      {0x20b64U, "C_GARBAGE1"},         {0x20b70U, "C_GARBAGE2"},
+      {0x20b7cU, "bne"},                {0x20b80U, "bltzall"},
+      {0x20ba0U, "bltzal"},             {0x20ba8U, "bltzl"},
+      {0x20bb0U, "bltz"},               {0x20bb8U, "blezl"},
+      {0x20bc0U, "blez"},               {0x20bc8U, "bgtzl"},
+      {0x20bd0U, "bgtz"},               {0x20bd8U, "bgezall"},
+      {0x20be0U, "bgezal"},             {0x20be8U, "bgez"},
+      {0x20bf0U, "beql"},               {0x20bf8U, "beq"},
+  };
+  return fixture;
+}
+
 std::optional<FixtureDescriptor> registered_fixture(
     const std::string& artifact_id) {
   if (artifact_id == "pspautotests/cpu/lsu/lsu.prx") return lsu_fixture();
@@ -1434,6 +1593,9 @@ std::optional<FixtureDescriptor> registered_fixture(
   }
   if (artifact_id == "pspautotests/cpu/cpu_alu/cpu_branch.prx") {
     return cpu_branch_fixture();
+  }
+  if (artifact_id == "pspautotests/cpu/cpu_alu/cpu_branch2.prx") {
+    return cpu_branch2_fixture();
   }
   return std::nullopt;
 }

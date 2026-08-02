@@ -266,7 +266,9 @@ target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
   PSP_CPU_ALU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.prx"
   PSP_CPU_ALU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.expected"
   PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
-  PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected")
+  PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected"
+  PSP_CPU_BRANCH2_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.prx"
+  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected")
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
 
