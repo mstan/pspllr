@@ -357,6 +357,15 @@ modules loaded and catalogued (2 failed to load), yielding **12,951 catalog
 roots, of which 12,783 root blocks plan successfully — 98.7 %**. The 168 that do
 not, by blocking row:
 
+A blocked root is not a decode hole, and the two should not be read together.
+Of the 168 below, exactly **one** is a genuine decode hole — the `<undecoded>`
+`MFC0` from CP0 register 22 — meaning a word with no row in the ISA table at all.
+165 are execution-*readiness* gaps, rows the decoder recognises perfectly well
+but that are not execution-ready, and 2 are the planning-window shape artifact
+that implicates no row. Root-level decode holelessness is therefore
+12,950 of 12,951. The `readiness` column below is what separates these cases;
+the root count alone does not.
+
 | blocking row | roots | readiness | status |
 |---|---|---|---|
 | `cfc0` | 46 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
