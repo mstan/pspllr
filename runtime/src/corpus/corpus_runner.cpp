@@ -3970,6 +3970,72 @@ CpuBranchFirstOutputResult service_cpu_branch_ninth_output(
   }
 }
 
+namespace {
+
+FormatKindView format_kind_view(const FormatKind kind,
+                                const HexCase hex_case) noexcept {
+  switch (kind) {
+    case FormatKind::Hex32:
+      return hex_case == HexCase::Upper ? FormatKindView::Hex32Upper
+                                        : FormatKindView::Hex32Lower;
+    case FormatKind::LeftAlignedStaticString8:
+      return FormatKindView::LeftAlignedStaticString8;
+    case FormatKind::Unsigned64Decimal:
+      return FormatKindView::Unsigned64Decimal;
+    case FormatKind::Hex64Lower16:
+      return FormatKindView::Hex64Lower16;
+    case FormatKind::GenericTokens:
+      return FormatKindView::GenericTokens;
+  }
+  return FormatKindView::GenericTokens;
+}
+
+}  // namespace
+
+// A read-only projection of the compiled-in registry, exposed so the offline
+// DEV_ORACLE fixture-measurement tool (tools/fixture_measure) can be checked
+// against the hand-registered constants without either duplicating them by
+// hand in a second source location or exporting the registry's mutable
+// FixtureDescriptor type itself.
+FixtureDescriptorView registered_fixture_view(
+    const std::string& canonical_artifact_id) {
+  FixtureDescriptorView view;
+  const auto fixture = registered_fixture(canonical_artifact_id);
+  if (!fixture) return view;
+  view.found = true;
+  view.artifact_id = fixture->artifact_id;
+  view.artifact_sha256 = fixture->artifact_sha256;
+  view.relocated_image_digest = fixture->relocated_image_digest;
+  view.artifact_size = fixture->artifact_size;
+  view.load_address = fixture->load_address;
+  view.test_main_relative_address = fixture->test_main_relative_address;
+  view.test_main_fingerprint_words = fixture->test_main_fingerprint.words;
+  view.semihost_output_relative_address =
+      fixture->semihost_output_relative_address;
+  view.semihost_output_fingerprint_words =
+      fixture->semihost_output_fingerprint.words;
+  view.has_putchar = fixture->has_putchar;
+  view.semihost_putchar_relative_address =
+      fixture->semihost_putchar_relative_address;
+  view.semihost_putchar_fingerprint_words =
+      fixture->semihost_putchar_fingerprint.words;
+  view.semihost_putchar_value = fixture->semihost_putchar_value;
+  view.maximum_format_bytes = fixture->maximum_format_bytes;
+  view.maximum_transcript_bytes = fixture->maximum_transcript_bytes;
+  view.formats.reserve(fixture->formats.size());
+  for (const auto& rule : fixture->formats) {
+    view.formats.push_back(FormatRuleView{
+        rule.relative_address, rule.bytes,
+        format_kind_view(rule.kind, rule.hex_case), rule.argument_count});
+  }
+  view.static_strings.reserve(fixture->static_strings.size());
+  for (const auto& rule : fixture->static_strings) {
+    view.static_strings.push_back(
+        StaticStringRuleView{rule.relative_address, rule.bytes});
+  }
+  return view;
+}
+
 static RunResult run_internal(const std::string& artifact_path,
                                const FixtureDescriptor& fixture,
                                const std::size_t instruction_budget,

@@ -30,6 +30,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/loadcore")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/corpus"
                    "${CMAKE_CURRENT_BINARY_DIR}/corpus")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/fixture_measure"
+                   "${CMAKE_CURRENT_BINARY_DIR}/fixture_measure")
 endif()
 
 function(psprecomp_m0_test_warnings target)
@@ -272,6 +274,22 @@ target_compile_definitions(psprecomp-corpus-runner-test PRIVATE
 target_compile_features(psprecomp-corpus-runner-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-corpus-runner-test)
 
+add_executable(psprecomp-fixture-measure-test fixture_measure_test.cpp)
+target_link_libraries(psprecomp-fixture-measure-test PRIVATE
+  psprecomp::corpus-runner
+  psprecomp::fixture-measure)
+target_compile_definitions(psprecomp-fixture-measure-test PRIVATE
+  PSP_LSU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.prx"
+  PSP_LSU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/lsu/lsu.expected"
+  PSP_CPU_ALU_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.prx"
+  PSP_CPU_ALU_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_alu.expected"
+  PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}"
+  PSP_CPU_BRANCH_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch.expected"
+  PSP_CPU_BRANCH2_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.prx"
+  PSP_CPU_BRANCH2_EXPECTED="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/cpu_alu/cpu_branch2.expected")
+target_compile_features(psprecomp-fixture-measure-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-fixture-measure-test)
+
 add_executable(psprecomp-cpu-branch-c-emitter-generate
   cpu_branch_c_emitter_generate.cpp)
 target_link_libraries(psprecomp-cpu-branch-c-emitter-generate PRIVATE
@@ -394,6 +412,7 @@ if(COMMAND psprecomp_register_target)
     endif()
   endforeach()
   psprecomp_register_target(psprecomp-corpus-runner-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-fixture-measure-test ROLE DEV_ORACLE)
   foreach(_target IN ITEMS
       psprecomp-cpu-branch-c-emitter-generate
       psprecomp-compiled-cpu-branch-generated-c
@@ -439,6 +458,7 @@ add_test(NAME psprecomp-cosim-checkpoint
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
+add_test(NAME psprecomp-fixture-measure COMMAND psprecomp-fixture-measure-test)
 add_test(NAME psprecomp-compiled-cpu-branch
   COMMAND psprecomp-compiled-cpu-branch-test)
 # The complete twenty-seven-block cosimulation takes ~1300-1500 s of CPU on

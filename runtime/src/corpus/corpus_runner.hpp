@@ -2,6 +2,7 @@
 
 #include "cpu_state.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -367,5 +368,61 @@ struct PreparedCpuBranchFirstBlock final {
     std::size_t instruction_budget,
     RejectionProbe probe,
     std::size_t transcript_budget = 4096U);
+
+// The exact classification an output format string is pinned under. Mirrors
+// the private FixtureDescriptor's FormatKind/HexCase pair one-for-one; kept
+// as a distinct public enum so the registry's internal representation stays
+// free to change without breaking this read-only projection.
+enum class FormatKindView : std::uint8_t {
+  Hex32Upper,
+  Hex32Lower,
+  LeftAlignedStaticString8,
+  Unsigned64Decimal,
+  Hex64Lower16,
+  GenericTokens,
+};
+
+struct FormatRuleView final {
+  std::uint32_t relative_address{};
+  std::string bytes;
+  FormatKindView kind{FormatKindView::Hex32Upper};
+  std::uint8_t argument_count{};
+};
+
+struct StaticStringRuleView final {
+  std::uint32_t relative_address{};
+  std::string bytes;
+};
+
+// A read-only projection of a compiled-in FixtureDescriptor. It exists so an
+// independent offline measurement tool (which measures the same constants
+// live, from bytes, without consulting this registry) can be checked against
+// the hand-registered values without duplicating them by hand in a second
+// place or exporting the registry's mutable internals. `found` is false, and
+// every other field default-initialized, when the artifact ID is not
+// registered.
+struct FixtureDescriptorView final {
+  bool found{};
+  std::string artifact_id;
+  std::string artifact_sha256;
+  std::string relocated_image_digest;
+  std::uint64_t artifact_size{};
+  std::uint32_t load_address{};
+  std::uint32_t test_main_relative_address{};
+  std::array<std::uint32_t, 4> test_main_fingerprint_words{};
+  std::uint32_t semihost_output_relative_address{};
+  std::array<std::uint32_t, 4> semihost_output_fingerprint_words{};
+  bool has_putchar{};
+  std::uint32_t semihost_putchar_relative_address{};
+  std::array<std::uint32_t, 4> semihost_putchar_fingerprint_words{};
+  std::uint8_t semihost_putchar_value{'\n'};
+  std::size_t maximum_format_bytes{};
+  std::size_t maximum_transcript_bytes{};
+  std::vector<FormatRuleView> formats;
+  std::vector<StaticStringRuleView> static_strings;
+};
+
+[[nodiscard]] FixtureDescriptorView registered_fixture_view(
+    const std::string& canonical_artifact_id);
 
 }  // namespace psprecomp::corpus

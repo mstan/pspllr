@@ -78,7 +78,8 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       recompiler/discovery
       tools/census
       runtime/src/loadcore
-      runtime/src/corpus)
+      runtime/src/corpus
+      tools/fixture_measure)
     if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_component}/CMakeLists.txt")
       message(FATAL_ERROR
         "M0 executable specification requested, but ${_component}/CMakeLists.txt is absent")
