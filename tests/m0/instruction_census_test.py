@@ -29,9 +29,9 @@ class InstructionCensusTest(unittest.TestCase):
         self.assertEqual(len(report["programs"]), 14)
         self.assertEqual(report["total_words"], 352896)
         self.assertEqual(report["readiness"], {
-            "executable": 352022,
+            "executable": 352067,
             "metadata_only": 0,
-            "recognized_unimplemented": 874,
+            "recognized_unimplemented": 829,
             "unknown": 0,
         })
         self.assertEqual(

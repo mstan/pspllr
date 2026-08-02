@@ -142,6 +142,10 @@ COP1_SIGN_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_sign_v1",
 }
+COP1_COMPARE_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_compare_v1",
+}
 COP1_CONTROL_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_control_v1",
@@ -281,8 +285,13 @@ ROWS = [
     # ordering, and execution semantics remain a separate hardware tranche.
     # ABS.S/NEG.S are the first promoted slice: both are pure sign-bit
     # operations on the raw FPR word (corpus-covered infinities/signed zeros;
-    # NaN operands fail closed, see cop1_sign_v1). The rest of the family
-    # remains recognition-only pending later slices.
+    # NaN operands fail closed, see cop1_sign_v1). The 16 C.cond.S compares
+    # (functions 0x30-0x3F) are the second promoted slice: they write only
+    # FCC0 (fcr31 bit 23) from a transcribed corpus predicate table, take no
+    # NaN gate (unlike the sign ops, NaN operands ARE corpus-represented for
+    # compares), and never touch any other fcr31 bit -- flag/cause/enable
+    # semantics stay open under HW-FPU-001. Remaining unary/conversion/
+    # arithmetic rows stay recognition-only pending later slices.
     *[
         cop1_blocked_row(name, 0x46000000 | function, (FT, FS, FD))
         for function, name in (
@@ -306,7 +315,8 @@ ROWS = [
         )
     ],
     *[
-        cop1_blocked_row(name, 0x46000000 | function, (FT, FS))
+        Row(name, 0x46000000 | function, (FT, FS),
+            vectors=v(0x46000000 | function), **COP1_COMPARE_EXEC)
         for function, name in (
             (0x30, "cfs"), (0x31, "cuns"),
             (0x32, "ceqs"), (0x33, "cueqs"),
@@ -567,6 +577,7 @@ SEMANTICS_BINDINGS = (
     "cop1_memory_v1",
     "cop1_move_v1",
     "cop1_sign_v1",
+    "cop1_compare_v1",
     "cop1_control_v1",
     "cop1_branch_v1",
     "vfpu_transport_v1",

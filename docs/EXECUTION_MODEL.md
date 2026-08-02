@@ -161,6 +161,24 @@ signaling) fails closed as `UnimplementedInstruction` rather than guessing an
 unmeasured result (`HW-FPU-002`). The CU1 usability gate and shared Main/ME
 profile follow the same contract as `MOV.S`. The remaining unary/conversion/
 comparison scalar rows are unaffected and stay recognition-only.
+The 16 `C.cond.S` compares (functions `0x30`-`0x3F`, binding
+`cop1_compare_v1`) are the second promoted scalar-arithmetic slice. Every one
+of the 16 MIPS-IV predicates (`C.F.S`, `C.UN.S`, `C.EQ.S`, `C.UEQ.S`,
+`C.OLT.S`, `C.ULT.S`, `C.OLE.S`, `C.ULE.S`, `C.SF.S`, `C.NGLE.S`, `C.SEQ.S`,
+`C.NGL.S`, `C.LT.S`, `C.NGE.S`, `C.LE.S`, `C.NGT.S`) writes only `FCC0`
+(`fcr31` bit 23), computed from a bit-exact sign/magnitude integer ordering
+of the two raw FPR words (`runtime/src/cpu/fpu_math.hpp`'s `compare_s`) —
+never a host-float comparison. The predicate truth table is transcribed
+row-for-row from `pspautotests/tests/cpu/fpu/fpu.expected`'s `testCompare`
+matrix, covering ordered pairs, `(NaN, 1.0)`, `(1.0, NaN)`, `(inf, 1.0)`, and
+`(1.0, inf)` for all 16 predicates. Unlike `ABS.S`/`NEG.S`, NaN operands are
+corpus-represented for compares (`testCompare` exercises `NAN` directly
+against every predicate), so there is no NaN gate: every operand class
+executes and always produces a defined `FCC0`. No other `fcr31` bit is
+written by this slice — rounding, flag/cause/enable semantics, and the
+signaling-versus-quiet predicate distinction (funct bit 3) remain open under
+`HW-FPU-001`. This is the read side of the contract `BC1F`/`BC1T`/`BC1FL`/
+`BC1TL` already consume from `fcr31` bit 23.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
 cannot read, apply, or consume state early. Three independent reviewed
 `HW-IRQ-002` runs promote the 42 exact `MFIC/MTIC rd=0` words only for
@@ -684,16 +702,25 @@ path other than the dedicated barrier operation: the generic begin path gates it
 on an explicit dedicated-ABI declaration, so it cannot retire without the
 barrier-aware epilogue.
 
-The remaining COP1 rows are unaffected. Single-precision arithmetic, the
-unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to FCR31
+The remaining COP1 rows are unaffected. Single-precision arithmetic (other
+than `ABS.S`/`NEG.S`), the unary and conversion forms, and `CTC1` to FCR31
 stay decoder-recognition only and remain fail-closed; the general Main block
-grammar rejects them. That fail-closed property does not depend on the grammar
-alone: the shared execution gate refuses any row whose `ExecutionReadiness` is
-not executable, before any helper's membership list is consulted, so widening a
-membership list cannot admit a recognition-only row on its own. Such a refusal
-retains the captured fetch so the interpreter replays the instruction
-precisely, which is what distinguishes it from the wrong-helper protocol
-rejection above. `BC1F/T/FL/TL` remain a separate tranche; being branches, they
+grammar rejects them. `ABS.S`/`NEG.S` and the 16 `C.cond.S` compares are
+executable at the ISA/interpreter level (`cop1_sign_v1`/`cop1_compare_v1`)
+but the C emitter's block grammar admits no scalar-COP1-arithmetic row for
+either binding, so both promoted families still fall through the same
+recognition-only rejection path here: the general Main block grammar rejects
+them exactly as it rejects the still-recognition-only rows. That fail-closed
+property does not depend on the grammar alone: the shared execution gate
+refuses any row whose `ExecutionReadiness` is not executable, before any
+helper's membership list is consulted, so widening a membership list cannot
+admit a recognition-only row on its own; for the executable-but-emitter-
+inadmissible sign and compare rows, it is specifically the absence of a
+scalar-COP1-arithmetic case in the emitter's own dispatch (not the shared
+gate) that keeps them out of compiled blocks. Such a refusal retains the
+captured fetch so the interpreter replays the instruction precisely, which is
+what distinguishes it from the wrong-helper protocol rejection above.
+`BC1F/T/FL/TL` remain a separate tranche; being branches, they
 need the delay and likely-annul machinery rather than this transport shape.
 
 Implementation 326 executes the nested epilogue through a `JR` delay at

@@ -297,6 +297,22 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovs:
     case allegrex::InstructionId::kAbss:
     case allegrex::InstructionId::kNegs:
+    case allegrex::InstructionId::kCfs:
+    case allegrex::InstructionId::kCuns:
+    case allegrex::InstructionId::kCeqs:
+    case allegrex::InstructionId::kCueqs:
+    case allegrex::InstructionId::kColts:
+    case allegrex::InstructionId::kCults:
+    case allegrex::InstructionId::kColes:
+    case allegrex::InstructionId::kCules:
+    case allegrex::InstructionId::kCsfs:
+    case allegrex::InstructionId::kCngles:
+    case allegrex::InstructionId::kCseqs:
+    case allegrex::InstructionId::kCngls:
+    case allegrex::InstructionId::kClts:
+    case allegrex::InstructionId::kCnges:
+    case allegrex::InstructionId::kCles:
+    case allegrex::InstructionId::kCngts:
     case allegrex::InstructionId::kCfc1Fcr0:
     case allegrex::InstructionId::kCfc1Fcr25:
     case allegrex::InstructionId::kCfc1Fcr26:
@@ -602,6 +618,96 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
                               ? fpu::abs_s(operand)
                               : fpu::neg_s(operand);
       state.write_fpr(destination, result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kCfs:
+    case allegrex::InstructionId::kCuns:
+    case allegrex::InstructionId::kCeqs:
+    case allegrex::InstructionId::kCueqs:
+    case allegrex::InstructionId::kColts:
+    case allegrex::InstructionId::kCults:
+    case allegrex::InstructionId::kColes:
+    case allegrex::InstructionId::kCules:
+    case allegrex::InstructionId::kCsfs:
+    case allegrex::InstructionId::kCngles:
+    case allegrex::InstructionId::kCseqs:
+    case allegrex::InstructionId::kCngls:
+    case allegrex::InstructionId::kClts:
+    case allegrex::InstructionId::kCnges:
+    case allegrex::InstructionId::kCles:
+    case allegrex::InstructionId::kCngts: {
+      // C.cond.S: the second promoted scalar-COP1 slice. All 16 predicates
+      // write only FCC0 (fcr31 bit 23), preserving every other fcr31 bit;
+      // flag/cause/enable semantics stay open under HW-FPU-001. Unlike
+      // ABS.S/NEG.S, NaN operands ARE corpus-represented for compares
+      // (refs/pspautotests/tests/cpu/fpu/fpu.expected's testCompare exercises
+      // NAN against every one of the 16 predicates), so there is no NaN
+      // gate here.
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      // Row operand order is (FT, FS): operands[0] is FT (bits 20..16),
+      // operands[1] is FS (bits 15..11). C.cond.S compares FS against FT.
+      const auto ft = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto fs = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto left = state.read_fpr(fs);
+      const auto right = state.read_fpr(ft);
+      const auto ordering = fpu::compare_s(left, right);
+      const bool less = ordering == fpu::CompareResult::kLess;
+      const bool equal = ordering == fpu::CompareResult::kEqual;
+      const bool unordered = ordering == fpu::CompareResult::kUnordered;
+      // MIPS-IV C.cond.S predicate encoding, transcribed and verified
+      // against every row of fpu.expected's testCompare matrix (all 16
+      // predicates over (0,0), (1,1), (1,2), (1,-2), (NAN,1), (inf,1),
+      // (1,NAN), (1,inf)): funct bit 3 selects signaling-vs-quiet exception
+      // behavior only (not implemented here, HW-FPU-001); bit 2 selects
+      // `less`, bit 1 selects `equal`, bit 0 selects `unordered`.
+      bool condition = false;
+      switch (id) {
+        case allegrex::InstructionId::kCfs:
+        case allegrex::InstructionId::kCsfs:
+          condition = false;
+          break;
+        case allegrex::InstructionId::kCuns:
+        case allegrex::InstructionId::kCngles:
+          condition = unordered;
+          break;
+        case allegrex::InstructionId::kCeqs:
+        case allegrex::InstructionId::kCseqs:
+          condition = equal;
+          break;
+        case allegrex::InstructionId::kCueqs:
+        case allegrex::InstructionId::kCngls:
+          condition = equal || unordered;
+          break;
+        case allegrex::InstructionId::kColts:
+        case allegrex::InstructionId::kClts:
+          condition = less;
+          break;
+        case allegrex::InstructionId::kCults:
+        case allegrex::InstructionId::kCnges:
+          condition = less || unordered;
+          break;
+        case allegrex::InstructionId::kColes:
+        case allegrex::InstructionId::kCles:
+          condition = less || equal;
+          break;
+        case allegrex::InstructionId::kCules:
+        case allegrex::InstructionId::kCngts:
+          condition = less || equal || unordered;
+          break;
+        default:
+          break;
+      }
+      constexpr std::uint32_t kFcc0Bit = 1U << 23U;
+      if (condition) {
+        state.cop1.fcr31 |= kFcc0Bit;
+      } else {
+        state.cop1.fcr31 &= ~kFcc0Bit;
+      }
       linear_advance(state, old_next_pc);
       break;
     }

@@ -110,6 +110,14 @@ tranche as pure sign-bit bit-ops on the raw FPR word (`fpu.expected`:
 NaN "just crash[es]" on hardware) and fail closed as `UnimplementedInstruction`
 (`HW-FPU-002`). This promotes 514 firmware words, yielding 6,957,164 executable
 and 143,249 recognized-unimplemented; metadata-only and unknown are unchanged.
+The 16 `C.cond.S` compares (functions `0x30`-`0x3F`) are then promoted as the
+second scalar-COP1 slice, `cop1_compare_v1`: each predicate writes only `FCC0`
+(`fcr31` bit 23) from a bit-exact sign/magnitude integer ordering of the raw
+FPR words, with the full 16-predicate truth table transcribed row-for-row
+from `fpu.expected`'s `testCompare` matrix. Unlike `ABS.S`/`NEG.S`, NaN
+operands are corpus-represented for compares, so there is no NaN gate. This
+promotes 2,811 firmware words, yielding 6,959,975 executable and 140,438
+recognized-unimplemented; metadata-only and unknown are unchanged.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

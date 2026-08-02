@@ -522,6 +522,14 @@ constexpr std::uint32_t cop1_sign_s(const bool negate,
          (static_cast<std::uint32_t>(destination) << 6U);
 }
 
+constexpr std::uint32_t cop1_compare_s(const std::uint8_t cond,
+                                       const std::uint8_t fs,
+                                       const std::uint8_t ft) {
+  return 0x46000030U | (static_cast<std::uint32_t>(cond) & 0xFU) |
+         (static_cast<std::uint32_t>(ft) << 16U) |
+         (static_cast<std::uint32_t>(fs) << 11U);
+}
+
 constexpr std::uint32_t cop1_control(const bool write,
                                      const std::uint8_t gpr,
                                      const std::uint8_t control) {
@@ -861,9 +869,26 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 129U &&
+  check(executable == 145U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCfs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCuns) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCeqs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCueqs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kColts) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCults) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kColes) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCules) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCsfs) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kCngles) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCseqs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCngls) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kClts) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCnges) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCles) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCngts) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -1580,6 +1605,235 @@ void test_cop1_scalar_sign_family() {
             media_engine.read_fpr(2U) == kPosInfinity &&
             media_engine.read_fpr(22U) == kPosOne,
         "shared ME COP1 profile did not execute ABS.S/NEG.S");
+}
+
+void test_cop1_scalar_compare_family() {
+  // The 16 C.cond.S predicates are the second promoted scalar-COP1 slice.
+  // Every expected row below is transcribed verbatim from
+  // refs/pspautotests/tests/cpu/fpu/fpu.expected's testCompare matrix (the
+  // "=== Comparing a, b ===" blocks), not derived from a formula. Unlike
+  // ABS.S/NEG.S, NaN operands ARE corpus-represented for compares, so there
+  // is no NaN gate.
+  using psprecomp::allegrex::InstructionId;
+  constexpr std::uint32_t base = 0x4400U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  constexpr std::uint32_t kFcc0 = 1U << 23U;
+  constexpr std::uint32_t kInfinity = 0x7f800000U;
+  constexpr std::uint32_t kNegInfinity = 0xff800000U;
+  constexpr std::uint32_t kOne = 0x3f800000U;
+  constexpr std::uint32_t kTwo = 0x40000000U;
+  constexpr std::uint32_t kNegTwo = 0xc0000000U;
+  constexpr std::uint32_t kQuietNan = 0x7fc00001U;
+  constexpr std::uint32_t kPosZero = 0x00000000U;
+  constexpr std::uint32_t kNegZero = 0x80000000U;
+
+  // Predicate order matches funct 0x30..0x3F: cfs, cuns, ceqs, cueqs,
+  // colts, cults, coles, cules, csfs, cngles, cseqs, cngls, clts, cnges,
+  // cles, cngts.
+  constexpr InstructionId kPredicateIds[16] = {
+      InstructionId::kCfs,   InstructionId::kCuns,  InstructionId::kCeqs,
+      InstructionId::kCueqs, InstructionId::kColts, InstructionId::kCults,
+      InstructionId::kColes, InstructionId::kCules, InstructionId::kCsfs,
+      InstructionId::kCngles, InstructionId::kCseqs, InstructionId::kCngls,
+      InstructionId::kClts,  InstructionId::kCnges, InstructionId::kCles,
+      InstructionId::kCngts,
+  };
+
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  for (std::uint8_t cond = 0U; cond < 16U; ++cond) {
+    memory.put_word(base + static_cast<std::uint32_t>(cond) * 4U,
+                    cop1_compare_s(cond, 3U, 5U));  // c.<cond>.s f3, f5
+  }
+
+  struct CompareCase final {
+    std::uint32_t left;
+    std::uint32_t right;
+    bool expected[16];
+  };
+  // f, un, eq, ueq, olt, ult, ole, ule, sf, ngle, seq, ngl, lt, nge, le, ngt
+  constexpr CompareCase kCases[] = {
+      // (0.0, 0.0): equal, ordered.
+      {kPosZero, kPosZero,
+       {false, false, true, true, false, false, true, true, false, false,
+        true, true, false, false, true, true}},
+      // (1.0, 1.0): equal, ordered.
+      {kOne, kOne,
+       {false, false, true, true, false, false, true, true, false, false,
+        true, true, false, false, true, true}},
+      // (1.0, 2.0): left < right, ordered.
+      {kOne, kTwo,
+       {false, false, false, false, true, true, true, true, false, false,
+        false, false, true, true, true, true}},
+      // (1.0, -2.0): left > right, ordered.
+      {kOne, kNegTwo,
+       {false, false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false}},
+      // (NaN, 1.0): unordered.
+      {kQuietNan, kOne,
+       {false, true, false, true, false, true, false, true, false, true,
+        false, true, false, true, false, true}},
+      // (inf, 1.0): left > right, ordered.
+      {kInfinity, kOne,
+       {false, false, false, false, false, false, false, false, false,
+        false, false, false, false, false, false, false}},
+      // (1.0, NaN): unordered.
+      {kOne, kQuietNan,
+       {false, true, false, true, false, true, false, true, false, true,
+        false, true, false, true, false, true}},
+      // (1.0, inf): left < right, ordered.
+      {kOne, kInfinity,
+       {false, false, false, false, true, true, true, true, false, false,
+        false, false, true, true, true, true}},
+      // (+0.0, -0.0): IEEE-754 IEEE numeric equality of signed zeros. Not a
+      // corpus row (fpu.c's testCompare only exercises 0.0f, 0.0f), but a
+      // standard-conformance case documented alongside the corpus rows:
+      // the bit patterns differ (0x00000000 vs 0x80000000) yet must compare
+      // equal, exercising compare_s's explicit zero-magnitude special case.
+      {kPosZero, kNegZero,
+       {false, false, true, true, false, false, true, true, false, false,
+        true, true, false, false, true, true}},
+  };
+
+  pcpu::Interpreter interpreter;
+  for (const auto& compare_case : kCases) {
+    for (std::uint8_t cond = 0U; cond < 16U; ++cond) {
+      pcpu::CpuState exec(pcpu::CoreId::Main, base + static_cast<std::uint32_t>(cond) * 4U);
+      exec.cop0.status = cu1;
+      // Seed every bit outside FCC0 with a nonzero pattern so a stray write
+      // to another fcr31 bit is caught.
+      constexpr std::uint32_t kSeed = 0x0181f9ffU;  // bit 23 clear in seed
+      exec.cop1.fcr31 = kSeed;
+      exec.write_fpr(3U, compare_case.left);
+      exec.write_fpr(5U, compare_case.right);
+      const auto result = interpreter.step(exec, memory);
+      check(result.status == pcpu::StepStatus::Retired,
+            "C.cond.S faulted on a corpus-represented operand pair");
+      const bool got = (exec.cop1.fcr31 & kFcc0) != 0U;
+      check(got == compare_case.expected[cond],
+            "C.cond.S FCC0 diverged from the transcribed corpus predicate "
+            "table");
+      check((exec.cop1.fcr31 & ~kFcc0) == (kSeed & ~kFcc0),
+            "C.cond.S wrote a fcr31 bit outside FCC0");
+      check(interpreter.supports(kPredicateIds[cond]),
+            "compare predicate missing from interpreter support table");
+    }
+  }
+
+  // FCC0 must toggle both ways: a true compare followed by a false compare
+  // on the same state must clear the bit it set.
+  memory.put_word(base + 0x40U, cop1_compare_s(0x2U, 6U, 7U));  // c.eq.s
+  memory.put_word(base + 0x44U, cop1_compare_s(0x0U, 6U, 7U));  // c.f.s
+  pcpu::CpuState toggle(pcpu::CoreId::Main, base + 0x40U);
+  toggle.cop0.status = cu1;
+  toggle.cop1.fcr31 = 0U;
+  toggle.write_fpr(6U, kOne);
+  toggle.write_fpr(7U, kOne);
+  check(interpreter.step(toggle, memory).status == pcpu::StepStatus::Retired &&
+            (toggle.cop1.fcr31 & kFcc0) != 0U,
+        "C.EQ.S on equal operands did not set FCC0");
+  check(interpreter.step(toggle, memory).status == pcpu::StepStatus::Retired &&
+            (toggle.cop1.fcr31 & kFcc0) == 0U,
+        "C.F.S did not clear a previously-set FCC0");
+
+  // CU1-disabled: CpU entry before any FCC0 write, matching the ABS.S/NEG.S
+  // and CFC1/CTC1 idiom (delay-slot EPC/BD/CE preserved, fcr31 untouched).
+  memory.put_word(base + 0x48U, cop1_compare_s(0x2U, 8U, 9U));  // c.eq.s
+  pcpu::CpuState disabled(pcpu::CoreId::Main, base + 0x48U);
+  disabled.cop0.bad_virtual_address = 0x12345678U;
+  disabled.cop0.cause = 2U << 28U;
+  disabled.cop1.fcr31 = 0x0055aa00U;
+  disabled.write_fpr(8U, kOne);
+  disabled.write_fpr(9U, kOne);
+  disabled.in_delay_slot = true;
+  disabled.delay_slot_owner_pc = base + 0x44U;
+  check(interpreter.step(disabled, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled.cop0.bad_virtual_address == 0x12345678U &&
+            disabled.cop0.epc == base + 0x44U &&
+            (disabled.cop0.cause & 0x80000000U) != 0U &&
+            disabled.cop1.fcr31 == 0x0055aa00U,
+        "delay-slot CU1-disabled C.cond.S changed fcr31 or missed CpU "
+        "EPC/BD/CE");
+
+  // Shared ME COP1 profile: the compare family executes identically off the
+  // Main core, like ABS.S/NEG.S/MOV.S.
+  SparseMemory me_memory;
+  me_memory.map_zero(base, 4U);
+  me_memory.put_word(base, cop1_compare_s(0xCU, 1U, 2U));  // c.lt.s f1, f2
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu1;
+  media_engine.cop1.fcr31 = 0U;
+  media_engine.write_fpr(1U, kNegInfinity);
+  media_engine.write_fpr(2U, kOne);
+  check(interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            (media_engine.cop1.fcr31 & kFcc0) != 0U,
+        "shared ME COP1 profile did not execute C.cond.S");
+
+  // End-to-end integration: C.cond.S -> BC1T taken / BC1F not-taken. Each
+  // case is compare, branch, delay-slot instruction: three interpreter
+  // steps land on the final architected PC, mirroring the two-step
+  // branch-then-delay-slot idiom used throughout
+  // test_cop1_control_and_branch_family.
+  constexpr std::uint32_t integration_base = base + 0x80U;
+  memory.map_zero(integration_base, 0x60U);
+
+  // Taken case: C.EQ.S on equal operands sets FCC0, so BC1T takes the
+  // branch to branch_pc + 16 after its delay slot executes.
+  constexpr std::uint32_t taken_compare_pc = integration_base;
+  constexpr std::uint32_t taken_branch_pc = taken_compare_pc + 4U;
+  constexpr std::uint32_t taken_delay_pc = taken_branch_pc + 4U;
+  constexpr std::uint32_t taken_target_pc = taken_branch_pc + 16U;
+  memory.put_word(taken_compare_pc, cop1_compare_s(0x2U, 10U, 11U));  // c.eq.s
+  memory.put_word(taken_branch_pc, cop1_branch(0x45010000U, 3));      // bc1t
+  memory.put_word(taken_delay_pc, addiu(4U, 0U, 7));
+  pcpu::CpuState taken(pcpu::CoreId::Main, taken_compare_pc);
+  taken.cop0.status = cu1;
+  taken.write_fpr(10U, kOne);
+  taken.write_fpr(11U, kOne);
+  check(interpreter.step(taken, memory).status == pcpu::StepStatus::Retired &&
+            (taken.cop1.fcr31 & kFcc0) != 0U && taken.pc == taken_branch_pc,
+        "C.EQ.S did not set FCC0 for the BC1T integration case");
+  check(interpreter.step(taken, memory).status == pcpu::StepStatus::Retired &&
+            taken.pc == taken_delay_pc && taken.in_delay_slot &&
+            taken.next_pc == taken_target_pc,
+        "BC1T did not schedule its taken target after FCC0 was set");
+  check(interpreter.step(taken, memory).status == pcpu::StepStatus::Retired &&
+            taken.read_gpr(4U) == 7U && taken.pc == taken_target_pc,
+        "compare->BC1T did not take the branch when FCC0 was set");
+
+  // Not-taken case: C.EQ.S on equal operands sets FCC0, so BC1F does NOT
+  // take the branch; the delay slot still executes and control falls
+  // through to branch_pc + 8.
+  constexpr std::uint32_t not_taken_compare_pc = taken_target_pc + 0x10U;
+  constexpr std::uint32_t not_taken_branch_pc = not_taken_compare_pc + 4U;
+  constexpr std::uint32_t not_taken_delay_pc = not_taken_branch_pc + 4U;
+  constexpr std::uint32_t not_taken_fallthrough_pc = not_taken_branch_pc + 8U;
+  memory.put_word(not_taken_compare_pc, cop1_compare_s(0x2U, 12U, 13U));
+  memory.put_word(not_taken_branch_pc, cop1_branch(0x45000000U, 3));  // bc1f
+  memory.put_word(not_taken_delay_pc, addiu(5U, 0U, 9));
+  pcpu::CpuState not_taken(pcpu::CoreId::Main, not_taken_compare_pc);
+  not_taken.cop0.status = cu1;
+  not_taken.write_fpr(12U, kOne);
+  not_taken.write_fpr(13U, kOne);
+  check(interpreter.step(not_taken, memory).status ==
+                pcpu::StepStatus::Retired &&
+            (not_taken.cop1.fcr31 & kFcc0) != 0U &&
+            not_taken.pc == not_taken_branch_pc,
+        "C.EQ.S did not set FCC0 for the BC1F integration case");
+  check(interpreter.step(not_taken, memory).status ==
+                pcpu::StepStatus::Retired &&
+            not_taken.pc == not_taken_delay_pc && not_taken.in_delay_slot &&
+            not_taken.next_pc == not_taken_fallthrough_pc,
+        "BC1F did not schedule fallthrough after FCC0 was set");
+  check(interpreter.step(not_taken, memory).status ==
+                pcpu::StepStatus::Retired &&
+            not_taken.read_gpr(5U) == 9U &&
+            not_taken.pc == not_taken_fallthrough_pc,
+        "compare->BC1F took the branch when FCC0 was set");
 }
 
 void test_cop1_control_and_branch_family() {
@@ -4447,6 +4701,7 @@ int main() {
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();
     test_cop1_scalar_sign_family();
+    test_cop1_scalar_compare_family();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();

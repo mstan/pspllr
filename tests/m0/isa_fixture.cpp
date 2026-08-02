@@ -368,22 +368,6 @@ int main() {
       {0x4600084Eu, "ceilws", 0xFFFF003Fu},
       {0x4600084Fu, "floorws", 0xFFFF003Fu},
       {0x46000864u, "cvtws", 0xFFFF003Fu},
-      {0x46020830u, "cfs", 0xFFE007FFu},
-      {0x46020831u, "cuns", 0xFFE007FFu},
-      {0x46020832u, "ceqs", 0xFFE007FFu},
-      {0x46020833u, "cueqs", 0xFFE007FFu},
-      {0x46020834u, "colts", 0xFFE007FFu},
-      {0x46020835u, "cults", 0xFFE007FFu},
-      {0x46020836u, "coles", 0xFFE007FFu},
-      {0x46020837u, "cules", 0xFFE007FFu},
-      {0x46020838u, "csfs", 0xFFE007FFu},
-      {0x46020839u, "cngles", 0xFFE007FFu},
-      {0x4602083Au, "cseqs", 0xFFE007FFu},
-      {0x4602083Bu, "cngls", 0xFFE007FFu},
-      {0x4602083Cu, "clts", 0xFFE007FFu},
-      {0x4602083Du, "cnges", 0xFFE007FFu},
-      {0x4602083Eu, "cles", 0xFFE007FFu},
-      {0x4602083Fu, "cngts", 0xFFE007FFu},
       {0x46800860u, "cvtsw", 0xFFFF003Fu},
   };
   for (const auto& vector : blocked_cop1_vectors) {
@@ -403,6 +387,42 @@ int main() {
               !execution_gate(main, gate_diagnostic) &&
               !execution_gate(media_engine, gate_diagnostic),
           "scalar COP1 row lost its exact shared fail-closed contract");
+  }
+  // The 16 C.cond.S compares (functions 0x30-0x3F) are the second promoted
+  // scalar-COP1 slice: bound to cop1_compare_v1, shared by Main and ME like
+  // ABS.S/NEG.S/MOV.S. Unlike the sign family they take (FT, FS) operands
+  // (no destination register: the result is FCC0, fcr31 bit 23).
+  struct ExecutableCompareVector {
+    std::uint32_t word;
+    std::string_view name;
+  };
+  constexpr ExecutableCompareVector compare_vectors[] = {
+      {0x46020830u, "cfs"},   {0x46020831u, "cuns"},
+      {0x46020832u, "ceqs"},  {0x46020833u, "cueqs"},
+      {0x46020834u, "colts"}, {0x46020835u, "cults"},
+      {0x46020836u, "coles"}, {0x46020837u, "cules"},
+      {0x46020838u, "csfs"},  {0x46020839u, "cngles"},
+      {0x4602083Au, "cseqs"}, {0x4602083Bu, "cngls"},
+      {0x4602083Cu, "clts"},  {0x4602083Du, "cnges"},
+      {0x4602083Eu, "cles"},  {0x4602083Fu, "cngts"},
+  };
+  for (const auto& vector : compare_vectors) {
+    const auto main = decode_main(vector.word);
+    const auto media_engine = decode_media_engine(vector.word);
+    check(main.status == DecodeStatus::kDecoded &&
+              media_engine.status == DecodeStatus::kDecoded &&
+              main.instruction != nullptr &&
+              media_engine.instruction == main.instruction &&
+              main.instruction->mnemonic == vector.name &&
+              main.instruction->mask == 0xFFE007FFu &&
+              main.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              main.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop1CompareV1 &&
+              canonical_encoding(main) == vector.word &&
+              execution_gate(main, gate_diagnostic) &&
+              execution_gate(media_engine, gate_diagnostic),
+          "C.cond.S row lost its promoted executable cop1_compare_v1 contract");
   }
   for (const std::uint32_t word :
        {0x46010804u, 0x4601080Du, 0x46810820u,

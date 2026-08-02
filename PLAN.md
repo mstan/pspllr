@@ -926,6 +926,24 @@ roots to their new ISA readiness label, not new unblocking. `ABS.S` contributes
 no first-blocker roots in this corpus, so its 15 corpus words do not appear in
 the blocked breakdown at all. Emitter admission of the sign-bit family (or the
 rest of scalar arithmetic) remains future work.
+The 16 `C.cond.S` compares (functions `0x30`-`0x3F`) are the second promoted
+scalar-COP1 slice, `cop1_compare_v1`: they write only `FCC0` (`fcr31` bit 23)
+from a predicate table transcribed row-for-row against
+`pspautotests/tests/cpu/fpu/fpu.expected`'s `testCompare` matrix, and unlike
+`ABS.S`/`NEG.S` take no NaN gate at all — NaN operands are corpus-represented
+for compares. This is again interpreter-only: the C emitter's block grammar
+admits no scalar-COP1-compare row, so the `CLT.S` 27, `CLE.S` 12, and
+`C.EQ.S` 6 first-blocker roots identified above stay blocked exactly as
+before. Re-measuring after the promotion confirms total/planned/blocked/
+unattributed hold at 12,951/12,783/168/0, and the root-plan census's
+per-mnemonic breakdown now reports those 45 roots under readiness
+`executable` (mnemonics `clts`, `cles`, `ceqs`) instead of
+`recognized-unimplemented` — the same reattribution pattern `NEG.S` showed,
+not new unblocking. Firmware word census moves from
+executable 6,957,164 to 6,959,975 and recognized_unimplemented 143,249 to
+140,438 (+/-2,811 = ceqs 629 + cults 2 + cngls 1 + clts 1,618 + cles 561);
+metadata_only and unknown are unchanged. Emitter admission of the compare
+family (or the rest of scalar arithmetic) remains future work.
 `SYNC` is then admitted as a third terminal class, the barrier terminal, on an
 explicit decision to state the stop in the grammar rather than let it happen
 implicitly. Its barrier revokes the block's own dispatch authority, so its
