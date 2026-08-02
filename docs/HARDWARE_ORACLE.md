@@ -226,11 +226,16 @@ the same method. `CTC0` therefore sits *below* its own noise control, and the
 per-index counts cluster at the same indices in both, so "all 32 indices are
 used" is an artifact rather than a finding. Only reachability-confirmed uses
 count toward `HW-COP0CTL-001`, which today means rooted discovery. That route
-has now been run over every `threadman.prx` root: 49 of 169 reach static
-completion, and every remaining instruction-level obstruction is the same
-`CFC0 rt, $13`. So the reachability-confirmed inventory is exactly one control
-index, not thirty-two, and the committed regression fails if any other
-instruction ever becomes the obstruction.
+has now been run over every `threadman.prx` root: 56 of 169 reach static
+completion (`tests/m0/prx_entry_catalog_test.cpp`,
+`firmware_threadman_discovery_frontier`, `kCompletedRoots`; independently
+reproduced by the `psprecomp-closure-census` tool's full-closure sweep,
+`tools/census/closure_census.cpp`), and every remaining instruction-level
+obstruction is the same `CFC0 rt, $13`, except for one `MFC0` from CP0
+register 22 (`HW-CP0-002`), which is a genuine decode hole rather than a
+recognized-but-unimplemented row. So the reachability-confirmed inventory is
+exactly one control index, not thirty-two, and the committed regression fails
+if any other instruction ever becomes the obstruction.
 
 Architecture manuals, the locked 6.61 firmware, uOFW, pspautotests, and
 independently authored emulators can advance represented surfaces. Emulator

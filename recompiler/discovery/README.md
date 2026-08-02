@@ -490,3 +490,90 @@ exact-partial store contract admitting the 3-byte width with no natural
 alignment. The cached-store-lease path needed no change: it reports
 `Unsupported` for a 3-byte or unaligned request, and the staged transfer falls
 through to the authoritative byte-granular generic store.
+
+## Corpus-wide closure census
+
+`root_plan_census` and the corpus table above answer a narrower question than
+the M0 authoritative-CFG clause needs: they measure only whether a root's
+*first block* plans. The clause (`PLAN.md`, decoder-gate level 2) requires
+that every instruction reachable from an authoritative root decode
+holelessly, which means walking the whole discovery graph to a fixed point,
+not stopping after one block. `psprecomp-closure-census` (`tools/census`,
+`DEV_ORACLE`, `closure_census.cpp`) measures that: for every catalog entry in
+every module it calls `plan_rooted_main_block` ->
+`plan_rooted_discovery_graph` -> one `run_rooted_discovery_worklist` call with
+a caller-owned action budget (default 4000, `--budget=N` override), and
+buckets the terminal status.
+
+    psprecomp-closure-census [--budget=N] <flash0-directory-or-single-prx>
+
+It calls `run_rooted_discovery_worklist` exactly once per root with the whole
+budget rather than looping single actions: the driver already replays the
+supplied graph once at entry and then mutates a live `GraphReplayState` in
+place per action (measured ~170x faster than the earlier full-replay-per-
+action shape), so one call *is* the efficient path.
+
+Every root lands in exactly one of five buckets, asserted: `unplanned` (the
+root's own first block does not plan -- what `root_plan_census` measures in
+isolation), `invalid_graph` (the graph plan or worklist run rejects the
+supplied graph; not expected for a freshly minted root and tracked separately
+so a regression here is visible rather than silently folded into another
+bucket), `complete` (`RootedWorklistRunStatus::Complete` inside budget),
+`budget_exhausted` (still discovering more graph when the budget runs out),
+and `requires_policy` (an unsupported grammar/ownership shape). `requires_policy`
+stops are further bucketed by the first blocking ISA row: every rejecting
+transaction inside the worklist driver appends its offending evidence in the
+fixed shape `"<message> at 0x<pc> word 0x<word>"`
+(`rooted_block_planner.cpp`), so the tool extracts the word structurally from
+that anchor and decodes it, rather than matching one hardcoded message
+substring the way the CFC0-index-13-only regression check in
+`prx_entry_catalog_test.cpp` does. That makes it strictly more general: run
+against `threadman.prx` it reproduces that regression's sanity vector
+(`kCompletedRoots=56`, `kUnplannedRoots=44`) and, because it is not narrowed
+to one bit pattern, also correctly attributes the single `MFC0`-register-22
+decode hole (`HW-CP0-002`) to its own `<undecoded>` row instead of falling
+into an unattributed residual, for `complete=56 requires_policy=69
+unplanned=44` (69 = 68 `CFC0` control-index-13 stops + 1 `<undecoded>`).
+
+Measured 2026-08-02: `cpu_branch.prx`'s single Main-profile catalog root
+reaches `Complete` at 2,187 nodes with a 4,000-action budget (3,128 actions
+consumed) in ~39 s wall-clock on this machine -- the node count matches
+`kDeepCompletionNodes` in `prx_entry_catalog_test.cpp`'s
+`real_cpu_branch_module_entry_is_planned` exactly, cross-validating this tool
+against that hand-built checkpoint. `threadman.prx` (169 roots) completes in
+~5.6 s at the same budget. Both are pinned single-module ctest cases in
+`tools/census/CMakeLists.txt`, gated on the referenced fixture/dump existing,
+mirroring `root_plan_census`'s own pinned-case wiring.
+
+A representative pilot of 7 modules (all at `--budget=4000`) was run to
+budget a full 288-module sweep, which is scheduled separately and not run
+here:
+
+| module | size | roots | complete | requires_policy | unplanned | nodes | actions | wall-clock |
+|---|---|---|---|---|---|---|---|---|
+| `kd/clockgen.prx` | 2.8 KB | 14 | 14 | 0 | 0 | 159 | 213 | 0.14 s |
+| `kd/led.prx` | 4.3 KB | 5 | 5 | 0 | 0 | 175 | 218 | 0.17 s |
+| `kd/isofs.prx` | 30 KB | 2 | 2 | 0 | 0 | 20 | 26 | 0.04 s |
+| `kd/threadman.prx` | 116 KB | 169 | 56 | 69 | 44 | 1,474 | 1,923 | 5.7 s |
+| `kd/libhttp.prx` | 111 KB | 84 | 78 | 6 | 0 | 17,690 | 26,127 | 176.6 s |
+| `kd/pspnet_inet.prx` | 223 KB | 61 | 61 | 0 | 0 | 7,635 | 10,947 | 19.1 s |
+| `vsh/module/common_util.prx` | 18 KB | 51 | 49 | 2 | 0 | 778 | 1,079 | 1.1 s |
+
+Every row accounted for exactly (no `invalid_graph`). Cost tracks closure size
+(nodes/actions), not file size: `libhttp.prx` and `threadman.prx` are
+similar-sized files (111 KB vs 116 KB) but `libhttp.prx`'s closures are ~14x
+bigger by node count and ~92x the wall-clock, because more of its roots reach
+deep alias-group/expansion territory before completing rather than stopping
+quickly at a first-block rejection the way most of `threadman.prx`'s do.
+Totals: 386 roots, 27,632 nodes, 40,533 actions, 202.8 s wall-clock across the
+7 modules; throughput is roughly 200 actions/s on this machine. The prior
+corpus-wide root-plan census measured 12,951 total catalog roots over 286
+loaded modules (see the table above), so scaling this pilot's action density
+(40,533 actions / 386 roots ≈ 105 actions/root) across that root count gives
+roughly 1.36M actions corpus-wide, or **~1.9 hours** at the pilot's observed
+throughput. A naive per-module average (202.8 s / 7 modules x 288) gives
+**~2.3 hours**, close to the same order of magnitude. Both estimates are
+dominated by however many more `libhttp`-shaped modules (deep closures with
+many alias-group/expansion transactions) the corpus contains, which this
+7-module sample cannot bound tightly -- the honest range to budget the full
+sweep against is **roughly 1.5-3 hours**, not a single point estimate.
