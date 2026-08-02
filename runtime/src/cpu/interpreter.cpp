@@ -297,6 +297,11 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMovs:
     case allegrex::InstructionId::kAbss:
     case allegrex::InstructionId::kNegs:
+    case allegrex::InstructionId::kAdds:
+    case allegrex::InstructionId::kSubs:
+    case allegrex::InstructionId::kMuls:
+    case allegrex::InstructionId::kDivs:
+    case allegrex::InstructionId::kSqrts:
     case allegrex::InstructionId::kCfs:
     case allegrex::InstructionId::kCuns:
     case allegrex::InstructionId::kCeqs:
@@ -780,6 +785,129 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       const auto rm = fpu::rounding_mode_from_fcr31(state.cop1.fcr31);
       const auto result = fpu::convert_w_to_s(operand, rm);
       state.write_fpr(destination, result);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kAdds:
+    case allegrex::InstructionId::kSubs:
+    case allegrex::InstructionId::kMuls:
+    case allegrex::InstructionId::kDivs: {
+      // ADD.S/SUB.S/MUL.S/DIV.S: the fourth and final promoted scalar-COP1
+      // slice (cop1_arith_v1). Row operand order is (FT, FS, FD): fpu.c's
+      // inline asm ("add.s %0, %1, %2" : "=f"(result) : "f"(x), "f"(y)))
+      // computes fd = fs OP ft with fs bound to the first printed operand
+      // (x) and ft to the second (y) -- verified against fpu.expected's
+      // asymmetric rows (e.g. div.s 1.0, 2.0 => 0.500000, never 2.0).
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto ft = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto fs = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto fd = static_cast<std::uint8_t>(decoded.operands[2].raw);
+      const auto left = state.read_fpr(fs);
+      const auto right = state.read_fpr(ft);
+      // Gate predicates transcribed from fpu.c's isOperandOkay/
+      // areOperandsOkay: NaN operands, both-infinite for add/sub, 0*inf for
+      // mul, divisor-zero or inf/inf for div are corpus-unrepresented and
+      // fail closed rather than guess (HW-FPU-002/HW-FPU-003).
+      bool gated = false;
+      const char* gate_message = nullptr;
+      switch (id) {
+        case allegrex::InstructionId::kAdds:
+          gated = fpu::gate_add(left, right);
+          gate_message = "ADD.S NaN or both-infinite operand is corpus-unrepresented";
+          break;
+        case allegrex::InstructionId::kSubs:
+          gated = fpu::gate_sub(left, right);
+          gate_message = "SUB.S NaN or both-infinite operand is corpus-unrepresented";
+          break;
+        case allegrex::InstructionId::kMuls:
+          gated = fpu::gate_mul(left, right);
+          gate_message = "MUL.S NaN or zero-times-infinity operand is corpus-unrepresented";
+          break;
+        case allegrex::InstructionId::kDivs:
+        default:
+          gated = fpu::gate_div(left, right);
+          gate_message = "DIV.S NaN, zero divisor, or infinity/infinity operand is corpus-unrepresented";
+          break;
+      }
+      if (gated) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc, gate_message, decoded.diagnostic);
+      }
+      // RM-aware per the same fcr31 bits 1..0 mechanism CVT.W.S already
+      // reads. The corpus proves RM-sensitivity for MUL.S only
+      // (testRoundingMul); applying the identical mechanism to the other
+      // three is a single-mechanism judgment call, not a per-op invention --
+      // the alternative (hardcoding RN for the others) would contradict the
+      // one proven mechanism without any corpus evidence either way. None of
+      // the four writes fcr31.
+      const auto rm = fpu::rounding_mode_from_fcr31(state.cop1.fcr31);
+      const auto flush_subnormal =
+          fpu::flush_to_zero_from_fcr31(state.cop1.fcr31);
+      fpu::ArithResult result{};
+      switch (id) {
+        case allegrex::InstructionId::kAdds:
+          result = fpu::add_s(left, right, rm, flush_subnormal);
+          break;
+        case allegrex::InstructionId::kSubs:
+          result = fpu::sub_s(left, right, rm, flush_subnormal);
+          break;
+        case allegrex::InstructionId::kMuls:
+          result = fpu::mul_s(left, right, rm, flush_subnormal);
+          break;
+        case allegrex::InstructionId::kDivs:
+        default:
+          result = fpu::div_s(left, right, rm, flush_subnormal);
+          break;
+      }
+      if (result.overflow) {
+        // HW-FPU-003 (SPECIFIED): the locked corpus's largest operand
+        // magnitude (2e7) never drives an overflow-producing result value,
+        // and fcr.c only ever records FLAG state, never the result. Fail
+        // closed rather than fabricate an overflow encoding.
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "scalar COP1 arithmetic overflow result value is corpus-unrepresented",
+                     decoded.diagnostic);
+      }
+      state.write_fpr(fd, result.word);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kSqrts: {
+      // SQRT.S: the fifth row of the fourth promoted scalar-COP1 slice.
+      // Row operand order is (FS, FD).
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto fs = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto fd = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto operand = state.read_fpr(fs);
+      // fpu.c's isOperandOkay skips sqrt for any a1 <= 0 (negative operands
+      // AND +0.0); NaN is separately excluded for every op. +infinity is NOT
+      // skipped and is corpus-covered (sqrt(inf) => inf).
+      if (fpu::gate_sqrt(operand)) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "SQRT.S NaN, negative, or zero operand is corpus-unrepresented",
+                     decoded.diagnostic);
+      }
+      const auto rm = fpu::rounding_mode_from_fcr31(state.cop1.fcr31);
+      const auto flush_subnormal =
+          fpu::flush_to_zero_from_fcr31(state.cop1.fcr31);
+      const auto result = fpu::sqrt_s(operand, rm, flush_subnormal);
+      if (result.overflow) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "SQRT.S overflow result value is corpus-unrepresented",
+                     decoded.diagnostic);
+      }
+      state.write_fpr(fd, result.word);
       linear_advance(state, old_next_pc);
       break;
     }

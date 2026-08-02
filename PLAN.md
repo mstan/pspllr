@@ -966,6 +966,33 @@ recognized_unimplemented 140,438 to 135,076 (+5,362 = truncws 1,728 + ceilws
 unchanged. 14-PRX corpus: executable +46 (truncws 15 + ceilws 1 + floorws 1
 + cvtws 1 + cvtsw 28). Emitter admission of the convert family (or the rest
 of scalar arithmetic) remains future work.
+`ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S` (functions `0x00`-`0x04`) are the
+fourth and final promoted scalar-COP1 slice, `cop1_arith_v1`, closing the
+scalar-arithmetic plan: every scalar COP1 row except `CTC1`-to-FCR31 is now
+executable. Each op is bit-exact IEEE-754 single arithmetic
+(`runtime/src/cpu/fpu_math.hpp`'s `add_s`/`sub_s`/`mul_s`/`div_s`/`sqrt_s`),
+transcribed against `fpu.expected`'s full `add.s`/`sub.s`/`mul.s`/`div.s`/
+`sqrt.s` cross-product (1,626 rows including the rounding-mode and
+flush-to-zero sections) via an offline standalone harness before any
+production wiring, 0 mismatches. Every corpus-unrepresented operand class
+(NaN for all five; both-infinite for add/sub; `0*inf` for mul; divisor-zero
+or `inf/inf` for div; non-positive for sqrt) fails closed exactly like the
+prior three slices, plus a new fail-closed class for an overflowing result
+exponent (`HW-FPU-003`) since the corpus's largest operand magnitude never
+drives one. This is again interpreter-only: the C emitter's block grammar
+admits no scalar-COP1-arithmetic row, so the `MUL.S` 20, `ADD.S` 4, `DIV.S` 4,
+and `SUB.S` 4 first-blocker roots identified above (32 roots total) stay
+blocked exactly as before, reattributed from `recognized-unimplemented` to
+`executable`; `SQRT.S` contributes no first-blocker roots in this corpus
+(like `ABS.S`/`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`), so its words do not appear
+in the blocked breakdown at all. Re-measuring after the promotion confirms
+total/planned/blocked/unattributed hold at 12,951/12,783/168/0. Firmware word
+census moves from executable 6,965,337 to 6,983,559 and
+recognized_unimplemented 135,076 to 116,854 (+18,222 = adds 6,090 + subs
+3,045 + muls 7,807 + divs 1,260 + sqrts 20); metadata_only and unknown are
+unchanged. 14-PRX corpus: executable +203 (adds 49 + subs 56 + muls 80 +
+divs 16 + sqrts 2). Emitter admission of the arithmetic family — the last
+remaining scalar COP1 gap — remains future work.
 `SYNC` is then admitted as a third terminal class, the barrier terminal, on an
 explicit decision to state the stop in the grammar rather than let it happen
 implicitly. Its barrier revokes the block's own dispatch authority, so its

@@ -353,19 +353,24 @@ int main() {
   check(decode_media_engine(0x460060C5u).status == DecodeStatus::kDecoded &&
             decode_media_engine(0x460060C7u).status == DecodeStatus::kDecoded,
         "shared ABS.S/NEG.S were hidden from the Media Engine COP1 profile");
-  struct BlockedCop1Vector {
+  // ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S (functions 0x00-0x04) are the fourth and
+  // final promoted scalar-COP1 slice: bound to cop1_arith_v1, shared by Main
+  // and ME like every prior promoted family. ADD.S/SUB.S/MUL.S/DIV.S take
+  // (FT, FS, FD) operands (mask leaves bits 20..6 free); SQRT.S alone shares
+  // the (FS, FD) shape (and mask) with ABS.S/NEG.S/the W.S conversions.
+  struct ExecutableArithVector {
     std::uint32_t word;
     std::string_view name;
     std::uint32_t mask;
   };
-  constexpr BlockedCop1Vector blocked_cop1_vectors[] = {
+  constexpr ExecutableArithVector arith_vectors[] = {
       {0x460208C0u, "adds", 0xFFE0003Fu},
       {0x460208C1u, "subs", 0xFFE0003Fu},
       {0x460208C2u, "muls", 0xFFE0003Fu},
       {0x460208C3u, "divs", 0xFFE0003Fu},
       {0x46000844u, "sqrts", 0xFFFF003Fu},
   };
-  for (const auto& vector : blocked_cop1_vectors) {
+  for (const auto& vector : arith_vectors) {
     const auto main = decode_main(vector.word);
     const auto media_engine = decode_media_engine(vector.word);
     check(main.status == DecodeStatus::kDecoded &&
@@ -375,13 +380,14 @@ int main() {
               main.instruction->mnemonic == vector.name &&
               main.instruction->mask == vector.mask &&
               main.instruction->readiness ==
-                  ExecutionReadiness::kRecognizedUnimplemented &&
+                  ExecutionReadiness::kExecutable &&
               main.instruction->semantics_binding ==
-                  ExecutionSemanticsBinding::kNone &&
+                  ExecutionSemanticsBinding::kCop1ArithV1 &&
               canonical_encoding(main) == vector.word &&
-              !execution_gate(main, gate_diagnostic) &&
-              !execution_gate(media_engine, gate_diagnostic),
-          "scalar COP1 row lost its exact shared fail-closed contract");
+              execution_gate(main, gate_diagnostic) &&
+              execution_gate(media_engine, gate_diagnostic),
+          "scalar COP1 arithmetic row lost its promoted executable "
+          "cop1_arith_v1 contract");
   }
   // The 16 C.cond.S compares (functions 0x30-0x3F) are the second promoted
   // scalar-COP1 slice: bound to cop1_compare_v1, shared by Main and ME like

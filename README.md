@@ -129,6 +129,22 @@ rule, and `CVT.W.S` alone reads its rounding mode from `fcr31` bits 1..0.
 than a corpus measurement. None of the five rows writes any `fcr31` bit. This
 promotes 5,362 firmware words, yielding 6,965,337 executable and 135,076
 recognized-unimplemented; metadata-only and unknown are unchanged.
+`ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S` (functions `0x00`-`0x04`) are then
+promoted as the fourth and final scalar-COP1 slice, `cop1_arith_v1`, closing
+the scalar-arithmetic plan: every scalar COP1 row except `CTC1`-to-FCR31 is
+now executable. Each op is bit-exact IEEE-754 single arithmetic (raw
+mantissa/exponent bit manipulation, never a host float), diffed byte-for-byte
+against all 1,626 rows of `fpu.expected`'s `add.s`/`sub.s`/`mul.s`/`div.s`/
+`sqrt.s` cross-product (including the rounding-mode and flush-to-zero
+sections) via an offline standalone harness before any production wiring.
+Every corpus-unrepresented operand class (NaN for all five; both-infinite for
+add/sub; `0*inf` for mul; divisor-zero or `inf/inf` for div; non-positive for
+sqrt) fails closed as `UnimplementedInstruction`, plus a new fail-closed class
+for an overflowing result exponent (`HW-FPU-003`) the corpus's largest
+operand magnitude never drives. Every op is RM-aware from `fcr31` bits 1..0,
+the same mechanism `CVT.W.S` already reads; none writes any `fcr31` bit. This
+promotes 18,222 firmware words, yielding 6,983,559 executable and 116,854
+recognized-unimplemented; metadata-only and unknown are unchanged.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

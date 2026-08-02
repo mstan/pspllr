@@ -100,11 +100,6 @@ def vfpu_subtable_rows(base, entries):
     ]
 
 
-def cop1_blocked_row(name, match, operands):
-    return Row(name, match, operands,
-               readiness="recognized_unimplemented", vectors=v(match))
-
-
 EXEC = {"readiness": "executable", "semantics_binding": "integer_core_v1"}
 SYSCALL_EXEC = {
     "readiness": "executable",
@@ -149,6 +144,10 @@ COP1_COMPARE_EXEC = {
 COP1_CONVERT_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_convert_v1",
+}
+COP1_ARITH_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_arith_v1",
 }
 COP1_CONTROL_EXEC = {
     "readiness": "executable",
@@ -299,11 +298,20 @@ ROWS = [
     # 0x20) are the third promoted slice: bit-exact W.S/S.W conversions
     # (cop1_convert_v1) with a transcribed corpus rounding/saturation table;
     # CVT.W.S reads fcr31 bits 1..0 for its rounding mode, the other three
-    # apply a fixed rule; none writes fcr31. Remaining unary/arithmetic rows
-    # (ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S) stay recognition-only pending later
-    # slices.
+    # apply a fixed rule; none writes fcr31. ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S
+    # (functions 0x00-0x04) are the fourth and final promoted slice
+    # (cop1_arith_v1): bit-exact IEEE-754 single arithmetic transcribed from
+    # fpu.expected's full runOperands cross-product (add.s/sub.s/mul.s/
+    # div.s/sqrt.s), gated fail-closed on every corpus-unrepresented operand
+    # class (NaN for all five; both-infinite for add/sub; 0*inf for mul;
+    # divisor-zero or inf/inf for div; non-positive for sqrt) and on the
+    # corpus-unrepresented overflow-result-value class (HW-FPU-003); RM-aware
+    # per the same fcr31 bits 1..0 mechanism as CVT.W.S (corpus-proven for
+    # MUL.S only; applied uniformly as a single-mechanism judgment call, see
+    # the interpreter case comment); none writes fcr31.
     *[
-        cop1_blocked_row(name, 0x46000000 | function, (FT, FS, FD))
+        Row(name, 0x46000000 | function, (FT, FS, FD),
+            vectors=v(0x46000000 | function), **COP1_ARITH_EXEC)
         for function, name in (
             (0x00, "adds"), (0x01, "subs"),
             (0x02, "muls"), (0x03, "divs"),
@@ -317,7 +325,8 @@ ROWS = [
         )
     ],
     *[
-        cop1_blocked_row(name, 0x46000000 | function, (FS, FD))
+        Row(name, 0x46000000 | function, (FS, FD),
+            vectors=v(0x46000000 | function), **COP1_ARITH_EXEC)
         for function, name in (
             (0x04, "sqrts"),
         )
@@ -596,6 +605,7 @@ SEMANTICS_BINDINGS = (
     "cop1_sign_v1",
     "cop1_compare_v1",
     "cop1_convert_v1",
+    "cop1_arith_v1",
     "cop1_control_v1",
     "cop1_branch_v1",
     "vfpu_transport_v1",

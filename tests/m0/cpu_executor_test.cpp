@@ -540,6 +540,19 @@ constexpr std::uint32_t cop1_convert_w_s(const std::uint32_t function,
          (static_cast<std::uint32_t>(destination) << 6U);
 }
 
+// ADD.S/SUB.S/MUL.S/DIV.S: format-16 (S), (FT, FS, FD) operands, functs
+// 0x00-0x03. SQRT.S (funct 0x04) shares the (FS, FD) shape with ABS.S/NEG.S/
+// the W.S conversions and reuses cop1_convert_w_s below.
+constexpr std::uint32_t cop1_arith_s(const std::uint32_t function,
+                                     const std::uint8_t destination,
+                                     const std::uint8_t source1,
+                                     const std::uint8_t source2) {
+  return 0x46000000U | function |
+         (static_cast<std::uint32_t>(source2) << 16U) |
+         (static_cast<std::uint32_t>(source1) << 11U) |
+         (static_cast<std::uint32_t>(destination) << 6U);
+}
+
 // CVT.S.W: format-20 (W), the only member of the scalar-COP1 convert slice
 // with a different fmt field (20 rather than 16).
 constexpr std::uint32_t cop1_cvt_s_w(const std::uint8_t destination,
@@ -887,9 +900,14 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 150U &&
+  check(executable == 155U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSubs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMuls) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kDivs) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSqrts) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCfs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCuns) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCeqs) &&
@@ -2096,6 +2114,415 @@ void test_cop1_scalar_convert_family() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kCvtws) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCvtsw),
         "convert family missing from interpreter support table");
+}
+
+void test_cop1_scalar_arith_family() {
+  // ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S are the fourth and final promoted
+  // scalar-COP1 slice (cop1_arith_v1). Every non-gated expected word below
+  // was cross-checked two ways before being transcribed here: (1) an
+  // offline standalone harness (fpu_math.hpp compiled outside the tree)
+  // diffed all 1,626 rows of refs/pspautotests/tests/cpu/fpu/fpu.expected's
+  // add.s/sub.s/mul.s/div.s/sqrt.s/rounding-mode/flush-to-zero sections
+  // byte-for-byte against the corpus's own printf("%f", ...) rendering --
+  // 1,626 compared, 0 mismatches, 0 gate mismatches, 0 unexpected overflows;
+  // (2) the exact hex words below were re-extracted from that same
+  // fpu_math.hpp build for the specific operand pairs used here, so the
+  // constants are the corpus-proven bit patterns, not a hand-rounded decimal
+  // literal (which can legitimately differ in the last bit, e.g. 1.0/1.4
+  // renders as "-0.714286" either way but is NOT bit-identical to the
+  // nearest float literal spelled "-0.714286f").
+  using psprecomp::allegrex::InstructionId;
+  constexpr std::uint32_t base = 0x4600U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  // FCC0 set, RM=RN (RM must stay RN here: the corpus rows below were
+  // generated under fpu.c's default reset rounding mode, and several rows
+  // are rounding-sensitive, e.g. DIV.S(1.0, -1.4) and the ADD.S rounded
+  // row). The dedicated RM-sensitivity block below seeds every RM value
+  // explicitly.
+  constexpr std::uint32_t kSeededFcr31 = 0x00800000U;
+
+  constexpr std::uint32_t kOne = 0x3f800000U;
+  constexpr std::uint32_t kNegOne = 0xbf800000U;
+  constexpr std::uint32_t kOneAndHalf = 0x3fc00000U;
+  constexpr std::uint32_t kNegOneAndHalf = 0xbfc00000U;
+  constexpr std::uint32_t kTwo = 0x40000000U;
+  constexpr std::uint32_t kZero = 0x00000000U;
+  constexpr std::uint32_t kNegZero = 0x80000000U;
+  constexpr std::uint32_t kNegFourteenTenths = 0xbfb33333U;  // -1.4
+  constexpr std::uint32_t kTwentyThousandPointSixish = 0x469c4133U;  // 20000.599609
+  constexpr std::uint32_t kFour = 0x40800000U;
+  constexpr std::uint32_t kTwentyMillion = 0x4b989680U;  // 20000000.0
+  constexpr std::uint32_t kInfinity = 0x7f800000U;
+  constexpr std::uint32_t kNegInfinity = 0xff800000U;
+  constexpr std::uint32_t kQuietNan = 0x7fc00001U;
+  constexpr std::uint32_t kSignalingNan = 0x7f800001U;
+  constexpr std::uint32_t kFltMax = 0x7f7fffffU;
+
+  SparseMemory memory;
+  memory.map_zero(base, 0x400U);
+  std::uint32_t cursor = base;
+  pcpu::Interpreter interpreter;
+
+  // --- Representative corpus rows (transcribed from fpu.expected's
+  // add.s/sub.s/mul.s/div.s/sqrt.s sections) ---
+  struct BinaryCase final {
+    std::uint32_t function;
+    std::uint32_t left;   // FS operand (fpu.c's first printed value).
+    std::uint32_t right;  // FT operand (fpu.c's second printed value).
+    std::uint32_t expected;
+    const char* label;
+  };
+  constexpr std::uint32_t kAdd = 0x00U, kSub = 0x01U, kMul = 0x02U, kDiv = 0x03U;
+  constexpr BinaryCase kBinaryCases[] = {
+      // add.s: fpu.expected 1.000000, 1.500000 => 2.500000.
+      {kAdd, kOne, kOneAndHalf, 0x40200000U, "ADD.S(1.0, 1.5)"},
+      // add.s: 1.000000, -1.000000 => 0.000000 (IEEE signed-zero rule: +0
+      // under the default RN, not -0 -- x + -x cancels to +0).
+      {kAdd, kOne, kNegOne, kZero, "ADD.S(1.0, -1.0) signed-zero cancellation"},
+      // add.s: 1.000000, 20000.599609 => 20001.599609 (rounded sum).
+      {kAdd, kOne, kTwentyThousandPointSixish, 0x469c4333U,
+       "ADD.S(1.0, 20000.599609) rounded"},
+      // add.s: 1.000000, inf => inf / 1.000000, -inf => -inf (one-sided
+      // infinity executes and is corpus-covered).
+      {kAdd, kOne, kInfinity, kInfinity, "ADD.S(1.0, inf)"},
+      {kAdd, kOne, kNegInfinity, kNegInfinity, "ADD.S(1.0, -inf)"},
+      // sub.s == add.s(a, neg(b)): -1.0 - (-1.0) = 0.0; 1.5 - (-1.5) = 3.0.
+      {kSub, kNegOne, kNegOne, kZero, "SUB.S(-1.0, -1.0)"},
+      {kSub, kOneAndHalf, kNegOneAndHalf, 0x40400000U, "SUB.S(1.5, -1.5) = 3.0"},
+      // mul.s: 0.000000, -1.000000 => -0.000000 (sign-of-product rule for a
+      // zero operand).
+      {kMul, kZero, kNegOne, kNegZero, "MUL.S(0.0, -1.0) signed zero"},
+      // mul.s: 1.500000, 1.500000 => 2.250000.
+      {kMul, kOneAndHalf, kOneAndHalf, 0x40100000U, "MUL.S(1.5, 1.5) = 2.25"},
+      // mul.s: -1.000000, inf => -inf (one-sided infinity executes).
+      {kMul, kNegOne, kInfinity, kNegInfinity, "MUL.S(-1.0, inf)"},
+      // mul.s renormalization across the smallest-normal power-of-two
+      // boundary: a normal at exponent -126 (field 1) with an all-ones-after
+      // rounding mantissa must carry into 2^-125, not mis-encode as a signed
+      // zero. Not corpus-reachable (fpu.c's magnitudes never approach the
+      // subnormal boundary); pinned from IEEE-754 spec transcription after a
+      // review probe found the round-up renormalization skipped at -126.
+      {kMul, 0x00fffffeU, 0x3f800001U, 0x01000000U,
+       "MUL.S 2^-126 all-ones renorm = 2^-125"},
+      // div.s: 1.000000, 2.000000 => 0.500000 (asymmetric: verifies
+      // dividend/divisor direction, not the reciprocal 2.0).
+      {kDiv, kOne, kTwo, 0x3f000000U, "DIV.S(1.0, 2.0) = 0.5"},
+      // div.s: 1.000000, -1.400000 => -0.714286 (repeating-decimal rounding).
+      {kDiv, kOne, kNegFourteenTenths, 0xbf36db6eU, "DIV.S(1.0, -1.4) rounded"},
+      // div.s: 1.000000, inf => 0.000000 (x/inf executes, corpus-covered).
+      {kDiv, kOne, kInfinity, kZero, "DIV.S(1.0, inf)"},
+      // div.s: 0.000000, -inf => -0.000000.
+      {kDiv, kZero, kNegInfinity, kNegZero, "DIV.S(0.0, -inf)"},
+  };
+  for (const auto& binary_case : kBinaryCases) {
+    memory.put_word(cursor, cop1_arith_s(binary_case.function, 3U, 1U, 2U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = kSeededFcr31;
+    exec.write_fpr(1U, binary_case.left);
+    exec.write_fpr(2U, binary_case.right);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(3U) == binary_case.expected &&
+              exec.cop1.fcr31 == kSeededFcr31,
+          std::string(binary_case.label) +
+              " diverged from the transcribed corpus row or wrote fcr31");
+    cursor += 4U;
+  }
+
+  struct UnaryCase final {
+    std::uint32_t operand;
+    std::uint32_t expected;
+    const char* label;
+  };
+  constexpr std::uint32_t kSqrt = 0x04U;
+  constexpr UnaryCase kSqrtCases[] = {
+      // sqrt.s: 4.000000 => 2.000000 (exact).
+      {kFour, kTwo, "SQRT.S(4.0) = 2.0"},
+      // sqrt.s: 20000000.000000 => 4472.135742 (irrational, rounded).
+      {kTwentyMillion, 0x458bc116U, "SQRT.S(20000000.0) rounded"},
+      // sqrt.s: inf => inf (NOT gated -- only a1 <= 0 is skipped).
+      {kInfinity, kInfinity, "SQRT.S(inf)"},
+  };
+  for (const auto& sqrt_case : kSqrtCases) {
+    memory.put_word(cursor, cop1_convert_w_s(kSqrt, 5U, 4U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = kSeededFcr31;
+    exec.write_fpr(4U, sqrt_case.operand);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(5U) == sqrt_case.expected &&
+              exec.cop1.fcr31 == kSeededFcr31,
+          std::string(sqrt_case.label) +
+              " diverged from the transcribed corpus row or wrote fcr31");
+    cursor += 4U;
+  }
+
+  // --- RM sensitivity for MUL.S (fpu.c's testRoundingMul; the only op the
+  // corpus directly proves is RM-sensitive). Applying the same fcr31 bits
+  // 1..0 mechanism to ADD/SUB/DIV/SQRT is a single-mechanism judgment call
+  // documented on the interpreter's case, not corpus-measured for those
+  // four. ---
+  constexpr std::uint32_t kMulA1 = 0x3e97d668U;  // 0.2965576648712158203125
+  constexpr std::uint32_t kMulA2 = 0x42780000U;  // 62.0
+  struct RmCase final {
+    std::uint32_t rm;
+    std::uint32_t expected;
+    const char* label;
+  };
+  constexpr RmCase kRmCases[] = {
+      {0U, 0x419317b5U, "RINT_0 (RN-even) = 18.386576"},
+      {1U, 0x419317b4U, "CAST_1 (RZ) = 18.386574"},
+      {2U, 0x419317b5U, "CEIL_2 (RUP) = 18.386576"},
+      {3U, 0x419317b4U, "FLOOR_3 (RDOWN) = 18.386574"},
+  };
+  for (const auto& rm_case : kRmCases) {
+    memory.put_word(cursor, cop1_arith_s(kMul, 8U, 6U, 7U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = rm_case.rm;
+    exec.write_fpr(6U, kMulA1);
+    exec.write_fpr(7U, kMulA2);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(8U) == rm_case.expected &&
+              exec.cop1.fcr31 == rm_case.rm,
+          std::string("MUL.S rounding-mode row ") + rm_case.label +
+              " diverged from testRoundingMul's corpus row");
+    cursor += 4U;
+  }
+
+  // --- Sticky-bit decisiveness: ADD.S(1.0, 2^-30). The addend aligns 30
+  // bits right of the sum's GRS window, so it survives ONLY as the folded
+  // sticky bit; under round-toward-+infinity a nonzero sticky must grow the
+  // result by one ulp (0x3f800001), and under round-to-nearest it must not
+  // (0x3f800000). IEEE-754 spec transcription (the uniform-RM judgment call
+  // documented on the interpreter case), pinned so a sticky-fold defect in
+  // shift_right_sticky cannot pass silently. ---
+  {
+    constexpr std::uint32_t kTwoPowMinus30 = 0x30800000U;
+    struct StickyCase final {
+      std::uint32_t rm;
+      std::uint32_t expected;
+      const char* label;
+    };
+    constexpr StickyCase kStickyCases[] = {
+        {2U, 0x3f800001U, "RUP grows by the sticky ulp"},
+        {0U, 0x3f800000U, "RN leaves the sticky below half"},
+    };
+    for (const auto& sticky_case : kStickyCases) {
+      memory.put_word(cursor, cop1_arith_s(kAdd, 26U, 24U, 25U));
+      pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+      exec.cop0.status = cu1;
+      exec.cop1.fcr31 = sticky_case.rm;
+      exec.write_fpr(24U, kOne);
+      exec.write_fpr(25U, kTwoPowMinus30);
+      const auto result = interpreter.step(exec, memory);
+      check(result.status == pcpu::StepStatus::Retired &&
+                exec.read_fpr(26U) == sticky_case.expected &&
+                exec.cop1.fcr31 == sticky_case.rm,
+            std::string("ADD.S sticky-decisive row (") + sticky_case.label +
+                ") diverged");
+      cursor += 4U;
+    }
+  }
+
+  // --- Flush-to-zero (FCR31.FS, bit 24): mul.s 1.1754944e-38 * 0.5. ---
+  constexpr std::uint32_t kSmall = 0x00800000U;  // 1.1754944e-38
+  constexpr std::uint32_t kHalf = 0x3f000000U;
+  {
+    // FS=0: subnormal result produced exactly (fpu.expected: => 5.87747e-39).
+    memory.put_word(cursor, cop1_arith_s(kMul, 10U, 9U, 20U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = 0U;
+    exec.write_fpr(9U, kSmall);
+    exec.write_fpr(20U, kHalf);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(10U) == 0x00400000U && exec.cop1.fcr31 == 0U,
+          "MUL.S flush-to-zero FS=0 diverged from the corpus subnormal row");
+    cursor += 4U;
+  }
+  {
+    // FS=1: the identical subnormal result flushes to a signed zero
+    // (fpu.expected: => 0).
+    memory.put_word(cursor, cop1_arith_s(kMul, 12U, 11U, 21U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = 1U << 24U;  // FS.
+    exec.write_fpr(11U, kSmall);
+    exec.write_fpr(21U, kHalf);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              exec.read_fpr(12U) == kZero && exec.cop1.fcr31 == (1U << 24U),
+          "MUL.S flush-to-zero FS=1 diverged from the corpus flushed row");
+    cursor += 4U;
+  }
+
+  // --- Gate predicates: every corpus-unrepresented operand class faults
+  // UnimplementedInstruction with no state advance, matching the
+  // ABS.S/NEG.S/convert idiom. ---
+  struct GateCase final {
+    std::uint32_t word;
+    std::uint32_t fs_value;
+    std::uint32_t ft_value;  // ignored for unary (SQRT.S).
+    const char* label;
+  };
+  const GateCase gate_cases[] = {
+      // NaN operands, every op, quiet and signaling.
+      {cop1_arith_s(kAdd, 15U, 13U, 14U), kQuietNan, kOne, "ADD.S quiet-NaN"},
+      {cop1_arith_s(kAdd, 15U, 13U, 14U), kSignalingNan, kOne, "ADD.S signaling-NaN"},
+      {cop1_arith_s(kSub, 15U, 13U, 14U), kQuietNan, kOne, "SUB.S quiet-NaN"},
+      {cop1_arith_s(kSub, 15U, 13U, 14U), kSignalingNan, kOne, "SUB.S signaling-NaN"},
+      {cop1_arith_s(kMul, 15U, 13U, 14U), kQuietNan, kOne, "MUL.S quiet-NaN"},
+      {cop1_arith_s(kMul, 15U, 13U, 14U), kSignalingNan, kOne, "MUL.S signaling-NaN"},
+      {cop1_arith_s(kDiv, 15U, 13U, 14U), kQuietNan, kOne, "DIV.S quiet-NaN"},
+      {cop1_arith_s(kDiv, 15U, 13U, 14U), kSignalingNan, kOne, "DIV.S signaling-NaN"},
+      {cop1_convert_w_s(kSqrt, 15U, 13U), kQuietNan, 0U, "SQRT.S quiet-NaN"},
+      {cop1_convert_w_s(kSqrt, 15U, 13U), kSignalingNan, 0U, "SQRT.S signaling-NaN"},
+      // ADD.S/SUB.S: both-infinite, regardless of sign combination (fpu.c's
+      // areOperandsOkay tests isinf(a1)&&isinf(a2) identically for add/sub).
+      {cop1_arith_s(kAdd, 15U, 13U, 14U), kInfinity, kInfinity, "ADD.S(inf, inf)"},
+      {cop1_arith_s(kAdd, 15U, 13U, 14U), kInfinity, kNegInfinity, "ADD.S(inf, -inf)"},
+      {cop1_arith_s(kSub, 15U, 13U, 14U), kInfinity, kInfinity, "SUB.S(inf, inf)"},
+      {cop1_arith_s(kSub, 15U, 13U, 14U), kInfinity, kNegInfinity, "SUB.S(inf, -inf)"},
+      // MUL.S: 0 * inf either order.
+      {cop1_arith_s(kMul, 15U, 13U, 14U), kZero, kInfinity, "MUL.S(0.0, inf)"},
+      {cop1_arith_s(kMul, 15U, 13U, 14U), kInfinity, kZero, "MUL.S(inf, 0.0)"},
+      // DIV.S: divisor zero (either dividend sign), and inf/inf.
+      {cop1_arith_s(kDiv, 15U, 13U, 14U), kOne, kZero, "DIV.S(1.0, 0.0)"},
+      {cop1_arith_s(kDiv, 15U, 13U, 14U), kZero, kZero, "DIV.S(0.0, 0.0)"},
+      {cop1_arith_s(kDiv, 15U, 13U, 14U), kInfinity, kInfinity, "DIV.S(inf, inf)"},
+      // SQRT.S: negative, +0.0, -0.0 (a1 <= 0 in fpu.c's isOperandOkay).
+      {cop1_convert_w_s(kSqrt, 15U, 13U), kNegOne, 0U, "SQRT.S(-1.0)"},
+      {cop1_convert_w_s(kSqrt, 15U, 13U), kZero, 0U, "SQRT.S(+0.0)"},
+      {cop1_convert_w_s(kSqrt, 15U, 13U), kNegZero, 0U, "SQRT.S(-0.0)"},
+  };
+  for (const auto& gate_case : gate_cases) {
+    memory.put_word(cursor, gate_case.word);
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = kSeededFcr31;
+    exec.write_fpr(13U, gate_case.fs_value);
+    exec.write_fpr(14U, gate_case.ft_value);
+    exec.write_fpr(15U, 0xdeadbeefU);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              exec.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              exec.pc == cursor && exec.read_fpr(13U) == gate_case.fs_value &&
+              exec.read_fpr(14U) == gate_case.ft_value &&
+              exec.read_fpr(15U) == 0xdeadbeefU &&
+              exec.cop1.fcr31 == kSeededFcr31 && exec.retired_cycles == 0U,
+          std::string(gate_case.label) +
+              " executed instead of failing closed on a corpus-unrepresented "
+              "operand class");
+    cursor += 4U;
+  }
+
+  // --- Overflow: the locked corpus's largest operand magnitude (2e7) never
+  // drives an overflow-producing result; both classes fault
+  // UnimplementedInstruction rather than fabricate an unrepresented result
+  // encoding (HW-FPU-003). ---
+  {
+    memory.put_word(cursor, cop1_arith_s(kMul, 18U, 16U, 17U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = kSeededFcr31;
+    exec.write_fpr(16U, kFltMax);
+    exec.write_fpr(17U, kTwo);
+    exec.write_fpr(18U, 0xdeadbeefU);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              exec.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              exec.pc == cursor && exec.read_fpr(18U) == 0xdeadbeefU &&
+              exec.cop1.fcr31 == kSeededFcr31 && exec.retired_cycles == 0U,
+          "MUL.S(FLT_MAX, 2.0) executed instead of failing closed on overflow");
+    cursor += 4U;
+  }
+  {
+    memory.put_word(cursor, cop1_arith_s(kAdd, 18U, 16U, 17U));
+    pcpu::CpuState exec(pcpu::CoreId::Main, cursor);
+    exec.cop0.status = cu1;
+    exec.cop1.fcr31 = kSeededFcr31;
+    exec.write_fpr(16U, kFltMax);
+    exec.write_fpr(17U, kFltMax);
+    exec.write_fpr(18U, 0xdeadbeefU);
+    const auto result = interpreter.step(exec, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              exec.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              exec.pc == cursor && exec.read_fpr(18U) == 0xdeadbeefU &&
+              exec.cop1.fcr31 == kSeededFcr31 && exec.retired_cycles == 0U,
+          "ADD.S(FLT_MAX, FLT_MAX) executed instead of failing closed on "
+          "overflow");
+    cursor += 4U;
+  }
+
+  // --- CU1-disabled: CpU entry before any transfer/effect, one per op. ---
+  struct DisabledCase final {
+    std::uint32_t word;
+    const char* label;
+  };
+  const DisabledCase disabled_cases[] = {
+      {cop1_arith_s(kAdd, 21U, 19U, 20U), "ADD.S"},
+      {cop1_arith_s(kSub, 21U, 19U, 20U), "SUB.S"},
+      {cop1_arith_s(kMul, 21U, 19U, 20U), "MUL.S"},
+      {cop1_arith_s(kDiv, 21U, 19U, 20U), "DIV.S"},
+      {cop1_convert_w_s(kSqrt, 21U, 19U), "SQRT.S"},
+  };
+  for (const auto& disabled_case : disabled_cases) {
+    memory.put_word(cursor, disabled_case.word);
+    pcpu::CpuState disabled(pcpu::CoreId::Main, cursor);
+    disabled.cop0.bad_virtual_address = 0x12345678U;
+    disabled.cop0.cause = 2U << 28U;
+    disabled.cop1.fcr31 = 0x0055aa00U;
+    disabled.write_fpr(19U, 0x11223344U);
+    disabled.write_fpr(20U, 0x55667788U);
+    disabled.write_fpr(21U, 0x99aabbccU);
+    disabled.in_delay_slot = true;
+    disabled.delay_slot_owner_pc = cursor - 4U;
+    check(interpreter.step(disabled, memory).status ==
+                  pcpu::StepStatus::ExceptionEntered &&
+              ((disabled.cop0.cause >> 2U) & 0x1fU) == 11U &&
+              ((disabled.cop0.cause >> 28U) & 3U) == 1U &&
+              disabled.cop0.bad_virtual_address == 0x12345678U &&
+              disabled.cop0.epc == cursor - 4U &&
+              (disabled.cop0.cause & 0x80000000U) != 0U &&
+              disabled.cop1.fcr31 == 0x0055aa00U &&
+              disabled.read_fpr(19U) == 0x11223344U &&
+              disabled.read_fpr(20U) == 0x55667788U &&
+              disabled.read_fpr(21U) == 0x99aabbccU,
+          std::string("delay-slot CU1-disabled ") + disabled_case.label +
+              " changed state or missed CpU EPC/BD/CE");
+    cursor += 4U;
+  }
+
+  // --- Shared ME COP1 profile. ---
+  SparseMemory me_memory;
+  me_memory.map_zero(base, 0x10U);
+  me_memory.put_word(base, cop1_arith_s(kAdd, 2U, 0U, 1U));
+  me_memory.put_word(base + 4U, cop1_convert_w_s(kSqrt, 4U, 3U));
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu1;
+  media_engine.cop1.fcr31 = 0U;
+  media_engine.write_fpr(0U, kOne);
+  media_engine.write_fpr(1U, kOneAndHalf);
+  media_engine.write_fpr(3U, kFour);
+  check(interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(2U) == 0x40200000U &&
+            interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(4U) == kTwo,
+        "shared ME COP1 profile did not execute the arithmetic family");
+
+  check(interpreter.supports(InstructionId::kAdds) &&
+            interpreter.supports(InstructionId::kSubs) &&
+            interpreter.supports(InstructionId::kMuls) &&
+            interpreter.supports(InstructionId::kDivs) &&
+            interpreter.supports(InstructionId::kSqrts),
+        "arithmetic family missing from interpreter support table");
 }
 
 void test_cop1_control_and_branch_family() {
@@ -4965,6 +5392,7 @@ int main() {
     test_cop1_scalar_sign_family();
     test_cop1_scalar_compare_family();
     test_cop1_scalar_convert_family();
+    test_cop1_scalar_arith_family();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();

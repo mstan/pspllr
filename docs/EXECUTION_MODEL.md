@@ -211,6 +211,40 @@ bit to record. `CTC1` to FCR31 therefore remains the only way (still blocked)
 to change the rounding mode from architected code; these tests seed `fcr31`
 bits directly in `CpuState`, the same substitute the compare family's FCC0
 tests use.
+`ADD.S`, `SUB.S`, `MUL.S`, `DIV.S` (functions `0x00`-`0x03`) and `SQRT.S`
+(function `0x04`, binding `cop1_arith_v1`) are the fourth and final promoted
+scalar-arithmetic slice, closing the plan: every scalar COP1 row except
+`CTC1`-to-FCR31 is now executable. Each op is an integer bit-manipulation
+IEEE-754 single implementation (`runtime/src/cpu/fpu_math.hpp`'s `add_s`/
+`sub_s`/`mul_s`/`div_s`/`sqrt_s`), never a host float: mantissas are aligned,
+combined (add/sub via guard/round/sticky bit alignment; mul via a 24x24-bit
+product; div via long division of the widened mantissas; sqrt via a
+digit-by-digit binary restoring square root), then rounded and packed through
+one shared routine so gradual underflow into the subnormal range and FCR31.FS
+flush-to-zero apply identically to every op. Before an offline standalone
+harness diffed the implementation against fpu.expected's full `runOperands`
+cross-product (`add.s`/`sub.s`/`mul.s`/`div.s`/`sqrt.s`, 1,626 rows including
+the rounding-mode and flush-to-zero sections) byte-for-byte, 0 mismatches, was
+any production code wired. Every corpus-unrepresented operand class fails
+closed as `UnimplementedInstruction` rather than guessing (transcribed from
+`fpu.c`'s `isOperandOkay`/`areOperandsOkay`): NaN for all five ops;
+both-infinite for `ADD.S`/`SUB.S` regardless of sign combination (`fpu.c`
+skips `isinf(a1)&&isinf(a2)` identically for add and sub); `0*inf`/`inf*0`
+for `MUL.S`; divisor-zero or `inf/inf` for `DIV.S`; sign-bit-set or zero
+magnitude for `SQRT.S` (`+0.0` is skipped alongside every negative value).
+One-sided infinities DO execute and are corpus-covered (`1.0 + inf = inf`,
+`-1.0 * inf = -inf`, `1.0 / inf = 0.0`, `sqrt(inf) = inf`). The locked
+corpus's largest operand magnitude (`2e7`) never drives an overflow-producing
+result, and `fcr.c` only ever records FLAG state, never an overflowing result
+value, so an overflowing exponent (field `>= 0xff`) is a second, independent
+fail-closed class (`HW-FPU-003`) rather than a fabricated encoding. Every op
+is RM-aware from `fcr31` bits 1..0, the same mechanism `CVT.W.S` already
+reads; the corpus proves RM-sensitivity for `MUL.S` only (`testRoundingMul`),
+so applying the identical mechanism to the other four is a documented
+single-mechanism judgment call, not a per-op invention — the alternative
+(hardcoding round-to-nearest-even for the other four) would contradict the
+one proven mechanism without any corpus evidence either way. None of the five
+writes any `fcr31` bit.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
 cannot read, apply, or consume state early. Three independent reviewed
 `HW-IRQ-002` runs promote the 42 exact `MFIC/MTIC rd=0` words only for
@@ -734,23 +768,24 @@ path other than the dedicated barrier operation: the generic begin path gates it
 on an explicit dedicated-ABI declaration, so it cannot retire without the
 barrier-aware epilogue.
 
-The remaining COP1 rows are unaffected. Single-precision arithmetic (`ADD.S`/
-`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`) and `CTC1` to FCR31 stay decoder-recognition
-only and remain fail-closed; the general Main block grammar rejects them.
-`ABS.S`/`NEG.S`, the 16 `C.cond.S` compares, and `TRUNC.W.S`/`CEIL.W.S`/
-`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W` are executable at the ISA/interpreter level
-(`cop1_sign_v1`/`cop1_compare_v1`/`cop1_convert_v1`) but the C emitter's block
-grammar admits no scalar-COP1-arithmetic row for any of the three bindings,
-so all three promoted families still fall through the same recognition-only
-rejection path here: the general Main block grammar rejects them exactly as
-it rejects the still-recognition-only rows. That fail-closed property does
-not depend on the grammar alone: the shared execution gate refuses any row
-whose `ExecutionReadiness` is not executable, before any helper's membership
-list is consulted, so widening a membership list cannot admit a
-recognition-only row on its own; for the executable-but-emitter-inadmissible
-sign, compare, and convert rows, it is specifically the absence of a
-scalar-COP1-arithmetic case in the emitter's own dispatch (not the shared
-gate) that keeps them out of compiled blocks. Such a refusal retains the
+The remaining COP1 rows are unaffected. Only `CTC1` to FCR31 stays
+decoder-recognition only and remains fail-closed; the general Main block
+grammar rejects it. Every other scalar COP1 row -- `ABS.S`/`NEG.S`, the 16
+`C.cond.S` compares, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W`,
+and now `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S` -- is executable at the
+ISA/interpreter level (`cop1_sign_v1`/`cop1_compare_v1`/`cop1_convert_v1`/
+`cop1_arith_v1`) but the C emitter's block grammar admits no
+scalar-COP1-arithmetic row for any of the four bindings, so all four promoted
+families still fall through the same recognition-only rejection path here:
+the general Main block grammar rejects them exactly as it rejects
+`CTC1`-to-FCR31. That fail-closed property does not depend on the grammar
+alone: the shared execution gate refuses any row whose `ExecutionReadiness`
+is not executable, before any helper's membership list is consulted, so
+widening a membership list cannot admit a recognition-only row on its own;
+for the executable-but-emitter-inadmissible sign, compare, convert, and
+arithmetic rows, it is specifically the absence of a scalar-COP1-arithmetic
+case in the emitter's own dispatch (not the shared gate) that keeps them out
+of compiled blocks. Such a refusal retains the
 captured fetch so the interpreter replays the instruction precisely, which is
 what distinguishes it from the wrong-helper protocol rejection above.
 `BC1F/T/FL/TL` remain a separate tranche; being branches, they
