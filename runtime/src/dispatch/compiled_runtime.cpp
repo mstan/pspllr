@@ -786,6 +786,12 @@ enum class ExactLikelyControl {
 enum class DedicatedAbi {
   None,
   Barrier,
+  // SYSCALL and BREAK. Their control class is kException, which the generic
+  // control gate below refuses because an exception-class instruction must not
+  // retire through an ordinary linear or delayed-transfer path. Only the
+  // dedicated exception operation, which performs the architectural entry
+  // itself, may begin one.
+  Exception,
 };
 
 int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
@@ -915,9 +921,17 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
     return fail(impl, output, PSPRECOMP_COMPILED_EXIT_CYCLE_EXHAUSTED);
   }
   const auto control = decoded.instruction->control;
+  // An exception-class instruction is admitted only for the dedicated exception
+  // operation, which enters the guest exception itself instead of retiring
+  // through a linear or delayed-transfer shape. Without this the operation is
+  // unreachable: every SYSCALL and BREAK it is emitted for would be refused
+  // here as an unsupported control class.
+  const bool dedicated_exception =
+      dedicated_abi == DedicatedAbi::Exception &&
+      control == pallegrex::ControlFlow::kException;
   if (exact_likely_control == ExactLikelyControl::None &&
       control != pallegrex::ControlFlow::kLinear &&
-      !is_delayed_control(control)) {
+      !is_delayed_control(control) && !dedicated_exception) {
     if (captured) {
       return retain_captured_exit(
           PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
@@ -2426,14 +2440,16 @@ extern "C" int psprecomp_compiled_execute_main_exception(
     auto& impl = *runtime->impl_;
     if (!impl.entered || impl.instruction_active) {
       return begin_instruction_impl(impl, pc, expected_word,
-                                    ExactLikelyControl::None, *output);
+                                    ExactLikelyControl::None, *output,
+                                    DedicatedAbi::Exception);
     }
     if (require_dispatch_identity(impl, *output) == 0) return 0;
     if (impl.state.core != pcpu::CoreId::Main) {
       return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
     }
     if (begin_instruction_impl(impl, pc, expected_word,
-                               ExactLikelyControl::None, *output) == 0) {
+                               ExactLikelyControl::None, *output,
+                               DedicatedAbi::Exception) == 0) {
       return 0;
     }
     if (impl.instruction == nullptr ||

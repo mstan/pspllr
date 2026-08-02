@@ -555,6 +555,28 @@ is exactly why the two files carry separate pending masks. `CTC1` to FCR0
 retires with no architectural effect, matching the read-only implementation
 register; `CFC1` from FCR0 yields the pinned implementation word.
 
+The `SYSCALL`/`BREAK` exception terminal enters the guest exception inline, and
+reaching it requires an explicit dedicated-ABI declaration. An exception-class
+instruction must not retire through an ordinary linear or delayed-transfer
+shape, so the generic control gate in `begin_instruction_impl` refuses any
+control class that is neither linear nor delayed — which `kException` is. Only
+the dedicated exception operation, which performs the architectural entry
+itself, may begin one, and it says so explicitly rather than the gate having to
+infer intent. This mirrors the barrier terminal's declaration.
+
+That declaration was missing until it was tested. The operation passed the
+generic value, so the gate refused every `SYSCALL` and `BREAK` it was emitted
+for and the operation was unreachable: any compiled block ending in an exception
+terminal would have failed at runtime with `UNSUPPORTED_INSTRUCTION`, and the
+census counted such roots as planned. It survived because the operation had no
+executable coverage at all — the only references asserted that generated C
+*contained* the call, never that the call worked. The lesson is recorded here
+deliberately: emission coverage is not execution coverage, and a guarded
+operation with only text-level assertions should be treated as unverified.
+Both terminals are now differentially tested against the interpreter, standalone
+and from within a delay slot, where `EPC` must report the owning branch and
+`Cause.BD` must be set.
+
 The trapping arithmetic pair `ADD` and `SUB` is admitted through a third
 response to an architectural trap, distinct from both the ones above. `SYSCALL`
 and `BREAK` **enter** the guest exception inline, because they have dedicated

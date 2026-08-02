@@ -3416,6 +3416,120 @@ void exact_main_cop1_transport_atomic_tests() {
   }
 }
 
+void exact_main_exception_atomic_tests() {
+  // This operation enters the guest exception itself rather than declining, so
+  // it writes COP0 Cause, EPC and Status and jumps to the vector. Until now it
+  // had no executable coverage at all: the only references were emitter tests
+  // asserting the generated *text* contains the call. Everything below runs it.
+  constexpr std::uint32_t kSyscall = UINT32_C(0x0000000c);
+  constexpr std::uint32_t kBreak = UINT32_C(0x000001cd);
+  constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  // 1. Standalone SYSCALL and BREAK match the interpreter exactly, including
+  // the vector taken and every COP0 field written on the way there.
+  for (const bool syscall : {true, false}) {
+    const auto pc = syscall ? UINT32_C(0xe100) : UINT32_C(0xe200);
+    const auto word = syscall ? kSyscall : kBreak;
+
+    auto expected = state_at(pc);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::ExceptionEntered,
+          "exception reference did not enter the exception");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    TestMemory memory;
+    memory.words[pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "exception setup did not enter");
+    const auto executed = psprecomp_compiled_execute_main_exception(
+        &runtime, pc, word, &output);
+    check(executed != 0,
+          std::string("exception operation did not retire: reason ") +
+              std::to_string(output.reason));
+    const auto left = psprecomp_compiled_leave(&runtime, &output);
+    check(left != 0, std::string("leave after exception failed: reason ") +
+                         std::to_string(output.reason));
+    check(same_architectural_state(compiled, expected),
+          "exact Main exception terminal diverged from the interpreter");
+    check(compiled.pending_exception,
+          "exact Main exception terminal left no pending exception");
+  }
+
+  // 2. In a delay slot the faulting pc reported through EPC is the *owning
+  // branch*, not the delay slot itself, and Cause.BD records that. This is the
+  // property any future admission of an exception row into a delay slot would
+  // rest on, so it is pinned here independently of that decision.
+  {
+    constexpr auto owner_pc = UINT32_C(0xe300);
+    constexpr auto pc = owner_pc + 4U;
+    constexpr std::uint32_t kBranchDelay = UINT32_C(1) << 31U;
+
+    auto expected = state_at(pc);
+    expected.in_delay_slot = true;
+    expected.delay_slot_owner_pc = owner_pc;
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kBreak;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::ExceptionEntered,
+          "delay-slot exception reference did not enter the exception");
+    expected.retired_cycles += timing.cost(step.instruction);
+    check(expected.cop0.epc == owner_pc &&
+              (expected.cop0.cause & kBranchDelay) != 0U,
+          "interpreter did not report the owning branch in EPC with Cause.BD");
+
+    auto compiled = state_at(pc);
+    compiled.in_delay_slot = true;
+    compiled.delay_slot_owner_pc = owner_pc;
+    TestMemory memory;
+    memory.words[pc] = kBreak;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_exception(
+                  &runtime, pc, kBreak, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main exception in a delay slot did not retire");
+    check(compiled.cop0.epc == owner_pc &&
+              (compiled.cop0.cause & kBranchDelay) != 0U,
+          "compiled delay-slot exception lost the owning branch or Cause.BD");
+    check(same_architectural_state(compiled, expected),
+          "compiled delay-slot exception diverged from the interpreter");
+    check(!compiled.in_delay_slot && compiled.delay_slot_owner_pc == 0U,
+          "delay-slot bookkeeping survived exception entry");
+  }
+
+  // 3. A word that is neither SYSCALL nor BREAK is a protocol rejection.
+  {
+    constexpr auto pc = UINT32_C(0xe400);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode exception setup did not enter");
+    check(psprecomp_compiled_execute_main_exception(&runtime, pc, kAddiu,
+                                                    &output) == 0,
+          "a wrong opcode was accepted by the exception operation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong-opcode exception exit reason");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong-opcode exception retained staged or dispatch authority");
+  }
+}
+
 void exact_main_trapping_arith_atomic_tests() {
   constexpr std::uint32_t kSub = UINT32_C(0x00851022);        // sub v0,a0,a1
   constexpr std::uint32_t kAdd = UINT32_C(0x00851020);        // add v0,a0,a1
@@ -5339,6 +5453,7 @@ int main() {
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
   exact_main_cop1_transport_atomic_tests();
+  exact_main_exception_atomic_tests();
   exact_main_trapping_arith_atomic_tests();
   exact_main_cop0_read_atomic_tests();
   exact_main_barrier_atomic_tests();
