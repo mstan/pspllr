@@ -774,8 +774,10 @@ void test_arithmetic_overflow_replays_into_the_interpreter() {
   // that exception entry stays in exactly one place.
   {
     Fixture fixture(AdapterMode::ArithmeticOverflow);
-    // Without a captured fetch there is nothing to replay through, so the
-    // decline would be an ordinary terminal exit instead.
+    // Both flags are required. The fetch is only captured while dispatch is
+    // claimed, so without dispatch_enabled the capture is skipped silently and
+    // the decline degrades to an ordinary terminal exit with nothing to replay.
+    fixture.memory.dispatch_enabled = true;
     fixture.memory.capture_enabled = true;
 
     // Reference: the same instruction stepped directly by the interpreter.
@@ -789,6 +791,9 @@ void test_arithmetic_overflow_replays_into_the_interpreter() {
         fixture.interpreter.step(reference, reference_memory);
     require(reference_step.status == pcpu::StepStatus::ExceptionEntered,
             "overflow reference did not enter the exception");
+    // The dispatcher, not the interpreter, accounts the replayed instruction's
+    // cost, so the reference has to do the same to be comparable.
+    reference.retired_cycles += fixture.timing.cost(reference_step.instruction);
 
     const auto result = fixture.dispatcher.run(
         fixture.main, fixture.media_engine, fixture.memory,
@@ -816,13 +821,21 @@ void test_arithmetic_overflow_replays_into_the_interpreter() {
   // A tampered exit record is refused by the attestation and never replays.
   {
     Fixture fixture(AdapterMode::MutatedOverflowRaw);
+    fixture.memory.dispatch_enabled = true;
     fixture.memory.capture_enabled = true;
     const auto before = fixture.main;
     const auto result = fixture.dispatcher.run(
         fixture.main, fixture.media_engine, fixture.memory,
         fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
-    require(result.reason == pdispatch::CompiledDispatchStopReason::CompiledExit,
+    // Tampering is escalated rather than merely declined: the refused replay
+    // leaves the captured fetch outstanding, so the runtime is not quiescent
+    // and the dispatcher reports a protocol violation instead of an ordinary
+    // terminal exit.
+    require(result.reason ==
+                pdispatch::CompiledDispatchStopReason::CompiledProtocolViolation,
             "a tampered overflow exit was replayed instead of refused");
+    require(result.instructions == 0U,
+            "a refused overflow replay still counted an instruction");
     require(pcpu::same_cpu_state(fixture.main, before),
             "a refused overflow replay still changed architectural state");
   }

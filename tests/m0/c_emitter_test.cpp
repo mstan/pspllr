@@ -1098,6 +1098,47 @@ void test_general_main_block_emitter() {
           "general Main block admitted an MTC0 COP0 write");
   }
 
+  // Trapping ADD and SUB are guarded rather than inlined, because they can
+  // raise ArithmeticOverflow and the runtime owns both that decision and the
+  // decline that hands entry to the interpreter. Their non-trapping ADDU and
+  // SUBU counterparts stay inline, which is the distinction to pin.
+  {
+    constexpr std::uint32_t kSub = UINT32_C(0x00851022);   // sub v0,a0,a1
+    constexpr std::uint32_t kAdd = UINT32_C(0x00851020);   // add v0,a0,a1
+    constexpr std::uint32_t kAddu = UINT32_C(0x00851021);  // addu v0,a0,a1
+    for (const auto word : {kSub, kAdd}) {
+      const auto body = precomp::emit_main_block_c(
+          main_block_request({word}, "general_trapping_body"));
+      const auto delay = precomp::emit_main_block_c(main_block_request(
+          {direct_jal(0x08809000U), word}, "general_trapping_delay"));
+      check(body.succeeded() && delay.succeeded(),
+            "general Main block rejected a trapping ADD or SUB");
+      check(count_occurrences(
+                body.source,
+                "psprecomp_compiled_execute_main_trapping_arith") == 1U &&
+                count_occurrences(
+                    delay.source,
+                    "psprecomp_compiled_execute_main_trapping_arith") == 1U,
+            "a trapping row did not lower to exactly one guarded call");
+      // The overflow test and the operand reads belong to the runtime; no
+      // arithmetic may be inlined for these rows.
+      check(body.source.find("psprecomp_compiled_read_gpr") ==
+                    std::string::npos &&
+                body.source.find("psprecomp_compiled_write_gpr") ==
+                    std::string::npos,
+            "a trapping row exposed its operands or result to generated C");
+    }
+    const auto addu_body = precomp::emit_main_block_c(
+        main_block_request({kAddu}, "general_addu_body"));
+    check(addu_body.succeeded() &&
+              addu_body.source.find(
+                  "psprecomp_compiled_execute_main_trapping_arith") ==
+                  std::string::npos &&
+              addu_body.source.find("psprecomp_compiled_write_gpr") !=
+                  std::string::npos,
+          "non-trapping ADDU stopped being inlined");
+  }
+
   // INS (SPECIAL3 0x7C000004) is supported in a general Main block body and
   // as a safe delay slot. It reads both rs and rt before writing rt, and
   // emits inline generated arithmetic like EXT (no runtime helper

@@ -42,13 +42,14 @@ M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SWL | SWR | SW
 T   = MFC1 | MTC1 | MOV.S | CTC1 FCR0
     | CFC1 (FCR0 | FCR25 | FCR26 | FCR27 | FCR28 | FCR31)
 K   = MFC0 (Status | Cause | EPC | EBase | ErrorEPC)
-L   = A | T | K | M
+G   = ADD | SUB                      (signed-overflow trapping)
+L   = A | T | K | G | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE
 CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
 X   = SYSCALL | BREAK
 S   = SYNC
-D   = zero-word NOP | A | T
+D   = zero-word NOP | A | T | K | G
 B   = L+ | L* (C | CL) (D | M) | L* X | L* S
 ```
 
@@ -188,6 +189,19 @@ yet — new machinery, not a transcription of the read contract.
 calls, since both are pure GPR computation. A `ROTR` by zero lowers to the
 identity: the general form would complement to a shift by 32, which is
 undefined in C rather than merely a different value.
+
+`G` is the trapping arithmetic pair. `ADD` and `SUB` are guarded rather than
+inlined precisely because their non-trapping `ADDU`/`SUBU` counterparts are not:
+the difference is signed-overflow behaviour, and the runtime owns both the
+overflow decision and what follows it. On the ordinary path the guarded
+operation stages the destination and retires like any linear row. On overflow it
+does **not** enter the guest exception. It declines, retaining the captured
+fetch, and the dispatcher replays the instruction through the interpreter, which
+performs the architectural entry. Exception entry therefore exists in one place
+rather than being transcribed a second time into the compiled tier — the
+opposite choice from `SYSCALL`/`BREAK`, which do enter inline because they have
+dedicated bindings. Nothing is staged before the decline, so the replay begins
+from unmodified state.
 
 `EXT` and `INS` are the SPECIAL3 bitfield pair and are lowered as inline
 generated arithmetic rather than a guarded runtime call, because neither has a

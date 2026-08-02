@@ -352,9 +352,10 @@ exactly one bucket, because the first version of this census summed to 444
 of 446 and silently dropped two roots.
 
 Measured 2026-08-01, after the COP1 memory and transport tranches, the SYNC
-barrier terminal, and the ROTR/WSBW/COP0-read tranche: 286 modules loaded and
-catalogued (2 failed to load), yielding **12,951 catalog roots, of which 12,781
-root blocks plan successfully — 98.7 %**. The 170 that do not, by blocking row:
+barrier terminal, the ROTR/WSBW/COP0-read tranche, and trapping ADD/SUB: 286
+modules loaded and catalogued (2 failed to load), yielding **12,951 catalog
+roots, of which 12,783 root blocks plan successfully — 98.7 %**. The 168 that do
+not, by blocking row:
 
 | blocking row | roots | readiness | status |
 |---|---|---|---|
@@ -372,7 +373,6 @@ root blocks plan successfully — 98.7 %**. The 170 that do not, by blocking row
 | `ctc1_fcr31` | 2 | recognized-unimplemented | needs write-before-FPE exception code 15 |
 | `negs` | 2 | recognized-unimplemented | decoder-only; no measured semantics |
 | `<window-exhausted>` | 2 | no row implicated | the 128-word planning window ended before any terminal |
-| `sub` (`0x00e63022`) | 2 | executable | traps on overflow, needs a designed exception path |
 | `<undecoded>` (`0x4003b000`) | 1 | not in ISA table | `MFC0` rd=22, `HW-CP0-002` |
 | `ctc0` | 1 | recognized-unimplemented | hardware-queued, `HW-COP0CTL-001` |
 | `mfc0_count` | 1 | recognized-unimplemented | hardware-queued |
@@ -431,16 +431,16 @@ group is the recognition-only single-precision arithmetic and comparison family
 at 100 roots, and it is **not admissible on emitter evidence at all** — it has no
 measured semantics, so it needs a specification or a hardware oracle rather than
 a grammar change. `CFC0` 46 is likewise hardware-queued. The executable
-remainder is down to **11 roots**, and none of them is a plain admission:
+remainder is down to **9 roots**, and none of them is a plain admission.
+Trapping `ADD`/`SUB` cleared its 2 roots by declining on overflow and letting the
+interpreter perform the exception entry through the captured-fetch replay path,
+so no further arithmetic row is outstanding:
 
 - `break` 6 — `BREAK` sits in a **branch delay slot**, where the grammar refuses
   any non-linear control instruction. The runtime already implements the hard
   part correctly: the exception path sets `EPC` to the delay slot's owning
   branch and sets `Cause.BD`. So this is a block-shape decision, not missing
   machinery.
-- `sub` 2 — traps on overflow, so it needs a designed exception path rather than
-  a transcription. `ADD` is in the identical unadmitted state and should move
-  with it.
 - `<window-exhausted>` 2 — no row implicated. One is a real, complete function in
   `lowio.prx` at `0x8800ab0c` whose `jr ra` terminal sits **9 words past** the
   128-word planning window; note that raising the window alone is insufficient,
