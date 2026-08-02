@@ -301,6 +301,15 @@ struct AttemptOutcome final {
   bool completed{};
   bool faulted{};
   std::uint32_t fault_pc{};
+  // Set when the interpreter free-ran past the instruction budget without
+  // ever reaching a registered boundary AND its final pc lands outside the
+  // relocated image entirely -- the fail-closed signature of a silent
+  // escape (e.g. an unhandled exception vectoring to an uninitialized,
+  // all-zero exception base that decodes as an infinite NOP run) rather
+  // than an ordinary "just needs a bigger budget" case. This candidate is
+  // classified as failed, never reported as a plain budget exhaustion.
+  bool escaped{};
+  std::uint32_t escape_pc{};
   std::string other_failure;
   std::size_t instructions{};
   std::size_t output_calls{};
@@ -483,7 +492,20 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
           return result;
         }
         if (summary.reason == pc::StopReason::InstructionBudget) {
-          if (main.pc == kReturnSentinel) reached_sentinel = true;
+          if (main.pc == kReturnSentinel) {
+            reached_sentinel = true;
+          } else if (main.pc < kLoadAddress ||
+                     main.pc - kLoadAddress >= flat.present.size() ||
+                     !flat.present[main.pc - kLoadAddress]) {
+            // Same fail-closed escape check as corpus_runner.cpp's
+            // run_internal: this candidate's pc landed outside the
+            // relocated image at the budget frontier instead of at the
+            // return sentinel or a registered semihost boundary (the only
+            // other ways this loop exits below). One range check per
+            // scheduler slice, not per instruction.
+            result.escaped = true;
+            result.escape_pc = main.pc;
+          }
           break;
         }
         if (main.pc == kReturnSentinel) {
@@ -649,9 +671,20 @@ MeasuredFixture measure_fixture(const std::string& prx_path,
             }());
       }
       if (!reached_sentinel) {
-        result.other_failure =
-            "live execution did not reach the return sentinel within " +
-            std::to_string(instruction_budget) + " instructions";
+        if (result.escaped) {
+          result.other_failure =
+              "live execution escaped the loaded image (pc=0x" +
+              [&] {
+                std::ostringstream stream;
+                stream << std::hex << result.escape_pc;
+                return stream.str();
+              }() +
+              ") instead of reaching the return sentinel";
+        } else {
+          result.other_failure =
+              "live execution did not reach the return sentinel within " +
+              std::to_string(instruction_budget) + " instructions";
+        }
         return result;
       }
       result.completed = true;

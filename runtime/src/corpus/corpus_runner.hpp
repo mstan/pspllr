@@ -32,6 +32,14 @@ enum class RunStatus : std::uint8_t {
   ReturnRejected,
   NoRunnableCpu,
   HostFailure,
+  // The scheduler stopped (instruction budget, in practice) with the main
+  // CPU's pc outside every loaded segment and not at the registered return
+  // sentinel or any registered semihost/import boundary. This is the
+  // fail-closed signature of a silent escape -- e.g. an unhandled
+  // exception vectoring to an uninitialized, all-zero exception base that
+  // then free-runs as a NOP stream -- rather than an ordinary "needs a
+  // bigger instruction budget" case.
+  EscapedImage,
 };
 
 // Fixed adversarial mutations of the private fixture registry. This is a

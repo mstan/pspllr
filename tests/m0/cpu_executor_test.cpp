@@ -5594,11 +5594,34 @@ void test_vfpu_machine_memory_visibility() {
         "cached end-to-end LVQ lost its hardware-pinned aliases");
 }
 
+// Pins the fpu.prx fix: the pspautotests fpu corpus transcript
+// (refs/pspautotests/tests/cpu/fpu/fpu.prx, fpu.expected) is hardware ground
+// truth that test_main's very first instruction (an LWC1) executes
+// successfully on real PSP process entry, not a CoprocessorUnusable
+// exception. A real PspProcess entry must therefore already have Status.CU1
+// armed; Reset entry (CPU reset, not process entry) must not gain it.
+void test_psp_process_entry_arms_cop1_usable() {
+  constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+  const auto process_entry = psp_process_main(0x08804000U);
+  check((process_entry.cop0.status & kCoprocessor1Usable) != 0U,
+        "PspProcess entry did not arm Status.CU1 for the fpu.prx corpus");
+
+  const pcpu::CpuState reset_entry(pcpu::CoreId::Main, 0x08804000U);
+  check((reset_entry.cop0.status & kCoprocessor1Usable) == 0U,
+        "CPU reset entry gained Status.CU1 that only PspProcess entry owns");
+
+  const auto media_engine_process_entry = pcpu::CpuState(
+      pcpu::CoreId::MediaEngine, 0x08804000U, pcpu::EntryContext::PspProcess);
+  check((media_engine_process_entry.cop0.status & kCoprocessor1Usable) == 0U,
+        "Media Engine PspProcess entry gained Main's CU1 arming");
+}
+
 }  // namespace
 
 int main() {
   try {
     test_exact_cpu_state_equality();
+    test_psp_process_entry_arms_cop1_usable();
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_sync_ordering_barrier();

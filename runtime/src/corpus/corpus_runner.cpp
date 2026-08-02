@@ -19,6 +19,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <utility>
 #include <vector>
@@ -268,6 +269,12 @@ bool read_unattached_image_word(const pb::LoadedPrx& image,
     return true;
   }
   return false;
+}
+
+std::string to_hex32(const std::uint32_t value) {
+  std::ostringstream stream;
+  stream << std::hex << value;
+  return stream.str();
 }
 
 enum class BoundaryKind : std::uint8_t {
@@ -4107,6 +4114,21 @@ static RunResult run_internal(const std::string& artifact_path,
         if (result.status == RunStatus::ReturnRejected) {
           result.detail = "corpus return sentinel has an incoherent frontier";
         }
+      } else if (!range_inside_segment(loaded, main.pc, 4U)) {
+        // Fail-closed escape detection. This check runs once per scheduler
+        // slice (here, only at the instruction-budget frontier -- every
+        // other stop reason above already lands at a registered boundary or
+        // sentinel by construction of StrictBoundary::classify), not per
+        // instruction: the scheduler already free-ran the whole slice, and
+        // this only inspects where it landed. A pc outside every loaded
+        // segment at that frontier means the CPU is executing bytes that
+        // were never part of the image (e.g. spinning on a zero-initialized
+        // exception vector after an unhandled coprocessor-unusable
+        // exception) instead of legitimately exhausting its budget inside
+        // real code.
+        result.status = RunStatus::EscapedImage;
+        result.detail = "corpus execution escaped the loaded image: pc=0x" +
+                        to_hex32(main.pc);
       } else {
         result.status = RunStatus::InstructionBudget;
         result.detail = "corpus instruction budget exhausted";

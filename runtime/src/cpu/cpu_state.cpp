@@ -50,6 +50,18 @@ CpuState::CpuState(const CoreId core_id, const std::uint32_t entry,
     cop1.fcr31 = 0x00000e00U;
     interrupt_control_valid = true;
     interrupt_control_enabled = true;
+    // Status.CU1 (bit 29): the pspautotests fpu.prx corpus transcript
+    // (refs/pspautotests/tests/cpu/fpu/fpu.prx, fpu.expected) is hardware
+    // ground truth that test_main's very first instruction, an LWC1 at
+    // module-relative 0xa24, executes and produces real FPU results on real
+    // process entry -- not a CoprocessorUnusable exception. The kernel/crt0
+    // that starts a real user PspProcess therefore arms CU1 before user main
+    // ever runs; that arming is part of the documented process-entry
+    // contract this constructor already establishes (fcr31, interrupt
+    // control), not something the FPU test itself does. Reset entry
+    // (EntryContext::Reset) is deliberately left with CU1 clear.
+    constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+    cop0.status |= kCoprocessor1Usable;
   }
 }
 
