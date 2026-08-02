@@ -8,8 +8,9 @@ each contribute a proven subsystem design.
 **Status: IMPLEMENTATION — foundation landed; P0 and M0 gates remain open.**
 The strict/candidate cache models, locked machine-profile identity, initial
 physical map, partial declarative ISA, pre-kernel PRX/corpus input boundary,
-and an initial shared-decoder CPU/event executor exist. The executor binds 125
-scalar/HI-LO/control/scalar-memory, raw COP1/VFPU transport, `SYSCALL`, `BREAK`,
+and an initial shared-decoder CPU/event executor exist. The executor binds 127
+scalar/HI-LO/control/scalar-memory, same-agent `LL`/`SC` reservation, raw
+COP1/VFPU transport, `SYSCALL`, `BREAK`,
 and bounded Main-kernel `MFIC`/`MTIC`
 instructions, models the tested delay-slot and COP0
 address/bus/syscall/breakpoint/coprocessor-unusable paths,
@@ -56,10 +57,20 @@ before interrupt-control promotion. The exact 44 MFIC and 174 MTIC firmware
 words yield 6,884,128 executable and 171,625 recognized-unimplemented.
 Partial-quad promotion moves another 27,862 firmware words, yielding 6,911,990
 executable and 143,763 recognized-unimplemented;
-the remaining metadata set is still exactly
+the remaining metadata set was then exactly
 16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` candidates; their selector and
-cross-agent reservation behavior remains gated on `HW-CACHE-001` and
+cross-agent reservation behavior remained gated on `HW-CACHE-001` and
 `HW-CPU-002`.
+Two reviewed `HW-CPU-002-LLSC-001`/`-002` hardware runs then resolved the
+same-agent `LL`/`SC` reservation case in aligned module-owned user RAM: LL
+computes and faults exactly like `LW` before arming the reservation, and SC
+consumes it and reports success/failure without unconditionally clearing it
+on an intervening ordinary same-agent store. This promotes all 22,101 `LL`
+and 22,559 `SC` firmware words from metadata-only to executable, yielding
+6,956,650 executable and 143,763 recognized-unimplemented;
+the remaining metadata set is still exactly 16,639 `CACHE` candidates; their
+selector and cross-agent cache-visibility behavior, and cross-agent `LL`/`SC`
+invalidation, remain gated on `HW-CACHE-001` and `HW-CACHE-002`.
 The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
 applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
 zero-cost pre-fetch barrier, including at zero instruction budget. Reviewed

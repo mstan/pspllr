@@ -274,6 +274,8 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kLbu:
     case allegrex::InstructionId::kLhu:
     case allegrex::InstructionId::kLwr:
+    case allegrex::InstructionId::kLl:
+    case allegrex::InstructionId::kSc:
     case allegrex::InstructionId::kSb:
     case allegrex::InstructionId::kSh:
     case allegrex::InstructionId::kSwl:
@@ -1273,6 +1275,34 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       linear_advance(state, old_next_pc);
       break;
     }
+    case allegrex::InstructionId::kLl: {
+      // HW-CPU-002-LLSC-001 (RESOLVED): same-agent LL followed by SC to the
+      // same word succeeded 96/96 with the shared word-alignment/fault
+      // contract of LW. Cross-agent reservation invalidation is out of
+      // scope (HW-CACHE-002) and not modeled here.
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      if ((address & 3U) != 0U) {
+        return address_exception(state, ExceptionCode::AddressErrorLoad, word,
+                                 address, decoded.instruction);
+      }
+      std::uint32_t value = 0U;
+      if (!memory.load(state, address, 4U, value, memory_fault)) {
+        if (memory_fault.kind == MemoryFaultKind::BusError) {
+          return enter_exception(state, ExceptionCode::DataBusError, word,
+                                 decoded.instruction);
+        }
+        return address_exception(state, ExceptionCode::AddressErrorLoad, word,
+                                 address, decoded.instruction);
+      }
+      state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
+                      value);
+      state.ll_valid = true;
+      state.ll_address = address;
+      linear_advance(state, old_next_pc);
+      break;
+    }
     case allegrex::InstructionId::kSb:
     case allegrex::InstructionId::kSh:
     case allegrex::InstructionId::kSw: {
@@ -1298,6 +1328,45 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
         return address_exception(state, ExceptionCode::AddressErrorStore,
                                  word, address, decoded.instruction);
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kSc: {
+      // HW-CPU-002-LLSC-001 (RESOLVED): same-agent SC against a matching,
+      // still-valid reservation succeeded 96/96 and wrote back 1; an
+      // ordinary intervening same-agent store does not clear the
+      // reservation (that clearing is only done here, by SC itself, and by
+      // ERET). Cross-agent invalidation (HW-CACHE-002) is out of scope and
+      // not modeled. The reservation is cleared once SC completes, whether
+      // or not the store executed. Note the provenance split: the probe
+      // measured only successful windows (SC=1, 96/96), so the success-case
+      // clearing is hardware-backed, while clearing after a *failed* SC
+      // follows the MIPS architectural definition of SC rather than a
+      // measurement. Nothing observed contradicts it, but if a future probe
+      // covers failing windows this is the line it settles.
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
+      if ((address & 3U) != 0U) {
+        return address_exception(state, ExceptionCode::AddressErrorStore,
+                                 word, address, decoded.instruction);
+      }
+      const auto rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (state.ll_valid && state.ll_address == address) {
+        if (!memory.store(state, address, state.read_gpr(rt), 4U,
+                          memory_fault)) {
+          if (memory_fault.kind == MemoryFaultKind::BusError) {
+            return enter_exception(state, ExceptionCode::DataBusError, word,
+                                   decoded.instruction);
+          }
+          return address_exception(state, ExceptionCode::AddressErrorStore,
+                                   word, address, decoded.instruction);
+        }
+        state.write_gpr(rt, 1U);
+      } else {
+        state.write_gpr(rt, 0U);
+      }
+      state.ll_valid = false;
       linear_advance(state, old_next_pc);
       break;
     }

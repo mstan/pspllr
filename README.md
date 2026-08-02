@@ -89,9 +89,19 @@ metadata-only before `HW-IRQ-002`; its 44 MFIC and 174 MTIC words now raise
 the executable total to 6,884,128 and reduce recognized-unimplemented to
 171,625. Partial-quad promotion moves another 27,862 firmware words, yielding
 6,911,990 executable and 143,763 recognized-unimplemented. The metadata
-remainder is still exactly
-16,639 `CACHE` plus 22,101 `LL` and 22,559 `SC` candidates, which stay gated
+remainder was then exactly
+16,639 `CACHE` plus 22,101 `LL` and 22,559 `SC` candidates, which stayed gated
 on `HW-CACHE-001` selector behavior and `HW-CPU-002` reservation invalidation.
+Two reviewed `HW-CPU-002-LLSC-001`/`-002` hardware runs resolved the
+same-agent `LL`/`SC` reservation case in aligned module-owned user RAM, so
+`LL` computes and faults exactly like `LW` before arming the reservation and
+`SC` consumes it without an intervening ordinary same-agent store
+unconditionally clearing it. This promotes all 22,101 `LL` and 22,559 `SC`
+words, yielding 6,956,650 executable and 143,763 recognized-unimplemented.
+The metadata remainder is now exactly 16,639 `CACHE` candidates, which stay
+gated on `HW-CACHE-001` selector behavior and `HW-CACHE-002` cross-agent
+visibility, the same gate that keeps cross-agent `LL`/`SC` invalidation out of
+scope.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

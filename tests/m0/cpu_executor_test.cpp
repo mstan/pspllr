@@ -466,6 +466,20 @@ constexpr std::uint32_t sw(const std::uint8_t rt, const std::uint8_t rs,
          static_cast<std::uint16_t>(immediate);
 }
 
+constexpr std::uint32_t ll(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return 0xc0000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t sc(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return 0xe0000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
 constexpr std::uint32_t jr(const std::uint8_t rs) {
   return (static_cast<std::uint32_t>(rs) << 21U) | 0x08U;
 }
@@ -605,7 +619,9 @@ void test_fail_closed_decode_and_delay_control() {
             unknown.pc == 0x3000U,
         "unknown instruction was not a pre-effect structured fault");
 
-  memory.put_word(0x3004U, 0xC0080000U);  // LL remains gated.
+  // LL/SC were promoted to executable (HW-CPU-002-LLSC-001/-002); CACHE is
+  // still metadata-only pending HW-CACHE-002 and now exercises this gate.
+  memory.put_word(0x3004U, i_word(0x2FU, 0U, 8U, 0U));  // CACHE remains gated.
   pcpu::CpuState metadata(pcpu::CoreId::Main, 0x3004U);
   check(interpreter.step(metadata, memory).status == pcpu::StepStatus::Faulted &&
             metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
@@ -837,7 +853,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 125U &&
+  check(executable == 127U &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -852,7 +868,9 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kLvlq) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kLvrq) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSvlq) &&
-            interpreter.supports(psprecomp::allegrex::InstructionId::kSvrq),
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSvrq) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kLl) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kSc),
         "executable semantics inventory drifted");
 
   SparseMemory memory;
@@ -3041,6 +3059,105 @@ void test_scalar_byte_halfword_memory_family() {
         "failed halfword store was not atomic before AdES");
 }
 
+void test_ll_sc_same_agent_reservation_family() {
+  // HW-CPU-002-LLSC-001/-002 (RESOLVED) cover only the same-agent case in
+  // aligned module-owned user RAM; cross-agent invalidation stays gated on
+  // HW-CACHE-002 and is not exercised here.
+  constexpr std::uint32_t base = 0x5000U;
+  constexpr std::uint32_t data = 0x0280U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.map_zero(data, 4096U + 4U);
+  pcpu::Interpreter interpreter;
+
+  // LL followed by an SC to the same address: baseline case, SC=1 and the
+  // store commits.
+  memory.put_word(data, 0x11111111U);
+  memory.put_word(base, ll(8U, 9U, 0));
+  memory.put_word(base + 4U, sc(10U, 9U, 0));
+  pcpu::CpuState success(pcpu::CoreId::Main, base);
+  success.write_gpr(9U, data);
+  success.write_gpr(10U, 0x99999999U);
+  check(interpreter.step(success, memory).status == pcpu::StepStatus::Retired,
+        "LL faulted on an aligned same-agent word");
+  check(success.read_gpr(8U) == 0x11111111U && success.ll_valid &&
+            success.ll_address == data,
+        "LL did not load the word and arm the reservation");
+  check(interpreter.step(success, memory).status == pcpu::StepStatus::Retired,
+        "SC faulted against its own fresh reservation");
+  check(success.read_gpr(10U) == 1U && memory.word(data) == 0x99999999U &&
+            !success.ll_valid,
+        "SC against a matching fresh reservation did not succeed and store");
+
+  // SC with no prior LL: the reservation starts invalid, so SC must fail and
+  // must not store.
+  memory.put_word(data, 0x22222222U);
+  memory.put_word(base + 8U, sc(11U, 9U, 0));
+  pcpu::CpuState no_reservation(pcpu::CoreId::Main, base + 8U);
+  no_reservation.write_gpr(9U, data);
+  no_reservation.write_gpr(11U, 0xdeadbeefU);
+  check(interpreter.step(no_reservation, memory).status ==
+                pcpu::StepStatus::Retired,
+        "SC without a prior LL faulted instead of failing closed");
+  check(no_reservation.read_gpr(11U) == 0U && memory.word(data) == 0x22222222U,
+        "SC without a prior LL wrote 1 or stored");
+
+  // LL at one address, SC at a different address: the reservation is armed
+  // but does not match, so SC must fail and must not store.
+  constexpr std::uint32_t other = data + 4096U;
+  memory.put_word(data, 0x33333333U);
+  memory.put_word(other, 0x44444444U);
+  memory.put_word(base + 0xcU, ll(8U, 9U, 0));
+  memory.put_word(base + 0x10U, sc(12U, 9U, 4096));
+  pcpu::CpuState mismatched(pcpu::CoreId::Main, base + 0xcU);
+  mismatched.write_gpr(9U, data);
+  mismatched.write_gpr(12U, 0xcafef00dU);
+  check(interpreter.step(mismatched, memory).status ==
+                pcpu::StepStatus::Retired,
+        "LL faulted while arming the mismatched-address reservation");
+  check(mismatched.ll_valid && mismatched.ll_address == data,
+        "LL did not arm the reservation at its own address");
+  check(interpreter.step(mismatched, memory).status ==
+                pcpu::StepStatus::Retired,
+        "SC to a different address faulted instead of failing closed");
+  check(mismatched.read_gpr(12U) == 0U && memory.word(other) == 0x44444444U &&
+            !mismatched.ll_valid,
+        "SC to a non-reserved address wrote 1, stored, or left the "
+        "reservation armed");
+
+  // LL alignment fault: the load, the GPR write, and the reservation must
+  // all be untouched, matching the LW fail-closed contract.
+  memory.put_word(base + 0x14U, ll(13U, 9U, 1));
+  pcpu::CpuState ll_misaligned(pcpu::CoreId::Main, base + 0x14U);
+  ll_misaligned.write_gpr(9U, data);
+  ll_misaligned.write_gpr(13U, 0x12345678U);
+  check(interpreter.step(ll_misaligned, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((ll_misaligned.cop0.cause >> 2U) & 0x1fU) == 4U &&
+            ll_misaligned.read_gpr(13U) == 0x12345678U &&
+            !ll_misaligned.ll_valid,
+        "misaligned LL did not fail closed with AdEL and no side effects");
+
+  // SC alignment fault: the reservation from a prior successful LL must
+  // survive the fault untouched, and no store must occur.
+  memory.put_word(data, 0x55555555U);
+  memory.put_word(base + 0x18U, ll(8U, 9U, 0));
+  memory.put_word(base + 0x1cU, sc(14U, 9U, 1));
+  pcpu::CpuState sc_misaligned(pcpu::CoreId::Main, base + 0x18U);
+  sc_misaligned.write_gpr(9U, data);
+  sc_misaligned.write_gpr(14U, 0x87654321U);
+  check(interpreter.step(sc_misaligned, memory).status ==
+                pcpu::StepStatus::Retired,
+        "LL faulted ahead of the SC alignment case");
+  check(interpreter.step(sc_misaligned, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((sc_misaligned.cop0.cause >> 2U) & 0x1fU) == 5U &&
+            sc_misaligned.read_gpr(14U) == 0x87654321U &&
+            sc_misaligned.ll_valid && sc_misaligned.ll_address == data &&
+            memory.word(data) == 0x55555555U,
+        "misaligned SC did not fail closed with AdES and no side effects");
+}
+
 void test_unaligned_word_merge_family() {
   constexpr std::uint32_t base = 0x4000U;
   constexpr std::uint32_t data = 0x0240U;
@@ -4165,6 +4282,7 @@ int main() {
     test_multiply_divide_unit_family();
     test_special3_scalar_family();
     test_scalar_byte_halfword_memory_family();
+    test_ll_sc_same_agent_reservation_family();
     test_unaligned_word_merge_family();
     test_jump_and_link_ordering();
     test_async_interrupt_admission();

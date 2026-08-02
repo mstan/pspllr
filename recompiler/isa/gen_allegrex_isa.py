@@ -36,7 +36,7 @@ _INTEGER_CORE_INSTRUCTIONS = (
     "blez", "bgtz", "addi", "addiu", "slti", "sltiu", "andi", "ori", "xori",
     "lui", "beql", "bnel", "blezl", "bgtzl", "lb", "lh", "lwl", "lw",
     "lbu", "lhu", "lwr", "sb", "sh", "swl", "sw", "swr", "ext", "ins",
-    "seb", "seh", "bitrev", "wsbh", "wsbw",
+    "seb", "seh", "bitrev", "wsbh", "wsbw", "ll", "sc",
 )
 IMPLEMENTED_SEMANTICS_CONTRACT = {
     **{name: "integer_core_v1" for name in _INTEGER_CORE_INSTRUCTIONS},

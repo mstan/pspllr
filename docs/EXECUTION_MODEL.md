@@ -32,11 +32,12 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
-The M0 executable slice currently binds 125 instructions to the shared decoded
+The M0 executable slice currently binds 127 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,
 immediates, HI/LO transfers, signed and unsigned multiply/divide/accumulate,
-byte, halfword, and word loads/stores, and direct/register control flow
+byte, halfword, and word loads/stores, same-agent `LL`/`SC` reservation, and
+direct/register control flow
 including the regular and likely integer branch families. Byte and halfword
 loads preserve Allegrex sign/zero extension; halfword alignment faults before
 effects, and byte and halfword stores use the same functional D-cache path as
@@ -60,9 +61,19 @@ the fetched word through the interpreter and therefore still performs the
 barrier. It
 promotes another 1,027 firmware words, yielding 6,883,910
 executable and 61,299 metadata-only there. The 14-PRX census contains none of
-these four forms. The remaining firmware metadata candidates are exactly
-16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` words; `HW-CACHE-001` selector
-behavior and `HW-CPU-002` cross-agent reservation invalidation keep them
+these four forms. The remaining firmware metadata candidates were then
+exactly 16,639 `CACHE`, 22,101 `LL`, and 22,559 `SC` words; `HW-CACHE-001`
+selector behavior and `HW-CPU-002` cross-agent reservation invalidation kept
+them execution-gated. Two reviewed `HW-CPU-002-LLSC-001`/`-002` hardware runs
+then resolved the same-agent `LL`/`SC` reservation case in aligned
+module-owned user RAM: `LL` computes and faults exactly like `LW` before
+arming the reservation, and `SC` consumes it and reports success/failure
+without an intervening ordinary same-agent store unconditionally clearing it.
+This promotes all 22,101 `LL` and 22,559 `SC` words to executable, yielding
+6,956,650 executable and 143,763 recognized-unimplemented; the remaining
+firmware metadata candidates are exactly 16,639 `CACHE` words, and
+`HW-CACHE-001` selector behavior plus `HW-CACHE-002` cross-agent visibility
+(which also keeps cross-agent `LL`/`SC` invalidation out of scope) keep them
 execution-gated. The multiply/divide unit uses explicit modulo-2^64
 arithmetic. `HW-CPU-001` now binds the exceptional-input policy to three
 independently captured runs of exact user-mode leaves on the reviewed PSP

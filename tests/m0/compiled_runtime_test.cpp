@@ -1203,7 +1203,9 @@ void bgezall_atomic_execution_tests() {
 void fetch_precedes_decode_and_gate() {
   constexpr std::uint32_t kAddiu = 0x24020007U;
   constexpr std::uint32_t kUnknown = 0xffffffffU;
-  constexpr std::uint32_t kMetadataOnly = 0xc0080000U;
+  // ll/sc were promoted to executable (HW-CPU-002-LLSC-001/-002); cache
+  // remains metadata-only pending HW-CACHE-001/-002.
+  constexpr std::uint32_t kMetadataOnly = 0xbc080000U;
   pcpu::InstructionTiming timing;
 
   const auto reject_equal_after_fetch = [&](const std::uint32_t word,
