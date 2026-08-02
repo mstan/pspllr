@@ -3416,6 +3416,114 @@ void exact_main_cop1_transport_atomic_tests() {
   }
 }
 
+void exact_main_hilo_atomic_tests() {
+  // The scalar HI/LO family had no executable coverage: its only reference in
+  // the whole test tree was a string literal asserting the emitted C contained
+  // the call. Twelve rows run through here, including the divide forms whose
+  // by-zero and overflow results are PSP-specific and hardware-pinned by
+  // HW-CPU-001, so a differential against the interpreter is meaningful.
+  // All are SPECIAL-format; funct values come from the ISA rows.
+  struct Row final {
+    std::uint32_t word;
+    const char* name;
+  };
+  const Row rows[] = {
+      {UINT32_C(0x00001010), "mfhi v0"},   {UINT32_C(0x00800011), "mthi a0"},
+      {UINT32_C(0x00001012), "mflo v0"},   {UINT32_C(0x00800013), "mtlo a0"},
+      {UINT32_C(0x00850018), "mult"},      {UINT32_C(0x00850019), "multu"},
+      {UINT32_C(0x0085001a), "div"},       {UINT32_C(0x0085001b), "divu"},
+      {UINT32_C(0x0085001c), "madd"},      {UINT32_C(0x0085001d), "maddu"},
+      {UINT32_C(0x0085002e), "msub"},      {UINT32_C(0x0085002f), "msubu"},
+  };
+  // Operand pairs chosen to cover the quirks, not just the ordinary path: the
+  // two divide-by-zero forms and the INT_MIN / -1 signed overflow case all have
+  // defined, non-trapping PSP results that a naive host division would get
+  // wrong or fault on.
+  struct Operands final {
+    std::uint32_t left;
+    std::uint32_t right;
+    const char* name;
+  };
+  const Operands operands[] = {
+      {UINT32_C(7), UINT32_C(3), "ordinary"},
+      {UINT32_C(0xfffffff9), UINT32_C(3), "negative dividend"},
+      {UINT32_C(100), UINT32_C(0), "divide by zero"},
+      {UINT32_C(0xffffffff), UINT32_C(0), "negative divide by zero"},
+      {UINT32_C(0x80000000), UINT32_C(0xffffffff), "INT_MIN over -1"},
+      {UINT32_C(0x7fffffff), UINT32_C(0x7fffffff), "large positive product"},
+  };
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+  std::uint32_t pc = UINT32_C(0xf000);
+
+  for (const auto& row : rows) {
+    for (const auto& ops : operands) {
+      pc += 0x10U;
+      const auto seed = [&ops](pcpu::CpuState& state) {
+        state.write_gpr(4U, ops.left);
+        state.write_gpr(5U, ops.right);
+        // Pre-seeded HI/LO so the MF/MT rows and the accumulating MADD/MSUB
+        // forms all have something observable to move or fold into.
+        state.hi = UINT32_C(0x0badc0de);
+        state.lo = UINT32_C(0x0000f00d);
+      };
+      const std::string label =
+          std::string(row.name) + " / " + ops.name;
+
+      auto expected = state_at(pc);
+      seed(expected);
+      TestMemory expected_memory;
+      expected_memory.words[pc] = row.word;
+      const auto step = interpreter.step(expected, expected_memory);
+      check(step.status == pcpu::StepStatus::Retired,
+            "HI/LO reference did not retire: " + label);
+      expected.retired_cycles += timing.cost(step.instruction);
+
+      auto compiled = state_at(pc);
+      seed(compiled);
+      TestMemory memory;
+      memory.words[pc] = row.word;
+      PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+      const auto block = block_for(compiled);
+      check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                psprecomp_compiled_execute_main_hilo(&runtime, pc, row.word,
+                                                     &output) != 0 &&
+                psprecomp_compiled_leave(&runtime, &output) != 0,
+            "exact Main HI/LO did not retire: " + label);
+      check(same_architectural_state(compiled, expected),
+            "exact Main HI/LO diverged from the interpreter: " + label);
+      check(memory.load_count == 0U && memory.store_count == 0U &&
+                output.retired_instructions == 1U,
+            "exact Main HI/LO touched memory or miscounted: " + label);
+    }
+  }
+
+  // A word outside the family is a protocol rejection.
+  {
+    constexpr auto reject_pc = UINT32_C(0xf900);
+    constexpr std::uint32_t kAddiu = UINT32_C(0x24020007);
+    auto state = state_at(reject_pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[reject_pc] = kAddiu;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode HI/LO setup did not enter");
+    check(psprecomp_compiled_execute_main_hilo(&runtime, reject_pc, kAddiu,
+                                               &output) == 0,
+          "a wrong opcode was accepted by the HI/LO operation");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong-opcode HI/LO exit reason");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong-opcode HI/LO retained staged or dispatch authority");
+  }
+}
+
 void exact_main_exception_atomic_tests() {
   // This operation enters the guest exception itself rather than declining, so
   // it writes COP0 Cause, EPC and Status and jumps to the vector. Until now it
@@ -5453,6 +5561,7 @@ int main() {
   exact_main_swl_swr_atomic_tests();
   exact_main_cop1_memory_atomic_tests();
   exact_main_cop1_transport_atomic_tests();
+  exact_main_hilo_atomic_tests();
   exact_main_exception_atomic_tests();
   exact_main_trapping_arith_atomic_tests();
   exact_main_cop0_read_atomic_tests();
