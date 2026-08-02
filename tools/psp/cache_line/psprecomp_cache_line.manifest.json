@@ -1,0 +1,9 @@
+{
+  "payload_version": "1",
+  "probe_id": "HW-CACHE-001",
+  "prx_sha256": "e38dcda2ea2fb3e15e58a902c1fbe5ce4aa8392156a2abed67d7b61042019912",
+  "schema": "psprecomp.cache-line-payload-manifest.v1",
+  "sequence_words_sha256": "b09f371a5df441fd9ed5a04a15b26483fdaab8fd982600159167437851567b5b",
+  "source_bundle_sha256": "2d59ef2cf897f7c802170cc5196aa847dd516bef0038ab7b3797786ab976ab90",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

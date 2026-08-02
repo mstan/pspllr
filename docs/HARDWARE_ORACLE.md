@@ -160,12 +160,18 @@ a preservation-first runbook, and a documented (never-authoritative) PPSSPP
 headless lead procedure via `run_ppsspp_lead.py`. It never executes the two
 reserved CACHE cache-selectors or any op outside the six listed, and it
 never asserts a "correct" cached/uncached value -- that is exactly what this
-row asks. No PSPSDK toolchain was available to build or statically inspect
-this bundle before marking it `READY`; **building it and running
-`inspect_cache_probe.py` to completion is the first required step of its
-own runbook**, before any live PSPLink invocation. `python
-test_cache_probe.py` was run on the authoring host and its normalizer/
-aggregator rejection tests pass, independent of the PSPSDK toolchain.
+row asks. The bundle was built the same day with the official `pspdev`
+v20260801 Ubuntu toolchain (psp-gcc under `-Werror`, psp-fixup-imports,
+psp-prxgen) and `inspect_cache_probe.py` ran to completion against the
+built ELF/PRX/manifest: the disassembled CACHE-op allowlist matches the
+hand-encoded sequence words exactly, and the committed
+`static-inspection.json` pins the elf/prx/sequence-words/source-bundle
+digests under trace-profile
+`f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b`.
+Rebuilding and re-inspecting before any live PSPLink invocation remains
+the runbook's first step (the binary itself is not committed, matching
+the irq_control precedent). `python test_cache_probe.py` normalizer/
+aggregator rejection tests pass on the authoring host.
 `HW-VFPU-004` is not itself `READY` -- the underlying provenance question is
 unchanged -- but its recapture disposition tooling is: `tools/psp/
 vfpu_recapture/` documents the exact `refs/pspautotests/gentest.py`
