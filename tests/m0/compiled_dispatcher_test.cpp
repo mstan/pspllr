@@ -793,6 +793,10 @@ void test_arithmetic_overflow_replays_into_the_interpreter() {
     const auto result = fixture.dispatcher.run(
         fixture.main, fixture.media_engine, fixture.memory,
         fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(fixture.memory.capture_pending ||
+                result.reason !=
+                    pdispatch::CompiledDispatchStopReason::CompiledExit,
+            "the overflow declined without ever capturing the fetch");
     require(result.reason != pdispatch::CompiledDispatchStopReason::CompiledExit,
             "the overflow replay was refused by the attestation");
     require(result.reason !=
