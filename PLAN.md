@@ -1655,6 +1655,45 @@ shapes.
 
 ## 8. Remaining risks & open questions
 
+### Parked 2026-08-01 — verified state at the end of the admission burndown
+
+Measured or read directly, not inferred. Recorded here because a later reader
+would otherwise have to rediscover each one.
+
+- **P0 is open, and the shipping memory ABI is not its output.** The crucible's
+  own README states "P0 remains open" and lists eleven items required "before an
+  ABI can be frozen". Its ABI-comparison benchmarks (`psp-cache-crucible-bench`,
+  `psp-cache-emitted-bench`, `psp-cache-block-lease-bench`) are `add_executable`
+  only, registered with **no** `add_test`, so the numbers meant to *choose* the
+  ABI are run by hand and can rot without failing a build. The crucible labels
+  its own result "compile-time selection evidence, not a final ABI decision",
+  and provisionally favours a block-lease design. The ABI in
+  `compiled_runtime.h` today is the one-guarded-call-per-access baseline those
+  benchmarks measure *against*. The admission tranches below added rows under
+  that ABI; they did not freeze it. §5's claim that the ABI "is designed from
+  P0's winner" describes intended sequencing that has not happened.
+- **Two P0 gate items are absent, not partial.** `candidate_cache.cpp` contains
+  no ambiguity-detection or deoptimise path, so the gate's "or detects ambiguity
+  and deoptimizes" half is unimplemented in the candidate model. Delay-slot and
+  interrupt-adjacent cache-op ordering — an explicit trace-coverage requirement —
+  is deliberately unmodelled and deferred to M0 by the crucible's README.
+- **The compiled dispatcher is not wired into the machine.** `compiled_dispatcher`
+  is referenced only by its own build file, its own source, and tests; nothing in
+  `scheduler.cpp` or the corpus runner calls it. Every compiled-tier admission is
+  therefore exercised by tests, not by the running system. Consistent with M1
+  being unstarted, but it bounds what "working" currently means.
+- **Trapping ADD/SUB is parked on branch `wip/trapping-arith-replay`.** The
+  decline-and-replay design is implemented and runtime-verified; the replay path
+  is **not** verified and its attestation clause has never been exercised. The
+  failure is narrowed to the dispatcher test fixture rather than the runtime: the
+  fixture never captures the fetch on that path, so the operation correctly takes
+  its no-capture terminal branch. Do not merge without closing that.
+- **Two decisions await a human.** `BREAK` in a branch delay slot is a
+  block-shape question, not missing machinery — the runtime already sets `EPC` to
+  the owning branch and `Cause.BD`. The 128-instruction block bound blocks one
+  real, complete function whose terminal sits nine words past it; the window and
+  the bound must move together.
+
 1. **P0 outcome unknown** — if no fast path survives the crucible, the
    fallback is region-scoped strict modeling (scratchpad/kernel RAM strict,
    user RAM protocol-fast with deopt guards); that trade is decided by
