@@ -4,6 +4,7 @@
 #include "compiled_registry.hpp"
 #include "compiled_runtime.hpp"
 #include "compiled_successors.hpp"
+#include "dispatch_miss_ring.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -78,12 +79,21 @@ class SingleMainCompiledDispatcher final {
       cpu::SchedulerHooks* hooks = nullptr,
       cpu::InstructionBoundary* boundary = nullptr) const noexcept;
 
+  // The always-on D7/D12 dispatch-miss ring. Constructed with the dispatcher
+  // (never re-armed) and written at every miss site inside run(); see
+  // dispatch_miss_ring.hpp. Mutable because run() is const -- recording a
+  // miss is observability, not dispatch-affecting state.
+  [[nodiscard]] const DispatchMissRing& miss_ring() const noexcept {
+    return miss_ring_;
+  }
+
  private:
   [[nodiscard]] bool exact_bindings() const noexcept;
 
   const CompiledBlockRegistry& registry_;
   CompiledProgramAdapter& program_;
   const CompiledSuccessorBindings* successors_{};
+  mutable DispatchMissRing miss_ring_;
 };
 
 }  // namespace psprecomp::dispatch

@@ -3,7 +3,8 @@ add_library(psp-compiled-runtime STATIC
   compiled_program.cpp
   compiled_registry.cpp
   compiled_successors.cpp
-  compiled_runtime.cpp)
+  compiled_runtime.cpp
+  dispatch_miss_ring.cpp)
 add_library(psprecomp::compiled-runtime ALIAS psp-compiled-runtime)
 
 target_include_directories(psp-compiled-runtime PUBLIC

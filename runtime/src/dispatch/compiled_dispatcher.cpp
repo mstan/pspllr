@@ -198,6 +198,10 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
           output.reason = CompiledDispatchStopReason::RegistryRejected;
           return output;
         }
+        miss_ring_.record(
+            DispatchMissKind::RegistryMiss, main.pc,
+            static_cast<std::uint32_t>(selected.status), 0U, 0U, 0U, 0U,
+            false, main.provenance, scheduler.cycle());
         const auto interpreted = scheduler.run(main, media_engine, memory,
                                                interpreter, 1U, timing, hooks);
         if (!absorb_scheduler(output, interpreted)) {
@@ -305,8 +309,19 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
               PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW;
       if (captured_fetch_exit) {
         cpu::StepResult replay;
-        if (runtime.consume_captured_fetch_exit(compiled_exit, interpreter,
-                                                replay)) {
+        const bool consumed = runtime.consume_captured_fetch_exit(
+            compiled_exit, interpreter, replay);
+        // Recorded regardless of `consumed`: PLAN.md D7 treats every decline
+        // as a coverage lead, and a runtime lacking the optional capture
+        // capability (consumed == false) still declined the live instruction
+        // to the interpreter floor's terminal post-fetch contract just as
+        // surely as a successful replay did.
+        miss_ring_.record(DispatchMissKind::CompiledDecline, compiled_exit.pc,
+                          compiled_exit.reason, compiled_exit.detail,
+                          compiled_exit.address, compiled_exit.raw_word,
+                          compiled_exit.expected_word, consumed,
+                          main.provenance, scheduler.cycle());
+        if (consumed) {
           if (!runtime.quiescent_for_handoff()) {
             output.reason =
                 CompiledDispatchStopReason::CompiledProtocolViolation;
