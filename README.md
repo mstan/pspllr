@@ -102,6 +102,14 @@ The metadata remainder is now exactly 16,639 `CACHE` candidates, which stay
 gated on `HW-CACHE-001` selector behavior and `HW-CACHE-002` cross-agent
 visibility, the same gate that keeps cross-agent `LL`/`SC` invalidation out of
 scope.
+`ABS.S`/`NEG.S` are then promoted out of the recognition-only scalar-COP1
+tranche as pure sign-bit bit-ops on the raw FPR word (`fpu.expected`:
+`abs(-inf) == inf`; `neg(0.0) == -0.000000`; `neg(-inf) == inf`), sharing
+`MOV.S`'s CU1 gate and Main/ME profile. NaN operands are corpus-unrepresented
+(`fpu.c`'s `isOperandOkay` skips NaN for every unary op, and its comment says
+NaN "just crash[es]" on hardware) and fail closed as `UnimplementedInstruction`
+(`HW-FPU-002`). This promotes 514 firmware words, yielding 6,957,164 executable
+and 143,249 recognized-unimplemented; metadata-only and unknown are unchanged.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

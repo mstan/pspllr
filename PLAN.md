@@ -913,6 +913,19 @@ now that recognition-only single-precision arithmetic family at 100 roots, and
 it is **not** admissible — it has no measured semantics, so admitting it would
 invent behavior, and it needs a specification or an oracle rather than an
 emitter change.
+`ABS.S`/`NEG.S` are subsequently promoted to executable ISA readiness and
+interpreter semantics (`cop1_sign_v1`, pure sign-bit bit-ops; NaN operands
+fail closed per `HW-FPU-002`), but this is an interpreter-only slice: the C
+emitter's block grammar admits no scalar-arithmetic row, so the two `NEG.S`
+first-blocker roots identified above stay blocked. Re-measuring after the
+promotion confirms exactly that: total/planned/blocked/unattributed hold at
+12,951/12,783/168/0, and the root-plan census's per-mnemonic breakdown now
+reports those 2 roots under readiness `executable` (mnemonic `negs`) instead
+of `recognized-unimplemented` — a reattribution of the same still-blocked
+roots to their new ISA readiness label, not new unblocking. `ABS.S` contributes
+no first-blocker roots in this corpus, so its 15 corpus words do not appear in
+the blocked breakdown at all. Emitter admission of the sign-bit family (or the
+rest of scalar arithmetic) remains future work.
 `SYNC` is then admitted as a third terminal class, the barrier terminal, on an
 explicit decision to state the stop in the grammar rather than let it happen
 implicitly. Its barrier revokes the block's own dispatch authority, so its

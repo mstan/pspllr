@@ -514,6 +514,14 @@ constexpr std::uint32_t cop1_mov_s(const std::uint8_t destination,
          (static_cast<std::uint32_t>(destination) << 6U);
 }
 
+constexpr std::uint32_t cop1_sign_s(const bool negate,
+                                    const std::uint8_t destination,
+                                    const std::uint8_t source) {
+  return (negate ? 0x46000007U : 0x46000005U) |
+         (static_cast<std::uint32_t>(source) << 11U) |
+         (static_cast<std::uint32_t>(destination) << 6U);
+}
+
 constexpr std::uint32_t cop1_control(const bool write,
                                      const std::uint8_t gpr,
                                      const std::uint8_t control) {
@@ -853,7 +861,9 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 127U &&
+  check(executable == 129U &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kSyscall) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kBreak) &&
@@ -1404,6 +1414,172 @@ void test_cop1_raw_transport_and_unusable_exception() {
             nested.read_fpr(12U) == 0x22222222U &&
             nested.pc == 0xbfc00200U,
         "nested-EXL MFC1 CpU entry overwrote EPC/BD or transfer state");
+}
+
+void test_cop1_scalar_sign_family() {
+  // ABS.S/NEG.S are pure sign-bit operations transcribed from
+  // refs/pspautotests/tests/cpu/fpu/fpu.expected: abs(-inf) == inf,
+  // neg(0.0) == -0.000000, and neg(-inf) == inf. NaN operands are
+  // corpus-unrepresented (fpu.c's isOperandOkay skips NaN for every unary
+  // op) and must fail closed per HW-FPU-002.
+  constexpr std::uint32_t base = 0x4200U;
+  constexpr std::uint32_t cu1 = 1U << 29U;
+  constexpr std::uint32_t kNegInfinity = 0xff800000U;
+  constexpr std::uint32_t kPosInfinity = 0x7f800000U;
+  constexpr std::uint32_t kPosZero = 0x00000000U;
+  constexpr std::uint32_t kNegZero = 0x80000000U;
+  constexpr std::uint32_t kNegOne = 0xbf800000U;
+  constexpr std::uint32_t kPosOne = 0x3f800000U;
+  constexpr std::uint32_t kQuietNan = 0x7fc00001U;
+  constexpr std::uint32_t kSignalingNan = 0x7f800001U;
+
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.put_word(base, cop1_sign_s(false, 4U, 3U));       // abs.s f4,f3
+  memory.put_word(base + 4U, cop1_sign_s(true, 6U, 5U));   // neg.s f6,f5
+  memory.put_word(base + 8U, cop1_sign_s(true, 8U, 7U));   // neg.s f8,f7
+  memory.put_word(base + 12U, cop1_sign_s(true, 10U, 9U)); // neg.s f10,f9
+  memory.put_word(base + 16U, cop1_sign_s(false, 12U, 11U)); // abs.s f12,f11
+
+  pcpu::Interpreter interpreter;
+  pcpu::CpuState exec(pcpu::CoreId::Main, base);
+  exec.cop0.status = cu1;
+  exec.write_fpr(3U, kNegInfinity);
+  exec.write_fpr(5U, kPosZero);
+  exec.write_fpr(7U, kNegInfinity);
+  exec.write_fpr(9U, kNegOne);
+  exec.write_fpr(11U, kNegOne);
+  check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+            exec.read_fpr(4U) == kPosInfinity,
+        "ABS.S of -infinity did not clear the sign bit");
+  check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+            exec.read_fpr(6U) == kNegZero,
+        "NEG.S of +0.0 did not produce -0.0");
+  check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+            exec.read_fpr(8U) == kPosInfinity,
+        "NEG.S of -infinity did not produce +infinity");
+  check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+            exec.read_fpr(10U) == kPosOne,
+        "NEG.S of a finite negative operand diverged from the sign flip");
+  check(interpreter.step(exec, memory).status == pcpu::StepStatus::Retired &&
+            exec.read_fpr(12U) == kPosOne,
+        "ABS.S of a finite negative operand diverged from the sign clear");
+
+  // CU1-disabled: both ops take CpU before any transfer/effect, matching the
+  // MOV.S/MFC1 idiom (delay-slot EPC/BD/CE preserved, FPR state untouched).
+  pcpu::CpuState disabled_abs(pcpu::CoreId::Main, base);
+  disabled_abs.cop0.bad_virtual_address = 0x12345678U;
+  disabled_abs.cop0.cause = 2U << 28U;
+  disabled_abs.write_fpr(3U, 0x11223344U);
+  disabled_abs.write_fpr(4U, 0x55667788U);
+  disabled_abs.in_delay_slot = true;
+  disabled_abs.delay_slot_owner_pc = base - 4U;
+  check(interpreter.step(disabled_abs, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_abs.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_abs.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_abs.cop0.bad_virtual_address == 0x12345678U &&
+            disabled_abs.cop0.epc == base - 4U &&
+            (disabled_abs.cop0.cause & 0x80000000U) != 0U &&
+            disabled_abs.read_fpr(3U) == 0x11223344U &&
+            disabled_abs.read_fpr(4U) == 0x55667788U,
+        "delay-slot CU1-disabled ABS.S changed state or missed CpU EPC/BD/CE");
+
+  pcpu::CpuState disabled_neg(pcpu::CoreId::Main, base + 4U);
+  disabled_neg.cop0.bad_virtual_address = 0x87654321U;
+  disabled_neg.cop0.cause = 1U << 28U;
+  disabled_neg.write_fpr(5U, 0xaabbccddU);
+  disabled_neg.write_fpr(6U, 0xeeff0011U);
+  check(interpreter.step(disabled_neg, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((disabled_neg.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((disabled_neg.cop0.cause >> 28U) & 3U) == 1U &&
+            disabled_neg.cop0.bad_virtual_address == 0x87654321U &&
+            disabled_neg.cop0.epc == base + 4U &&
+            (disabled_neg.cop0.cause & 0x80000000U) == 0U &&
+            disabled_neg.read_fpr(5U) == 0xaabbccddU &&
+            disabled_neg.read_fpr(6U) == 0xeeff0011U,
+        "CU1-disabled NEG.S changed state or missed CpU EPC/BD/CE");
+
+  // NaN operands are corpus-unrepresented; fail closed rather than guess at
+  // unmeasured hardware behavior, for both quiet and signaling payloads and
+  // both instructions.
+  memory.put_word(base + 20U, cop1_sign_s(false, 14U, 13U));  // abs.s
+  pcpu::CpuState abs_quiet_nan(pcpu::CoreId::Main, base + 20U);
+  abs_quiet_nan.cop0.status = cu1;
+  abs_quiet_nan.write_fpr(13U, kQuietNan);
+  abs_quiet_nan.write_fpr(14U, 0xdeadbeefU);
+  check(interpreter.step(abs_quiet_nan, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            abs_quiet_nan.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            abs_quiet_nan.pc == base + 20U &&
+            abs_quiet_nan.read_fpr(13U) == kQuietNan &&
+            abs_quiet_nan.read_fpr(14U) == 0xdeadbeefU &&
+            abs_quiet_nan.retired_cycles == 0U,
+        "ABS.S executed on a quiet-NaN operand instead of failing closed");
+
+  memory.put_word(base + 24U, cop1_sign_s(false, 16U, 15U));  // abs.s
+  pcpu::CpuState abs_signaling_nan(pcpu::CoreId::Main, base + 24U);
+  abs_signaling_nan.cop0.status = cu1;
+  abs_signaling_nan.write_fpr(15U, kSignalingNan);
+  abs_signaling_nan.write_fpr(16U, 0xcafef00dU);
+  check(interpreter.step(abs_signaling_nan, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            abs_signaling_nan.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            abs_signaling_nan.pc == base + 24U &&
+            abs_signaling_nan.read_fpr(15U) == kSignalingNan &&
+            abs_signaling_nan.read_fpr(16U) == 0xcafef00dU &&
+            abs_signaling_nan.retired_cycles == 0U,
+        "ABS.S executed on a signaling-NaN operand instead of failing closed");
+
+  memory.put_word(base + 28U, cop1_sign_s(true, 18U, 17U));  // neg.s
+  pcpu::CpuState neg_quiet_nan(pcpu::CoreId::Main, base + 28U);
+  neg_quiet_nan.cop0.status = cu1;
+  neg_quiet_nan.write_fpr(17U, kQuietNan | 0x80000000U);
+  neg_quiet_nan.write_fpr(18U, 0x13572468U);
+  check(interpreter.step(neg_quiet_nan, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            neg_quiet_nan.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            neg_quiet_nan.pc == base + 28U &&
+            neg_quiet_nan.read_fpr(17U) == (kQuietNan | 0x80000000U) &&
+            neg_quiet_nan.read_fpr(18U) == 0x13572468U &&
+            neg_quiet_nan.retired_cycles == 0U,
+        "NEG.S executed on a quiet-NaN operand instead of failing closed");
+
+  memory.put_word(base + 32U, cop1_sign_s(true, 20U, 19U));  // neg.s
+  pcpu::CpuState neg_signaling_nan(pcpu::CoreId::Main, base + 32U);
+  neg_signaling_nan.cop0.status = cu1;
+  neg_signaling_nan.write_fpr(19U, kSignalingNan);
+  neg_signaling_nan.write_fpr(20U, 0x24681357U);
+  check(interpreter.step(neg_signaling_nan, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            neg_signaling_nan.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            neg_signaling_nan.pc == base + 32U &&
+            neg_signaling_nan.read_fpr(19U) == kSignalingNan &&
+            neg_signaling_nan.read_fpr(20U) == 0x24681357U &&
+            neg_signaling_nan.retired_cycles == 0U,
+        "NEG.S executed on a signaling-NaN operand instead of failing closed");
+
+  // Shared ME COP1 profile: both rows execute identically off the Main core.
+  SparseMemory me_memory;
+  me_memory.map_zero(base, 8U);
+  me_memory.put_word(base, cop1_sign_s(false, 2U, 1U));      // abs.s f2,f1
+  me_memory.put_word(base + 4U, cop1_sign_s(true, 22U, 21U)); // neg.s f22,f21
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, base);
+  media_engine.cop0.status = cu1;
+  media_engine.write_fpr(1U, kNegInfinity);
+  media_engine.write_fpr(21U, kNegOne);
+  check(interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            interpreter.step(media_engine, me_memory).status ==
+                pcpu::StepStatus::Retired &&
+            media_engine.read_fpr(2U) == kPosInfinity &&
+            media_engine.read_fpr(22U) == kPosOne,
+        "shared ME COP1 profile did not execute ABS.S/NEG.S");
 }
 
 void test_cop1_control_and_branch_family() {
@@ -4270,6 +4446,7 @@ int main() {
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();
+    test_cop1_scalar_sign_family();
     test_cop1_control_and_branch_family();
     test_vfpu_raw_transport_and_transactional_memory();
     test_vfpu_partial_quad_memory();

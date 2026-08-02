@@ -138,6 +138,10 @@ COP1_MOVE_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_move_v1",
 }
+COP1_SIGN_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cop1_sign_v1",
+}
 COP1_CONTROL_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop1_control_v1",
@@ -275,6 +279,10 @@ ROWS = [
     # conversion forms retain FT=0. Comparisons retain FCC0 and all reserved
     # bits 10..6 as zero. FCSR behavior, numerical edge cases, exception
     # ordering, and execution semantics remain a separate hardware tranche.
+    # ABS.S/NEG.S are the first promoted slice: both are pure sign-bit
+    # operations on the raw FPR word (corpus-covered infinities/signed zeros;
+    # NaN operands fail closed, see cop1_sign_v1). The rest of the family
+    # remains recognition-only pending later slices.
     *[
         cop1_blocked_row(name, 0x46000000 | function, (FT, FS, FD))
         for function, name in (
@@ -283,9 +291,16 @@ ROWS = [
         )
     ],
     *[
+        Row(name, 0x46000000 | function, (FS, FD),
+            vectors=v(0x46000000 | function), **COP1_SIGN_EXEC)
+        for function, name in (
+            (0x05, "abss"), (0x07, "negs"),
+        )
+    ],
+    *[
         cop1_blocked_row(name, 0x46000000 | function, (FS, FD))
         for function, name in (
-            (0x04, "sqrts"), (0x05, "abss"), (0x07, "negs"),
+            (0x04, "sqrts"),
             (0x0D, "truncws"), (0x0E, "ceilws"), (0x0F, "floorws"),
             (0x24, "cvtws"),
         )
@@ -551,6 +566,7 @@ SEMANTICS_BINDINGS = (
     "cop1_transfer_v1",
     "cop1_memory_v1",
     "cop1_move_v1",
+    "cop1_sign_v1",
     "cop1_control_v1",
     "cop1_branch_v1",
     "vfpu_transport_v1",

@@ -331,6 +331,28 @@ int main() {
         "MOV.S collided with adjacent ABS.S/NEG.S functions");
   check(decode_media_engine(0x460060C6u).status == DecodeStatus::kDecoded,
         "shared MOV.S was hidden from the Media Engine COP1 profile");
+  // ABS.S/NEG.S are the first promoted scalar-COP1 slice: pure sign-bit
+  // operations bound to cop1_sign_v1, shared by Main and ME like MOV.S.
+  check(adjacent_abs.instruction->mask == 0xFFFF003Fu &&
+            adjacent_abs.instruction->match == 0x46000005u &&
+            adjacent_abs.instruction->readiness ==
+                ExecutionReadiness::kExecutable &&
+            adjacent_abs.instruction->semantics_binding ==
+                ExecutionSemanticsBinding::kCop1SignV1 &&
+            canonical_encoding(adjacent_abs) == 0x460060C5u &&
+            execution_gate(adjacent_abs, gate_diagnostic) &&
+            adjacent_neg.instruction->mask == 0xFFFF003Fu &&
+            adjacent_neg.instruction->match == 0x46000007u &&
+            adjacent_neg.instruction->readiness ==
+                ExecutionReadiness::kExecutable &&
+            adjacent_neg.instruction->semantics_binding ==
+                ExecutionSemanticsBinding::kCop1SignV1 &&
+            canonical_encoding(adjacent_neg) == 0x460060C7u &&
+            execution_gate(adjacent_neg, gate_diagnostic),
+        "ABS.S/NEG.S lost their promoted executable cop1_sign_v1 contract");
+  check(decode_media_engine(0x460060C5u).status == DecodeStatus::kDecoded &&
+            decode_media_engine(0x460060C7u).status == DecodeStatus::kDecoded,
+        "shared ABS.S/NEG.S were hidden from the Media Engine COP1 profile");
   struct BlockedCop1Vector {
     std::uint32_t word;
     std::string_view name;
@@ -342,8 +364,6 @@ int main() {
       {0x460208C2u, "muls", 0xFFE0003Fu},
       {0x460208C3u, "divs", 0xFFE0003Fu},
       {0x46000844u, "sqrts", 0xFFFF003Fu},
-      {0x46000845u, "abss", 0xFFFF003Fu},
-      {0x46000847u, "negs", 0xFFFF003Fu},
       {0x4600084Du, "truncws", 0xFFFF003Fu},
       {0x4600084Eu, "ceilws", 0xFFFF003Fu},
       {0x4600084Fu, "floorws", 0xFFFF003Fu},

@@ -1,5 +1,7 @@
 #include "interpreter.hpp"
 
+#include "fpu_math.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -293,6 +295,8 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kLwc1:
     case allegrex::InstructionId::kSwc1:
     case allegrex::InstructionId::kMovs:
+    case allegrex::InstructionId::kAbss:
+    case allegrex::InstructionId::kNegs:
     case allegrex::InstructionId::kCfc1Fcr0:
     case allegrex::InstructionId::kCfc1Fcr25:
     case allegrex::InstructionId::kCfc1Fcr26:
@@ -568,6 +572,36 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       const auto destination =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
       state.write_fpr(destination, state.read_fpr(source));
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kAbss:
+    case allegrex::InstructionId::kNegs: {
+      constexpr std::uint32_t kCoprocessor1Usable = 1U << 29U;
+      if ((state.cop0.status & kCoprocessor1Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 1U);
+      }
+      const auto source =
+          static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const auto destination =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const auto operand = state.read_fpr(source);
+      // HW-FPU-002 (SPECIFIED): pspautotests fpu.c's isOperandOkay skips NaN
+      // for every unary op and its comment says NaN "just crash[es]" on
+      // hardware, so ISA-level NaN behavior is corpus-unrepresented. Fail
+      // closed rather than guess; infinities and signed zeros are
+      // corpus-covered and execute below as pure bit ops.
+      if (fpu::is_nan_word(operand)) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "ABS.S/NEG.S NaN operand is corpus-unrepresented",
+                     decoded.diagnostic);
+      }
+      const auto result = id == allegrex::InstructionId::kAbss
+                              ? fpu::abs_s(operand)
+                              : fpu::neg_s(operand);
+      state.write_fpr(destination, result);
       linear_advance(state, old_next_pc);
       break;
     }

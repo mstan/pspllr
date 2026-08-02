@@ -56,6 +56,8 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "lwc1": "cop1_memory_v1",
     "swc1": "cop1_memory_v1",
     "movs": "cop1_move_v1",
+    "abss": "cop1_sign_v1",
+    "negs": "cop1_sign_v1",
     "cfc1_fcr0": "cop1_control_v1",
     "cfc1_fcr25": "cop1_control_v1",
     "cfc1_fcr26": "cop1_control_v1",

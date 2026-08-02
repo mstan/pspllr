@@ -149,6 +149,18 @@ recognizes the final 296 scalar COP1 words using exact single-precision
 arithmetic, unary, conversion, and FCC0 comparison masks. The scalar rows are
 shared by Main and ME; both tranches remain fail-closed. That recognition pass
 produced 351,614 executable, 1,282 explicitly gated, and zero unknown.
+`ABS.S`/`NEG.S` are then promoted out of that recognition-only tranche as the
+first executable scalar-arithmetic slice. Both are pure sign-bit operations on
+the raw FPR word, transcribed from the hardware-derived corpus
+(`fpu.expected`: `abs(-inf) == inf`; `neg(0.0) == -0.000000`; `neg(-inf) ==
+inf`) rather than routed through a host float: `ABS.S` clears bit 31 and
+`NEG.S` flips it. NaN operands are corpus-unrepresented — `fpu.c`'s
+`isOperandOkay` skips NaN for every unary op it exercises, and its comment
+states NaN "just crash[es]" on hardware — so any NaN-word operand (quiet or
+signaling) fails closed as `UnimplementedInstruction` rather than guessing an
+unmeasured result (`HW-FPU-002`). The CU1 usability gate and shared Main/ME
+profile follow the same contract as `MOV.S`. The remaining unary/conversion/
+comparison scalar rows are unaffected and stay recognition-only.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
 cannot read, apply, or consume state early. Three independent reviewed
 `HW-IRQ-002` runs promote the 42 exact `MFIC/MTIC rd=0` words only for
