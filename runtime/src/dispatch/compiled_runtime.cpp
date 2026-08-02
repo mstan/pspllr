@@ -2078,6 +2078,13 @@ extern "C" int psprecomp_compiled_execute_main_hilo(
           lo = signed_left < 0 ? 1U : UINT32_C(0xffffffff);
         } else if (left == UINT32_C(0x80000000) &&
                    right == UINT32_C(0xffffffff)) {
+          // Stated rather than relied upon. Both operands are widened to
+          // int64_t above, so the general path below already computes
+          // INT_MIN / -1 as +2^31 without overflow or undefined behaviour and
+          // truncates to the same answer; mutation testing confirms removing
+          // this arm changes nothing. It is kept because the architectural
+          // result is a defined special case worth naming at the site, not
+          // because the arithmetic needs rescuing.
           hi = 0U;
           lo = UINT32_C(0x80000000);
         } else {
