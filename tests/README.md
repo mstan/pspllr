@@ -467,13 +467,15 @@ FPL create/try-allocate pairs backed by guest RAM, interrupt-protected memset,
 resume, and four `sceKernelCreateLwMutex` frontiers. With that resident PAF
 state in place, the linked VSH path advances past the old loader/bootstrap
 `DataBusError`.
-The same linked probe now gets through VSH pool setup, a conservative
-`sceVshBridge` success return, SDK/compiler version registration, VSH thread
-creation/start, the launched worker thread handoff, and a cache writeback. The
-current clean no-frame frontier is the worker's first graphics submission:
-`sceGe_user` import index 1 / NID `0xab49e76a`
-(`sceGeListEnQueue`). This establishes that the next boot prerequisite is GE
-queue/display-list service, not basic PAF resident initialization.
+The same linked probe now gets through VSH pool setup, conservative
+`sceVshBridge` success returns, SDK/compiler version registration, VSH thread
+creation/start, the launched worker thread handoff, cache writeback, the first
+GE enqueue/list-sync/draw-sync sequence, a system config read for `exh_mode`, a
+neutral controller poll, power/RTC callback registration, and event-flag setup.
+The current clean no-frame frontier is a later VshBridge output query:
+`sceVshBridge` import index 28 / NID `0x61001d64`. This establishes that GE
+queue submission is no longer the immediate blocker; the next boot prerequisite
+is modeling the next VshBridge worker query.
 The
 compiled
 framebuffer test

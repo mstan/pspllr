@@ -38,6 +38,11 @@ constexpr std::uint32_t kHarnessLwMutexUid = 0x501U;
 constexpr std::uint32_t kHarnessFplUid = 0x601U;
 constexpr std::uint32_t kHarnessSecondFplUid = 0x602U;
 constexpr std::uint32_t kHarnessVshThreadUid = 0x701U;
+constexpr std::uint32_t kHarnessGeListId = 0x801U;
+constexpr std::uint32_t kHarnessCallbackUid = 0x901U;
+constexpr std::uint32_t kHarnessSecondCallbackUid = 0x902U;
+constexpr std::uint32_t kHarnessThirdCallbackUid = 0x903U;
+constexpr std::uint32_t kHarnessEventFlagUid = 0xa01U;
 constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
 constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
 constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
@@ -255,6 +260,22 @@ void write_guest_u32(pmem::MachineMemory& memory, const pc::CpuState& state,
         "could not write guest u32: " + fault.message);
 }
 
+std::string read_guest_string(pmem::MachineMemory& memory,
+                              const pc::CpuState& state,
+                              const std::uint32_t address) {
+  std::string result;
+  pc::MemoryFault fault;
+  for (std::uint32_t offset = 0U; offset < 96U; ++offset) {
+    std::uint32_t value{};
+    check(memory.cpu_read(state, pmem::CpuReadKind::Data, address + offset, 1U,
+                          value, fault),
+          "could not read guest string: " + fault.message);
+    if (value == 0U) return result;
+    result.push_back(static_cast<char>(value & 0xffU));
+  }
+  return result;
+}
+
 void service_lwmutex_create(pmem::MachineMemory& memory, pc::CpuState& state) {
   const auto workarea = state.read_gpr(4U);
   const auto attr = state.read_gpr(6U);
@@ -290,6 +311,63 @@ void launch_created_thread(pc::CpuState& state, const HarnessThread thread,
   state.write_gpr(28U, gp);
   state.write_gpr(29U, kInitialStack - 0x10000U);
   state.write_gpr(31U, kInitialReturnSentinel);
+}
+
+void service_ge_list_enqueue(pc::CpuState& state) {
+  resume_from_import(state, kHarnessGeListId);
+}
+
+void service_ge_list_sync(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_ge_draw_sync(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_vsh_common_util_config_query(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_vshbridge_success(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_vsh_common_util_int_config_read(pmem::MachineMemory& memory,
+                                             pc::CpuState& state,
+                                             const std::uint32_t value) {
+  write_guest_u32(memory, state, state.read_gpr(6U), value);
+  resume_from_import(state, 0U);
+}
+
+void service_vsh_common_util_config_close(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_ctrl_peek_buffer_positive(pmem::MachineMemory& memory,
+                                       pc::CpuState& state) {
+  const auto output = state.read_gpr(4U);
+  write_guest_u32(memory, state, output + 0U, kHarnessSystemTimeLow);
+  write_guest_u32(memory, state, output + 4U, 0U);
+  write_guest_u32(memory, state, output + 8U, 0x00008080U);
+  write_guest_u32(memory, state, output + 12U, 0U);
+  resume_from_import(state, 1U);
+}
+
+void service_callback_create(pc::CpuState& state, const std::uint32_t uid) {
+  resume_from_import(state, uid);
+}
+
+void service_power_register_callback(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_rtc_register_callback(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_event_flag_create(pc::CpuState& state) {
+  resume_from_import(state, kHarnessEventFlagUid);
 }
 
 void check_lwmutex_create_frontier(
@@ -1290,6 +1368,367 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   check(reached_ge_list_enqueue,
         "serviced sceKernelDcacheWritebackAll probe did not reach pinned "
         "sceGeListEnQueue frontier");
+  service_ge_list_enqueue(main);
+  const auto after_ge_list_enqueue =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_ge_list_enqueue_library = linked_boundary.library();
+  const auto reached_ge_list_sync =
+      after_ge_list_enqueue.reason == pc::StopReason::InstructionBoundary &&
+      after_ge_list_enqueue.instructions == 3U &&
+      after_ge_list_enqueue_library != nullptr &&
+      after_ge_list_enqueue_library->name == "sceGe_user" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x03444eb4U &&
+      main.pc == 0x08842ee8U &&
+      main.read_gpr(31U) == 0x08817e74U &&
+      main.read_gpr(4U) == kHarnessGeListId && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xffffffffU && main.read_gpr(7U) == 0U;
+  check(reached_ge_list_sync,
+        "serviced sceGeListEnQueue probe did not reach pinned "
+        "sceGeListSync frontier");
+
+  service_ge_list_sync(main);
+  const auto after_ge_list_sync =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_ge_list_sync_library = linked_boundary.library();
+  const auto reached_ge_draw_sync =
+      after_ge_list_sync.reason == pc::StopReason::InstructionBoundary &&
+      after_ge_list_sync.instructions == 2U &&
+      after_ge_list_sync_library != nullptr &&
+      after_ge_list_sync_library->name == "sceGe_user" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0xb287bd61U &&
+      main.pc == 0x08842ef8U &&
+      main.read_gpr(31U) == 0x08817e7cU &&
+      main.read_gpr(4U) == 0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xffffffffU && main.read_gpr(7U) == 0U;
+  check(reached_ge_draw_sync,
+        "serviced sceGeListSync probe did not reach pinned "
+        "sceGeDrawSync frontier");
+
+  service_ge_draw_sync(main);
+  const auto after_ge_draw_sync =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_ge_draw_sync_library = linked_boundary.library();
+  const auto reached_common_util_config_query =
+      after_ge_draw_sync.reason == pc::StopReason::InstructionBoundary &&
+      after_ge_draw_sync.instructions == 27U &&
+      after_ge_draw_sync_library != nullptr &&
+      after_ge_draw_sync_library->name == "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0x2058ceaaU &&
+      main.pc == 0x08843c20U &&
+      main.read_gpr(31U) == 0x08817eccU &&
+      main.read_gpr(4U) == 0x09feeef0U &&
+      main.read_gpr(5U) == 0x08847f58U &&
+      main.read_gpr(6U) == 0xffffffffU && main.read_gpr(7U) == 0U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) == "/CONFIG/SYSTEM";
+  check(reached_common_util_config_query,
+        "serviced sceGeDrawSync probe did not reach pinned "
+        "sceVshCommonUtil config query frontier");
+
+  service_vsh_common_util_config_query(main);
+  const auto after_common_util_config_query =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_common_util_config_query_library =
+      linked_boundary.library();
+  const auto reached_common_util_exh_mode =
+      after_common_util_config_query.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_common_util_config_query.instructions == 5U &&
+      after_common_util_config_query_library != nullptr &&
+      after_common_util_config_query_library->name == "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x34826464U &&
+      main.pc == 0x08843c30U &&
+      main.read_gpr(31U) == 0x08817ee0U &&
+      main.read_gpr(4U) == 0x09feeef0U &&
+      main.read_gpr(5U) == 0x08847f68U &&
+      main.read_gpr(6U) == 0x09feefa0U && main.read_gpr(7U) == 0U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) == "exh_mode";
+  check(reached_common_util_exh_mode,
+        "serviced sceVshCommonUtil config query probe did not reach pinned "
+        "exh_mode config read frontier");
+
+  service_vsh_common_util_int_config_read(*memory, main, 0U);
+  const auto after_common_util_exh_mode =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_common_util_exh_mode_library = linked_boundary.library();
+  const auto reached_common_util_config_close =
+      after_common_util_exh_mode.reason == pc::StopReason::InstructionBoundary &&
+      after_common_util_exh_mode.instructions == 5U &&
+      after_common_util_exh_mode_library != nullptr &&
+      after_common_util_exh_mode_library->name == "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x1d7e0b27U &&
+      main.pc == 0x08843c18U &&
+      main.read_gpr(31U) == 0x08817ef4U &&
+      main.read_gpr(4U) == 0x09feeef0U &&
+      main.read_gpr(5U) == 0x08847f68U &&
+      main.read_gpr(6U) == 0x09feefa0U && main.read_gpr(7U) == 0U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) == "exh_mode";
+  check(reached_common_util_config_close,
+        "serviced sceVshCommonUtil exh_mode probe did not reach pinned "
+        "config close frontier");
+
+  service_vsh_common_util_config_close(main);
+  const auto after_common_util_config_close =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_common_util_config_close_library =
+      linked_boundary.library();
+  const auto reached_ctrl_peek =
+      after_common_util_config_close.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_common_util_config_close.instructions == 3U &&
+      after_common_util_config_close_library != nullptr &&
+      after_common_util_config_close_library->name == "sceCtrl" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x3a622550U &&
+      main.pc == 0x08842ed8U &&
+      main.read_gpr(31U) == 0x08817f00U &&
+      main.read_gpr(4U) == 0x09feef10U && main.read_gpr(5U) == 1U &&
+      main.read_gpr(6U) == 0x09feefa0U && main.read_gpr(7U) == 0U;
+  check(reached_ctrl_peek,
+        "serviced sceVshCommonUtil config close probe did not reach pinned "
+        "sceCtrlPeekBufferPositive frontier");
+
+  service_ctrl_peek_buffer_positive(*memory, main);
+  const auto after_ctrl_peek =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_ctrl_peek_library = linked_boundary.library();
+  const auto reached_worker_vshbridge =
+      after_ctrl_peek.reason == pc::StopReason::InstructionBoundary &&
+      after_ctrl_peek.instructions == 13U &&
+      after_ctrl_peek_library != nullptr &&
+      after_ctrl_peek_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 7U &&
+      linked_boundary.function_nid() == 0x21c243feU &&
+      main.pc == 0x08843970U &&
+      main.read_gpr(31U) == 0x08817f34U &&
+      main.read_gpr(4U) == 0x09feef10U && main.read_gpr(5U) == 1U &&
+      main.read_gpr(6U) == 0x09feefa0U && main.read_gpr(7U) == 0U;
+  check(reached_worker_vshbridge,
+        "serviced sceCtrlPeekBufferPositive probe did not reach pinned "
+        "worker sceVshBridge frontier");
+
+  service_vshbridge_success(main);
+  const auto after_worker_vshbridge =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_worker_vshbridge_library = linked_boundary.library();
+  const auto reached_create_callback =
+      after_worker_vshbridge.reason == pc::StopReason::InstructionBoundary &&
+      after_worker_vshbridge.instructions == 14U &&
+      after_worker_vshbridge_library != nullptr &&
+      after_worker_vshbridge_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0xe81caf8fU &&
+      main.pc == 0x08842e20U &&
+      main.read_gpr(31U) == 0x08813ee8U &&
+      main.read_gpr(4U) == 0x08847bccU &&
+      main.read_gpr(5U) == 0x08813f4cU &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_create_callback,
+        "serviced worker sceVshBridge probe did not reach pinned "
+        "sceKernelCreateCallback frontier");
+
+  service_callback_create(main, kHarnessCallbackUid);
+  const auto after_create_callback =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_create_callback_library = linked_boundary.library();
+  const auto reached_power_register_callback =
+      after_create_callback.reason == pc::StopReason::InstructionBoundary &&
+      after_create_callback.instructions == 8U &&
+      after_create_callback_library != nullptr &&
+      after_create_callback_library->name == "scePower" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x04b7766eU &&
+      main.pc == 0x088437d0U &&
+      main.read_gpr(31U) == 0x08813f08U &&
+      main.read_gpr(4U) == 0U &&
+      main.read_gpr(5U) == kHarnessCallbackUid &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_power_register_callback,
+        "serviced sceKernelCreateCallback probe did not reach pinned "
+        "scePowerRegisterCallback frontier");
+
+  service_power_register_callback(main);
+  const auto after_power_register_callback =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_power_register_callback_library =
+      linked_boundary.library();
+  const auto reached_second_create_callback =
+      after_power_register_callback.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_power_register_callback.instructions == 16U &&
+      after_power_register_callback_library != nullptr &&
+      after_power_register_callback_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0xe81caf8fU &&
+      main.pc == 0x08842e20U &&
+      main.read_gpr(31U) == 0x088148a4U &&
+      main.read_gpr(4U) == 0x08847db8U &&
+      main.read_gpr(5U) == 0x08814910U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_second_create_callback,
+        "serviced scePowerRegisterCallback probe did not reach pinned "
+        "second sceKernelCreateCallback frontier");
+
+  service_callback_create(main, kHarnessSecondCallbackUid);
+  const auto after_second_create_callback =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_second_create_callback_library = linked_boundary.library();
+  const auto reached_rtc_register_callback =
+      after_second_create_callback.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_second_create_callback.instructions == 7U &&
+      after_second_create_callback_library != nullptr &&
+      after_second_create_callback_library->name == "sceRtc" &&
+      linked_boundary.function_index() == 8U &&
+      linked_boundary.function_nid() == 0xfb3b18cdU &&
+      main.pc == 0x088438a8U &&
+      main.read_gpr(31U) == 0x088148c0U &&
+      main.read_gpr(4U) == kHarnessSecondCallbackUid &&
+      main.read_gpr(5U) == 0x08814910U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_rtc_register_callback,
+        "serviced second sceKernelCreateCallback probe did not reach pinned "
+        "sceRtcRegisterCallback frontier");
+
+  service_rtc_register_callback(main);
+  const auto after_rtc_register_callback =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_rtc_register_callback_library = linked_boundary.library();
+  const auto reached_event_flag_create =
+      after_rtc_register_callback.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_rtc_register_callback.instructions == 18U &&
+      after_rtc_register_callback_library != nullptr &&
+      after_rtc_register_callback_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 17U &&
+      linked_boundary.function_nid() == 0x55c20a00U &&
+      main.pc == 0x08842e90U &&
+      main.read_gpr(31U) == 0x0883d9d8U &&
+      main.read_gpr(4U) == 0x0884aab4U &&
+      main.read_gpr(5U) == 0x200U &&
+      main.read_gpr(6U) == 1U && main.read_gpr(7U) == 0U;
+  check(reached_event_flag_create,
+        "serviced sceRtcRegisterCallback probe did not reach pinned "
+        "sceKernelCreateEventFlag frontier");
+
+  service_event_flag_create(main);
+  const auto after_event_flag_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_event_flag_create_library = linked_boundary.library();
+  const auto reached_third_create_callback =
+      after_event_flag_create.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_event_flag_create.instructions == 7U &&
+      after_event_flag_create_library != nullptr &&
+      after_event_flag_create_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0xe81caf8fU &&
+      main.pc == 0x08842e20U &&
+      main.read_gpr(31U) == 0x0883d9f4U &&
+      main.read_gpr(4U) == 0x0884aab4U &&
+      main.read_gpr(5U) == 0x0883da5cU &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_third_create_callback,
+        "serviced sceKernelCreateEventFlag probe did not reach pinned "
+        "third sceKernelCreateCallback frontier");
+
+  service_callback_create(main, kHarnessThirdCallbackUid);
+  const auto after_third_create_callback =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_third_create_callback_library = linked_boundary.library();
+  const auto reached_vshbridge_third_callback_register =
+      after_third_create_callback.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_third_create_callback.instructions == 7U &&
+      after_third_create_callback_library != nullptr &&
+      after_third_create_callback_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 63U &&
+      linked_boundary.function_nid() == 0xdb7c3d5aU &&
+      main.pc == 0x08843b30U &&
+      main.read_gpr(31U) == 0x0883da10U &&
+      main.read_gpr(4U) == 1U &&
+      main.read_gpr(5U) == kHarnessThirdCallbackUid &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_vshbridge_third_callback_register,
+        "serviced third sceKernelCreateCallback probe did not reach pinned "
+        "VshBridge callback register frontier");
+
+  service_vshbridge_success(main);
+  const auto after_vshbridge_third_callback_register =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vshbridge_third_callback_register_library =
+      linked_boundary.library();
+  const auto reached_vshbridge_worker_query =
+      after_vshbridge_third_callback_register.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_vshbridge_third_callback_register.instructions == 24U &&
+      after_vshbridge_third_callback_register_library != nullptr &&
+      after_vshbridge_third_callback_register_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 56U &&
+      linked_boundary.function_nid() == 0xc949966cU &&
+      main.pc == 0x08843af8U &&
+      main.read_gpr(31U) == 0x08817f88U &&
+      main.read_gpr(4U) == 0x28U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_vshbridge_worker_query,
+        "serviced VshBridge callback register probe did not reach pinned "
+        "worker VshBridge query frontier");
+
+  service_vshbridge_success(main);
+  const auto after_vshbridge_worker_query =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vshbridge_worker_query_library = linked_boundary.library();
+  const auto reached_vshbridge_output_query =
+      after_vshbridge_worker_query.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_vshbridge_worker_query.instructions == 14U &&
+      after_vshbridge_worker_query_library != nullptr &&
+      after_vshbridge_worker_query_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 28U &&
+      linked_boundary.function_nid() == 0x61001d64U &&
+      main.pc == 0x08843a18U &&
+      main.read_gpr(31U) == 0x088140a0U &&
+      main.read_gpr(4U) == 0x09feeec0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_vshbridge_output_query,
+        "serviced worker VshBridge query probe did not reach pinned "
+        "VshBridge output query frontier");
   check(bmp_output_path.empty() || wrote_bmp,
         "requested VSH BMP output but the visual probe reached no latched "
         "frame");
