@@ -22,6 +22,8 @@ pspbtcnf*
 !/generated/README.md
 /build/
 /build-*/
+/C*/
+/Testing/
 /F*/
 cache/
 

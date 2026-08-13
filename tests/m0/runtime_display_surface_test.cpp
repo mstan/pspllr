@@ -30,6 +30,20 @@ void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
 }
 
+std::uint16_t read_u16_le(const std::vector<std::uint8_t>& bytes,
+                          const std::size_t offset) {
+  return static_cast<std::uint16_t>(bytes.at(offset)) |
+         (static_cast<std::uint16_t>(bytes.at(offset + 1U)) << 8U);
+}
+
+std::uint32_t read_u32_le(const std::vector<std::uint8_t>& bytes,
+                          const std::size_t offset) {
+  return static_cast<std::uint32_t>(bytes.at(offset)) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 1U)) << 8U) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 2U)) << 16U) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 3U)) << 24U);
+}
+
 void expect_guest_state(const pdisplay::GuestFramebufferStateResult& result,
                         const std::uint32_t address,
                         const std::uint32_t stride_pixels,
@@ -346,6 +360,7 @@ void test_debug_presenter_exports_directly_viewable_bmp() {
             pdisplay::DisplayControllerStatus::Ok,
         "runtime display could not latch debug presenter frame");
   const auto presented = pruntime::present_latched_bmp(surface, memory);
+  const auto rgb = surface.scanout_latched_rgb(memory);
   constexpr auto kBmpBytes =
       kBmpHeaderBytes +
       pdisplay::kPspVisibleWidth * pdisplay::kPspVisibleHeight * 3U;
@@ -354,11 +369,21 @@ void test_debug_presenter_exports_directly_viewable_bmp() {
       (pdisplay::kPspVisibleHeight - 1U) * pdisplay::kPspVisibleWidth * 3U +
       (pdisplay::kPspVisibleWidth - 1U) * 3U;
   check(presented.status == pdisplay::DisplayControllerStatus::Ok &&
+            rgb.status == pdisplay::DisplayControllerStatus::Ok &&
             presented.width == pdisplay::kPspVisibleWidth &&
             presented.height == pdisplay::kPspVisibleHeight &&
             presented.bmp.size() == kBmpBytes &&
             presented.bmp[0] == 'B' && presented.bmp[1] == 'M' &&
-            presented.bmp[10] == kBmpHeaderBytes &&
+            read_u32_le(presented.bmp, 2U) == kBmpBytes &&
+            read_u32_le(presented.bmp, 10U) == kBmpHeaderBytes &&
+            read_u32_le(presented.bmp, 14U) == 40U &&
+            read_u32_le(presented.bmp, 18U) == pdisplay::kPspVisibleWidth &&
+            static_cast<std::int32_t>(read_u32_le(presented.bmp, 22U)) ==
+                -static_cast<std::int32_t>(pdisplay::kPspVisibleHeight) &&
+            read_u16_le(presented.bmp, 26U) == 1U &&
+            read_u16_le(presented.bmp, 28U) == 24U &&
+            read_u32_le(presented.bmp, 30U) == 0U &&
+            read_u32_le(presented.bmp, 34U) == kBmpBytes - kBmpHeaderBytes &&
             presented.bmp[kBmpHeaderBytes] == 0U &&
             presented.bmp[kBmpHeaderBytes + 1U] == 0U &&
             presented.bmp[kBmpHeaderBytes + 2U] == 0U &&
@@ -366,6 +391,17 @@ void test_debug_presenter_exports_directly_viewable_bmp() {
             presented.bmp[kLastPixel + 1U] == 0xacU &&
             presented.bmp[kLastPixel + 2U] == 0xeeU,
         "debug presenter BMP bytes drifted");
+  for (std::size_t pixel = 0U;
+       pixel < static_cast<std::size_t>(pdisplay::kPspVisibleWidth) *
+                   pdisplay::kPspVisibleHeight;
+       ++pixel) {
+    const auto offset = kBmpHeaderBytes + pixel * 3U;
+    const auto source = pixel * 3U;
+    check(presented.bmp[offset] == rgb.frame.bytes[source + 2U] &&
+              presented.bmp[offset + 1U] == rgb.frame.bytes[source + 1U] &&
+              presented.bmp[offset + 2U] == rgb.frame.bytes[source],
+          "debug presenter BMP did not exactly encode scanout RGB pixels");
+  }
 }
 
 }  // namespace

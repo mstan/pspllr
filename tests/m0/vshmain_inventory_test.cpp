@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iterator>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -64,6 +65,10 @@ class LinkedVshPafImportBoundary final : public pc::InstructionBoundary {
   bool stop_before(const pc::CoreId core,
                    const pc::CpuState& state) noexcept override {
     if (core != pc::CoreId::Main) return false;
+    if (state.pc == 0U) {
+      stopped_at_zero_pc_ = true;
+      return true;
+    }
     return stop_inside(paf_, "paf.prx", {}, state.pc) ||
            stop_inside(vshmain_, "vshmain.prx", "scePaf", state.pc);
   }
@@ -77,6 +82,9 @@ class LinkedVshPafImportBoundary final : public pc::InstructionBoundary {
   }
   [[nodiscard]] std::uint32_t function_nid() const noexcept {
     return library_ == nullptr ? 0U : library_->function_nids[function_index_];
+  }
+  [[nodiscard]] bool stopped_at_zero_pc() const noexcept {
+    return stopped_at_zero_pc_;
   }
 
  private:
@@ -107,6 +115,7 @@ class LinkedVshPafImportBoundary final : public pc::InstructionBoundary {
   const char* module_{};
   const pb::ImportLibrary* library_{};
   std::size_t function_index_{};
+  bool stopped_at_zero_pc_{};
 };
 
 constexpr std::array<LibraryInventory, 40U> kVshmainImports{{
@@ -158,6 +167,56 @@ void check(const bool condition, const std::string& message) {
   }
 }
 
+std::vector<std::uint8_t> read_all(const std::string& path);
+
+std::uint16_t read_u16_le(const std::vector<std::uint8_t>& bytes,
+                          const std::size_t offset) {
+  return static_cast<std::uint16_t>(bytes.at(offset)) |
+         (static_cast<std::uint16_t>(bytes.at(offset + 1U)) << 8U);
+}
+
+std::uint32_t read_u32_le(const std::vector<std::uint8_t>& bytes,
+                          const std::size_t offset) {
+  return static_cast<std::uint32_t>(bytes.at(offset)) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 1U)) << 8U) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 2U)) << 16U) |
+         (static_cast<std::uint32_t>(bytes.at(offset + 3U)) << 24U);
+}
+
+void write_vsh_bmp_artifact(
+    const std::string& path,
+    const pruntime::RuntimeDisplayDebugFrame& debug_frame) {
+  constexpr std::size_t kBmpHeaderBytes = 54U;
+  check(debug_frame.status == psprecomp::display::DisplayControllerStatus::Ok &&
+            debug_frame.width != 0U && debug_frame.height != 0U &&
+            debug_frame.bmp.size() >= kBmpHeaderBytes &&
+            debug_frame.bmp[0] == 'B' && debug_frame.bmp[1] == 'M' &&
+            read_u32_le(debug_frame.bmp, 2U) == debug_frame.bmp.size() &&
+            read_u32_le(debug_frame.bmp, 10U) == kBmpHeaderBytes &&
+            read_u32_le(debug_frame.bmp, 14U) == 40U &&
+            read_u32_le(debug_frame.bmp, 18U) == debug_frame.width &&
+            static_cast<std::int32_t>(read_u32_le(debug_frame.bmp, 22U)) ==
+                -static_cast<std::int32_t>(debug_frame.height) &&
+            read_u16_le(debug_frame.bmp, 26U) == 1U &&
+            read_u16_le(debug_frame.bmp, 28U) == 24U &&
+            read_u32_le(debug_frame.bmp, 30U) == 0U,
+        "requested VSH BMP output without a valid latched frame");
+
+  std::ofstream output(path, std::ios::binary | std::ios::trunc);
+  check(output.good(), "could not open requested VSH BMP output");
+  output.write(reinterpret_cast<const char*>(debug_frame.bmp.data()),
+               static_cast<std::streamsize>(debug_frame.bmp.size()));
+  check(output.good(), "could not write complete VSH BMP output");
+  output.close();
+
+  const auto written = read_all(path);
+  check(written == debug_frame.bmp,
+        "requested VSH BMP output did not round-trip exactly");
+  std::cout << "wrote VSH BMP artifact: " << path << " ("
+            << debug_frame.width << 'x' << debug_frame.height << ", "
+            << debug_frame.bmp.size() << " bytes)\n";
+}
+
 std::vector<std::uint8_t> read_all(const std::string& path) {
   std::ifstream input(path, std::ios::binary);
   if (!input) {
@@ -197,6 +256,25 @@ void service_lwmutex_create(pmem::MachineMemory& memory, pc::CpuState& state) {
   write_guest_u32(memory, state, workarea + 24U, 0U);
   write_guest_u32(memory, state, workarea + 28U, 0U);
   resume_from_import(state, 0U);
+}
+
+void service_kernel_memset(pmem::MachineMemory& memory, pc::CpuState& state) {
+  const auto destination = state.read_gpr(4U);
+  const auto value = state.read_gpr(5U) & 0xffU;
+  const auto size = state.read_gpr(6U);
+  const auto final = static_cast<std::uint64_t>(destination) + size;
+  const auto address_space_size =
+      static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max()) +
+      1U;
+  check(final <= address_space_size,
+        "PAF sceKernelMemset request wraps the guest address space");
+
+  for (std::uint32_t offset = 0U; offset < size; ++offset) {
+    pc::MemoryFault fault;
+    check(memory.cpu_write(state, destination + offset, value, 1U, fault),
+          "PAF sceKernelMemset guest write failed: " + fault.message);
+  }
+  resume_from_import(state, destination);
 }
 
 void verify_vshmain_inventory() {
@@ -344,7 +422,8 @@ void probe_noninteractive_xmb_visual_frontier() {
 #endif
 }
 
-void probe_vshmain_with_linked_paf_provider_frontier() {
+void probe_vshmain_with_linked_paf_provider_frontier(
+    const std::string& bmp_output_path) {
 #if defined(PSP_VSHMAIN_PRX) && defined(PSP_PAF_PRX)
   auto vshmain =
       pb::PrxImage::parse(read_all(PSP_VSHMAIN_PRX),
@@ -409,12 +488,23 @@ void probe_vshmain_with_linked_paf_provider_frontier() {
   pc::CooperativeScheduler scheduler;
   LinkedVshPafImportBoundary linked_boundary(vshmain, paf);
   pruntime::RuntimeDisplaySurface display;
+  bool wrote_bmp = false;
+  const auto capture_latched_bmp = [&] {
+    if (bmp_output_path.empty() || wrote_bmp) return;
+    const auto debug_frame = pruntime::present_latched_bmp(display, *memory);
+    if (debug_frame.status != psprecomp::display::DisplayControllerStatus::Ok) {
+      return;
+    }
+    write_vsh_bmp_artifact(bmp_output_path, debug_frame);
+    wrote_bmp = true;
+  };
 
   const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
                                      10000U, pc::InstructionTiming{}, nullptr,
                                      &linked_boundary);
   const auto* library = linked_boundary.library();
   const auto debug_frame = pruntime::present_latched_bmp(display, *memory);
+  capture_latched_bmp();
   const auto reached_linked_frontier =
       summary.reason == pc::StopReason::InstructionBoundary &&
       summary.instructions == 75U &&
@@ -447,6 +537,7 @@ void probe_vshmain_with_linked_paf_provider_frontier() {
   const auto after_lwmutex =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
   const auto* after_lwmutex_library = linked_boundary.library();
   const auto reached_suspend_intr =
       after_lwmutex.reason == pc::StopReason::InstructionBoundary &&
@@ -480,6 +571,7 @@ void probe_vshmain_with_linked_paf_provider_frontier() {
   const auto after_suspend =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
   const auto* after_suspend_library = linked_boundary.library();
   const auto reached_memset =
       after_suspend.reason == pc::StopReason::InstructionBoundary &&
@@ -509,7 +601,35 @@ void probe_vshmain_with_linked_paf_provider_frontier() {
   check(reached_memset,
         "serviced PAF CpuSuspendIntr probe did not reach pinned memset "
         "frontier");
+  service_kernel_memset(*memory, main);
+  std::uint32_t memset_tail{};
+  pc::MemoryFault memset_fault;
+  check(main.read_gpr(2U) == 0x08a94734U && main.pc == 0x08a3ab2cU &&
+            main.next_pc == 0x08a3ab30U &&
+            memory->cpu_read(main, pmem::CpuReadKind::Data, 0x08a94ab3U,
+                             1U, memset_tail, memset_fault) &&
+            memset_tail == 0U,
+        "PAF sceKernelMemset service did not preserve its return or guest "
+        "memory contract: " + memset_fault.message);
+  const auto after_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto reached_loader_context_frontier =
+      after_memset.reason == pc::StopReason::InstructionBoundary &&
+      after_memset.instructions == 692U &&
+      linked_boundary.stopped_at_zero_pc() &&
+      main.pc == 0U && main.next_pc == 4U &&
+      (main.cop0.cause & 0x7cU) == 0x14U && main.cop0.epc == 0x08a3afd4U &&
+      main.cop0.bad_virtual_address == 0x0000000cU;
+  check(reached_loader_context_frontier,
+        "PAF sceKernelMemset service did not reach the pinned loader-context "
+        "DataBusError frontier");
+  check(bmp_output_path.empty() || wrote_bmp,
+        "requested VSH BMP output but the visual probe reached no latched "
+        "frame");
 #else
+  static_cast<void>(bmp_output_path);
   std::cout << "linked VSH/PAF probe skipped; PSP_VSHMAIN_PRX or "
                "PSP_PAF_PRX is not set\n";
 #endif
@@ -600,12 +720,16 @@ void verify_flash0_resource_routing() {
 
 }  // namespace
 
-int main() {
+int main(const int argc, const char* const argv[]) {
   try {
+    check(argc == 1 ||
+              (argc == 3 && std::string_view(argv[1]) == "--bmp-output"),
+          "usage: psprecomp-vshmain-inventory-test [--bmp-output path.bmp]");
+    const std::string bmp_output_path = argc == 3 ? argv[2] : "";
     verify_vshmain_inventory();
     probe_vshmain_first_boundary();
     probe_noninteractive_xmb_visual_frontier();
-    probe_vshmain_with_linked_paf_provider_frontier();
+    probe_vshmain_with_linked_paf_provider_frontier(bmp_output_path);
     verify_paf_provider_inventory();
     verify_flash0_resource_routing();
     std::cout << "VSH main inventory tests passed\n";
