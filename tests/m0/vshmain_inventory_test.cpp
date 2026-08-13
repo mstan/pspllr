@@ -35,6 +35,12 @@ constexpr std::uint32_t kPafLinkedLoadAddress = 0x08900000U;
 constexpr std::uint32_t kInitialStack = 0x09fff000U;
 constexpr std::uint32_t kInitialReturnSentinel = 0x0badf00dU;
 constexpr std::uint32_t kHarnessLwMutexUid = 0x501U;
+constexpr std::uint32_t kHarnessFplUid = 0x601U;
+constexpr std::uint32_t kHarnessSecondFplUid = 0x602U;
+constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
+constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
+constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
+constexpr std::uint32_t kHarnessTotalMemoryBytes = 32U * 1024U * 1024U;
 constexpr std::size_t kVshmainRawSize = 397158U;
 constexpr const char* kVshmainSha256 =
     "dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f";
@@ -422,6 +428,297 @@ void probe_noninteractive_xmb_visual_frontier() {
 #endif
 }
 
+void probe_paf_provider_module_start_frontier() {
+#if defined(PSP_PAF_PRX)
+  auto paf = pb::PrxImage::parse(read_all(PSP_PAF_PRX),
+                                 pb::RelocationDialect::loadcore)
+                 .load(kPafLinkedLoadAddress);
+  auto memory =
+      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
+  auto adapter = pl::MemoryAdapter::create(memory);
+  adapter->attach(paf);
+  adapter->seal();
+
+  pc::CpuState main(pc::CoreId::Main, paf.entry, pc::EntryContext::PspProcess);
+  main.write_gpr(4U, 0U);
+  main.write_gpr(5U, 0U);
+  main.write_gpr(29U, kInitialStack);
+  main.write_gpr(31U, kInitialReturnSentinel);
+  pc::CpuState media_engine(pc::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pc::Interpreter interpreter;
+  pc::CooperativeScheduler scheduler;
+  pb::PrxImportBoundary boundary(paf);
+
+  const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
+                                     10000U, pc::InstructionTiming{}, nullptr,
+                                     &boundary);
+  const auto* library = boundary.library();
+  const auto reached_get_time =
+      summary.reason == pc::StopReason::InstructionBoundary &&
+      summary.instructions == 4U && library != nullptr &&
+      library->name == "ThreadManForUser" && boundary.function_index() == 13U &&
+      boundary.function_nid() == 0x369ed59dU && main.pc == 0x08a5ba6cU &&
+      main.read_gpr(31U) == 0x08933f14U &&
+      main.read_gpr(4U) == 0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_get_time,
+        "PAF module_start did not reach pinned sceKernelGetSystemTimeLow "
+        "frontier");
+
+  resume_from_import(main, kHarnessSystemTimeLow);
+  const auto after_get_time =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_get_time_library = boundary.library();
+  const auto reached_second_get_time =
+      after_get_time.reason == pc::StopReason::InstructionBoundary &&
+      after_get_time.instructions == 2U && after_get_time_library != nullptr &&
+      after_get_time_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 13U &&
+      boundary.function_nid() == 0x369ed59dU && main.pc == 0x08a5ba6cU &&
+      main.read_gpr(31U) == 0x08933f1cU &&
+      main.read_gpr(4U) == 0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  check(reached_second_get_time,
+        "PAF module_start did not reach pinned second "
+        "sceKernelGetSystemTimeLow frontier");
+
+  resume_from_import(main, kHarnessSystemTimeLow);
+  const auto after_second_get_time =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_get_time_library = boundary.library();
+  const auto reached_total_mem =
+      after_second_get_time.reason == pc::StopReason::InstructionBoundary &&
+      after_second_get_time.instructions == 68U &&
+      after_second_get_time_library != nullptr &&
+      after_second_get_time_library->name == "SysMemUserForUser" &&
+      boundary.function_index() == 1U &&
+      boundary.function_nid() == 0xacbd88caU && main.pc == 0x08a5b9fcU &&
+      main.read_gpr(31U) == 0x08932c2cU && main.read_gpr(4U) == 1U &&
+      main.read_gpr(5U) == 0x2710U && main.read_gpr(6U) == 0U &&
+      main.read_gpr(7U) == 0U;
+  check(reached_total_mem,
+        "PAF module_start did not reach pinned sceKernelTotalMemSize frontier");
+
+  resume_from_import(main, kHarnessTotalMemoryBytes);
+  const auto after_total_mem =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_total_mem_library = boundary.library();
+  const auto reached_create_fpl =
+      after_total_mem.reason == pc::StopReason::InstructionBoundary &&
+      after_total_mem.instructions == 12U && after_total_mem_library != nullptr &&
+      after_total_mem_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 0U &&
+      boundary.function_nid() == 0xc07bb470U && main.pc == 0x08a5ba04U &&
+      main.read_gpr(31U) == 0x08932c6cU &&
+      main.read_gpr(4U) == 0x08a5e840U && main.read_gpr(5U) == 2U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0x009d0000U;
+  check(reached_create_fpl,
+        "PAF module_start did not reach pinned sceKernelCreateFpl frontier");
+
+  resume_from_import(main, kHarnessFplUid);
+  const auto after_create_fpl =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_create_fpl_library = boundary.library();
+  const auto reached_try_allocate_fpl =
+      after_create_fpl.reason == pc::StopReason::InstructionBoundary &&
+      after_create_fpl.instructions == 5U &&
+      after_create_fpl_library != nullptr &&
+      after_create_fpl_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 23U &&
+      boundary.function_nid() == 0x623ae665U && main.pc == 0x08a5babcU &&
+      main.read_gpr(31U) == 0x08932c80U &&
+      main.read_gpr(4U) == kHarnessFplUid &&
+      main.read_gpr(5U) == 0x08a8d724U && main.read_gpr(6U) == 0U &&
+      main.read_gpr(7U) == 0x009d0000U;
+  check(reached_try_allocate_fpl,
+        "PAF module_start did not reach pinned sceKernelTryAllocateFpl "
+        "frontier");
+
+  write_guest_u32(*memory, main, main.read_gpr(5U), kHarnessFplBlockBase);
+  resume_from_import(main, 0U);
+  const auto after_try_allocate_fpl =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_try_allocate_fpl_library = boundary.library();
+  const auto reached_second_create_fpl =
+      after_try_allocate_fpl.reason == pc::StopReason::InstructionBoundary &&
+      after_try_allocate_fpl.instructions == 8U &&
+      after_try_allocate_fpl_library != nullptr &&
+      after_try_allocate_fpl_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 0U &&
+      boundary.function_nid() == 0xc07bb470U && main.pc == 0x08a5ba04U &&
+      main.read_gpr(31U) == 0x08932ca0U &&
+      main.read_gpr(4U) == 0x08a5e858U && main.read_gpr(5U) == 2U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0x00850000U;
+  check(reached_second_create_fpl,
+        "PAF module_start did not reach pinned second sceKernelCreateFpl "
+        "frontier");
+
+  resume_from_import(main, kHarnessSecondFplUid);
+  const auto after_second_create_fpl =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_create_fpl_library = boundary.library();
+  const auto reached_second_try_allocate_fpl =
+      after_second_create_fpl.reason == pc::StopReason::InstructionBoundary &&
+      after_second_create_fpl.instructions == 5U &&
+      after_second_create_fpl_library != nullptr &&
+      after_second_create_fpl_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 23U &&
+      boundary.function_nid() == 0x623ae665U && main.pc == 0x08a5babcU &&
+      main.read_gpr(31U) == 0x08932cb4U &&
+      main.read_gpr(4U) == kHarnessSecondFplUid &&
+      main.read_gpr(5U) == 0x08a8d728U && main.read_gpr(6U) == 0U &&
+      main.read_gpr(7U) == 0x00850000U;
+  check(reached_second_try_allocate_fpl,
+        "PAF module_start did not reach pinned second "
+        "sceKernelTryAllocateFpl frontier");
+
+  write_guest_u32(*memory, main, main.read_gpr(5U),
+                  kHarnessSecondFplBlockBase);
+  resume_from_import(main, 0U);
+  const auto after_second_try_allocate_fpl =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_try_allocate_fpl_library = boundary.library();
+  const auto reached_lwmutex_create =
+      after_second_try_allocate_fpl.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_second_try_allocate_fpl.instructions == 66U &&
+      after_second_try_allocate_fpl_library != nullptr &&
+      after_second_try_allocate_fpl_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 31U &&
+      boundary.function_nid() == 0x19cff145U && main.pc == 0x08a5bafcU &&
+      main.read_gpr(31U) == 0x08a34c8cU &&
+      main.read_gpr(4U) == 0x08a907dcU &&
+      main.read_gpr(5U) == 0x08a5fe9cU && main.read_gpr(6U) == 0x100U &&
+      main.read_gpr(7U) == 0U;
+  check(reached_lwmutex_create,
+        "PAF module_start did not reach pinned sceKernelCreateLwMutex "
+        "frontier");
+
+  service_lwmutex_create(*memory, main);
+  const auto after_lwmutex_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_lwmutex_create_library = boundary.library();
+  const auto reached_suspend_intr =
+      after_lwmutex_create.reason == pc::StopReason::InstructionBoundary &&
+      after_lwmutex_create.instructions == 103U &&
+      after_lwmutex_create_library != nullptr &&
+      after_lwmutex_create_library->name == "Kernel_Library" &&
+      boundary.function_index() == 2U &&
+      boundary.function_nid() == 0x092968f4U && main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c0f0U && main.read_gpr(4U) == 0U &&
+      main.read_gpr(5U) == 0x00850000U &&
+      main.read_gpr(6U) == kHarnessSecondFplBlockBase &&
+      main.read_gpr(7U) == 0x00850000U;
+  check(reached_suspend_intr,
+        "PAF module_start did not reach pinned sceKernelCpuSuspendIntr "
+        "frontier");
+
+  resume_from_import(main, 1U);
+  const auto after_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_suspend_library = boundary.library();
+  const auto reached_memset =
+      after_suspend.reason == pc::StopReason::InstructionBoundary &&
+      after_suspend.instructions == 30U && after_suspend_library != nullptr &&
+      after_suspend_library->name == "Kernel_Library" &&
+      boundary.function_index() == 0U &&
+      boundary.function_nid() == 0xa089eca4U && main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a3ab2cU &&
+      main.read_gpr(4U) == 0x08a94734U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x380U && main.read_gpr(7U) == 0x08a94ab4U;
+  check(reached_memset,
+        "PAF module_start did not reach pinned sceKernelMemset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_memset_library = boundary.library();
+  const auto reached_resume_intr =
+      after_memset.reason == pc::StopReason::InstructionBoundary &&
+      after_memset.instructions == 760U && after_memset_library != nullptr &&
+      after_memset_library->name == "Kernel_Library" &&
+      boundary.function_index() == 5U &&
+      boundary.function_nid() == 0x5f10d406U && main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c13cU && main.read_gpr(4U) == 1U &&
+      main.read_gpr(5U) == 0U && main.read_gpr(6U) == 0U &&
+      main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_resume_intr,
+        "PAF module_start did not reach pinned sceKernelCpuResumeIntr "
+        "frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_resume_intr =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_resume_intr_library = boundary.library();
+  const auto reached_second_suspend_intr =
+      after_resume_intr.reason == pc::StopReason::InstructionBoundary &&
+      after_resume_intr.instructions == 34U &&
+      after_resume_intr_library != nullptr &&
+      after_resume_intr_library->name == "Kernel_Library" &&
+      boundary.function_index() == 2U &&
+      boundary.function_nid() == 0x092968f4U && main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U && main.read_gpr(4U) == 0x0cU &&
+      main.read_gpr(5U) == 0U && main.read_gpr(6U) == 0x0cU &&
+      main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_second_suspend_intr,
+        "PAF module_start did not reach pinned second "
+        "sceKernelCpuSuspendIntr frontier");
+
+  resume_from_import(main, 1U);
+  const auto after_second_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_suspend_library = boundary.library();
+  const auto reached_second_resume_intr =
+      after_second_suspend.reason == pc::StopReason::InstructionBoundary &&
+      after_second_suspend.instructions == 73U &&
+      after_second_suspend_library != nullptr &&
+      after_second_suspend_library->name == "Kernel_Library" &&
+      boundary.function_index() == 5U &&
+      boundary.function_nid() == 0x5f10d406U && main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU && main.read_gpr(4U) == 1U &&
+      main.read_gpr(5U) == 0U && main.read_gpr(6U) == 0x0cU &&
+      main.read_gpr(7U) == 0U;
+  check(reached_second_resume_intr,
+        "PAF module_start did not reach pinned second sceKernelCpuResumeIntr "
+        "frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_second_resume_intr =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_resume_intr_library = boundary.library();
+  const auto reached_second_lwmutex_create =
+      after_second_resume_intr.reason == pc::StopReason::InstructionBoundary &&
+      after_second_resume_intr.instructions == 33U &&
+      after_second_resume_intr_library != nullptr &&
+      after_second_resume_intr_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 31U &&
+      boundary.function_nid() == 0x19cff145U && main.pc == 0x08a5bafcU &&
+      main.read_gpr(31U) == 0x08933e28U &&
+      main.read_gpr(4U) == 0x08a90794U &&
+      main.read_gpr(5U) == 0x08a5fe90U && main.read_gpr(6U) == 0x100U &&
+      main.read_gpr(7U) == 0U;
+  check(reached_second_lwmutex_create,
+        "PAF module_start did not reach pinned second sceKernelCreateLwMutex "
+        "frontier");
+#else
+  std::cout << "PAF module_start probe skipped; PSP_PAF_PRX is not set\n";
+#endif
+}
+
 void probe_vshmain_with_linked_paf_provider_frontier(
     const std::string& bmp_output_path) {
 #if defined(PSP_VSHMAIN_PRX) && defined(PSP_PAF_PRX)
@@ -729,6 +1026,7 @@ int main(const int argc, const char* const argv[]) {
     verify_vshmain_inventory();
     probe_vshmain_first_boundary();
     probe_noninteractive_xmb_visual_frontier();
+    probe_paf_provider_module_start_frontier();
     probe_vshmain_with_linked_paf_provider_frontier(bmp_output_path);
     verify_paf_provider_inventory();
     verify_flash0_resource_routing();

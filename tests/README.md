@@ -467,6 +467,18 @@ execution is inside PAF at `ThreadManForUser` import index 31 / NID
 Servicing that first PAF ThreadMan call as `sceKernelCreateLwMutex`, then
 servicing `sceKernelCpuSuspendIntr`, advances to the next PAF no-frame blocker:
 `Kernel_Library` import index 0 / NID `0xa089eca4` (`sceKernelMemset`).
+Servicing that `memset` in the linked-VSH path now proves the next failure is
+not another display call: PAF falls into a deterministic loader/bootstrap
+context `DataBusError` at guest address `0x0000000c`. A separate PAF
+`module_start(0, NULL)` lifecycle probe now runs PAF before VSH uses its
+exports. That lifecycle path reaches two `sceKernelGetSystemTimeLow` calls,
+`sceKernelTotalMemSize`, two FPL create/try-allocate pairs backed by real guest
+RAM, the first PAF `sceKernelCreateLwMutex`, the protected
+`sceKernelCpuSuspendIntr`/`sceKernelMemset`/`sceKernelCpuResumeIntr` sequence,
+one more suspend/resume sequence, and stops cleanly at a second
+`sceKernelCreateLwMutex` frontier. This establishes that PAF resident
+initialization, not the display presenter, is the current prerequisite for a
+real XMB visual.
 The
 compiled
 framebuffer test
