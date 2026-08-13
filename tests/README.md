@@ -471,11 +471,13 @@ The same linked probe now gets through VSH pool setup, conservative
 `sceVshBridge` success returns, SDK/compiler version registration, VSH thread
 creation/start, the launched worker thread handoff, cache writeback, the first
 GE enqueue/list-sync/draw-sync sequence, a system config read for `exh_mode`, a
-neutral controller poll, power/RTC callback registration, and event-flag setup.
-The current clean no-frame frontier is a later VshBridge output query:
-`sceVshBridge` import index 28 / NID `0x61001d64`. This establishes that GE
-queue submission is no longer the immediate blocker; the next boot prerequisite
-is modeling the next VshBridge worker query.
+neutral controller poll, power/RTC callback registration, event-flag setup, the
+`vshChkregGetPsCode` output query, a missing `flash1:/registry/init.dat`
+fallback, and registry open/category-open setup. The current clean no-frame
+frontier is `sceRegGetKeyInfoByName` for `/REGISTRY/category_version`. This
+establishes that GE queue submission and the first VshBridge output query are no
+longer the immediate blockers; the next boot prerequisite is modeling the
+registry key metadata/value path.
 The
 compiled
 framebuffer test
