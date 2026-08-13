@@ -460,25 +460,20 @@ same first `scePaf` boundary after 67 instructions and the debug presenter
 reports `NoLatchedFramebuffer`. This is the current visual blocker, not an XMB
 boot.
 The follow-up provider probe links `vshmain.prx`'s `scePaf` imports directly to
-the local `paf.prx` export table before admission. That advances past the old
-VSH boundary and pins the next no-frame frontier: after 75 instructions,
-execution is inside PAF at `ThreadManForUser` import index 31 / NID
-`0x19cff145`, with the debug presenter still reporting `NoLatchedFramebuffer`.
-Servicing that first PAF ThreadMan call as `sceKernelCreateLwMutex`, then
-servicing `sceKernelCpuSuspendIntr`, advances to the next PAF no-frame blocker:
-`Kernel_Library` import index 0 / NID `0xa089eca4` (`sceKernelMemset`).
-Servicing that `memset` in the linked-VSH path now proves the next failure is
-not another display call: PAF falls into a deterministic loader/bootstrap
-context `DataBusError` at guest address `0x0000000c`. A separate PAF
-`module_start(0, NULL)` lifecycle probe now runs PAF before VSH uses its
-exports. That lifecycle path reaches two `sceKernelGetSystemTimeLow` calls,
-`sceKernelTotalMemSize`, two FPL create/try-allocate pairs backed by real guest
-RAM, the first PAF `sceKernelCreateLwMutex`, the protected
-`sceKernelCpuSuspendIntr`/`sceKernelMemset`/`sceKernelCpuResumeIntr` sequence,
-one more suspend/resume sequence, and stops cleanly at a second
-`sceKernelCreateLwMutex` frontier. This establishes that PAF resident
-initialization, not the display presenter, is the current prerequisite for a
-real XMB visual.
+the local `paf.prx` export table before admission, then runs PAF
+`module_start(0, NULL)` in the shared memory image before VSH uses its exports.
+That PAF lifecycle path now covers system-time setup, total-memory sizing, two
+FPL create/try-allocate pairs backed by guest RAM, interrupt-protected memset,
+resume, and four `sceKernelCreateLwMutex` frontiers. With that resident PAF
+state in place, the linked VSH path advances past the old loader/bootstrap
+`DataBusError`.
+The same linked probe now gets through VSH pool setup, a conservative
+`sceVshBridge` success return, SDK/compiler version registration, VSH thread
+creation/start, the launched worker thread handoff, and a cache writeback. The
+current clean no-frame frontier is the worker's first graphics submission:
+`sceGe_user` import index 1 / NID `0xab49e76a`
+(`sceGeListEnQueue`). This establishes that the next boot prerequisite is GE
+queue/display-list service, not basic PAF resident initialization.
 The
 compiled
 framebuffer test

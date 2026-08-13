@@ -37,10 +37,16 @@ constexpr std::uint32_t kInitialReturnSentinel = 0x0badf00dU;
 constexpr std::uint32_t kHarnessLwMutexUid = 0x501U;
 constexpr std::uint32_t kHarnessFplUid = 0x601U;
 constexpr std::uint32_t kHarnessSecondFplUid = 0x602U;
+constexpr std::uint32_t kHarnessVshThreadUid = 0x701U;
 constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
 constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
 constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
 constexpr std::uint32_t kHarnessTotalMemoryBytes = 32U * 1024U * 1024U;
+
+struct HarnessThread final {
+  std::uint32_t uid{};
+  std::uint32_t entry{};
+};
 constexpr std::size_t kVshmainRawSize = 397158U;
 constexpr const char* kVshmainSha256 =
     "dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f";
@@ -264,6 +270,49 @@ void service_lwmutex_create(pmem::MachineMemory& memory, pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
+HarnessThread service_thread_create(pc::CpuState& state) {
+  HarnessThread thread{kHarnessVshThreadUid, state.read_gpr(5U)};
+  resume_from_import(state, kHarnessVshThreadUid);
+  return thread;
+}
+
+void launch_created_thread(pc::CpuState& state, const HarnessThread thread,
+                           const std::uint32_t args,
+                           const std::uint32_t argp,
+                           const std::uint32_t gp) {
+  state.pc = thread.entry;
+  state.next_pc = thread.entry + 4U;
+  state.in_delay_slot = false;
+  state.delay_slot_owner_pc = 0U;
+  state.write_gpr(2U, 0U);
+  state.write_gpr(4U, args);
+  state.write_gpr(5U, argp);
+  state.write_gpr(28U, gp);
+  state.write_gpr(29U, kInitialStack - 0x10000U);
+  state.write_gpr(31U, kInitialReturnSentinel);
+}
+
+void check_lwmutex_create_frontier(
+    const pc::RunSummary& summary,
+    const pb::ImportLibrary* const library,
+    const pb::PrxImportBoundary& boundary, const pc::CpuState& state,
+    const std::uint32_t instructions, const std::uint32_t return_address,
+    const std::uint32_t workarea, const std::uint32_t name,
+    const std::uint32_t attr, const std::uint32_t initial_count,
+    const char* const label) {
+  check(summary.reason == pc::StopReason::InstructionBoundary &&
+            summary.instructions == instructions && library != nullptr &&
+            library->name == "ThreadManForUser" &&
+            boundary.function_index() == 31U &&
+            boundary.function_nid() == 0x19cff145U &&
+            state.pc == 0x08a5bafcU &&
+            state.read_gpr(31U) == return_address &&
+            state.read_gpr(4U) == workarea && state.read_gpr(5U) == name &&
+            state.read_gpr(6U) == attr &&
+            state.read_gpr(7U) == initial_count,
+        label);
+}
+
 void service_kernel_memset(pmem::MachineMemory& memory, pc::CpuState& state) {
   const auto destination = state.read_gpr(4U);
   const auto value = state.read_gpr(5U) & 0xffU;
@@ -428,17 +477,8 @@ void probe_noninteractive_xmb_visual_frontier() {
 #endif
 }
 
-void probe_paf_provider_module_start_frontier() {
-#if defined(PSP_PAF_PRX)
-  auto paf = pb::PrxImage::parse(read_all(PSP_PAF_PRX),
-                                 pb::RelocationDialect::loadcore)
-                 .load(kPafLinkedLoadAddress);
-  auto memory =
-      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
-  auto adapter = pl::MemoryAdapter::create(memory);
-  adapter->attach(paf);
-  adapter->seal();
-
+void run_paf_module_start_to_bootstrap_frontier(
+    pmem::MachineMemory& memory, const pb::LoadedPrx& paf) {
   pc::CpuState main(pc::CoreId::Main, paf.entry, pc::EntryContext::PspProcess);
   main.write_gpr(4U, 0U);
   main.write_gpr(5U, 0U);
@@ -450,7 +490,7 @@ void probe_paf_provider_module_start_frontier() {
   pc::CooperativeScheduler scheduler;
   pb::PrxImportBoundary boundary(paf);
 
-  const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
+  const auto summary = scheduler.run(main, media_engine, memory, interpreter,
                                      10000U, pc::InstructionTiming{}, nullptr,
                                      &boundary);
   const auto* library = boundary.library();
@@ -468,7 +508,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, kHarnessSystemTimeLow);
   const auto after_get_time =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_get_time_library = boundary.library();
   const auto reached_second_get_time =
@@ -486,7 +526,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, kHarnessSystemTimeLow);
   const auto after_second_get_time =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_second_get_time_library = boundary.library();
   const auto reached_total_mem =
@@ -504,7 +544,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, kHarnessTotalMemoryBytes);
   const auto after_total_mem =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_total_mem_library = boundary.library();
   const auto reached_create_fpl =
@@ -521,7 +561,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, kHarnessFplUid);
   const auto after_create_fpl =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_create_fpl_library = boundary.library();
   const auto reached_try_allocate_fpl =
@@ -539,10 +579,10 @@ void probe_paf_provider_module_start_frontier() {
         "PAF module_start did not reach pinned sceKernelTryAllocateFpl "
         "frontier");
 
-  write_guest_u32(*memory, main, main.read_gpr(5U), kHarnessFplBlockBase);
+  write_guest_u32(memory, main, main.read_gpr(5U), kHarnessFplBlockBase);
   resume_from_import(main, 0U);
   const auto after_try_allocate_fpl =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_try_allocate_fpl_library = boundary.library();
   const auto reached_second_create_fpl =
@@ -561,7 +601,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, kHarnessSecondFplUid);
   const auto after_second_create_fpl =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_second_create_fpl_library = boundary.library();
   const auto reached_second_try_allocate_fpl =
@@ -579,32 +619,23 @@ void probe_paf_provider_module_start_frontier() {
         "PAF module_start did not reach pinned second "
         "sceKernelTryAllocateFpl frontier");
 
-  write_guest_u32(*memory, main, main.read_gpr(5U),
+  write_guest_u32(memory, main, main.read_gpr(5U),
                   kHarnessSecondFplBlockBase);
   resume_from_import(main, 0U);
   const auto after_second_try_allocate_fpl =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_second_try_allocate_fpl_library = boundary.library();
-  const auto reached_lwmutex_create =
-      after_second_try_allocate_fpl.reason ==
-          pc::StopReason::InstructionBoundary &&
-      after_second_try_allocate_fpl.instructions == 66U &&
-      after_second_try_allocate_fpl_library != nullptr &&
-      after_second_try_allocate_fpl_library->name == "ThreadManForUser" &&
-      boundary.function_index() == 31U &&
-      boundary.function_nid() == 0x19cff145U && main.pc == 0x08a5bafcU &&
-      main.read_gpr(31U) == 0x08a34c8cU &&
-      main.read_gpr(4U) == 0x08a907dcU &&
-      main.read_gpr(5U) == 0x08a5fe9cU && main.read_gpr(6U) == 0x100U &&
-      main.read_gpr(7U) == 0U;
-  check(reached_lwmutex_create,
-        "PAF module_start did not reach pinned sceKernelCreateLwMutex "
-        "frontier");
+  check_lwmutex_create_frontier(
+      after_second_try_allocate_fpl, after_second_try_allocate_fpl_library,
+      boundary, main, 66U, 0x08a34c8cU, 0x08a907dcU, 0x08a5fe9cU, 0x100U,
+      0U,
+      "PAF module_start did not reach pinned sceKernelCreateLwMutex "
+      "frontier");
 
-  service_lwmutex_create(*memory, main);
+  service_lwmutex_create(memory, main);
   const auto after_lwmutex_create =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_lwmutex_create_library = boundary.library();
   const auto reached_suspend_intr =
@@ -624,7 +655,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, 1U);
   const auto after_suspend =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_suspend_library = boundary.library();
   const auto reached_memset =
@@ -639,9 +670,9 @@ void probe_paf_provider_module_start_frontier() {
   check(reached_memset,
         "PAF module_start did not reach pinned sceKernelMemset frontier");
 
-  service_kernel_memset(*memory, main);
+  service_kernel_memset(memory, main);
   const auto after_memset =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_memset_library = boundary.library();
   const auto reached_resume_intr =
@@ -659,7 +690,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, 0U);
   const auto after_resume_intr =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_resume_intr_library = boundary.library();
   const auto reached_second_suspend_intr =
@@ -678,7 +709,7 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, 1U);
   const auto after_second_suspend =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_second_suspend_library = boundary.library();
   const auto reached_second_resume_intr =
@@ -697,23 +728,52 @@ void probe_paf_provider_module_start_frontier() {
 
   resume_from_import(main, 0U);
   const auto after_second_resume_intr =
-      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &boundary);
   const auto* after_second_resume_intr_library = boundary.library();
-  const auto reached_second_lwmutex_create =
-      after_second_resume_intr.reason == pc::StopReason::InstructionBoundary &&
-      after_second_resume_intr.instructions == 33U &&
-      after_second_resume_intr_library != nullptr &&
-      after_second_resume_intr_library->name == "ThreadManForUser" &&
-      boundary.function_index() == 31U &&
-      boundary.function_nid() == 0x19cff145U && main.pc == 0x08a5bafcU &&
-      main.read_gpr(31U) == 0x08933e28U &&
-      main.read_gpr(4U) == 0x08a90794U &&
-      main.read_gpr(5U) == 0x08a5fe90U && main.read_gpr(6U) == 0x100U &&
-      main.read_gpr(7U) == 0U;
-  check(reached_second_lwmutex_create,
-        "PAF module_start did not reach pinned second sceKernelCreateLwMutex "
-        "frontier");
+  check_lwmutex_create_frontier(
+      after_second_resume_intr, after_second_resume_intr_library, boundary,
+      main, 33U, 0x08933e28U, 0x08a90794U, 0x08a5fe90U, 0x100U, 0U,
+      "PAF module_start did not reach pinned second sceKernelCreateLwMutex "
+      "frontier");
+
+  service_lwmutex_create(memory, main);
+  const auto after_second_lwmutex_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_second_lwmutex_create_library = boundary.library();
+  check_lwmutex_create_frontier(
+      after_second_lwmutex_create, after_second_lwmutex_create_library,
+      boundary, main, 68U, 0x08a4c0c4U, 0x08a90710U, 0x08a5ea3cU, 0x100U,
+      0U,
+      "PAF module_start did not reach pinned third sceKernelCreateLwMutex "
+      "frontier");
+
+  service_lwmutex_create(memory, main);
+  const auto after_third_lwmutex_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_third_lwmutex_create_library = boundary.library();
+  check_lwmutex_create_frontier(
+      after_third_lwmutex_create, after_third_lwmutex_create_library,
+      boundary, main, 24U, 0x08a4c0c4U, 0x08a90734U, 0x08a5ea3cU, 0x100U,
+      0U,
+      "PAF module_start did not reach pinned fourth sceKernelCreateLwMutex "
+      "frontier");
+}
+
+void probe_paf_provider_module_start_frontier() {
+#if defined(PSP_PAF_PRX)
+  auto paf = pb::PrxImage::parse(read_all(PSP_PAF_PRX),
+                                 pb::RelocationDialect::loadcore)
+                 .load(kPafLinkedLoadAddress);
+  auto memory =
+      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
+  auto adapter = pl::MemoryAdapter::create(memory);
+  adapter->attach(paf);
+  adapter->seal();
+
+  run_paf_module_start_to_bootstrap_frontier(*memory, paf);
 #else
   std::cout << "PAF module_start probe skipped; PSP_PAF_PRX is not set\n";
 #endif
@@ -726,6 +786,8 @@ void probe_vshmain_with_linked_paf_provider_frontier(
       pb::PrxImage::parse(read_all(PSP_VSHMAIN_PRX),
                           pb::RelocationDialect::loadcore)
           .load(kVshmainLoadAddress);
+  check(vshmain.module_info.has_value(),
+        "linked VSH/PAF probe lost vshmain module info");
   auto paf = pb::PrxImage::parse(read_all(PSP_PAF_PRX),
                                  pb::RelocationDialect::loadcore)
                  .load(kPafLinkedLoadAddress);
@@ -772,6 +834,7 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   adapter->attach(vshmain);
   adapter->attach(paf);
   adapter->seal();
+  run_paf_module_start_to_bootstrap_frontier(*memory, paf);
 
   pc::CpuState main(pc::CoreId::Main, vshmain.entry,
                     pc::EntryContext::PspProcess);
@@ -838,14 +901,14 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   const auto* after_lwmutex_library = linked_boundary.library();
   const auto reached_suspend_intr =
       after_lwmutex.reason == pc::StopReason::InstructionBoundary &&
-      after_lwmutex.instructions == 57U && after_lwmutex_library != nullptr &&
+      after_lwmutex.instructions == 43U && after_lwmutex_library != nullptr &&
       after_lwmutex_library->name == "Kernel_Library" &&
       linked_boundary.function_index() == 2U &&
       linked_boundary.function_nid() == 0x092968f4U &&
       main.pc == 0x08a5b9b4U &&
-      main.read_gpr(31U) == 0x08a3c0f0U &&
-      main.read_gpr(4U) == 0U && main.read_gpr(5U) == 0x850000U &&
-      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0x850000U;
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x0cU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x0cU && main.read_gpr(7U) == 0U;
   if (!reached_suspend_intr) {
     std::cerr << "after PAF LwMutex frontier reason="
               << static_cast<int>(after_lwmutex.reason)
@@ -870,17 +933,17 @@ void probe_vshmain_with_linked_paf_provider_frontier(
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
   capture_latched_bmp();
   const auto* after_suspend_library = linked_boundary.library();
-  const auto reached_memset =
+  const auto reached_resume_intr =
       after_suspend.reason == pc::StopReason::InstructionBoundary &&
-      after_suspend.instructions == 30U && after_suspend_library != nullptr &&
+      after_suspend.instructions == 73U && after_suspend_library != nullptr &&
       after_suspend_library->name == "Kernel_Library" &&
-      linked_boundary.function_index() == 0U &&
-      linked_boundary.function_nid() == 0xa089eca4U &&
-      main.pc == 0x08a5b9a4U &&
-      main.read_gpr(31U) == 0x08a3ab2cU &&
-      main.read_gpr(4U) == 0x08a94734U && main.read_gpr(5U) == 0U &&
-      main.read_gpr(6U) == 0x380U && main.read_gpr(7U) == 0x08a94ab4U;
-  if (!reached_memset) {
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x0cU && main.read_gpr(7U) == 0U;
+  if (!reached_resume_intr) {
     std::cerr << "after PAF CpuSuspendIntr frontier reason="
               << static_cast<int>(after_suspend.reason)
               << " instructions=" << after_suspend.instructions
@@ -895,33 +958,338 @@ void probe_vshmain_with_linked_paf_provider_frontier(
               << " a2=0x" << main.read_gpr(6U) << " a3=0x"
               << main.read_gpr(7U) << std::dec << '\n';
   }
-  check(reached_memset,
-        "serviced PAF CpuSuspendIntr probe did not reach pinned memset "
-        "frontier");
-  service_kernel_memset(*memory, main);
-  std::uint32_t memset_tail{};
-  pc::MemoryFault memset_fault;
-  check(main.read_gpr(2U) == 0x08a94734U && main.pc == 0x08a3ab2cU &&
-            main.next_pc == 0x08a3ab30U &&
-            memory->cpu_read(main, pmem::CpuReadKind::Data, 0x08a94ab3U,
-                             1U, memset_tail, memset_fault) &&
-            memset_tail == 0U,
-        "PAF sceKernelMemset service did not preserve its return or guest "
-        "memory contract: " + memset_fault.message);
-  const auto after_memset =
+  check(reached_resume_intr,
+        "serviced PAF CpuSuspendIntr probe did not reach pinned "
+        "CpuResumeIntr frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_resume_intr =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
   capture_latched_bmp();
-  const auto reached_loader_context_frontier =
-      after_memset.reason == pc::StopReason::InstructionBoundary &&
-      after_memset.instructions == 692U &&
-      linked_boundary.stopped_at_zero_pc() &&
-      main.pc == 0U && main.next_pc == 4U &&
-      (main.cop0.cause & 0x7cU) == 0x14U && main.cop0.epc == 0x08a3afd4U &&
-      main.cop0.bad_virtual_address == 0x0000000cU;
-  check(reached_loader_context_frontier,
-        "PAF sceKernelMemset service did not reach the pinned loader-context "
-        "DataBusError frontier");
+  const auto* after_resume_intr_library = linked_boundary.library();
+  const auto reached_total_mem =
+      after_resume_intr.reason == pc::StopReason::InstructionBoundary &&
+      after_resume_intr.instructions == 4069U &&
+      after_resume_intr_library != nullptr &&
+      after_resume_intr_library->name == "SysMemUserForUser" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0xacbd88caU &&
+      main.pc == 0x08842df0U &&
+      main.read_gpr(31U) == 0x0880a840U &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x08860ae0U &&
+      main.read_gpr(7U) == 0x08860000U;
+  check(reached_total_mem,
+        "serviced PAF CpuResumeIntr probe did not reach pinned "
+        "sceKernelTotalMemSize frontier");
+
+  resume_from_import(main, kHarnessTotalMemoryBytes);
+  const auto after_total_mem =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_total_mem_library = linked_boundary.library();
+  const auto reached_large_pool_suspend_intr =
+      after_total_mem.reason == pc::StopReason::InstructionBoundary &&
+      after_total_mem.instructions == 51U &&
+      after_total_mem_library != nullptr &&
+      after_total_mem_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x00800000U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x00800000U &&
+      main.read_gpr(7U) == 0x08860000U;
+  check(reached_large_pool_suspend_intr,
+        "serviced VSH sceKernelTotalMemSize probe did not reach pinned "
+        "large-pool CpuSuspendIntr frontier");
+
+  resume_from_import(main, 1U);
+  const auto after_large_pool_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_large_pool_suspend_library = linked_boundary.library();
+  const auto reached_large_pool_resume_intr =
+      after_large_pool_suspend.reason == pc::StopReason::InstructionBoundary &&
+      after_large_pool_suspend.instructions == 73U &&
+      after_large_pool_suspend_library != nullptr &&
+      after_large_pool_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x00800000U && main.read_gpr(7U) == 0U;
+  check(reached_large_pool_resume_intr,
+        "serviced VSH large-pool CpuSuspendIntr probe did not reach pinned "
+        "CpuResumeIntr frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_large_pool_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_large_pool_resume_library = linked_boundary.library();
+  const auto reached_vsh_lwmutex_create =
+      after_large_pool_resume.reason == pc::StopReason::InstructionBoundary &&
+      after_large_pool_resume.instructions == 76U &&
+      after_large_pool_resume_library != nullptr &&
+      after_large_pool_resume_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 23U &&
+      linked_boundary.function_nid() == 0x19cff145U &&
+      main.pc == 0x08842ec0U &&
+      main.read_gpr(31U) == 0x08841cb4U &&
+      main.read_gpr(4U) == 0x0885f3c8U &&
+      main.read_gpr(5U) == 0x08847bc0U &&
+      main.read_gpr(6U) == 0x100U && main.read_gpr(7U) == 0U;
+  check(reached_vsh_lwmutex_create,
+        "serviced VSH large-pool CpuResumeIntr probe did not reach pinned "
+        "VSH sceKernelCreateLwMutex frontier");
+
+  service_lwmutex_create(*memory, main);
+  const auto after_vsh_lwmutex_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vsh_lwmutex_create_library = linked_boundary.library();
+  const auto reached_vsh_small_suspend_intr =
+      after_vsh_lwmutex_create.reason == pc::StopReason::InstructionBoundary &&
+      after_vsh_lwmutex_create.instructions == 51U &&
+      after_vsh_lwmutex_create_library != nullptr &&
+      after_vsh_lwmutex_create_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x20U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0U;
+  check(reached_vsh_small_suspend_intr,
+        "serviced VSH sceKernelCreateLwMutex probe did not reach pinned "
+        "small-pool CpuSuspendIntr frontier");
+
+  resume_from_import(main, 1U);
+  const auto after_vsh_small_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vsh_small_suspend_library = linked_boundary.library();
+  const auto reached_vsh_small_resume_intr =
+      after_vsh_small_suspend.reason == pc::StopReason::InstructionBoundary &&
+      after_vsh_small_suspend.instructions == 73U &&
+      after_vsh_small_suspend_library != nullptr &&
+      after_vsh_small_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0U;
+  check(reached_vsh_small_resume_intr,
+        "serviced VSH small-pool CpuSuspendIntr probe did not reach pinned "
+        "CpuResumeIntr frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_vsh_small_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vsh_small_resume_library = linked_boundary.library();
+  const auto reached_vshbridge_mode_frontier =
+      after_vsh_small_resume.reason == pc::StopReason::InstructionBoundary &&
+      after_vsh_small_resume.instructions == 67U &&
+      after_vsh_small_resume_library != nullptr &&
+      after_vsh_small_resume_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 7U &&
+      linked_boundary.function_nid() == 0x21c243feU &&
+      main.pc == 0x08843970U &&
+      main.read_gpr(31U) == 0x0880a714U &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 1U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0U;
+  check(reached_vshbridge_mode_frontier,
+        "serviced VSH small-pool CpuResumeIntr probe did not reach pinned "
+        "sceVshBridge mode frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_vshbridge_mode =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vshbridge_mode_library = linked_boundary.library();
+  const auto reached_set_compiled_sdk_version =
+      after_vshbridge_mode.reason == pc::StopReason::InstructionBoundary &&
+      after_vshbridge_mode.instructions == 107U &&
+      after_vshbridge_mode_library != nullptr &&
+      after_vshbridge_mode_library->name == "SysMemUserForUser" &&
+      linked_boundary.function_index() == 1U &&
+      linked_boundary.function_nid() == 0x358ca1bbU &&
+      main.pc == 0x08842de0U &&
+      main.read_gpr(31U) == 0x08818f28U &&
+      main.read_gpr(4U) == 0x06060110U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0U;
+  check(reached_set_compiled_sdk_version,
+        "serviced sceVshBridge mode probe did not reach pinned "
+        "sceKernelSetCompiledSdkVersion606 frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_set_compiled_sdk_version =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_set_compiled_sdk_version_library =
+      linked_boundary.library();
+  const auto reached_set_compiler_version =
+      after_set_compiled_sdk_version.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_set_compiled_sdk_version.instructions == 3U &&
+      after_set_compiled_sdk_version_library != nullptr &&
+      after_set_compiled_sdk_version_library->name == "SysMemUserForUser" &&
+      linked_boundary.function_index() == 4U &&
+      linked_boundary.function_nid() == 0xf77d77cbU &&
+      main.pc == 0x08842df8U &&
+      main.read_gpr(31U) == 0x08818f34U &&
+      main.read_gpr(4U) == 0x30306U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0U;
+  check(reached_set_compiler_version,
+        "serviced sceKernelSetCompiledSdkVersion606 probe did not reach "
+        "pinned sceKernelSetCompilerVersion frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_set_compiler_version =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_set_compiler_version_library = linked_boundary.library();
+  const auto reached_create_thread =
+      after_set_compiler_version.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_set_compiler_version.instructions == 10U &&
+      after_set_compiler_version_library != nullptr &&
+      after_set_compiler_version_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 15U &&
+      linked_boundary.function_nid() == 0x446d8de6U &&
+      main.pc == 0x08842e80U &&
+      main.read_gpr(31U) == 0x08818f5cU &&
+      main.read_gpr(4U) == 0x08848108U &&
+      main.read_gpr(5U) == 0x08818d14U &&
+      main.read_gpr(6U) == 0x20U && main.read_gpr(7U) == 0x10000U;
+  check(reached_create_thread,
+        "serviced sceKernelSetCompilerVersion probe did not reach pinned "
+        "sceKernelCreateThread frontier");
+
+  const auto vsh_thread = service_thread_create(main);
+  const auto after_create_thread =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_create_thread_library = linked_boundary.library();
+  const auto reached_vsh_thread_memset =
+      after_create_thread.reason == pc::StopReason::InstructionBoundary &&
+      after_create_thread.instructions == 8U &&
+      after_create_thread_library != nullptr &&
+      after_create_thread_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08842d90U &&
+      main.read_gpr(31U) == 0x08818f7cU &&
+      main.read_gpr(4U) == 0x09ffeee0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x100U && main.read_gpr(7U) == 0x10000U;
+  check(reached_vsh_thread_memset,
+        "serviced sceKernelCreateThread probe did not reach pinned "
+        "thread memset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_vsh_thread_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vsh_thread_memset_library = linked_boundary.library();
+  const auto reached_vsh_get_time =
+      after_vsh_thread_memset.reason == pc::StopReason::InstructionBoundary &&
+      after_vsh_thread_memset.instructions == 2U &&
+      after_vsh_thread_memset_library != nullptr &&
+      after_vsh_thread_memset_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 12U &&
+      linked_boundary.function_nid() == 0x369ed59dU &&
+      main.pc == 0x08842e68U &&
+      main.read_gpr(31U) == 0x08818f84U &&
+      main.read_gpr(4U) == 0x09ffeee0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x100U && main.read_gpr(7U) == 0x10000U;
+  check(reached_vsh_get_time,
+        "serviced VSH thread memset probe did not reach pinned "
+        "sceKernelGetSystemTimeLow frontier");
+
+  resume_from_import(main, kHarnessSystemTimeLow);
+  const auto after_vsh_get_time =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_vsh_get_time_library = linked_boundary.library();
+  const auto reached_start_thread =
+      after_vsh_get_time.reason == pc::StopReason::InstructionBoundary &&
+      after_vsh_get_time.instructions == 5U &&
+      after_vsh_get_time_library != nullptr &&
+      after_vsh_get_time_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 8U &&
+      linked_boundary.function_nid() == 0xf475845dU &&
+      main.pc == 0x08842e48U &&
+      main.read_gpr(31U) == 0x08818f98U &&
+      main.read_gpr(4U) == kHarnessVshThreadUid &&
+      main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x09ffeee0U &&
+      main.read_gpr(7U) == 0x10000U;
+  check(reached_start_thread,
+        "serviced VSH sceKernelGetSystemTimeLow probe did not reach pinned "
+        "sceKernelStartThread frontier");
+
+  launch_created_thread(main, vsh_thread, main.read_gpr(5U),
+                        main.read_gpr(6U),
+                        vshmain.module_info->global_pointer);
+  const auto after_start_thread =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_start_thread_library = linked_boundary.library();
+  const auto reached_dcache_writeback_all =
+      after_start_thread.reason == pc::StopReason::InstructionBoundary &&
+      after_start_thread.instructions == 62U &&
+      after_start_thread_library != nullptr &&
+      after_start_thread_library->name == "UtilsForUser" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x79d1c3faU &&
+      main.pc == 0x08842ec8U &&
+      main.read_gpr(31U) == 0x08817e54U &&
+      main.read_gpr(4U) == 0x0a85979cU &&
+      main.read_gpr(5U) == 0x0a8597a0U &&
+      main.read_gpr(6U) == 0x0a000000U &&
+      main.read_gpr(7U) == 0x08860000U;
+  check(reached_dcache_writeback_all,
+        "launched VSH worker did not reach pinned "
+        "sceKernelDcacheWritebackAll frontier");
+
+  resume_from_import(main, 0U);
+  const auto after_dcache_writeback_all =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_dcache_writeback_all_library = linked_boundary.library();
+  const auto reached_ge_list_enqueue =
+      after_dcache_writeback_all.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_dcache_writeback_all.instructions == 5U &&
+      after_dcache_writeback_all_library != nullptr &&
+      after_dcache_writeback_all_library->name == "sceGe_user" &&
+      linked_boundary.function_index() == 1U &&
+      linked_boundary.function_nid() == 0xab49e76aU &&
+      main.pc == 0x08842ef0U &&
+      main.read_gpr(31U) == 0x08817e68U &&
+      main.read_gpr(4U) == 0x088597a8U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xffffffffU && main.read_gpr(7U) == 0U;
+  check(reached_ge_list_enqueue,
+        "serviced sceKernelDcacheWritebackAll probe did not reach pinned "
+        "sceGeListEnQueue frontier");
   check(bmp_output_path.empty() || wrote_bmp,
         "requested VSH BMP output but the visual probe reached no latched "
         "frame");
