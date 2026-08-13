@@ -70,11 +70,15 @@ module-owned user RAM: `LL` computes and faults exactly like `LW` before
 arming the reservation, and `SC` consumes it and reports success/failure
 without an intervening ordinary same-agent store unconditionally clearing it.
 This promotes all 22,101 `LL` and 22,559 `SC` words to executable, yielding
-6,956,650 executable and 143,763 recognized-unimplemented; the remaining
-firmware metadata candidates are exactly 16,639 `CACHE` words, and
-`HW-CACHE-001` selector behavior plus `HW-CACHE-002` cross-agent visibility
-(which also keeps cross-agent `LL`/`SC` invalidation out of scope) keep them
-execution-gated. The multiply/divide unit uses explicit modulo-2^64
+6,956,650 executable and 143,763 recognized-unimplemented. The 16,639
+`CACHE` words now have a deliberately narrower executable fail-closed binding:
+the interpreter takes exactly one cache-operation ordering barrier, then
+faults unimplemented without retirement. This reattributes them to executable
+readiness (6,973,289 executable, zero metadata-only, and 143,763
+recognized-unimplemented) without treating the words as identified Allegrex
+cache selectors. Selector, cache-state, and cross-agent behavior remain
+HW-gated on `HW-CACHE-001` and `HW-CACHE-002` (which also keeps cross-agent
+`LL`/`SC` invalidation out of scope). The multiply/divide unit uses explicit modulo-2^64
 arithmetic. `HW-CPU-001` now binds the exceptional-input policy to three
 independently captured runs of exact user-mode leaves on the reviewed PSP
 profile. For the tested divide-by-zero inputs, signed `HI` preserves the
@@ -289,8 +293,11 @@ two `CTC1`-to-FCR31 first-blocker roots identified earlier in the corpus stay
 blocked, reattributed from `recognized-unimplemented` to `executable` exactly
 as the four prior slices' first-blocker roots were. Firmware word census
 moves from executable `6,983,559` to `6,983,574` and recognized_unimplemented
-`116,854` to `116,839` (+/-15, the firmware's full `ctc1_fcr31` word count);
-metadata_only and unknown are unchanged. Root-plan census
+`116,854` to `116,839` (+/-15, the firmware's full `ctc1_fcr31` word count).
+The later `CACHE` ordering-floor reattribution adds 16,639 executable-ready
+but still zero-retirement words, yielding the current firmware census
+`7,000,213` executable, `0` metadata_only, `116,839`
+recognized_unimplemented, and unchanged unknown. Root-plan census
 total/planned/blocked/unattributed hold at `12,951`/`12,783`/`168`/`0`.
 Consumers, VFPU control moves, and scalar floating-point operations therefore
 cannot read, apply, or consume state early. Three independent reviewed
@@ -371,6 +378,14 @@ instructions/cycles and its nine pinned lowercase-hex calls match the 239-byte
 oracle exactly. None of the resolved closures reaches an import or instruction
 fault. These are direct, harness-assisted reachability lanes without CRT or
 kernel execution, so they do not close M0.
+
+The complete `lsu` lane additionally pins its 60 ordered typed helper
+frontiers (ordinal, kind, PC, return PC, and cycle), full modeled terminal CPU
+state, and a non-destructive canonical memory/cache witness. Fixed private
+probes reject a due event, eligible interrupt, post-preflight live illegal
+instruction, and an out-of-order first receipt before a helper effect commits.
+Those witnesses concern the local DEV_ORACLE model only; they do not establish
+PSP-service, display, firmware, real-hardware, or M0 correctness.
 
 The first compiled real-program admission is the complete eight-instruction
 `cpu_branch` entry block, including its relocated direct JAL and architectural

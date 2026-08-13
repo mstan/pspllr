@@ -74,6 +74,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       runtime/src/memory
       runtime/src/cosim
       runtime/src/display
+      runtime/src/runtime
       tools/baremetal
       recompiler/discovery
       tools/census

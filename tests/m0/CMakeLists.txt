@@ -18,6 +18,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/crypto")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/runtime"
+                   "${CMAKE_CURRENT_BINARY_DIR}/runtime")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cosim"
                    "${CMAKE_CURRENT_BINARY_DIR}/cosim")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/display"
@@ -153,6 +155,13 @@ target_link_libraries(psprecomp-display-scanout-test PRIVATE
 target_compile_features(psprecomp-display-scanout-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-display-scanout-test)
 
+add_executable(psprecomp-display-controller-test display_controller_test.cpp)
+target_link_libraries(psprecomp-display-controller-test PRIVATE
+  psprecomp::display-scanout
+  psprecomp::machine-memory)
+target_compile_features(psprecomp-display-controller-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-display-controller-test)
+
 add_executable(psprecomp-display-pipeline-test display_pipeline_test.cpp)
 target_link_libraries(psprecomp-display-pipeline-test PRIVATE
   psprecomp::cpu-executor
@@ -160,6 +169,75 @@ target_link_libraries(psprecomp-display-pipeline-test PRIVATE
   psprecomp::display-scanout)
 target_compile_features(psprecomp-display-pipeline-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-display-pipeline-test)
+
+add_executable(psprecomp-runtime-topology-test runtime_topology_test.cpp)
+target_link_libraries(psprecomp-runtime-topology-test PRIVATE
+  psprecomp::runtime-topology)
+target_compile_features(psprecomp-runtime-topology-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-runtime-topology-test)
+
+add_executable(psprecomp-runtime-display-surface-test
+  runtime_display_surface_test.cpp)
+target_link_libraries(psprecomp-runtime-display-surface-test PRIVATE
+  psprecomp::runtime-display-surface)
+target_compile_features(psprecomp-runtime-display-surface-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-runtime-display-surface-test)
+
+add_executable(psprecomp-display-import-service-test
+  display_import_service_test.cpp)
+target_link_libraries(psprecomp-display-import-service-test PRIVATE
+  psprecomp::runtime-display-import-service)
+target_compile_features(psprecomp-display-import-service-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-display-import-service-test)
+
+add_executable(psprecomp-display-prx-boundary-test
+  display_prx_boundary_test.cpp)
+target_link_libraries(psprecomp-display-prx-boundary-test PRIVATE
+  psprecomp::loadcore-memory-adapter
+  psprecomp::runtime-display-import-service
+  psprecomp::sha256)
+target_compile_definitions(psprecomp-display-prx-boundary-test PRIVATE
+  PSP_DISPLAY_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/display/display.prx"
+  PSP_SETFRAMEBUF_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/display/setframebuf.prx")
+target_compile_features(psprecomp-display-prx-boundary-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-display-prx-boundary-test)
+
+add_executable(psprecomp-vshmain-inventory-test
+  vshmain_inventory_test.cpp)
+target_link_libraries(psprecomp-vshmain-inventory-test PRIVATE
+  psprecomp::loadcore-memory-adapter
+  psprecomp::runtime-display-surface
+  psprecomp::runtime-flash0-host-path
+  psprecomp::sha256)
+set(PSPRECOMP_VSHMAIN_PRX
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../dumps/firmware661/out/F0/vsh/module/vshmain.prx"
+  CACHE FILEPATH "Optional decrypted vshmain.prx used only as a VSH inventory test oracle")
+if(EXISTS "${PSPRECOMP_VSHMAIN_PRX}")
+  target_compile_definitions(psprecomp-vshmain-inventory-test PRIVATE
+    PSP_VSHMAIN_PRX="${PSPRECOMP_VSHMAIN_PRX}")
+endif()
+set(PSPRECOMP_PAF_PRX
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../../dumps/firmware661/out/F0/vsh/module/paf.prx"
+  CACHE FILEPATH "Optional decrypted paf.prx used only as a VSH inventory test oracle")
+if(EXISTS "${PSPRECOMP_PAF_PRX}")
+  target_compile_definitions(psprecomp-vshmain-inventory-test PRIVATE
+    PSP_PAF_PRX="${PSPRECOMP_PAF_PRX}")
+endif()
+if(IS_DIRECTORY "${PSPRECOMP_FIRMWARE_FLASH0}")
+  target_compile_definitions(psprecomp-vshmain-inventory-test PRIVATE
+    PSP_FIRMWARE_FLASH0="${PSPRECOMP_FIRMWARE_FLASH0}")
+endif()
+target_compile_features(psprecomp-vshmain-inventory-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-vshmain-inventory-test)
+
+add_executable(psprecomp-loader-interpreter-session-test
+  loader_interpreter_session_test.cpp)
+target_link_libraries(psprecomp-loader-interpreter-session-test PRIVATE
+  psprecomp::loader-interpreter-session)
+target_compile_definitions(psprecomp-loader-interpreter-session-test PRIVATE
+  PSP_ICACHE_PRX="${CMAKE_CURRENT_SOURCE_DIR}/../../../refs/pspautotests/tests/cpu/icache/icache.prx")
+target_compile_features(psprecomp-loader-interpreter-session-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-loader-interpreter-session-test)
 
 add_executable(psprecomp-c-emitter-test c_emitter_test.cpp)
 target_link_libraries(psprecomp-c-emitter-test PRIVATE
@@ -264,6 +342,34 @@ target_compile_features(psprecomp-loadcore-memory-adapter-test PRIVATE
   cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-loadcore-memory-adapter-test)
 
+set(PSPRECOMP_LIFECYCLE_PRX ""
+  CACHE FILEPATH "Locally generated no-import lifecycle.prx for the explicit admission test")
+set(PSPRECOMP_FRAMEBUFFER_BLIT_PRX ""
+  CACHE FILEPATH "Locally generated no-import framebuffer_blit.prx for the explicit admission test")
+if(PSPRECOMP_ENABLE_GENERATED_LIFECYCLE_FIXTURE_TEST OR
+   PSPRECOMP_ENABLE_GENERATED_FRAMEBUFFER_FIXTURE_TEST)
+  if(NOT PSPRECOMP_LIFECYCLE_PRX OR NOT EXISTS "${PSPRECOMP_LIFECYCLE_PRX}")
+    message(FATAL_ERROR
+      "PSPRECOMP_ENABLE_GENERATED_LIFECYCLE_FIXTURE_TEST requires an existing PSPRECOMP_LIFECYCLE_PRX; generate and verify tools/psp/m4a_fixtures first")
+  endif()
+  if(NOT PSPRECOMP_FRAMEBUFFER_BLIT_PRX OR NOT EXISTS "${PSPRECOMP_FRAMEBUFFER_BLIT_PRX}")
+    message(FATAL_ERROR
+      "Generated m4a fixture test requires an existing PSPRECOMP_FRAMEBUFFER_BLIT_PRX; generate and verify tools/psp/m4a_fixtures first")
+  endif()
+  add_executable(psprecomp-dynamic-prx-admission-test
+    dynamic_prx_admission_test.cpp)
+  target_link_libraries(psprecomp-dynamic-prx-admission-test PRIVATE
+    psprecomp::loadcore-dynamic-prx-admission
+    psprecomp::loadcore-memory-adapter
+    psprecomp::runtime-display-surface)
+  target_compile_definitions(psprecomp-dynamic-prx-admission-test PRIVATE
+    PSP_LIFECYCLE_PRX="${PSPRECOMP_LIFECYCLE_PRX}"
+    PSP_FRAMEBUFFER_BLIT_PRX="${PSPRECOMP_FRAMEBUFFER_BLIT_PRX}"
+    PSPRECOMP_DYNAMIC_PRX_ADMISSION_TESTING=1)
+  target_compile_features(psprecomp-dynamic-prx-admission-test PRIVATE cxx_std_17)
+  psprecomp_m0_test_warnings(psprecomp-dynamic-prx-admission-test)
+endif()
+
 add_executable(psprecomp-corpus-runner-test corpus_runner_test.cpp)
 target_link_libraries(psprecomp-corpus-runner-test PRIVATE
   psprecomp::corpus-runner)
@@ -346,6 +452,17 @@ target_compile_definitions(psprecomp-compiled-cpu-branch-test PRIVATE
 target_compile_features(psprecomp-compiled-cpu-branch-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-compiled-cpu-branch-test)
 
+add_executable(psprecomp-corpus-compiled-manifest-test
+  corpus_compiled_manifest_test.cpp
+  $<TARGET_OBJECTS:psprecomp-compiled-cpu-branch-generated-c>)
+target_link_libraries(psprecomp-corpus-compiled-manifest-test PRIVATE
+  psprecomp::corpus-runner)
+target_compile_definitions(psprecomp-corpus-compiled-manifest-test PRIVATE
+  PSP_CPU_BRANCH_PRX="${PSPRECOMP_CPU_BRANCH_PRX_PATH}")
+target_compile_features(psprecomp-corpus-compiled-manifest-test PRIVATE
+  cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-corpus-compiled-manifest-test)
+
 add_executable(psprecomp-cpu-branch-general-c-emitter-generate
   cpu_branch_general_block_c_emitter_generate.cpp)
 target_link_libraries(
@@ -406,6 +523,7 @@ if(COMMAND psprecomp_register_target)
       psprecomp-compiled-dispatcher-test
       psprecomp-dispatch-miss-ring-test
       psprecomp-display-scanout-test
+      psprecomp-display-controller-test
       psprecomp-display-pipeline-test
       psprecomp-c-emitter-test
       psprecomp-c-emitter-generate
@@ -423,12 +541,22 @@ if(COMMAND psprecomp_register_target)
       psprecomp_register_target("${_target}" ROLE SHIPPING)
     endif()
   endforeach()
+  if(TARGET psprecomp-dynamic-prx-admission-test)
+    psprecomp_register_target(psprecomp-dynamic-prx-admission-test ROLE DEV_ORACLE)
+  endif()
   psprecomp_register_target(psprecomp-corpus-runner-test ROLE DEV_ORACLE)
   psprecomp_register_target(psprecomp-fixture-measure-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-runtime-topology-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-runtime-display-surface-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-display-import-service-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-display-prx-boundary-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-vshmain-inventory-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-loader-interpreter-session-test ROLE DEV_ORACLE)
   foreach(_target IN ITEMS
       psprecomp-cpu-branch-c-emitter-generate
       psprecomp-compiled-cpu-branch-generated-c
       psprecomp-compiled-cpu-branch-test
+      psprecomp-corpus-compiled-manifest-test
       psprecomp-cpu-branch-general-c-emitter-generate
       psprecomp-cpu-branch-general-generated-c
       psprecomp-cpu-branch-general-bridge-test)
@@ -464,7 +592,20 @@ add_test(NAME psprecomp-compiled-dispatcher
 add_test(NAME psprecomp-compiled-runtime-dispatch-miss-ring
   COMMAND psprecomp-dispatch-miss-ring-test)
 add_test(NAME psprecomp-display-scanout COMMAND psprecomp-display-scanout-test)
+add_test(NAME psprecomp-display-controller
+  COMMAND psprecomp-display-controller-test)
 add_test(NAME psprecomp-display-pipeline COMMAND psprecomp-display-pipeline-test)
+add_test(NAME psprecomp-runtime-topology COMMAND psprecomp-runtime-topology-test)
+add_test(NAME psprecomp-runtime-display-surface
+  COMMAND psprecomp-runtime-display-surface-test)
+add_test(NAME psprecomp-display-import-service
+  COMMAND psprecomp-display-import-service-test)
+add_test(NAME psprecomp-display-prx-boundary
+  COMMAND psprecomp-display-prx-boundary-test)
+add_test(NAME psprecomp-vshmain-inventory
+  COMMAND psprecomp-vshmain-inventory-test)
+add_test(NAME psprecomp-loader-interpreter-session
+  COMMAND psprecomp-loader-interpreter-session-test)
 add_test(NAME psprecomp-c-emitter COMMAND psprecomp-c-emitter-test)
 add_test(NAME psprecomp-general-block-compiled
   COMMAND psprecomp-general-block-compiled-test)
@@ -474,10 +615,16 @@ add_test(NAME psprecomp-cosim-checkpoint
   COMMAND psprecomp-cosim-checkpoint-test)
 add_test(NAME psprecomp-loadcore-memory-adapter
   COMMAND psprecomp-loadcore-memory-adapter-test)
+if(TARGET psprecomp-dynamic-prx-admission-test)
+  add_test(NAME psprecomp-dynamic-prx-admission
+    COMMAND psprecomp-dynamic-prx-admission-test)
+endif()
 add_test(NAME psprecomp-corpus-runner COMMAND psprecomp-corpus-runner-test)
 add_test(NAME psprecomp-fixture-measure COMMAND psprecomp-fixture-measure-test)
 add_test(NAME psprecomp-compiled-cpu-branch
   COMMAND psprecomp-compiled-cpu-branch-test)
+add_test(NAME psprecomp-corpus-compiled-manifest
+  COMMAND psprecomp-corpus-compiled-manifest-test)
 # The complete twenty-seven-block cosimulation takes ~1300-1500 s of CPU on
 # the reference Windows machine, which had outgrown CTest's implicit 1500 s
 # default timeout; give the known-long run explicit headroom instead.

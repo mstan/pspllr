@@ -7,6 +7,8 @@ These files turn the decisions in `PLAN.md` into implementation contracts:
 - `DYNAMIC-CODE.md`: PRX templates, instances, mutation, and native shards.
 - `TIMING.md`: shared cycle ruler, scheduling, and deterministic promotion.
 - `COSIM_ORACLE.md`: engine lockstep and independent oracle roles.
+- `JPCSP_ORACLE.md`: pinned Jpcsp capability, authority, and qualification
+  gates for test and LLE boot use.
 - `VFPU.md`: architected prefix/FCSR state and validation posture.
 - `ME.md`: the distinct Media Engine profile and cross-CPU rules.
 - `GE.md`: display-list visibility, control plane, and conformance stages.

@@ -84,43 +84,117 @@ ValidatedConfig validate_config(std::size_t ram_size,
   return {ram_size, profile};
 }
 
-class CandidateModel final : public MemoryModel {
+class CandidateModel final : public CandidateMemoryModel {
  public:
   CandidateModel(std::size_t ram_size, const CacheProfile& profile)
       : CandidateModel(validate_config(ram_size, profile)) {}
 
   std::optional<Observation> apply(const Action& action) override {
+    const auto step = try_fast(action);
+    if (step.kind == CandidateStepKind::Fast) return step.observation;
+    if (step.kind == CandidateStepKind::Deopt) {
+      return replay_slow(action);
+    }
+    return apply_non_candidate(action);
+  }
+
+  CandidateStep try_fast(const Action& action) override {
     validate_action(action);
+    if (pending_deopt_.has_value()) {
+      throw std::logic_error("candidate deopt must replay before another access");
+    }
     switch (action.kind) {
-      case ActionKind::CachedRead:
-        return Observation{fast_read(data(action.cpu), action.address,
-                                     action.size),
-                           "cached-read"};
-      case ActionKind::CachedWrite:
-        fast_write(data(action.cpu), action.address, action.value, action.size);
-        return std::nullopt;
+      case ActionKind::CachedRead: {
+        auto& cache = data(action.cpu);
+        if (!same_line(cache, action.address, action.size)) {
+          pending_deopt_ = action;
+          increment(stats_.ambiguity_deopts);
+          return {CandidateStepKind::Deopt, std::nullopt};
+        }
+        const auto value = fast_read_same_line(cache, action.address,
+                                               action.size);
+        increment(stats_.fast_actions);
+        return {CandidateStepKind::Fast,
+                Observation{value, "cached-read"}};
+      }
+      case ActionKind::CachedWrite: {
+        auto& cache = data(action.cpu);
+        if (!same_line(cache, action.address, action.size)) {
+          pending_deopt_ = action;
+          increment(stats_.ambiguity_deopts);
+          return {CandidateStepKind::Deopt, std::nullopt};
+        }
+        fast_write_same_line(cache, action.address, action.value, action.size);
+        increment(stats_.fast_actions);
+        return {CandidateStepKind::Fast, std::nullopt};
+      }
+      case ActionKind::InstructionFetch: {
+        auto& cache = instruction(action.cpu);
+        if (!same_line(cache, action.address, action.size)) {
+          pending_deopt_ = action;
+          increment(stats_.ambiguity_deopts);
+          return {CandidateStepKind::Deopt, std::nullopt};
+        }
+        const auto value = fast_read_same_line(cache, action.address,
+                                               action.size);
+        increment(stats_.fast_actions);
+        return {CandidateStepKind::Fast,
+                Observation{value, "instruction-fetch"}};
+      }
       case ActionKind::UncachedRead:
-        return Observation{bus_read(action.address, action.size),
-                           "uncached-read"};
       case ActionKind::UncachedWrite:
-        bus_write(action.address, action.value, action.size);
-        return std::nullopt;
       case ActionKind::DeviceRead:
-        return Observation{bus_read(action.address, action.size),
-                           action.agent == Agent::Dma ? "dma-read" : "ge-read"};
       case ActionKind::DeviceWrite:
-        bus_write(action.address, action.value, action.size);
-        return std::nullopt;
-      case ActionKind::InstructionFetch:
-        return Observation{fast_read(instruction(action.cpu), action.address,
-                                     action.size),
-                           "instruction-fetch"};
       case ActionKind::CacheOperation:
-        cache_operation(action);
-        return std::nullopt;
+        return {CandidateStepKind::NotCandidate, std::nullopt};
     }
     throw std::logic_error("unknown action kind");
   }
+
+  std::optional<Observation> replay_slow(const Action& action) override {
+    validate_action(action);
+    if (!pending_deopt_.has_value() || !same_action(*pending_deopt_, action)) {
+      throw std::logic_error("candidate slow replay does not match a pending deopt");
+    }
+    // Consume before effects. A replay that throws cannot be retried and turn
+    // one guest access into two cache effects.
+    pending_deopt_.reset();
+    switch (action.kind) {
+      case ActionKind::CachedRead:
+        if (same_line(data(action.cpu), action.address, action.size)) break;
+        {
+          const auto value =
+              slow_read_crossing(data(action.cpu), action.address, action.size);
+          increment(stats_.slow_replays);
+          return Observation{value, "cached-read"};
+        }
+      case ActionKind::CachedWrite:
+        if (same_line(data(action.cpu), action.address, action.size)) break;
+        slow_write_crossing(data(action.cpu), action.address, action.value,
+                            action.size);
+        increment(stats_.slow_replays);
+        return std::nullopt;
+      case ActionKind::InstructionFetch:
+        if (same_line(instruction(action.cpu), action.address, action.size)) {
+          break;
+        }
+        {
+          const auto value = slow_read_crossing(instruction(action.cpu),
+                                                action.address, action.size);
+          increment(stats_.slow_replays);
+          return Observation{value, "instruction-fetch"};
+        }
+      case ActionKind::UncachedRead:
+      case ActionKind::UncachedWrite:
+      case ActionKind::DeviceRead:
+      case ActionKind::DeviceWrite:
+      case ActionKind::CacheOperation:
+        break;
+    }
+    throw std::logic_error("candidate slow replay requires a cross-line cache access");
+  }
+
+  CandidateStats candidate_stats() const override { return stats_; }
 
   const std::vector<std::uint8_t>& physical_ram() const override { return ram_; }
 
@@ -140,6 +214,9 @@ class CandidateModel final : public MemoryModel {
   }
 
   std::uint64_t drain_and_snapshot() override {
+    if (pending_deopt_.has_value()) {
+      throw std::logic_error("candidate deopt must replay before draining");
+    }
     drain(main_.data);
     drain(me_.data);
     invalidate_all(main_.data);
@@ -165,10 +242,23 @@ class CandidateModel final : public MemoryModel {
   std::vector<std::uint8_t> ram_;
   FastCpu main_;
   FastCpu me_;
+  CandidateStats stats_{};
+  std::optional<Action> pending_deopt_;
 
   FastCpu& cpu(Cpu id) { return id == Cpu::Main ? main_ : me_; }
   FastCache& data(Cpu id) { return cpu(id).data; }
   FastCache& instruction(Cpu id) { return cpu(id).instruction; }
+
+  static void increment(std::uint64_t& value) {
+    if (value != std::numeric_limits<std::uint64_t>::max()) ++value;
+  }
+
+  static bool same_action(const Action& left, const Action& right) {
+    return left.kind == right.kind && left.cpu == right.cpu &&
+           left.agent == right.agent && left.cache_op == right.cache_op &&
+           left.address == right.address && left.value == right.value &&
+           left.size == right.size;
+  }
 
   void validate_action(const Action& action) const {
     if (action.size == 0 || action.address > ram_.size() ||
@@ -265,46 +355,80 @@ class CandidateModel final : public MemoryModel {
     return victim;
   }
 
-  std::uint32_t fast_read(FastCache& cache, std::uint32_t address,
-                          std::uint32_t size) {
-    const auto line_size = cache.geometry.line_size;
-    if (address / line_size == (address + size - 1) / line_size) {
-      const std::size_t slot = acquire(cache, address);
-      const auto* bytes = line_bytes(cache, slot) + address % line_size;
-      std::uint32_t value = 0;
-      for (std::uint32_t i = 0; i < size; ++i) {
-        value |= static_cast<std::uint32_t>(bytes[i]) << (8 * i);
-      }
-      return value;
+  static bool same_line(const FastCache& cache, std::uint32_t address,
+                        std::uint32_t size) {
+    const auto line_size = static_cast<std::uint32_t>(cache.geometry.line_size);
+    return address % line_size <= line_size - size;
+  }
+
+  std::uint32_t fast_read_same_line(FastCache& cache, std::uint32_t address,
+                                    std::uint32_t size) {
+    const std::size_t slot = acquire(cache, address);
+    const auto* bytes = line_bytes(cache, slot) +
+                        address % cache.geometry.line_size;
+    std::uint32_t value = 0;
+    for (std::uint32_t i = 0; i < size; ++i) {
+      value |= static_cast<std::uint32_t>(bytes[i]) << (8 * i);
     }
+    return value;
+  }
+
+  void fast_write_same_line(FastCache& cache, std::uint32_t address,
+                            std::uint32_t value, std::uint32_t size) {
+    const std::size_t slot = acquire(cache, address);
+    auto* bytes = line_bytes(cache, slot) + address % cache.geometry.line_size;
+    for (std::uint32_t i = 0; i < size; ++i) {
+      bytes[i] = static_cast<std::uint8_t>(value >> (8 * i));
+    }
+    cache.dirty[slot] = 1;
+  }
+
+  std::uint32_t slow_read_crossing(FastCache& cache, std::uint32_t address,
+                                   std::uint32_t size) {
     std::uint32_t value = 0;
     for (std::uint32_t i = 0; i < size; ++i) {
       const std::size_t slot = acquire(cache, address + i);
       value |= static_cast<std::uint32_t>(
-                   line_bytes(cache, slot)[(address + i) % line_size])
+                   line_bytes(cache, slot)[(address + i) %
+                                           cache.geometry.line_size])
                << (8 * i);
     }
     return value;
   }
 
-  void fast_write(FastCache& cache, std::uint32_t address, std::uint32_t value,
-                  std::uint32_t size) {
-    const auto line_size = cache.geometry.line_size;
-    if (address / line_size == (address + size - 1) / line_size) {
-      const std::size_t slot = acquire(cache, address);
-      auto* bytes = line_bytes(cache, slot) + address % line_size;
-      for (std::uint32_t i = 0; i < size; ++i) {
-        bytes[i] = static_cast<std::uint8_t>(value >> (8 * i));
-      }
-      cache.dirty[slot] = 1;
-      return;
-    }
+  void slow_write_crossing(FastCache& cache, std::uint32_t address,
+                           std::uint32_t value, std::uint32_t size) {
     for (std::uint32_t i = 0; i < size; ++i) {
       const std::size_t slot = acquire(cache, address + i);
-      line_bytes(cache, slot)[(address + i) % line_size] =
+      line_bytes(cache, slot)[(address + i) % cache.geometry.line_size] =
           static_cast<std::uint8_t>(value >> (8 * i));
       cache.dirty[slot] = 1;
     }
+  }
+
+  std::optional<Observation> apply_non_candidate(const Action& action) {
+    switch (action.kind) {
+      case ActionKind::UncachedRead:
+        return Observation{bus_read(action.address, action.size),
+                           "uncached-read"};
+      case ActionKind::UncachedWrite:
+        bus_write(action.address, action.value, action.size);
+        return std::nullopt;
+      case ActionKind::DeviceRead:
+        return Observation{bus_read(action.address, action.size),
+                           action.agent == Agent::Dma ? "dma-read" : "ge-read"};
+      case ActionKind::DeviceWrite:
+        bus_write(action.address, action.value, action.size);
+        return std::nullopt;
+      case ActionKind::CacheOperation:
+        cache_operation(action);
+        return std::nullopt;
+      case ActionKind::CachedRead:
+      case ActionKind::CachedWrite:
+      case ActionKind::InstructionFetch:
+        break;
+    }
+    throw std::logic_error("candidate non-fast dispatch lost a cache action");
   }
 
   void cache_operation(const Action& action) {
@@ -396,8 +520,8 @@ class CandidateModel final : public MemoryModel {
 
 }  // namespace
 
-std::unique_ptr<MemoryModel> make_candidate_model(std::size_t ram_size,
-                                                  CacheProfile profile) {
+std::unique_ptr<CandidateMemoryModel> make_candidate_model(
+    std::size_t ram_size, CacheProfile profile) {
   return std::make_unique<CandidateModel>(ram_size, profile);
 }
 

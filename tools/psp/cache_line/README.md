@@ -20,11 +20,12 @@ or GE cache visibility (`HW-CACHE-002`). It cannot resolve the composite
 
 ## Firmware CACHE sub-op census (measured, not assumed)
 
-Per `docs/EXECUTION_MODEL.md`, the locked 6.61 Flash0 corpus (288 ELF files,
-8,275,776 executable words) classifies exactly 16,639 words as `CACHE`
-(`metadata_only`, i.e. never confirmed reached by the existing rooted
-discovery). Before designing the payload, this bundle re-scanned that exact
-corpus and tabulated the CACHE instruction's 5-bit `rt`/op field (bits
+The locked 6.61 Flash0 corpus has exactly 16,639 decoded `CACHE` words. They
+are executable only as a fail-closed ordering floor: each reaches one runtime
+cache-operation barrier and then faults unimplemented without retirement. They
+do not establish a selected CACHE operation, cache state, or any cross-agent
+effect. Before designing the payload, this bundle re-scanned that exact corpus
+and tabulated the CACHE instruction's 5-bit `rt`/op field (bits
 [1:0] select the cache -- 0 = I, 1 = D, with 2 and 3 reserved/undocumented in
 the standard MIPS32 architecture; bits [4:2] select the operation, 0-7):
 
@@ -45,9 +46,11 @@ signature `docs/HARDWARE_ORACLE.md` already documents for `CFC0`/`CTC0`
 stream does not usually spread near-uniformly across undefined and defined
 encodings alike. This census does **not** establish that any particular
 CACHE sub-op is confirmed-reached firmware behavior; it only measures what
-raw byte patterns exist in `metadata_only` (never-reached) segments. The
-falsifiable question this probe answers is scoped to the exact instruction
-words it executes, not to a claim about which sub-ops "real" firmware uses.
+raw byte patterns occur in the firmware image. The fail-closed ordering
+binding does not make those patterns evidence of a selected operation or of
+reached firmware behavior. The falsifiable question this probe answers is
+scoped to the exact instruction words it executes, not to a claim about which
+sub-ops "real" firmware uses.
 
 ## Payload design
 

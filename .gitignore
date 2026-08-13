@@ -1,5 +1,6 @@
 # External reference/oracle source trees (fetched locally, never committed)
 /refs/
+/tools/psp/m4a_fixtures/out/
 
 # User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).
 /dumps/
@@ -21,6 +22,7 @@ pspbtcnf*
 !/generated/README.md
 /build/
 /build-*/
+/F*/
 cache/
 
 # Runtime diagnostics and local debug configuration

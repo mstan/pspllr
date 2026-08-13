@@ -1,0 +1,36 @@
+{
+  "schema_version": "psprecomp.p0.evidence-matrix.v1",
+  "decision_policy": {
+    "abi_decision": "prohibited",
+    "reason": "Records may compare the provisional ABI only. A freeze requires independently recorded MinGW and MSVC evidence plus every non-matrix P0 exit gate."
+  },
+  "required_toolchains": ["mingw", "msvc"],
+  "semantic_commands": {
+    "strict_candidate": {"target": "psp-cache-crucible-tests", "success": "All cache crucible tests passed."},
+    "emitted": {"target": "psp-cache-emitted-tests", "successes": ["PASS direct ABI generation/deopt/fail-closed probes", "PASS block lease authorization/revocation/pre-effect probes", "PASS explicit barrier reasons, ownership, atomic rejection, and cache distinctions", "PASS hybrid fixed shapes select site/lease and preserve exact state", "PASS crossing backend replay has no partial effect"], "minimum_pass_lines": 21},
+    "c_abi": {"target": "psp-cache-emitted-c-smoke", "success": ""}
+  },
+  "benchmark_commands": {
+    "model_throughput": {
+      "target": "psp-cache-crucible-bench",
+      "producer": {"samples": 7, "repetitions": 10, "interleaved": true, "minimum_sample_seconds": null, "noise_fields": [], "confidence": "not_computed"},
+      "workloads": ["memcpy-4KiB", "memset-4KiB", "context-save-restore", "relocation-loop", "GE-list-build-fetch", "audio-ring", "main-ME-mailbox"]
+    },
+    "emitted_throughput_deopt": {
+      "target": "psp-cache-emitted-bench",
+      "producer": {"samples": 21, "repetitions": null, "interleaved": true, "minimum_sample_seconds": 0.1, "noise_fields": ["median", "MAD", "p10", "p90"], "confidence": "not_computed"},
+      "workloads": ["memcpy", "memset", "context-save-restore", "relocation"],
+      "variants": ["direct-floor", "helper-ABI", "inline-site-cache"]
+    },
+    "block_lease_throughput_deopt": {
+      "target": "psp-cache-block-lease-bench",
+      "producer": {"samples": 21, "repetitions": null, "interleaved": true, "minimum_sample_seconds": 0.1, "noise_fields": ["median", "MAD", "p10", "p90"], "confidence": "not_computed"},
+      "access_counts": [1, 4, 16],
+      "variants": ["per-access-site", "block-lease", "length-hybrid"]
+    }
+  },
+  "symbol_size": {
+    "object_target": "psp-cache-emitted-block-workloads",
+    "symbols": ["psp_emitted_run_site_block_1", "psp_emitted_run_site_block_4", "psp_emitted_run_site_block_16", "psp_emitted_run_lease_block_1", "psp_emitted_run_lease_block_4", "psp_emitted_run_lease_block_16", "psp_emitted_run_hybrid_block_1", "psp_emitted_run_hybrid_block_4", "psp_emitted_run_hybrid_block_16"]
+  }
+}

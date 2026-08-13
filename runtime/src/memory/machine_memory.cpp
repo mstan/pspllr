@@ -1,10 +1,13 @@
 #include "machine_memory.hpp"
 
+#include "scheduler.hpp"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
+#include <type_traits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -98,6 +101,8 @@ constexpr std::uint64_t kDispatchTokenMagic =
     UINT64_C(0x5053504449535031);
 constexpr std::uint64_t kCachedStoreLeaseMagic =
     UINT64_C(0x5053504c45415331);
+constexpr std::uint64_t kCachedLoadLeaseMagic =
+    UINT64_C(0x5053504c4f414431);
 constexpr std::uint64_t kCapturedFetchTicketMagic =
     UINT64_C(0x5053504645544331);
 
@@ -214,6 +219,7 @@ std::vector<std::uint8_t> serialize_cache(const FunctionalCache& cache) {
 }  // namespace
 
 struct MachineMemory::Impl final {
+  enum class RetainedLeaseKind : std::uint8_t { None, Store, Load };
   Impl(const machine::MachineProfile& profile,
        const CacheProfile& cache_profile)
       : map(profile),
@@ -239,6 +245,17 @@ struct MachineMemory::Impl final {
   CpuCaches main;
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
+  struct InstalledRange final {
+    std::uint32_t physical_address{};
+    std::uint32_t size{};
+  };
+  std::vector<InstalledRange> installed_ranges;
+  std::vector<PostSealModuleRecord> post_seal_modules;
+  std::uint64_t next_post_seal_instance{1U};
+  std::uint64_t post_seal_epoch{};
+  bool cache_callback_faulted{};
+  std::uint64_t admission_epoch{1U};
+  bool admission_epoch_exhausted{};
   const void* installation_owner{};
   bool installation_sealed{};
   bool runtime_accessed{};
@@ -253,6 +270,7 @@ struct MachineMemory::Impl final {
   std::array<std::uint64_t, 16> retained_lease{};
   bool lease_outstanding{};
   bool lease_retained{};
+  RetainedLeaseKind retained_lease_kind{RetainedLeaseKind::None};
   std::uint64_t next_fetch_nonce{};
   std::array<std::uint64_t, 16> captured_fetch{};
   cpu::CpuState captured_fetch_state{cpu::CoreId::Main};
@@ -264,11 +282,21 @@ struct MachineMemory::Impl final {
   void revoke_lease() noexcept {
     lease_outstanding = false;
     lease_retained = false;
+    retained_lease_kind = RetainedLeaseKind::None;
     outstanding_lease.fill(0U);
     retained_lease.fill(0U);
   }
 
+  void advance_admission_epoch() noexcept {
+    if (admission_epoch == std::numeric_limits<std::uint64_t>::max()) {
+      admission_epoch_exhausted = true;
+      return;
+    }
+    ++admission_epoch;
+  }
+
   void revoke_captured_fetch() noexcept {
+    advance_admission_epoch();
     captured_fetch_pending = false;
     captured_fetch.fill(0U);
     captured_fetch_state = cpu::CpuState(cpu::CoreId::Main);
@@ -277,6 +305,7 @@ struct MachineMemory::Impl final {
   }
 
   void revoke_dispatch() noexcept {
+    advance_admission_epoch();
     dispatch_owner = nullptr;
     active_invocation_generation = 0U;
     active_dispatch_epoch = 0U;
@@ -292,6 +321,7 @@ struct MachineMemory::Impl final {
 
   bool begin_runtime_access(const std::uint32_t address,
                             cpu::MemoryFault& fault) {
+    advance_admission_epoch();
     if (installation_owner != nullptr && !installation_sealed) {
       fault = {cpu::MemoryFaultKind::BusError, address,
                "runtime access precedes LoadCore installation seal"};
@@ -632,6 +662,8 @@ struct MachineMemory::Impl final {
   }
 };
 
+static_assert(std::is_nothrow_move_constructible_v<PostSealModuleRecord>);
+
 MachineMemory::MachineMemory(machine::MachineProfile profile,
                              CacheProfile cache_profile) {
   const auto ram_size =
@@ -848,6 +880,14 @@ cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_store_lease(
   const auto tag = static_cast<std::uint32_t>(
       line_number / cache.geometry.set_count);
   std::size_t way_index = 0U;
+  // A retained read proof is deliberately not reinterpreted as write
+  // authority.  Mixed sequences use the generic effect at the transition and
+  // may authorize a fresh proof afterwards.
+  if (impl_->lease_retained &&
+      impl_->retained_lease_kind == Impl::RetainedLeaseKind::Load) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
 
   if (impl_->lease_retained) {
     const auto& prior = lease_words(lease);
@@ -1009,6 +1049,236 @@ cpu::MemoryCapabilityStatus MachineMemory::commit_cached_store_lease(
   Impl::write_resident_scalar(cache, line, canonical, value, size, true);
   impl_->retained_lease = encoded;
   impl_->lease_retained = true;
+  impl_->retained_lease_kind = Impl::RetainedLeaseKind::Store;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_load_lease(
+    const cpu::MemoryDispatchToken& token, const cpu::CpuState& state,
+    const std::uint32_t address, const std::uint32_t size,
+    cpu::CachedLoadLease& lease) noexcept {
+  impl_->revoke_captured_fetch();
+  // A retained store proof is intentionally not reinterpreted as a load
+  // proof.  Falling back preserves guest semantics and keeps the experiment
+  // additive until a mixed-access ABI is separately justified.
+  if (!dispatch_active(impl_->dispatch_owner, token, state) ||
+      impl_->lease_outstanding) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if ((size != 1U && size != 2U && size != 4U) ||
+      (address & (size - 1U)) != 0U ||
+      impl_->next_lease_nonce >=
+          std::numeric_limits<std::uint64_t>::max() - 1U) {
+    if (impl_->next_lease_nonce >=
+        std::numeric_limits<std::uint64_t>::max() - 1U) {
+      impl_->next_lease_nonce = std::numeric_limits<std::uint64_t>::max();
+    }
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  if (impl_->lease_retained &&
+      impl_->retained_lease_kind == Impl::RetainedLeaseKind::Store) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  if (impl_->lease_retained &&
+      impl_->retained_lease[0] !=
+          (kCachedLoadLeaseMagic ^ pointer_word(&lease))) {
+    impl_->revoke_lease();
+    // A different opaque object is substituted authority, not an ordinary
+    // unsupported address shape.  Reject before the compiled tier can take a
+    // generic path and accidentally consume an untrusted retained proof.
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  const auto last = static_cast<std::uint64_t>(address) + size - 1U;
+  if (last > std::numeric_limits<std::uint32_t>::max()) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto mode = impl_->dispatch_privilege == cpu::PrivilegeMode::Kernel
+                          ? machine::PrivilegeMode::Kernel
+                          : machine::PrivilegeMode::User;
+    first = impl_->map.translate(address, mode);
+    final = impl_->map.translate(static_cast<std::uint32_t>(last), mode);
+  } catch (...) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  if (first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      first.cache_policy != machine::CachePolicy::Cached ||
+      final.cache_policy != machine::CachePolicy::Cached ||
+      final.physical_address != first.physical_address + size - 1U) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+
+  auto& cache = impl_->caches(state.core).data;
+  const auto line_number = static_cast<std::size_t>(first.physical_address) /
+                           cache.geometry.line_size;
+  const auto final_line = static_cast<std::size_t>(final.physical_address) /
+                          cache.geometry.line_size;
+  if (line_number != final_line || !clock_can_advance(cache.clock, size)) {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  const auto set_index = line_number % cache.geometry.set_count;
+  const auto tag = static_cast<std::uint32_t>(
+      line_number / cache.geometry.set_count);
+  std::size_t way_index = 0U;
+  if (impl_->lease_retained) {
+    const auto& prior = lease_words(lease);
+    if (prior != impl_->retained_lease ||
+        prior[0] != (kCachedLoadLeaseMagic ^ pointer_word(&lease)) ||
+        prior[1] != pointer_word(this) || prior[2] != token_words(token)[2] ||
+        prior[3] != token_words(token)[3] || prior[4] != token_words(token)[4] ||
+        prior[5] != token_words(token)[5] || prior[6] != token_words(token)[6] ||
+        prior[15] != token_words(token)[7]) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto retained_line =
+        static_cast<std::size_t>(prior[8]) / cache.geometry.line_size;
+    const auto retained_set = static_cast<std::size_t>(prior[10]);
+    way_index = static_cast<std::size_t>(prior[11]);
+    if (retained_line != line_number || retained_set != set_index ||
+        retained_set >= cache.sets.size() ||
+        way_index >= cache.sets[retained_set].size() || prior[12] != tag ||
+        cache.set_generations[retained_set] == 0U ||
+        cache.set_generations[retained_set] != prior[13]) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+    const auto& line = cache.sets[retained_set][way_index];
+    if (!line.valid || line.tag != tag) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+  } else {
+    const auto& set = cache.sets[set_index];
+    const auto resident = std::find_if(
+        set.begin(), set.end(), [tag](const CacheLine& line) {
+          return line.valid && line.tag == tag;
+        });
+    if (resident == set.end() || cache.set_generations[set_index] == 0U) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
+    way_index =
+        static_cast<std::size_t>(std::distance(set.cbegin(), resident));
+  }
+
+  const auto nonce = ++impl_->next_lease_nonce;
+  const auto& dispatch = token_words(token);
+  std::array<std::uint64_t, 16> encoded = {
+      kCachedLoadLeaseMagic ^ pointer_word(&lease), pointer_word(this),
+      dispatch[2], dispatch[3], dispatch[4], dispatch[5], dispatch[6],
+      address, first.physical_address, size,
+      static_cast<std::uint64_t>(set_index),
+      static_cast<std::uint64_t>(way_index), tag,
+      cache.set_generations[set_index], nonce, dispatch[7]};
+  impl_->outstanding_lease = encoded;
+  impl_->lease_outstanding = true;
+  impl_->lease_retained = false;
+  impl_->retained_lease.fill(0U);
+  lease_words(lease) = encoded;
+  return cpu::MemoryCapabilityStatus::Success;
+}
+
+cpu::MemoryCapabilityStatus MachineMemory::read_cached_load_lease(
+    const cpu::MemoryDispatchToken& token, const cpu::CachedLoadLease& lease,
+    std::uint32_t& value) noexcept {
+  impl_->revoke_captured_fetch();
+  const auto reject = [this]() noexcept {
+    impl_->revoke_lease();
+    return cpu::MemoryCapabilityStatus::Rejected;
+  };
+  if (impl_->dispatch_owner == nullptr || !impl_->lease_outstanding) {
+    return reject();
+  }
+  const auto& dispatch = token_words(token);
+  const auto expected_cookie =
+      kDispatchTokenMagic ^ pointer_word(this) ^
+      pointer_word(impl_->dispatch_owner) ^ pointer_word(&token) ^
+      impl_->active_invocation_generation ^ impl_->active_dispatch_epoch;
+  if (dispatch[0] != kDispatchTokenMagic || dispatch[1] != pointer_word(this) ||
+      dispatch[2] != pointer_word(impl_->dispatch_owner) ||
+      dispatch[3] != impl_->active_invocation_generation ||
+      dispatch[4] != impl_->active_dispatch_epoch ||
+      dispatch[5] != static_cast<std::uint64_t>(impl_->dispatch_core) ||
+      dispatch[6] != privilege_word(impl_->dispatch_privilege) ||
+      dispatch[7] != expected_cookie) {
+    return reject();
+  }
+  const auto& encoded = lease_words(lease);
+  if (encoded != impl_->outstanding_lease ||
+      encoded[0] != (kCachedLoadLeaseMagic ^ pointer_word(&lease)) ||
+      encoded[1] != pointer_word(this) || encoded[2] != dispatch[2] ||
+      encoded[3] != dispatch[3] || encoded[4] != dispatch[4] ||
+      encoded[5] != dispatch[5] || encoded[6] != dispatch[6] ||
+      encoded[15] != dispatch[7]) {
+    return reject();
+  }
+  auto& cache = impl_->caches(impl_->dispatch_core).data;
+  const auto set_index = static_cast<std::size_t>(encoded[10]);
+  const auto way_index = static_cast<std::size_t>(encoded[11]);
+  const auto size = static_cast<std::uint32_t>(encoded[9]);
+  const auto guest = static_cast<std::uint32_t>(encoded[7]);
+  const auto canonical = static_cast<std::uint32_t>(encoded[8]);
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto mode = impl_->dispatch_privilege == cpu::PrivilegeMode::Kernel
+                          ? machine::PrivilegeMode::Kernel
+                          : machine::PrivilegeMode::User;
+    first = impl_->map.translate(guest, mode);
+    final = impl_->map.translate(guest + size - 1U, mode);
+  } catch (...) {
+    return reject();
+  }
+  const auto line_number = static_cast<std::size_t>(canonical) /
+                           cache.geometry.line_size;
+  if (set_index >= cache.sets.size() ||
+      way_index >= cache.sets[set_index].size() ||
+      (size != 1U && size != 2U && size != 4U) ||
+      (guest & (size - 1U)) != 0U ||
+      first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      first.cache_policy != machine::CachePolicy::Cached ||
+      final.cache_policy != machine::CachePolicy::Cached ||
+      first.physical_address != canonical ||
+      final.physical_address != canonical + size - 1U ||
+      set_index != line_number % cache.geometry.set_count ||
+      encoded[12] != line_number / cache.geometry.set_count ||
+      !clock_can_advance(cache.clock, size) ||
+      cache.set_generations[set_index] == 0U ||
+      cache.set_generations[set_index] != encoded[13]) {
+    return reject();
+  }
+  auto& line = cache.sets[set_index][way_index];
+  const auto offset = static_cast<std::size_t>(canonical) %
+                      cache.geometry.line_size;
+  if (!line.valid || line.tag != static_cast<std::uint32_t>(encoded[12]) ||
+      offset + size > line.bytes.size()) {
+    return reject();
+  }
+  std::uint32_t loaded = 0U;
+  for (std::uint32_t byte = 0U; byte < size; ++byte) {
+    loaded |= static_cast<std::uint32_t>(line.bytes[offset + byte]) <<
+              (byte * 8U);
+    line.age = Impl::next_age(cache);
+  }
+  impl_->lease_outstanding = false;
+  impl_->outstanding_lease.fill(0U);
+  impl_->retained_lease = encoded;
+  impl_->lease_retained = true;
+  impl_->retained_lease_kind = Impl::RetainedLeaseKind::Load;
+  value = loaded;
   return cpu::MemoryCapabilityStatus::Success;
 }
 
@@ -1505,12 +1775,26 @@ bool MachineMemory::install_bytes(
   if (bytes.empty()) return true;
   std::uint32_t physical_address = 0U;
   if (!resolve_install_range(owner, virtual_address, bytes.size(),
-                             physical_address, fault)) {
+                              physical_address, fault)) {
+    return false;
+  }
+  if (bytes.size() > std::numeric_limits<std::uint32_t>::max()) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "installed byte range exceeds the guest address space"};
+    return false;
+  }
+  try {
+    impl_->installed_ranges.reserve(impl_->installed_ranges.size() + 1U);
+  } catch (const std::exception&) {
+    fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+             "installed range tracking allocation failed"};
     return false;
   }
   const auto offset = static_cast<std::size_t>(
       physical_address - kMainRamPhysicalBase);
   std::copy(bytes.begin(), bytes.end(), impl_->ram.begin() + offset);
+  impl_->installed_ranges.push_back(
+      {physical_address, static_cast<std::uint32_t>(bytes.size())});
   return true;
 }
 
@@ -1560,6 +1844,241 @@ bool MachineMemory::resolve_install_range(
   }
   physical_address = first.physical_address;
   return true;
+}
+
+PostSealModuleResult MachineMemory::admit_post_seal_module(
+    cpu::CooperativeScheduler& scheduler,
+    cpu::SchedulerQuiescenceReceipt& receipt,
+    const cpu::CpuState& main, const cpu::CpuState& media_engine,
+    const PostSealModuleRequest& request, const std::uint32_t entry) {
+  const auto reject = [](const PostSealModuleStatus status,
+                         const char* detail) -> PostSealModuleResult {
+    return {status, detail, {}};
+  };
+  if (request.module_id.empty() || request.raw_artifact_sha256.empty() ||
+      request.relocated_image_digest.empty() ||
+      request.machine_profile_digest.empty() || request.segments.empty()) {
+    return reject(PostSealModuleStatus::RequestRejected,
+                  "post-seal module request has no complete identity or segments");
+  }
+  if (impl_->installation_owner == nullptr || !impl_->installation_sealed) {
+    return reject(PostSealModuleStatus::MemoryNotSealed,
+                  "post-seal admission requires a sealed initial installation");
+  }
+  crypto::Sha256Digest profile_digest;
+  profile_digest.bytes = impl_->machine_profile_digest;
+  if (request.machine_profile_digest != profile_digest.lower_hex()) {
+    return reject(PostSealModuleStatus::RequestRejected,
+                  "post-seal module profile identity does not match memory");
+  }
+  if (impl_->dispatch_owner != nullptr || impl_->lease_outstanding ||
+      impl_->lease_retained || impl_->captured_fetch_pending ||
+      impl_->capturing_fetch) {
+    return reject(PostSealModuleStatus::AuthorityActive,
+                  "post-seal admission requires no dispatch, lease, or captured fetch");
+  }
+  if (impl_->cache_callback_faulted) {
+    return reject(PostSealModuleStatus::CacheCallbackFaulted,
+                  "a prior LoadCore cache callback faulted");
+  }
+  if (impl_->next_post_seal_instance ==
+          std::numeric_limits<std::uint64_t>::max() ||
+      impl_->post_seal_epoch == std::numeric_limits<std::uint64_t>::max()) {
+    return reject(PostSealModuleStatus::InstanceExhausted,
+                  "post-seal module identity epoch exhausted");
+  }
+  if (impl_->admission_epoch_exhausted ||
+      receipt.memory_epoch_ != impl_->admission_epoch) {
+    return reject(PostSealModuleStatus::ReceiptRejected,
+                  "memory frontier changed after scheduler receipt issuance");
+  }
+  if (!scheduler.consume_quiescence_receipt(receipt, *this, main,
+                                             media_engine)) {
+    return reject(PostSealModuleStatus::ReceiptRejected,
+                  "scheduler receipt is stale, reused, or belongs to another memory");
+  }
+
+  struct PendingSegment final {
+    std::uint32_t physical_address{};
+    const std::vector<std::uint8_t>* bytes{};
+  };
+  try {
+    std::vector<PendingSegment> pending;
+    pending.reserve(request.segments.size());
+    bool entry_covered = false;
+    const auto overlaps = [](const std::uint32_t left_address,
+                             const std::uint32_t left_size,
+                             const std::uint32_t right_address,
+                             const std::uint32_t right_size) noexcept {
+      const auto left_end = static_cast<std::uint64_t>(left_address) + left_size;
+      const auto right_end = static_cast<std::uint64_t>(right_address) + right_size;
+      return left_address < right_end && right_address < left_end;
+    };
+    for (const auto& segment : request.segments) {
+      if (segment.bytes.empty() ||
+          segment.bytes.size() > std::numeric_limits<std::uint32_t>::max()) {
+        return reject(PostSealModuleStatus::RequestRejected,
+                      "post-seal module segment is empty or exceeds guest space");
+      }
+      std::uint32_t physical_address = 0U;
+      const auto size = static_cast<std::uint32_t>(segment.bytes.size());
+      const auto last = static_cast<std::uint64_t>(segment.virtual_address) +
+                        static_cast<std::uint64_t>(size) - 1U;
+      bool resolved = last <= std::numeric_limits<std::uint32_t>::max();
+      if (resolved) {
+        try {
+          const auto first = impl_->map.translate(
+              segment.virtual_address, machine::PrivilegeMode::Kernel);
+          const auto final = impl_->map.translate(
+              static_cast<std::uint32_t>(last), machine::PrivilegeMode::Kernel);
+          resolved = first.region == machine::PhysicalRegion::MainRam &&
+                     final.region == machine::PhysicalRegion::MainRam &&
+                     final.physical_address == first.physical_address + size - 1U;
+          physical_address = first.physical_address;
+        } catch (const machine::AddressError&) {
+          resolved = false;
+        }
+      }
+      if (!resolved) {
+        return reject(PostSealModuleStatus::RangeRejected,
+                      "post-seal module segment has an invalid runtime range");
+      }
+      if (std::any_of(impl_->installed_ranges.begin(),
+                      impl_->installed_ranges.end(),
+                      [=](const Impl::InstalledRange& existing) {
+                        return overlaps(physical_address, size,
+                                        existing.physical_address, existing.size);
+                      }) ||
+          std::any_of(pending.begin(), pending.end(),
+                      [=](const PendingSegment& existing) {
+                        return overlaps(physical_address, size,
+                                        existing.physical_address,
+                                        static_cast<std::uint32_t>(
+                                            existing.bytes->size()));
+                      })) {
+        return reject(PostSealModuleStatus::OverlapRejected,
+                      "post-seal module segment overlaps an installed image");
+      }
+      const auto segment_end = static_cast<std::uint64_t>(segment.virtual_address) +
+                               static_cast<std::uint64_t>(size);
+      entry_covered = entry_covered ||
+                      (entry >= segment.virtual_address &&
+                       static_cast<std::uint64_t>(entry) + 4U <= segment_end);
+      pending.push_back({physical_address, &segment.bytes});
+    }
+    if (!entry_covered) {
+      return reject(PostSealModuleStatus::RequestRejected,
+                    "post-seal module entry is not inside an installed segment");
+    }
+    std::vector<PostSealModuleSegmentRecord> segment_records;
+    segment_records.reserve(pending.size());
+    for (std::size_t index = 0U; index < pending.size(); ++index) {
+      const auto& segment = pending[index];
+      segment_records.push_back(
+          {request.segments[index].virtual_address, segment.physical_address,
+           static_cast<std::uint32_t>(segment.bytes->size()),
+           crypto::sha256(*segment.bytes).lower_hex()});
+    }
+    PostSealModuleRecord table_record{impl_->next_post_seal_instance,
+                                       impl_->post_seal_epoch + 1U,
+                                       request.module_id,
+                                       request.raw_artifact_sha256,
+                                       request.relocated_image_digest,
+                                       request.machine_profile_digest,
+                                       entry,
+                                       std::move(segment_records),
+                                       impl_->admission_epoch + 1U,
+                                       PostSealModuleExecutionState::Admitted};
+    // Materialize every allocation-bearing success value before changing
+    // memory.  The reserved table insertion and all later moves are no-throw.
+    PostSealModuleRecord result_record = table_record;
+    PostSealModuleResult success{PostSealModuleStatus::Admitted, {},
+                                 std::move(result_record)};
+    impl_->installed_ranges.reserve(impl_->installed_ranges.size() + pending.size());
+    impl_->post_seal_modules.reserve(impl_->post_seal_modules.size() + 1U);
+    impl_->drain(impl_->main.data);
+    Impl::invalidate(impl_->main.data);
+    Impl::invalidate(impl_->main.instruction);
+    if (impl_->media_engine != nullptr) {
+      impl_->drain(impl_->media_engine->data);
+      Impl::invalidate(impl_->media_engine->data);
+      Impl::invalidate(impl_->media_engine->instruction);
+    }
+    for (const auto& segment : pending) {
+      const auto offset = static_cast<std::size_t>(
+          segment.physical_address - kMainRamPhysicalBase);
+      std::copy(segment.bytes->begin(), segment.bytes->end(),
+                impl_->ram.begin() + offset);
+      impl_->installed_ranges.push_back(
+          {segment.physical_address,
+           static_cast<std::uint32_t>(segment.bytes->size())});
+    }
+    impl_->post_seal_epoch = table_record.memory_epoch;
+    ++impl_->next_post_seal_instance;
+    impl_->post_seal_modules.push_back(std::move(table_record));
+    impl_->advance_admission_epoch();
+    return success;
+  } catch (const std::exception&) {
+    return reject(PostSealModuleStatus::RequestRejected,
+                  "post-seal module preflight allocation failed");
+  }
+}
+
+std::vector<PostSealModuleRecord> MachineMemory::post_seal_modules() const {
+  return impl_->post_seal_modules;
+}
+
+PostSealModuleExecutionStatus MachineMemory::authorize_post_seal_module_execution(
+    const std::uint64_t instance_id, const std::uint64_t memory_epoch) noexcept {
+  const auto found = std::find_if(
+      impl_->post_seal_modules.begin(), impl_->post_seal_modules.end(),
+      [=](const PostSealModuleRecord& record) {
+        return record.instance_id == instance_id && record.memory_epoch == memory_epoch;
+      });
+  if (found == impl_->post_seal_modules.end()) {
+    return PostSealModuleExecutionStatus::IdentityRejected;
+  }
+  if (found->execution_state != PostSealModuleExecutionState::Admitted) {
+    return PostSealModuleExecutionStatus::AlreadyStarted;
+  }
+  if (impl_->dispatch_owner != nullptr || impl_->lease_outstanding ||
+      impl_->lease_retained || impl_->captured_fetch_pending ||
+      impl_->capturing_fetch) {
+    return PostSealModuleExecutionStatus::AuthorityActive;
+  }
+  if (impl_->admission_epoch_exhausted ||
+      impl_->admission_epoch != found->execution_authority_epoch) {
+    return PostSealModuleExecutionStatus::FrontierRejected;
+  }
+  found->execution_state = PostSealModuleExecutionState::Executing;
+  return PostSealModuleExecutionStatus::Authorized;
+}
+
+void MachineMemory::finalize_post_seal_module_execution(
+    const std::uint64_t instance_id, const std::uint64_t memory_epoch,
+    const PostSealModuleExecutionState terminal_state) noexcept {
+  const auto found = std::find_if(
+      impl_->post_seal_modules.begin(), impl_->post_seal_modules.end(),
+      [=](const PostSealModuleRecord& record) {
+        return record.instance_id == instance_id && record.memory_epoch == memory_epoch;
+      });
+  if (found != impl_->post_seal_modules.end() &&
+      found->execution_state == PostSealModuleExecutionState::Executing) {
+    found->execution_state = terminal_state;
+  }
+}
+
+void MachineMemory::latch_cache_callback_fault() noexcept {
+  impl_->advance_admission_epoch();
+  impl_->cache_callback_faulted = true;
+}
+
+std::uint64_t MachineMemory::admission_epoch() const noexcept {
+  return impl_->admission_epoch;
+}
+
+bool MachineMemory::admission_receipts_available() const noexcept {
+  return !impl_->admission_epoch_exhausted;
 }
 
 bool MachineMemory::device_read(const std::uint32_t physical_address,

@@ -2225,4 +2225,92 @@ CEmitResult emit_main_store_burst_c(
   return result;
 }
 
+CEmitResult emit_main_load_burst_c(
+    const std::vector<std::uint32_t>& words, const std::uint32_t base_pc) {
+  constexpr std::size_t kInstructionCount = 4U;
+  constexpr std::uint32_t kBlockSize =
+      static_cast<std::uint32_t>(kInstructionCount * 4U);
+  if (words.size() != kInstructionCount) {
+    return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
+                  "load-burst C emission requires exactly four instructions");
+  }
+  if ((base_pc & 3U) != 0U ||
+      base_pc > std::numeric_limits<std::uint32_t>::max() - kBlockSize) {
+    return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
+                  "load-burst region is unaligned or its linear fallthrough wraps");
+  }
+  std::array<ValidatedInstruction, kInstructionCount> instructions{};
+  for (std::size_t index = 0U; index < words.size(); ++index) {
+    const auto pc = base_pc + static_cast<std::uint32_t>(index * 4U);
+    pisa::DecodeContext context;
+    context.pc = pc;
+    context.module = "compiled-load-burst-slice";
+    context.segment = "linear-region";
+    const auto decoded = pisa::decode_main(words[index], context);
+    pisa::Diagnostic gate_diagnostic;
+    if (decoded.status != pisa::DecodeStatus::kDecoded ||
+        decoded.instruction == nullptr ||
+        !pisa::execution_gate(decoded, gate_diagnostic) ||
+        pisa::canonical_encoding(decoded) != words[index]) {
+      return reject(CEmitStatus::DecodeRejected, pc, words[index],
+                    "Main-profile decode rejected load-burst instruction");
+    }
+    if (decoded.instruction->id != pisa::InstructionId::kLw) {
+      return reject(CEmitStatus::UnsupportedInstruction, pc, words[index],
+                    "load-burst topology admits only canonical LW instructions");
+    }
+    auto& instruction = instructions[index];
+    instruction.id = decoded.instruction->id;
+    instruction.rs = static_cast<std::uint8_t>(decoded.operands[0].raw);
+    instruction.rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
+    instruction.immediate = decoded.operands[2].signed_value;
+    if (instruction.immediate != static_cast<std::int32_t>(index * 4U)) {
+      return reject(CEmitStatus::InvalidControlFlow, pc, words[index],
+                    "load-burst offsets must be exactly 0, 4, 8, and 12");
+    }
+    if (index != 0U && instruction.rs != instructions[0].rs) {
+      return reject(CEmitStatus::InvalidControlFlow, pc, words[index],
+                    "load-burst instructions must use one base GPR");
+    }
+  }
+  std::ostringstream source;
+  source << "/* Deterministically generated load burst by PSPrecomp; do not edit. */\n"
+         << "#include <stdint.h>\n"
+         << "#include \"compiled_runtime.h\"\n\n"
+         << "static const PspCompiledBlockV1 psprecomp_load_burst_block = {\n"
+         << "  PSPRECOMP_COMPILED_RUNTIME_ABI_VERSION,\n"
+         << "  (uint32_t)sizeof(PspCompiledBlockV1),\n"
+         << "  " << hex32(base_pc) << ", " << hex32(base_pc + 4U)
+         << ", UINT32_C(0),\n"
+         << "  PSPRECOMP_COMPILED_PROFILE_MAIN, UINT32_C(0), UINT32_C(0),\n"
+         << "  UINT64_C(0), \"\", \"\", \"\", \"\", \"\"\n"
+         << "};\n\n"
+         << "int psprecomp_generated_load_burst(\n"
+         << "    PspCompiledRuntime *runtime, PspCompiledExitV1 *exit) {\n"
+         << "  uint32_t base = UINT32_C(0);\n"
+         << "  if (!psprecomp_compiled_enter(\n"
+         << "          runtime, &psprecomp_load_burst_block, exit)) return 0;\n";
+  for (std::size_t index = 0U; index < instructions.size(); ++index) {
+    const auto& instruction = instructions[index];
+    const auto pc = base_pc + static_cast<std::uint32_t>(index * 4U);
+    source << "  if (!psprecomp_compiled_begin_instruction(\n"
+           << "          runtime, " << hex32(pc) << ", "
+           << hex32(words[index]) << ", exit)) return 0;\n"
+           << "  if (!psprecomp_compiled_read_gpr(runtime, "
+           << static_cast<unsigned>(instruction.rs)
+           << "U, &base, exit)) return 0;\n"
+           << "  if (!psprecomp_compiled_load_word_and_retire(\n"
+           << "          runtime, base + "
+           << hex32(static_cast<std::uint32_t>(instruction.immediate))
+           << ", exit)) return 0;\n";
+  }
+  source << "  return psprecomp_compiled_leave(runtime, exit);\n}\n";
+  CEmitResult result;
+  result.status = CEmitStatus::Success;
+  result.source = source.str();
+  result.diagnostic = {CEmitStatus::Success, base_pc, 0U,
+                       "linear Main load burst emitted"};
+  return result;
+}
+
 }  // namespace psprecomp::recompiler

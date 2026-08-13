@@ -6,7 +6,9 @@ independent strict oracle:
 
 - `StrictModel`: explicit set/way lookup and byte-wise accesses.
 - `CandidateModel`: contiguous cache storage with scalar same-line and hot-line
-  fast paths.
+  fast paths. A crossing cached scalar reports a transactional structural
+  deopt before cache effects, then replays exactly once through the
+  candidate's generic path; it never uses the strict oracle as a fallback.
 - `EmittedModel`: a C-compatible typed load/store ABI with emitter-owned site
   state, per-set generation guards, inline hits, and slow replay/deoptimization.
 
@@ -46,9 +48,22 @@ checker compares those snapshots and physical RAM without repairing or
 draining either model. A test-only corrupting wrapper proves a stale-clean
 internal divergence is rejected by this terminal check.
 
-Delay-slot/interrupt ordering is not modeled here. A no-op marker cannot prove
-that contract, so that coverage is explicitly deferred to the M0 CPU/event
-executor and is excluded from the P0 pass claim.
+Candidate deopt means only that its narrow structural fast-path proof did not
+cover an access (currently a scalar crossing a configured line), not that the
+PSP's cache geometry or replacement behavior is known. A pending deopt permits
+only one matching generic replay; a different access, a second replay, or a
+mutating drain fails closed. The strict model remains the differential oracle,
+not a production-shaped fallback.
+
+The Crucible's strict/candidate traces cover structural `CacheOperation`
+visibility/deoptimization behavior only; they do not instantiate a CPU
+instruction delay slot or scheduler IRQ frontier. Those CPU-ordering proofs
+live in the M0 interpreter/runtime and captured-dispatcher tests: due events
+and eligible interrupts preempt before a CACHE barrier, while ordinary and
+delay-slot CACHE replay takes one pre-effect barrier and faults without
+retirement. This division does not assign an Allegrex CACHE selector or any
+hardware cache-state/cross-agent behavior; those semantics remain HW-gated and
+are excluded from the P0 pass claim.
 
 The contextual virtual-model benchmark has seven workload shapes: memcpy,
 memset, context save/restore, relocation, GE list construction/fetch, audio
@@ -79,6 +94,25 @@ MSVC 19.41 passes the same semantic controls and standalone differential suite,
 but its Release timing reverses the one-access result: the lease is modestly
 faster there too. The hybrid intentionally retains the GCC-derived choice so
 the benchmark exposes, rather than launders, the toolchain disagreement.
+
+## Reproducible evidence matrix
+
+`run_evidence_matrix.py` is the pinned v1 recorder for the semantic rejection
+suites plus the three throughput/deoptimization benchmarks. It records exact
+commands, output hashes, configured compiler, `.text` and artifact byte sizes,
+and the producers' 21-sample median/MAD/p10/p90 noise contract. It deliberately
+records confidence intervals as **not computed**: the current producers do not
+emit them, and the runner must not manufacture precision from summary output.
+
+The active-toolchain target is evidence collection only; its JSON report is
+written beneath the build tree. In the integrated root build,
+`psp-cache-evidence-matrix-complete` additionally requires both MinGW and MSVC
+coverage and fails closed after writing a report which names a missing
+developer-shell/toolchain blocker. Neither target can freeze or select an ABI.
+The fast `psp-cache-evidence-matrix-contract` CTest is CI-labelled and validates
+the source-owned schema/parser; the actual benchmark CTest is disabled by
+default because it requires a Release build and several seconds of controlled
+measurement.
 
 The emitted semantic suite differentially checks 100,000 randomized actions
 across randomized block partitions and directed generation, ownership, LRU,
@@ -131,6 +165,10 @@ ctest --test-dir build/crucible --output-on-failure
 build/crucible/psp-cache-crucible-bench
 build/crucible/psp-cache-emitted-bench
 build/crucible/psp-cache-block-lease-bench
+
+# Integrated root build: policy-classified evidence target.
+cmake -S . -B build/root -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/root --target psp-cache-evidence-matrix
 ```
 
 Standalone and integrated builds compile all targets with warnings as

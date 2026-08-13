@@ -330,6 +330,11 @@ std::vector<std::uint32_t> store_burst_program() {
           sw(12U, 8U, 12)};
 }
 
+std::vector<std::uint32_t> load_burst_program() {
+  return {lw(9U, 8U, 0), lw(10U, 8U, 4), lw(11U, 8U, 8),
+          lw(12U, 8U, 12)};
+}
+
 precomp::CBlockIdentity cpu_branch_identity() {
   return {
       "cpu_branch_test_main_entry",
@@ -2975,6 +2980,27 @@ void run_tests() {
   expect_burst_rejection(store_burst_program(),
                          precomp::CEmitStatus::InvalidRequest,
                          "linear fallthrough wraps", 0xfffffff0U);
+
+  const auto load_burst =
+      precomp::emit_main_load_burst_c(load_burst_program(), kBasePc);
+  check(load_burst.succeeded() &&
+            load_burst.source.find("psprecomp_generated_load_burst") !=
+                std::string::npos &&
+            count_occurrences(load_burst.source,
+                              "psprecomp_compiled_load_word_and_retire") ==
+                4U &&
+            load_burst.source.find("psprecomp_compiled_store") ==
+                std::string::npos &&
+            load_burst.source.find("lease") == std::string::npos,
+        "load-burst source changed the established C ABI surface");
+  const auto invalid_load_burst = precomp::emit_main_load_burst_c(
+      {lw(9U, 8U, 0), lw(10U, 8U, 8), lw(11U, 8U, 4),
+       lw(12U, 8U, 12)},
+      kBasePc);
+  check(!invalid_load_burst.succeeded() &&
+            invalid_load_burst.status == precomp::CEmitStatus::InvalidControlFlow &&
+            invalid_load_burst.source.empty(),
+        "load-burst accepted a noncontiguous access topology");
 }
 
 }  // namespace

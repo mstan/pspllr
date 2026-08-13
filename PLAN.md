@@ -68,9 +68,16 @@ consumes it and reports success/failure without unconditionally clearing it
 on an intervening ordinary same-agent store. This promotes all 22,101 `LL`
 and 22,559 `SC` firmware words from metadata-only to executable, yielding
 6,956,650 executable and 143,763 recognized-unimplemented;
-the remaining metadata set is still exactly 16,639 `CACHE` candidates; their
-selector and cross-agent cache-visibility behavior, and cross-agent `LL`/`SC`
-invalidation, remain gated on `HW-CACHE-001` and `HW-CACHE-002`.
+the remaining metadata set was exactly 16,639 `CACHE` candidates. Their
+decoder readiness has since been promoted only to an executable fail-closed
+ordering floor: each decoded `CACHE` first takes exactly one cache-operation
+barrier, then faults unimplemented without retirement. Thus no selector,
+cache-state, or cross-agent effect is claimed and the 16,639 firmware words
+remain HW-gated for semantic completion under `HW-CACHE-001` and
+`HW-CACHE-002`; this structural binding merely changes the firmware census to
+6,973,289 executable, zero metadata-only, and 143,763
+recognized-unimplemented. It does not identify candidate cache actions with
+Allegrex selectors.
 The generic CPU/scheduler interrupt-admission floor now latches Cause.IP,
 applies Status IE/EXL/ERL/IM eligibility, and admits Main then ME at a
 zero-cost pre-fetch barrier, including at zero instruction budget. Reviewed
@@ -144,6 +151,528 @@ cache decisions, migration accumulation, explicit-unlink leak, and
 unconditional weak-release subtraction. A sealed pre-execution runtime adapter
 now moves loaded images into authoritative `MachineMemory`, routes linker writes
 through the main CPU D-cache, and lowers static/dynamic LoadCore callbacks.
+One bounded shipping-core follow-on now crosses that adapter's former post-seal
+wall for the exact source-owned no-import lifecycle fixture. An opaque one-shot
+scheduler receipt binds the scheduler, authoritative memory epoch, and complete
+Main/ME frontiers with no queued event or eligible interrupt; the trusted PRX
+loader pins raw, loader-relocated, profile, entry, and per-segment identities;
+and `MachineMemory` preflights every range/overlap/authority/cache-fault and
+allocation before an atomic cache/data/instance-table transition. The native
+core has no generated-artifact dependency; the real-PRX rejection lane is
+explicitly opt-in and requires the separately generated and verified PSPDEV
+fixture. This admits bytes and mints an instance/epoch only. The same opt-in
+lane also executes the pinned framebuffer CPU writer to its named post-store
+VRAM boundary under the authoritative scheduler/interpreter/memory path,
+including exact CPU/cache/VRAM witnesses and explicit test-owned
+writeback/drain samples. After that drain, the latched display-controller shell
+now scans physical VRAM to a deterministic visible PPM
+(`fnv1a64=0x69d734b58e2e70ee`) through a PSP guest-addressed framebuffer
+request that accepts only linear VRAM aliases. A typed set-buffer boundary also
+distinguishes immediate visibility from a pending next-frame latch; the
+boundary is explicit, not a timed vblank implementation. A runtime-owned
+display surface now scans authoritative `MachineMemory` physical VRAM through
+that same boundary, including the opt-in framebuffer PRX visible-frame witness.
+It also exposes immediate and pending guest-visible framebuffer query state,
+including accepted address aliases, for a later `sceDisplayGetFrameBuf` import.
+The same controller now tracks PSP LCD mode state, accepting only mode 0 at
+480x272 per the local `setmode` pspautotest evidence.
+An isolated runtime display import-service shim handles `sceDisplaySetFrameBuf`
+and `sceDisplayGetFrameBuf` against that surface, exposes the same mode state
+through `sceDisplaySetMode`/`sceDisplayGetMode`, and now services
+`sceDisplayWaitVblankStart` by advancing the explicit frame boundary when a
+pending framebuffer exists. It maps valid PSP ABI framebuffer/mode requests
+into runtime display state and validates guest ABI output pointers before
+writing query results.
+The loader-interpreter session now has the minimal call-return primitive needed
+for such services: exact pending import match, `$v0` publication, and return to
+guest `$ra` without executing the unresolved stub. It also owns a display
+surface and can route a pending supported `sceDisplay` Set/GetFrameBuf import
+through the display service. It is not yet a generic service dispatcher or
+ThreadMan lifecycle.
+A real-display-PRX boundary probe now hash-pins local
+`pspautotests/tests/display/display.prx` and `setframebuf.prx`, installs each
+loaded image through the sealed `MemoryAdapter`, and executes module entry to
+the first import boundary. Both fixtures expose the expected `sceDisplay`
+Set/GetFrameBuf stubs, but execution reaches `ThreadManForUser:446D8DE6`
+after 31 retired instructions first. Returning thread ID 1 from that exact
+CreateThread ABI reaches `ThreadManForUser:F475845D` StartThread four
+instructions later; launching the created `user_main` entry then reaches
+`StdioForUser:172D316E` before display calls. The pinned harness now services
+the minimum measured `common.c` frontiers after that point and proves the real
+`setframebuf.prx` path reaches `sceDisplaySetMode` and
+`sceDisplaySetFrameBuf(0x44000000, 512, 3, 1)`, with that SetFrameBuf routed
+through `RuntimeDisplaySurface` into pending guest-visible framebuffer state.
+Continuing after SetFrameBuf is now pinned through the first newlib stdio
+frontier. The harness seeds only the minimal `_impure_ptr -> _reent ->
+stdout/stderr FILE` graph needed by `test_begin()` and uses fd-like
+`StdioForUser` returns for stdin/stdout/stderr. With the section-derived
+small-data `$gp=0x08827118`, the real path gets past the former
+`lw v0,-0x7ff4(gp)` / `lw v1,8(v0)` fault at
+`0x0880542c..0x08805430` and reaches the first host-output
+`freopen("host0:/__testoutput.txt", "wb", stdout)` import:
+`IoFileMgrForUser:109F50BC` at `$ra=0x0880e098`. Servicing that first
+host-output open with fd `3` reaches the next pinned PSPSDK heap frontier,
+`SysMemUserForUser:237DBD4F` at `$ra=0x0880e29c`, with partition `2`, name
+pointer `0x0881d304`, low allocation type `0`, and size `0x01500000`.
+Returning block ID `0x100` then reaches `SysMemUserForUser:9D9A5BA1`
+`sceKernelGetBlockHeadAddr` at `$ra=0x0880e2b4`; returning heap base
+`0x08840000` carries the same real path to the second host-output
+`freopen("host0:/__testerror.txt", "wb", stderr)` `sceIoOpen`. Returning fd
+`4` then reaches `ThreadManForUser:94AA61EE` current-priority at
+`$ra=0x08805500`; returning priority `0x20` reaches the real
+`CreateThread("resched", 0x08804d70, 0x20, 0x1000)` boundary at
+`$ra=0x0880552c`. Returning a distinct resched thread ID `3` now carries the
+path through `sceKernelGetSystemTimeWide` (`ThreadManForUser:82BC5777`) at
+`$ra=0x08804de0`, with the 64-bit return modeled in `$v0/$v1`, then through
+`sceKernelTerminateThread(3)` and `sceKernelStartThread(3, 0, 0)` to the first
+post-resched immediate framebuffer loop. That loop reaches and services
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x088042f0`, followed
+by `sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804314`, which writes back
+the immediate framebuffer address, stride, and format from the runtime display
+surface. Resuming from that query reaches the next timed-loop
+`sceKernelGetSystemTimeWide` at `$ra=0x08804de0`, with returned framebuffer
+values live in `a3=0x04000000`, `t0=512`, and `t1=3`.
+That next cycle is now pinned through another `TerminateThread(3)` /
+`StartThread(3, 0, 0)` pair into
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 1)` and
+`sceDisplayGetFrameBuf(..., sync=1)`, both serviced against pending runtime
+display state. Resuming from the pending query reaches the next timed-loop
+`sceKernelGetSystemTimeWide` at `$ra=0x08804de0`, with `a1=0x0881ca40` and the
+pending framebuffer values again live in `a3/t0/t1`. One more timed cycle now
+reaches the real `setframebuf.cpp` invalid-sync case,
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, -1)` at `$ra=0x088042f0`; the
+runtime display service intentionally rejects it with `0x80000107`, matching
+the pspautotests expected transcript and preserving the valid framebuffer
+state. The follow-up `sceDisplayGetFrameBuf(..., sync=-1)` at `$ra=0x08804314`
+is also rejected with the same invalid-sync code while leaving the previous
+query outputs intact; resuming from it reaches the failure-report timed-loop
+`sceKernelGetSystemTimeWide` with `a2=0x80000107` and the prior framebuffer
+values still live in `a3/t0/t1`. The second sync-mode invalid test repeats the
+same `SetFrameBuf(-1)`/`GetFrameBuf(-1)` rejection pair, reaches another
+failure-report timed-loop call with `a1=0x0881ca54`, and then arrives at the
+pinned checkpoint transcript frontier: `sceIoWrite(1, 0x08840050, 0x10)` at
+`$ra=0x0880e364`. Returning byte counts from that and the following transcript
+writes (`0x3f`, `0x3d`, `0x3c`, `0x3b`, `0x1`) carries the real path through
+one more timed ThreadMan cycle to the first Format-section display import:
+`sceDisplaySetFrameBuf(0x04000000, 512, 0, 0)` at `$ra=0x088042f0`, matching
+the `Immediate -> 565` case in the pspautotests source. The runtime service
+rejects that immediate format-0 request with `0x80000107`, the follow-up
+`sceDisplayGetFrameBuf(..., sync=0)` reports the preserved immediate state
+`addr=0x04000000, bufw=512, fmt=3`, and the path reaches the next report-time
+`sceKernelGetSystemTimeWide` at `$ra=0x08804de0` with `a1=0x0881ca60`.
+The following cycle now reaches the `Latched -> 565` case:
+`sceDisplaySetFrameBuf(0x04000000, 512, 0, 1)` at `$ra=0x088042f0`, with
+`t0=1` and `t1=0x20` still live from the real path. The runtime display
+service accepts that pending format-0 request, and the follow-up
+`sceDisplayGetFrameBuf(..., sync=1)` reports
+`addr=0x04000000, bufw=512, fmt=0`. The subsequent report-time call is pinned
+at `$ra=0x08804de0` with `a0=0x0881c9a4`, `a1=0x0881ca74`,
+`a2=0`, `a3=0x04000000`, `t0=512`, and `t1=0`; the harness treats that
+frontier as the explicit frame-boundary latch. After it presents pending
+format 0, the next `sceDisplaySetFrameBuf(0x04000000, 512, 0, 0)` immediate
+call succeeds and its `sceDisplayGetFrameBuf(..., sync=0)` query reports
+`fmt=0`. The following Format-section probe is pinned as
+`sceDisplaySetFrameBuf(0x04000000, 512, 4, 1)` at `$ra=0x088042f0`; runtime
+rejects the unsupported pending format with `0x80000107`, and
+`sceDisplayGetFrameBuf(..., sync=1)` preserves the reported format-0 state.
+The next probe repeats that unsupported-format path with
+`sceDisplaySetFrameBuf(0x04000000, 512, -1, 1)`, preserving the same format-0
+pending query and reaching the report-time import with `a1=0x0881cac0`. The
+following path leaves the helper-callsite loop and reaches
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 1)` at `$ra=0x0880460c`, then
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x0880462c`; both are
+serviced through the runtime display import service and restore ABGR8888 state
+before the transcript returns to `sceIoWrite(1, 0x08840050, 0x0c)` and then
+the following `sceIoWrite` transcript lengths `0x4a`, `0x44`, `0x52`,
+`0x4e`, `0x4f`, and `0x1`. The harness then services the report-time
+ThreadMan path, rejects the following narrow
+`sceDisplaySetFrameBuf(0x04000000, 256, 3, sync)` probes for sync 0 and 1
+with `0x80000104`, and confirms both GetFrameBuf queries preserve the
+visible 512-wide ABGR8888 framebuffer. Servicing the pending narrow-report
+`sceKernelGetSystemTimeWide` checkpoint and the resched Terminate/Start pair
+returns to a repeated narrow immediate
+`sceDisplaySetFrameBuf(0x04000000, 256, 3, 0)` frontier at
+`$ra=0x088042f0`; the repeated Set/Get path is rejected the same way and
+reaches report-time pointer `0x0881cb08`. Servicing that report exposes the
+next edge case, a pending RGB565 request with stride `0xffffffc0`
+(`sceDisplaySetFrameBuf(0x04000000, -64, 0, 1)`), which the runtime rejects
+as invalid address while the query preserves the visible 512-wide ABGR8888
+state and reaches the stack-backed report-time frontier.
+Servicing that path exposes the sibling pending RGB565 stride `0xffffffff`
+case (`sceDisplaySetFrameBuf(0x04000000, -1, 0, 1)`), which is rejected with
+the same invalid-address result while preserving the visible ABGR8888 query
+state and reaching the same stack-backed report-time shape.
+The following serviced report reaches the pending RGB565 zero-stride case
+(`sceDisplaySetFrameBuf(0x04000000, 0, 0, 1)`), which rejects as invalid size
+and preserves the same visible ABGR8888 query state before the report-time
+frontier. Servicing that path reaches the pending RGB565 stride-1 case, which
+is classified the same way and preserves the same visible state. The next
+measured stride is `0x10`, also rejected as invalid size while preserving the
+visible ABGR8888 query state. Servicing that report reaches stride `0x20`,
+which follows the same rejection/query/report shape. The next serviced report
+reaches stride `0x40`, again preserving visible ABGR8888 state after the
+invalid-size rejection.
+Servicing that path reaches stride `0x60`, which follows the same
+invalid-size rejection and visible-state preservation.
+The next serviced report reaches stride `0x80`, again with the same
+invalid-size rejection, fallback query state, and report-time shape.
+Servicing that report reaches stride `0x1c0` (448), which remains below the
+visible width and is classified the same way.
+The next serviced report reaches stride `0x1e0` (480); this is accepted as
+pending RGB565 state, and the sync=1 GetFrameBuf query reports
+top `0x04000000`, stride `480`, and format `0`.
+The same accepted pending RGB565 shape is now pinned for strides `0x200`
+(512) and `0x300` (768), with each GetFrameBuf(sync=1) query reporting the
+new stride and the following report-time import carrying it in `t0`.
+Servicing the stride-768 report reaches and accepts stride `0x400` (1024)
+with the same pending RGB565 query/report shape.
+Servicing the stride-1024 report reaches and accepts stride `0x800` (2048)
+with the same pending RGB565 query/report shape.
+The following stride `0x1000` (4096) pending RGB565 request exceeds the VRAM
+visible-frame extent, rejects with invalid address, and preserves the pending
+stride-2048 RGB565 query state in the report-time registers.
+The next measured stride jumps to `0x8000` (32768) and follows the same
+invalid-address rejection while preserving that pending stride-2048 state.
+The following measured stride `0x01000000` follows the same invalid-address
+preserved-state path.
+Servicing that report exits the large-stride loop into late-callsite
+ABGR8888 restore calls at `$ra=0x08804770` (pending) and `$ra=0x08804790`
+(immediate), then reaches `sceIoWrite(1, 0x08840050, 0x0c)`.
+Returning the transcript byte counts pins the following 22-write burst
+(`0x4a`, `0x48`, `0x56`, `0x48`, `0x47`, `0x46`, `0x46`, `0x47`, `0x47`,
+`0x47`, `0x47`, `0x48`, `0x48`, `0x44`, `0x44`, `0x44`, `0x46`, `0x46`,
+`0x4a`, `0x4b`, `0x4e`, `0x1`) and reaches
+`sceKernelGetSystemTimeWide` at `$ra=0x08804de0` with `a0=0x0881cb38`.
+Servicing that report-time path reaches
+`sceDisplaySetFrameBuf(0x04088000, 512, 3, 0)`; runtime accepts the offset
+VRAM ABGR8888 framebuffer, GetFrameBuf(sync=0) reports it, and the next
+report-time import carries `a3=0x04088000`, `t0=512`, and `t1=3`.
+Servicing that report then reaches the matching pending
+`sceDisplaySetFrameBuf(0x04088000, 512, 3, 1)` path; GetFrameBuf(sync=1)
+reports the same offset ABGR8888 state and returns to report-time with
+`a1=0x0881cb5c`.
+The next report cycle repeats the immediate offset ABGR8888 Set/GetFrameBuf
+path and returns to report-time with `a1=0x0881cb70`.
+Servicing that report reaches and accepts the shifted immediate offset
+`sceDisplaySetFrameBuf(0x04088004, 512, 3, 0)`; GetFrameBuf(sync=0) reports
+the shifted guest address and returns to report-time with `a1=0x0881cb94`.
+Servicing that report reaches the next immediate offset
+`sceDisplaySetFrameBuf(0x04088010, 512, 3, 0)`; GetFrameBuf(sync=0) reports
+that exact guest address and returns to report-time with `a1=0x0881cbb0`.
+The following restarted-thread display cycle accepts the guest-visible VRAM
+alias `sceDisplaySetFrameBuf(0x44088000, 512, 3, 0)`; GetFrameBuf(sync=0)
+preserves that alias and returns to report-time with `a1=0x0881cbc8`.
+The next restarted-thread cycle rejects the main-RAM framebuffer request
+`sceDisplaySetFrameBuf(0x08800000, 512, 3, 0)` with `0x80000103`, preserves
+the `0x44088000` visible alias state, and returns to report-time with
+`a1=0x0881cbe0`.
+The following restarted-thread cycle rejects
+`sceDisplaySetFrameBuf(0x00100000, 512, 3, 0)` the same way, preserves the
+`0x44088000` visible alias state, and returns to report-time with
+`a1=0x0881cbf4`.
+The next restarted-thread cycle rejects
+`sceDisplaySetFrameBuf(0x06800000, 512, 3, 0)` with the same preserved alias
+state and returns to report-time with `a1=0x0881cc10`.
+Servicing that report exits the restarted framebuffer-address probes and
+reaches `sceIoWrite(1, 0x08840050, 0x0d)` at `$ra=0x0880e364`.
+Returning that byte count reaches the next transcript write from the same
+callsite, `sceIoWrite(1, 0x08840050, 0x48)`.
+Returning the `0x48` byte count reaches the next same-callsite transcript
+write with length `0x46`.
+Returning the `0x46` byte count reaches the next same-callsite transcript
+write with length `0x54`.
+Returning the `0x54` byte count reaches the next same-callsite transcript
+write with length `0x4d`.
+Returning the `0x4d` byte count reaches the next same-callsite transcript
+write with length `0x4b`.
+Returning that `0x4b` byte count reaches another same-callsite transcript
+write with length `0x4b`.
+Returning the repeated `0x4b` byte count reaches the next same-callsite
+transcript write with length `0x4a`.
+Returning the `0x4a` byte count reaches the next same-callsite transcript
+write with length `0x51`.
+Returning the `0x51` byte count drains the restarted-probe transcript tail
+through write lengths `0x4e` and `0x1`, then reaches
+`sceKernelGetSystemTimeWide` at `$ra=0x08804de0` with `a0=0x0881cc28`.
+Servicing that time import reaches the rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the TerminateThread/StartThread pair reaches and accepts
+`sceDisplaySetFrameBuf(0, 512, 3, 0)`; GetFrameBuf(sync=0) reports top `0`,
+stride `512`, format `3`, and returns to report-time with `a1=0x0881cc38`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches and accepts
+pending `sceDisplaySetFrameBuf(0, 512, 3, 1)`; GetFrameBuf(sync=1) reports
+top `0`, stride `512`, format `3`, and returns to report-time with
+`a1=0x0881cc4c`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches late ABGR8888
+restore calls at `$ra=0x08804978` (pending) and `$ra=0x08804998`
+(immediate), then accepts `sceDisplaySetFrameBuf(0, 0, 3, 0)`;
+GetFrameBuf(sync=0) reports top `0`, stride `0`, format `3`, and returns to
+report-time with `a1=0x0881cc60`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches pending
+`sceDisplaySetFrameBuf(0, 0, 3, 1)` at `$ra=0x088042f0`.
+Servicing that pending display-off set reaches
+`sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x08804314`.
+Servicing that query reports top `0`, stride `0`, format `3`, and returns to
+report-time with `a1=0x0881cc88`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches pending
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 1)` at `$ra=0x088049f8`.
+Servicing that pending restore reaches immediate
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x08804a18`.
+Servicing that immediate restore reaches
+`sceDisplaySetFrameBuf(0, 0, 0, 0)` at `$ra=0x088042f0`.
+Servicing that display-off set reaches
+`sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804314`.
+Servicing that query reports top `0`, stride `0`, format `0`, and returns to
+report-time with `a1=0x0881ccac`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches pending
+`sceDisplaySetFrameBuf(0, 0, 0, 1)` at `$ra=0x088042f0`.
+Servicing that pending display-off set reaches
+`sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x08804314`.
+Servicing that query reports top `0`, stride `0`, format `0`, and returns to
+report-time with `a1=0x0881ccc4`.
+Servicing that report reaches the next rescheduler
+`sceKernelTerminateThread(3)` frontier at `$ra=0x08804ecc`.
+Servicing the following TerminateThread/StartThread pair reaches pending
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 1)` at `$ra=0x08804a78`.
+Servicing that pending restore reaches immediate
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x08804a98`.
+Servicing that immediate restore reaches
+`sceDisplayWaitVblankStart` at `$ra=0x08804aa0`.
+Servicing that vblank wait presents the pending frame boundary and reaches
+`sceIoWrite(1, 0x08840050, 0x11)` at `$ra=0x0880e364`.
+Returning that byte count reaches the next same-callsite transcript write with
+length `0x46`.
+Returning the `0x46` byte count reaches the next same-callsite transcript
+write with length `0x44`.
+Returning the `0x44` byte count reaches the next same-callsite transcript
+write with length `0x57`.
+Returning the `0x57` byte count reaches the next same-callsite transcript
+write with length `0x55`.
+Returning the `0x55` byte count reaches the next same-callsite transcript
+write with length `0x47`.
+Returning the `0x47` byte count reaches the next same-callsite transcript
+write with length `0x45`.
+Returning the `0x45` byte count reaches the next same-callsite transcript
+write with length `0x1`.
+Returning the `0x1` byte count exits the post-vblank transcript write burst
+and reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at `$ra=0x08804de0`.
+Returning the harness system time reaches `ThreadManForUser:616403BA`
+TerminateThread for the resched thread at `$ra=0x08804ecc`.
+Returning success from TerminateThread reaches `ThreadManForUser:F475845D`
+StartThread for the same resched thread at `$ra=0x08804f78`.
+Returning success from StartThread reaches
+`sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x088043c4`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning the harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread for the resched thread at `$ra=0x08804ecc`.
+Returning success from that TerminateThread reaches `ThreadManForUser:F475845D`
+StartThread for the resched thread at `$ra=0x08804f78`.
+Returning success from that StartThread reaches
+`sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804408`.
+Servicing that query again reports visible top `0x04000000`, stride `512`,
+format `3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning the harness time, TerminateThread success, and StartThread success
+there reaches pending `sceDisplaySetFrameBuf(0x04000000, 256, 1, 1)` at
+`$ra=0x088042f0`.
+Servicing that RGB5551 request rejects the narrow stride as invalid size,
+preserves the visible ABGR8888 query state, and reaches
+`sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x08804314`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time, TerminateThread success, and StartThread success there
+reaches `sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x088043c4`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time, TerminateThread success, and StartThread success there
+reaches `sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804408`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then the following time/ThreadMan cycle reaches pending
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 1)` at `$ra=0x08804b18`.
+Servicing that pending ABGR8888 restore reaches immediate
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x08804b38`.
+Servicing that immediate restore reaches `sceDisplayWaitVblankStart` at
+`$ra=0x08804b40`.
+Servicing that vblank reaches `sceIoWrite(1, 0x08840050, 0x24)` at
+`$ra=0x0880e364`.
+Returning that byte count reaches `sceIoWrite(1, 0x08840050, 0x3d)` at the
+same callsite.
+Returning `0x3d` reaches `sceIoWrite(1, 0x08840050, 0x3f)` at the same
+callsite.
+Returning `0x3f` reaches `sceIoWrite(1, 0x08840050, 0x58)` at the same
+callsite.
+Returning `0x58` reaches `sceIoWrite(1, 0x08840050, 0x3c)` at the same
+callsite.
+Returning `0x3c` reaches `sceIoWrite(1, 0x08840050, 0x3e)` at the same
+callsite.
+Returning `0x3e` reaches `sceIoWrite(1, 0x08840050, 0x1)` at the same
+callsite.
+Returning `0x1` reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time reaches `ThreadManForUser:616403BA` TerminateThread at
+`$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayGetFrameBuf(..., sync=1)` at
+`$ra=0x088043c4`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayGetFrameBuf(..., sync=0)` at
+`$ra=0x08804408`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches pending
+`sceDisplaySetFrameBuf(0x04088000, 512, 3, 1)` at `$ra=0x088042f0`.
+Servicing that pending offset ABGR8888 set reaches
+`sceDisplayGetFrameBuf(..., sync=1)` at `$ra=0x08804314`.
+Servicing that query reports pending top `0x04088000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayGetFrameBuf(..., sync=1)` at
+`$ra=0x088043c4`.
+Servicing that query reports pending top `0x04088000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayGetFrameBuf(..., sync=0)` at
+`$ra=0x08804408`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayWaitVblankStart` at
+`$ra=0x08804ba0`.
+Servicing that vblank wait reaches `sceDisplayGetFrameBuf(..., sync=1)` at
+`$ra=0x088043c4`.
+Servicing that query reports visible top `0x04088000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplayGetFrameBuf(..., sync=0)` at
+`$ra=0x08804408`.
+Servicing that query reports visible top `0x04088000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceIoWrite(1, 0x08840050, 0x1e)` at
+`$ra=0x0880e364`.
+Returning `0x1e` reaches `sceIoWrite(1, 0x08840050, 0x3d)` at the same
+callsite.
+Returning `0x3d` reaches `sceIoWrite(1, 0x08840050, 0x3f)` at the same
+callsite.
+Returning `0x3f` reaches `sceIoWrite(1, 0x08840050, 0x53)` at the same
+callsite.
+Returning `0x53` reaches `sceIoWrite(1, 0x08840050, 0x3c)` at the same
+callsite.
+Returning `0x3c` reaches `sceIoWrite(1, 0x08840050, 0x3e)` at the same
+callsite.
+Returning `0x3e` reaches `sceIoWrite(1, 0x08840050, 0x43)` at the same
+callsite.
+Returning `0x43` reaches `sceIoWrite(1, 0x08840050, 0x45)` at the same
+callsite.
+Returning `0x45` reaches `sceIoWrite(1, 0x08840050, 0x1)` at the same
+callsite.
+Returning `0x1` exits the transcript burst and reaches
+`ThreadManForUser:82BC5777` GetSystemTimeWide at `$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceDisplaySetFrameBuf(0, 512, 3, 1)` at
+`$ra=0x08804bd8`.
+Servicing that display-off call reaches `sceDisplaySetFrameBuf(0, 512, 3, 0)`
+at `$ra=0x08804bf0`.
+Servicing the sync=0 display-off call reaches
+`sceDisplaySetFrameBuf(0x04000000, 512, 0, 0)` at `$ra=0x088042f0`.
+Servicing that immediate RGB565 call rejects with `0x80000107` and reaches
+`sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804314`.
+Servicing that query reports display off (`top=0`, stride `512`, format `3`)
+and reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at `$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches
+`sceDisplaySetFrameBuf(0x04000000, 512, 3, 0)` at `$ra=0x088042f0`.
+Servicing that immediate ABGR8888 call succeeds and reaches
+`sceDisplayGetFrameBuf(..., sync=0)` at `$ra=0x08804314`.
+Servicing that query reports visible top `0x04000000`, stride `512`, format
+`3`, then reaches `ThreadManForUser:82BC5777` GetSystemTimeWide at
+`$ra=0x08804de0`.
+Returning harness time there reaches `ThreadManForUser:616403BA`
+TerminateThread at `$ra=0x08804ecc`.
+Returning success reaches `ThreadManForUser:F475845D` StartThread at
+`$ra=0x08804f78`.
+Returning StartThread success reaches `sceIoWrite(1, 0x08840050, 0x0f)` at
+`$ra=0x0880e364`.
+Returning that byte count reaches `sceIoWrite(1, 0x08840050, 0x54)` at the
+same callsite.
+Returning `0x54` reaches `sceIoWrite(1, 0x08840050, 0x4f)` at the same
+callsite.
+Returning `0x4f` reaches `sceIoClose(3)` at `$ra=0x08817388`.
+Returning success reaches `sceIoClose(4)` at the same callsite.
+Returning success from that close reaches `sceIoOpen(0x09fbfaf8, 0x602, 0x1b6)`
+at `$ra=0x0880e098`.
+Returning fd `3` reaches `sceIoGetstat(0x09fbfa28, 0x09fbf9d0)` at
+`$ra=0x0881835c`.
+Returning success reaches `sceIoLseek(3, -1, 0)` at `$ra=0x0880df18`.
+Returning `-1` reaches `sceIoWrite(3, 0x08840610, 0x1)` at
+`$ra=0x0880e364`.
+Returning `0x1` reaches `sceIoClose(3)` at `$ra=0x08817388`.
+Returning success reaches `LoadExecForUser:sceKernelExitGame` at
+`$ra=0x08805624`.
+Continuing past the debug-screen setup loop, timed vblank, and full
+pspautotests transcript remains future work.
+The scanout surface exposes raw 480x272 RGB bytes for future presenters, with
+PPM kept as a deterministic test/export container; it now decodes PSP RGB565
+format 0 and RGB5551 format 1 in addition to the existing ABGR8888 format 3
+path.
+Address-zero guest set-buffer requests now model the pspautotests-observed
+display-off state, suppressing scanout immediately or at the explicit pending
+frame boundary depending on sync mode.
+It does not link residents, service arbitrary imports, create a module thread,
+unload/reload, promote compiled code, execute guest LoadCore, complete M3,
+boot, configure display MMIO, vblank/swap, or render.
 The evidence-backed boot seed and live-Count consumption boundary are now
 modeled and locked to reboot/LoadCore instructions. Cold-boot IPL `a3` and an
 architectural Count clock/reset source are not yet present, so the runtime does
@@ -214,11 +743,20 @@ pending for exact retry. Runtime failure, clean leave, and destruction release
 ownership, and rejected clean release is terminal rather than completion.
 Unknown cores, invalid or drifting KSU/EXL/ERL, provenance/visibility drift,
 counter exhaustion, and capability absence fail closed or retain the generic
-path as appropriate. This closes the generated-code parallel privilege/core
-ABI and the first production scalar-store lease for the compiled slice, but
-does not yet provide a general dispatcher, call/mapping/core-handoff barriers,
-load or instruction-fetch leases, specialized non-RAM paths, or precise
-terminal replay. M0
+path as appropriate. The same dispatch now has an additive read-only lease for
+resident, aligned Main-RAM D-cache hits. It revalidates the exact memory,
+opaque lease object, invocation, core, privilege, mapping, set, way, tag, and
+generation before exposing a value, advances cache age exactly like the
+generic byte path, and retains one authorization across a generated four-`LW`
+same-line burst. Same-kind substituted authority rejects before fallback;
+deliberate store-to-load or load-to-store transitions revoke and use the
+generic path. Direct and `SingleMainCompiledDispatcher` execution of manifest
+ID 202 match the interpreter across complete CPU and canonical cache/memory
+checkpoints. This closes the generated-code parallel privilege/core ABI and
+the first production scalar store/load leases for the compiled slice, but does
+not freeze the ABI or provide general call/mapping/core-handoff barriers,
+instruction-fetch leases, specialized non-RAM paths, or precise terminal
+replay. M0
 still requires scratchpad/VRAM/MMIO/boot-ROM memory behavior, an
 evidence-pinned ME memory profile, complete CPU/COP state and ISA, devices, the
 remaining scheduler boundaries, and execution of the authoritative corpus to
@@ -238,6 +776,15 @@ calls, matching its 33,489-byte, 83-line oracle exactly. The independent
 nine calls, matching its 239-byte oracle exactly without CRT, imports, or an
 ISA rejection. These remain harness-assisted CPU/control/memory reachability
 evidence, not full corpus execution and not an M0 claim.
+The `cpu_branch` lane is also the first corpus case with a fixed complete-case
+witness: its nine test-owned output boundaries pin ordinal, kind, PC, return
+PC, and cycle; its terminal modeled CPU state and non-destructive canonical
+memory/cache digest are pinned; and private rejection probes cover due events,
+eligible interrupts, a post-admission live illegal instruction, and reordered
+output frontiers. These checks establish deterministic local conformance only.
+They do not turn the transcript into PSP service truth or the terminal witness
+into hardware evidence, and the remaining M0 corpus and machine-profile gates
+stay open.
 The first pre-M1 compiled checkpoint now emits the exact six-word framebuffer
 loop as a separately compiled C11 object. Three immutable fixture descriptors
 admit only its normal entry and the taken/fallthrough delay-slot resumptions;
@@ -1010,8 +1557,11 @@ blocked, reattributed from `recognized-unimplemented` to `executable`.
 Re-measuring after the promotion confirms total/planned/blocked/unattributed
 hold at 12,951/12,783/168/0. Firmware word census moves from executable
 6,983,559 to 6,983,574 and recognized_unimplemented 116,854 to 116,839
-(+/-15, the firmware's full `ctc1_fcr31` word count); metadata_only and
-unknown are unchanged. 14-PRX corpus: `ctc1_fcr31`'s 5 words were already
+(+/-15, the firmware's full `ctc1_fcr31` word count). The later `CACHE`
+ordering-floor reattribution adds 16,639 executable-ready but still
+zero-retirement words, yielding the current firmware census 7,000,213
+executable, zero metadata_only, 116,839 recognized_unimplemented, and
+unchanged unknown. 14-PRX corpus: `ctc1_fcr31`'s 5 words were already
 counted as executable-family COP1-control words before this slice (the
 14-PRX census pins `cfc1_fcr0`/`cfc1_fcr25`-`28`/`cfc1_fcr31`/`ctc1_fcr0`/
 `ctc1_fcr31` together), so the corpus's readiness totals move only insofar
@@ -1554,7 +2104,7 @@ segagenesisrecomp scaling gap, fixed up front):
 |---|---|---|
 | Interpreter-vs-compiled cosim (cycle-keyed lockstep, shared `cosim_state.c`, four gates incl. fault injection; built at M1) | our two CPU engines agreeing | PSP hardware correctness |
 | PPSSPP via `pspref` frontend (dev-only, GPL-separated) | user-visible API behavior, GE streams, frames, audio | kernel RAM/layout/timing (HLE fiction) |
-| JPCSP LLE | boot sequence, MMIO-ordering leads, module topology | final hardware truth (mixed LLE/HLE, esp. ME codecs) |
+| JPCSP LLE, after `docs/JPCSP_ORACLE.md` qualification | boot sequence, MMIO-ordering leads, module topology | final hardware truth, cache/timing, or unmarked HLE substitutions (mixed LLE/HLE, esp. ME codecs) |
 | uOFW | names, structures, control-flow hypotheses | completeness/exact behavior |
 | Real PSP over PSPLink | ISA, caches, VFPU, GE, kernel semantics, timing — the tie-breaker | easy whole-system introspection |
 
@@ -1574,6 +2124,12 @@ segagenesisrecomp scaling gap, fixed up front):
   outputs — 433 `.expected` files, payloads prebuilt as `.prx`); its
   CPU-class payloads run in a bare-metal harness pre-kernel (see M0), then
   through compiled/cosim at M1.
+- **Jpcsp is fetched, not yet qualified.** Its built-in headless autotest path
+  is HLE, fixed to firmware 6.30, whole-suite-only, and always exits zero; its
+  separate 6.61 reboot/LLE path is experimental, mixed with HLE substitution,
+  and lacks a structured repeatable trace contract. `docs/JPCSP_ORACLE.md`
+  defines the required pinned build, provenance ledger, bounded comparison,
+  and repeatability experiment. No Jpcsp observation closes a hardware row.
 - The hardware oracle is a **protocol, not ad-hoc tracing**: test_id,
   machine+firmware digests, input seed, ordered event records, defined
   register fields/memory ranges, framebuffer/audio hashes, undefined-field
@@ -1691,7 +2247,8 @@ No partial credit. Every gate is observable through the debug surface.
   intr/threads/sysmem/timers families.)
 - **M2b — Real Init profile.** Real Init parses the dump's boot
   configuration; every requested module loads or fails exactly as hardware
-  (validated vs JPCSP-LLE boot traces + PSPLink). No VSH rendering
+  (validated vs qualified, repeatable JPCSP-LLE boot traces + PSPLink; see
+  `docs/JPCSP_ORACLE.md`). No VSH rendering
   requirement. *Gate: module load/fail sequence matches the oracle traces.*
 - **M3 — Real PRX lifecycle.** Homebrew PRX (plain ELF first) through the
   real loader: relocation (incl. PT_PRX_RELOC2) + stub linking validated;
@@ -1721,6 +2278,67 @@ No partial credit. Every gate is observable through the debug surface.
   settings changes, applet enter/exit, and suspend/resume remain deterministic;
   the reference host sustains native display cadence without visible slowdown,
   audio underrun, or glitch.*
+
+### M4e XMB Bring-up Checklist (2026-08-13)
+
+Current local inputs are sufficient to start XMB/VSH inventory work:
+`F:\Projects\psprecomp\dumps\firmware661\out\F0\vsh\module` contains
+`vshmain.prx`, `paf.prx`, `pafmini.prx`, `common_gui.prx`, and plugin PRXs;
+`F:\Projects\psprecomp\dumps\firmware661\out\F0\vsh\resource` contains the
+topmenu/system/plugin RCO resources; and `F0\font` contains PGF/BWFON font
+assets. The 2026-08-13 M4a display PRX boundary now reaches the clean terminal
+`LoadExecForUser:sceKernelExitGame` frontier after presenting and reporting the
+visible framebuffer, so the next work should move to VSH inventory instead of
+extending that completed homebrew transcript.
+
+- [x] Add a sealed VSH manifest/inventory test for `F0\vsh\module\vshmain.prx`
+      and its first-order VSH dependencies, using raw-size/SHA/import/export
+      checks before execution. The first probe pins `vshmain.prx` at
+      397,158 bytes, SHA-256
+      `dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f`,
+      entry `0x088135f0`, module `vsh_module`, 40 import libraries
+      (501 function NIDs, 7 variable NIDs), and 2 export libraries.
+- [x] Build the first bounded VSH admission probe: relocate `vshmain.prx` and
+      stop at its first import or unsupported relocation/device boundary with a
+      precise module/NID/register report. The first execution stop is
+      `scePaf` import index 3, NID `0x03b20f85`, after 67 instructions at
+      stub PC `0x08843010`, with `$ra=0x0880adf0`, `$a0=0x08860c44`, and
+      `$a1=0x0884aae0`.
+- [x] Seal the first provider dependency for that boundary. `paf.prx` is
+      pinned at 1,744,980 bytes, SHA-256
+      `699413b667199732af0b3cc2379ea65df0c4e2daa7727c6d1bbb757df0160417`,
+      entry `0x08837f04`, module `scePaf_Module`, 18 import libraries, and 2
+      export libraries; its `scePaf` export table has 1,078 function NIDs, 24
+      variable NIDs, and includes the first `vshmain.prx` boundary NID
+      `0x03b20f85`.
+- [x] Add explicit host-file routing for `flash0:/vsh/resource` and
+      `flash0:/font` reads, failing closed for missing/unsupported paths rather
+      than synthesizing resources. The `psprecomp::runtime-flash0-host-path`
+      helper resolves only those read-only Flash0 subtrees, and
+      `psprecomp-vshmain-inventory` pins the local 6.61
+      `topmenu_plugin.rco`/`ltn0.pgf` identities.
+- [x] Add a minimal debug presenter over
+      `RuntimeDisplaySurface::scanout_latched_rgb` so a latched 480x272 frame
+      can be inspected directly instead of only exporting PPM/RGB bytes. The
+      presenter emits a deterministic top-down 24-bit BMP diagnostic over the
+      latched RGB frame and propagates display scanout status fail-closed.
+- [x] Keep the first XMB visual probe non-interactive: one VSH frame or a
+      precise first visual failure is enough before controller navigation,
+      menu audio, suspend/resume, and full cold-boot cadence. The current probe
+      pins the precise no-frame failure: `vshmain.prx` stops after 67
+      instructions at `scePaf` import index 3 / NID `0x03b20f85`, and the
+      debug presenter reports `NoLatchedFramebuffer`.
+- [x] Advance the first provider frontier by linking `vshmain.prx`'s `scePaf`
+      imports to the local `paf.prx` `scePaf` export table. With PAF loaded at
+      `0x08900000`, the old VSH boundary is bypassed and execution now stops
+      after 75 instructions at PAF's `ThreadManForUser` import index 31 / NID
+      `0x19cff145`, still with `NoLatchedFramebuffer`.
+- [x] Service the first PAF ThreadMan boundary enough to continue provider
+      bring-up. The probe models `sceKernelCreateLwMutex` by filling the
+      documented lightweight-mutex workarea and returning success, then models
+      `sceKernelCpuSuspendIntr` by returning a prior interrupt state. The next
+      pinned no-frame frontier is PAF's `Kernel_Library` import index 0 / NID
+      `0xa089eca4` (`sceKernelMemset`) after 30 more instructions.
 - **M5a — Commercial loader gate.** Encrypted commercial EBOOT accepted,
   real decryption path, user entry reached, first syscall completes.
 - **M5b — First rendered commercial frame.** A title not requiring full ME
@@ -1784,7 +2402,7 @@ shapes.
 
 ## 8. Remaining risks & open questions
 
-### Parked 2026-08-01 — verified state at the end of the admission burndown
+### Parked 2026-08-01 — verified state, with 2026-08-09 burndown updates
 
 Measured or read directly, not inferred. Recorded here because a later reader
 would otherwise have to rediscover each one.
@@ -1801,11 +2419,18 @@ would otherwise have to rediscover each one.
   benchmarks measure *against*. The admission tranches below added rows under
   that ABI; they did not freeze it. §5's claim that the ABI "is designed from
   P0's winner" describes intended sequencing that has not happened.
-- **Two P0 gate items are absent, not partial.** `candidate_cache.cpp` contains
-  no ambiguity-detection or deoptimise path, so the gate's "or detects ambiguity
-  and deoptimizes" half is unimplemented in the candidate model. Delay-slot and
-  interrupt-adjacent cache-op ordering — an explicit trace-coverage requirement —
-  is deliberately unmodelled and deferred to M0 by the crucible's README.
+- **One P0 trace class remains absent, and candidate ambiguity coverage is
+  narrow.** The 2026-08-09 slice added transactional, pre-effect deoptimization
+  for crossing cached scalars, exact one-replay enforcement, nonzero randomized
+  differential coverage, and visible benchmark counters. This proves the
+  structural fast-path guard inside the configured model; it does not resolve
+  provisional geometry/replacement behavior or freeze the ABI. Crucible
+  strict/candidate traces cover structural `CacheOperation` visibility and
+  deoptimization, not CPU delay-slot or IRQ scheduling; the M0
+  interpreter/runtime/captured-dispatcher tests now cover those frontiers
+  (one pre-effect barrier, zero CACHE retirement, due-event/eligible-IRQ
+  precedence). None of this identifies a CACHE selector or resolves hardware
+  cache-state/cross-agent semantics.
 - **There is no production build yet, and that is deliberate rather than
   broken.** `recompiler/CMakeLists.txt` and `runtime/CMakeLists.txt` do not
   exist, so the `psprecomp-fw`, `psprecomp-game`, and `psp-runtime` targets the
@@ -1813,27 +2438,34 @@ would otherwise have to rediscover each one.
   file checks for each subdirectory file *before* adding it and fails with a
   named `FATAL_ERROR` if full mode is requested without it, and `build.ps1`
   defaults to `PSPRECOMP_FOUNDATION_ONLY=ON`, which is why everything builds and
-  the suite passes without touching that path. The consequence to keep in view is
-  that the project currently consists of foundation libraries plus tests, with no
-  machine boot loop: `CooperativeScheduler` is instantiated in exactly one place
-  in the whole tree, the corpus harness.
-- **The compiled dispatcher is not wired into anything that runs.**
-  `compiled_dispatcher` is referenced only by its own build file, its own source,
-  and tests; nothing in `scheduler.cpp` or the corpus runner calls it. Nor is
-  there a production producer for what it consumes — no production code
-  constructs a `CompiledBlockRegistry`, a `CompiledProgramAdapter`, or a
-  manifest. The emission library `emit_rooted_compiled_program_c` is marked
-  `ROLE SHIPPING`, but its only caller in the tree is a test generator, and the
-  only manifests that exist are hand-authored inside those generators. So every
-  compiled-tier admission this burndown landed is exercised by tests, not by a
-  running system.
-- **Smallest honest first step toward that**, if it is wanted before M1: extend
-  the corpus runner, which already owns the one `CooperativeScheduler`, with an
-  additive opt-in entry point that drives `SingleMainCompiledDispatcher::run()`
-  over a fixture that already has a generated manifest, and assert the result is
-  byte-identical to the interpreter-only path on the same sha256-pinned fixture.
-  That reuses existing cosim machinery and stays reversible. It is explicitly not
-  a claim on M1, which requires lockstep parity over the whole corpus.
+  the suite passes without touching that path. The project still consists of
+  foundation libraries plus tests, with no machine boot loop. A 2026-08-09
+  DEV_ORACLE topology probe now owns a locked profile, memory, CPU contexts,
+  scheduler, interpreter, watchdog, and non-destructive report for one exact
+  three-word sealed input. A separate DEV_ORACLE host-loader session now pins
+  the real `icache.prx` raw and canonical relocated identities independently,
+  transfers its loaded image through the sealed `MemoryAdapter`, and retires
+  31 instructions before the exact unserviced `ThreadManForUser` CreateThread
+  import. Its inspection API exposes copied metadata only, and unhandled
+  scheduler events reject before effects. These close lifecycle and real-PRX
+  pre-execution seams. A separate shipping-core primitive now authenticates and
+  atomically admits the source-owned no-import lifecycle PRX into already-sealed
+  memory at a scheduler-certified quiescent frontier, recording a fresh module
+  instance/epoch. It still does not execute that module or provide resident
+  linking, imports, module threads, guest LoadCore, unload/reload, compiled
+  promotion, the missing loader-owned `psp-runtime`, or production target
+  topology.
+- **The first generated-manifest dispatcher bridge now runs, but remains
+  test-scoped.** The 2026-08-09 opt-in corpus route imports the generated,
+  versioned `cpu_branch` manifest through the data-only registry, verifies it
+  against the SHA-256-pinned prepared artifact, and drives
+  `SingleMainCompiledDispatcher` beside the interpreter through all nine sealed
+  output services. Cycle-keyed checkpoints, exact post-service comparisons,
+  identity rejection, budget boundaries, and a faulty-adapter divergence are
+  tested. This completes the smallest pre-M1 integration experiment; it is not
+  a production machine loop, general manifest discovery path, or whole-corpus
+  M1 parity claim. Generated execution is still reached through the corpus
+  harness, and broader compiled-tier admission remains open.
 - **Trapping ADD/SUB landed, replay verified** (merged from
   `wip/trapping-arith-replay`). The interim failure was a fixture gap rather than
   a defect, and is worth remembering as a diagnostic pattern: the captured fetch
@@ -2009,10 +2641,14 @@ Everything the project consumes end-to-end, by source. Three classes:
 - [x] **host C/C++**: gcc (MinGW), cmake, ninja, make, git — present.
 - [ ] **tcc (TinyCC)** — the toolchain-free shard tier (D2/D11). Build or
       vendor; bundled beside shipping binaries. Absent — to install.
-- [ ] **pspdev / PSP toolchain (mips-allegrex gcc + PSPSDK)** — needed to
-      *build* homebrew and pspautotests payloads. Absent (devkitPro present
-      but is not pspdev). Install from github.com/pspdev/pspdev. Blocks
-      producing the M3/M4 test binaries and building pspautotests.
+- [x] **pspdev / PSP toolchain (mips-allegrex gcc + PSPSDK)** — an exact
+      Linux/amd64 `pspdev/pspdev:v20260701` container manifest and its PSPDEV /
+      PSPSDK source revisions are pinned in
+      `tools/psp/m4a_fixtures/toolchain.lock.json`. The source-owned
+      no-import lifecycle and CPU framebuffer-writer fixtures reproduce under
+      that digest without installing a host toolchain. This provides build
+      tooling; it does not provide display MMIO/timing, PSP service behavior,
+      or a rendered frame.
 - [ ] **rabbitizer** (MIPS disassembler) — decoder-parity differential
       audit (family uses it). Absent — vendor into `recompiler/lib/`.
 - [ ] **Ghidra + MIPS** — RE/annotation (template `GHIDRA.MD`). Absent —
@@ -2030,7 +2666,13 @@ Everything the project consumes end-to-end, by source. Three classes:
       payloads to run pre-kernel (M0), then through compiled/cosim (M1).
 - [ ] **[MAKE] Homebrew test binaries** — hello-world PRX (M3),
       framebuffer-blit (M4a), GE cube (M4b): buildable with pspdev or
-      downloadable prebuilt. No licensing issue.
+      downloadable prebuilt. No licensing issue. Source-owned no-import
+      lifecycle and CPU-only framebuffer-write seeds now build reproducibly;
+      the framebuffer seed also executes through the opt-in admission lane to
+      its post-store VRAM boundary with cache/VRAM witness coverage and a
+      latched deterministic PPM over physical VRAM. It still neither performs
+      nor claims a display-buffer swap. Import execution and the display/GE
+      fixtures remain open.
 - [ ] **[MAKE] Memory Stick image** — a host directory / FAT image standing
       in for the stick (savedata). Generated, not obtained.
 - [ ] **[MAKE] The recompiler + runtime + P0 crucible** — this project.

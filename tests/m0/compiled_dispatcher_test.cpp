@@ -53,7 +53,8 @@ class TestMemory final : public pcpu::Memory {
   }
 
   pcpu::MemoryCapabilityStatus dispatch_barrier(
-      pcpu::MemoryBarrierReason) noexcept override {
+      const pcpu::MemoryBarrierReason reason) noexcept override {
+    barrier_reasons.push_back(reason);
     capture_pending = false;
     active_owner = nullptr;
     return pcpu::MemoryCapabilityStatus::Success;
@@ -208,6 +209,7 @@ class TestMemory final : public pcpu::Memory {
   pcpu::MemoryFaultKind fetch_fault_kind{pcpu::MemoryFaultKind::BusError};
   std::uint32_t fetch_fault_address{};
   bool capture_enabled{};
+  std::vector<pcpu::MemoryBarrierReason> barrier_reasons;
   bool capture_pending{};
   const void* captured_owner{};
   const pcpu::CapturedFetchTicket* captured_ticket{};
@@ -279,6 +281,8 @@ enum class AdapterMode {
   MutatedFetchExpected,
   UnsupportedLikely,
   UnsupportedUnknown,
+  UnsupportedCache,
+  UnsupportedCacheInDelaySlot,
   MisalignedStore,
   MisalignedStoreInDelaySlot,
   MismatchedStoreCall,
@@ -319,7 +323,8 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
     if (mode == AdapterMode::ControlInDelaySlot ||
         mode == AdapterMode::FetchFaultInDelaySlot ||
         mode == AdapterMode::MisalignedStoreInDelaySlot ||
-        mode == AdapterMode::MisalignedLoadInDelaySlot) {
+        mode == AdapterMode::MisalignedLoadInDelaySlot ||
+        mode == AdapterMode::UnsupportedCacheInDelaySlot) {
       descriptor.entry_next_pc = kEntry + 0x100U;
       descriptor.entry_in_delay_slot = 1U;
       descriptor.entry_delay_slot_owner_pc = kEntry - 4U;
@@ -395,6 +400,9 @@ class TestProgram final : public pdispatch::CompiledProgramAdapter {
       expected = UINT32_C(0x50000000);  // beql zero,zero,0
     } else if (mode == AdapterMode::UnsupportedUnknown) {
       expected = UINT32_C(0xffffffff);
+    } else if (mode == AdapterMode::UnsupportedCache ||
+               mode == AdapterMode::UnsupportedCacheInDelaySlot) {
+      expected = UINT32_C(0xbc080000);
     } else if (mode == AdapterMode::MisalignedStore ||
                mode == AdapterMode::MisalignedStoreInDelaySlot ||
                mode == AdapterMode::MismatchedStoreCall ||
@@ -702,7 +710,8 @@ struct Fixture final {
         registry({mode == AdapterMode::ControlInDelaySlot ||
                            mode == AdapterMode::FetchFaultInDelaySlot ||
                            mode == AdapterMode::MisalignedStoreInDelaySlot ||
-                           mode == AdapterMode::MisalignedLoadInDelaySlot
+                           mode == AdapterMode::MisalignedLoadInDelaySlot ||
+                           mode == AdapterMode::UnsupportedCacheInDelaySlot
                        ? delay_artifact()
                        : artifact()}),
         program(mode, id),
@@ -739,7 +748,8 @@ struct Fixture final {
     if (mode == AdapterMode::ControlInDelaySlot ||
         mode == AdapterMode::FetchFaultInDelaySlot ||
         mode == AdapterMode::MisalignedStoreInDelaySlot ||
-        mode == AdapterMode::MisalignedLoadInDelaySlot) {
+        mode == AdapterMode::MisalignedLoadInDelaySlot ||
+        mode == AdapterMode::UnsupportedCacheInDelaySlot) {
       main.next_pc = kEntry + 0x100U;
       main.in_delay_slot = true;
       main.delay_slot_owner_pc = kEntry - 4U;
@@ -1443,6 +1453,78 @@ void test_equal_word_capture_unsupported_and_likely_replays() {
               likely.main.in_delay_slot &&
               likely.main.delay_slot_owner_pc == kEntry,
           "captured branch-likely did not replay after fetch-before-decode");
+}
+
+void test_captured_cache_replays_pre_effect_ordering() {
+  constexpr std::uint32_t kCache = UINT32_C(0xbc080000);
+  Fixture fixture(AdapterMode::UnsupportedCache);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.words[kEntry] = kCache;
+
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.words[kEntry] = kCache;
+  const auto expected_step = fixture.interpreter.step(expected, expected_memory);
+  require(expected_step.status == pcpu::StepStatus::Faulted &&
+              expected.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
+          "direct CACHE ordering oracle did not fail closed");
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CpuFault &&
+              result.instructions == 0U &&
+              result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION &&
+              result.compiled_exit.raw_word == kCache &&
+              result.compiled_exit.expected_word == kCache &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U &&
+              fixture.memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              fixture.memory.active_owner == nullptr,
+          "compiled CACHE did not deopt/replay exactly once before effects");
+}
+
+void test_captured_cache_in_delay_slot_replays_coherent_frontier() {
+  constexpr std::uint32_t kCache = UINT32_C(0xbc080000);
+  Fixture fixture(AdapterMode::UnsupportedCacheInDelaySlot);
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.memory.words[kEntry] = kCache;
+
+  auto expected = fixture.main;
+  TestMemory expected_memory;
+  expected_memory.words[kEntry] = kCache;
+  const auto expected_step = fixture.interpreter.step(expected, expected_memory);
+  require(expected_step.status == pcpu::StepStatus::Faulted &&
+              expected.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              expected.pc == kEntry && expected.next_pc == kEntry + 0x100U &&
+              expected.in_delay_slot &&
+              expected.delay_slot_owner_pc == kEntry - 4U &&
+              expected_memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation},
+          "direct delay-slot CACHE oracle did not preserve its frontier");
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::CpuFault &&
+              result.instructions == 0U && fixture.program.calls == 1U &&
+              result.compiled_exit.reason ==
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION &&
+              result.compiled_exit.raw_word == kCache &&
+              result.compiled_exit.expected_word == kCache &&
+              pcpu::same_cpu_state(fixture.main, expected) &&
+              fixture.memory.fetches == 1U &&
+              fixture.memory.accepted_fetches == 1U &&
+              fixture.memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              !fixture.memory.capture_pending &&
+              fixture.memory.active_owner == nullptr,
+          "captured delay-slot CACHE did not replay exactly once pre-effect");
 }
 
 void test_captured_fetch_and_content_precede_expected_decode() {
@@ -2349,6 +2431,8 @@ int main() {
   test_captured_fetch_fault_accept_mismatch_is_protocol_error();
   test_fetch_fault_without_capture_stays_terminal();
   test_equal_word_capture_unsupported_and_likely_replays();
+  test_captured_cache_replays_pre_effect_ordering();
+  test_captured_cache_in_delay_slot_replays_coherent_frontier();
   test_captured_fetch_and_content_precede_expected_decode();
   test_captured_misaligned_sw_matches_interpreter();
   test_captured_misaligned_sw_retires_before_due_event();

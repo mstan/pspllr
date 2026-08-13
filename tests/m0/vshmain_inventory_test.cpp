@@ -1,0 +1,617 @@
+#include "prx_loader.hpp"
+#include "display_debug_presenter.hpp"
+#include "firmware_asset_path.hpp"
+#include "import_boundary.hpp"
+#include "interpreter.hpp"
+#include "memory_adapter.hpp"
+#include "profile.hpp"
+#include "prx_linker.hpp"
+#include "scheduler.hpp"
+#include "sha256.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <fstream>
+#include <iterator>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+namespace pb = psprecomp::baremetal;
+namespace pc = psprecomp::cpu;
+namespace pl = psprecomp::loadcore;
+namespace pm = psprecomp::machine;
+namespace pmem = psprecomp::memory;
+namespace pruntime = psprecomp::runtime;
+
+constexpr std::uint32_t kVshmainLoadAddress = 0x08804000U;
+constexpr std::uint32_t kPafLinkedLoadAddress = 0x08900000U;
+constexpr std::uint32_t kInitialStack = 0x09fff000U;
+constexpr std::uint32_t kInitialReturnSentinel = 0x0badf00dU;
+constexpr std::uint32_t kHarnessLwMutexUid = 0x501U;
+constexpr std::size_t kVshmainRawSize = 397158U;
+constexpr const char* kVshmainSha256 =
+    "dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f";
+constexpr std::size_t kPafRawSize = 1744980U;
+constexpr const char* kPafSha256 =
+    "699413b667199732af0b3cc2379ea65df0c4e2daa7727c6d1bbb757df0160417";
+constexpr std::uint32_t kFirstVshmainPafNid = 0x03b20f85U;
+constexpr std::size_t kTopmenuPluginRcoRawSize = 38716U;
+constexpr const char* kTopmenuPluginRcoSha256 =
+    "6d643ef7ab35636e83abee548b0a4371d9f4c12910fb7ed2b46ec0e9b1603dff";
+constexpr std::size_t kLatinFontRawSize = 69108U;
+constexpr const char* kLatinFontSha256 =
+    "9caade8e32074501b721277946a9056585ba92090842db5976339591c0f5b595";
+
+struct LibraryInventory final {
+  std::string_view name;
+  std::size_t functions{};
+  std::size_t variables{};
+  std::uint8_t entry_words{};
+};
+
+class LinkedVshPafImportBoundary final : public pc::InstructionBoundary {
+ public:
+  LinkedVshPafImportBoundary(const pb::LoadedPrx& vshmain,
+                             const pb::LoadedPrx& paf) noexcept
+      : vshmain_(vshmain), paf_(paf) {}
+
+  bool stop_before(const pc::CoreId core,
+                   const pc::CpuState& state) noexcept override {
+    if (core != pc::CoreId::Main) return false;
+    return stop_inside(paf_, "paf.prx", {}, state.pc) ||
+           stop_inside(vshmain_, "vshmain.prx", "scePaf", state.pc);
+  }
+
+  [[nodiscard]] const char* module() const noexcept { return module_; }
+  [[nodiscard]] const pb::ImportLibrary* library() const noexcept {
+    return library_;
+  }
+  [[nodiscard]] std::size_t function_index() const noexcept {
+    return function_index_;
+  }
+  [[nodiscard]] std::uint32_t function_nid() const noexcept {
+    return library_ == nullptr ? 0U : library_->function_nids[function_index_];
+  }
+
+ private:
+  bool stop_inside(const pb::LoadedPrx& loaded, const char* const module,
+                   const std::string_view skipped_library,
+                   const std::uint32_t pc) noexcept {
+    for (const auto& library : loaded.imports) {
+      if (!skipped_library.empty() && library.name == skipped_library) {
+        continue;
+      }
+      for (std::size_t index = 0U; index < library.function_nids.size();
+           ++index) {
+        const auto stub = static_cast<std::uint64_t>(library.function_stubs) +
+                          static_cast<std::uint64_t>(index) * 8U;
+        if (stub == pc) {
+          module_ = module;
+          library_ = &library;
+          function_index_ = index;
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  const pb::LoadedPrx& vshmain_;
+  const pb::LoadedPrx& paf_;
+  const char* module_{};
+  const pb::ImportLibrary* library_{};
+  std::size_t function_index_{};
+};
+
+constexpr std::array<LibraryInventory, 40U> kVshmainImports{{
+    {"sceGe_user", 3U, 0U, 5U},
+    {"sceHttp", 5U, 0U, 5U},
+    {"sceNet", 2U, 0U, 5U},
+    {"sceNetInet", 2U, 0U, 5U},
+    {"sceNetResolver", 2U, 0U, 5U},
+    {"sceNetApctl", 2U, 0U, 5U},
+    {"sceNetAdhocctl", 2U, 0U, 5U},
+    {"sceNp", 2U, 0U, 5U},
+    {"sceNpAuth", 2U, 0U, 5U},
+    {"sceNpService", 2U, 0U, 5U},
+    {"sceNpCommerce2", 2U, 0U, 5U},
+    {"sceNpCommerce2Store", 2U, 0U, 5U},
+    {"sceNpCommerce2RegCam", 2U, 0U, 5U},
+    {"scePspNpDrm_user", 1U, 0U, 5U},
+    {"sceOpenPSID", 1U, 0U, 5U},
+    {"sceSsl", 2U, 0U, 5U},
+    {"sceUtility_netparam_internal", 3U, 0U, 5U},
+    {"sceResmgr", 1U, 0U, 5U},
+    {"sceMlnBridge", 1U, 0U, 5U},
+    {"SysMemUserForUser", 6U, 0U, 5U},
+    {"sceDisplay", 1U, 0U, 5U},
+    {"sceReg", 11U, 0U, 5U},
+    {"sceRtc", 9U, 0U, 5U},
+    {"sceUsb", 4U, 0U, 5U},
+    {"sceVshBridge", 68U, 0U, 5U},
+    {"sceVshCommonGui", 22U, 0U, 5U},
+    {"sceVshCommonUtil", 21U, 1U, 6U},
+    {"scePaf", 251U, 6U, 6U},
+    {"sceMpeg", 2U, 0U, 5U},
+    {"sceAtrac3plus", 1U, 0U, 5U},
+    {"sceCtrl", 1U, 0U, 5U},
+    {"scePower", 7U, 0U, 5U},
+    {"sceVaudio", 1U, 0U, 5U},
+    {"sceUmdUser", 5U, 0U, 5U},
+    {"IoFileMgrForUser", 16U, 0U, 5U},
+    {"Kernel_Library", 6U, 0U, 5U},
+    {"ModuleMgrForUser", 3U, 0U, 5U},
+    {"sceSuspendForUser", 2U, 0U, 5U},
+    {"ThreadManForUser", 24U, 0U, 5U},
+    {"UtilsForUser", 1U, 0U, 5U},
+}};
+
+void check(const bool condition, const std::string& message) {
+  if (!condition) {
+    throw std::runtime_error(message);
+  }
+}
+
+std::vector<std::uint8_t> read_all(const std::string& path) {
+  std::ifstream input(path, std::ios::binary);
+  if (!input) {
+    throw std::runtime_error("could not open " + path);
+  }
+  return {std::istreambuf_iterator<char>(input),
+          std::istreambuf_iterator<char>()};
+}
+
+void resume_from_import(pc::CpuState& state, const std::uint32_t return_value) {
+  const auto link = state.read_gpr(31U);
+  state.write_gpr(2U, return_value);
+  state.pc = link;
+  state.next_pc = link + 4U;
+  state.in_delay_slot = false;
+  state.delay_slot_owner_pc = 0U;
+}
+
+void write_guest_u32(pmem::MachineMemory& memory, const pc::CpuState& state,
+                     const std::uint32_t address,
+                     const std::uint32_t value) {
+  pc::MemoryFault fault;
+  check(memory.cpu_write(state, address, value, 4U, fault),
+        "could not write guest u32: " + fault.message);
+}
+
+void service_lwmutex_create(pmem::MachineMemory& memory, pc::CpuState& state) {
+  const auto workarea = state.read_gpr(4U);
+  const auto attr = state.read_gpr(6U);
+  const auto initial_count = state.read_gpr(7U);
+  write_guest_u32(memory, state, workarea + 0U, initial_count);
+  write_guest_u32(memory, state, workarea + 4U, 0U);
+  write_guest_u32(memory, state, workarea + 8U, attr);
+  write_guest_u32(memory, state, workarea + 12U, 0U);
+  write_guest_u32(memory, state, workarea + 16U, kHarnessLwMutexUid);
+  write_guest_u32(memory, state, workarea + 20U, 0U);
+  write_guest_u32(memory, state, workarea + 24U, 0U);
+  write_guest_u32(memory, state, workarea + 28U, 0U);
+  resume_from_import(state, 0U);
+}
+
+void verify_vshmain_inventory() {
+#if defined(PSP_VSHMAIN_PRX)
+  const auto bytes = read_all(PSP_VSHMAIN_PRX);
+  check(bytes.size() == kVshmainRawSize, "vshmain.prx raw size drifted");
+  check(psprecomp::crypto::sha256(bytes).lower_hex() == kVshmainSha256,
+        "vshmain.prx raw SHA-256 drifted");
+
+  const auto loaded =
+      pb::PrxImage::parse(bytes, pb::RelocationDialect::loadcore)
+          .load(kVshmainLoadAddress);
+  check(loaded.entry == 0x088135f0U, "vshmain.prx entry drifted");
+  check(loaded.segments.size() == 2U, "vshmain.prx segment count drifted");
+  check(loaded.module_info.has_value() &&
+            loaded.module_info->name == "vsh_module",
+        "vshmain.prx module info drifted");
+  check(loaded.imports.size() == kVshmainImports.size(),
+        "vshmain.prx import-library count drifted");
+  std::size_t import_functions = 0U;
+  std::size_t import_variables = 0U;
+  for (std::size_t index = 0U; index < kVshmainImports.size(); ++index) {
+    const auto& expected = kVshmainImports[index];
+    const auto& actual = loaded.imports[index];
+    check(actual.name == expected.name,
+          "vshmain.prx import-library order/name drifted at index " +
+              std::to_string(index));
+    check(actual.function_nids.size() == expected.functions &&
+              actual.variable_nids.size() == expected.variables &&
+              actual.entry_length_words == expected.entry_words,
+          "vshmain.prx import-library inventory drifted for " + actual.name);
+    import_functions += actual.function_nids.size();
+    import_variables += actual.variable_nids.size();
+  }
+  check(import_functions == 501U && import_variables == 7U,
+        "vshmain.prx import NID aggregate drifted");
+  check(loaded.exports.size() == 2U, "vshmain.prx export-library count drifted");
+  check(!loaded.exports[0].name.has_value() &&
+            loaded.exports[0].function_nids.size() == 2U &&
+            loaded.exports[0].variable_nids.size() == 3U,
+        "vshmain.prx anonymous export inventory drifted");
+  check(loaded.exports[1].name.has_value() &&
+            *loaded.exports[1].name == "vsh" &&
+            loaded.exports[1].function_nids.size() == 164U &&
+            loaded.exports[1].variable_nids.size() == 1U,
+        "vshmain.prx named export inventory drifted");
+#else
+  std::cout << "vshmain inventory test skipped; PSP_VSHMAIN_PRX is not set\n";
+#endif
+}
+
+void probe_vshmain_first_boundary() {
+#if defined(PSP_VSHMAIN_PRX)
+  const auto bytes = read_all(PSP_VSHMAIN_PRX);
+  auto loaded = pb::PrxImage::parse(bytes, pb::RelocationDialect::loadcore)
+                    .load(kVshmainLoadAddress);
+  auto memory =
+      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
+  auto adapter = pl::MemoryAdapter::create(memory);
+  adapter->attach(loaded);
+  adapter->seal();
+
+  pc::CpuState main(pc::CoreId::Main, loaded.entry, pc::EntryContext::PspProcess);
+  main.write_gpr(4U, 0U);
+  main.write_gpr(5U, 0U);
+  main.write_gpr(29U, kInitialStack);
+  main.write_gpr(31U, kInitialReturnSentinel);
+  pc::CpuState media_engine(pc::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pc::Interpreter interpreter;
+  pc::CooperativeScheduler scheduler;
+  pb::PrxImportBoundary boundary(loaded);
+
+  const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
+                                     10000U, pc::InstructionTiming{}, nullptr,
+                                     &boundary);
+  const auto* library = boundary.library();
+  const auto reached_first_boundary =
+      summary.reason == pc::StopReason::InstructionBoundary &&
+      summary.instructions == 67U && library != nullptr &&
+      library->name == "scePaf" && boundary.function_index() == 3U &&
+      boundary.function_nid() == 0x03b20f85U && main.pc == 0x08843010U &&
+      main.read_gpr(31U) == 0x0880adf0U &&
+      main.read_gpr(4U) == 0x08860c44U &&
+      main.read_gpr(5U) == 0x0884aae0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0U;
+  if (!reached_first_boundary) {
+    std::cerr << "vshmain first boundary reason="
+              << static_cast<int>(summary.reason) << " instructions="
+              << summary.instructions
+              << " lib=" << (library == nullptr ? "<none>" : library->name)
+              << " index=" << boundary.function_index() << " nid=0x"
+              << std::hex << boundary.function_nid() << " pc=0x" << main.pc
+              << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << std::dec << '\n';
+  }
+  check(reached_first_boundary,
+        "vshmain.prx did not reach the pinned first scePaf boundary");
+#endif
+}
+
+void probe_noninteractive_xmb_visual_frontier() {
+#if defined(PSP_VSHMAIN_PRX)
+  const auto bytes = read_all(PSP_VSHMAIN_PRX);
+  auto loaded = pb::PrxImage::parse(bytes, pb::RelocationDialect::loadcore)
+                    .load(kVshmainLoadAddress);
+  auto memory =
+      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
+  auto adapter = pl::MemoryAdapter::create(memory);
+  adapter->attach(loaded);
+  adapter->seal();
+
+  pc::CpuState main(pc::CoreId::Main, loaded.entry, pc::EntryContext::PspProcess);
+  main.write_gpr(4U, 0U);
+  main.write_gpr(5U, 0U);
+  main.write_gpr(29U, kInitialStack);
+  main.write_gpr(31U, kInitialReturnSentinel);
+  pc::CpuState media_engine(pc::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pc::Interpreter interpreter;
+  pc::CooperativeScheduler scheduler;
+  pb::PrxImportBoundary boundary(loaded);
+  pruntime::RuntimeDisplaySurface display;
+
+  const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
+                                     10000U, pc::InstructionTiming{}, nullptr,
+                                     &boundary);
+  const auto* library = boundary.library();
+  const auto debug_frame = pruntime::present_latched_bmp(display, *memory);
+  check(summary.reason == pc::StopReason::InstructionBoundary &&
+            summary.instructions == 67U && library != nullptr &&
+            library->name == "scePaf" && boundary.function_index() == 3U &&
+            boundary.function_nid() == kFirstVshmainPafNid &&
+            main.pc == 0x08843010U &&
+            debug_frame.status ==
+                psprecomp::display::DisplayControllerStatus::NoLatchedFramebuffer &&
+            debug_frame.bmp.empty(),
+        "non-interactive XMB visual probe no longer stops at first PAF "
+        "boundary without a latched frame");
+#else
+  std::cout << "non-interactive XMB visual probe skipped; "
+               "PSP_VSHMAIN_PRX is not set\n";
+#endif
+}
+
+void probe_vshmain_with_linked_paf_provider_frontier() {
+#if defined(PSP_VSHMAIN_PRX) && defined(PSP_PAF_PRX)
+  auto vshmain =
+      pb::PrxImage::parse(read_all(PSP_VSHMAIN_PRX),
+                          pb::RelocationDialect::loadcore)
+          .load(kVshmainLoadAddress);
+  auto paf = pb::PrxImage::parse(read_all(PSP_PAF_PRX),
+                                 pb::RelocationDialect::loadcore)
+                 .load(kPafLinkedLoadAddress);
+
+  const auto vshmain_paf_import =
+      std::find_if(vshmain.imports.begin(), vshmain.imports.end(),
+                   [](const auto& library) { return library.name == "scePaf"; });
+  const auto paf_export =
+      std::find_if(paf.exports.begin(), paf.exports.end(),
+                   [](const auto& library) {
+                     return library.name.has_value() &&
+                            *library.name == "scePaf";
+                   });
+  check(vshmain_paf_import != vshmain.imports.end() &&
+            paf_export != paf.exports.end(),
+        "linked VSH/PAF probe lost its provider tables");
+  const auto import_index = static_cast<std::size_t>(
+      std::distance(vshmain.imports.begin(), vshmain_paf_import));
+  const pb::ResidentLibrary resident{&*paf_export, pb::LibraryPrivilege::user,
+                                     nullptr, nullptr};
+  const auto function_report =
+      pb::link_function_imports(vshmain, import_index,
+                                pb::LibraryPrivilege::user, {resident});
+  check(function_report.status == pb::FunctionLinkStatus::linked &&
+            function_report.direct_stubs == 251U &&
+            function_report.unresolved_stubs == 0U &&
+            function_report.pending_variable_stubs == 6U,
+        "vshmain scePaf function imports did not link to paf.prx");
+  auto variables = pb::prepare_variable_relocations(
+      vshmain, import_index, resident, pb::LibraryPrivilege::user,
+      pb::VariableRelocationMode::link);
+  check(variables.status() == pb::VariableRelocationStatus::applied &&
+            variables.report().variable_stubs == 6U,
+        "vshmain scePaf variable imports did not prepare against paf.prx");
+  const auto variable_report =
+      pb::apply_prepared_variable_relocations(vshmain, variables);
+  check(variable_report.status == pb::VariableRelocationStatus::applied &&
+            variable_report.variable_stubs == 6U,
+        "vshmain scePaf variable imports did not apply against paf.prx");
+
+  auto memory =
+      std::make_shared<pmem::MachineMemory>(pm::MachineProfile::locked_01g_661(0U));
+  auto adapter = pl::MemoryAdapter::create(memory);
+  adapter->attach(vshmain);
+  adapter->attach(paf);
+  adapter->seal();
+
+  pc::CpuState main(pc::CoreId::Main, vshmain.entry,
+                    pc::EntryContext::PspProcess);
+  main.write_gpr(4U, 0U);
+  main.write_gpr(5U, 0U);
+  main.write_gpr(29U, kInitialStack);
+  main.write_gpr(31U, kInitialReturnSentinel);
+  pc::CpuState media_engine(pc::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pc::Interpreter interpreter;
+  pc::CooperativeScheduler scheduler;
+  LinkedVshPafImportBoundary linked_boundary(vshmain, paf);
+  pruntime::RuntimeDisplaySurface display;
+
+  const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
+                                     10000U, pc::InstructionTiming{}, nullptr,
+                                     &linked_boundary);
+  const auto* library = linked_boundary.library();
+  const auto debug_frame = pruntime::present_latched_bmp(display, *memory);
+  const auto reached_linked_frontier =
+      summary.reason == pc::StopReason::InstructionBoundary &&
+      summary.instructions == 75U &&
+      library != nullptr && library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 31U &&
+      linked_boundary.function_nid() == 0x19cff145U &&
+      main.pc == 0x08a5bafcU &&
+      main.read_gpr(31U) == 0x08a2f49cU &&
+      main.read_gpr(4U) == 0x08860c44U &&
+      main.read_gpr(5U) == 0x0884aae0U &&
+      main.read_gpr(6U) == 0x300U && main.read_gpr(7U) == 0U &&
+      debug_frame.status ==
+          psprecomp::display::DisplayControllerStatus::NoLatchedFramebuffer &&
+      debug_frame.bmp.empty();
+  if (!reached_linked_frontier) {
+    std::cerr << "linked VSH/PAF frontier reason="
+              << static_cast<int>(summary.reason)
+              << " instructions=" << summary.instructions
+              << " lib=" << (library == nullptr ? "<none>" : library->name)
+              << " index=" << linked_boundary.function_index() << " nid=0x"
+              << std::hex << linked_boundary.function_nid() << " pc=0x"
+              << main.pc << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << std::dec << '\n';
+  }
+  check(reached_linked_frontier,
+        "linked VSH/PAF probe did not reach pinned ThreadMan no-frame frontier");
+  service_lwmutex_create(*memory, main);
+  const auto after_lwmutex =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  const auto* after_lwmutex_library = linked_boundary.library();
+  const auto reached_suspend_intr =
+      after_lwmutex.reason == pc::StopReason::InstructionBoundary &&
+      after_lwmutex.instructions == 57U && after_lwmutex_library != nullptr &&
+      after_lwmutex_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c0f0U &&
+      main.read_gpr(4U) == 0U && main.read_gpr(5U) == 0x850000U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0x850000U;
+  if (!reached_suspend_intr) {
+    std::cerr << "after PAF LwMutex frontier reason="
+              << static_cast<int>(after_lwmutex.reason)
+              << " instructions=" << after_lwmutex.instructions
+              << " lib="
+              << (after_lwmutex_library == nullptr
+                      ? "<none>"
+                      : after_lwmutex_library->name)
+              << " index=" << linked_boundary.function_index() << " nid=0x"
+              << std::hex << linked_boundary.function_nid() << " pc=0x"
+              << main.pc << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << std::dec << '\n';
+  }
+  check(reached_suspend_intr,
+        "serviced PAF LwMutex probe did not reach pinned CpuSuspendIntr "
+        "frontier");
+  resume_from_import(main, 1U);
+  const auto after_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  const auto* after_suspend_library = linked_boundary.library();
+  const auto reached_memset =
+      after_suspend.reason == pc::StopReason::InstructionBoundary &&
+      after_suspend.instructions == 30U && after_suspend_library != nullptr &&
+      after_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a3ab2cU &&
+      main.read_gpr(4U) == 0x08a94734U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x380U && main.read_gpr(7U) == 0x08a94ab4U;
+  if (!reached_memset) {
+    std::cerr << "after PAF CpuSuspendIntr frontier reason="
+              << static_cast<int>(after_suspend.reason)
+              << " instructions=" << after_suspend.instructions
+              << " lib="
+              << (after_suspend_library == nullptr
+                      ? "<none>"
+                      : after_suspend_library->name)
+              << " index=" << linked_boundary.function_index() << " nid=0x"
+              << std::hex << linked_boundary.function_nid() << " pc=0x"
+              << main.pc << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << std::dec << '\n';
+  }
+  check(reached_memset,
+        "serviced PAF CpuSuspendIntr probe did not reach pinned memset "
+        "frontier");
+#else
+  std::cout << "linked VSH/PAF probe skipped; PSP_VSHMAIN_PRX or "
+               "PSP_PAF_PRX is not set\n";
+#endif
+}
+
+void verify_paf_provider_inventory() {
+#if defined(PSP_PAF_PRX)
+  const auto bytes = read_all(PSP_PAF_PRX);
+  check(bytes.size() == kPafRawSize, "paf.prx raw size drifted");
+  check(psprecomp::crypto::sha256(bytes).lower_hex() == kPafSha256,
+        "paf.prx raw SHA-256 drifted");
+
+  const auto loaded =
+      pb::PrxImage::parse(bytes, pb::RelocationDialect::loadcore)
+          .load(kVshmainLoadAddress);
+  bool exports_first_vshmain_paf_nid = false;
+  check(loaded.entry == 0x08837f04U, "paf.prx entry drifted");
+  check(loaded.segments.size() == 2U, "paf.prx segment count drifted");
+  check(loaded.imports.size() == 18U,
+        "paf.prx import-library count drifted");
+  check(loaded.exports.size() == 2U,
+        "paf.prx export-library count drifted");
+  check(loaded.module_info.has_value() &&
+            loaded.module_info->name == "scePaf_Module",
+        "paf.prx module info drifted");
+  for (const auto& library : loaded.exports) {
+    exports_first_vshmain_paf_nid =
+        exports_first_vshmain_paf_nid ||
+        std::find(library.function_nids.begin(), library.function_nids.end(),
+                  kFirstVshmainPafNid) != library.function_nids.end();
+  }
+  check(!loaded.exports[0].name.has_value() &&
+            loaded.exports[0].function_nids.size() == 2U &&
+            loaded.exports[0].variable_nids.size() == 3U,
+        "paf.prx anonymous export inventory drifted");
+  check(loaded.exports[1].name.has_value() &&
+            *loaded.exports[1].name == "scePaf" &&
+            loaded.exports[1].function_nids.size() == 1078U &&
+            loaded.exports[1].variable_nids.size() == 24U,
+        "paf.prx scePaf export inventory drifted");
+  check(exports_first_vshmain_paf_nid,
+        "paf.prx no longer exports the first vshmain scePaf NID");
+#else
+  std::cout << "PAF provider inventory skipped; PSP_PAF_PRX is not set\n";
+#endif
+}
+
+void verify_flash0_resource_routing() {
+#if defined(PSP_FIRMWARE_FLASH0)
+  pruntime::Flash0HostPathRouter router(PSP_FIRMWARE_FLASH0);
+
+  const auto topmenu =
+      router.read_file("flash0:/vsh/resource/topmenu_plugin.rco");
+  check(topmenu.status == pruntime::Flash0HostPathStatus::Ok,
+        "flash0 topmenu_plugin.rco did not resolve/read");
+  check(topmenu.bytes.size() == kTopmenuPluginRcoRawSize,
+        "flash0 topmenu_plugin.rco size drifted");
+  check(psprecomp::crypto::sha256(topmenu.bytes).lower_hex() ==
+            kTopmenuPluginRcoSha256,
+        "flash0 topmenu_plugin.rco SHA-256 drifted");
+
+  const auto latin_font = router.read_file("flash0:/font/ltn0.pgf");
+  check(latin_font.status == pruntime::Flash0HostPathStatus::Ok,
+        "flash0 ltn0.pgf did not resolve/read");
+  check(latin_font.bytes.size() == kLatinFontRawSize,
+        "flash0 ltn0.pgf size drifted");
+  check(psprecomp::crypto::sha256(latin_font.bytes).lower_hex() ==
+            kLatinFontSha256,
+        "flash0 ltn0.pgf SHA-256 drifted");
+
+  check(router.read_file("flash1:/vsh/resource/topmenu_plugin.rco").status ==
+            pruntime::Flash0HostPathStatus::UnsupportedDevice,
+        "flash0 router accepted a non-flash0 device");
+  check(router.read_file("flash0:/kd/init.prx").status ==
+            pruntime::Flash0HostPathStatus::UnsupportedFlash0Path,
+        "flash0 router accepted an unsupported Flash0 folder");
+  check(router.read_file("flash0:/vsh/resource/../module/vshmain.prx").status ==
+            pruntime::Flash0HostPathStatus::PathTraversal,
+        "flash0 router accepted traversal");
+  check(router.read_file("flash0:/vsh/resource/__missing__.rco").status ==
+            pruntime::Flash0HostPathStatus::MissingHostFile,
+        "flash0 router did not report missing supported resource file");
+#else
+  std::cout << "Flash0 VSH resource routing skipped; "
+               "PSP_FIRMWARE_FLASH0 is not set\n";
+#endif
+}
+
+}  // namespace
+
+int main() {
+  try {
+    verify_vshmain_inventory();
+    probe_vshmain_first_boundary();
+    probe_noninteractive_xmb_visual_frontier();
+    probe_vshmain_with_linked_paf_provider_frontier();
+    verify_paf_provider_inventory();
+    verify_flash0_resource_routing();
+    std::cout << "VSH main inventory tests passed\n";
+    return 0;
+  } catch (const std::exception& error) {
+    std::cerr << "VSH main inventory test failed: " << error.what() << '\n';
+    return 1;
+  }
+}

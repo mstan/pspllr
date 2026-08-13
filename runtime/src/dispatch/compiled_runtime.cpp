@@ -55,6 +55,7 @@ struct PspCompiledRuntime::Impl final {
   std::uint64_t invocation_retired{};
   pcpu::MemoryDispatchToken dispatch_token;
   pcpu::CachedStoreLease store_lease;
+  pcpu::CachedLoadLease load_lease;
   pcpu::CapturedFetchTicket captured_fetch_ticket;
   bool dispatch_claimed{};
   bool captured_fetch_pending{};
@@ -897,10 +898,20 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
       decoded.instruction != nullptr &&
       decoded.instruction->id == pallegrex::InstructionId::kSync &&
       dedicated_abi != DedicatedAbi::Barrier;
+  // CACHE has interpreter-only structural semantics: it first surrenders the
+  // ordering authority, then fails closed until HW-CACHE-001/-002 pin a
+  // selector. Never admit it into a generic compiled instruction transaction;
+  // that transaction would otherwise retire the decoded linear row without
+  // running the required barrier. Returning unsupported is the deterministic,
+  // pre-effect deopt/replay handoff to the authoritative interpreter.
+  const bool requires_interpreter_replay =
+      decoded.instruction != nullptr &&
+      decoded.instruction->id == pallegrex::InstructionId::kCache;
   if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
       decoded.instruction == nullptr ||
       !pallegrex::execution_gate(decoded, diagnostic) ||
       requires_dedicated_compiled_abi ||
+      requires_interpreter_replay ||
       !exact_likely_control_matches ||
       (exact_likely_control == ExactLikelyControl::None &&
        requires_delay_annul(decoded.instruction->control))) {
@@ -1661,12 +1672,42 @@ extern "C" int psprecomp_compiled_execute_main_lwc1(
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
     }
-    pcpu::MemoryFault memory_fault;
     std::uint32_t value = 0U;
-    if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
-      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
-                  static_cast<std::uint32_t>(memory_fault.kind),
-                  memory_fault.address);
+    bool leased = false;
+    if (impl.dispatch_claimed) {
+      const auto lease_status = impl.memory.acquire_cached_load_lease(
+          impl.dispatch_token, impl.state, address, 4U, impl.load_lease);
+      switch (lease_status) {
+        case pcpu::MemoryCapabilityStatus::Unsupported:
+          break;
+        case pcpu::MemoryCapabilityStatus::Rejected:
+          return fail(impl, *output,
+                      PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                      0U, address);
+        case pcpu::MemoryCapabilityStatus::Success:
+          leased = true;
+          break;
+        default:
+          return fail(impl, *output,
+                      PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                      0U, address);
+      }
+    }
+    if (leased) {
+      const auto read_status = impl.memory.read_cached_load_lease(
+          impl.dispatch_token, impl.load_lease, value);
+      if (read_status != pcpu::MemoryCapabilityStatus::Success) {
+        return fail(impl, *output,
+                    PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                    0U, address);
+      }
+    } else {
+      pcpu::MemoryFault memory_fault;
+      if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
+        return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                    static_cast<std::uint32_t>(memory_fault.kind),
+                    memory_fault.address);
+      }
     }
     if (require_active(impl, *output) == 0) return 0;
     // The loaded word is stored uninterpreted: no host floating-point
@@ -2958,12 +2999,42 @@ extern "C" int psprecomp_compiled_load_word_and_retire(
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED);
     }
-    pcpu::MemoryFault memory_fault;
     std::uint32_t value = 0U;
-    if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
-      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
-                  static_cast<std::uint32_t>(memory_fault.kind),
-                  memory_fault.address);
+    bool leased = false;
+    if (impl.dispatch_claimed) {
+      const auto lease_status = impl.memory.acquire_cached_load_lease(
+          impl.dispatch_token, impl.state, address, 4U, impl.load_lease);
+      switch (lease_status) {
+        case pcpu::MemoryCapabilityStatus::Unsupported:
+          break;
+        case pcpu::MemoryCapabilityStatus::Rejected:
+          return fail(impl, *output,
+                      PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                      0U, address);
+        case pcpu::MemoryCapabilityStatus::Success:
+          leased = true;
+          break;
+        default:
+          return fail(impl, *output,
+                      PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                      0U, address);
+      }
+    }
+    if (leased) {
+      if (impl.memory.read_cached_load_lease(impl.dispatch_token,
+                                              impl.load_lease, value) !=
+          pcpu::MemoryCapabilityStatus::Success) {
+        return fail(impl, *output,
+                    PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                    0U, address);
+      }
+    } else {
+      pcpu::MemoryFault memory_fault;
+      if (!impl.memory.load(impl.state, address, 4U, value, memory_fault)) {
+        return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_DATA_LOAD_FAULT,
+                    static_cast<std::uint32_t>(memory_fault.kind),
+                    memory_fault.address);
+      }
     }
     if (require_active(impl, *output) == 0)
       return 0;

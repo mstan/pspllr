@@ -1,0 +1,23 @@
+{
+  "schema": "psprecomp.pspdev-fixture-toolchain-lock.v1",
+  "resolved_utc": "2026-08-09T00:00:00Z",
+  "platform": "linux/amd64",
+  "container": {
+    "reference": "pspdev/pspdev:v20260701@sha256:c9f1e60e8635d4df5ea246981b7473cbf48a9cf8457c1735f787821a684957f2",
+    "manifest_digest": "sha256:c9f1e60e8635d4df5ea246981b7473cbf48a9cf8457c1735f787821a684957f2",
+    "config_digest": "sha256:5a57aac0a72a76ea762ed83f53a42d116b6f1cd3fffc2b19e2d2294c3208e3a1",
+    "source_url": "https://github.com/pspdev/pspdev"
+  },
+  "sources": [
+    {
+      "name": "pspdev toolchain builder",
+      "url": "https://github.com/pspdev/pspdev",
+      "revision": "8d581609506117f6c8fa77893a2f38e4ad4b39fe"
+    },
+    {
+      "name": "PSPSDK",
+      "url": "https://github.com/pspdev/pspsdk",
+      "revision": "314b2083f2e1eaf145fc5de342736336fe1f0148"
+    }
+  ]
+}

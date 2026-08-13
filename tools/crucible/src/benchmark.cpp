@@ -37,10 +37,22 @@ struct BenchResult {
   double milliseconds{};
   std::uint64_t checksum{};
   std::vector<std::uint8_t> ram;
+  pc::CandidateStats candidate_stats{};
+  bool has_candidate_stats{};
 };
+
+pc::CandidateStats subtract_stats(const pc::CandidateStats& after,
+                                  const pc::CandidateStats& before) {
+  return {after.fast_actions - before.fast_actions,
+          after.ambiguity_deopts - before.ambiguity_deopts,
+          after.slow_replays - before.slow_replays};
+}
 
 BenchResult run(pc::MemoryModel& model, const std::vector<pc::Action>& trace,
                 std::size_t repetitions) {
+  auto* const candidate = dynamic_cast<pc::CandidateMemoryModel*>(&model);
+  const auto before = candidate != nullptr ? candidate->candidate_stats()
+                                            : pc::CandidateStats{};
   std::uint64_t checksum = 1469598103934665603ULL;
   const auto start = std::chrono::steady_clock::now();
   for (std::size_t repeat = 0; repeat < repetitions; ++repeat) {
@@ -56,7 +68,11 @@ BenchResult run(pc::MemoryModel& model, const std::vector<pc::Action>& trace,
   checksum ^= terminal_digest;
   checksum *= 1099511628211ULL;
   return {std::chrono::duration<double, std::milli>(stop - start).count(),
-          checksum, model.physical_ram()};
+          checksum, model.physical_ram(),
+          candidate != nullptr ? subtract_stats(candidate->candidate_stats(),
+                                                before)
+                               : pc::CandidateStats{},
+          candidate != nullptr};
 }
 
 void append_copy(std::vector<pc::Action>& t, std::uint32_t source,
@@ -157,7 +173,8 @@ int main() {
             << repetitions << " repetitions/sample; order alternates)\n";
   std::cout << std::left << std::setw(25) << "workload" << std::right
             << std::setw(14) << "strict-ms" << std::setw(16) << "candidate-ms"
-            << std::setw(12) << "ratio" << '\n';
+            << std::setw(12) << "ratio" << std::setw(10) << "deopts"
+            << std::setw(10) << "replays" << '\n';
 
   bool valid = true;
   for (const auto& [name, trace] : workloads()) {
@@ -171,6 +188,8 @@ int main() {
     std::vector<double> strict_times;
     std::vector<double> candidate_times;
     bool same = true;
+    bool all_fast = true;
+    pc::CandidateStats candidate_stats{};
     for (std::size_t sample = 0; sample < samples; ++sample) {
       auto strict = pc::make_strict_model();
       auto candidate = pc::make_candidate_model();
@@ -185,6 +204,10 @@ int main() {
       }
       same &= strict_result.checksum == candidate_result.checksum &&
               strict_result.ram == candidate_result.ram;
+      all_fast &= candidate_result.has_candidate_stats &&
+                  candidate_result.candidate_stats.ambiguity_deopts == 0 &&
+                  candidate_result.candidate_stats.slow_replays == 0;
+      candidate_stats = candidate_result.candidate_stats;
       strict_times.push_back(strict_result.milliseconds);
       candidate_times.push_back(candidate_result.milliseconds);
     }
@@ -192,12 +215,15 @@ int main() {
     std::sort(candidate_times.begin(), candidate_times.end());
     const double strict_median = strict_times[samples / 2];
     const double candidate_median = candidate_times[samples / 2];
-    valid &= same;
+    valid &= same && all_fast;
     std::cout << std::left << std::setw(25) << name << std::right << std::fixed
               << std::setprecision(3) << std::setw(14) << strict_median
               << std::setw(16) << candidate_median << std::setw(12)
               << candidate_median / strict_median
-              << (same ? "" : "  MISMATCH") << '\n';
+              << std::setw(10) << candidate_stats.ambiguity_deopts
+              << std::setw(10) << candidate_stats.slow_replays
+              << (same ? (all_fast ? "" : "  DEOPT") : "  MISMATCH")
+              << '\n';
   }
   if (!valid) {
     std::cerr << "Benchmark correctness guard failed.\n";

@@ -163,6 +163,7 @@ void MemoryAdapter::update(
     const baremetal::LoadCoreCacheUpdate event) noexcept {
   if (!sealed_ || callback_faulted_) {
     callback_faulted_ = true;
+    memory_->latch_cache_callback_fault();
     return;
   }
   bool success = true;
@@ -198,6 +199,7 @@ void MemoryAdapter::update(
       break;
   }
   callback_faulted_ = callback_faulted_ || !success;
+  if (callback_faulted_) memory_->latch_cache_callback_fault();
 }
 
 }  // namespace psprecomp::loadcore

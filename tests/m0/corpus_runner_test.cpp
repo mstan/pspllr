@@ -3,12 +3,14 @@
 #include "scheduler.hpp"
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -46,6 +48,56 @@ std::string digest(const std::string& bytes) {
       std::vector<std::uint8_t>(bytes.begin(), bytes.end()));
 }
 
+const char* receipt_kind_name(const pcorpus::OutputBoundaryKind kind) {
+  switch (kind) {
+    case pcorpus::OutputBoundaryKind::Format:
+      return "format";
+    case pcorpus::OutputBoundaryKind::Character:
+      return "character";
+    case pcorpus::OutputBoundaryKind::String:
+      return "string";
+  }
+  return "invalid";
+}
+
+// The serialization is intentionally test-owned and independent of the
+// fixture descriptor: v1 followed by ordinal|kind|pc|return_pc|cycle records
+// in decimal, each LF-terminated.  This prevents a descriptor and execution
+// drift from attesting each other merely by retaining the same count.
+std::string canonical_receipt_digest(
+    const std::vector<pcorpus::OutputBoundaryReceipt>& receipts) {
+  std::string serialized = "psprecomp-output-receipts-v1\n";
+  for (const auto& receipt : receipts) {
+    serialized += std::to_string(receipt.ordinal);
+    serialized += '|';
+    serialized += receipt_kind_name(receipt.kind);
+    serialized += '|';
+    serialized += std::to_string(receipt.pc);
+    serialized += '|';
+    serialized += std::to_string(receipt.return_pc);
+    serialized += '|';
+    serialized += std::to_string(receipt.cycle);
+    serialized += '\n';
+  }
+  return digest(serialized);
+}
+
+bool same_output_receipts(
+    const std::vector<pcorpus::OutputBoundaryReceipt>& left,
+    const std::vector<pcorpus::OutputBoundaryReceipt>& right) {
+  if (left.size() != right.size()) return false;
+  for (std::size_t index = 0U; index < left.size(); ++index) {
+    if (left[index].ordinal != right[index].ordinal ||
+        left[index].kind != right[index].kind ||
+        left[index].pc != right[index].pc ||
+        left[index].return_pc != right[index].return_pc ||
+        left[index].cycle != right[index].cycle) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void check_completion_frontier(const pcorpus::RunResult& result,
                                const std::size_t instructions,
                                const std::size_t calls) {
@@ -81,6 +133,10 @@ void check_budget_edges(const std::string& path, const std::string& id,
             long_run.cycle == expected.cycle &&
             long_run.transcript == expected.transcript &&
             long_run.memory_digest == expected.memory_digest &&
+            long_run.canonical_memory_digest ==
+                expected.canonical_memory_digest &&
+            same_output_receipts(long_run.output_receipts,
+                                 expected.output_receipts) &&
             long_run.final_state.pc == expected.final_state.pc &&
             long_run.final_state.next_pc == expected.final_state.next_pc &&
             long_run.final_state.gpr == expected.final_state.gpr &&
@@ -105,6 +161,74 @@ void test_registered_fixtures() {
             "sha256:relocated-image-v1:1df86226ec3f09053017a667886fb385aa4ae3fe5d8bd6a1cf0798bfd8d9cbaa",
         "lsu relocated digest: " +
             lsu.final_state.provenance.post_relocation_digest);
+  constexpr std::array<std::uint32_t, 32> kLsuTerminalGprs = {
+      0U, 0U, 0U, 0x88776655U, 0x0000000aU, 0x44332211U,
+      0x88776655U, 0xccbbaa99U, 0x00ffeeddU, 0U, 0x0881ac74U,
+      0x08821554U, 1U, 0U, 0U, 0U,
+      0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U,
+      0U, 0U, 0U, 0U, 0U, 0x09fff000U, 0U, kSentinel,
+  };
+  // The corresponding descriptor pins all 60 typed receipt
+  // ordinal/frontier/cycle records before a semihost effect can commit. This
+  // full state and memory witness remains local DEV_ORACLE conformance only.
+  pcpu::CpuState expected_lsu_terminal(pcpu::CoreId::Main);
+  expected_lsu_terminal.core = pcpu::CoreId::Main;
+  expected_lsu_terminal.gpr = kLsuTerminalGprs;
+  expected_lsu_terminal.hi = 0U;
+  expected_lsu_terminal.lo = 0U;
+  expected_lsu_terminal.pc = kSentinel;
+  expected_lsu_terminal.next_pc = kSentinel + 4U;
+  expected_lsu_terminal.in_delay_slot = false;
+  expected_lsu_terminal.delay_slot_owner_pc = 0U;
+  expected_lsu_terminal.ll_valid = false;
+  expected_lsu_terminal.ll_address = 0U;
+  expected_lsu_terminal.interrupt_control_valid = true;
+  expected_lsu_terminal.interrupt_control_enabled = true;
+  expected_lsu_terminal.cop0 = {
+      0x20000000U, 0U, 0U, 0U, 0U, 0U, 0U,
+  };
+  expected_lsu_terminal.cop1 = {};
+  expected_lsu_terminal.cop1.fcr31 = 0x00000e00U;
+  expected_lsu_terminal.vfpu = {};
+  expected_lsu_terminal.pending_exception = false;
+  expected_lsu_terminal.retired_cycles = 2557U;
+  expected_lsu_terminal.next_event_deadline =
+      std::numeric_limits<std::uint64_t>::max();
+  expected_lsu_terminal.runnable = true;
+  expected_lsu_terminal.fault = {};
+  expected_lsu_terminal.provenance = {
+      kLsuId,
+      ".text",
+      "hash-pinned test-main",
+      "sha256:relocated-image-v1:1df86226ec3f09053017a667886fb385aa4ae3fe5d8bd6a1cf0798bfd8d9cbaa",
+      "PrxImage+MemoryAdapter",
+      1U,
+  };
+  check(lsu.canonical_memory_digest ==
+                "8016da5dd6c169ad960bb75a60393461b4a5808e599aa767e791b019eccf3459" &&
+            pcpu::same_cpu_state(lsu.final_state, expected_lsu_terminal) &&
+            lsu.output_receipts.size() == 60U &&
+            canonical_receipt_digest(lsu.output_receipts) ==
+                "401be82645c2d0965d4fa6b16ab683d624397133ca888cfc9e8011fed54fcffb" &&
+            lsu.output_receipts.front().ordinal == 0U &&
+            lsu.output_receipts.front().kind ==
+                pcorpus::OutputBoundaryKind::Format &&
+            lsu.output_receipts.front().pc == 0x08809000U &&
+            lsu.output_receipts.front().return_pc == 0x08804a70U &&
+            lsu.output_receipts.front().cycle == 38U &&
+            lsu.output_receipts.at(4U).ordinal == 4U &&
+            lsu.output_receipts.at(4U).kind ==
+                pcorpus::OutputBoundaryKind::Character &&
+            lsu.output_receipts.at(4U).pc == 0x08809094U &&
+            lsu.output_receipts.at(4U).return_pc == 0x08804b00U &&
+            lsu.output_receipts.at(4U).cycle == 119U &&
+            lsu.output_receipts.back().ordinal == 59U &&
+            lsu.output_receipts.back().kind ==
+                pcorpus::OutputBoundaryKind::Character &&
+            lsu.output_receipts.back().pc == 0x08809094U &&
+            lsu.output_receipts.back().return_pc == 0x08805a24U &&
+            lsu.output_receipts.back().cycle == 2544U,
+        "lsu complete terminal CPU/cache witness or ordered output receipt changed");
   check_budget_edges(PSP_LSU_PRX, kLsuId, 2557U, lsu);
 
   const auto alu =
@@ -144,6 +268,87 @@ void test_registered_fixtures() {
             "sha256:relocated-image-v1:2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35",
         "cpu_branch relocated digest: " +
             branch.final_state.provenance.post_relocation_digest);
+  constexpr std::array<std::uint32_t, 32> kCpuBranchTerminalGprs = {
+      0U, 0U, 0U, 0U, 0x0881bbe8U, 2U, 0U, 0U,
+      0U, 0x0880446cU, 0x088045e8U, 0U, 0U, 0U, 0U, 0U,
+      0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U,
+      0U, 0U, 0U, 0U, 0U, 0x09fff000U, 0U, kSentinel,
+  };
+  constexpr std::array<pcorpus::OutputBoundaryReceipt, 9>
+      kCpuBranchOutputReceipts = {{
+          {0U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x08804398U, 27U},
+          {1U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x08804404U, 54U},
+          {2U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x08804448U, 69U},
+          {3U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x0880448cU, 84U},
+          {4U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x088044d4U, 99U},
+          {5U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x0880453cU, 125U},
+          {6U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x08804580U, 139U},
+          {7U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x088045e8U, 165U},
+          {8U, pcorpus::OutputBoundaryKind::Format, 0x08808028U,
+           0x0880462cU, 179U},
+      }};
+  // Pin the complete Main CPU frontier.  Do not reduce this to the GPRs
+  // consumed by cpu_branch: the corpus terminal witness includes every
+  // architectural field compared by same_cpu_state(), while its memory
+  // witness remains a local DEV_ORACLE observation rather than PSP hardware
+  // truth.
+  pcpu::CpuState expected_cpu_branch_terminal(pcpu::CoreId::Main);
+  expected_cpu_branch_terminal.core = pcpu::CoreId::Main;
+  expected_cpu_branch_terminal.gpr = kCpuBranchTerminalGprs;
+  expected_cpu_branch_terminal.hi = 0U;
+  expected_cpu_branch_terminal.lo = 0U;
+  expected_cpu_branch_terminal.pc = kSentinel;
+  expected_cpu_branch_terminal.next_pc = kSentinel + 4U;
+  expected_cpu_branch_terminal.in_delay_slot = false;
+  expected_cpu_branch_terminal.delay_slot_owner_pc = 0U;
+  expected_cpu_branch_terminal.ll_valid = false;
+  expected_cpu_branch_terminal.ll_address = 0U;
+  expected_cpu_branch_terminal.interrupt_control_valid = true;
+  expected_cpu_branch_terminal.interrupt_control_enabled = true;
+  expected_cpu_branch_terminal.cop0 = {
+      0x20000000U, 0U, 0U, 0U, 0U, 0U, 0U,
+  };
+  expected_cpu_branch_terminal.cop1 = {};
+  expected_cpu_branch_terminal.cop1.fcr31 = 0x00000e00U;
+  expected_cpu_branch_terminal.vfpu = {};
+  expected_cpu_branch_terminal.pending_exception = false;
+  expected_cpu_branch_terminal.retired_cycles = 191U;
+  expected_cpu_branch_terminal.next_event_deadline =
+      std::numeric_limits<std::uint64_t>::max();
+  expected_cpu_branch_terminal.runnable = true;
+  expected_cpu_branch_terminal.fault = {};
+  expected_cpu_branch_terminal.provenance = {
+      kBranchId,
+      ".text",
+      "hash-pinned test-main",
+      "sha256:relocated-image-v1:2ab344c71bc201ac6f1df7855c16cecc60030f9396160fc42e38374e7109fc35",
+      "PrxImage+MemoryAdapter",
+      1U,
+  };
+  check(branch.canonical_memory_digest ==
+                "cf4197baad69f511af0d23643d808a8f56cf660ab3a1b5a7427d6304fa8f111b" &&
+            pcpu::same_cpu_state(branch.final_state,
+                                 expected_cpu_branch_terminal) &&
+            branch.output_receipts.size() == kCpuBranchOutputReceipts.size() &&
+            std::equal(branch.output_receipts.begin(),
+                       branch.output_receipts.end(),
+                       kCpuBranchOutputReceipts.begin(),
+                       [](const auto& actual, const auto& expected) {
+                         return actual.ordinal == expected.ordinal &&
+                                actual.kind == expected.kind &&
+                                actual.pc == expected.pc &&
+                                actual.return_pc == expected.return_pc &&
+                                actual.cycle == expected.cycle;
+                       }),
+        "cpu_branch complete terminal CPU/cache witness or ordered output receipt changed");
   check_budget_edges(PSP_CPU_BRANCH_PRX, kBranchId, 191U, branch);
 
   const auto branch2_expected = read_file(PSP_CPU_BRANCH2_EXPECTED);
@@ -2920,6 +3125,49 @@ pcorpus::RunResult probe(const pcorpus::RejectionProbe value,
                                       transcript_budget);
 }
 
+pcorpus::RunResult pre_effect_baseline(const pcorpus::RejectionProbe value,
+                                       const std::size_t budget = 100000U) {
+  return pcorpus::run_rejection_probe_pre_effect_baseline(
+      PSP_LSU_PRX, kLsuId, budget, value);
+}
+
+void check_pre_effect_no_change(const pcorpus::RunResult& baseline,
+                                const pcorpus::RunResult& actual,
+                                const std::string& label) {
+  check(baseline.status == pcorpus::RunStatus::InstructionBudget &&
+            baseline.transcript.empty() && baseline.output_calls == 0U &&
+            baseline.output_receipts.empty() &&
+            pcpu::same_cpu_state(baseline.final_state, actual.final_state) &&
+            baseline.canonical_memory_digest == actual.canonical_memory_digest &&
+            baseline.memory_digest == actual.memory_digest &&
+            actual.transcript.empty() && actual.output_calls == 0U &&
+            actual.output_receipts.empty(),
+        label + " changed CPU or canonical machine state after its fixed setup");
+}
+
+void check_live_illegal_fault_delta(const pcorpus::RunResult& baseline,
+                                    const pcorpus::RunResult& actual) {
+  auto normalized = actual.final_state;
+  normalized.runnable = baseline.final_state.runnable;
+  normalized.fault = baseline.final_state.fault;
+  check(baseline.status == pcorpus::RunStatus::InstructionBudget &&
+            baseline.instructions == 0U && baseline.cycle == 0U &&
+            actual.status == pcorpus::RunStatus::CpuFault &&
+            actual.instructions == 0U && actual.cycle == 0U &&
+            !actual.final_state.runnable &&
+            actual.final_state.fault.kind == pcpu::FaultKind::UnknownInstruction &&
+            actual.final_state.fault.pc == baseline.final_state.pc &&
+            actual.final_state.fault.address == baseline.final_state.pc &&
+            actual.final_state.fault.raw_word == 0xffffffffU &&
+            pcpu::same_cpu_state(normalized, baseline.final_state) &&
+            actual.canonical_memory_digest == baseline.canonical_memory_digest &&
+            actual.memory_digest == baseline.memory_digest &&
+            actual.transcript.empty() && actual.output_calls == 0U &&
+            actual.output_receipts.empty(),
+        "lsu live illegal instruction did not fault through the interpreter "
+        "without an additional CPU or machine-memory effect");
+}
+
 void test_descriptor_and_boundary_rejections() {
   for (const auto value : {pcorpus::RejectionProbe::LiveFingerprintMismatch,
                            pcorpus::RejectionProbe::UnalignedEntry,
@@ -2951,12 +3199,14 @@ void test_descriptor_and_boundary_rejections() {
       probe(pcorpus::RejectionProbe::InvalidOutputReturnAddress, 20U);
   check(bad_ra.status == pcorpus::RunStatus::OutputRejected &&
             bad_ra.output_calls == 0U && bad_ra.transcript.empty() &&
-            bad_ra.detail.find("return address") != std::string::npos,
+            (bad_ra.detail.find("return address") != std::string::npos ||
+             bad_ra.detail.find("receipt") != std::string::npos),
         "semihost output accepted an invalid return address");
   const auto delay = probe(pcorpus::RejectionProbe::DelaySlotOutputEntry, 20U);
   check(delay.status == pcorpus::RunStatus::OutputRejected &&
             delay.output_calls == 0U && delay.transcript.empty() &&
-            delay.detail.find("PC/delay frontier") != std::string::npos,
+            (delay.detail.find("PC/delay frontier") != std::string::npos ||
+             delay.detail.find("receipt") != std::string::npos),
         "semihost output accepted a delay-slot entry");
 
   for (const auto value : {pcorpus::RejectionProbe::DisallowedFormatAddress,
@@ -2996,6 +3246,32 @@ void test_descriptor_and_boundary_rejections() {
 }
 
 void test_cpu_branch_policy_rejections() {
+  for (const auto value : {pcorpus::RejectionProbe::SchedulerEventRejected,
+                           pcorpus::RejectionProbe::SchedulerInterruptRejected}) {
+    const auto result = pcorpus::run_rejection_probe(
+        PSP_CPU_BRANCH_PRX, kBranchId, 1U, value);
+    check(result.status == pcorpus::RunStatus::SchedulerRejected &&
+              result.instructions == 0U && result.output_calls == 0U &&
+              result.transcript.empty() && result.final_state.pc == 0x0880463cU &&
+              result.output_receipts.empty(),
+          "cpu_branch scheduler barrier rejection had a guest side effect");
+  }
+  const auto unsupported = pcorpus::run_rejection_probe(
+      PSP_CPU_BRANCH_PRX, kBranchId, 1U,
+      pcorpus::RejectionProbe::UnsupportedLiveInstruction);
+  check(unsupported.status == pcorpus::RunStatus::CpuFault &&
+            unsupported.instructions == 0U && unsupported.output_calls == 0U &&
+            unsupported.transcript.empty(),
+        "post-preflight cpu_branch unsupported instruction was not fail-closed");
+  const auto reordered = pcorpus::run_rejection_probe(
+      PSP_CPU_BRANCH_PRX, kBranchId, 100U,
+      pcorpus::RejectionProbe::OutputOrderMismatch);
+  check(reordered.status == pcorpus::RunStatus::OutputRejected &&
+            reordered.instructions == 27U && reordered.output_calls == 0U &&
+            reordered.output_receipts.empty() && reordered.transcript.empty() &&
+            reordered.final_state.pc == 0x08808028U,
+        "cpu_branch output receipt accepted an out-of-order boundary");
+
   for (const auto value : {pcorpus::RejectionProbe::DisallowedFormatAddress,
                            pcorpus::RejectionProbe::FormatContentMismatch}) {
     const auto result = pcorpus::run_rejection_probe(
@@ -3012,6 +3288,42 @@ void test_cpu_branch_policy_rejections() {
             short_transcript.output_calls == 0U &&
             short_transcript.transcript.empty(),
         "cpu_branch transcript budget leaked a partial lowercase format");
+}
+
+void test_lsu_complete_policy_rejections() {
+  for (const auto value : {pcorpus::RejectionProbe::SchedulerEventRejected,
+                           pcorpus::RejectionProbe::SchedulerInterruptRejected}) {
+    const auto baseline = pre_effect_baseline(value, 1U);
+    const auto result = probe(value, 1U);
+    check(result.status == pcorpus::RunStatus::SchedulerRejected &&
+              result.instructions == 0U && result.output_calls == 0U &&
+              result.transcript.empty() &&
+              result.final_state.pc == 0x08805a3cU &&
+              result.output_receipts.empty(),
+          "lsu scheduler barrier rejection had a guest side effect");
+    check_pre_effect_no_change(baseline, result,
+                               "lsu scheduler barrier rejection");
+  }
+  const auto unsupported_baseline =
+      pre_effect_baseline(pcorpus::RejectionProbe::UnsupportedLiveInstruction, 1U);
+  const auto unsupported =
+      probe(pcorpus::RejectionProbe::UnsupportedLiveInstruction, 1U);
+  check(unsupported.status == pcorpus::RunStatus::CpuFault &&
+            unsupported.instructions == 0U && unsupported.output_calls == 0U &&
+            unsupported.transcript.empty() &&
+            unsupported.output_receipts.empty(),
+        "post-preflight lsu unsupported instruction was not fail-closed");
+  check_live_illegal_fault_delta(unsupported_baseline, unsupported);
+  const auto reordered_baseline =
+      pre_effect_baseline(pcorpus::RejectionProbe::OutputOrderMismatch, 100U);
+  const auto reordered = probe(pcorpus::RejectionProbe::OutputOrderMismatch, 100U);
+  check(reordered.status == pcorpus::RunStatus::OutputRejected &&
+            reordered.instructions == 38U && reordered.output_calls == 0U &&
+            reordered.output_receipts.empty() && reordered.transcript.empty() &&
+            reordered.final_state.pc == 0x08809000U,
+        "lsu output receipt accepted an out-of-order boundary");
+  check_pre_effect_no_change(reordered_baseline, reordered,
+                             "lsu output-order rejection");
 }
 
 void test_cpu_branch2_policy_rejections() {
@@ -3238,6 +3550,7 @@ int main() {
     test_cpu_branch_first_output_rejections();
     test_registry_and_input_rejections();
     test_descriptor_and_boundary_rejections();
+    test_lsu_complete_policy_rejections();
     test_cpu_branch_policy_rejections();
     test_cpu_branch2_policy_rejections();
     test_cpu_alu_policy_rejections();

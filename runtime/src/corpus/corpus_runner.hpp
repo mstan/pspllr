@@ -17,6 +17,10 @@ namespace psprecomp::cpu {
 class InstructionBoundary;
 }
 
+namespace psprecomp::dispatch {
+class CompiledProgramAdapter;
+}
+
 namespace psprecomp::corpus {
 
 class PreparedCpuBranchAuthority;
@@ -40,6 +44,11 @@ enum class RunStatus : std::uint8_t {
   // then free-runs as a NOP stream -- rather than an ordinary "needs a
   // bigger instruction budget" case.
   EscapedImage,
+  ExecutionDivergence,
+  // A fixed test-owned scheduler probe reached an event or interrupt
+  // boundary, but its mandatory semantic hook rejected it before delivery.
+  // This is an execution rejection, not a host exception or a guest fault.
+  SchedulerRejected,
 };
 
 // Fixed adversarial mutations of the private fixture registry. This is a
@@ -64,6 +73,29 @@ enum class RejectionProbe : std::uint8_t {
   DuplicateBoundary,
   SentinelInImage,
   HostException,
+  // These are private fixed-fixture mutations used only to prove that a
+  // hardened complete DEV_ORACLE lane fails closed after successful
+  // admission. Callers cannot supply an event, instruction, or policy.
+  SchedulerEventRejected,
+  SchedulerInterruptRejected,
+  UnsupportedLiveInstruction,
+  OutputOrderMismatch,
+};
+
+// A successful test-owned semihost service records the exact pre-service
+// guest frontier. This is a fixture receipt, not a PSP service trace.
+enum class OutputBoundaryKind : std::uint8_t {
+  Format,
+  Character,
+  String,
+};
+
+struct OutputBoundaryReceipt final {
+  std::size_t ordinal{};
+  OutputBoundaryKind kind{OutputBoundaryKind::Format};
+  std::uint32_t pc{};
+  std::uint32_t return_pc{};
+  std::uint64_t cycle{};
 };
 
 struct RunResult final {
@@ -72,10 +104,39 @@ struct RunResult final {
   std::size_t output_calls{};
   std::uint64_t cycle{};
   std::uint64_t memory_digest{};
+  // Non-destructive, complete modeled-memory/cache/profile observation taken
+  // before the legacy drain-and-snapshot terminal digest. It is a local
+  // conformance witness, never a real-PSP RAM assertion.
+  std::string canonical_memory_digest;
   std::uint32_t boundary_pc{};
   std::string transcript;
+  std::vector<OutputBoundaryReceipt> output_receipts;
   std::string detail;
   cpu::CpuState final_state{cpu::CoreId::Main};
+};
+
+enum class CompiledCpuBranchPairStatus : std::uint8_t {
+  Pending,
+  Equal,
+  ManifestMismatch,
+  Diverged,
+  HostFailure,
+};
+
+// Outcome of the one fixed generated-manifest bridge. This remains a
+// DEV_ORACLE projection of cpu_branch: callers cannot supply guest identity,
+// output policy, or a handwritten registry. `checkpoint_count` counts the
+// cycle-keyed Protocol comparisons at scheduler stop frontiers. Sealed output
+// services run at the same cycle, so their post-service CPU and canonical
+// memory snapshots are compared directly rather than misrepresented as a
+// second Protocol checkpoint.
+struct CompiledCpuBranchPairResult final {
+  RunResult interpreter;
+  RunResult compiled;
+  CompiledCpuBranchPairStatus status{CompiledCpuBranchPairStatus::Pending};
+  bool checkpoints_equal{};
+  std::size_t checkpoint_count{};
+  std::string detail;
 };
 
 enum class PreparationStatus : std::uint8_t {
@@ -362,6 +423,20 @@ struct PreparedCpuBranchFirstBlock final {
 [[nodiscard]] CpuBranchFirstOutputResult service_cpu_branch_ninth_output(
     PreparedCpuBranchFirstBlock& prepared) noexcept;
 
+// Runs the fixed, hash-pinned cpu_branch test-main through both the
+// interpreter and a generated program supplied by the caller.  The generated
+// program is accepted only through its versioned manifest and the
+// data-only registry importer; the runner validates that the manifest selects
+// the prepared immutable entry before either engine executes.  Nine sealed
+// output services are fixed by the fixture registry, not caller policy.
+//
+// This is deliberately an opt-in corpus bridge, not a general compiled
+// corpus runner or an M1 claim.
+[[nodiscard]] CompiledCpuBranchPairResult run_cpu_branch_compiled_pair(
+    const std::string& artifact_path,
+    dispatch::CompiledProgramAdapter& generated_program,
+    std::size_t instruction_budget);
+
 // canonical_artifact_id is an exact lookup key into a compiled immutable
 // fixture registry. The host path supplies bytes only; size, SHA-256,
 // relocated fingerprints, and the registered policy establish identity. No
@@ -373,6 +448,19 @@ struct PreparedCpuBranchFirstBlock final {
     std::size_t transcript_budget = 4096U);
 
 [[nodiscard]] RunResult run_rejection_probe(
+    const std::string& artifact_path,
+    const std::string& canonical_artifact_id,
+    std::size_t instruction_budget,
+    RejectionProbe probe,
+    std::size_t transcript_budget = 4096U);
+
+// Builds an independent fixed-probe baseline at the earliest pre-effect
+// frontier. Event/IRQ and live-illegal probes stop after their injection and
+// before scheduler dispatch; the receipt-order probe runs only to its first
+// output boundary, before any test-owned helper effect. This is intentionally
+// available only for the four fixed conformance probes above, never as caller
+// supplied execution policy.
+[[nodiscard]] RunResult run_rejection_probe_pre_effect_baseline(
     const std::string& artifact_path,
     const std::string& canonical_artifact_id,
     std::size_t instruction_budget,

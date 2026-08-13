@@ -25,6 +25,8 @@ extern "C" int psprecomp_generated_framebuffer_delay_fallthrough(
     PspCompiledRuntime*, PspCompiledExitV1*);
 extern "C" int psprecomp_generated_store_burst(PspCompiledRuntime*,
                                                  PspCompiledExitV1*);
+extern "C" int psprecomp_generated_load_burst(PspCompiledRuntime*,
+                                                PspCompiledExitV1*);
 extern "C" const PspCompiledProgramManifestV1
     psprecomp_generated_fixture_manifest;
 extern "C" std::uint32_t psprecomp_generated_fixture_invoke(
@@ -51,6 +53,10 @@ constexpr std::uint32_t kStoreBurstCode =
     pmem::kMainRamPhysicalBase + 0x2000U;
 constexpr std::uint32_t kStoreBurstData =
     pmem::kMainRamPhysicalBase + 0x3000U;
+constexpr std::uint32_t kLoadBurstCode =
+    pmem::kMainRamPhysicalBase + 0x4000U;
+constexpr std::uint32_t kLoadBurstData =
+    pmem::kMainRamPhysicalBase + 0x5000U;
 
 void check(const bool condition, const std::string& message) {
   if (!condition) throw std::runtime_error(message);
@@ -76,6 +82,13 @@ constexpr std::uint32_t addiu(const std::uint8_t rt,
 constexpr std::uint32_t sw(const std::uint8_t rt, const std::uint8_t rs,
                            const std::int16_t immediate) {
   return 0xac000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t lw(const std::uint8_t rt, const std::uint8_t rs,
+                           const std::int16_t immediate) {
+  return 0x8c000000U | (static_cast<std::uint32_t>(rs) << 21U) |
          (static_cast<std::uint32_t>(rt) << 16U) |
          static_cast<std::uint16_t>(immediate);
 }
@@ -108,6 +121,15 @@ std::vector<std::uint8_t> store_burst_program() {
   std::vector<std::uint8_t> bytes;
   for (const auto word : {sw(9U, 8U, 0), sw(10U, 8U, 4),
                           sw(11U, 8U, 8), sw(12U, 8U, 12)}) {
+    append_word(bytes, word);
+  }
+  return bytes;
+}
+
+std::vector<std::uint8_t> load_burst_program() {
+  std::vector<std::uint8_t> bytes;
+  for (const auto word : {lw(9U, 8U, 0), lw(10U, 8U, 4),
+                          lw(11U, 8U, 8), lw(12U, 8U, 12)}) {
     append_word(bytes, word);
   }
   return bytes;
@@ -203,6 +225,45 @@ class ProbeMemory final : public pcpu::Memory {
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
+  pcpu::MemoryCapabilityStatus acquire_cached_load_lease(
+      const pcpu::MemoryDispatchToken& token, const pcpu::CpuState& state,
+      const std::uint32_t address, const std::uint32_t size,
+      pcpu::CachedLoadLease& lease) noexcept override {
+    if (!capability_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    if (!dispatch_active(capability_owner, token, state)) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    ++load_lease_acquires;
+    auto& encoded = lease_words(lease);
+    if (encoded[0] == kLoadLeaseMagic &&
+        encoded[3] == capability_generation) {
+      ++load_lease_reuses;
+    } else {
+      ++load_lease_authorizations;
+    }
+    encoded = {kLoadLeaseMagic, address, size, capability_generation,
+               0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U, 0U};
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
+  pcpu::MemoryCapabilityStatus read_cached_load_lease(
+      const pcpu::MemoryDispatchToken& token,
+      const pcpu::CachedLoadLease& lease,
+      std::uint32_t& value) noexcept override {
+    pcpu::CpuState state(pcpu::CoreId::Main);
+    const auto& encoded = lease_words(lease);
+    if (!dispatch_active(capability_owner, token, state) ||
+        encoded[0] != kLoadLeaseMagic ||
+        encoded[3] != capability_generation) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto found = words.find(static_cast<std::uint32_t>(encoded[1]));
+    if (found == words.end()) return pcpu::MemoryCapabilityStatus::Rejected;
+    ++load_lease_reads;
+    value = found->second;
+    return pcpu::MemoryCapabilityStatus::Success;
+  }
+
   pcpu::MemoryCapabilityStatus dispatch_barrier(
       pcpu::MemoryBarrierReason) noexcept override {
     capability_owner = nullptr;
@@ -271,6 +332,8 @@ class ProbeMemory final : public pcpu::Memory {
   std::uint32_t store_count{};
   static constexpr std::uint64_t kDispatchMagic = UINT64_C(0x4453504252535431);
   static constexpr std::uint64_t kLeaseMagic = UINT64_C(0x4c53454252535431);
+  static constexpr std::uint64_t kLoadLeaseMagic =
+      UINT64_C(0x4c4c454252535431);
   bool capability_enabled{};
   const void* capability_owner{};
   std::uint64_t capability_generation{};
@@ -278,6 +341,10 @@ class ProbeMemory final : public pcpu::Memory {
   std::uint32_t lease_authorizations{};
   std::uint32_t lease_reuses{};
   std::uint32_t lease_commits{};
+  std::uint32_t load_lease_acquires{};
+  std::uint32_t load_lease_authorizations{};
+  std::uint32_t load_lease_reuses{};
+  std::uint32_t load_lease_reads{};
 };
 
 class AcceptingSchedulerHooks final : public pcpu::SchedulerHooks {
@@ -346,18 +413,19 @@ pcpu::CpuState framebuffer_state(const std::uint32_t pixels) {
 void generated_manifest_is_registry_data_and_switch_authority() {
   check(psprecomp_generated_fixture_manifest.abi_version ==
             PSPRECOMP_COMPILED_PROGRAM_ABI_VERSION &&
-            psprecomp_generated_fixture_manifest.artifact_count == 2U,
+            psprecomp_generated_fixture_manifest.artifact_count == 3U,
         "generated fixture manifest identity changed");
   auto specs = pdispatch::import_compiled_program_manifest(
       psprecomp_generated_fixture_manifest);
   pdispatch::CompiledBlockRegistry registry(std::move(specs));
-  check(registry.artifact_count() == 2U && registry.entry_count() == 4U,
+  check(registry.artifact_count() == 3U && registry.entry_count() == 5U,
         "generated manifest did not import every fixture route");
   pdispatch::CompiledProgramBinding binding(
       registry, psprecomp_generated_fixture_manifest);
-  check(binding.implementation_count() == 4U && binding.contains(101U) &&
+  check(binding.implementation_count() == 5U && binding.contains(101U) &&
             binding.contains(102U) && binding.contains(103U) &&
-            binding.contains(201U) && !binding.contains(999U),
+            binding.contains(201U) && binding.contains(202U) &&
+            !binding.contains(999U),
         "sealed integer binding lost or invented implementation IDs");
 
   auto state = framebuffer_state(1U);
@@ -375,6 +443,10 @@ void generated_manifest_is_registry_data_and_switch_authority() {
   selected = registry.select(state);
   check(selected.found() && selected.implementation_id == 201U,
         "generated store-burst manifest selected the wrong integer ID");
+  state = pcpu::CpuState(pcpu::CoreId::Main, kLoadBurstCode);
+  selected = registry.select(state);
+  check(selected.found() && selected.implementation_id == 202U,
+        "generated load-burst manifest selected the wrong integer ID");
 
   PspCompiledExitV1 untouched{};
   untouched.reason = PSPRECOMP_COMPILED_EXIT_HOST_EXCEPTION;
@@ -1116,6 +1188,88 @@ void generated_store_burst_uses_one_retained_authorization() {
   }
 }
 
+void generated_load_burst_uses_one_retained_authorization() {
+  constexpr std::array<std::uint32_t, 4> kLoaded = {
+      0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
+  ProbeMemory memory;
+  memory.words.clear();
+  memory.capability_enabled = true;
+  const auto program = std::array<std::uint32_t, 4>{
+      lw(9U, 8U, 0), lw(10U, 8U, 4), lw(11U, 8U, 8), lw(12U, 8U, 12)};
+  for (std::size_t index = 0U; index < program.size(); ++index) {
+    memory.words[kLoadBurstCode + static_cast<std::uint32_t>(index * 4U)] =
+        program[index];
+    memory.words[kLoadBurstData + static_cast<std::uint32_t>(index * 4U)] =
+        kLoaded[index];
+  }
+  auto state = framebuffer_state(0U);
+  state.pc = kLoadBurstCode;
+  state.next_pc = kLoadBurstCode + 4U;
+  state.write_gpr(8U, kLoadBurstData);
+  PspCompiledRuntime runtime(state, memory, pcpu::InstructionTiming{}, 4U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_load_burst(&runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 4U &&
+            memory.load_lease_acquires == 4U &&
+            memory.load_lease_authorizations == 1U &&
+            memory.load_lease_reuses == 3U && memory.load_lease_reads == 4U &&
+            memory.store_count == 0U,
+        "generated load burst bypassed retained load authorization");
+  for (std::size_t lane = 0U; lane < kLoaded.size(); ++lane) {
+    check(state.read_gpr(static_cast<std::uint8_t>(9U + lane)) == kLoaded[lane],
+          "generated retained-lease load read the wrong lane");
+  }
+}
+
+void generated_load_burst_matches_interpreter_checkpoint() {
+  constexpr std::array<std::uint32_t, 4> kLoaded = {
+      0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  pcpu::MemoryFault fault;
+  for (auto* memory : {&interpreted_memory, &compiled_memory}) {
+    check(memory->device_write_bytes(kLoadBurstCode, load_burst_program(),
+                                     fault),
+          fault.message);
+    for (std::size_t lane = 0U; lane < kLoaded.size(); ++lane) {
+      check(memory->device_write(
+                kLoadBurstData + static_cast<std::uint32_t>(lane * 4U),
+                kLoaded[lane], 4U, fault),
+            fault.message);
+    }
+  }
+  const auto make_state = [] {
+    auto state = framebuffer_state(0U);
+    state.pc = kLoadBurstCode;
+    state.next_pc = kLoadBurstCode + 4U;
+    state.write_gpr(8U, kLoadBurstData);
+    return state;
+  };
+  auto interpreted = make_state();
+  auto compiled = make_state();
+  std::uint32_t primed = 0U;
+  check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                    kLoadBurstData, 4U, primed, fault) &&
+            compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                 kLoadBurstData, 4U, primed, fault),
+        "load-burst target line did not pre-prime");
+  step_interpreter(interpreted, interpreted_memory, 4U);
+  PspCompiledRuntime runtime(compiled, compiled_memory,
+                             pcpu::InstructionTiming{}, 4U);
+  PspCompiledExitV1 output{};
+  check(psprecomp_generated_load_burst(&runtime, &output) != 0 &&
+            output.reason == PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            output.retired_instructions == 4U,
+        "generated load burst did not retire exactly");
+  check(pcpu::same_cpu_state(compiled, interpreted) &&
+            compiled_memory.cosim_checkpoint() ==
+                interpreted_memory.cosim_checkpoint(),
+        "generated load-burst checkpoint differs from interpreter");
+}
+
 void generated_store_burst_matches_interpreter() {
   constexpr std::array<std::uint32_t, 4> kInitial = {
       0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
@@ -1345,6 +1499,79 @@ void generated_outer_dispatcher_store_burst_matches_interpreter() {
         "outer-dispatched store burst diverged after visibility probes");
 }
 
+void generated_outer_dispatcher_load_burst_matches_interpreter() {
+  constexpr std::array<std::uint32_t, 4> kLoaded = {
+      0x10203040U, 0x50607080U, 0x90a0b0c0U, 0xd0e0f001U};
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory interpreted_memory(profile);
+  pmem::MachineMemory compiled_memory(profile);
+  pcpu::MemoryFault fault;
+  for (auto* memory : {&interpreted_memory, &compiled_memory}) {
+    check(memory->device_write_bytes(kLoadBurstCode, load_burst_program(),
+                                     fault),
+          fault.message);
+    for (std::size_t lane = 0U; lane < kLoaded.size(); ++lane) {
+      check(memory->device_write(
+                kLoadBurstData + static_cast<std::uint32_t>(lane * 4U),
+                kLoaded[lane], 4U, fault),
+            fault.message);
+    }
+  }
+  const auto make_state = [] {
+    auto state = framebuffer_state(0U);
+    state.pc = kLoadBurstCode;
+    state.next_pc = kLoadBurstCode + 4U;
+    state.in_delay_slot = false;
+    state.delay_slot_owner_pc = 0U;
+    state.write_gpr(8U, kLoadBurstData);
+    return state;
+  };
+  auto interpreted = make_state();
+  auto compiled = make_state();
+  std::uint32_t primed = 0U;
+  check(interpreted_memory.cpu_read(interpreted, pmem::CpuReadKind::Data,
+                                    kLoadBurstData, 4U, primed, fault) &&
+            compiled_memory.cpu_read(compiled, pmem::CpuReadKind::Data,
+                                     kLoadBurstData, 4U, primed, fault) &&
+            primed == kLoaded[0],
+        "outer load-burst target line did not pre-prime");
+  step_interpreter(interpreted, interpreted_memory, 4U);
+
+  pdispatch::CompiledBlockRegistry registry(
+      pdispatch::import_compiled_program_manifest(
+          psprecomp_generated_fixture_manifest));
+  GeneratedFixtureAdapter program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  const auto dispatched = dispatcher.run(
+      compiled, media_engine, compiled_memory, pcpu::Interpreter{}, scheduler,
+      4U, pcpu::InstructionTiming{});
+  check(dispatched.reason ==
+            pdispatch::CompiledDispatchStopReason::InstructionBudget &&
+            dispatched.instructions == 4U && dispatched.events == 0U &&
+            dispatched.interrupts == 0U &&
+            dispatched.selection_status ==
+                pdispatch::CompiledSelectionStatus::Found &&
+            dispatched.implementation_id == 202U &&
+            dispatched.compiled_exit.reason ==
+                PSPRECOMP_COMPILED_EXIT_BLOCK_COMPLETE &&
+            dispatched.compiled_exit.retired_instructions == 4U &&
+            program.calls == 1U,
+        "outer dispatcher did not invoke generated load burst ID 202");
+  check(pcpu::same_cpu_state(compiled, interpreted) &&
+            compiled_memory.cosim_checkpoint() ==
+                interpreted_memory.cosim_checkpoint(),
+        "outer-dispatched load burst differs from interpreter checkpoint");
+  for (std::size_t lane = 0U; lane < kLoaded.size(); ++lane) {
+    check(compiled.read_gpr(static_cast<std::uint8_t>(9U + lane)) ==
+              kLoaded[lane],
+          "outer-dispatched load burst changed a destination GPR");
+  }
+}
+
 void scheduler_revokes_production_dispatch_before_effects() {
   constexpr std::uint32_t kCode = pmem::kMainRamPhysicalBase + 0x4800U;
   constexpr std::uint32_t kNop = 0U;
@@ -1464,8 +1691,11 @@ int main(const int argc, const char* const argv[]) {
     generated_guard_and_fault_probes();
     authoritative_machine_memory_classified_store();
     generated_store_burst_uses_one_retained_authorization();
+    generated_load_burst_uses_one_retained_authorization();
     generated_store_burst_matches_interpreter();
+    generated_load_burst_matches_interpreter_checkpoint();
     generated_outer_dispatcher_store_burst_matches_interpreter();
+    generated_outer_dispatcher_load_burst_matches_interpreter();
     scheduler_revokes_production_dispatch_before_effects();
     if (argc == 2) write_output(argv[1], ppm);
     std::cout << "compiled framebuffer differential passed; ppm_bytes="

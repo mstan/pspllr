@@ -178,6 +178,19 @@ class TestMemory final : public pcpu::Memory {
     return pcpu::MemoryCapabilityStatus::Success;
   }
 
+  pcpu::MemoryCapabilityStatus acquire_cached_load_lease(
+      const pcpu::MemoryDispatchToken& token, const pcpu::CpuState& state,
+      std::uint32_t, std::uint32_t,
+      pcpu::CachedLoadLease&) noexcept override {
+    ++load_lease_acquire_count;
+    if (!dispatch_enabled) return pcpu::MemoryCapabilityStatus::Unsupported;
+    if (!dispatch_active(capability_owner, token, state) ||
+        reject_load_lease_acquire) {
+      return pcpu::MemoryCapabilityStatus::Rejected;
+    }
+    return pcpu::MemoryCapabilityStatus::Unsupported;
+  }
+
   pcpu::MemoryCapabilityStatus dispatch_barrier(
       pcpu::MemoryBarrierReason) noexcept override {
     ++dispatch_barrier_count;
@@ -381,9 +394,11 @@ class TestMemory final : public pcpu::Memory {
   bool reject_dispatch_release{};
   bool reject_lease_acquire{};
   bool reject_lease_commit{};
+  bool reject_load_lease_acquire{};
   bool malformed_dispatch_begin{};
   bool malformed_lease_acquire{};
   bool lease_hit{};
+  std::uint32_t load_lease_acquire_count{};
   bool lease_outstanding{};
   const void* capability_owner{};
   std::uint64_t capability_generation{};
@@ -1203,9 +1218,10 @@ void bgezall_atomic_execution_tests() {
 void fetch_precedes_decode_and_gate() {
   constexpr std::uint32_t kAddiu = 0x24020007U;
   constexpr std::uint32_t kUnknown = 0xffffffffU;
-  // ll/sc were promoted to executable (HW-CPU-002-LLSC-001/-002); cache
-  // remains metadata-only pending HW-CACHE-001/-002.
-  constexpr std::uint32_t kMetadataOnly = 0xbc080000U;
+  // CACHE has an interpreter-only pre-effect ordering boundary pending
+  // HW-CACHE-001/-002. Compiled entry must deopt/replay it, not retire its
+  // linear metadata row without the barrier.
+  constexpr std::uint32_t kCacheRequiresReplay = 0xbc080000U;
   pcpu::InstructionTiming timing;
 
   const auto reject_equal_after_fetch = [&](const std::uint32_t word,
@@ -1230,7 +1246,8 @@ void fetch_precedes_decode_and_gate() {
   };
 
   reject_equal_after_fetch(kUnknown, "unknown instruction");
-  reject_equal_after_fetch(kMetadataOnly, "metadata-only instruction");
+  reject_equal_after_fetch(kCacheRequiresReplay,
+                           "CACHE requiring interpreter replay");
 
   auto mismatch_state = state_at(0x6500U);
   const auto mismatch_before = mismatch_state;
@@ -1322,6 +1339,32 @@ void load_word_and_retire_tests() {
             compiled_memory.load_count == 1U &&
             compiled.read_gpr(2U) == kData,
         "compiled LW diverged from interpreter state or access count");
+
+  // A capability may decline this optimization and preserve the generic
+  // load; a claimed-but-rejected authority is instead terminal before a GPR
+  // or generic-memory effect.
+  auto rejected = state_at(0x6a80U);
+  rejected.write_gpr(1U, UINT32_C(0x2000));
+  const auto rejected_before = rejected;
+  TestMemory rejected_memory;
+  rejected_memory.dispatch_enabled = true;
+  rejected_memory.reject_load_lease_acquire = true;
+  rejected_memory.words[rejected.pc] = kLw;
+  rejected_memory.words[UINT32_C(0x2004)] = kData;
+  PspCompiledRuntime rejected_runtime(rejected, rejected_memory, timing, 1U);
+  block = block_for(rejected);
+  check(psprecomp_compiled_enter(&rejected_runtime, &block, &output) != 0 &&
+            psprecomp_compiled_begin_instruction(
+                &rejected_runtime, rejected.pc, kLw, &output) != 0 &&
+            psprecomp_compiled_load_word_and_retire(
+                &rejected_runtime, UINT32_C(0x2004), &output) == 0,
+        "rejected load authority reached a generic load");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_CLASSIFICATION_MISMATCH,
+                "rejected cached-load authority exit");
+  check(same_architectural_state(rejected, rejected_before) &&
+            rejected_memory.load_count == 0U &&
+            rejected_memory.load_lease_acquire_count == 1U,
+        "rejected cached-load authority changed architectural state");
 
   auto wrong = state_at(0x6b00U);
   wrong.write_gpr(1U, UINT32_C(0x2000));

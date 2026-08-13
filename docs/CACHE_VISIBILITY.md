@@ -20,9 +20,11 @@ host value.
 - Partial-line writes and eviction resolve through complete line data, never a
   page/range epoch approximation.
 
-Line geometry and replacement policy are pinned by evidence. Natural eviction
-is part of functional behavior even though cycle-accurate replacement timing is
-outside M0.
+Line geometry and replacement policy are explicit profile inputs. The current
+Main profile is inferred from uOFW and uses a prototype LRU policy; it remains
+provisional until `HW-CACHE-001` records qualified hardware evidence. Natural
+eviction is part of the functional model even though cycle-accurate replacement
+timing is outside M0.
 
 The pspautotests `cpu/icache` program is explicitly listed by that corpus as
 not working on real PSP hardware: it invalidates I-cache before copying code
@@ -56,6 +58,13 @@ Compiled access paths may hoist line lookup, use per-set guards, split distinct
 physical regions, and use cache-aware bulk helpers. Cross-line accesses and
 uncertain claims leave the fast path without changing semantics. The final
 load/store ABI is not frozen until P0 measurements select it.
+
+The crucible candidate's crossing-scalar deopt is a structural guard example:
+it records one exact pending action, makes no cache/RAM/LRU mutation, and
+permits only that action's one generic replay. It does not turn the provisional
+ME profile or prototype LRU policy into hardware truth; those remain P0
+evidence gaps rather than accesses that can be safely "deopted" under an
+assumed profile.
 
 The provisional emitted ABI v4 also experiments with a cooperative block lease:
 authorization checks one already-resident line generation, after which only
@@ -108,6 +117,18 @@ non-RAM, nonresident, and exhausted cases use the generic path without filling
 during authorization; foreign, stale, malformed, or conflicting authority
 fails terminally before staged architectural effects.
 
+The same provisional mechanism now has an additive read-only data-load
+counterpart for aligned resident cached Main-RAM spans. A successful read
+revalidates the exact dispatch/map/set/way/tag/generation proof before
+returning a value and advances cache age per byte exactly as the generic hit;
+it never fills, dirties, or writes back. Unsupported, cross-line, uncached,
+non-RAM, nonresident, or mixed store/load proof cases take the generic load;
+forged, stale, and revoked authority is terminal before a destination GPR is
+staged. A generated four-`LW` proof artifact checks one authorization and
+three reuses against complete interpreter CPU and memory checkpoints. This is
+an internal profile-agnostic ABI experiment, not evidence for cache geometry,
+replacement, CACHE selectors, ME, VRAM, or MMIO behavior.
+
 Production cache operations, device reads/writes, snapshots, scheduled events,
 and interrupt admission now revoke dispatch ownership before their effects.
 Scheduler-hook rejection keeps the event or interrupt pending and exact retry
@@ -125,7 +146,7 @@ ticket, dispatch, and retained/outstanding store authority before interpreter
 fetch-failure or post-fetch execution. Ordinary CPU/device/cache
 access, snapshots, barriers, and cached-store capability activity revoke a
 pending ticket. A general dispatcher, guest-call/mapping/core-handoff barriers,
-load leases, broader post-fetch
+instruction-fetch leases and broader data-load coverage, broader post-fetch
 outcomes, specialized non-Main-RAM paths, and the final measurement-backed ABI
 remain open. P0 is not claimed.
 

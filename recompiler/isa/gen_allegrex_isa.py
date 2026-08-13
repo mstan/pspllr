@@ -43,6 +43,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "syscall": "syscall_exception_v1",
     "break": "breakpoint_exception_v1",
     "sync": "sync_barrier_v1",
+    "cache": "cache_barrier_v1",
     "mfc0_status": "cop0_transfer_v1",
     "mfc0_cause": "cop0_transfer_v1",
     "mfc0_epc": "cop0_transfer_v1",

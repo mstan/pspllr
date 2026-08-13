@@ -1,5 +1,8 @@
 #include "corpus_runner.hpp"
 
+#include "checkpoint.hpp"
+#include "compiled_dispatcher.hpp"
+#include "compiled_program.hpp"
 #include "import_boundary.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
@@ -83,6 +86,17 @@ struct StaticStringRule final {
   std::string bytes;
 };
 
+// The host-owned transcript bridge is admitted only at these exact observed
+// guest frontiers. The receipt is deliberately narrower than a PSP service
+// trace: it records only the scheduler-observed boundary and the guest return
+// link which the fixture is permitted to synthesize.
+struct ExpectedOutputBoundary final {
+  OutputBoundaryKind kind{OutputBoundaryKind::Format};
+  std::uint32_t pc{};
+  std::uint32_t return_pc{};
+  std::uint64_t cycle{};
+};
+
 struct FixtureDescriptor final {
   std::string artifact_id;
   std::string artifact_sha256;
@@ -119,6 +133,7 @@ struct FixtureDescriptor final {
   std::size_t maximum_transcript_bytes{4096U};
   std::vector<FormatRule> formats;
   std::vector<StaticStringRule> static_strings;
+  std::vector<ExpectedOutputBoundary> expected_output_boundaries;
   std::vector<std::uint32_t> first_compiled_block_words;
   std::uint32_t second_compiled_block_relative_address{};
   std::vector<std::uint32_t> second_compiled_block_words;
@@ -173,6 +188,9 @@ struct FixtureDescriptor final {
   std::uint32_t twenty_seventh_compiled_block_relative_address{};
   std::vector<std::uint32_t> twenty_seventh_compiled_block_words;
   bool inject_boundary_mutation{};
+  bool inject_scheduler_event_rejection{};
+  bool inject_scheduler_interrupt_rejection{};
+  bool inject_unsupported_live_instruction{};
 };
 
 std::string calculate_sha256(const std::vector<std::uint8_t>& input) {
@@ -312,6 +330,36 @@ enum class BoundaryKind : std::uint8_t {
   StringOutput,
   Returned,
   Import,
+};
+
+std::optional<OutputBoundaryKind> output_boundary_kind(
+    const BoundaryKind kind) noexcept {
+  switch (kind) {
+    case BoundaryKind::FormatOutput:
+      return OutputBoundaryKind::Format;
+    case BoundaryKind::CharacterOutput:
+      return OutputBoundaryKind::Character;
+    case BoundaryKind::StringOutput:
+      return OutputBoundaryKind::String;
+    default:
+      return std::nullopt;
+  }
+}
+
+class RejectingSchedulerHooks final : public pc::SchedulerHooks {
+ public:
+  [[nodiscard]] bool before_barrier(pc::BarrierReason, pc::CoreId,
+                                    pc::CoreId,
+                                    std::uint64_t) noexcept override {
+    return false;
+  }
+
+  void deliver_event(const pc::ScheduledEvent& event, pc::CpuState& main,
+                     pc::CpuState& media_engine) noexcept override {
+    static_cast<void>(event);
+    static_cast<void>(main);
+    static_cast<void>(media_engine);
+  }
 };
 
 class StrictBoundary final : public pc::InstructionBoundary {
@@ -1272,6 +1320,71 @@ FixtureDescriptor lsu_fixture() {
       upper_rule(0x1603cU, "lwl_NEG2_5 0x%08X, 0x%08X, 0x%08X, 0x%08X\n", 4U),
       upper_rule(0x16068U, "lwl_NEG3_5 0x%08X, 0x%08X, 0x%08X, 0x%08X\n", 4U),
   };
+  // Complete test-owned lsu receipt sequence. These boundaries describe only
+  // the harness interception of the PRX's formatting/character helpers; they
+  // are neither PSP service traces nor hardware display/firmware evidence.
+  fixture.expected_output_boundaries = {
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804a70U, 38U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804a9cU, 64U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804ac8U, 90U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804af4U, 116U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08804b00U, 119U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804b2cU, 145U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804b58U, 171U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804b84U, 197U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804bb0U, 223U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08804bbcU, 226U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804c30U, 303U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804ca4U, 380U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804d18U, 457U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804d8cU, 534U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08804d98U, 537U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804e0cU, 614U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804e80U, 691U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804ef4U, 768U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804f68U, 845U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08804f74U, 848U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804fc8U, 886U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08804ff4U, 912U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805020U, 938U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x0880504cU, 964U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08805058U, 967U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805084U, 993U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088050b0U, 1019U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088050dcU, 1045U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805108U, 1071U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08805114U, 1074U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805188U, 1151U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088051fcU, 1228U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805270U, 1305U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088052e4U, 1382U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x088052f0U, 1385U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805364U, 1462U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088053d8U, 1539U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x0880544cU, 1616U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088054c0U, 1693U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x088054ccU, 1696U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805520U, 1734U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x0880554cU, 1760U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805578U, 1786U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088055a4U, 1812U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x088055b0U, 1815U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088055dcU, 1841U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805608U, 1867U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805634U, 1893U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805660U, 1919U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x0880566cU, 1922U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088056e0U, 1999U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805754U, 2076U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088057c8U, 2153U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x0880583cU, 2230U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08805848U, 2233U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088058bcU, 2310U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805930U, 2387U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x088059a4U, 2464U},
+      {OutputBoundaryKind::Format, 0x08809000U, 0x08805a18U, 2541U},
+      {OutputBoundaryKind::Character, 0x08809094U, 0x08805a24U, 2544U},
+  };
   return fixture;
 }
 
@@ -1357,6 +1470,20 @@ FixtureDescriptor cpu_branch_fixture() {
       lower_rule(0x17bb4U, "bltzall: ra order: %08x\n"),
       lower_rule(0x17bd0U, "bgezal: ra order: %08x\n"),
       lower_rule(0x17be8U, "bgezall: ra order: %08x\n"),
+  };
+  // This is the complete cpu_branch receipt sequence. Every entry is a
+  // test-owned interception of the PRX's own formatting helper, never an
+  // import or claimed PSP service implementation.
+  fixture.expected_output_boundaries = {
+      {OutputBoundaryKind::Format, 0x08808028U, 0x08804398U, 27U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x08804404U, 54U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x08804448U, 69U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x0880448cU, 84U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x088044d4U, 99U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x0880453cU, 125U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x08804580U, 139U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x088045e8U, 165U},
+      {OutputBoundaryKind::Format, 0x08808028U, 0x0880462cU, 179U},
   };
   fixture.first_compiled_block_words = {
       0x27bdfff0U, 0xafbf000cU, 0xafbe0008U, 0x03a0f021U,
@@ -1518,6 +1645,23 @@ bool descriptor_well_formed(const FixtureDescriptor& fixture) {
         fixture.semihost_puts_fingerprint.relative_address != 0U ||
         !fixture.puts_strings.empty()))) {
     return false;
+  }
+  std::uint64_t prior_output_cycle = 0U;
+  for (const auto& expected : fixture.expected_output_boundaries) {
+    if ((expected.pc & 3U) != 0U || (expected.return_pc & 3U) != 0U ||
+        expected.pc == 0U || expected.return_pc == 0U ||
+        expected.cycle == 0U || expected.cycle <= prior_output_cycle) {
+      return false;
+    }
+    switch (expected.kind) {
+      case OutputBoundaryKind::Format:
+      case OutputBoundaryKind::Character:
+      case OutputBoundaryKind::String:
+        break;
+      default:
+        return false;
+    }
+    prior_output_cycle = expected.cycle;
   }
   if (!fixture.first_compiled_block_words.empty()) {
     if (fixture.first_compiled_block_words.size() != 8U ||
@@ -4503,7 +4647,8 @@ FixtureDescriptorView registered_fixture_view(
 static RunResult run_internal(const std::string& artifact_path,
                                const FixtureDescriptor& fixture,
                                const std::size_t instruction_budget,
-                               const std::size_t transcript_budget) {
+                               const std::size_t transcript_budget,
+                               const bool stop_at_rejection_pre_effect = false) {
   if (transcript_budget == 0U ||
       transcript_budget > fixture.maximum_transcript_bytes) {
     return reject_manifest("corpus transcript budget is outside its fixture");
@@ -4534,24 +4679,84 @@ static RunResult run_internal(const std::string& artifact_path,
           "live-boundary mutation probe could not expose changed code");
     }
   }
+  if (fixture.inject_unsupported_live_instruction) {
+    std::uint32_t original = 0U;
+    pc::MemoryFault fault;
+    if (!fetch_word(*memory, main, prepared->test_main, original,
+                    verification_detail) ||
+        !memory->cpu_write(main, prepared->test_main, UINT32_C(0xffffffff),
+                           4U, fault) ||
+        !memory->cache_operation(
+            main, pmm::CacheOperation::DataWritebackInvalidate,
+            prepared->test_main, 4U, fault) ||
+        !memory->cache_operation(main,
+                                 pmm::CacheOperation::InstructionInvalidate,
+                                 prepared->test_main, 4U, fault)) {
+      return reject_manifest(
+          "live unsupported-instruction probe could not expose changed code");
+    }
+  }
 
   pc::Interpreter interpreter;
   pc::InstructionTiming timing;
   pc::CooperativeScheduler scheduler;
+  RejectingSchedulerHooks rejecting_hooks;
+  pc::SchedulerHooks* hooks = nullptr;
+  if (fixture.inject_scheduler_event_rejection) {
+    scheduler.schedule(0U, pc::CoreId::Main, UINT32_C(1));
+    hooks = &rejecting_hooks;
+  }
+  if (fixture.inject_scheduler_interrupt_rejection) {
+    constexpr std::uint32_t kInterruptEnable = UINT32_C(1);
+    constexpr std::uint32_t kIp2 = UINT32_C(1) << 10U;
+    main.cop0.status |= kInterruptEnable | kIp2;
+    main.cop0.cause |= kIp2;
+    main.interrupt_control_valid = true;
+    main.interrupt_control_enabled = true;
+    hooks = &rejecting_hooks;
+  }
+  if (stop_at_rejection_pre_effect &&
+      fixture.inject_unsupported_live_instruction) {
+    // Match the instruction-cache observation that the actual interpreter
+    // fetch will perform, but stop before scheduler dispatch/decode. The
+    // baseline contains no synthetic CPU fault; the test independently
+    // verifies the real interpreter fault delta below.
+    std::uint32_t injected = 0U;
+    if (!fetch_word(*memory, main, prepared->test_main, injected,
+                    verification_detail) ||
+        injected != UINT32_C(0xffffffff)) {
+      return reject_manifest(
+          "live unsupported-instruction baseline did not observe changed code");
+    }
+  }
   StrictBoundary boundary(loaded, output, putchar, fixture.has_putchar,
                           fixture.return_sentinel, puts, fixture.has_puts);
   RunResult result;
   result.final_state = main;
-  while (result.instructions < instruction_budget) {
+  if (stop_at_rejection_pre_effect &&
+      (fixture.inject_scheduler_event_rejection ||
+       fixture.inject_scheduler_interrupt_rejection ||
+       fixture.inject_unsupported_live_instruction)) {
+    result.status = RunStatus::InstructionBudget;
+    result.detail = "fixed rejection baseline stopped before scheduler dispatch";
+  }
+  while (result.status == RunStatus::ManifestMismatch &&
+         result.instructions < instruction_budget) {
     const auto remaining = instruction_budget - result.instructions;
     const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
-                                       remaining, timing, nullptr, &boundary);
+                                       remaining, timing, hooks, &boundary);
     result.instructions += summary.instructions;
     result.cycle = summary.cycle;
     result.boundary_pc = main.pc;
     if (summary.reason == pc::StopReason::CpuFault) {
       result.status = RunStatus::CpuFault;
       result.detail = main.fault.message;
+      break;
+    }
+    if (summary.reason == pc::StopReason::BarrierRejected) {
+      result.status = RunStatus::SchedulerRejected;
+      result.detail = "test-owned scheduler hook rejected a pending "
+                      "event or interrupt before delivery";
       break;
     }
     if (summary.reason == pc::StopReason::NoRunnableCpu) {
@@ -4632,6 +4837,37 @@ static RunResult run_internal(const std::string& artifact_path,
       result.detail = "live semihost " + verification_detail;
       break;
     }
+    const auto observed_kind = output_boundary_kind(boundary.kind());
+    if (!observed_kind.has_value()) {
+      result.status = RunStatus::OutputRejected;
+      result.detail = "scheduler output boundary has no receipt kind";
+      break;
+    }
+    const auto ordinal = result.output_receipts.size();
+    const auto observed_pc = main.pc;
+    const auto observed_return_pc = main.read_gpr(31U);
+    if (stop_at_rejection_pre_effect) {
+      result.status = RunStatus::InstructionBudget;
+      result.detail = "fixed rejection baseline stopped at the first output "
+                      "frontier before receipt rejection or helper service";
+      break;
+    }
+    if (!fixture.expected_output_boundaries.empty()) {
+      if (ordinal >= fixture.expected_output_boundaries.size()) {
+        result.status = RunStatus::OutputRejected;
+        result.detail = "output boundary receipt exceeded the fixed policy";
+        break;
+      }
+      const auto& expected = fixture.expected_output_boundaries[ordinal];
+      if (*observed_kind != expected.kind || observed_pc != expected.pc ||
+          observed_return_pc != expected.return_pc ||
+          summary.cycle != expected.cycle) {
+        result.status = RunStatus::OutputRejected;
+        result.detail = "output boundary receipt does not match its fixed "
+                        "ordinal/frontier";
+        break;
+      }
+    }
     bool output_ok = false;
     if (boundary.kind() == BoundaryKind::FormatOutput) {
       output_ok = format_output_call(*memory, main, loaded, fixture, output,
@@ -4656,6 +4892,9 @@ static RunResult run_internal(const std::string& artifact_path,
       result.status = RunStatus::OutputRejected;
       break;
     }
+    result.output_receipts.push_back(
+        {ordinal, *observed_kind, observed_pc, observed_return_pc,
+         summary.cycle});
     ++result.output_calls;
   }
   if (result.instructions == instruction_budget &&
@@ -4665,6 +4904,8 @@ static RunResult run_internal(const std::string& artifact_path,
   }
   result.final_state = main;
   result.boundary_pc = main.pc;
+  result.canonical_memory_digest =
+      memory->cosim_checkpoint().aggregate_digest.lower_hex();
   result.memory_digest = memory->drain_and_snapshot();
   return result;
 }
@@ -4791,6 +5032,28 @@ bool apply_rejection_probe(FixtureDescriptor& fixture,
       return true;
     case RejectionProbe::HostException:
       throw std::runtime_error("injected corpus host exception");
+    case RejectionProbe::SchedulerEventRejected:
+      fixture.inject_scheduler_event_rejection = true;
+      return true;
+    case RejectionProbe::SchedulerInterruptRejected:
+      fixture.inject_scheduler_interrupt_rejection = true;
+      return true;
+    case RejectionProbe::UnsupportedLiveInstruction:
+      if (fixture.artifact_id != "pspautotests/cpu/lsu/lsu.prx" &&
+          fixture.artifact_id !=
+              "pspautotests/cpu/cpu_alu/cpu_branch.prx") {
+        return false;
+      }
+      fixture.inject_unsupported_live_instruction = true;
+      return true;
+    case RejectionProbe::OutputOrderMismatch:
+      if (fixture.expected_output_boundaries.size() < 2U) return false;
+      // Preserve descriptor shape so the runner reaches the first observed
+      // output and proves receipt matching, instead of failing only the
+      // descriptor's monotonic-cycle validation.
+      fixture.expected_output_boundaries[0].return_pc =
+          fixture.expected_output_boundaries[1].return_pc;
+      return true;
   }
   return false;
 }
@@ -4834,6 +5097,319 @@ RunResult run_rejection_probe(const std::string& artifact_path,
     return host_failure(std::string("corpus host failure: ") + error.what());
   } catch (...) {
     return host_failure("corpus host failure: unknown exception");
+  }
+}
+
+RunResult run_rejection_probe_pre_effect_baseline(
+    const std::string& artifact_path, const std::string& canonical_artifact_id,
+    const std::size_t instruction_budget, const RejectionProbe probe,
+    const std::size_t transcript_budget) {
+  switch (probe) {
+    case RejectionProbe::SchedulerEventRejected:
+    case RejectionProbe::SchedulerInterruptRejected:
+    case RejectionProbe::UnsupportedLiveInstruction:
+    case RejectionProbe::OutputOrderMismatch:
+      break;
+    default:
+      return reject_manifest("pre-effect baseline is unavailable for this probe");
+  }
+  try {
+    auto fixture = registered_fixture(canonical_artifact_id);
+    if (!fixture) {
+      return unknown_fixture("corpus artifact ID is not registered");
+    }
+    if (!apply_rejection_probe(*fixture, probe)) {
+      return reject_manifest("rejection probe is unavailable for this fixture");
+    }
+    return run_internal(artifact_path, *fixture, instruction_budget,
+                        transcript_budget, true);
+  } catch (const std::exception& error) {
+    return host_failure(std::string("corpus host failure: ") + error.what());
+  } catch (...) {
+    return host_failure("corpus host failure: unknown exception");
+  }
+}
+
+CompiledCpuBranchPairResult run_cpu_branch_compiled_pair(
+    const std::string& artifact_path,
+    dispatch::CompiledProgramAdapter& generated_program,
+    const std::size_t instruction_budget) {
+  CompiledCpuBranchPairResult result;
+  const auto reject_manifest = [&result](const std::string& detail) {
+    result.interpreter.status = RunStatus::ManifestMismatch;
+    result.compiled.status = RunStatus::ManifestMismatch;
+    result.status = CompiledCpuBranchPairStatus::ManifestMismatch;
+    result.detail = detail;
+    return result;
+  };
+  const auto reject_host = [&result](const std::string& detail) {
+    result.interpreter.status = RunStatus::HostFailure;
+    result.compiled.status = RunStatus::HostFailure;
+    result.status = CompiledCpuBranchPairStatus::HostFailure;
+    result.detail = detail;
+    return result;
+  };
+  const auto finalize = [](RunResult& run,
+                           PreparedCpuBranchFirstBlock& prepared) {
+    run.final_state = prepared.main;
+    run.boundary_pc = prepared.main.pc;
+    if (prepared.memory != nullptr) {
+      run.memory_digest = prepared.memory->drain_and_snapshot();
+    }
+  };
+  const auto completed_frontier = [](const cpu::CpuState& state) noexcept {
+    constexpr std::uint32_t kReturnSentinel = 0x0badf00cU;
+    return state.pc == kReturnSentinel &&
+           state.next_pc == kReturnSentinel + 4U && !state.in_delay_slot &&
+           state.delay_slot_owner_pc == 0U;
+  };
+  try {
+    const auto* manifest = generated_program.manifest();
+    if (manifest == nullptr) {
+      return reject_manifest("generated cpu_branch program has no manifest");
+    }
+    dispatch::CompiledBlockRegistry registry(
+        dispatch::import_compiled_program_manifest(*manifest));
+
+    auto interpreted = prepare_cpu_branch_first_block(artifact_path);
+    auto compiled = prepare_cpu_branch_first_block(artifact_path);
+    if (interpreted.status == PreparationStatus::HostFailure ||
+        compiled.status == PreparationStatus::HostFailure) {
+      return reject_host(
+          "hash-pinned cpu_branch preparation host failure: " +
+          (interpreted.status == PreparationStatus::HostFailure
+               ? interpreted.detail
+               : compiled.detail));
+    }
+    if (!interpreted.ready() || !compiled.ready()) {
+      return reject_manifest(
+          "hash-pinned cpu_branch preparation failed: " +
+          (!interpreted.ready() ? interpreted.detail : compiled.detail));
+    }
+
+    // The generated manifest must describe this prepared artifact exactly,
+    // rather than merely being internally self-consistent.  This protects the
+    // runner from an adapter that switches to another valid generated image.
+    const auto* artifact = registry.artifact_at(0U);
+    const auto initial_selection = registry.select(compiled.main);
+    if (registry.artifact_count() != 1U || registry.entry_count() != 27U ||
+        artifact == nullptr ||
+        artifact->artifact_id != compiled.main.provenance.module ||
+        artifact->core != cpu::CoreId::Main ||
+        artifact->provenance.module != compiled.main.provenance.module ||
+        artifact->provenance.segment != compiled.main.provenance.segment ||
+        artifact->provenance.edge != compiled.main.provenance.edge ||
+        artifact->provenance.post_relocation_digest !=
+            compiled.main.provenance.post_relocation_digest ||
+        artifact->provenance.last_executable_writer !=
+            compiled.main.provenance.last_executable_writer ||
+        artifact->provenance.instruction_visibility_epoch !=
+            compiled.main.provenance.instruction_visibility_epoch ||
+        !initial_selection.found() ||
+        initial_selection.implementation_id != 301U) {
+      finalize(result.interpreter, interpreted);
+      finalize(result.compiled, compiled);
+      return reject_manifest(
+          "generated cpu_branch manifest does not match the prepared entry");
+    }
+
+    dispatch::SingleMainCompiledDispatcher dispatcher(registry,
+                                                       generated_program);
+    cpu::CooperativeScheduler interpreted_scheduler;
+    cpu::CooperativeScheduler compiled_scheduler;
+    const cpu::Interpreter interpreter_engine;
+    const cpu::InstructionTiming timing;
+    auto* interpreted_boundary = cpu_branch_first_output_boundary(interpreted);
+    auto* compiled_boundary = cpu_branch_first_output_boundary(compiled);
+    if (interpreted_boundary == nullptr || compiled_boundary == nullptr) {
+      finalize(result.interpreter, interpreted);
+      finalize(result.compiled, compiled);
+      return reject_manifest("cpu_branch output boundary is unavailable");
+    }
+
+    using Service = CpuBranchFirstOutputResult (*) (
+        PreparedCpuBranchFirstBlock&) noexcept;
+    const std::array<Service, 9U> services{{
+        service_cpu_branch_first_output, service_cpu_branch_second_output,
+        service_cpu_branch_third_output, service_cpu_branch_fourth_output,
+        service_cpu_branch_fifth_output, service_cpu_branch_sixth_output,
+        service_cpu_branch_seventh_output, service_cpu_branch_eighth_output,
+        service_cpu_branch_ninth_output,
+    }};
+
+    cosim::Protocol protocol;
+    std::size_t service_index = 0U;
+    // A zero budget is still a real no-effect frontier: execute the two
+    // schedulers once so the initial structured checkpoint is compared rather
+    // than accidentally reporting equality from default-initialized results.
+    bool needs_initial_checkpoint = true;
+    while (needs_initial_checkpoint ||
+           result.interpreter.instructions < instruction_budget) {
+      needs_initial_checkpoint = false;
+      const auto remaining = instruction_budget - result.interpreter.instructions;
+      const auto interpreter_summary = interpreted_scheduler.run(
+          interpreted.main, interpreted.media_engine, *interpreted.memory,
+          interpreter_engine, remaining, timing, nullptr, interpreted_boundary);
+      const auto compiled_summary = dispatcher.run(
+          compiled.main, compiled.media_engine, *compiled.memory,
+          interpreter_engine, compiled_scheduler, remaining, timing, nullptr,
+          compiled_boundary);
+      result.interpreter.instructions += interpreter_summary.instructions;
+      result.compiled.instructions += compiled_summary.instructions;
+      result.interpreter.cycle = interpreter_summary.cycle;
+      result.compiled.cycle = compiled_summary.cycle;
+      result.interpreter.boundary_pc = interpreted.main.pc;
+      result.compiled.boundary_pc = compiled.main.pc;
+
+      const auto interpreter_checkpoint = cosim::make_checkpoint(
+          result.checkpoint_count, interpreter_summary.cycle, interpreted.main,
+          interpreted.media_engine, *interpreted.memory);
+      if (!protocol.submit(cosim::Engine::Interpreter, interpreter_checkpoint)
+               .waiting()) {
+        result.detail = "compiled cpu_branch checkpoint protocol rejected "
+                        "the interpreter frontier";
+        break;
+      }
+      const auto comparison = protocol.submit(
+          cosim::Engine::Compiled,
+          cosim::make_checkpoint(result.checkpoint_count, compiled_summary.cycle,
+                                 compiled.main, compiled.media_engine,
+                                 *compiled.memory));
+      ++result.checkpoint_count;
+      if (!comparison.equal() || protocol.failed()) {
+        result.detail = "compiled cpu_branch diverged at " + comparison.field;
+        break;
+      }
+
+      const bool both_boundaries =
+          interpreter_summary.reason == cpu::StopReason::InstructionBoundary &&
+          compiled_summary.reason ==
+              dispatch::CompiledDispatchStopReason::InstructionBoundary;
+      if (both_boundaries) {
+        if (service_index >= services.size()) {
+          result.detail = "cpu_branch reached an unexpected tenth output boundary";
+          break;
+        }
+        const auto interpreter_output = services[service_index](interpreted);
+        const auto compiled_output = services[service_index](compiled);
+        if (!interpreter_output.serviced() || !compiled_output.serviced() ||
+            interpreter_output.output_calls != 1U ||
+            compiled_output.output_calls != 1U ||
+            interpreter_output.transcript != compiled_output.transcript ||
+            !cpu::same_cpu_state(interpreted.main, compiled.main) ||
+            interpreted.memory->cosim_checkpoint() !=
+                compiled.memory->cosim_checkpoint()) {
+          result.detail = "cpu_branch sealed output service diverged at index " +
+                          std::to_string(service_index);
+          break;
+        }
+        result.interpreter.transcript += interpreter_output.transcript;
+        result.compiled.transcript += compiled_output.transcript;
+        ++result.interpreter.output_calls;
+        ++result.compiled.output_calls;
+        ++service_index;
+        continue;
+      }
+
+      if (interpreter_summary.reason != cpu::StopReason::InstructionBudget ||
+          compiled_summary.reason !=
+              dispatch::CompiledDispatchStopReason::InstructionBudget) {
+        result.interpreter.status =
+            interpreter_summary.reason == cpu::StopReason::NoRunnableCpu
+                ? RunStatus::NoRunnableCpu
+                : RunStatus::CpuFault;
+        result.compiled.status =
+            compiled_summary.reason ==
+                    dispatch::CompiledDispatchStopReason::NoRunnableCpu
+                ? RunStatus::NoRunnableCpu
+                : compiled_summary.reason ==
+                          dispatch::CompiledDispatchStopReason::HostException
+                      ? RunStatus::HostFailure
+                      : RunStatus::CpuFault;
+        result.detail = "interpreter/compiled dispatcher stop mismatch";
+        break;
+      }
+
+      result.interpreter.status = completed_frontier(interpreted.main)
+                                      ? RunStatus::HarnessAssistedComplete
+                                      : RunStatus::InstructionBudget;
+      result.compiled.status = completed_frontier(compiled.main)
+                                   ? RunStatus::HarnessAssistedComplete
+                                   : RunStatus::InstructionBudget;
+      break;
+    }
+
+    if (result.detail.empty() &&
+        result.interpreter.instructions == instruction_budget &&
+        result.interpreter.status == RunStatus::ManifestMismatch) {
+      result.interpreter.status = RunStatus::InstructionBudget;
+      result.compiled.status = RunStatus::InstructionBudget;
+    }
+    if (result.detail.empty() &&
+        result.interpreter.status == RunStatus::HarnessAssistedComplete &&
+        result.compiled.status == RunStatus::HarnessAssistedComplete &&
+        service_index != services.size()) {
+      result.detail = "cpu_branch reached its return frontier without all "
+                      "sealed output services";
+    }
+    if (!result.detail.empty() &&
+        result.status == CompiledCpuBranchPairStatus::Pending) {
+      result.status = CompiledCpuBranchPairStatus::Diverged;
+      if (result.interpreter.status == RunStatus::ManifestMismatch &&
+          result.compiled.status == RunStatus::ManifestMismatch) {
+        result.interpreter.status = RunStatus::ExecutionDivergence;
+        result.compiled.status = RunStatus::ExecutionDivergence;
+      }
+    }
+    finalize(result.interpreter, interpreted);
+    finalize(result.compiled, compiled);
+    result.checkpoints_equal = result.detail.empty() &&
+                               result.interpreter.status == result.compiled.status &&
+                               result.interpreter.instructions ==
+                                   result.compiled.instructions &&
+                               result.interpreter.cycle == result.compiled.cycle &&
+                               cpu::same_cpu_state(result.interpreter.final_state,
+                                                   result.compiled.final_state) &&
+                               result.interpreter.memory_digest ==
+                                   result.compiled.memory_digest &&
+                               result.interpreter.transcript ==
+                                   result.compiled.transcript;
+    if (result.checkpoints_equal) {
+      result.status = CompiledCpuBranchPairStatus::Equal;
+    } else if (result.status == CompiledCpuBranchPairStatus::Pending) {
+      result.status = CompiledCpuBranchPairStatus::Diverged;
+      result.interpreter.status = RunStatus::ExecutionDivergence;
+      result.compiled.status = RunStatus::ExecutionDivergence;
+      result.detail = "compiled cpu_branch final comparison diverged";
+    }
+    return result;
+  } catch (const dispatch::ManifestImportError& error) {
+    result.interpreter.status = RunStatus::ManifestMismatch;
+    result.compiled.status = RunStatus::ManifestMismatch;
+    result.status = CompiledCpuBranchPairStatus::ManifestMismatch;
+    result.detail = "generated cpu_branch manifest rejected: " +
+                    std::to_string(static_cast<unsigned int>(error.kind()));
+    return result;
+  } catch (const dispatch::RegistryBuildError& error) {
+    result.interpreter.status = RunStatus::ManifestMismatch;
+    result.compiled.status = RunStatus::ManifestMismatch;
+    result.status = CompiledCpuBranchPairStatus::ManifestMismatch;
+    result.detail = "generated cpu_branch registry rejected: " +
+                    std::to_string(static_cast<unsigned int>(error.kind()));
+    return result;
+  } catch (const std::exception& error) {
+    result.interpreter.status = RunStatus::HostFailure;
+    result.compiled.status = RunStatus::HostFailure;
+    result.status = CompiledCpuBranchPairStatus::HostFailure;
+    result.detail = std::string("compiled cpu_branch bridge host failure: ") +
+                    error.what();
+    return result;
+  } catch (...) {
+    result.interpreter.status = RunStatus::HostFailure;
+    result.compiled.status = RunStatus::HostFailure;
+    result.status = CompiledCpuBranchPairStatus::HostFailure;
+    result.detail = "compiled cpu_branch bridge host failure: unknown";
+    return result;
   }
 }
 

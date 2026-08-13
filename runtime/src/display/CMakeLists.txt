@@ -1,4 +1,6 @@
-add_library(psp-display-scanout STATIC scanout.cpp)
+add_library(psp-display-scanout STATIC
+  controller.cpp
+  scanout.cpp)
 add_library(psprecomp::display-scanout ALIAS psp-display-scanout)
 
 target_include_directories(psp-display-scanout PUBLIC

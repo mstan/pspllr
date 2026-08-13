@@ -113,6 +113,39 @@ class MemoryModel {
   virtual std::string name() const = 0;
 };
 
+// The candidate model has a deliberately narrow fast-path probe. A Deopt
+// result is transactional: it has not changed any cache or RAM state, so the
+// caller can replay the action through the candidate's generic path exactly
+// once. This models a compiled access leaving its fast path before an
+// architecturally visible effect; it is not a claim that an unpinned hardware
+// behavior has been resolved.
+enum class CandidateStepKind : std::uint8_t { Fast, Deopt, NotCandidate };
+
+struct CandidateStep {
+  CandidateStepKind kind{CandidateStepKind::NotCandidate};
+  std::optional<Observation> observation;
+};
+
+struct CandidateStats {
+  std::uint64_t fast_actions{};
+  std::uint64_t ambiguity_deopts{};
+  std::uint64_t slow_replays{};
+};
+
+class CandidateMemoryModel : public MemoryModel {
+ public:
+  // This may mutate state only for CandidateStepKind::Fast. A Deopt records
+  // one pending action identity; callers must not expose an observation before
+  // replay_slow() consumes that exact action.
+  virtual CandidateStep try_fast(const Action& action) = 0;
+  // Replays exactly one prior, matching Deopt using the candidate's generic
+  // semantics. Missing, mismatched, and already-consumed replays fail closed.
+  // This is intentionally separate from the strict oracle, which remains
+  // external.
+  virtual std::optional<Observation> replay_slow(const Action& action) = 0;
+  virtual CandidateStats candidate_stats() const = 0;
+};
+
 struct EmittedStats {
   std::uint64_t fast_hits{};
   std::uint64_t guard_misses{};
@@ -139,7 +172,7 @@ class EmittedMemoryModel : public MemoryModel {
 std::unique_ptr<MemoryModel> make_strict_model(
     std::size_t ram_size = kDefaultRamSize,
     CacheProfile profile = default_cache_profile());
-std::unique_ptr<MemoryModel> make_candidate_model(
+std::unique_ptr<CandidateMemoryModel> make_candidate_model(
     std::size_t ram_size = kDefaultRamSize,
     CacheProfile profile = default_cache_profile());
 std::unique_ptr<EmittedMemoryModel> make_emitted_model(
@@ -150,6 +183,7 @@ struct DifferentialResult {
   bool matched{};
   std::size_t action_index{};
   std::string message;
+  CandidateStats candidate_stats{};
 };
 
 DifferentialResult run_differential(const std::vector<Action>& trace,

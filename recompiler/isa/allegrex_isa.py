@@ -113,6 +113,10 @@ SYNC_EXEC = {
     "readiness": "executable",
     "semantics_binding": "sync_barrier_v1",
 }
+CACHE_BARRIER_EXEC = {
+    "readiness": "executable",
+    "semantics_binding": "cache_barrier_v1",
+}
 COP0_TRANSFER_EXEC = {
     "readiness": "executable",
     "semantics_binding": "cop0_transfer_v1",
@@ -496,7 +500,10 @@ ROWS = [
         ("lbu", 0x24), ("lhu", 0x25), ("lwr", 0x26),
         ("sb", 0x28), ("sh", 0x29), ("swl", 0x2A), ("sw", 0x2B),
         ("swr", 0x2E), ("ll", 0x30), ("sc", 0x38))],
-    i("cache", 0x2F, (RS, CACHE_OP, IMM)),
+    # The ordering boundary is executable, but selector, geometry, and
+    # cross-agent effects remain fail-closed in the interpreter until the
+    # HW-CACHE-001/-002 evidence admits them.
+    i("cache", 0x2F, (RS, CACHE_OP, IMM), **CACHE_BARRIER_EXEC),
     i("lwc1", 0x31, (RS, FT, IMM), **COP1_MEMORY_EXEC),
     i("swc1", 0x39, (RS, FT, IMM), **COP1_MEMORY_EXEC),
     Row("lvs", 0xC8000000, (RS, VT5, IMM14, VT2), ("main",),
@@ -599,6 +606,7 @@ SEMANTICS_BINDINGS = (
     "syscall_exception_v1",
     "breakpoint_exception_v1",
     "sync_barrier_v1",
+    "cache_barrier_v1",
     "cop0_transfer_v1",
     "exception_return_v1",
     "cop1_transfer_v1",

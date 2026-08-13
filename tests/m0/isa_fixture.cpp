@@ -634,17 +634,18 @@ int main() {
           "trapping integer arithmetic lost its shared executable contract");
   }
 
-  // ll/sc were promoted to executable (HW-CPU-002-LLSC-001/-002); cache
-  // remains metadata-only pending HW-CACHE-001/-002 and now exercises this
-  // shared-but-gated-opcode path.
+  // CACHE exposes an executable structural ordering boundary only. Its
+  // selector/geometry effects remain fail-closed in the interpreter pending
+  // HW-CACHE-001/-002.
   auto ordinary_me = decode_media_engine(0xBC85FFF0u, context);
   check(ordinary_me.status == DecodeStatus::kDecoded && ordinary_me.instruction != nullptr &&
             ordinary_me.instruction->mnemonic == "cache",
         "shared integer opcode was not exposed to the ME profile");
-  check(!execution_gate(ordinary_me, gate_diagnostic),
-        "metadata-only integer opcode passed execution gate");
-  check(gate_diagnostic.raw_word == 0xBC85FFF0u && gate_diagnostic.pc == context.pc,
-        "metadata-only execution rejection lost word/provenance");
+  check(ordinary_me.instruction->readiness == ExecutionReadiness::kExecutable &&
+            ordinary_me.instruction->semantics_binding ==
+                ExecutionSemanticsBinding::kCacheBarrierV1 &&
+            execution_gate(ordinary_me, gate_diagnostic),
+        "CACHE lost its executable structural-barrier contract");
 
   auto unknown = decode_main(0xFFFFFFFFu, context);
   check(unknown.status == DecodeStatus::kUnknown, "reserved encoding was not unknown");

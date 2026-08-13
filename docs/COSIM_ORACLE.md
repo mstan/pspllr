@@ -39,6 +39,10 @@ PPSSPP is authoritative only for narrow visible/API surfaces it models well;
 JPCSP LLE supplies boot/module/MMIO ordering leads; uOFW supplies names and
 control-flow hypotheses; hardware-derived pspautotests and PSPLink settle PSP
 semantics. Emulator processes are developer-only and independently authored.
+`JPCSP_ORACLE.md` records the pinned-source assessment and the qualification
+gate that must pass before a Jpcsp trace is admitted. The built-in HLE autotest
+runner and the experimental LLE reboot path are separate instruments; neither
+is presently a structured, repeatable PSPrecomp oracle.
 
 Comparisons use defined test-owned buffers, relocated bytes, binding results,
 GE streams, framebuffer/audio output, and ordered events. Whole arbitrary RAM

@@ -10,6 +10,8 @@ constexpr std::uint32_t kPspVisibleWidth = 480U;
 constexpr std::uint32_t kPspVisibleHeight = 272U;
 
 enum class PixelFormat : std::uint8_t {
+  Rgb565 = 0U,
+  Rgb5551 = 1U,
   Abgr8888 = 3U,
 };
 
@@ -26,9 +28,21 @@ struct ByteView final {
   std::size_t size{};
 };
 
-// Encodes the visible PSP framebuffer as a binary PPM (P6) byte stream. For
-// ABGR8888, PSP little-endian memory contains R, G, B, A bytes in that order.
-// Alpha and stride padding are intentionally omitted from the PPM output.
+struct RgbFrame final {
+  std::uint32_t width{kPspVisibleWidth};
+  std::uint32_t height{kPspVisibleHeight};
+  std::vector<std::uint8_t> bytes;
+};
+
+// Extracts the visible PSP framebuffer as contiguous RGB bytes. For ABGR8888,
+// PSP little-endian memory contains R, G, B, A bytes in that order. RGB565 and
+// RGB5551 are decoded from 16-bit little-endian PSP values. Alpha and stride
+// padding are intentionally omitted from the output.
+RgbFrame scanout_rgb(ByteView framebuffer,
+                     const FramebufferDescriptor& descriptor);
+
+// Encodes the visible PSP framebuffer as a binary PPM (P6) byte stream using
+// the same RGB payload as scanout_rgb().
 std::vector<std::uint8_t> encode_binary_ppm(
     ByteView framebuffer, const FramebufferDescriptor& descriptor);
 

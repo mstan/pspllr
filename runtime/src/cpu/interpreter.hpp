@@ -59,6 +59,23 @@ class CachedStoreLease final {
   std::array<std::uint64_t, 16> words_{};
 };
 
+// Read-only counterpart to CachedStoreLease.  It is deliberately a separate
+// opaque authority so a caller cannot reinterpret a store proof as a read
+// proof (or vice versa).  It is an optional compiled-dispatch optimization;
+// Unsupported must always be handled through the authoritative generic load.
+class CachedLoadLease final {
+ public:
+  CachedLoadLease() = default;
+  CachedLoadLease(const CachedLoadLease&) = delete;
+  CachedLoadLease& operator=(const CachedLoadLease&) = delete;
+  CachedLoadLease(CachedLoadLease&&) = delete;
+  CachedLoadLease& operator=(CachedLoadLease&&) = delete;
+
+ private:
+  friend class Memory;
+  std::array<std::uint64_t, 16> words_{};
+};
+
 class CapturedFetchTicket final {
  public:
   CapturedFetchTicket() = default;
@@ -125,6 +142,18 @@ class Memory {
   [[nodiscard]] virtual MemoryCapabilityStatus commit_cached_store_lease(
       const MemoryDispatchToken&, const CachedStoreLease&,
       std::uint32_t) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  [[nodiscard]] virtual MemoryCapabilityStatus acquire_cached_load_lease(
+      const MemoryDispatchToken&, const CpuState&, std::uint32_t,
+      std::uint32_t, CachedLoadLease&) noexcept {
+    return MemoryCapabilityStatus::Unsupported;
+  }
+  // On failure implementations must leave value untouched.  A successful
+  // read has exactly the cache-visible effects of its generic cached load.
+  [[nodiscard]] virtual MemoryCapabilityStatus read_cached_load_lease(
+      const MemoryDispatchToken&, const CachedLoadLease&,
+      std::uint32_t&) noexcept {
     return MemoryCapabilityStatus::Unsupported;
   }
   // Optional one-shot post-fetch handoff. Implementations that support it
@@ -220,6 +249,14 @@ class Memory {
   }
   [[nodiscard]] static const std::array<std::uint64_t, 16>& lease_words(
       const CachedStoreLease& lease) noexcept {
+    return lease.words_;
+  }
+  [[nodiscard]] static std::array<std::uint64_t, 16>& lease_words(
+      CachedLoadLease& lease) noexcept {
+    return lease.words_;
+  }
+  [[nodiscard]] static const std::array<std::uint64_t, 16>& lease_words(
+      const CachedLoadLease& lease) noexcept {
     return lease.words_;
   }
   [[nodiscard]] static std::array<std::uint64_t, 16>& captured_fetch_words(

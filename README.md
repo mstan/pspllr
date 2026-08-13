@@ -98,10 +98,13 @@ same-agent `LL`/`SC` reservation case in aligned module-owned user RAM, so
 `SC` consumes it without an intervening ordinary same-agent store
 unconditionally clearing it. This promotes all 22,101 `LL` and 22,559 `SC`
 words, yielding 6,956,650 executable and 143,763 recognized-unimplemented.
-The metadata remainder is now exactly 16,639 `CACHE` candidates, which stay
-gated on `HW-CACHE-001` selector behavior and `HW-CACHE-002` cross-agent
-visibility, the same gate that keeps cross-agent `LL`/`SC` invalidation out of
-scope.
+The former 16,639-`CACHE` metadata remainder now has only an executable
+fail-closed ordering binding: a decoded `CACHE` takes exactly one
+cache-operation barrier and then faults unimplemented without retirement.
+This changes census readiness, not CACHE semantics: no selector, cache-state,
+or cross-agent visibility action is identified, and those 16,639 words remain
+HW-gated on `HW-CACHE-001`/`HW-CACHE-002`, the same gate that keeps
+cross-agent `LL`/`SC` invalidation out of scope.
 `ABS.S`/`NEG.S` are then promoted out of the recognition-only scalar-COP1
 tranche as pure sign-bit bit-ops on the raw FPR word (`fpu.expected`:
 `abs(-inf) == inf`; `neg(0.0) == -0.000000`; `neg(-inf) == inf`), sharing
@@ -156,8 +159,11 @@ as `UnimplementedInstruction` instead of executing, because no `fcr.c` row
 ever arms an enable bit and then triggers the corresponding floating-point
 exception -- the write-before-floating-point-exception path stays
 corpus-unrepresented (`HW-FPU-001`). This promotes 15 firmware words,
-yielding 6,983,574 executable and 116,839 recognized-unimplemented;
-metadata-only and unknown are unchanged.
+yielding 6,983,574 executable and 116,839 recognized-unimplemented. The later
+fail-closed CACHE ordering binding reattributes 16,639 words to executable
+readiness, yielding current locked-firmware totals of 7,000,213 executable,
+zero metadata-only, and 116,839 recognized-unimplemented; no CACHE word
+retires or claims selector semantics.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
@@ -247,16 +253,55 @@ An executable dynamic-code probe separately proves that I-cache invalidation
 alone cannot expose a Main-CPU dirty D-cache write, while D-cache
 writeback/invalidate followed by I-cache invalidation executes the replacement
 instruction.
+The source-owned no-import M4a framebuffer writer now enters through the
+opt-in dynamic-PRX admission lane and reaches its named post-store VRAM
+boundary under the authoritative scheduler/interpreter/memory path. The witness
+pins exact CPU/cache/VRAM state plus explicit test-owned writeback/drain
+samples, then composes with the latched display-controller shell to produce a
+deterministic visible PPM (`fnv1a64=0x69d734b58e2e70ee`) from physical VRAM.
+That display handoff now uses a guest-addressed framebuffer request, accepting
+only PSP linear VRAM aliases before translating the top address to a scanout
+offset. Its set-buffer boundary distinguishes immediate visibility from a
+pending next-frame latch, but the frame boundary is still explicit and
+test-owned rather than timed. A runtime-owned display surface now wraps that
+controller over authoritative `MachineMemory` physical VRAM, so the same
+visible-frame boundary is reusable outside the display unit tests. The same
+surface now exposes guest-visible framebuffer query state for immediate and
+pending modes, preserving accepted guest address aliases for a future
+`sceDisplayGetFrameBuf` import, and models the pspautotests-backed PSP LCD
+mode state by accepting only mode 0 at 480x272. A separate isolated display
+import-service shim now handles `sceDisplaySetFrameBuf` and
+`sceDisplayGetFrameBuf` over that runtime surface, mapping valid PSP ABI
+framebuffer requests into the surface and writing query outputs atomically for
+known-good output pointers; the loader-interpreter session can route exact
+pending display imports through it, but there is still no generic automatic
+display dispatch. The scanout layer also exposes the raw 480x272 RGB payload
+directly for PSP RGB565 format 0 and ABGR8888 format 3; binary PPM export is
+now just a container around those presenter-ready bytes. The controller now
+also models the
+pspautotests-backed display-off request: guest top address zero suppresses
+scanout as an explicit OFF state instead of being treated as an invalid
+framebuffer.
+The loader-interpreter session now has a narrow pending-import service primitive
+that matches the exact pending library/NID/stub, writes the PSP return value,
+and resumes at guest `$ra` without executing the inert unresolved stub. It also
+owns a display surface and can dispatch a pending supported `sceDisplay`
+Set/GetFrameBuf import through the display service before using that same
+return bridge. This is still not a real ThreadMan lifecycle, generic import
+dispatcher, or XMB render path.
+Rejection probes cover stale identity, events/IRQs, active authority, budget,
+live-code mutation, and duplicate entry. It still does not configure display
+MMIO, vblank/swap, or render.
 The memory path now also owns one 2 MiB physical VRAM backing. CPU and device
 accesses share the primary and second linear views through the existing
 cache-visibility contract; both swizzled views remain fail-closed. A narrow
-software scanout converts a validated 480x272 ABGR8888 framebuffer to
+software scanout converts validated 480x272 RGB565 or ABGR8888 framebuffers to
 deterministic binary PPM bytes. Its integration fixture retires a six-word
 Allegrex loop for 783,360 instructions, writes all 130,560 pixels through the
 uncached VRAM view, and checks every VRAM and scanout pixel against an exact
 oracle. Its FNV value remains diagnostic only. This is an interpreter vertical
 slice, not the M1 compiled tier or the M4a display-controller gate.
-Scratchpad/MMIO/boot-ROM behavior, display MMIO/latching/timing, additional
+Scratchpad/MMIO/boot-ROM behavior, display MMIO/latching/timing, remaining
 pixel formats, the evidence-pinned ME memory profile,
 VFPU control/prefix-consumer/arithmetic state, remaining ISA/COP state, devices, and
 full expected-output execution are still absent, so the M0 exit gate remains

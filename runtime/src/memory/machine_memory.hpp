@@ -8,7 +8,103 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
+
+namespace psprecomp::cpu {
+class CooperativeScheduler;
+class SchedulerQuiescenceReceipt;
+class CpuState;
+}
+
+namespace psprecomp::memory {
+class MachineMemory;
+}
+
+namespace psprecomp::loadcore {
+struct DynamicPrxAdmissionResult;
+[[nodiscard]] DynamicPrxAdmissionResult admit_lifecycle_prx(
+    memory::MachineMemory& memory, cpu::CooperativeScheduler& scheduler,
+    const cpu::CpuState& main, const cpu::CpuState& media_engine,
+    cpu::SchedulerQuiescenceReceipt& receipt, const std::string& artifact_path);
+[[nodiscard]] DynamicPrxAdmissionResult admit_framebuffer_blit_prx(
+    memory::MachineMemory& memory, cpu::CooperativeScheduler& scheduler,
+    const cpu::CpuState& main, const cpu::CpuState& media_engine,
+    cpu::SchedulerQuiescenceReceipt& receipt, const std::string& artifact_path);
+
+// This complete declaration deliberately precedes MachineMemory's friend
+// declaration. A third-party TU therefore cannot supply a different friend
+// class with authority to transition a post-seal module record.
+enum class LifecycleExecutionStatus : std::uint8_t {
+  Returned,
+  AuthorizationRejected,
+  QuiescenceRejected,
+  BudgetRejected,
+  CpuFault,
+  SchedulerRejected,
+  SentinelRejected,
+  AlreadyStarted,
+};
+
+struct LifecycleExecutionReport final {
+  LifecycleExecutionStatus status{LifecycleExecutionStatus::AuthorizationRejected};
+  std::size_t retired_instructions{};
+  cpu::CpuState main{cpu::CoreId::Main};
+  std::string memory_digest;
+  std::string detail;
+};
+
+class LifecycleExecutionSession final {
+ public:
+  LifecycleExecutionSession(memory::MachineMemory& memory,
+                            cpu::CooperativeScheduler& scheduler,
+                            cpu::Interpreter& interpreter);
+
+  [[nodiscard]] LifecycleExecutionReport start(
+      std::uint64_t instance_id, std::uint64_t memory_epoch,
+      std::size_t exact_instruction_budget);
+
+ private:
+  memory::MachineMemory& memory_;
+  cpu::CooperativeScheduler& scheduler_;
+  cpu::Interpreter& interpreter_;
+  cpu::CpuState main_{cpu::CoreId::Main};
+  cpu::CpuState media_engine_{cpu::CoreId::MediaEngine};
+};
+
+enum class FramebufferExecutionStatus : std::uint8_t {
+  BoundaryReached,
+  AuthorizationRejected,
+  QuiescenceRejected,
+  BudgetRejected,
+  CpuFault,
+  SchedulerRejected,
+  AlreadyStarted,
+};
+
+struct FramebufferExecutionReport final {
+  FramebufferExecutionStatus status{FramebufferExecutionStatus::AuthorizationRejected};
+  std::size_t retired_instructions{};
+  cpu::CpuState main{cpu::CoreId::Main};
+  std::string checkpoint_digest;
+  std::string detail;
+};
+
+class FramebufferExecutionSession final {
+ public:
+  FramebufferExecutionSession(memory::MachineMemory& memory,
+                              cpu::CooperativeScheduler& scheduler,
+                              cpu::Interpreter& interpreter);
+  [[nodiscard]] FramebufferExecutionReport start(std::uint64_t instance_id,
+                                                  std::uint64_t memory_epoch);
+ private:
+  memory::MachineMemory& memory_;
+  cpu::CooperativeScheduler& scheduler_;
+  cpu::Interpreter& interpreter_;
+  cpu::CpuState main_{cpu::CoreId::Main};
+  cpu::CpuState media_engine_{cpu::CoreId::MediaEngine};
+};
+}
 
 namespace psprecomp::memory {
 
@@ -27,6 +123,89 @@ struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
   bool media_engine_geometry_pinned{};
+};
+
+struct PostSealModuleSegment final {
+  std::uint32_t virtual_address{};
+  std::vector<std::uint8_t> bytes;
+};
+
+class PostSealModuleRequest final {
+ private:
+  std::string module_id;
+  std::string raw_artifact_sha256;
+  std::string relocated_image_digest;
+  std::string machine_profile_digest;
+  std::vector<PostSealModuleSegment> segments;
+
+  friend class MachineMemory;
+  friend loadcore::DynamicPrxAdmissionResult loadcore::admit_lifecycle_prx(
+      ::psprecomp::memory::MachineMemory&, cpu::CooperativeScheduler&, const cpu::CpuState&,
+      const cpu::CpuState&, cpu::SchedulerQuiescenceReceipt&, const std::string&);
+  friend loadcore::DynamicPrxAdmissionResult loadcore::admit_framebuffer_blit_prx(
+      ::psprecomp::memory::MachineMemory&, cpu::CooperativeScheduler&, const cpu::CpuState&,
+      const cpu::CpuState&, cpu::SchedulerQuiescenceReceipt&, const std::string&);
+};
+
+struct PostSealModuleSegmentRecord final {
+  std::uint32_t virtual_address{};
+  std::uint32_t physical_address{};
+  std::uint32_t size{};
+  std::string sha256;
+};
+
+enum class PostSealModuleExecutionState : std::uint8_t {
+  Admitted,
+  Executing,
+  Returned,
+  BoundaryReached,
+  Faulted,
+};
+
+struct PostSealModuleRecord final {
+  std::uint64_t instance_id{};
+  std::uint64_t memory_epoch{};
+  std::string module_id;
+  std::string raw_artifact_sha256;
+  std::string relocated_image_digest;
+  std::string machine_profile_digest;
+  std::uint32_t entry{};
+  std::vector<PostSealModuleSegmentRecord> segments;
+  // The admission frontier immediately after installation. An execution
+  // attempt must consume this exact frontier before any runtime fetch can
+  // observe an admitted post-seal image.
+  std::uint64_t execution_authority_epoch{};
+  PostSealModuleExecutionState execution_state{PostSealModuleExecutionState::Admitted};
+};
+
+enum class PostSealModuleExecutionStatus : std::uint8_t {
+  Authorized,
+  IdentityRejected,
+  FrontierRejected,
+  AuthorityActive,
+  AlreadyStarted,
+};
+
+enum class PostSealModuleStatus : std::uint8_t {
+  Admitted,
+  ReceiptRejected,
+  MemoryNotSealed,
+  AuthorityActive,
+  CacheCallbackFaulted,
+  RequestRejected,
+  RangeRejected,
+  OverlapRejected,
+  InstanceExhausted,
+};
+
+struct PostSealModuleResult final {
+  PostSealModuleStatus status{PostSealModuleStatus::ReceiptRejected};
+  std::string detail;
+  PostSealModuleRecord instance;
+
+  [[nodiscard]] bool admitted() const noexcept {
+    return status == PostSealModuleStatus::Admitted;
+  }
 };
 
 // Owned, canonical, read-only observation used by interpreter/compiled cosim.
@@ -98,6 +277,14 @@ class MachineMemory final : public cpu::Memory {
       const cpu::MemoryDispatchToken& token,
       const cpu::CachedStoreLease& lease,
       std::uint32_t value) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus acquire_cached_load_lease(
+      const cpu::MemoryDispatchToken& token, const cpu::CpuState& state,
+      std::uint32_t address, std::uint32_t size,
+      cpu::CachedLoadLease& lease) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus read_cached_load_lease(
+      const cpu::MemoryDispatchToken& token,
+      const cpu::CachedLoadLease& lease,
+      std::uint32_t& value) noexcept override;
   [[nodiscard]] cpu::MemoryCapabilityStatus capture_compiled_fetch(
       const void* owner, const cpu::MemoryDispatchToken& token,
       const cpu::CpuState& state, std::uint32_t address,
@@ -161,7 +348,20 @@ class MachineMemory final : public cpu::Memory {
   bool resolve_install_range(const void* owner,
                              std::uint32_t virtual_address, std::size_t size,
                              std::uint32_t& physical_address,
-                             cpu::MemoryFault& fault) const;
+                              cpu::MemoryFault& fault) const;
+
+  // The sole post-seal mutation route. It first consumes an opaque receipt
+  // minted by the exact scheduler, then validates every range and authority
+  // condition before changing bytes, caches, or the module-instance table.
+  [[nodiscard]] PostSealModuleResult admit_post_seal_module(
+      cpu::CooperativeScheduler& scheduler,
+      cpu::SchedulerQuiescenceReceipt& receipt,
+      const cpu::CpuState& main, const cpu::CpuState& media_engine,
+      const PostSealModuleRequest& request, std::uint32_t entry);
+  [[nodiscard]] std::vector<PostSealModuleRecord> post_seal_modules() const;
+  void latch_cache_callback_fault() noexcept;
+  [[nodiscard]] std::uint64_t admission_epoch() const noexcept;
+  [[nodiscard]] bool admission_receipts_available() const noexcept;
 
   bool device_read(std::uint32_t physical_address, std::uint32_t size,
                    std::uint32_t& value, cpu::MemoryFault& fault) const;
@@ -183,6 +383,17 @@ class MachineMemory final : public cpu::Memory {
   std::uint64_t drain_and_snapshot();
 
  private:
+  // The exact, complete LifecycleExecutionSession declaration above is the
+  // only authority allowed to consume/finalize a module execution transition.
+  // Inspection returns copied records, never this mutation authority.
+  [[nodiscard]] PostSealModuleExecutionStatus authorize_post_seal_module_execution(
+      std::uint64_t instance_id, std::uint64_t memory_epoch) noexcept;
+  void finalize_post_seal_module_execution(
+      std::uint64_t instance_id, std::uint64_t memory_epoch,
+      PostSealModuleExecutionState terminal_state) noexcept;
+  friend class ::psprecomp::loadcore::LifecycleExecutionSession;
+  friend class ::psprecomp::loadcore::FramebufferExecutionSession;
+
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };

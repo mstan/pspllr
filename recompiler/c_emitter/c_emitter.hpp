@@ -239,4 +239,9 @@ CEmitResult emit_closed_main_c(const std::vector<std::uint32_t>& words,
 CEmitResult emit_main_store_burst_c(
     const std::vector<std::uint32_t>& words, std::uint32_t base_pc);
 
+// Equivalent proof workload for four contiguous canonical LW instructions.
+// It intentionally emits only the established compiled-runtime C ABI.
+CEmitResult emit_main_load_burst_c(const std::vector<std::uint32_t>& words,
+                                   std::uint32_t base_pc);
+
 }  // namespace psprecomp::recompiler

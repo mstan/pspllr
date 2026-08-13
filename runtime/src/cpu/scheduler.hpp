@@ -6,13 +6,55 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 namespace psprecomp::dispatch {
 class SingleMainCompiledDispatcher;
 }
 
+namespace psprecomp::memory {
+class MachineMemory;
+}
+
 namespace psprecomp::cpu {
+
+class CooperativeScheduler;
+
+// An opaque, move-only proof that this exact scheduler had no queued work at
+// a particular admission frontier for one exact MachineMemory instance.  It
+// is intentionally not a general capability: only MachineMemory can consume
+// it, exactly once, through its admission transaction.
+class SchedulerQuiescenceReceipt final {
+ public:
+  SchedulerQuiescenceReceipt(const SchedulerQuiescenceReceipt&) = delete;
+  SchedulerQuiescenceReceipt& operator=(const SchedulerQuiescenceReceipt&) =
+      delete;
+  SchedulerQuiescenceReceipt(SchedulerQuiescenceReceipt&&) noexcept = default;
+  SchedulerQuiescenceReceipt& operator=(SchedulerQuiescenceReceipt&&) noexcept =
+      default;
+
+ private:
+  SchedulerQuiescenceReceipt(const CooperativeScheduler* scheduler,
+                             const memory::MachineMemory* memory,
+                             std::uint64_t epoch, std::uint64_t memory_epoch,
+                             const CpuState& main,
+                             const CpuState& media_engine)
+      : scheduler_(scheduler), memory_(memory), epoch(epoch),
+        memory_epoch_(memory_epoch), main_(main),
+        media_engine_(media_engine) {}
+
+  const CooperativeScheduler* scheduler_{};
+  const memory::MachineMemory* memory_{};
+  std::uint64_t epoch{};
+  std::uint64_t memory_epoch_{};
+  bool consumed{};
+  CpuState main_;
+  CpuState media_engine_;
+
+  friend class CooperativeScheduler;
+  friend class memory::MachineMemory;
+};
 
 enum class BarrierReason : std::uint8_t {
   ScheduledEvent,
@@ -86,6 +128,10 @@ class CooperativeScheduler final {
   void schedule(std::uint64_t deadline, CoreId target, std::uint32_t kind,
                 std::uint64_t payload = 0U);
   [[nodiscard]] std::uint64_t cycle() const noexcept;
+  [[nodiscard]] std::optional<SchedulerQuiescenceReceipt> certify_quiescent(
+      const memory::MachineMemory& memory, std::uint64_t memory_epoch,
+      const CpuState& main,
+      const CpuState& media_engine, const Interpreter& interpreter) const;
   [[nodiscard]] RunSummary run(CpuState& main, CpuState& media_engine,
                                Memory& memory, const Interpreter& interpreter,
                                std::size_t instruction_budget,
@@ -94,11 +140,19 @@ class CooperativeScheduler final {
                                InstructionBoundary* boundary = nullptr);
 
  private:
+  [[nodiscard]] bool consume_quiescence_receipt(
+      SchedulerQuiescenceReceipt& receipt,
+      const memory::MachineMemory& memory, const CpuState& main,
+      const CpuState& media_engine) noexcept;
+  void invalidate_quiescence_receipts();
   void publish_deadline(CpuState& main, CpuState& media_engine) const;
   std::vector<ScheduledEvent> events_;
   std::array<std::uint64_t, 2> core_horizons_{};
   std::uint64_t cycle_{};
   std::uint64_t next_sequence_{};
+  std::uint64_t quiescence_epoch_{1U};
+
+  friend class memory::MachineMemory;
 };
 
 }  // namespace psprecomp::cpu

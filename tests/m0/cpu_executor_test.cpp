@@ -303,12 +303,14 @@ class SparseMemory final : public pcpu::Memory {
       const pcpu::MemoryBarrierReason reason) noexcept override {
     ++barrier_count;
     last_barrier_reason = reason;
+    barrier_reasons.push_back(reason);
     return barrier_result;
   }
 
   pcpu::MemoryCapabilityStatus barrier_result{
       pcpu::MemoryCapabilityStatus::Success};
   std::size_t barrier_count{};
+  std::vector<pcpu::MemoryBarrierReason> barrier_reasons;
   std::size_t masked_load_calls{};
   std::size_t masked_store_calls{};
   std::uint32_t last_masked_address{};
@@ -666,13 +668,14 @@ void test_fail_closed_decode_and_delay_control() {
             unknown.pc == 0x3000U,
         "unknown instruction was not a pre-effect structured fault");
 
-  // LL/SC were promoted to executable (HW-CPU-002-LLSC-001/-002); CACHE is
-  // still metadata-only pending HW-CACHE-002 and now exercises this gate.
-  memory.put_word(0x3004U, i_word(0x2FU, 0U, 8U, 0U));  // CACHE remains gated.
+  // LL/SC were promoted to executable (HW-CPU-002-LLSC-001/-002). CACHE has
+  // only an executable fail-closed ordering binding: selector, cache-state,
+  // and cross-agent behavior remain HW-gated and it cannot retire.
+  memory.put_word(0x3004U, i_word(0x2FU, 0U, 8U, 0U));
   pcpu::CpuState metadata(pcpu::CoreId::Main, 0x3004U);
   check(interpreter.step(metadata, memory).status == pcpu::StepStatus::Faulted &&
             metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
-        "metadata-only instruction passed the execution gate");
+        "fail-closed CACHE instruction passed the execution gate");
 
   memory.put_word(0x3014U, 0x460208C0U);  // add.s f3,f1,f2: gated.
   pcpu::CpuState blocked_cop1(pcpu::CoreId::Main, 0x3014U);
@@ -788,6 +791,147 @@ void test_sync_ordering_barrier() {
         "rejected SYNC barrier exposed guest effects or retired");
 }
 
+void test_cache_fail_closed_ordering() {
+  constexpr std::uint32_t base = 0x30a0U;
+  constexpr std::uint32_t handler = 0x3180U;
+  constexpr std::uint32_t ie = 1U << 0U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  // CACHE 0x1f,-4(t0). The selector and address are deliberately not given
+  // semantics by this test; only the structural ordering boundary is covered.
+  constexpr std::uint32_t cache = i_word(0x2fU, 8U, 0x1fU, -4);
+  pcpu::Interpreter interpreter;
+  struct BoundaryHooks final : pcpu::SchedulerHooks {
+    bool before_barrier(pcpu::BarrierReason, pcpu::CoreId, pcpu::CoreId,
+                        std::uint64_t) noexcept override {
+      return true;
+    }
+    void deliver_event(const pcpu::ScheduledEvent&, pcpu::CpuState&,
+                       pcpu::CpuState&) noexcept override {}
+  };
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 8U);
+    memory.put_word(base, cache);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, 0x08804000U);
+    state.retired_cycles = 9U;
+    const auto before = state;
+    const auto result = interpreter.step(state, memory);
+    auto architectural_after = state;
+    architectural_after.fault = before.fault;
+    architectural_after.runnable = before.runnable;
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find("HW-CACHE-001/HW-CACHE-002") !=
+                  std::string::npos &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              pcpu::same_cpu_state(architectural_after, before),
+          "CACHE did not invoke exactly one pre-effect fail-closed barrier");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x20U);
+    memory.put_word(base, beq(0U, 0U, 2));
+    memory.put_word(base + 4U, cache);
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.in_delay_slot && state.delay_slot_owner_pc == base,
+          "CACHE delay-slot setup did not enter the delay frontier");
+    const auto before = state;
+    const auto result = interpreter.step(state, memory);
+    auto architectural_after = state;
+    architectural_after.fault = before.fault;
+    architectural_after.runnable = before.runnable;
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              state.pc == base + 4U && state.next_pc == base + 12U &&
+              state.in_delay_slot && state.delay_slot_owner_pc == base &&
+              pcpu::same_cpu_state(architectural_after, before),
+          "delay-slot CACHE retired or damaged its coherent delay frontier");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 4U);
+    memory.put_word(base, cache);
+    memory.barrier_result = pcpu::MemoryCapabilityStatus::Rejected;
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    const auto before = state;
+    const auto rejected = interpreter.step(state, memory);
+    auto architectural_after = state;
+    architectural_after.fault = before.fault;
+    architectural_after.runnable = before.runnable;
+    check(rejected.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::MemoryBarrierRejected &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              pcpu::same_cpu_state(architectural_after, before),
+          "rejected CACHE barrier changed guest state before retry");
+    memory.barrier_result = pcpu::MemoryCapabilityStatus::Success;
+    state.runnable = true;
+    state.fault = {};
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation,
+                              pcpu::MemoryBarrierReason::CacheOperation},
+          "CACHE barrier rejection was not retryable at the same instruction");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 4U);
+    memory.put_word(base, cache);
+    auto main = psp_process_main(base);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 90U);
+    BoundaryHooks hooks;
+    pcpu::InstructionTiming timing;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, &hooks);
+    check(result.reason == pcpu::StopReason::CpuFault && result.events == 1U &&
+              result.instructions == 0U && main.pc == base &&
+              main.retired_cycles == 0U &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::ScheduledEvent,
+                              pcpu::MemoryBarrierReason::CacheOperation},
+          "due event did not preempt CACHE before its ordering barrier");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 4U);
+    memory.map_zero(handler, 4U);
+    memory.put_word(base, cache);
+    memory.put_word(handler, addiu(2U, 0U, 7));
+    auto main = psp_process_main(base);
+    main.cop0.status = ie | ip2;
+    main.cop0.cause = ip2;
+    main.cop0.exception_base = handler;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    BoundaryHooks hooks;
+    pcpu::InstructionTiming timing;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, &hooks);
+    check(result.reason == pcpu::StopReason::InstructionBudget &&
+              result.interrupts == 1U && result.instructions == 1U &&
+              main.cop0.epc == base && main.pc == handler + 4U &&
+              main.read_gpr(2U) == 7U &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::InterruptAdmission},
+          "eligible interrupt did not preempt CACHE before its barrier");
+  }
+}
+
 void test_main_interrupt_control_family() {
   constexpr std::uint32_t base = 0x30c0U;
   constexpr std::uint32_t ip2 = 1U << 10U;
@@ -900,7 +1044,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 156U &&
+  check(executable == 157U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
@@ -942,6 +1086,7 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kAddi) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSub) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kSync) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCache) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfic) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMtic) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kLvlq) &&
@@ -4713,6 +4858,109 @@ class RecordingHooks final : public pcpu::SchedulerHooks {
   bool saw_annulled_frontier{};
 };
 
+class RejectOnceHooks final : public pcpu::SchedulerHooks {
+ public:
+  bool before_barrier(const pcpu::BarrierReason reason,
+                      const pcpu::CoreId from, const pcpu::CoreId to,
+                      const std::uint64_t cycle) noexcept override {
+    barriers.emplace_back(reason, cycle);
+    barrier_cores.emplace_back(from, to);
+    return allow;
+  }
+
+  void deliver_event(const pcpu::ScheduledEvent& event, pcpu::CpuState&,
+                     pcpu::CpuState&) noexcept override {
+    delivered.push_back(event);
+  }
+
+  bool allow{};
+  std::vector<std::pair<pcpu::BarrierReason, std::uint64_t>> barriers;
+  std::vector<std::pair<pcpu::CoreId, pcpu::CoreId>> barrier_cores;
+  std::vector<pcpu::ScheduledEvent> delivered;
+};
+
+void test_scheduler_reject_retry_preserves_cpu_deadlines() {
+  constexpr std::uint64_t kMainDeadline = UINT64_C(0x1111111111111111);
+  constexpr std::uint64_t kMediaDeadline = UINT64_C(0x2222222222222222);
+  constexpr std::uint32_t kIp2 = UINT32_C(1) << 10U;
+  SparseMemory memory;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+
+  {
+    auto main = psp_process_main(0x7600U);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, 0x7640U);
+    media_engine.runnable = false;
+    main.next_event_deadline = kMainDeadline;
+    media_engine.next_event_deadline = kMediaDeadline;
+    const auto before_main = main;
+    const auto before_media = media_engine;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 77U);
+    RejectOnceHooks hooks;
+    const auto rejected = scheduler.run(main, media_engine, memory, interpreter,
+                                        0U, timing, &hooks);
+    check(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.events == 0U && rejected.interrupts == 0U &&
+              rejected.instructions == 0U && pcpu::same_cpu_state(main, before_main) &&
+              pcpu::same_cpu_state(media_engine, before_media) &&
+              hooks.delivered.empty(),
+          "rejected due event changed CPU/deadline state before delivery");
+    hooks.allow = true;
+    const auto retried = scheduler.run(main, media_engine, memory, interpreter,
+                                       0U, timing, &hooks);
+    check(retried.reason == pcpu::StopReason::InstructionBudget &&
+              retried.events == 1U && retried.interrupts == 0U &&
+              retried.instructions == 0U && hooks.delivered.size() == 1U &&
+              hooks.delivered.front().kind == 77U &&
+              main.next_event_deadline == std::numeric_limits<std::uint64_t>::max() &&
+              media_engine.next_event_deadline ==
+                  std::numeric_limits<std::uint64_t>::max(),
+          "accepted retry did not deliver the pending event exactly once");
+    const auto settled = scheduler.run(main, media_engine, memory, interpreter,
+                                       0U, timing, &hooks);
+    check(settled.events == 0U && hooks.delivered.size() == 1U,
+          "delivered event reappeared after an accepted retry");
+  }
+
+  {
+    auto main = psp_process_main(0x7680U);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, 0x76c0U);
+    media_engine.runnable = false;
+    main.cop0.status = UINT32_C(1) | kIp2;
+    main.cop0.cause = kIp2;
+    main.cop0.exception_base = 0x7700U;
+    main.next_event_deadline = kMainDeadline;
+    media_engine.next_event_deadline = kMediaDeadline;
+    const auto before_main = main;
+    const auto before_media = media_engine;
+    pcpu::CooperativeScheduler scheduler;
+    RejectOnceHooks hooks;
+    const auto rejected = scheduler.run(main, media_engine, memory, interpreter,
+                                        0U, timing, &hooks);
+    check(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.events == 0U && rejected.interrupts == 0U &&
+              rejected.instructions == 0U && pcpu::same_cpu_state(main, before_main) &&
+              pcpu::same_cpu_state(media_engine, before_media),
+          "rejected eligible IRQ changed CPU/deadline state before admission");
+    hooks.allow = true;
+    const auto retried = scheduler.run(main, media_engine, memory, interpreter,
+                                       0U, timing, &hooks);
+    check(retried.reason == pcpu::StopReason::InstructionBudget &&
+              retried.events == 0U && retried.interrupts == 1U &&
+              retried.instructions == 0U && main.pc == 0x7700U &&
+              main.cop0.epc == 0x7680U &&
+              main.next_event_deadline == std::numeric_limits<std::uint64_t>::max() &&
+              media_engine.next_event_deadline ==
+                  std::numeric_limits<std::uint64_t>::max(),
+          "accepted retry did not admit the pending IRQ exactly once");
+    const auto settled = scheduler.run(main, media_engine, memory, interpreter,
+                                       0U, timing, &hooks);
+    check(settled.interrupts == 0U && main.pc == 0x7700U,
+          "admitted IRQ re-entered without clearing EXL");
+  }
+}
+
 void test_async_interrupt_admission() {
   constexpr std::uint32_t ie = 1U << 0U;
   constexpr std::uint32_t exl = 1U << 1U;
@@ -5625,6 +5873,7 @@ int main() {
     test_integer_memory_and_delay_slot();
     test_fail_closed_decode_and_delay_control();
     test_sync_ordering_barrier();
+    test_cache_fail_closed_ordering();
     test_main_interrupt_control_family();
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
@@ -5651,6 +5900,7 @@ int main() {
     test_jump_and_link_ordering();
     test_async_interrupt_admission();
     test_scheduler_interrupt_admission();
+    test_scheduler_reject_retry_preserves_cpu_deadlines();
     test_dual_cpu_scheduler_events();
     test_event_observes_delay_boundary();
     test_event_observes_branch_likely_annul();

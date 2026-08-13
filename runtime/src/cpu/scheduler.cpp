@@ -13,6 +13,13 @@ std::size_t core_index(const CoreId core) noexcept {
 
 }  // namespace
 
+void CooperativeScheduler::invalidate_quiescence_receipts() {
+  if (quiescence_epoch_ == std::numeric_limits<std::uint64_t>::max()) {
+    throw std::overflow_error("scheduler quiescence receipt epoch exhausted");
+  }
+  ++quiescence_epoch_;
+}
+
 void InstructionBoundary::record_observation(
     const CoreId core, const CpuState& state,
     const std::uint64_t scheduler_cycle) noexcept {
@@ -39,6 +46,7 @@ void CooperativeScheduler::schedule(const std::uint64_t deadline,
   if (next_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::overflow_error("scheduler event sequence exhausted");
   }
+  invalidate_quiescence_receipts();
   events_.push_back({deadline, next_sequence_++, target, kind, payload});
   std::stable_sort(events_.begin(), events_.end(),
                    [](const ScheduledEvent& left, const ScheduledEvent& right) {
@@ -49,6 +57,39 @@ void CooperativeScheduler::schedule(const std::uint64_t deadline,
 }
 
 std::uint64_t CooperativeScheduler::cycle() const noexcept { return cycle_; }
+
+std::optional<SchedulerQuiescenceReceipt>
+CooperativeScheduler::certify_quiescent(
+    const memory::MachineMemory& memory, const std::uint64_t memory_epoch,
+    const CpuState& main,
+    const CpuState& media_engine, const Interpreter& interpreter) const {
+  if (!events_.empty() ||
+      (main.runnable && interpreter.interrupt_eligible(main)) ||
+      (media_engine.runnable && interpreter.interrupt_eligible(media_engine))) {
+    return std::nullopt;
+  }
+  return SchedulerQuiescenceReceipt(this, &memory, quiescence_epoch_,
+                                    memory_epoch, main,
+                                    media_engine);
+}
+
+bool CooperativeScheduler::consume_quiescence_receipt(
+    SchedulerQuiescenceReceipt& receipt,
+    const memory::MachineMemory& memory, const CpuState& main,
+    const CpuState& media_engine) noexcept {
+  if (receipt.scheduler_ != this || receipt.memory_ != &memory ||
+      receipt.consumed || receipt.epoch != quiescence_epoch_ ||
+      !events_.empty() || !same_cpu_state(receipt.main_, main) ||
+      !same_cpu_state(receipt.media_engine_, media_engine)) {
+    return false;
+  }
+  receipt.consumed = true;
+  if (quiescence_epoch_ == std::numeric_limits<std::uint64_t>::max()) {
+    return false;
+  }
+  ++quiescence_epoch_;
+  return true;
+}
 
 void CooperativeScheduler::publish_deadline(CpuState& main,
                                              CpuState& media_engine) const {
@@ -66,6 +107,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
                                      const InstructionTiming& timing,
                                      SchedulerHooks* hooks,
                                      InstructionBoundary* boundary) {
+  invalidate_quiescence_receipts();
   RunSummary summary;
   const auto validate_cpu_privilege = [&]() {
     if (!main.effective_privilege().has_value() ||
@@ -168,12 +210,15 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     validate_cpu_privilege();
     return admit_interrupts();
   };
-  publish_deadline(main, media_engine);
+  // A hook rejection is a pre-effect stop: do not publish a newly queued
+  // deadline into architectural CPU state until every initial barrier is
+  // admitted. This leaves a rejected due event observationally unchanged.
   if (!service_boundary()) {
     summary.reason = StopReason::BarrierRejected;
     summary.cycle = cycle_;
     return summary;
   }
+  publish_deadline(main, media_engine);
   while (summary.instructions < instruction_budget) {
     if (!service_boundary()) {
       summary.reason = StopReason::BarrierRejected;

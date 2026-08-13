@@ -207,6 +207,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kSyscall:
     case allegrex::InstructionId::kBreak:
     case allegrex::InstructionId::kSync:
+    case allegrex::InstructionId::kCache:
     case allegrex::InstructionId::kMfic:
     case allegrex::InstructionId::kMtic:
     case allegrex::InstructionId::kMfc0Status:
@@ -466,6 +467,20 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       }
       linear_advance(state, old_next_pc);
       break;
+    case allegrex::InstructionId::kCache:
+      // CACHE is an ordering boundary even though selector, geometry, and
+      // cross-agent effects remain unimplemented. Surrender runtime authority
+      // before the fail-closed guest result so no compiled or scheduler effect
+      // can observe a post-CACHE state that was never semantically admitted.
+      if (memory.dispatch_barrier(MemoryBarrierReason::CacheOperation) !=
+          MemoryCapabilityStatus::Success) {
+        return fault(state, FaultKind::MemoryBarrierRejected, word, state.pc,
+                     "CACHE ordering barrier was rejected", decoded.diagnostic);
+      }
+      return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                   "CACHE selector/geometry/cross-agent behavior is pending "
+                   "HW-CACHE-001/HW-CACHE-002",
+                   decoded.diagnostic);
     case allegrex::InstructionId::kMfic:
     case allegrex::InstructionId::kMtic: {
       if (state.core != CoreId::Main) {

@@ -3,6 +3,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   project(psprecomp_cache_crucible LANGUAGES C CXX)
 endif()
 
+find_package(Python3 3.8 REQUIRED COMPONENTS Interpreter)
+
 if(NOT TARGET psprecomp::warnings)
   add_library(psp-crucible-standalone-warnings INTERFACE)
   add_library(psprecomp::warnings ALIAS psp-crucible-standalone-warnings)
@@ -59,9 +61,15 @@ target_compile_definitions(psp-cache-emitted-bench PRIVATE
   PSP_EMITTED_CXX_FLAGS="${CMAKE_CXX_FLAGS_RELEASE}"
   $<$<CONFIG:Release>:PSP_CRUCIBLE_RELEASE_BENCHMARK=1>)
 
+add_library(psp-cache-emitted-block-workloads OBJECT
+  src/emitted_block_workloads.c)
+target_include_directories(psp-cache-emitted-block-workloads PRIVATE include)
+target_compile_features(psp-cache-emitted-block-workloads PRIVATE c_std_99)
+target_link_libraries(psp-cache-emitted-block-workloads PRIVATE psprecomp::warnings)
+
 add_executable(psp-cache-block-lease-bench
   src/emitted_block_benchmark.cpp
-  src/emitted_block_workloads.c)
+  $<TARGET_OBJECTS:psp-cache-emitted-block-workloads>)
 target_include_directories(psp-cache-block-lease-bench PRIVATE include)
 target_compile_features(psp-cache-block-lease-bench PRIVATE c_std_99 cxx_std_17)
 target_link_libraries(psp-cache-block-lease-bench PRIVATE psp-cache-crucible)
@@ -77,6 +85,60 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
     $<$<COMPILE_LANGUAGE:C>:-fstack-usage>)
   target_compile_definitions(psp-cache-block-lease-bench PRIVATE
     PSP_BLOCK_STACK_USAGE_ARTIFACT=1)
+endif()
+
+set(PSP_CRUCIBLE_EVIDENCE_PLAN
+  "${CMAKE_CURRENT_SOURCE_DIR}/evidence_matrix.v1.json")
+set(PSP_CRUCIBLE_EVIDENCE_RUNNER
+  "${CMAKE_CURRENT_SOURCE_DIR}/run_evidence_matrix.py")
+set(PSP_CRUCIBLE_EVIDENCE_OUTPUT
+  "${CMAKE_BINARY_DIR}/crucible-evidence/records")
+set(PSP_CRUCIBLE_COMPLETE_EVIDENCE_OUTPUT
+  "${CMAKE_BINARY_DIR}/crucible-evidence/complete-matrix-v1.json")
+set(PSPRECOMP_CRUCIBLE_EVIDENCE_RECORDS "" CACHE STRING
+  "Semicolon-separated immutable MinGW/MSVC P0 matrix record JSON paths")
+if(CMAKE_CONFIGURATION_TYPES)
+  set(_psp_crucible_evidence_configuration Release)
+else()
+  set(_psp_crucible_evidence_configuration "${CMAKE_BUILD_TYPE}")
+endif()
+set(_psp_crucible_block_object
+  "$<TARGET_OBJECTS:psp-cache-emitted-block-workloads>")
+set(_psp_crucible_matrix_args
+  --plan "${PSP_CRUCIBLE_EVIDENCE_PLAN}"
+  --build-dir "${CMAKE_BINARY_DIR}"
+  --record-dir "${PSP_CRUCIBLE_EVIDENCE_OUTPUT}"
+  --configuration "${_psp_crucible_evidence_configuration}"
+  --size-tool "${CMAKE_OBJDUMP}"
+  --block-object "${_psp_crucible_block_object}"
+  --semantic strict_candidate=$<TARGET_FILE:psp-cache-crucible-tests>
+  --semantic emitted=$<TARGET_FILE:psp-cache-emitted-tests>
+  --semantic c_abi=$<TARGET_FILE:psp-cache-emitted-c-smoke>
+  --benchmark model_throughput=$<TARGET_FILE:psp-cache-crucible-bench>
+  --benchmark emitted_throughput_deopt=$<TARGET_FILE:psp-cache-emitted-bench>
+  --benchmark block_lease_throughput_deopt=$<TARGET_FILE:psp-cache-block-lease-bench>)
+set(_psp_crucible_complete_matrix_args
+  --plan "${PSP_CRUCIBLE_EVIDENCE_PLAN}"
+  --output "${PSP_CRUCIBLE_COMPLETE_EVIDENCE_OUTPUT}"
+  --merge-record)
+foreach(_record IN LISTS PSPRECOMP_CRUCIBLE_EVIDENCE_RECORDS)
+  list(APPEND _psp_crucible_complete_matrix_args --record "${_record}")
+endforeach()
+if(COMMAND psprecomp_add_generated_target)
+  psprecomp_add_generated_target(psp-cache-evidence-matrix DEV_ORACLE
+    COMMAND "${Python3_EXECUTABLE}" "${PSP_CRUCIBLE_EVIDENCE_RUNNER}"
+            ${_psp_crucible_matrix_args}
+    DEPENDS psp-cache-crucible-tests psp-cache-emitted-tests
+            psp-cache-emitted-c-smoke psp-cache-crucible-bench
+            psp-cache-emitted-bench psp-cache-block-lease-bench
+            psp-cache-emitted-block-workloads
+    COMMENT "Recording fail-closed P0 semantic, throughput, deopt, and code-size evidence"
+    VERBATIM)
+  psprecomp_add_generated_target(psp-cache-evidence-matrix-complete DEV_ORACLE
+    COMMAND "${Python3_EXECUTABLE}" "${PSP_CRUCIBLE_EVIDENCE_RUNNER}"
+            ${_psp_crucible_complete_matrix_args}
+    COMMENT "Failing closed if required MinGW/MSVC P0 evidence is incomplete"
+    VERBATIM)
 endif()
 
 if(TARGET psp-cpu-executor)
@@ -124,6 +186,7 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-cache-emitted-c-smoke ROLE SHIPPING)
   psprecomp_register_target(psp-cache-crucible-bench ROLE SHIPPING)
   psprecomp_register_target(psp-cache-emitted-bench ROLE SHIPPING)
+  psprecomp_register_target(psp-cache-emitted-block-workloads ROLE SHIPPING)
   psprecomp_register_target(psp-cache-block-lease-bench ROLE SHIPPING)
   if(TARGET psp-cache-scheduler-barrier-test)
     psprecomp_register_target(psp-cache-scheduler-barrier-test ROLE SHIPPING)
@@ -144,4 +207,16 @@ if(BUILD_TESTING)
            COMMAND psp-cache-emitted-tests)
   add_test(NAME psp-cache-emitted-c-abi-smoke
            COMMAND psp-cache-emitted-c-smoke)
+  add_test(NAME psp-cache-evidence-matrix-contract
+           COMMAND "${Python3_EXECUTABLE}" "${PSP_CRUCIBLE_EVIDENCE_RUNNER}"
+                   --plan "${PSP_CRUCIBLE_EVIDENCE_PLAN}" --self-test)
+  set_tests_properties(psp-cache-evidence-matrix-contract PROPERTIES
+    LABELS "CI;P0;MATRIX")
+  add_test(NAME psp-cache-evidence-matrix-active
+           COMMAND "${Python3_EXECUTABLE}" "${PSP_CRUCIBLE_EVIDENCE_RUNNER}"
+                   ${_psp_crucible_matrix_args})
+  set_tests_properties(psp-cache-evidence-matrix-active PROPERTIES
+    DISABLED TRUE
+    LABELS "CI;P0;MATRIX;BENCHMARK;MANUAL"
+    TIMEOUT 900)
 endif()

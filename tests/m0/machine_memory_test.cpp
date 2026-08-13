@@ -26,6 +26,8 @@ static_assert(!std::is_copy_constructible_v<pcpu::MemoryDispatchToken> &&
                   !std::is_move_constructible_v<pcpu::MemoryDispatchToken> &&
                   !std::is_copy_constructible_v<pcpu::CachedStoreLease> &&
                   !std::is_move_constructible_v<pcpu::CachedStoreLease> &&
+                  !std::is_copy_constructible_v<pcpu::CachedLoadLease> &&
+                  !std::is_move_constructible_v<pcpu::CachedLoadLease> &&
                   !std::is_copy_constructible_v<pcpu::CapturedFetchTicket> &&
                   !std::is_move_constructible_v<pcpu::CapturedFetchTicket>,
               "memory authorities must remain opaque and non-copyable");
@@ -821,6 +823,193 @@ void test_cached_store_dispatch_lease() {
         "conflict replacement did not stale its outstanding lease");
 }
 
+void test_cached_load_dispatch_lease() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile());
+  pmem::MachineMemory foreign(profile, pinned_test_cache_profile());
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  constexpr std::uint32_t address = pmem::kMainRamPhysicalBase + 0x5400U;
+  constexpr std::uint32_t set_stride = 128U * 64U;
+  constexpr std::uint32_t conflict = address + set_stride * 2U;
+  const int owner = 0;
+  write_device(memory, address, 0x11223344U);
+  write_device(memory, address + 4U, 0x55667788U);
+  check(read_data(memory, main, address) == 0x11223344U,
+        "load lease setup did not prime the D-cache line");
+  check(read_data(memory, main, address + set_stride) == 0U,
+        "load lease setup did not fill the second set way");
+
+  pcpu::MemoryDispatchToken token;
+  pcpu::CachedLoadLease lease;
+  std::uint32_t value = 0xa5a5a5a5U;
+  check(memory.begin_dispatch(&owner, 1U, main, token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_load_lease(token, main, address, 4U,
+                                             lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            foreign.read_cached_load_lease(token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            value == 0xa5a5a5a5U &&
+            memory.read_cached_load_lease(token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            value == 0x11223344U &&
+            memory.acquire_cached_load_lease(token, main, address + 4U, 4U,
+                                             lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.read_cached_load_lease(token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            value == 0x55667788U,
+        "load lease did not bind exact same-line hits or preserve output");
+
+  // A retained proof is tied to the original opaque object.  Substituting a
+  // fresh object is forged authority, not a shape that may generic-fallback.
+  pcpu::CachedLoadLease substituted;
+  check(memory.acquire_cached_load_lease(token, main, address + 8U, 4U,
+                                         substituted) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.acquire_cached_load_lease(token, main, address + 64U, 4U,
+                                             lease) ==
+                pcpu::MemoryCapabilityStatus::Unsupported,
+        "substituted retained load authority did not fail closed atomically");
+
+  // Compare an exact retained-read prefix to the same prefix followed by a
+  // substituted object.  Capability state is intentionally unobservable, so
+  // release both dispatches before comparing every cache/physical byte.
+  pmem::MachineMemory baseline(profile, pinned_test_cache_profile());
+  pmem::MachineMemory forged(profile, pinned_test_cache_profile());
+  for (auto* candidate : {&baseline, &forged}) {
+    write_device(*candidate, address, 0x11223344U);
+    check(read_data(*candidate, main, address) == 0x11223344U,
+          "substitution comparison did not prime its D-cache line");
+  }
+  pcpu::MemoryDispatchToken baseline_token;
+  pcpu::MemoryDispatchToken forged_token;
+  pcpu::CachedLoadLease baseline_lease;
+  pcpu::CachedLoadLease forged_lease;
+  pcpu::CachedLoadLease substituted_lease;
+  std::uint32_t baseline_value = 0U;
+  std::uint32_t forged_value = 0U;
+  check(baseline.begin_dispatch(&owner, 1U, main, baseline_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            forged.begin_dispatch(&owner, 1U, main, forged_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            baseline.acquire_cached_load_lease(baseline_token, main, address,
+                                               4U, baseline_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            forged.acquire_cached_load_lease(forged_token, main, address, 4U,
+                                             forged_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            baseline.read_cached_load_lease(baseline_token, baseline_lease,
+                                            baseline_value) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            forged.read_cached_load_lease(forged_token, forged_lease,
+                                          forged_value) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            baseline_value == forged_value &&
+            forged.acquire_cached_load_lease(forged_token, main, address,
+                                             4U, substituted_lease) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            baseline.release_dispatch(&owner, baseline_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            forged.release_dispatch(&owner, forged_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            baseline.cosim_checkpoint() == forged.cosim_checkpoint(),
+        "substituted authority changed a value or cache checkpoint");
+
+  // Replacement changes the exact set generation, so a prepared read must
+  // reject before exposing a value.  A barrier must do the same.
+  check(memory.acquire_cached_load_lease(token, main, address, 4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            read_data(memory, main, conflict) == 0U &&
+            memory.read_cached_load_lease(token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.dispatch_barrier(pcpu::MemoryBarrierReason::ScheduledEvent) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.read_cached_load_lease(token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "stale or event-revoked load lease exposed a value");
+  pcpu::MemoryDispatchToken cache_token;
+  pcpu::MemoryDispatchToken interrupt_token;
+  pcpu::MemoryFault cache_fault;
+  check(memory.begin_dispatch(&owner, 3U, main, cache_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_load_lease(cache_token, main, address, 4U,
+                                             lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.cache_operation(main, pmem::CacheOperation::DataInvalidate,
+                                   address, 4U, cache_fault) &&
+            memory.read_cached_load_lease(cache_token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            memory.begin_dispatch(&owner, 4U, main, interrupt_token) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_load_lease(interrupt_token, main, address,
+                                             4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Unsupported,
+        "cache operation did not revoke the exact load lease");
+  // The invalidation made the resident proof unsupported.  Re-prime and
+  // separately assert that interrupt admission consumes a valid authority.
+  check(read_data(memory, main, address) == 0x11223344U &&
+            memory.acquire_cached_load_lease(interrupt_token, main, address,
+                                             4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.dispatch_barrier(
+                pcpu::MemoryBarrierReason::InterruptAdmission) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.read_cached_load_lease(interrupt_token, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "interrupt admission did not revoke the exact load lease");
+
+  // Store and load proofs are deliberately distinct.  Crossing the kinds is
+  // a generic fallback, never a terminal outcome or a reinterpretation of
+  // write authority as read authority.
+  pcpu::MemoryDispatchToken mixed;
+  pcpu::CachedStoreLease store;
+  pcpu::MemoryFault mixed_fault;
+  check(memory.begin_dispatch(&owner, 2U, main, mixed) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "mixed store/load dispatch begin failed");
+  check(memory.acquire_cached_store_lease(mixed, main, address, 4U, store) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "mixed store/load initial store authorization failed");
+  check(memory.commit_cached_store_lease(mixed, store, 0xa1b2c3d4U) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "mixed store/load initial store commit failed");
+  check(memory.acquire_cached_load_lease(mixed, main, address, 4U, lease) ==
+            pcpu::MemoryCapabilityStatus::Unsupported,
+        "mixed store/load did not fall back from retained store proof");
+  check(memory.load(main, address, 4U, value, mixed_fault) &&
+            value == 0xa1b2c3d4U,
+        "mixed store/load generic load lost the committed value");
+  check(memory.acquire_cached_store_lease(mixed, main, address + 4U, 4U,
+                                          store) ==
+            pcpu::MemoryCapabilityStatus::Success,
+        "mixed store/load final store authorization failed");
+  check(memory.commit_cached_store_lease(mixed, store, 0x778899aaU) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            read_data(memory, main, address + 4U) == 0x778899aaU &&
+            memory.release_dispatch(&owner, mixed) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "mixed store/load final store did not commit exactly");
+
+  pcpu::MemoryDispatchToken reverse_mixed;
+  check(memory.begin_dispatch(&owner, 5U, main, reverse_mixed) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_load_lease(reverse_mixed, main, address, 4U,
+                                             lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.read_cached_load_lease(reverse_mixed, lease, value) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            memory.acquire_cached_store_lease(reverse_mixed, main, address,
+                                              4U, store) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.store(main, address, 0x33445566U, 4U, mixed_fault) &&
+            read_data(memory, main, address) == 0x33445566U &&
+            memory.release_dispatch(&owner, reverse_mixed) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "reverse mixed load/store transition was not a safe generic fallback");
+}
+
 void test_captured_fetch_ticket_is_exact_and_one_shot() {
   const auto profile =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -1440,6 +1629,7 @@ int main() {
     test_geometry_rejected_before_allocation();
     test_cached_main_ram_classification_capability();
     test_cached_store_dispatch_lease();
+    test_cached_load_dispatch_lease();
     test_captured_fetch_ticket_is_exact_and_one_shot();
     test_retained_lease_staleness_and_generic_lru_parity();
     test_cached_store_lease_rejections_and_barriers();

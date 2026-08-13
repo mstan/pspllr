@@ -109,7 +109,9 @@ DifferentialResult run_differential(const std::vector<Action>& trace,
                                     CacheProfile profile) {
   auto strict = make_strict_model(ram_size, profile);
   auto candidate = make_candidate_model(ram_size, profile);
-  return run_differential_models(trace, *strict, *candidate);
+  auto result = run_differential_models(trace, *strict, *candidate);
+  result.candidate_stats = candidate->candidate_stats();
+  return result;
 }
 
 DifferentialResult run_differential_models(const std::vector<Action>& trace,

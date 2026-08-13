@@ -10,6 +10,8 @@ target_link_libraries(psp-corpus-runner PUBLIC
   psprecomp::machine-memory
   psprecomp::prx-image-identity
   psprecomp::prx-loader
+  psprecomp::compiled-runtime
+  psprecomp::cosim-checkpoint
   psprecomp::sha256)
 if(TARGET psprecomp::warnings)
   target_link_libraries(psp-corpus-runner PRIVATE psprecomp::warnings)
