@@ -44,10 +44,15 @@ constexpr std::uint32_t kHarnessSecondCallbackUid = 0x902U;
 constexpr std::uint32_t kHarnessThirdCallbackUid = 0x903U;
 constexpr std::uint32_t kHarnessEventFlagUid = 0xa01U;
 constexpr std::uint32_t kHarnessPafEventFlagUid = 0xa02U;
+constexpr std::uint32_t kHarnessPafSemaUid = 0xa03U;
 constexpr std::uint32_t kHarnessRegistryHandle = 0xb01U;
 constexpr std::uint32_t kHarnessRegistryCategoryHandle = 0xb02U;
 constexpr std::uint32_t kHarnessRegistryTypeInt = 2U;
+constexpr std::uint32_t kHarnessRegistryTypeStr = 3U;
 constexpr std::uint32_t kHarnessRegistryCategoryVersion = 102U;
+constexpr std::uint32_t kHarnessRegistryFontPathKeyHandle = 0U;
+constexpr std::uint32_t kHarnessRegistryFontCountKeyHandle = 1U;
+constexpr std::uint32_t kHarnessRegistryFontCount = 0x12U;
 constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
 constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
 constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
@@ -266,6 +271,17 @@ void write_guest_u32(pmem::MachineMemory& memory, const pc::CpuState& state,
         "could not write guest u32: " + fault.message);
 }
 
+std::uint32_t read_guest_u32(pmem::MachineMemory& memory,
+                             const pc::CpuState& state,
+                             const std::uint32_t address) {
+  pc::MemoryFault fault;
+  std::uint32_t value{};
+  check(memory.cpu_read(state, pmem::CpuReadKind::Data, address, 4U, value,
+                        fault),
+        "could not read guest u32: " + fault.message);
+  return value;
+}
+
 void write_guest_u16(pmem::MachineMemory& memory, const pc::CpuState& state,
                      const std::uint32_t address,
                      const std::uint32_t value) {
@@ -302,6 +318,10 @@ void service_lwmutex_create(pmem::MachineMemory& memory, pc::CpuState& state) {
   write_guest_u32(memory, state, workarea + 20U, 0U);
   write_guest_u32(memory, state, workarea + 24U, 0U);
   write_guest_u32(memory, state, workarea + 28U, 0U);
+  resume_from_import(state, 0U);
+}
+
+void service_lwmutex_success(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
@@ -408,6 +428,11 @@ void service_event_flag_create(pc::CpuState& state,
   resume_from_import(state, uid);
 }
 
+void service_sema_create(pc::CpuState& state,
+                         const std::uint32_t uid = kHarnessPafSemaUid) {
+  resume_from_import(state, uid);
+}
+
 void service_io_missing(pc::CpuState& state) {
   resume_from_import(state, kHarnessIoNotFound);
 }
@@ -437,6 +462,33 @@ void service_registry_category_version_value(pmem::MachineMemory& memory,
         "category_version registry value output is too small");
   write_guest_u32(memory, state, state.read_gpr(6U),
                   kHarnessRegistryCategoryVersion);
+  resume_from_import(state, 0U);
+}
+
+void service_registry_font_key_info(pmem::MachineMemory& memory,
+                                    pc::CpuState& state) {
+  const auto key = read_guest_string(memory, state, state.read_gpr(5U));
+  std::uint32_t key_handle{};
+  std::uint32_t type{};
+  std::uint32_t size{};
+  if (key == "path_name") {
+    key_handle = kHarnessRegistryFontPathKeyHandle;
+    type = kHarnessRegistryTypeStr;
+    size = 13U;
+  } else if (key == "num_fonts") {
+    key_handle = kHarnessRegistryFontCountKeyHandle;
+    type = kHarnessRegistryTypeInt;
+    size = 4U;
+  } else {
+    throw std::runtime_error("unexpected PAF font registry key");
+  }
+  write_guest_u32(memory, state, state.read_gpr(6U), key_handle);
+  write_guest_u32(memory, state, state.read_gpr(7U), type);
+  const auto size_output =
+      read_guest_u32(memory, state, state.read_gpr(29U) + 16U);
+  if (size_output != 0U) {
+    write_guest_u32(memory, state, size_output, size);
+  }
   resume_from_import(state, 0U);
 }
 
@@ -2568,6 +2620,810 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   check(reached_paf_sema_create,
         "serviced PAF post-event-flag CpuResumeIntr probe did not reach "
         "pinned PAF sceKernelCreateSema frontier");
+
+  service_sema_create(main);
+  const auto after_paf_sema_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_sema_create_library = linked_boundary.library();
+  const auto reached_paf_lwmutex_lock =
+      after_paf_sema_create.reason == pc::StopReason::InstructionBoundary &&
+      after_paf_sema_create.instructions == 41U &&
+      after_paf_sema_create_library != nullptr &&
+      after_paf_sema_create_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 1U &&
+      linked_boundary.function_nid() == 0xbea46419U &&
+      main.pc == 0x08a5b9acU &&
+      main.read_gpr(31U) == 0x08a4c248U &&
+      main.read_gpr(4U) == 0x08a907dcU && main.read_gpr(5U) == 1U;
+  check(reached_paf_lwmutex_lock,
+        "serviced PAF sceKernelCreateSema probe did not reach pinned "
+        "PAF sceKernelLockLwMutex frontier");
+
+  service_lwmutex_success(main);
+  const auto after_paf_lwmutex_lock =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_lwmutex_lock_library = linked_boundary.library();
+  const auto reached_paf_lwmutex_unlock =
+      after_paf_lwmutex_lock.reason == pc::StopReason::InstructionBoundary &&
+      after_paf_lwmutex_lock.instructions == 29U &&
+      after_paf_lwmutex_lock_library != nullptr &&
+      after_paf_lwmutex_lock_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0x15b6446bU &&
+      main.pc == 0x08a5b9bcU &&
+      main.read_gpr(31U) == 0x08a4c268U &&
+      main.read_gpr(4U) == 0x08a907dcU && main.read_gpr(5U) == 1U;
+  check(reached_paf_lwmutex_unlock,
+        "serviced PAF sceKernelLockLwMutex probe did not reach pinned "
+        "PAF sceKernelUnlockLwMutex frontier");
+
+  service_lwmutex_success(main);
+  const auto after_paf_lwmutex_unlock =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_lwmutex_unlock_library = linked_boundary.library();
+  const auto reached_paf_post_lwmutex_suspend =
+      after_paf_lwmutex_unlock.reason == pc::StopReason::InstructionBoundary &&
+      after_paf_lwmutex_unlock.instructions == 61U &&
+      after_paf_lwmutex_unlock_library != nullptr &&
+      after_paf_lwmutex_unlock_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c454U &&
+      main.read_gpr(4U) == 0x10U && main.read_gpr(5U) == 0x100000U &&
+      main.read_gpr(6U) == 0x10U && main.read_gpr(7U) == 0x100000U;
+  check(reached_paf_post_lwmutex_suspend,
+        "serviced PAF sceKernelUnlockLwMutex probe did not reach pinned "
+        "PAF post-LwMutex CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_post_lwmutex_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_lwmutex_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_post_lwmutex_resume =
+      after_paf_post_lwmutex_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_lwmutex_suspend.instructions == 404U &&
+      after_paf_post_lwmutex_suspend_library != nullptr &&
+      after_paf_post_lwmutex_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c4a4U &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x100000U && main.read_gpr(7U) == 0U;
+  check(reached_paf_post_lwmutex_resume,
+        "serviced PAF post-LwMutex CpuSuspendIntr probe did not reach pinned "
+        "PAF post-LwMutex CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_post_lwmutex_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_lwmutex_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_second_post_lwmutex_suspend =
+      after_paf_post_lwmutex_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_lwmutex_resume.instructions == 50U &&
+      after_paf_post_lwmutex_resume_library != nullptr &&
+      after_paf_post_lwmutex_resume_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x3cU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x3cU && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_post_lwmutex_suspend,
+        "serviced PAF post-LwMutex CpuResumeIntr probe did not reach pinned "
+        "second PAF post-LwMutex CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_second_post_lwmutex_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_post_lwmutex_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_second_post_lwmutex_resume =
+      after_paf_second_post_lwmutex_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_post_lwmutex_suspend.instructions == 733U &&
+      after_paf_second_post_lwmutex_suspend_library != nullptr &&
+      after_paf_second_post_lwmutex_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x3cU && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_post_lwmutex_resume,
+        "serviced second PAF post-LwMutex CpuSuspendIntr probe did not reach "
+        "pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_second_post_lwmutex_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_post_lwmutex_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_second_lwmutex_create =
+      after_paf_second_post_lwmutex_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_post_lwmutex_resume.instructions == 50U &&
+      after_paf_second_post_lwmutex_resume_library != nullptr &&
+      after_paf_second_post_lwmutex_resume_library->name ==
+          "ThreadManForUser" &&
+      linked_boundary.function_index() == 31U &&
+      linked_boundary.function_nid() == 0x19cff145U &&
+      main.pc == 0x08a5bafcU &&
+      main.read_gpr(31U) == 0x08a33d8cU &&
+      main.read_gpr(4U) == 0x08b000fcU &&
+      main.read_gpr(5U) == 0x08a5fe90U &&
+      main.read_gpr(6U) == 0x100U && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_lwmutex_create,
+        "serviced second PAF post-LwMutex CpuResumeIntr probe did not reach "
+        "pinned second PAF sceKernelCreateLwMutex frontier");
+
+  service_lwmutex_create(*memory, main);
+  const auto after_paf_second_lwmutex_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_lwmutex_create_library =
+      linked_boundary.library();
+  const auto reached_paf_after_second_lwmutex_suspend =
+      after_paf_second_lwmutex_create.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_lwmutex_create.instructions == 21U &&
+      after_paf_second_lwmutex_create_library != nullptr &&
+      after_paf_second_lwmutex_create_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c0f0U &&
+      main.read_gpr(4U) == 0U &&
+      main.read_gpr(5U) == 0x100000U &&
+      main.read_gpr(6U) == 0x093cfc00U && main.read_gpr(7U) == 0U;
+  check(reached_paf_after_second_lwmutex_suspend,
+        "serviced second PAF sceKernelCreateLwMutex probe did not reach "
+        "pinned PAF after-second-LwMutex CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_after_second_lwmutex_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_after_second_lwmutex_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_after_second_lwmutex_memset =
+      after_paf_after_second_lwmutex_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_after_second_lwmutex_suspend.instructions == 46U &&
+      after_paf_after_second_lwmutex_suspend_library != nullptr &&
+      after_paf_after_second_lwmutex_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a3ab2cU &&
+      main.read_gpr(4U) == 0x08a94e34U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x380U && main.read_gpr(7U) == 0x08a951b4U;
+  check(reached_paf_after_second_lwmutex_memset,
+        "serviced PAF after-second-LwMutex CpuSuspendIntr probe did not reach "
+        "pinned PAF after-second-LwMutex sceKernelMemset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_paf_after_second_lwmutex_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_after_second_lwmutex_memset_library =
+      linked_boundary.library();
+  const auto reached_paf_after_second_lwmutex_resume =
+      after_paf_after_second_lwmutex_memset.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_after_second_lwmutex_memset.instructions == 760U &&
+      after_paf_after_second_lwmutex_memset_library != nullptr &&
+      after_paf_after_second_lwmutex_memset_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c13cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_paf_after_second_lwmutex_resume,
+        "serviced PAF after-second-LwMutex sceKernelMemset probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_after_second_lwmutex_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_after_second_lwmutex_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_third_post_lwmutex_suspend =
+      after_paf_after_second_lwmutex_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_after_second_lwmutex_resume.instructions == 89U &&
+      after_paf_after_second_lwmutex_resume_library != nullptr &&
+      after_paf_after_second_lwmutex_resume_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0xaU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xaU && main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_paf_third_post_lwmutex_suspend,
+        "serviced PAF after-second-LwMutex CpuResumeIntr probe did not reach "
+        "pinned third PAF post-LwMutex CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_third_post_lwmutex_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_third_post_lwmutex_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_third_post_lwmutex_resume =
+      after_paf_third_post_lwmutex_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_third_post_lwmutex_suspend.instructions == 733U &&
+      after_paf_third_post_lwmutex_suspend_library != nullptr &&
+      after_paf_third_post_lwmutex_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xaU && main.read_gpr(7U) == 0U;
+  check(reached_paf_third_post_lwmutex_resume,
+        "serviced third PAF post-LwMutex CpuSuspendIntr probe did not reach "
+        "pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_third_post_lwmutex_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_third_post_lwmutex_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_second_lwmutex_lock =
+      after_paf_third_post_lwmutex_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_third_post_lwmutex_resume.instructions == 93U &&
+      after_paf_third_post_lwmutex_resume_library != nullptr &&
+      after_paf_third_post_lwmutex_resume_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 1U &&
+      linked_boundary.function_nid() == 0xbea46419U &&
+      main.pc == 0x08a5b9acU &&
+      main.read_gpr(31U) == 0x08a4c248U &&
+      main.read_gpr(4U) == 0x08a90794U && main.read_gpr(5U) == 1U;
+  check(reached_paf_second_lwmutex_lock,
+        "serviced third PAF post-LwMutex CpuResumeIntr probe did not reach "
+        "pinned second PAF sceKernelLockLwMutex frontier");
+
+  service_lwmutex_success(main);
+  const auto after_paf_second_lwmutex_lock =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_lwmutex_lock_library = linked_boundary.library();
+  const auto reached_paf_second_lwmutex_post_lock_suspend =
+      after_paf_second_lwmutex_lock.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_lwmutex_lock.instructions == 43U &&
+      after_paf_second_lwmutex_lock_library != nullptr &&
+      after_paf_second_lwmutex_lock_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0xcU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xcU && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_lwmutex_post_lock_suspend,
+        "serviced second PAF sceKernelLockLwMutex probe did not reach pinned "
+        "second PAF LwMutex post-lock CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_second_lwmutex_post_lock_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_lwmutex_post_lock_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_second_lwmutex_post_lock_resume =
+      after_paf_second_lwmutex_post_lock_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_lwmutex_post_lock_suspend.instructions == 73U &&
+      after_paf_second_lwmutex_post_lock_suspend_library != nullptr &&
+      after_paf_second_lwmutex_post_lock_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xcU && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_lwmutex_post_lock_resume,
+        "serviced second PAF LwMutex post-lock CpuSuspendIntr probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_second_lwmutex_post_lock_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_lwmutex_post_lock_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_second_lwmutex_unlock =
+      after_paf_second_lwmutex_post_lock_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_lwmutex_post_lock_resume.instructions == 47U &&
+      after_paf_second_lwmutex_post_lock_resume_library != nullptr &&
+      after_paf_second_lwmutex_post_lock_resume_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0x15b6446bU &&
+      main.pc == 0x08a5b9bcU &&
+      main.read_gpr(31U) == 0x08a4c268U &&
+      main.read_gpr(4U) == 0x08a90794U && main.read_gpr(5U) == 1U;
+  check(reached_paf_second_lwmutex_unlock,
+        "serviced second PAF LwMutex post-lock CpuResumeIntr probe did not "
+        "reach pinned second PAF sceKernelUnlockLwMutex frontier");
+
+  service_lwmutex_success(main);
+  const auto after_paf_second_lwmutex_unlock =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+
+  struct ExpectedBoundary final {
+    const char* library;
+    std::size_t index;
+    std::uint32_t nid;
+    std::uint64_t instructions;
+    std::uint32_t pc;
+    std::uint32_t ra;
+    std::uint32_t a0;
+    std::uint32_t a1;
+    std::uint32_t a2;
+    std::uint32_t a3;
+  };
+  const auto expect_boundary = [&](const pc::RunSummary& summary,
+                                   const ExpectedBoundary& expected,
+                                   const char* const message) {
+    const auto* library = linked_boundary.library();
+    check(summary.reason == pc::StopReason::InstructionBoundary &&
+              summary.instructions == expected.instructions &&
+              library != nullptr && library->name == expected.library &&
+              linked_boundary.function_index() == expected.index &&
+              linked_boundary.function_nid() == expected.nid &&
+              main.pc == expected.pc &&
+              main.read_gpr(31U) == expected.ra &&
+              main.read_gpr(4U) == expected.a0 &&
+              main.read_gpr(5U) == expected.a1 &&
+              main.read_gpr(6U) == expected.a2 &&
+              main.read_gpr(7U) == expected.a3,
+          message);
+  };
+  const auto service_expected_boundary = [&](
+                                             const ExpectedBoundary& expected) {
+    if (std::string_view(expected.library) == "Kernel_Library" &&
+        expected.nid == 0x092968f4U) {
+      service_cpu_suspend_intr(main);
+    } else if (std::string_view(expected.library) == "Kernel_Library" &&
+               expected.nid == 0x5f10d406U) {
+      service_registry_success(main);
+    } else if (std::string_view(expected.library) == "Kernel_Library" &&
+               expected.nid == 0xa089eca4U) {
+      service_kernel_memset(*memory, main);
+    } else if (std::string_view(expected.library) == "ThreadManForUser" &&
+               expected.nid == 0x19cff145U) {
+      service_lwmutex_create(*memory, main);
+    } else {
+      throw std::runtime_error("unexpected expected-boundary service");
+    }
+  };
+
+  const std::array<ExpectedBoundary, 13U> paf_registry_setup_prefix{{
+      {"Kernel_Library", 2U, 0x092968f4U, 46U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0x24U, 0U, 0x24U, 0U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 733U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0x24U, 0U},
+      {"ThreadManForUser", 31U, 0x19cff145U, 28U, 0x08a5bafcU, 0x08950460U,
+       0x08b00134U, 0x08a5eba8U, 0x100U, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 268U, 0x08a5b9b4U, 0x08a3c454U,
+       0x10U, 0x80000U, 0x10U, 0x80000U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 452U, 0x08a5b9ccU, 0x08a3c4a4U,
+       1U, 0U, 0x80000U, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 37U, 0x08a5b9b4U, 0x08a3c0f0U,
+       0U, 0x80000U, 0x0934fb00U, 0U},
+      {"Kernel_Library", 0U, 0xa089eca4U, 54U, 0x08a5b9a4U, 0x08a3ab2cU,
+       0x08a951b4U, 0U, 0x380U, 0x08a95534U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 760U, 0x08a5b9ccU, 0x08a3c13cU,
+       1U, 0U, 0U, 0xfffffc00U},
+      {"Kernel_Library", 2U, 0x092968f4U, 57U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0x54U, 0U, 0x54U, 0xfffffc00U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 73U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0x54U, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 51U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0xe6cU, 0U, 0xe6cU, 0U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 73U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0xe6cU, 0U},
+      {"Kernel_Library", 0U, 0xa089eca4U, 2260U, 0x08a5b9a4U, 0x089d7a6cU,
+       0x09fee8d0U, 0U, 0x110U, 0x09feee74U},
+  }};
+  auto paf_registry_setup_summary = after_paf_second_lwmutex_unlock;
+  for (const auto& expected : paf_registry_setup_prefix) {
+    expect_boundary(paf_registry_setup_summary, expected,
+                    "PAF registry setup prefix drifted before registry open");
+    service_expected_boundary(expected);
+    paf_registry_setup_summary =
+        scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &linked_boundary);
+    capture_latched_bmp();
+  }
+  const auto* paf_registry_open_library = linked_boundary.library();
+  const auto reached_paf_registry_open =
+      paf_registry_setup_summary.reason == pc::StopReason::InstructionBoundary &&
+      paf_registry_setup_summary.instructions == 27U &&
+      paf_registry_open_library != nullptr &&
+      paf_registry_open_library->name == "sceReg" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0x92e41280U &&
+      main.pc == 0x08a5bcccU &&
+      main.read_gpr(31U) == 0x089d7aa0U &&
+      main.read_gpr(4U) == 0x09fee8d0U && main.read_gpr(5U) == 2U &&
+      main.read_gpr(6U) == 0x09feee20U &&
+      main.read_gpr(7U) == 0x09feee74U;
+  check(reached_paf_registry_open,
+        "serviced PAF registry setup prefix did not reach pinned "
+        "PAF sceRegOpenRegistry frontier");
+
+  service_registry_open(*memory, main);
+  const auto after_paf_registry_open =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_open_library = linked_boundary.library();
+  const auto reached_paf_registry_category_memset =
+      after_paf_registry_open.reason == pc::StopReason::InstructionBoundary &&
+      after_paf_registry_open.instructions == 7U &&
+      after_paf_registry_open_library != nullptr &&
+      after_paf_registry_open_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x089d7ae0U &&
+      main.read_gpr(4U) == 0x09fee9e0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x101U &&
+      main.read_gpr(7U) == 0x09feee74U;
+  check(reached_paf_registry_category_memset,
+        "serviced PAF sceRegOpenRegistry probe did not reach pinned "
+        "PAF registry category-name memset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_paf_registry_category_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_category_memset_library =
+      linked_boundary.library();
+  const auto reached_paf_registry_category_open =
+      after_paf_registry_category_memset.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_category_memset.instructions == 73U &&
+      after_paf_registry_category_memset_library != nullptr &&
+      after_paf_registry_category_memset_library->name == "sceReg" &&
+      linked_boundary.function_index() == 1U &&
+      linked_boundary.function_nid() == 0x1d8a762eU &&
+      main.pc == 0x08a5bcbcU &&
+      main.read_gpr(31U) == 0x089d7b04U &&
+      main.read_gpr(4U) == kHarnessRegistryHandle &&
+      main.read_gpr(5U) == 0x09fee9e0U && main.read_gpr(6U) == 2U &&
+      main.read_gpr(7U) == 0x09feee24U;
+  check(reached_paf_registry_category_open,
+        "serviced PAF registry category-name memset probe did not reach "
+        "pinned PAF sceRegOpenCategory frontier");
+
+  service_registry_category_open(*memory, main);
+  const auto after_paf_registry_category_open =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_category_open_library =
+      linked_boundary.library();
+  const auto reached_paf_registry_key_name_memset =
+      after_paf_registry_category_open.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_category_open.instructions == 6U &&
+      after_paf_registry_category_open_library != nullptr &&
+      after_paf_registry_category_open_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x089d7b1cU &&
+      main.read_gpr(4U) == 0x09feeaf0U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x101U &&
+      main.read_gpr(7U) == 0x09feee24U;
+  check(reached_paf_registry_key_name_memset,
+        "serviced PAF sceRegOpenCategory probe did not reach pinned "
+        "PAF registry key-name memset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_paf_registry_key_name_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_key_name_memset_library =
+      linked_boundary.library();
+  const auto reached_paf_registry_font_path_key_info =
+      after_paf_registry_key_name_memset.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_key_name_memset.instructions == 69U &&
+      after_paf_registry_key_name_memset_library != nullptr &&
+      after_paf_registry_key_name_memset_library->name == "sceReg" &&
+      linked_boundary.function_index() == 4U &&
+      linked_boundary.function_nid() == 0xd4475aa8U &&
+      main.pc == 0x08a5bcd4U &&
+      main.read_gpr(31U) == 0x089d7b44U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x09feeaf0U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x09feee2cU &&
+      read_guest_u32(*memory, main, main.read_gpr(29U) + 16U) == 0U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) == "path_name";
+  check(reached_paf_registry_font_path_key_info,
+        "serviced PAF registry key-name memset probe did not reach pinned "
+        "PAF path_name sceRegGetKeyInfo frontier");
+
+  service_registry_font_key_info(*memory, main);
+  const auto after_paf_registry_font_path_key_info =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_font_path_key_info_library =
+      linked_boundary.library();
+  const auto reached_paf_registry_close_category =
+      after_paf_registry_font_path_key_info.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_font_path_key_info.instructions == 7U &&
+      after_paf_registry_font_path_key_info_library != nullptr &&
+      after_paf_registry_font_path_key_info_library->name == "sceReg" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x0cae832bU &&
+      main.pc == 0x08a5bcb4U &&
+      main.read_gpr(31U) == 0x089d7c88U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x09feeaf0U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x08a90000U;
+  check(reached_paf_registry_close_category,
+        "serviced PAF path_name sceRegGetKeyInfo probe did not reach pinned "
+        "PAF sceRegCloseCategory frontier");
+
+  service_registry_success(main);
+  const auto after_paf_registry_close_category =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_close_category_library =
+      linked_boundary.library();
+  const auto reached_paf_registry_close =
+      after_paf_registry_close_category.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_close_category.instructions == 2U &&
+      after_paf_registry_close_category_library != nullptr &&
+      after_paf_registry_close_category_library->name == "sceReg" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0xfa8a5739U &&
+      main.pc == 0x08a5bcdcU &&
+      main.read_gpr(31U) == 0x089d7c90U &&
+      main.read_gpr(4U) == kHarnessRegistryHandle &&
+      main.read_gpr(5U) == 0x09feeaf0U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x08a90000U;
+  check(reached_paf_registry_close,
+        "serviced PAF sceRegCloseCategory probe did not reach pinned "
+        "PAF sceRegCloseRegistry frontier");
+
+  service_registry_success(main);
+  const auto after_paf_registry_close =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const std::array<ExpectedBoundary, 7U> paf_second_registry_setup_prefix{{
+      {"Kernel_Library", 2U, 0x092968f4U, 75U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0x4cU, 0U, 0x4cU, 0x08a8d0aaU},
+      {"Kernel_Library", 5U, 0x5f10d406U, 73U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0x4cU, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 99U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0x2acU, 0U, 0x2acU, 0x09350a00U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 73U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0x2acU, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 50U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0x13d4U, 0U, 0x13d4U, 0U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 73U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0x13d4U, 0U},
+      {"Kernel_Library", 0U, 0xa089eca4U, 47U, 0x08a5b9a4U, 0x089d7fd8U,
+       0x09feeaf0U, 0U, 0x110U, 0U},
+  }};
+  auto paf_second_registry_setup_summary = after_paf_registry_close;
+  for (const auto& expected : paf_second_registry_setup_prefix) {
+    expect_boundary(paf_second_registry_setup_summary, expected,
+                    "PAF second registry setup prefix drifted before registry "
+                    "open");
+    service_expected_boundary(expected);
+    paf_second_registry_setup_summary =
+        scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &linked_boundary);
+    capture_latched_bmp();
+  }
+  const auto* paf_second_registry_open_library = linked_boundary.library();
+  const auto reached_paf_second_registry_open =
+      paf_second_registry_setup_summary.reason ==
+          pc::StopReason::InstructionBoundary &&
+      paf_second_registry_setup_summary.instructions == 27U &&
+      paf_second_registry_open_library != nullptr &&
+      paf_second_registry_open_library->name == "sceReg" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0x92e41280U &&
+      main.pc == 0x08a5bcccU &&
+      main.read_gpr(31U) == 0x089d800cU &&
+      main.read_gpr(4U) == 0x09feeaf0U && main.read_gpr(5U) == 2U &&
+      main.read_gpr(6U) == 0x09feee20U && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_registry_open,
+        "serviced PAF second registry setup prefix did not reach pinned "
+        "second PAF sceRegOpenRegistry frontier");
+
+  service_registry_open(*memory, main);
+  const auto after_paf_second_registry_open =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const std::array<ExpectedBoundary, 3U> paf_second_registry_key_prefix{{
+      {"Kernel_Library", 0U, 0xa089eca4U, 7U, 0x08a5b9a4U, 0x089d803cU,
+       0x09feec00U, 0U, 0x101U, 0U},
+      {"sceReg", 1U, 0x1d8a762eU, 73U, 0x08a5bcbcU, 0x089d8060U,
+       kHarnessRegistryHandle, 0x09feec00U, 2U, 0x09feee24U},
+      {"Kernel_Library", 0U, 0xa089eca4U, 6U, 0x08a5b9a4U, 0x089d8078U,
+       0x09feed10U, 0U, 0x101U, 0x09feee24U},
+  }};
+  auto paf_second_registry_key_summary = after_paf_second_registry_open;
+  for (const auto& expected : paf_second_registry_key_prefix) {
+    expect_boundary(paf_second_registry_key_summary, expected,
+                    "PAF second registry key prefix drifted before key info");
+    if (std::string_view(expected.library) == "sceReg") {
+      service_registry_category_open(*memory, main);
+    } else {
+      service_expected_boundary(expected);
+    }
+    paf_second_registry_key_summary =
+        scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &linked_boundary);
+    capture_latched_bmp();
+  }
+  const auto* paf_second_registry_key_info_library = linked_boundary.library();
+  const auto reached_paf_registry_num_fonts_key_info =
+      paf_second_registry_key_summary.reason ==
+          pc::StopReason::InstructionBoundary &&
+      paf_second_registry_key_summary.instructions == 69U &&
+      paf_second_registry_key_info_library != nullptr &&
+      paf_second_registry_key_info_library->name == "sceReg" &&
+      linked_boundary.function_index() == 4U &&
+      linked_boundary.function_nid() == 0xd4475aa8U &&
+      main.pc == 0x08a5bcd4U &&
+      main.read_gpr(31U) == 0x089d80a0U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x09feed10U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x09feee2cU &&
+      read_guest_u32(*memory, main, main.read_gpr(29U) + 16U) == 0U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) == "num_fonts";
+  check(reached_paf_registry_num_fonts_key_info,
+        "serviced second PAF registry key prefix did not reach pinned "
+        "PAF num_fonts sceRegGetKeyInfo frontier");
+
+  service_registry_font_key_info(*memory, main);
+  const auto after_paf_registry_num_fonts_key_info =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_registry_num_fonts_key_info_library =
+      linked_boundary.library();
+  const auto reached_paf_second_registry_close_category =
+      after_paf_registry_num_fonts_key_info.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_registry_num_fonts_key_info.instructions == 7U &&
+      after_paf_registry_num_fonts_key_info_library != nullptr &&
+      after_paf_registry_num_fonts_key_info_library->name == "sceReg" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x0cae832bU &&
+      main.pc == 0x08a5bcb4U &&
+      main.read_gpr(31U) == 0x089d80d0U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x09feed10U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x13d4U;
+  check(reached_paf_second_registry_close_category,
+        "serviced PAF num_fonts sceRegGetKeyInfo probe did not reach pinned "
+        "second PAF sceRegCloseCategory frontier");
+
+  service_registry_success(main);
+  const auto after_paf_second_registry_close_category =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_registry_close_category_library =
+      linked_boundary.library();
+  const auto reached_paf_second_registry_close =
+      after_paf_second_registry_close_category.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_registry_close_category.instructions == 2U &&
+      after_paf_second_registry_close_category_library != nullptr &&
+      after_paf_second_registry_close_category_library->name == "sceReg" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0xfa8a5739U &&
+      main.pc == 0x08a5bcdcU &&
+      main.read_gpr(31U) == 0x089d80d8U &&
+      main.read_gpr(4U) == kHarnessRegistryHandle &&
+      main.read_gpr(5U) == 0x09feed10U &&
+      main.read_gpr(6U) == 0x09feee28U &&
+      main.read_gpr(7U) == 0x13d4U;
+  check(reached_paf_second_registry_close,
+        "serviced second PAF sceRegCloseCategory probe did not reach pinned "
+        "second PAF sceRegCloseRegistry frontier");
+
+  service_registry_success(main);
+  const auto after_paf_second_registry_close =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const std::array<ExpectedBoundary, 4U> paf_pre_zero_pc_prefix{{
+      {"Kernel_Library", 2U, 0x092968f4U, 1978U, 0x08a5b9b4U, 0x08a3c1c0U,
+       4U, 0U, 4U, 0xfU},
+      {"Kernel_Library", 5U, 0x5f10d406U, 733U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 4U, 0U},
+      {"Kernel_Library", 2U, 0x092968f4U, 62U, 0x08a5b9b4U, 0x08a3c1c0U,
+       0xcU, 0U, 0xcU, 0U},
+      {"Kernel_Library", 5U, 0x5f10d406U, 733U, 0x08a5b9ccU, 0x08a3c20cU,
+       1U, 0U, 0xcU, 0U},
+  }};
+  auto paf_zero_pc_summary = after_paf_second_registry_close;
+  for (const auto& expected : paf_pre_zero_pc_prefix) {
+    expect_boundary(paf_zero_pc_summary, expected,
+                    "PAF pre-zero-PC setup prefix drifted");
+    service_expected_boundary(expected);
+    paf_zero_pc_summary =
+        scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &linked_boundary);
+    capture_latched_bmp();
+  }
+  check(paf_zero_pc_summary.reason == pc::StopReason::InstructionBoundary &&
+            paf_zero_pc_summary.instructions == 132U &&
+            linked_boundary.stopped_at_zero_pc() && main.pc == 0U &&
+            main.next_pc == 4U && !main.in_delay_slot &&
+            main.delay_slot_owner_pc == 0U &&
+            main.read_gpr(31U) == 0x08a543c0U &&
+            main.read_gpr(4U) == 0x08a8e21cU &&
+            main.read_gpr(5U) == 0x09feee40U && main.read_gpr(6U) == 0U &&
+            main.read_gpr(7U) == 0x09feee60U,
+        "serviced PAF pre-zero-PC setup prefix did not reach pinned zero-PC "
+        "frontier");
   check(bmp_output_path.empty() || wrote_bmp,
         "requested VSH BMP output but the visual probe reached no latched "
         "frame");

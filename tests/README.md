@@ -477,13 +477,15 @@ fallback, registry open/category-open setup, the typed
 `/REGISTRY/category_version` metadata/value read, registry close, post-registry
 CommonUtil/VshBridge cleanup, a failed `flash1:/registry` `sceIoMkdir`
 persistence fallback, and a PAF-side VshBridge status query followed by several
-suspend/memset/resume setup blocks plus PAF event-flag setup. The current clean
-no-frame frontier is PAF `sceKernelCreateSema` after that post-registry status
-path.
+suspend/memset/resume setup blocks, PAF event-flag/semaphore setup, LwMutex
+lock/unlock setup, and PAF `/DATA/FONT` registry metadata probes for
+`path_name` and `num_fonts`. The current clean no-frame frontier is a PAF
+zero-PC stop after those font-registry metadata probes.
 This establishes that the registry `category_version` transaction and the first
 post-registry PAF bridge/status setup are no longer the immediate blockers; the
-next boot prerequisite is continuing the PAF lifecycle block toward the first
-asset or display-producing boundary.
+next boot prerequisite is resolving the null object/function-pointer path that
+appears after the PAF font-registry setup before the first asset or
+display-producing boundary.
 The
 compiled
 framebuffer test
