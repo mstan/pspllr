@@ -142,6 +142,7 @@ bool display_import_supported(const DisplayImportCall& call) noexcept {
   return call.library == "sceDisplay" &&
          (call.nid == kSceDisplaySetModeNid ||
           call.nid == kSceDisplayGetModeNid ||
+          call.nid == kSceDisplayGetVcountNid ||
           call.nid == kSceDisplaySetFrameBufNid ||
           call.nid == kSceDisplayGetFrameBufNid ||
           call.nid == kSceDisplayWaitVblankStartNid);
@@ -165,6 +166,11 @@ DisplayImportServiceResult service_display_import(
   }
   if (call.nid == kSceDisplayWaitVblankStartNid) {
     return service_wait_vblank_start(state, memory, display);
+  }
+  if (call.nid == kSceDisplayGetVcountNid) {
+    const auto vcount = display.next_vcount();
+    state.write_gpr(2U, vcount);
+    return {DisplayImportServiceStatus::Handled, vcount};
   }
 
   const auto sync = state.read_gpr(7U);

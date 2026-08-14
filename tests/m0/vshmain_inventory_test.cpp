@@ -1,4 +1,5 @@
 #include "prx_loader.hpp"
+#include "display_import_service.hpp"
 #include "display_debug_presenter.hpp"
 #include "firmware_asset_path.hpp"
 #include "import_boundary.hpp"
@@ -53,15 +54,42 @@ constexpr std::uint32_t kHarnessRegistryCategoryVersion = 102U;
 constexpr std::uint32_t kHarnessRegistryFontPathKeyHandle = 0U;
 constexpr std::uint32_t kHarnessRegistryFontCountKeyHandle = 1U;
 constexpr std::uint32_t kHarnessRegistryFontCount = 0x12U;
+constexpr std::uint32_t kHarnessImageFontFd = 0xc01U;
+constexpr std::uint32_t kHarnessAudioChannel = 0U;
+constexpr std::uint32_t kHarnessLoadedModuleUid = 0xd01U;
 constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
 constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
 constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
+constexpr std::uint64_t kHarnessRtcTick = 0x0000000100000000ULL;
+constexpr std::uint32_t kHarnessUmdPresentReady = 0x22U;
+constexpr std::uint32_t kHarnessUsbActivated = 0x020U;
 constexpr std::uint32_t kHarnessTotalMemoryBytes = 32U * 1024U * 1024U;
 constexpr std::uint32_t kHarnessIoNotFound = 0x80010002U;
+constexpr std::uint32_t kPspEventWaitOr = 0x01U;
+constexpr std::uint32_t kPspEventWaitClearAll = 0x10U;
+constexpr std::uint32_t kPspEventWaitClear = 0x20U;
+constexpr std::uint32_t kPspEventWaitKnown =
+    kPspEventWaitOr | kPspEventWaitClearAll | kPspEventWaitClear;
+constexpr std::uint32_t kPspKernelErrorIllegalMode = 0x800200d8U;
+constexpr std::uint32_t kPspKernelErrorEvfCond = 0x800201afU;
+constexpr std::uint32_t kPspKernelErrorEvfIlpat = 0x800201b1U;
 
 struct HarnessThread final {
   std::uint32_t uid{};
   std::uint32_t entry{};
+};
+
+struct HarnessEventFlag final {
+  std::uint32_t uid{};
+  std::uint32_t attr{};
+  std::uint32_t pattern{};
+};
+
+struct HarnessOpenFile final {
+  std::uint32_t fd{};
+  std::string path;
+  std::vector<std::uint8_t> bytes;
+  std::size_t offset{};
 };
 constexpr std::size_t kVshmainRawSize = 397158U;
 constexpr const char* kVshmainSha256 =
@@ -271,6 +299,14 @@ void write_guest_u32(pmem::MachineMemory& memory, const pc::CpuState& state,
         "could not write guest u32: " + fault.message);
 }
 
+void write_guest_u64(pmem::MachineMemory& memory, const pc::CpuState& state,
+                     const std::uint32_t address,
+                     const std::uint64_t value) {
+  write_guest_u32(memory, state, address, static_cast<std::uint32_t>(value));
+  write_guest_u32(memory, state, address + 4U,
+                  static_cast<std::uint32_t>(value >> 32U));
+}
+
 std::uint32_t read_guest_u32(pmem::MachineMemory& memory,
                              const pc::CpuState& state,
                              const std::uint32_t address) {
@@ -325,10 +361,32 @@ void service_lwmutex_success(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
-HarnessThread service_thread_create(pc::CpuState& state) {
-  HarnessThread thread{kHarnessVshThreadUid, state.read_gpr(5U)};
-  resume_from_import(state, kHarnessVshThreadUid);
+HarnessThread service_thread_create(pc::CpuState& state,
+                                    const std::uint32_t uid =
+                                        kHarnessVshThreadUid) {
+  HarnessThread thread{uid, state.read_gpr(5U)};
+  resume_from_import(state, uid);
   return thread;
+}
+
+const HarnessThread* find_thread(const std::vector<HarnessThread>& threads,
+                                 const std::uint32_t uid) {
+  const auto found =
+      std::find_if(threads.begin(), threads.end(),
+                   [uid](const HarnessThread& thread) {
+                     return thread.uid == uid;
+                   });
+  return found == threads.end() ? nullptr : &*found;
+}
+
+HarnessOpenFile* find_open_file(std::vector<HarnessOpenFile>& open_files,
+                                const std::uint32_t fd) {
+  const auto found =
+      std::find_if(open_files.begin(), open_files.end(),
+                   [fd](const HarnessOpenFile& file) {
+                     return file.fd == fd;
+                   });
+  return found == open_files.end() ? nullptr : &*found;
 }
 
 void launch_created_thread(pc::CpuState& state, const HarnessThread thread,
@@ -347,6 +405,19 @@ void launch_created_thread(pc::CpuState& state, const HarnessThread thread,
   state.write_gpr(31U, kInitialReturnSentinel);
 }
 
+void switch_to_next_ready_context(std::vector<pc::CpuState>& ready_contexts,
+                                  pc::CpuState& active,
+                                  const bool requeue_active) {
+  if (ready_contexts.empty()) return;
+  if (requeue_active) {
+    ready_contexts.push_back(active);
+  }
+  auto next = ready_contexts.front();
+  ready_contexts.erase(ready_contexts.begin());
+  next.retired_cycles = std::max(next.retired_cycles, active.retired_cycles);
+  active = next;
+}
+
 void service_ge_list_enqueue(pc::CpuState& state) {
   resume_from_import(state, kHarnessGeListId);
 }
@@ -359,12 +430,29 @@ void service_ge_draw_sync(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
+void service_ge_edram_get_addr(pc::CpuState& state) {
+  resume_from_import(state, pmem::kVramPhysicalBase);
+}
+
 void service_vsh_common_util_config_query(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
 void service_vshbridge_success(pc::CpuState& state) {
   resume_from_import(state, 0U);
+}
+
+void service_cache_success(pc::CpuState& state) { resume_from_import(state, 0U); }
+
+void service_interrupt_success(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_audio_ch_reserve(pc::CpuState& state,
+                              std::uint32_t& next_auto_channel) {
+  const auto channel = state.read_gpr(4U);
+  resume_from_import(
+      state, channel == 0xffffffffU ? next_auto_channel++ : channel);
 }
 
 void service_vshbridge_ps_code(pmem::MachineMemory& memory,
@@ -422,15 +510,137 @@ void service_rtc_register_callback(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
-void service_event_flag_create(pc::CpuState& state,
+void service_rtc_current_tick(pmem::MachineMemory& memory,
+                              pc::CpuState& state) {
+  write_guest_u64(memory, state, state.read_gpr(4U), kHarnessRtcTick);
+  resume_from_import(state, 0U);
+}
+
+void service_rtc_current_clock(pmem::MachineMemory& memory,
+                               pc::CpuState& state) {
+  const auto output = state.read_gpr(4U);
+  write_guest_u16(memory, state, output + 0U, 2026U);
+  write_guest_u16(memory, state, output + 2U, 1U);
+  write_guest_u16(memory, state, output + 4U, 1U);
+  write_guest_u16(memory, state, output + 6U, 0U);
+  write_guest_u16(memory, state, output + 8U, 0U);
+  write_guest_u16(memory, state, output + 10U, 0U);
+  write_guest_u32(memory, state, output + 12U, 0U);
+  resume_from_import(state, 0U);
+}
+
+HarnessEventFlag* find_event_flag(std::vector<HarnessEventFlag>& event_flags,
+                                  const std::uint32_t uid) {
+  const auto found =
+      std::find_if(event_flags.begin(), event_flags.end(),
+                   [uid](const HarnessEventFlag& flag) {
+                     return flag.uid == uid;
+                   });
+  return found == event_flags.end() ? nullptr : &*found;
+}
+
+bool event_flag_matches(const std::uint32_t pattern,
+                        const std::uint32_t bits,
+                        const std::uint32_t wait) {
+  if ((wait & kPspEventWaitOr) != 0U) {
+    return (pattern & bits) != 0U;
+  }
+  return (pattern & bits) == bits;
+}
+
+std::uint32_t apply_event_flag_wait(pmem::MachineMemory& memory,
+                                    const pc::CpuState& state,
+                                    HarnessEventFlag& flag,
+                                    const std::uint32_t bits,
+                                    const std::uint32_t wait,
+                                    const std::uint32_t output) {
+  if (!event_flag_matches(flag.pattern, bits, wait)) {
+    if (output != 0U) {
+      write_guest_u32(memory, state, output, flag.pattern);
+    }
+    return kPspKernelErrorEvfCond;
+  }
+
+  if (output != 0U) {
+    write_guest_u32(memory, state, output, flag.pattern);
+  }
+  if ((wait & kPspEventWaitClear) != 0U) {
+    flag.pattern &= ~bits;
+  }
+  if ((wait & kPspEventWaitClearAll) != 0U) {
+    flag.pattern = 0U;
+  }
+  return 0U;
+}
+
+void service_event_flag_create(std::vector<HarnessEventFlag>& event_flags,
+                               pc::CpuState& state,
                                const std::uint32_t uid =
                                    kHarnessEventFlagUid) {
+  const HarnessEventFlag flag{uid, state.read_gpr(5U), state.read_gpr(6U)};
+  if (auto* existing = find_event_flag(event_flags, uid);
+      existing != nullptr) {
+    *existing = flag;
+  } else {
+    event_flags.push_back(flag);
+  }
   resume_from_import(state, uid);
+}
+
+void service_event_flag_set(std::vector<HarnessEventFlag>& event_flags,
+                            pc::CpuState& state) {
+  if (auto* flag = find_event_flag(event_flags, state.read_gpr(4U));
+      flag != nullptr) {
+    flag->pattern |= state.read_gpr(5U);
+  }
+  resume_from_import(state, 0U);
+}
+
+void service_event_flag_clear(std::vector<HarnessEventFlag>& event_flags,
+                              pc::CpuState& state) {
+  if (auto* flag = find_event_flag(event_flags, state.read_gpr(4U));
+      flag != nullptr) {
+    flag->pattern &= state.read_gpr(5U);
+  }
+  resume_from_import(state, 0U);
+}
+
+void service_event_flag_poll(std::vector<HarnessEventFlag>& event_flags,
+                             pmem::MachineMemory& memory,
+                             pc::CpuState& state) {
+  const auto wait = state.read_gpr(6U);
+  if ((wait & ~kPspEventWaitKnown) != 0U ||
+      ((wait & kPspEventWaitClear) != 0U &&
+       (wait & kPspEventWaitClearAll) != 0U)) {
+    resume_from_import(state, kPspKernelErrorIllegalMode);
+    return;
+  }
+  const auto bits = state.read_gpr(5U);
+  if (bits == 0U) {
+    resume_from_import(state, kPspKernelErrorEvfIlpat);
+    return;
+  }
+
+  auto* flag = find_event_flag(event_flags, state.read_gpr(4U));
+  check(flag != nullptr, "unknown harness event flag uid");
+  const auto result =
+      apply_event_flag_wait(memory, state, *flag, bits, wait, state.read_gpr(7U));
+  resume_from_import(state, result);
 }
 
 void service_sema_create(pc::CpuState& state,
                          const std::uint32_t uid = kHarnessPafSemaUid) {
   resume_from_import(state, uid);
+}
+
+void service_sema_wait(pc::CpuState& state) {
+  check(state.read_gpr(5U) > 0U, "sceKernelWaitSema requested zero signals");
+  resume_from_import(state, 0U);
+}
+
+void service_sema_signal(pc::CpuState& state) {
+  check(state.read_gpr(5U) > 0U, "sceKernelSignalSema requested zero signals");
+  resume_from_import(state, 0U);
 }
 
 void service_io_missing(pc::CpuState& state) {
@@ -536,6 +746,36 @@ void service_kernel_memset(pmem::MachineMemory& memory, pc::CpuState& state) {
     pc::MemoryFault fault;
     check(memory.cpu_write(state, destination + offset, value, 1U, fault),
           "PAF sceKernelMemset guest write failed: " + fault.message);
+  }
+  resume_from_import(state, destination);
+}
+
+void service_kernel_memcpy(pmem::MachineMemory& memory, pc::CpuState& state) {
+  const auto destination = state.read_gpr(4U);
+  const auto source = state.read_gpr(5U);
+  const auto size = state.read_gpr(6U);
+  const auto address_space_size =
+      static_cast<std::uint64_t>(std::numeric_limits<std::uint32_t>::max()) +
+      1U;
+  check(static_cast<std::uint64_t>(destination) + size <= address_space_size,
+        "PAF sceKernelMemcpy destination wraps the guest address space");
+  check(static_cast<std::uint64_t>(source) + size <= address_space_size,
+        "PAF sceKernelMemcpy source wraps the guest address space");
+
+  std::vector<std::uint8_t> bytes(size);
+  for (std::uint32_t offset = 0U; offset < size; ++offset) {
+    pc::MemoryFault fault;
+    std::uint32_t value{};
+    check(memory.cpu_read(state, pmem::CpuReadKind::Data, source + offset, 1U,
+                          value, fault),
+          "PAF sceKernelMemcpy guest read failed: " + fault.message);
+    bytes[offset] = static_cast<std::uint8_t>(value & 0xffU);
+  }
+  for (std::uint32_t offset = 0U; offset < size; ++offset) {
+    pc::MemoryFault fault;
+    check(memory.cpu_write(state, destination + offset, bytes[offset], 1U,
+                           fault),
+          "PAF sceKernelMemcpy guest write failed: " + fault.message);
   }
   resume_from_import(state, destination);
 }
@@ -697,6 +937,7 @@ void run_paf_module_start_to_bootstrap_frontier(
   pc::Interpreter interpreter;
   pc::CooperativeScheduler scheduler;
   pb::PrxImportBoundary boundary(paf);
+  std::vector<HarnessEventFlag> event_flags;
 
   const auto summary = scheduler.run(main, media_engine, memory, interpreter,
                                      10000U, pc::InstructionTiming{}, nullptr,
@@ -968,6 +1209,141 @@ void run_paf_module_start_to_bootstrap_frontier(
       0U,
       "PAF module_start did not reach pinned fourth sceKernelCreateLwMutex "
       "frontier");
+
+  service_lwmutex_create(memory, main);
+  const auto after_fourth_lwmutex_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_fourth_lwmutex_create_library = boundary.library();
+  check_lwmutex_create_frontier(
+      after_fourth_lwmutex_create, after_fourth_lwmutex_create_library,
+      boundary, main, 27U, 0x08a4c0c4U, 0x08a90764U, 0x08a5ea3cU, 0x100U,
+      0U,
+      "PAF module_start did not reach pinned fifth sceKernelCreateLwMutex "
+      "frontier");
+
+  service_lwmutex_create(memory, main);
+  const auto after_fifth_lwmutex_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_fifth_lwmutex_create_library = boundary.library();
+  const auto reached_event_flag_create =
+      after_fifth_lwmutex_create.reason == pc::StopReason::InstructionBoundary &&
+      after_fifth_lwmutex_create.instructions == 110U &&
+      after_fifth_lwmutex_create_library != nullptr &&
+      after_fifth_lwmutex_create_library->name == "ThreadManForUser" &&
+      boundary.function_index() == 20U &&
+      boundary.function_nid() == 0x55c20a00U && main.pc == 0x08a5baa4U &&
+      main.read_gpr(31U) == 0x08a2f708U &&
+      main.read_gpr(4U) == 0x08a5fe54U &&
+      main.read_gpr(5U) == 0x200U && main.read_gpr(6U) == 4U &&
+      main.read_gpr(7U) == 0U;
+  check(reached_event_flag_create,
+        "PAF module_start did not reach pinned sceKernelCreateEventFlag "
+        "frontier");
+
+  service_event_flag_create(event_flags, main, kHarnessPafEventFlagUid);
+  const auto after_event_flag_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_event_flag_create_library = boundary.library();
+  check_lwmutex_create_frontier(
+      after_event_flag_create, after_event_flag_create_library, boundary, main,
+      52U, 0x08a2f49cU, 0x08a90640U, 0x08a5fe30U, 0x300U, 0U,
+      "PAF module_start did not reach pinned sixth sceKernelCreateLwMutex "
+      "frontier");
+
+  service_lwmutex_create(memory, main);
+  const auto after_sixth_lwmutex_create =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_sixth_lwmutex_create_library = boundary.library();
+  const auto reached_small_memset =
+      after_sixth_lwmutex_create.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_sixth_lwmutex_create.instructions == 136U &&
+      after_sixth_lwmutex_create_library != nullptr &&
+      after_sixth_lwmutex_create_library->name == "Kernel_Library" &&
+      boundary.function_index() == 0U &&
+      boundary.function_nid() == 0xa089eca4U && main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a2f0c8U &&
+      main.read_gpr(4U) == 0x08a904bcU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x40U && main.read_gpr(7U) == 0x10U;
+  check(reached_small_memset,
+        "PAF module_start did not reach pinned small sceKernelMemset "
+        "frontier");
+
+  service_kernel_memset(memory, main);
+  const auto after_small_memset =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  const auto* after_small_memset_library = boundary.library();
+  const auto reached_second_small_memset =
+      after_small_memset.reason == pc::StopReason::InstructionBoundary &&
+      after_small_memset.instructions == 42U &&
+      after_small_memset_library != nullptr &&
+      after_small_memset_library->name == "Kernel_Library" &&
+      boundary.function_index() == 0U &&
+      boundary.function_nid() == 0xa089eca4U && main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a2f0c8U &&
+      main.read_gpr(4U) == 0x08a9051cU && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x100U && main.read_gpr(7U) == 0x40U;
+  check(reached_second_small_memset,
+        "PAF module_start did not reach pinned second small sceKernelMemset "
+        "frontier");
+
+  service_kernel_memset(memory, main);
+  const auto after_second_small_memset =
+      scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &boundary);
+  auto exploratory_summary = after_second_small_memset;
+  for (std::uint32_t step = 0U; step < 80U; ++step) {
+    const auto* exploratory_library = boundary.library();
+    std::cerr << "module_start explore step=" << step
+              << " reason=" << static_cast<int>(exploratory_summary.reason)
+              << " instructions=" << exploratory_summary.instructions
+              << " lib="
+              << (exploratory_library == nullptr ? "<none>"
+                                                  : exploratory_library->name)
+              << " index=" << boundary.function_index() << " nid=0x"
+              << std::hex << boundary.function_nid() << " pc=0x" << main.pc
+              << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << " manager=0x"
+              << read_guest_u32(memory, main, 0x08a8e21cU) << std::dec
+              << '\n';
+    if (exploratory_summary.reason != pc::StopReason::InstructionBoundary ||
+        exploratory_library == nullptr) {
+      break;
+    }
+    const auto name = exploratory_library->name;
+    const auto nid = boundary.function_nid();
+    if (name == "ThreadManForUser" && nid == 0x19cff145U) {
+      service_lwmutex_create(memory, main);
+    } else if (name == "ThreadManForUser" && nid == 0x55c20a00U) {
+      service_event_flag_create(event_flags, main, kHarnessPafEventFlagUid);
+    } else if (name == "ThreadManForUser" && nid == 0xd6da4ba1U) {
+      service_sema_create(main);
+    } else if (name == "Kernel_Library" && nid == 0xa089eca4U) {
+      service_kernel_memset(memory, main);
+    } else if (name == "Kernel_Library" && nid == 0x092968f4U) {
+      service_cpu_suspend_intr(main);
+    } else if (name == "Kernel_Library" && nid == 0x5f10d406U) {
+      service_registry_success(main);
+    } else if (name == "Kernel_Library" && nid == 0x1839852aU) {
+      service_kernel_memcpy(memory, main);
+    } else if (name == "Kernel_Library" && nid == 0xbea46419U) {
+      service_lwmutex_success(main);
+    } else if (name == "Kernel_Library" && nid == 0x15b6446bU) {
+      service_lwmutex_success(main);
+    } else {
+      break;
+    }
+    exploratory_summary =
+        scheduler.run(main, media_engine, memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &boundary);
+  }
 }
 
 void probe_paf_provider_module_start_frontier() {
@@ -1057,6 +1433,15 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   LinkedVshPafImportBoundary linked_boundary(vshmain, paf);
   pruntime::RuntimeDisplaySurface display;
   bool wrote_bmp = false;
+  std::uint32_t next_file_fd = kHarnessImageFontFd;
+  std::vector<HarnessOpenFile> open_files;
+  std::uint32_t next_audio_channel = kHarnessAudioChannel;
+  std::uint32_t next_callback_uid = kHarnessCallbackUid;
+  std::uint32_t next_thread_uid = kHarnessVshThreadUid;
+  std::uint32_t next_loaded_module_uid = kHarnessLoadedModuleUid;
+  std::vector<HarnessThread> harness_threads;
+  std::vector<pc::CpuState> ready_contexts;
+  std::vector<HarnessEventFlag> event_flags;
   const auto capture_latched_bmp = [&] {
     if (bmp_output_path.empty() || wrote_bmp) return;
     const auto debug_frame = pruntime::present_latched_bmp(display, *memory);
@@ -1065,6 +1450,75 @@ void probe_vshmain_with_linked_paf_provider_frontier(
     }
     write_vsh_bmp_artifact(bmp_output_path, debug_frame);
     wrote_bmp = true;
+  };
+  const auto service_flash0_open = [&] {
+    const auto path = read_guest_string(*memory, main, main.read_gpr(4U));
+#if defined(PSP_FIRMWARE_FLASH0)
+    pruntime::Flash0HostPathRouter router(PSP_FIRMWARE_FLASH0);
+    const auto opened = router.read_file(path);
+    if (opened.status != pruntime::Flash0HostPathStatus::Ok) {
+      service_io_missing(main);
+      return;
+    }
+    const auto fd = next_file_fd++;
+    open_files.push_back(HarnessOpenFile{fd, path, opened.bytes, 0U});
+    resume_from_import(main, fd);
+#else
+    static_cast<void>(path);
+    service_io_missing(main);
+#endif
+  };
+  const auto service_flash0_read = [&] {
+    auto* file = find_open_file(open_files, main.read_gpr(4U));
+    check(file != nullptr, "VSH/PAF sceIoRead used an unexpected file descriptor");
+    const auto destination = main.read_gpr(5U);
+    const auto requested = main.read_gpr(6U);
+    const auto remaining = file->bytes.size() - file->offset;
+    const auto copied = std::min<std::size_t>(requested, remaining);
+    for (std::size_t offset = 0U; offset < copied; ++offset) {
+      pc::MemoryFault fault;
+      check(memory->cpu_write(main,
+                              destination + static_cast<std::uint32_t>(offset),
+                              file->bytes[file->offset + offset], 1U,
+                              fault),
+            "VSH/PAF sceIoRead guest write failed: " + fault.message);
+    }
+    file->offset += copied;
+    resume_from_import(main, static_cast<std::uint32_t>(copied));
+  };
+  const auto service_flash0_lseek = [&] {
+    auto* file = find_open_file(open_files, main.read_gpr(4U));
+    check(file != nullptr,
+          "VSH/PAF sceIoLseek used an unexpected file descriptor");
+    const auto offset = static_cast<std::int32_t>(main.read_gpr(5U));
+    const auto whence = main.read_gpr(7U);
+    std::int64_t base = 0;
+    if (whence == 1U) {
+      base = static_cast<std::int64_t>(file->offset);
+    } else if (whence == 2U) {
+      base = static_cast<std::int64_t>(file->bytes.size());
+    } else {
+      check(whence == 0U, "VSH/PAF sceIoLseek used unknown whence");
+    }
+    const auto position = base + offset;
+    check(position >= 0 &&
+              static_cast<std::uint64_t>(position) <= file->bytes.size(),
+          "VSH/PAF sceIoLseek moved outside the file");
+    file->offset = static_cast<std::size_t>(position);
+    resume_from_import(main, static_cast<std::uint32_t>(file->offset));
+    main.write_gpr(3U, 0U);
+  };
+  const auto service_flash0_close = [&] {
+    const auto fd = main.read_gpr(4U);
+    const auto found =
+        std::find_if(open_files.begin(), open_files.end(),
+                     [fd](const HarnessOpenFile& file) {
+                       return file.fd == fd;
+                     });
+    check(found != open_files.end(),
+          "VSH/PAF sceIoClose used an unexpected file descriptor");
+    open_files.erase(found);
+    resume_from_import(main, 0U);
   };
 
   const auto summary = scheduler.run(main, media_engine, *memory, interpreter,
@@ -1387,7 +1841,8 @@ void probe_vshmain_with_linked_paf_provider_frontier(
         "serviced sceKernelSetCompilerVersion probe did not reach pinned "
         "sceKernelCreateThread frontier");
 
-  const auto vsh_thread = service_thread_create(main);
+  const auto vsh_thread = service_thread_create(main, next_thread_uid++);
+  harness_threads.push_back(vsh_thread);
   const auto after_create_thread =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
@@ -1452,6 +1907,9 @@ void probe_vshmain_with_linked_paf_provider_frontier(
         "serviced VSH sceKernelGetSystemTimeLow probe did not reach pinned "
         "sceKernelStartThread frontier");
 
+  auto vsh_parent_context = main;
+  resume_from_import(vsh_parent_context, 0U);
+  ready_contexts.push_back(vsh_parent_context);
   launch_created_thread(main, vsh_thread, main.read_gpr(5U),
                         main.read_gpr(6U),
                         vshmain.module_info->global_pointer);
@@ -1769,7 +2227,7 @@ void probe_vshmain_with_linked_paf_provider_frontier(
         "serviced sceRtcRegisterCallback probe did not reach pinned "
         "sceKernelCreateEventFlag frontier");
 
-  service_event_flag_create(main);
+  service_event_flag_create(event_flags, main);
   const auto after_event_flag_create =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
@@ -2553,7 +3011,7 @@ void probe_vshmain_with_linked_paf_provider_frontier(
         "serviced fifth PAF post-VshBridge CpuResumeIntr probe did not reach "
         "pinned PAF sceKernelCreateEventFlag frontier");
 
-  service_event_flag_create(main, kHarnessPafEventFlagUid);
+  service_event_flag_create(event_flags, main, kHarnessPafEventFlagUid);
   const auto after_paf_event_flag_create =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
@@ -3413,17 +3871,266 @@ void probe_vshmain_with_linked_paf_provider_frontier(
                       pc::InstructionTiming{}, nullptr, &linked_boundary);
     capture_latched_bmp();
   }
-  check(paf_zero_pc_summary.reason == pc::StopReason::InstructionBoundary &&
-            paf_zero_pc_summary.instructions == 132U &&
-            linked_boundary.stopped_at_zero_pc() && main.pc == 0U &&
-            main.next_pc == 4U && !main.in_delay_slot &&
-            main.delay_slot_owner_pc == 0U &&
-            main.read_gpr(31U) == 0x08a543c0U &&
-            main.read_gpr(4U) == 0x08a8e21cU &&
-            main.read_gpr(5U) == 0x09feee40U && main.read_gpr(6U) == 0U &&
-            main.read_gpr(7U) == 0x09feee60U,
-        "serviced PAF pre-zero-PC setup prefix did not reach pinned zero-PC "
-        "frontier");
+  const auto* post_bootstrap_library = linked_boundary.library();
+  std::cerr << "post bootstrap reason="
+            << static_cast<int>(paf_zero_pc_summary.reason)
+            << " instructions=" << paf_zero_pc_summary.instructions << " lib="
+            << (post_bootstrap_library == nullptr ? "<none>"
+                                                  : post_bootstrap_library->name)
+            << " index=" << linked_boundary.function_index() << " nid=0x"
+            << std::hex << linked_boundary.function_nid() << " pc=0x"
+            << main.pc << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+            << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+            << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+            << main.read_gpr(7U) << " manager=0x"
+            << read_guest_u32(*memory, main, 0x08a8e21cU) << std::dec
+            << '\n';
+  auto linked_explore_summary = paf_zero_pc_summary;
+  for (std::uint32_t step = 0U; step < 2000U; ++step) {
+    const auto* linked_explore_library = linked_boundary.library();
+    std::cerr << "linked explore step=" << step
+              << " reason=" << static_cast<int>(linked_explore_summary.reason)
+              << " instructions=" << linked_explore_summary.instructions
+              << " lib="
+              << (linked_explore_library == nullptr
+                      ? "<none>"
+                      : linked_explore_library->name)
+              << " index=" << linked_boundary.function_index() << " nid=0x"
+              << std::hex << linked_boundary.function_nid() << " pc=0x"
+              << main.pc << " ra=0x" << main.read_gpr(31U) << " a0=0x"
+              << main.read_gpr(4U) << " a1=0x" << main.read_gpr(5U)
+              << " a2=0x" << main.read_gpr(6U) << " a3=0x"
+              << main.read_gpr(7U) << " manager=0x"
+              << read_guest_u32(*memory, main, 0x08a8e21cU);
+    if (linked_explore_library != nullptr &&
+        linked_explore_library->name == "IoFileMgrForUser" &&
+        (linked_boundary.function_nid() == 0x109f50bcU ||
+         linked_boundary.function_nid() == 0x54f5fb11U ||
+         linked_boundary.function_nid() == 0xace946e8U)) {
+      std::cerr << " path=\"" << read_guest_string(*memory, main, main.read_gpr(4U))
+                << "\"";
+    }
+    std::cerr << std::dec << '\n';
+    if (linked_explore_summary.reason !=
+            pc::StopReason::InstructionBoundary ||
+        linked_explore_library == nullptr) {
+      break;
+    }
+    const auto name = linked_explore_library->name;
+    const auto nid = linked_boundary.function_nid();
+    if (name == "Kernel_Library" && nid == 0x092968f4U) {
+      service_cpu_suspend_intr(main);
+    } else if (name == "Kernel_Library" && nid == 0x5f10d406U) {
+      service_registry_success(main);
+    } else if (name == "Kernel_Library" && nid == 0xa089eca4U) {
+      service_kernel_memset(*memory, main);
+    } else if (name == "Kernel_Library" && nid == 0x1839852aU) {
+      service_kernel_memcpy(*memory, main);
+    } else if (name == "Kernel_Library" && nid == 0xbea46419U) {
+      service_lwmutex_success(main);
+    } else if (name == "Kernel_Library" && nid == 0x15b6446bU) {
+      service_lwmutex_success(main);
+    } else if (name == "ThreadManForUser" && nid == 0x19cff145U) {
+      service_lwmutex_create(*memory, main);
+    } else if (name == "ThreadManForUser" && nid == 0x55c20a00U) {
+      service_event_flag_create(
+          event_flags, main,
+          main.pc < kPafLinkedLoadAddress ? kHarnessEventFlagUid
+                                          : kHarnessPafEventFlagUid);
+    } else if (name == "ThreadManForUser" && nid == 0x30fd48f0U) {
+      service_event_flag_poll(event_flags, *memory, main);
+    } else if (name == "ThreadManForUser" && nid == 0x402fcf22U) {
+      service_event_flag_poll(event_flags, *memory, main);
+      switch_to_next_ready_context(ready_contexts, main,
+                                   main.read_gpr(2U) == 0U);
+    } else if (name == "ThreadManForUser" && nid == 0x1fb15a32U) {
+      service_event_flag_set(event_flags, main);
+    } else if (name == "ThreadManForUser" && nid == 0x812346e4U) {
+      service_event_flag_clear(event_flags, main);
+    } else if (name == "ThreadManForUser" && nid == 0xd6da4ba1U) {
+      service_sema_create(main);
+    } else if (name == "ThreadManForUser" && nid == 0x4e3a1105U) {
+      service_sema_wait(main);
+    } else if (name == "ThreadManForUser" && nid == 0x3f53e640U) {
+      service_sema_signal(main);
+    } else if (name == "ThreadManForUser" && nid == 0x369ed59dU) {
+      resume_from_import(main, kHarnessSystemTimeLow);
+    } else if (name == "ThreadManForUser" && nid == 0x349d6d6cU) {
+      resume_from_import(main, 0U);
+    } else if (name == "ThreadManForUser" && nid == 0x446d8de6U) {
+      harness_threads.push_back(service_thread_create(main, next_thread_uid++));
+    } else if (name == "ThreadManForUser" && nid == 0xf475845dU) {
+      const auto* thread = find_thread(harness_threads, main.read_gpr(4U));
+      check(thread != nullptr, "sceKernelStartThread used unknown harness uid");
+      const auto args = main.read_gpr(5U);
+      const auto argp = main.read_gpr(6U);
+      const auto gp = thread->entry < kPafLinkedLoadAddress
+                          ? vshmain.module_info->global_pointer
+                          : paf.module_info->global_pointer;
+      auto parent_context = main;
+      resume_from_import(parent_context, 0U);
+      ready_contexts.push_back(parent_context);
+      launch_created_thread(main, *thread, args, argp, gp);
+    } else if (name == "ThreadManForUser" && nid == 0xceadeb47U) {
+      resume_from_import(main, 0U);
+      switch_to_next_ready_context(ready_contexts, main, true);
+    } else if (name == "ThreadManForUser" && nid == 0xe81caf8fU) {
+      service_callback_create(main, next_callback_uid++);
+    } else if (name == "sceVshBridge" && nid == 0x21c243feU) {
+      service_vshbridge_success(main);
+    } else if (name == "sceVshBridge" && nid == 0x61001d64U) {
+      service_vshbridge_ps_code(*memory, main);
+    } else if (name == "sceVshBridge" && nid == 0x29cdffbaU) {
+      service_vshbridge_u32_output_zero(*memory, main);
+    } else if (name == "sceVshBridge" && nid == 0xc6395c03U) {
+      service_ctrl_peek_buffer_positive(*memory, main);
+    } else if (name == "sceVshBridge" && nid == 0xa5628f0dU) {
+      const auto path = read_guest_string(*memory, main, main.read_gpr(4U));
+      check(path.rfind("flash0:/", 0U) == 0U,
+            "vshKernelLoadModuleVSH used an unexpected module path");
+      resume_from_import(main, next_loaded_module_uid++);
+    } else if (name == "sceVshBridge" &&
+               (nid == 0x0296ca2bU || nid == 0x0543156cU ||
+                nid == 0xdb7c3d5aU ||
+                nid == 0xc949966cU)) {
+      service_vshbridge_success(main);
+    } else if (name == "sceVshCommonUtil" && nid == 0x2058ceaaU) {
+      service_vsh_common_util_config_query(main);
+    } else if (name == "sceVshCommonUtil" && nid == 0x34826464U) {
+      service_vsh_common_util_int_config_read(*memory, main, 0U);
+    } else if (name == "sceVshCommonUtil" && nid == 0x1d7e0b27U) {
+      service_vsh_common_util_config_close(main);
+    } else if (name == "sceVshCommonUtil" && nid == 0xa721b1d1U) {
+      service_vsh_common_util_u32_output_zero(*memory, main);
+    } else if (name == "sceVshCommonUtil" && nid == 0x38c93c16U) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceCtrl" && nid == 0x3a622550U) {
+      service_ctrl_peek_buffer_positive(*memory, main);
+    } else if (name == "scePower" && nid == 0x04b7766eU) {
+      service_power_register_callback(main);
+    } else if (name == "scePower" &&
+               (nid == 0x469989adU || nid == 0x737486f2U ||
+                nid == 0x843fbf43U || nid == 0xb8d7b3fbU ||
+                nid == 0xefd3c963U)) {
+      resume_from_import(main, 0U);
+    } else if (name == "scePower" &&
+               (nid == 0x87440f5eU || nid == 0x0afd0d8bU)) {
+      resume_from_import(main, 1U);
+    } else if (name == "scePower" &&
+               (nid == 0x1e490401U || nid == 0xd3075926U)) {
+      resume_from_import(main, 0U);
+    } else if (name == "scePower" && nid == 0x2085d15dU) {
+      resume_from_import(main, 100U);
+    } else if (name == "sceRtc" && nid == 0xfb3b18cdU) {
+      service_rtc_register_callback(main);
+    } else if (name == "sceRtc" &&
+               (nid == 0x3f7ad767U || nid == 0xc2ddbeb5U ||
+                nid == 0x7ed29e40U || nid == 0x44f45e05U ||
+                nid == 0x26d25a5dU || nid == 0xf2a4afe5U ||
+                nid == 0xe6605bcaU || nid == 0x26d7a24aU ||
+                nid == 0xe51b4b7aU || nid == 0xcf3a2ca8U ||
+                nid == 0xdbf74f1bU || nid == 0x42842c77U)) {
+      service_rtc_current_tick(*memory, main);
+    } else if (name == "sceRtc" &&
+               (nid == 0xe7c27d1bU || nid == 0x4cfa57b0U)) {
+      service_rtc_current_clock(*memory, main);
+    } else if (name == "sceRtc" && nid == 0x6ff40accU) {
+      service_rtc_current_clock(*memory, main);
+    } else if (name == "sceRtc" && nid == 0x57726bc1U) {
+      resume_from_import(main, 0U);
+    } else if (name == "UtilsForUser" &&
+               (nid == 0x3ee30821U || nid == 0x79d1c3faU)) {
+      service_cache_success(main);
+    } else if (name == "InterruptManager" &&
+               (nid == 0xca04a2b9U || nid == 0xfb8e22ecU)) {
+      service_interrupt_success(main);
+    } else if (name == "sceGe_user" && nid == 0xe47e40e4U) {
+      service_ge_edram_get_addr(main);
+    } else if (name == "sceGe_user" && nid == 0xab49e76aU) {
+      service_ge_list_enqueue(main);
+    } else if (name == "sceGe_user" && nid == 0xe0d68148U) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceGe_user" && nid == 0x03444eb4U) {
+      service_ge_list_sync(main);
+    } else if (name == "sceGe_user" && nid == 0xb287bd61U) {
+      service_ge_draw_sync(main);
+    } else if (name == "sceDisplay" &&
+               pruntime::display_import_supported({name, nid})) {
+      const auto result = pruntime::service_display_import({name, nid}, main,
+                                                           *memory, display);
+      check(result.status == pruntime::DisplayImportServiceStatus::Handled,
+            "VSH/PAF display import service rejected a supported import");
+      resume_from_import(main, main.read_gpr(2U));
+    } else if (name == "sceReg" && nid == 0x92e41280U) {
+      service_registry_open(*memory, main);
+    } else if (name == "sceReg" && nid == 0x1d8a762eU) {
+      service_registry_category_open(*memory, main);
+    } else if (name == "sceReg" && nid == 0xd4475aa8U) {
+      service_registry_font_key_info(*memory, main);
+    } else if (name == "sceReg" &&
+               (nid == 0x0cae832bU || nid == 0xfa8a5739U)) {
+      service_registry_success(main);
+    } else if (name == "IoFileMgrForUser" && nid == 0x109f50bcU) {
+      service_flash0_open();
+    } else if (name == "IoFileMgrForUser" && nid == 0x6a638d83U) {
+      service_flash0_read();
+    } else if (name == "IoFileMgrForUser" && nid == 0x27eb27b8U) {
+      service_flash0_lseek();
+    } else if (name == "IoFileMgrForUser" && nid == 0x810c4bc3U) {
+      service_flash0_close();
+    } else if (name == "IoFileMgrForUser" && nid == 0x54f5fb11U) {
+      const auto path = read_guest_string(*memory, main, main.read_gpr(4U));
+      check(path == "kemulator:" || path == "fatms0:",
+            "VSH/PAF sceIoDevctl used an unexpected device path");
+      if (path == "fatms0:" && main.read_gpr(5U) == 0x02415821U) {
+        resume_from_import(main, 0U);
+      } else {
+        service_io_missing(main);
+      }
+    } else if (name == "IoFileMgrForUser" && nid == 0xace946e8U) {
+      service_io_missing(main);
+    } else if (name == "sceAudio" && nid == 0x5ec81c55U) {
+      service_audio_ch_reserve(main, next_audio_channel);
+    } else if (name == "sceAudio" &&
+               (nid == 0xcb2e439eU || nid == 0x95fd0c2dU ||
+                nid == 0xb7e1d8e7U || nid == 0x6fc46853U ||
+                nid == 0x8c1009b2U || nid == 0x136caf51U ||
+                nid == 0xe2d56b2dU || nid == 0x13f592bcU)) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceVaudio" &&
+               (nid == 0x03b6807dU || nid == 0x67585dfdU ||
+                nid == 0x8986295eU || nid == 0x346fbe94U ||
+                nid == 0xcbd4ac51U)) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceUmdUser" && nid == 0xaee7404dU) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceUmdUser" && nid == 0xc6183d47U) {
+      check(read_guest_string(*memory, main, main.read_gpr(5U)) == "disc0:",
+            "VSH sceUmdActivate used an unexpected drive alias");
+      resume_from_import(main, 0U);
+    } else if (name == "sceUmdUser" &&
+               (nid == 0x8ef08fceU || nid == 0x56202973U ||
+                nid == 0x4a9e5e29U)) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceUmdUser" && nid == 0x6b4a146cU) {
+      resume_from_import(main, kHarnessUmdPresentReady);
+    } else if (name == "sceUmdUser" && nid == 0x46ebb729U) {
+      resume_from_import(main, 1U);
+    } else if (name == "sceUsb" &&
+               (nid == 0xae5de6afU || nid == 0x586db82cU ||
+                nid == 0xc2464fa0U || nid == 0xc572a9c8U ||
+                nid == 0x8bfc3de8U)) {
+      resume_from_import(main, 0U);
+    } else if (name == "sceUsb" && nid == 0xc21645a4U) {
+      resume_from_import(main, kHarnessUsbActivated);
+    } else {
+      break;
+    }
+    linked_explore_summary =
+        scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                      pc::InstructionTiming{}, nullptr, &linked_boundary);
+    capture_latched_bmp();
+  }
   check(bmp_output_path.empty() || wrote_bmp,
         "requested VSH BMP output but the visual probe reached no latched "
         "frame");

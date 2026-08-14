@@ -102,6 +102,10 @@ pruntime::DisplayImportCall wait_vblank_start_call() {
   return {"sceDisplay", pruntime::kSceDisplayWaitVblankStartNid};
 }
 
+pruntime::DisplayImportCall get_vcount_call() {
+  return {"sceDisplay", pruntime::kSceDisplayGetVcountNid};
+}
+
 void configure_set_framebuf_state(pcpu::CpuState& state,
                                   const std::uint32_t address,
                                   const std::uint32_t stride,
@@ -118,6 +122,7 @@ void test_display_mode_imports() {
             pruntime::display_import_supported(get_framebuf_call()) &&
             pruntime::display_import_supported(set_mode_call()) &&
             pruntime::display_import_supported(get_mode_call()) &&
+            pruntime::display_import_supported(get_vcount_call()) &&
             pruntime::display_import_supported(wait_vblank_start_call()) &&
             !pruntime::display_import_supported({"ThreadManForUser",
                                                  pruntime::kSceDisplayGetFrameBufNid}),
@@ -164,6 +169,20 @@ void test_display_mode_imports() {
             mode.height == pdisplay::kPspVisibleHeight,
         "invalid sceDisplaySetMode was accepted or changed state");
 
+  auto first_vcount = make_state();
+  const auto first_vcount_result = pruntime::service_display_import(
+      get_vcount_call(), first_vcount, memory, display);
+  auto second_vcount = make_state();
+  const auto second_vcount_result = pruntime::service_display_import(
+      get_vcount_call(), second_vcount, memory, display);
+  check(first_vcount_result.status ==
+            pruntime::DisplayImportServiceStatus::Handled &&
+            second_vcount_result.status ==
+                pruntime::DisplayImportServiceStatus::Handled &&
+            first_vcount.read_gpr(2U) == 0U &&
+            second_vcount.read_gpr(2U) == 1U,
+        "sceDisplayGetVcount did not report monotonic progress");
+
   auto bad_pointer = make_state();
   seed_outputs(memory, bad_pointer);
   bad_pointer.write_gpr(6U, 0x00100000U);
@@ -184,6 +203,7 @@ void test_set_framebuf_immediate_and_pending_requests() {
             pruntime::display_import_supported(get_framebuf_call()) &&
             pruntime::display_import_supported(set_mode_call()) &&
             pruntime::display_import_supported(get_mode_call()) &&
+            pruntime::display_import_supported(get_vcount_call()) &&
             pruntime::display_import_supported(wait_vblank_start_call()) &&
             !pruntime::display_import_supported({"ThreadManForUser",
                                                  pruntime::kSceDisplayGetFrameBufNid}),

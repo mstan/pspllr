@@ -206,6 +206,7 @@ add_executable(psprecomp-vshmain-inventory-test
   vshmain_inventory_test.cpp)
 target_link_libraries(psprecomp-vshmain-inventory-test PRIVATE
   psprecomp::loadcore-memory-adapter
+  psprecomp::runtime-display-import-service
   psprecomp::runtime-display-surface
   psprecomp::runtime-flash0-host-path
   psprecomp::sha256)

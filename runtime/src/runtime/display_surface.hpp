@@ -23,6 +23,7 @@ class RuntimeDisplaySurface final {
   [[nodiscard]] display::GuestFramebufferStateResult guest_framebuffer_state(
       display::DisplaySetBufferSync sync) const noexcept;
   [[nodiscard]] display::DisplayModeState display_mode_state() const noexcept;
+  [[nodiscard]] std::uint32_t next_vcount() noexcept;
 
   [[nodiscard]] const display::DisplayController& controller() const noexcept {
     return controller_;
@@ -30,6 +31,7 @@ class RuntimeDisplaySurface final {
 
  private:
   display::DisplayController controller_;
+  std::uint32_t vcount_{};
 };
 
 }  // namespace psprecomp::runtime

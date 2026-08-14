@@ -13,6 +13,7 @@ constexpr std::uint32_t kSceDisplayGetFrameBufNid = 0xeeda2e54U;
 constexpr std::uint32_t kSceDisplaySetFrameBufNid = 0x289d82feU;
 constexpr std::uint32_t kSceDisplayGetModeNid = 0xdea197d4U;
 constexpr std::uint32_t kSceDisplaySetModeNid = 0x0e20f177U;
+constexpr std::uint32_t kSceDisplayGetVcountNid = 0x9c6eaad7U;
 constexpr std::uint32_t kSceDisplayWaitVblankStartNid = 0x984c27e7U;
 constexpr std::uint32_t kSceDisplayOk = 0U;
 constexpr std::uint32_t kSceDisplayErrorInvalidAddress = 0x80000103U;

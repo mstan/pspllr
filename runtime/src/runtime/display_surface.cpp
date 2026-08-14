@@ -26,6 +26,7 @@ display::DisplayControllerStatus RuntimeDisplaySurface::set_guest_framebuffer(
 
 display::DisplayControllerStatus RuntimeDisplaySurface::present_frame_boundary(
     memory::MachineMemory& memory) noexcept {
+  ++vcount_;
   return controller_.latch_pending_framebuffer(physical_vram_view(memory));
 }
 
@@ -46,6 +47,10 @@ display::GuestFramebufferStateResult RuntimeDisplaySurface::guest_framebuffer_st
 
 display::DisplayModeState RuntimeDisplaySurface::display_mode_state() const noexcept {
   return controller_.display_mode_state();
+}
+
+std::uint32_t RuntimeDisplaySurface::next_vcount() noexcept {
+  return vcount_++;
 }
 
 }  // namespace psprecomp::runtime
