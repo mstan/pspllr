@@ -473,11 +473,17 @@ creation/start, the launched worker thread handoff, cache writeback, the first
 GE enqueue/list-sync/draw-sync sequence, a system config read for `exh_mode`, a
 neutral controller poll, power/RTC callback registration, event-flag setup, the
 `vshChkregGetPsCode` output query, a missing `flash1:/registry/init.dat`
-fallback, and registry open/category-open setup. The current clean no-frame
-frontier is `sceRegGetKeyInfoByName` for `/REGISTRY/category_version`. This
-establishes that GE queue submission and the first VshBridge output query are no
-longer the immediate blockers; the next boot prerequisite is modeling the
-registry key metadata/value path.
+fallback, registry open/category-open setup, the typed
+`/REGISTRY/category_version` metadata/value read, registry close, post-registry
+CommonUtil/VshBridge cleanup, a failed `flash1:/registry` `sceIoMkdir`
+persistence fallback, and a PAF-side VshBridge status query followed by several
+suspend/memset/resume setup blocks plus PAF event-flag setup. The current clean
+no-frame frontier is PAF `sceKernelCreateSema` after that post-registry status
+path.
+This establishes that the registry `category_version` transaction and the first
+post-registry PAF bridge/status setup are no longer the immediate blockers; the
+next boot prerequisite is continuing the PAF lifecycle block toward the first
+asset or display-producing boundary.
 The
 compiled
 framebuffer test

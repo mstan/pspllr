@@ -43,8 +43,11 @@ constexpr std::uint32_t kHarnessCallbackUid = 0x901U;
 constexpr std::uint32_t kHarnessSecondCallbackUid = 0x902U;
 constexpr std::uint32_t kHarnessThirdCallbackUid = 0x903U;
 constexpr std::uint32_t kHarnessEventFlagUid = 0xa01U;
+constexpr std::uint32_t kHarnessPafEventFlagUid = 0xa02U;
 constexpr std::uint32_t kHarnessRegistryHandle = 0xb01U;
 constexpr std::uint32_t kHarnessRegistryCategoryHandle = 0xb02U;
+constexpr std::uint32_t kHarnessRegistryTypeInt = 2U;
+constexpr std::uint32_t kHarnessRegistryCategoryVersion = 102U;
 constexpr std::uint32_t kHarnessFplBlockBase = 0x08b00000U;
 constexpr std::uint32_t kHarnessSecondFplBlockBase = 0x09500000U;
 constexpr std::uint32_t kHarnessSystemTimeLow = 0x00010000U;
@@ -344,13 +347,19 @@ void service_vshbridge_success(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
-void service_vshbridge_u32_output_zero(pmem::MachineMemory& memory,
-                                       pc::CpuState& state) {
+void service_vshbridge_ps_code(pmem::MachineMemory& memory,
+                               pc::CpuState& state) {
   const auto output = state.read_gpr(4U);
   write_guest_u16(memory, state, output + 0U, 1U);
   write_guest_u16(memory, state, output + 2U, 5U);
   write_guest_u16(memory, state, output + 4U, 1U);
   write_guest_u16(memory, state, output + 6U, 1U);
+  resume_from_import(state, 0U);
+}
+
+void service_vshbridge_u32_output_zero(pmem::MachineMemory& memory,
+                                       pc::CpuState& state) {
+  write_guest_u32(memory, state, state.read_gpr(4U), 0U);
   resume_from_import(state, 0U);
 }
 
@@ -393,8 +402,10 @@ void service_rtc_register_callback(pc::CpuState& state) {
   resume_from_import(state, 0U);
 }
 
-void service_event_flag_create(pc::CpuState& state) {
-  resume_from_import(state, kHarnessEventFlagUid);
+void service_event_flag_create(pc::CpuState& state,
+                               const std::uint32_t uid =
+                                   kHarnessEventFlagUid) {
+  resume_from_import(state, uid);
 }
 
 void service_io_missing(pc::CpuState& state) {
@@ -411,6 +422,30 @@ void service_registry_category_open(pmem::MachineMemory& memory,
   write_guest_u32(memory, state, state.read_gpr(7U),
                   kHarnessRegistryCategoryHandle);
   resume_from_import(state, 0U);
+}
+
+void service_registry_category_version_info(pmem::MachineMemory& memory,
+                                            pc::CpuState& state) {
+  write_guest_u32(memory, state, state.read_gpr(6U), kHarnessRegistryTypeInt);
+  write_guest_u32(memory, state, state.read_gpr(7U), 4U);
+  resume_from_import(state, 0U);
+}
+
+void service_registry_category_version_value(pmem::MachineMemory& memory,
+                                             pc::CpuState& state) {
+  check(state.read_gpr(7U) >= 4U,
+        "category_version registry value output is too small");
+  write_guest_u32(memory, state, state.read_gpr(6U),
+                  kHarnessRegistryCategoryVersion);
+  resume_from_import(state, 0U);
+}
+
+void service_registry_success(pc::CpuState& state) {
+  resume_from_import(state, 0U);
+}
+
+void service_cpu_suspend_intr(pc::CpuState& state) {
+  resume_from_import(state, 1U);
 }
 
 void check_lwmutex_create_frontier(
@@ -1772,7 +1807,7 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   check(reached_vshbridge_output_query,
         "serviced worker VshBridge query probe did not reach pinned "
         "VshBridge output query frontier");
-  service_vshbridge_u32_output_zero(*memory, main);
+  service_vshbridge_ps_code(*memory, main);
   const auto after_vshbridge_output_query =
       scheduler.run(main, media_engine, *memory, interpreter, 10000U,
                     pc::InstructionTiming{}, nullptr, &linked_boundary);
@@ -1935,6 +1970,604 @@ void probe_vshmain_with_linked_paf_provider_frontier(
   check(reached_registry_category_version_info,
         "serviced sceRegOpenCategory probe did not reach pinned "
         "category_version sceRegGetKeyInfoByName frontier");
+
+  service_registry_category_version_info(*memory, main);
+  const auto after_registry_category_version_info =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_registry_category_version_info_library =
+      linked_boundary.library();
+  const auto reached_registry_category_version_value =
+      after_registry_category_version_info.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_registry_category_version_info.instructions == 13U &&
+      after_registry_category_version_info_library != nullptr &&
+      after_registry_category_version_info_library->name == "sceReg" &&
+      linked_boundary.function_index() == 4U &&
+      linked_boundary.function_nid() == 0x30be0259U &&
+      main.pc == 0x08843830U &&
+      main.read_gpr(31U) == 0x08807498U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x08845b1cU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U &&
+      read_guest_string(*memory, main, main.read_gpr(5U)) ==
+          "category_version";
+  check(reached_registry_category_version_value,
+        "serviced category_version key-info probe did not reach pinned "
+        "sceRegGetKeyValueByName frontier");
+
+  service_registry_category_version_value(*memory, main);
+  const auto after_registry_category_version_value =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_registry_category_version_value_library =
+      linked_boundary.library();
+  const auto reached_registry_close_category =
+      after_registry_category_version_value.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_registry_category_version_value.instructions == 4U &&
+      after_registry_category_version_value_library != nullptr &&
+      after_registry_category_version_value_library->name == "sceReg" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x0cae832bU &&
+      main.pc == 0x08843810U &&
+      main.read_gpr(31U) == 0x088074a8U &&
+      main.read_gpr(4U) == kHarnessRegistryCategoryHandle &&
+      main.read_gpr(5U) == 0x08845b1cU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_registry_close_category,
+        "serviced category_version value probe did not reach pinned "
+        "sceRegCloseCategory frontier");
+
+  service_registry_success(main);
+  const auto after_registry_close_category =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_registry_close_category_library = linked_boundary.library();
+  const auto reached_registry_close =
+      after_registry_close_category.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_registry_close_category.instructions == 6U &&
+      after_registry_close_category_library != nullptr &&
+      after_registry_close_category_library->name == "sceReg" &&
+      linked_boundary.function_index() == 10U &&
+      linked_boundary.function_nid() == 0xfa8a5739U &&
+      main.pc == 0x08843860U &&
+      main.read_gpr(31U) == 0x08807634U &&
+      main.read_gpr(4U) == kHarnessRegistryHandle &&
+      main.read_gpr(5U) == 0x08845b1cU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_registry_close,
+        "serviced registry close-category probe did not reach pinned "
+        "sceRegCloseRegistry frontier");
+
+  service_registry_success(main);
+  const auto after_registry_close =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_registry_close_library = linked_boundary.library();
+  const auto reached_common_util_registry_cleanup =
+      after_registry_close.reason == pc::StopReason::InstructionBoundary &&
+      after_registry_close.instructions == 20U &&
+      after_registry_close_library != nullptr &&
+      after_registry_close_library->name == "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 8U &&
+      linked_boundary.function_nid() == 0x3ca4266aU &&
+      main.pc == 0x08843c48U &&
+      main.read_gpr(31U) == 0x08818894U &&
+      main.read_gpr(4U) == 0x09feee70U &&
+      main.read_gpr(5U) == 0x08845b1cU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_common_util_registry_cleanup,
+        "serviced registry close probe did not reach pinned "
+        "sceVshCommonUtil registry cleanup frontier");
+
+  service_vsh_common_util_config_query(main);
+  const auto after_common_util_registry_cleanup =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_common_util_registry_cleanup_library =
+      linked_boundary.library();
+  const auto reached_post_registry_vshbridge =
+      after_common_util_registry_cleanup.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_common_util_registry_cleanup.instructions == 26U &&
+      after_common_util_registry_cleanup_library != nullptr &&
+      after_common_util_registry_cleanup_library->name == "sceVshBridge" &&
+      linked_boundary.function_index() == 7U &&
+      linked_boundary.function_nid() == 0x21c243feU &&
+      main.pc == 0x08843970U &&
+      main.read_gpr(31U) == 0x08817fc8U &&
+      main.read_gpr(4U) == 0xffffffffU &&
+      main.read_gpr(5U) == 0x08845b1cU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_post_registry_vshbridge,
+        "serviced common-util registry cleanup probe did not reach pinned "
+        "post-registry VshBridge frontier");
+
+  service_vshbridge_success(main);
+  const auto after_post_registry_vshbridge =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_post_registry_vshbridge_library =
+      linked_boundary.library();
+  const auto reached_post_registry_common_util_output_query =
+      after_post_registry_vshbridge.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_post_registry_vshbridge.instructions == 18U &&
+      after_post_registry_vshbridge_library != nullptr &&
+      after_post_registry_vshbridge_library->name == "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 16U &&
+      linked_boundary.function_nid() == 0xa721b1d1U &&
+      main.pc == 0x08843c88U &&
+      main.read_gpr(31U) == 0x088184ecU &&
+      main.read_gpr(4U) == 0x09feee90U && main.read_gpr(5U) == 1U &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_post_registry_common_util_output_query,
+        "serviced post-registry VshBridge probe did not reach pinned "
+        "sceVshCommonUtil output query frontier");
+
+  service_vsh_common_util_u32_output_zero(*memory, main);
+  const auto after_post_registry_common_util_output_query =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_post_registry_common_util_output_query_library =
+      linked_boundary.library();
+  const auto reached_flash1_registry_mkdir =
+      after_post_registry_common_util_output_query.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_post_registry_common_util_output_query.instructions == 4U &&
+      after_post_registry_common_util_output_query_library != nullptr &&
+      after_post_registry_common_util_output_query_library->name ==
+          "IoFileMgrForUser" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0x06a70004U &&
+      main.pc == 0x08842d10U &&
+      main.read_gpr(31U) == 0x088184fcU &&
+      main.read_gpr(4U) == 0x08848044U && main.read_gpr(5U) == 0xfffU &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U &&
+      read_guest_string(*memory, main, main.read_gpr(4U)) ==
+          "flash1:/registry";
+  check(reached_flash1_registry_mkdir,
+        "serviced post-registry common-util output probe did not reach pinned "
+        "flash1 registry sceIoMkdir frontier");
+
+  service_io_missing(main);
+  const auto after_flash1_registry_mkdir =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_flash1_registry_mkdir_library = linked_boundary.library();
+  const auto reached_second_flash1_registry_getstat =
+      after_flash1_registry_mkdir.reason == pc::StopReason::InstructionBoundary &&
+      after_flash1_registry_mkdir.instructions == 3U &&
+      after_flash1_registry_mkdir_library != nullptr &&
+      after_flash1_registry_mkdir_library->name == "IoFileMgrForUser" &&
+      linked_boundary.function_index() == 10U &&
+      linked_boundary.function_nid() == 0xace946e8U &&
+      main.pc == 0x08842d60U &&
+      main.read_gpr(31U) == 0x08818508U &&
+      main.read_gpr(4U) == 0x08848028U &&
+      main.read_gpr(5U) == 0x09feee30U &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U &&
+      read_guest_string(*memory, main, main.read_gpr(4U)) ==
+          "flash1:/registry/init.dat";
+  check(reached_second_flash1_registry_getstat,
+        "serviced flash1 registry mkdir-failed probe did not reach pinned "
+        "second flash1 registry sceIoGetstat frontier");
+
+  service_io_missing(main);
+  const auto after_second_flash1_registry_getstat =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_second_flash1_registry_getstat_library =
+      linked_boundary.library();
+  const auto reached_second_common_util_registry_cleanup =
+      after_second_flash1_registry_getstat.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_second_flash1_registry_getstat.instructions == 8U &&
+      after_second_flash1_registry_getstat_library != nullptr &&
+      after_second_flash1_registry_getstat_library->name ==
+          "sceVshCommonUtil" &&
+      linked_boundary.function_index() == 8U &&
+      linked_boundary.function_nid() == 0x3ca4266aU &&
+      main.pc == 0x08843c48U &&
+      main.read_gpr(31U) == 0x08818528U &&
+      main.read_gpr(4U) == 0x09feee90U &&
+      main.read_gpr(5U) == 0x09feee30U &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_second_common_util_registry_cleanup,
+        "serviced second flash1 registry getstat probe did not reach pinned "
+        "second sceVshCommonUtil registry cleanup frontier");
+
+  service_vsh_common_util_config_query(main);
+  const auto after_second_common_util_registry_cleanup =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_second_common_util_registry_cleanup_library =
+      linked_boundary.library();
+  const auto reached_paf_vshbridge_status_query =
+      after_second_common_util_registry_cleanup.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_second_common_util_registry_cleanup.instructions == 169U &&
+      after_second_common_util_registry_cleanup_library != nullptr &&
+      after_second_common_util_registry_cleanup_library->name ==
+          "sceVshBridge" &&
+      linked_boundary.function_index() == 6U &&
+      linked_boundary.function_nid() == 0x3512f4bcU &&
+      main.pc == 0x08a5bd2cU &&
+      main.read_gpr(31U) == 0x089db79cU &&
+      main.read_gpr(4U) == 0x09feef20U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x09feee40U && main.read_gpr(7U) == 4U;
+  check(reached_paf_vshbridge_status_query,
+        "serviced second common-util registry cleanup probe did not reach "
+        "pinned PAF sceVshBridge status query frontier");
+
+  service_vshbridge_u32_output_zero(*memory, main);
+  const auto after_paf_vshbridge_status_query =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_vshbridge_status_query_library =
+      linked_boundary.library();
+  const auto reached_paf_post_vshbridge_suspend =
+      after_paf_vshbridge_status_query.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_vshbridge_status_query.instructions == 119U &&
+      after_paf_vshbridge_status_query_library != nullptr &&
+      after_paf_vshbridge_status_query_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c0f0U &&
+      main.read_gpr(4U) == 0U &&
+      main.read_gpr(5U) == 0x009d0000U &&
+      main.read_gpr(6U) == 0x08b00000U &&
+      main.read_gpr(7U) == 0x009d0000U;
+  check(reached_paf_post_vshbridge_suspend,
+        "serviced PAF VshBridge status query probe did not reach pinned "
+        "PAF CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_post_vshbridge_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_vshbridge_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_post_vshbridge_memset =
+      after_paf_post_vshbridge_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_vshbridge_suspend.instructions == 38U &&
+      after_paf_post_vshbridge_suspend_library != nullptr &&
+      after_paf_post_vshbridge_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 0U &&
+      linked_boundary.function_nid() == 0xa089eca4U &&
+      main.pc == 0x08a5b9a4U &&
+      main.read_gpr(31U) == 0x08a3ab2cU &&
+      main.read_gpr(4U) == 0x08a94ab4U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x380U && main.read_gpr(7U) == 0x08a94e34U;
+  check(reached_paf_post_vshbridge_memset,
+        "serviced PAF post-VshBridge CpuSuspendIntr probe did not reach "
+        "pinned PAF sceKernelMemset frontier");
+
+  service_kernel_memset(*memory, main);
+  const auto after_paf_post_vshbridge_memset =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_vshbridge_memset_library =
+      linked_boundary.library();
+  const auto reached_paf_post_vshbridge_resume =
+      after_paf_post_vshbridge_memset.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_vshbridge_memset.instructions == 760U &&
+      after_paf_post_vshbridge_memset_library != nullptr &&
+      after_paf_post_vshbridge_memset_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c13cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0U && main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_paf_post_vshbridge_resume,
+        "serviced PAF post-VshBridge memset probe did not reach pinned "
+        "PAF CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_post_vshbridge_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_vshbridge_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_second_post_vshbridge_suspend =
+      after_paf_post_vshbridge_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_vshbridge_resume.instructions == 35U &&
+      after_paf_post_vshbridge_resume_library != nullptr &&
+      after_paf_post_vshbridge_resume_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x009cfc00U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x009cfc00U && main.read_gpr(7U) == 0xfffffc00U;
+  check(reached_paf_second_post_vshbridge_suspend,
+        "serviced PAF post-VshBridge resume probe did not reach pinned "
+        "second PAF CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_second_post_vshbridge_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_post_vshbridge_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_second_post_vshbridge_resume =
+      after_paf_second_post_vshbridge_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_post_vshbridge_suspend.instructions == 73U &&
+      after_paf_second_post_vshbridge_suspend_library != nullptr &&
+      after_paf_second_post_vshbridge_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x009cfc00U && main.read_gpr(7U) == 0U;
+  check(reached_paf_second_post_vshbridge_resume,
+        "serviced second PAF post-VshBridge CpuSuspendIntr probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_second_post_vshbridge_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_second_post_vshbridge_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_third_post_vshbridge_suspend =
+      after_paf_second_post_vshbridge_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_second_post_vshbridge_resume.instructions == 29U &&
+      after_paf_second_post_vshbridge_resume_library != nullptr &&
+      after_paf_second_post_vshbridge_resume_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x80U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x80U && main.read_gpr(7U) == 0U;
+  check(reached_paf_third_post_vshbridge_suspend,
+        "serviced second PAF post-VshBridge CpuResumeIntr probe did not "
+        "reach pinned third PAF CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_third_post_vshbridge_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_third_post_vshbridge_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_third_post_vshbridge_resume =
+      after_paf_third_post_vshbridge_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_third_post_vshbridge_suspend.instructions == 73U &&
+      after_paf_third_post_vshbridge_suspend_library != nullptr &&
+      after_paf_third_post_vshbridge_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x80U && main.read_gpr(7U) == 0U;
+  check(reached_paf_third_post_vshbridge_resume,
+        "serviced third PAF post-VshBridge CpuSuspendIntr probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_third_post_vshbridge_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_third_post_vshbridge_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_fourth_post_vshbridge_suspend =
+      after_paf_third_post_vshbridge_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_third_post_vshbridge_resume.instructions == 26U &&
+      after_paf_third_post_vshbridge_resume_library != nullptr &&
+      after_paf_third_post_vshbridge_resume_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c3b4U &&
+      main.read_gpr(4U) == 0x08b00010U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x08b00010U && main.read_gpr(7U) == 0U;
+  check(reached_paf_fourth_post_vshbridge_suspend,
+        "serviced third PAF post-VshBridge CpuResumeIntr probe did not "
+        "reach pinned fourth PAF CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_fourth_post_vshbridge_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_fourth_post_vshbridge_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_fourth_post_vshbridge_resume =
+      after_paf_fourth_post_vshbridge_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_fourth_post_vshbridge_suspend.instructions == 62U &&
+      after_paf_fourth_post_vshbridge_suspend_library != nullptr &&
+      after_paf_fourth_post_vshbridge_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c3e0U &&
+      main.read_gpr(4U) == 1U &&
+      main.read_gpr(5U) == 0x08a94af0U &&
+      main.read_gpr(6U) == 0x08b00008U &&
+      main.read_gpr(7U) == 0x009cfc10U;
+  check(reached_paf_fourth_post_vshbridge_resume,
+        "serviced fourth PAF post-VshBridge CpuSuspendIntr probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_fourth_post_vshbridge_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_fourth_post_vshbridge_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_fifth_post_vshbridge_suspend =
+      after_paf_fourth_post_vshbridge_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_fourth_post_vshbridge_resume.instructions == 32U &&
+      after_paf_fourth_post_vshbridge_resume_library != nullptr &&
+      after_paf_fourth_post_vshbridge_resume_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0xa4U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xa4U && main.read_gpr(7U) == 0x009cfc10U;
+  check(reached_paf_fifth_post_vshbridge_suspend,
+        "serviced fourth PAF post-VshBridge CpuResumeIntr probe did not "
+        "reach pinned fifth PAF CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_fifth_post_vshbridge_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_fifth_post_vshbridge_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_fifth_post_vshbridge_resume =
+      after_paf_fifth_post_vshbridge_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_fifth_post_vshbridge_suspend.instructions == 726U &&
+      after_paf_fifth_post_vshbridge_suspend_library != nullptr &&
+      after_paf_fifth_post_vshbridge_suspend_library->name ==
+          "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0xa4U && main.read_gpr(7U) == 0U;
+  check(reached_paf_fifth_post_vshbridge_resume,
+        "serviced fifth PAF post-VshBridge CpuSuspendIntr probe did not "
+        "reach pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_fifth_post_vshbridge_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_fifth_post_vshbridge_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_event_flag_create =
+      after_paf_fifth_post_vshbridge_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_fifth_post_vshbridge_resume.instructions == 53U &&
+      after_paf_fifth_post_vshbridge_resume_library != nullptr &&
+      after_paf_fifth_post_vshbridge_resume_library->name ==
+          "ThreadManForUser" &&
+      linked_boundary.function_index() == 20U &&
+      linked_boundary.function_nid() == 0x55c20a00U &&
+      main.pc == 0x08a5baa4U &&
+      main.read_gpr(31U) == 0x08a2f56cU &&
+      main.read_gpr(4U) == 0x08a5fe48U &&
+      main.read_gpr(5U) == 0x200U && main.read_gpr(6U) == 3U &&
+      main.read_gpr(7U) == 0U;
+  check(reached_paf_event_flag_create,
+        "serviced fifth PAF post-VshBridge CpuResumeIntr probe did not reach "
+        "pinned PAF sceKernelCreateEventFlag frontier");
+
+  service_event_flag_create(main, kHarnessPafEventFlagUid);
+  const auto after_paf_event_flag_create =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_event_flag_create_library = linked_boundary.library();
+  const auto reached_paf_post_event_flag_suspend =
+      after_paf_event_flag_create.reason == pc::StopReason::InstructionBoundary &&
+      after_paf_event_flag_create.instructions == 156U &&
+      after_paf_event_flag_create_library != nullptr &&
+      after_paf_event_flag_create_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 2U &&
+      linked_boundary.function_nid() == 0x092968f4U &&
+      main.pc == 0x08a5b9b4U &&
+      main.read_gpr(31U) == 0x08a3c1c0U &&
+      main.read_gpr(4U) == 0x10U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x10U && main.read_gpr(7U) == 0U;
+  check(reached_paf_post_event_flag_suspend,
+        "serviced PAF event flag create probe did not reach pinned "
+        "PAF post-event-flag CpuSuspendIntr frontier");
+
+  service_cpu_suspend_intr(main);
+  const auto after_paf_post_event_flag_suspend =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_event_flag_suspend_library =
+      linked_boundary.library();
+  const auto reached_paf_post_event_flag_resume =
+      after_paf_post_event_flag_suspend.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_event_flag_suspend.instructions == 733U &&
+      after_paf_post_event_flag_suspend_library != nullptr &&
+      after_paf_post_event_flag_suspend_library->name == "Kernel_Library" &&
+      linked_boundary.function_index() == 5U &&
+      linked_boundary.function_nid() == 0x5f10d406U &&
+      main.pc == 0x08a5b9ccU &&
+      main.read_gpr(31U) == 0x08a3c20cU &&
+      main.read_gpr(4U) == 1U && main.read_gpr(5U) == 0U &&
+      main.read_gpr(6U) == 0x10U && main.read_gpr(7U) == 0U;
+  check(reached_paf_post_event_flag_resume,
+        "serviced PAF post-event-flag CpuSuspendIntr probe did not reach "
+        "pinned CpuResumeIntr frontier");
+
+  service_registry_success(main);
+  const auto after_paf_post_event_flag_resume =
+      scheduler.run(main, media_engine, *memory, interpreter, 10000U,
+                    pc::InstructionTiming{}, nullptr, &linked_boundary);
+  capture_latched_bmp();
+  const auto* after_paf_post_event_flag_resume_library =
+      linked_boundary.library();
+  const auto reached_paf_sema_create =
+      after_paf_post_event_flag_resume.reason ==
+          pc::StopReason::InstructionBoundary &&
+      after_paf_post_event_flag_resume.instructions == 52U &&
+      after_paf_post_event_flag_resume_library != nullptr &&
+      after_paf_post_event_flag_resume_library->name == "ThreadManForUser" &&
+      linked_boundary.function_index() == 3U &&
+      linked_boundary.function_nid() == 0xd6da4ba1U &&
+      main.pc == 0x08a5ba1cU &&
+      main.read_gpr(31U) == 0x089cf97cU &&
+      main.read_gpr(4U) == 0x08a5f8c8U &&
+      main.read_gpr(5U) == 0x100U && main.read_gpr(6U) == 1U &&
+      main.read_gpr(7U) == 1U;
+  check(reached_paf_sema_create,
+        "serviced PAF post-event-flag CpuResumeIntr probe did not reach "
+        "pinned PAF sceKernelCreateSema frontier");
   check(bmp_output_path.empty() || wrote_bmp,
         "requested VSH BMP output but the visual probe reached no latched "
         "frame");
