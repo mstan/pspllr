@@ -1,6 +1,7 @@
-#include "compiled_runtime.hpp"
+﻿#include "compiled_runtime.hpp"
 
 #include "allegrex_isa.generated.h"
+#include "fpu_math.hpp"
 
 #include <array>
 #include <cstring>
@@ -12,6 +13,7 @@
 
 namespace pcpu = psprecomp::cpu;
 namespace pallegrex = psprecomp::allegrex;
+namespace pfpu = psprecomp::cpu::fpu;
 
 static_assert(std::is_standard_layout_v<PspCompiledBlockV1>);
 static_assert(std::is_standard_layout_v<PspCompiledExitV1>);
@@ -1800,7 +1802,22 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
         id == Id::kCfc1Fcr0 || id == Id::kCfc1Fcr25 ||
         id == Id::kCfc1Fcr26 || id == Id::kCfc1Fcr27 ||
         id == Id::kCfc1Fcr28 || id == Id::kCfc1Fcr31 ||
-        id == Id::kCtc1Fcr0;
+        id == Id::kCtc1Fcr0 ||
+        // The executable scalar-COP1 rows share this guarded call: every
+        // operand derives from the validated live word and CpuState, so no
+        // FPR or FCR value crosses the compiled boundary and no ABI
+        // extension is needed, exactly like the transports above.
+        id == Id::kAbss || id == Id::kNegs ||
+        id == Id::kCfs || id == Id::kCuns || id == Id::kCeqs ||
+        id == Id::kCueqs || id == Id::kColts || id == Id::kCults ||
+        id == Id::kColes || id == Id::kCules || id == Id::kCsfs ||
+        id == Id::kCngles || id == Id::kCseqs || id == Id::kCngls ||
+        id == Id::kClts || id == Id::kCnges || id == Id::kCles ||
+        id == Id::kCngts ||
+        id == Id::kTruncws || id == Id::kCeilws ||
+        id == Id::kFloorws || id == Id::kCvtws || id == Id::kCvtsw ||
+        id == Id::kAdds || id == Id::kSubs || id == Id::kMuls ||
+        id == Id::kDivs || id == Id::kSqrts || id == Id::kCtc1Fcr31;
     if (!admitted) {
       return reject_exact_opcode(impl, *output, pc, expected_word);
     }
@@ -1809,17 +1826,18 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
-    // CU1 gates every transport row and is checked before any register is read
-    // or staged, so a disabled COP1 leaves the whole transfer unobserved.
+    // CU1 gates every admitted row and is checked before any register is read
+    // or staged, so a disabled COP1 leaves the whole instruction unobserved.
     if (!cop1_usable(impl)) {
       return reject_coprocessor_unusable(impl, *output, pc, expected_word, 1U);
     }
 
-    // No transport row touches memory, so the captured fetch stays held until
+    // No admitted row touches memory, so the captured fetch stays held until
     // commit_instruction relinquishes it, exactly as for the HI/LO rows.
     const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
     const auto fs = static_cast<std::uint8_t>((impl.raw_word >> 11U) & 31U);
     const auto fd = static_cast<std::uint8_t>((impl.raw_word >> 6U) & 31U);
+    const auto ft = rt;
     // GPR 0 is hardwired zero and is never staged. FPR 0 has no such
     // exemption, so the FPR stores below stage index 0 like any other.
     // The index-0 guard here is defense in depth rather than the sole
@@ -1832,6 +1850,27 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
       if (index == 0U) return;
       impl.pending_gpr[index] = value;
       impl.pending_gpr_mask |= UINT32_C(1) << index;
+    };
+    const auto stage_fpr = [&impl](const std::uint8_t index,
+                                   const std::uint32_t value) noexcept {
+      impl.pending_fpr[index] = value;
+      impl.pending_fpr_mask |= UINT32_C(1) << index;
+    };
+    // A corpus-unrepresented operand class is an interpreter-fallback request,
+    // not a generated-code defect: nothing has been staged, so the state is
+    // exactly what the interpreter needs to re-execute from. Declining with
+    // the captured fetch retained lets the dispatcher replay the equal word
+    // and take the identical fail-closed fault, the same contract as the
+    // trapping-ADD/SUB overflow decline.
+    const auto decline_unsupported = [&impl, &output, pc, expected_word]()
+                                         -> int {
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+            0U, 0U, impl.captured_expected_word);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
     };
     switch (id) {
       case Id::kMfc1:
@@ -1865,6 +1904,207 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
         // A write to the read-only implementation register retires with no
         // architectural effect.
         break;
+      case Id::kAbss:
+      case Id::kNegs: {
+        // Pure sign-bit bit-ops; NaN is corpus-unrepresented for unary ops
+        // (HW-FPU-002) and declines rather than guessing an encoding.
+        const auto operand = impl.state.read_fpr(fs);
+        if (pfpu::is_nan_word(operand)) {
+          return decline_unsupported();
+        }
+        stage_fpr(fd, id == Id::kAbss ? pfpu::abs_s(operand)
+                                      : pfpu::neg_s(operand));
+        break;
+      }
+      case Id::kCfs:
+      case Id::kCuns:
+      case Id::kCeqs:
+      case Id::kCueqs:
+      case Id::kColts:
+      case Id::kCults:
+      case Id::kColes:
+      case Id::kCules:
+      case Id::kCsfs:
+      case Id::kCngles:
+      case Id::kCseqs:
+      case Id::kCngls:
+      case Id::kClts:
+      case Id::kCnges:
+      case Id::kCles:
+      case Id::kCngts: {
+        // All 16 C.cond.S predicates write only FCC0 (fcr31 bit 23) from the
+        // same transcribed predicate table the interpreter uses; flag/cause
+        // semantics stay open under HW-FPU-001 and no row gates on NaN.
+        const auto left = impl.state.read_fpr(fs);
+        const auto right = impl.state.read_fpr(ft);
+        const auto ordering = pfpu::compare_s(left, right);
+        const bool less = ordering == pfpu::CompareResult::kLess;
+        const bool equal = ordering == pfpu::CompareResult::kEqual;
+        const bool unordered = ordering == pfpu::CompareResult::kUnordered;
+        bool condition = false;
+        switch (id) {
+          case Id::kCfs:
+          case Id::kCsfs:
+            condition = false;
+            break;
+          case Id::kCuns:
+          case Id::kCngles:
+            condition = unordered;
+            break;
+          case Id::kCeqs:
+          case Id::kCseqs:
+            condition = equal;
+            break;
+          case Id::kCueqs:
+          case Id::kCngls:
+            condition = equal || unordered;
+            break;
+          case Id::kColts:
+          case Id::kClts:
+            condition = less;
+            break;
+          case Id::kCults:
+          case Id::kCnges:
+            condition = less || unordered;
+            break;
+          case Id::kColes:
+          case Id::kCles:
+            condition = less || equal;
+            break;
+          case Id::kCules:
+          case Id::kCngts:
+          default:
+            condition = less || equal || unordered;
+            break;
+        }
+        constexpr std::uint32_t kFcc0Bit = 1U << 23U;
+        if (condition) {
+          impl.state.cop1.fcr31 |= kFcc0Bit;
+        } else {
+          impl.state.cop1.fcr31 &= ~kFcc0Bit;
+        }
+        break;
+      }
+      case Id::kTruncws:
+      case Id::kCeilws:
+      case Id::kFloorws:
+      case Id::kCvtws: {
+        // Bit-exact W.S conversion with the fixed rounding rule for
+        // TRUNC/CEIL/FLOOR and the live fcr31 rounding field for CVT.W.S.
+        const auto operand = impl.state.read_fpr(fs);
+        pfpu::RoundingMode rounding_mode;
+        switch (id) {
+          case Id::kTruncws:
+            rounding_mode = pfpu::RoundingMode::kRoundToZero;
+            break;
+          case Id::kCeilws:
+            rounding_mode = pfpu::RoundingMode::kRoundUp;
+            break;
+          case Id::kFloorws:
+            rounding_mode = pfpu::RoundingMode::kRoundDown;
+            break;
+          default:
+            rounding_mode =
+                pfpu::rounding_mode_from_fcr31(impl.state.cop1.fcr31);
+            break;
+        }
+        stage_fpr(fd, pfpu::convert_s_to_w(operand, rounding_mode));
+        break;
+      }
+      case Id::kCvtsw: {
+        // CVT.S.W reads the live rounding field per the MIPS IV CVT.fmt
+        // specification; every int32 magnitude is representable, so there is
+        // no saturation or NaN case to gate.
+        const auto operand = impl.state.read_fpr(fs);
+        stage_fpr(fd, pfpu::convert_w_to_s(
+                          operand,
+                          pfpu::rounding_mode_from_fcr31(impl.state.cop1.fcr31)));
+        break;
+      }
+      case Id::kAdds:
+      case Id::kSubs:
+      case Id::kMuls:
+      case Id::kDivs: {
+        // Row operand order is (FT, FS, FD): fd = fs OP ft, matching the
+        // interpreter's transcription of fpu.c's operand binding. NaN
+        // operands and the other per-op corpus-unrepresented classes gate
+        // before any staging (HW-FPU-002), as does an overflow-producing
+        // result value (HW-FPU-003).
+        const auto left = impl.state.read_fpr(fs);
+        const auto right = impl.state.read_fpr(ft);
+        bool gated = false;
+        switch (id) {
+          case Id::kAdds:
+            gated = pfpu::gate_add(left, right);
+            break;
+          case Id::kSubs:
+            gated = pfpu::gate_sub(left, right);
+            break;
+          case Id::kMuls:
+            gated = pfpu::gate_mul(left, right);
+            break;
+          default:
+            gated = pfpu::gate_div(left, right);
+            break;
+        }
+        if (gated) {
+          return decline_unsupported();
+        }
+        // RM-aware per the same fcr31 bits 1..0 mechanism the interpreter
+        // applies; none of the four writes fcr31.
+        const auto rounding_mode =
+            pfpu::rounding_mode_from_fcr31(impl.state.cop1.fcr31);
+        const auto flush_subnormal =
+            pfpu::flush_to_zero_from_fcr31(impl.state.cop1.fcr31);
+        pfpu::ArithResult result{};
+        switch (id) {
+          case Id::kAdds:
+            result = pfpu::add_s(left, right, rounding_mode, flush_subnormal);
+            break;
+          case Id::kSubs:
+            result = pfpu::sub_s(left, right, rounding_mode, flush_subnormal);
+            break;
+          case Id::kMuls:
+            result = pfpu::mul_s(left, right, rounding_mode, flush_subnormal);
+            break;
+          default:
+            result = pfpu::div_s(left, right, rounding_mode, flush_subnormal);
+            break;
+        }
+        if (result.overflow) {
+          return decline_unsupported();
+        }
+        stage_fpr(fd, result.word);
+        break;
+      }
+      case Id::kSqrts: {
+        // Row operand order is (FS, FD). NaN, negative, and zero operands are
+        // corpus-unrepresented (HW-FPU-002); +infinity is covered.
+        const auto operand = impl.state.read_fpr(fs);
+        if (pfpu::gate_sqrt(operand)) {
+          return decline_unsupported();
+        }
+        const auto result = pfpu::sqrt_s(
+            operand, pfpu::rounding_mode_from_fcr31(impl.state.cop1.fcr31),
+            pfpu::flush_to_zero_from_fcr31(impl.state.cop1.fcr31));
+        if (result.overflow) {
+          return decline_unsupported();
+        }
+        stage_fpr(fd, result.word);
+        break;
+      }
+      case Id::kCtc1Fcr31: {
+        // The corpus-proven write mask executes as a full-register
+        // overwrite; a write that would leave an exception-enable bit
+        // nonzero declines (HW-FPU-001): no measured row ever arms an enable
+        // and then triggers the corresponding floating-point exception.
+        const auto written = impl.state.read_gpr(rt);
+        if ((written & pfpu::kFcr31EnableFieldMask) != 0U) {
+          return decline_unsupported();
+        }
+        impl.state.cop1.fcr31 = written & pfpu::kFcr31ProvenWritableMask;
+        break;
+      }
       default:
         return reject_exact_opcode(impl, *output, pc, expected_word);
     }

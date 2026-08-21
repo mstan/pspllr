@@ -140,23 +140,21 @@ struct CMainBlockPlanResult final {
 // LUI,
 // the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
 // MADDU, MSUB, MSUBU, DIV, DIVU), MFIC, MTIC, LB, LBU, LH, LHU, LWL, LWR,
-// LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, ROTR, WSBW, the COP1 transport rows
-// (MFC1, MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, and
-// CTC1 to FCR0), and the COP0 control reads (MFC0 from Status, Cause, EPC,
+// LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, ROTR, WSBW, the COP1 transport and
+// scalar rows (MFC1, MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27,
+// FCR28, or FCR31, CTC1 to FCR0, ABS.S/NEG.S, the sixteen C.cond.S
+// predicates, TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W,
+// ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S, and CTC1 to FCR31; the scalar rows'
+// corpus-unrepresented operand classes decline in the runtime with the
+// captured fetch retained so the interpreter replays them onto its identical
+// fail-closed fault, rather than the grammar rejecting whole executable
+// rows), and the COP0 control reads (MFC0 from Status, Cause, EPC,
 // EBase, or ErrorEPC), and the trapping arithmetic pair ADD and SUB, which are
 // guarded rather than inlined because they can raise ArithmeticOverflow: on
 // overflow the runtime declines with the captured fetch retained so the
 // interpreter performs the architectural entry, rather than the compiled tier
 // transcribing COP0 exception sequencing a second time. Their non-trapping
 // ADDU and SUBU counterparts stay inline. Terminals are J, JAL, JR, JALR,
-// BLTZ, BGEZ,
-// BLTZAL, BGEZAL,
-// BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
-// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK and the
-// barrier terminal SYNC, each of which ends the block as its final
-// instruction with no architectural delay slot. SYNC is a terminal because its
-// memory-ordering barrier revokes the block's own compiled dispatch authority,
-// so nothing after it could retire under that authority; the grammar states
 // that stop instead of letting it happen implicitly. Its guarded operation is
 // the block epilogue and is emitted as the block's return, with no trailing
 // leave, because leave would still require the surrendered authority. Unlike an

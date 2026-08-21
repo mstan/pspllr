@@ -856,22 +856,36 @@ void test_general_main_block_emitter() {
       "general Main COP1 memory rows did not lower to exactly one guarded "
       "runtime call without exposing FPR state");
 
-  // The remaining COP1 rows are decoder-recognition only. Admitting them
-  // would attach semantics the project has not measured, so the emitter must
-  // keep rejecting them even though they share the COP1 major opcode with the
-  // transport rows. ADD.S, C.EQ.S, and CVT.W.S stand for the arithmetic,
-  // comparison, and conversion families respectively.
+  // Every executable scalar-COP1 row is admitted alongside the transports:
+  // ADD.S, C.EQ.S, and CVT.W.S stand for the arithmetic, comparison, and
+  // conversion families, and they lower to the same one guarded transport
+  // call in a body and in a safe delay slot. Their corpus-unrepresented
+  // operand classes are runtime declines with captured-fetch replay, not
+  // grammar rejections, so the grammar must admit the whole row family.
   constexpr std::uint32_t kAddS = UINT32_C(0x46022180);
   constexpr std::uint32_t kCEqS = UINT32_C(0x46022032);
   constexpr std::uint32_t kCvtWS = UINT32_C(0x46002124);
   for (const auto word : {kAddS, kCEqS, kCvtWS}) {
-    const auto blocked_body = precomp::emit_main_block_c(
-        main_block_request({word}, "general_cop1_blocked_body"));
-    const auto blocked_delay = precomp::emit_main_block_c(
+    const auto scalar_body = precomp::emit_main_block_c(
+        main_block_request({word}, "general_cop1_scalar_body"));
+    const auto scalar_delay = precomp::emit_main_block_c(
         main_block_request({direct_jal(0x08809000U), word},
-                           "general_cop1_blocked_delay"));
-    check(!blocked_body.succeeded() && !blocked_delay.succeeded(),
-          "general Main block admitted a recognition-only COP1 row");
+                           "general_cop1_scalar_delay"));
+    check(scalar_body.succeeded() && scalar_delay.succeeded(),
+          "general Main block rejected an admitted scalar-COP1 row");
+    check(count_occurrences(
+              scalar_body.source,
+              "psprecomp_compiled_execute_main_cop1_transport") == 1U &&
+              count_occurrences(
+                  scalar_delay.source,
+                  "psprecomp_compiled_execute_main_cop1_transport") == 1U,
+          "a scalar-COP1 row did not lower to exactly one guarded call");
+    check(scalar_body.source.find("fpr") == std::string::npos &&
+              scalar_body.source.find("psprecomp_compiled_read_gpr") ==
+                  std::string::npos &&
+              scalar_body.source.find("psprecomp_compiled_write_gpr") ==
+                  std::string::npos,
+          "a scalar-COP1 row exposed register state to generated C");
   }
 
   // The COP1 transport rows are register-to-register, so they lower to the one
@@ -930,23 +944,27 @@ void test_general_main_block_emitter() {
                 "UINT32_C(0x46001906), exit)") != std::string::npos,
         "general Main MOV.S delay did not pin its guarded call and live word");
 
-  // CTC1 to FCR31 is now interpreter-executable (the corpus-proven write
-  // mask, gated fail-closed on any write that would enable a floating-point
-  // exception -- see fpu_math.hpp's kFcr31ProvenWritableMask), but the C
-  // emitter's block grammar admits no CTC1-FCR31 case: cop1_transport_row()
-  // only lists CFC1 reads and CTC1-to-FCR0, so it must stay rejected in both
-  // positions even though it shares its encoding family with those admitted
-  // transport rows and its own ISA readiness is executable, exactly like the
-  // sign/compare/convert/arithmetic scalar-COP1 families before it.
+  // CTC1 to FCR31 is admitted like the rest of the scalar-COP1 families: its
+  // write-mask semantics are corpus-proven (fpu_math.hpp's
+  // kFcr31ProvenWritableMask) and a write that would arm an exception-enable
+  // bit declines in the runtime with captured-fetch replay (HW-FPU-001), so
+  // the grammar admits it in both positions exactly like its encoding
+  // siblings.
   {
     constexpr std::uint32_t kCtc1Fcr31Word = UINT32_C(0x44c2f800);
-    const auto blocked_body = precomp::emit_main_block_c(
+    const auto ctc1_body = precomp::emit_main_block_c(
         main_block_request({kCtc1Fcr31Word}, "general_ctc1_fcr31_body"));
-    const auto blocked_delay = precomp::emit_main_block_c(
+    const auto ctc1_delay = precomp::emit_main_block_c(
         main_block_request({direct_jal(0x08809000U), kCtc1Fcr31Word},
                            "general_ctc1_fcr31_delay"));
-    check(!blocked_body.succeeded() && !blocked_delay.succeeded(),
-          "general Main block admitted emitter-inadmissible CTC1 FCR31");
+    check(ctc1_body.succeeded() && ctc1_delay.succeeded() &&
+              count_occurrences(
+                  ctc1_body.source,
+                  "psprecomp_compiled_execute_main_cop1_transport") == 1U &&
+              count_occurrences(
+                  ctc1_delay.source,
+                  "psprecomp_compiled_execute_main_cop1_transport") == 1U,
+          "admitted CTC1 FCR31 did not lower to exactly one guarded call");
   }
 
   // SYNC is a terminal because its memory-ordering barrier revokes the block's

@@ -3261,6 +3261,24 @@ void exact_main_cop1_transport_atomic_tests() {
   constexpr std::uint32_t kCfc1Fcr0 = UINT32_C(0x44420000);   // cfc1 v0,$0
   constexpr std::uint32_t kCfc1Fcr25 = UINT32_C(0x4442c800);  // cfc1 v0,$25
   constexpr std::uint32_t kCtc1Fcr0 = UINT32_C(0x44c20000);   // ctc1 v0,$0
+  // Scalar-COP1 encodings: rt occupies bits 20:16 (ft for three-operand
+  // rows), fs bits 15:11, fd bits 10:6, funct in bits 5:0 of the COP1 fmt
+  // word; CVT.S.W carries fmt=W (20) instead of fmt=S (16).
+  constexpr std::uint32_t kAbsS = UINT32_C(0x46001905);       // abs.s $f4,$f3
+  constexpr std::uint32_t kNegS = UINT32_C(0x46001907);       // neg.s $f4,$f3
+  constexpr std::uint32_t kSqrtS = UINT32_C(0x46001904);      // sqrt.s $f4,$f3
+  constexpr std::uint32_t kAddS = UINT32_C(0x46051980);       // add.s $f6,$f3,$f5
+  constexpr std::uint32_t kSubS = UINT32_C(0x46051981);       // sub.s $f6,$f3,$f5
+  constexpr std::uint32_t kMulS = UINT32_C(0x46051982);       // mul.s $f6,$f3,$f5
+  constexpr std::uint32_t kDivS = UINT32_C(0x46051983);       // div.s $f6,$f3,$f5
+  constexpr std::uint32_t kCEqS = UINT32_C(0x46051832);       // c.eq.s $f3,$f5
+  constexpr std::uint32_t kCLtS = UINT32_C(0x4605183c);       // c.lt.s $f3,$f5
+  constexpr std::uint32_t kCLeS = UINT32_C(0x4605183e);       // c.le.s $f3,$f5
+  constexpr std::uint32_t kCNgtS = UINT32_C(0x4605183f);      // c.ngt.s $f3,$f5
+  constexpr std::uint32_t kTruncWS = UINT32_C(0x4600198d);    // trunc.w.s $f6,$f3
+  constexpr std::uint32_t kCvtWS = UINT32_C(0x460019a4);      // cvt.w.s $f6,$f3
+  constexpr std::uint32_t kCvtSW = UINT32_C(0x468019a0);      // cvt.s.w $f6,$f3
+  constexpr std::uint32_t kCtc1Fcr31 = UINT32_C(0x44c2f800);  // ctc1 v0,$31
   // CTC1 to FCR31 is now interpreter-executable (gated fail-closed only on a
   // write that would enable a floating-point exception), so it no longer
   // demonstrates "the shared execution gate refuses a recognition-only row
@@ -3332,6 +3350,146 @@ void exact_main_cop1_transport_atomic_tests() {
     check(memory.fetch_count == 1U && memory.load_count == 0U &&
               memory.store_count == 0U && output.retired_instructions == 1U,
           std::string("COP1 transport touched memory or miscounted: ") +
+              entry.name);
+  }
+
+  // 1b. Every admitted scalar-COP1 row also matches the interpreter exactly.
+  // The seed keeps every operand class corpus-represented (no NaN, no zero
+  // divisor, a nonpositive-free sqrt source, and a CTC1 value with clear
+  // exception enables) so both engines retire; the declining classes have
+  // their own case group below. The destination FPRs are prefilled with
+  // garbage so a skipped or misindexed staging cannot pass by luck, and the
+  // compare rows start from FCC0 clear so both set and clear outcomes are
+  // observable across the predicate mix.
+  struct ScalarCase final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    const char* name;
+  };
+  const ScalarCase scalar_cases[] = {
+      {UINT32_C(0xb100), kAbsS, "ABS.S"},
+      {UINT32_C(0xb200), kNegS, "NEG.S"},
+      {UINT32_C(0xb300), kSqrtS, "SQRT.S"},
+      {UINT32_C(0xb400), kAddS, "ADD.S"},
+      {UINT32_C(0xb500), kSubS, "SUB.S"},
+      {UINT32_C(0xb600), kMulS, "MUL.S"},
+      {UINT32_C(0xb700), kDivS, "DIV.S"},
+      {UINT32_C(0xb800), kCEqS, "C.EQ.S"},
+      {UINT32_C(0xb900), kCLtS, "C.LT.S"},
+      {UINT32_C(0xba00), kCLeS, "C.LE.S"},
+      {UINT32_C(0xbb00), kCNgtS, "C.NGT.S"},
+      {UINT32_C(0xbc00), kTruncWS, "TRUNC.W.S"},
+      {UINT32_C(0xbd00), kCvtWS, "CVT.W.S"},
+      {UINT32_C(0xbe00), kCvtSW, "CVT.S.W"},
+      {UINT32_C(0xbf00), kCtc1Fcr31, "CTC1 FCR31"},
+  };
+  for (const auto& entry : scalar_cases) {
+    const auto seed = [&](pcpu::CpuState& state) {
+      state.cop0.status |= kCoprocessor1Usable;
+      state.write_gpr(2U, UINT32_C(0x0100000c));
+      state.write_fpr(3U, UINT32_C(0x3f800000));
+      state.write_fpr(4U, UINT32_C(0xdeadbeef));
+      state.write_fpr(5U, UINT32_C(0x40000000));
+      state.write_fpr(6U, UINT32_C(0xdeadbeef));
+      state.cop1.fcr31 = kFcr31Value;
+    };
+
+    auto expected = state_at(entry.pc);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = entry.word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          std::string("scalar COP1 interpreter reference did not retire: ") +
+              entry.name);
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(entry.pc);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[compiled.pc] = entry.word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop1_transport(
+                  &runtime, compiled.pc, entry.word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          std::string("exact Main scalar COP1 transport did not retire: ") +
+              entry.name);
+    check(same_architectural_state(compiled, expected),
+          std::string("exact Main scalar COP1 transport diverged from the "
+                      "interpreter: ") +
+              entry.name);
+    check(memory.fetch_count == 1U && memory.load_count == 0U &&
+              memory.store_count == 0U && output.retired_instructions == 1U,
+          std::string("scalar COP1 transport touched memory or miscounted: ") +
+              entry.name);
+  }
+
+  // 1c. A corpus-unrepresented operand class declines exactly like the
+  // trapping-ADD/SUB overflow decline: nothing staged, architectural state
+  // unmodified, captured fetch retained so the dispatcher replays the equal
+  // word through the interpreter and its identical fail-closed fault.
+  struct DeclineCase final {
+    std::uint32_t pc;
+    std::uint32_t word;
+    bool nan_source;
+    bool zero_source;
+    bool zero_divisor;
+    bool arm_enables;
+    const char* name;
+  };
+  const DeclineCase decline_cases[] = {
+      {UINT32_C(0xc100), kAbsS, true, false, false, false, "ABS.S NaN operand"},
+      {UINT32_C(0xc200), kNegS, true, false, false, false, "NEG.S NaN operand"},
+      {UINT32_C(0xc300), kAddS, true, false, false, false, "ADD.S NaN gate"},
+      {UINT32_C(0xc400), kMulS, true, false, false, false, "MUL.S NaN gate"},
+      {UINT32_C(0xc500), kDivS, false, false, true, false,
+       "DIV.S zero-divisor gate"},
+      {UINT32_C(0xc600), kSqrtS, false, true, false, false,
+       "SQRT.S +0.0 gate"},
+      {UINT32_C(0xc700), kCtc1Fcr31, false, false, false, true,
+       "CTC1 FCR31 enable-arm gate"},
+  };
+  for (const auto& entry : decline_cases) {
+    const auto pc = entry.pc;
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    if (entry.arm_enables) {
+      state.write_gpr(2U, UINT32_C(0x13572468));
+      state.cop1.fcr31 = kFcr31Value;
+    } else {
+      state.write_gpr(2U, UINT32_C(0x0100000c));
+      state.cop1.fcr31 = kFcr31Value;
+      state.write_fpr(5U, entry.zero_divisor ? UINT32_C(0)
+                                             : UINT32_C(0x40000000));
+      state.write_fpr(3U, entry.nan_source      ? kNanPayload
+                          : entry.zero_source   ? UINT32_C(0)
+                                                : UINT32_C(0x3f800000));
+    }
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = entry.word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          std::string("decline setup did not enter: ") + entry.name);
+    check(psprecomp_compiled_execute_main_cop1_transport(
+              &runtime, pc, entry.word, &output) == 0,
+          std::string("corpus-unrepresented scalar COP1 operand was executed "
+                      "instead of declined: ") +
+              entry.name);
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  std::string("scalar COP1 decline exit reason for ") +
+                      entry.name);
+    check(same_architectural_state(state, before),
+          std::string("declined scalar COP1 row left an effect: ") +
+              entry.name);
+    check(memory.capture_pending,
+          std::string("declined scalar COP1 row did not retain the captured "
+                      "fetch for replay: ") +
               entry.name);
   }
 
@@ -3412,11 +3570,7 @@ void exact_main_cop1_transport_atomic_tests() {
   // the interpreter can replay the instruction precisely. That gate keys on
   // ExecutionReadiness, so the guarantee holds for every recognition-only row
   // regardless of what any helper admits: admitting one by widening a
-  // membership list alone is structurally impossible. CTC1 to FCR31 used to
-  // be this case's example row, but it is now interpreter-executable (its
-  // ISA readiness gate no longer fires); it instead reaches this same
-  // helper's own admitted-list rejection, exercised as a distinct
-  // wrong-exact-opcode case alongside case 5 below.
+  // membership list alone is structurally impossible.
   {
     constexpr auto pc = UINT32_C(0xac00);
     constexpr std::uint32_t kCtc0 = UINT32_C(0x40c00000);  // ctc0 zero,$0
@@ -3444,40 +3598,11 @@ void exact_main_cop1_transport_atomic_tests() {
           "refused CTC0 did not retain the captured fetch for replay");
   }
 
-  // 4b. CTC1 to FCR31 is now ISA-executable, so it clears the execution gate
-  // but is still not one of this helper's admitted rows (its own
-  // admitted-list in compiled_runtime.cpp does not include kCtc1Fcr31). This
-  // is the same "wrong exact opcode" protocol-violation category as case 5
-  // below: the captured fetch is abandoned rather than retained, because
-  // invoking this exact helper for a row it does not implement is a
-  // generated-code defect, not an ordinary interpreter-fallback request.
-  {
-    constexpr auto pc = UINT32_C(0xacc0);
-    constexpr std::uint32_t kCtc1Fcr31 = UINT32_C(0x44c2f800);  // ctc1 v0,$31
-    auto state = state_at(pc);
-    state.cop0.status |= kCoprocessor1Usable;
-    state.write_gpr(2U, UINT32_C(0x13572468));
-    const auto before = state;
-    TestMemory memory;
-    memory.dispatch_enabled = true;
-    memory.capture_enabled = true;
-    memory.words[pc] = kCtc1Fcr31;
-    PspCompiledRuntime runtime(state, memory, timing, 1U);
-    const auto block = block_for(state);
-    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
-          "executable CTC1 FCR31 setup did not enter");
-    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
-                                                         kCtc1Fcr31,
-                                                         &output) == 0,
-          "emitter-inadmissible CTC1 FCR31 was accepted by the transport "
-          "helper");
-    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
-                  "emitter-inadmissible CTC1 FCR31 exit reason");
-    check(same_architectural_state(state, before) &&
-              runtime.quiescent_for_handoff(),
-          "refused executable-but-inadmissible CTC1 FCR31 retained staged "
-          "or dispatch authority");
-  }
+  // 4b. CTC1 to FCR31 is now one of this helper's admitted rows, so its
+  // former "executable but emitter-inadmissible" rejection case no longer
+  // exists: its retiring write-mask path is pinned by the 1b differential
+  // (CTC1 FCR31 entry) and its enable-arm decline by the 1c table (CTC1 FCR31
+  // enable-arm gate entry).
 
   // 5. A word that clears the execution gate but is not one of this helper's
   // rows is a generated-code protocol failure rather than a fallback request,

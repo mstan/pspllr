@@ -72,13 +72,17 @@ const char* exact_memory_helper_name(
   }
 }
 
-// The COP1 transport rows all lower to the one guarded
+// The COP1 transport and scalar-COP1 rows all lower to the one guarded
 // psprecomp_compiled_execute_main_cop1_transport call, which decodes the row
 // from the validated live word. This predicate is the single membership test
 // used by body admission, delay-slot admission, and emission alike, so those
-// three cannot disagree about which rows are admitted. CTC1 to FCR31 is absent
-// on purpose: it is recognition-only and would need an unimplemented-operation
-// FPE that is not specified.
+// three cannot disagree about which rows are admitted. Every executable
+// scalar-COP1 family is listed: sign-bit ops, all sixteen C.cond.S
+// predicates, the W.S/S.W conversions, single-precision arithmetic, and
+// CTC1-to-FCR31. Their corpus-unrepresented operand classes are runtime
+// declines (captured-fetch replay), not grammar rejections: readiness is an
+// ISA-table fact and admission is a lowering decision, so this list must
+// track the executable COP1 rows exactly.
 bool cop1_transport_row(const pisa::InstructionId id) noexcept {
   switch (id) {
     case pisa::InstructionId::kMfc1:
@@ -91,6 +95,35 @@ bool cop1_transport_row(const pisa::InstructionId id) noexcept {
     case pisa::InstructionId::kCfc1Fcr28:
     case pisa::InstructionId::kCfc1Fcr31:
     case pisa::InstructionId::kCtc1Fcr0:
+    case pisa::InstructionId::kAbss:
+    case pisa::InstructionId::kNegs:
+    case pisa::InstructionId::kCfs:
+    case pisa::InstructionId::kCuns:
+    case pisa::InstructionId::kCeqs:
+    case pisa::InstructionId::kCueqs:
+    case pisa::InstructionId::kColts:
+    case pisa::InstructionId::kCults:
+    case pisa::InstructionId::kColes:
+    case pisa::InstructionId::kCules:
+    case pisa::InstructionId::kCsfs:
+    case pisa::InstructionId::kCngles:
+    case pisa::InstructionId::kCseqs:
+    case pisa::InstructionId::kCngls:
+    case pisa::InstructionId::kClts:
+    case pisa::InstructionId::kCnges:
+    case pisa::InstructionId::kCles:
+    case pisa::InstructionId::kCngts:
+    case pisa::InstructionId::kTruncws:
+    case pisa::InstructionId::kCeilws:
+    case pisa::InstructionId::kFloorws:
+    case pisa::InstructionId::kCvtws:
+    case pisa::InstructionId::kCvtsw:
+    case pisa::InstructionId::kAdds:
+    case pisa::InstructionId::kSubs:
+    case pisa::InstructionId::kMuls:
+    case pisa::InstructionId::kDivs:
+    case pisa::InstructionId::kSqrts:
+    case pisa::InstructionId::kCtc1Fcr31:
       return true;
     default:
       return false;
@@ -684,8 +717,11 @@ static CEmitResult process_main_block_c(
                     "SLT, SLTU, SUBU, ADD, SUB, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
                     "LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, or a COP1 "
-                    "transport row (MFC1, MTC1, MOV.S, CFC1 from FCR0, "
-                    "FCR25, FCR26, FCR27, FCR28, or FCR31, CTC1 to FCR0), "
+                    "transport or scalar row (MFC1, MTC1, MOV.S, CFC1 from "
+                    "FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, CTC1 to "
+                    "FCR0, ABS.S/NEG.S, the sixteen C.cond.S predicates, "
+                    "TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W, "
+                    "ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S, or CTC1 to FCR31), "
                     "or a COP0 control read (MFC0 from Status, Cause, EPC, "
                     "EBase, or ErrorEPC)");
     }

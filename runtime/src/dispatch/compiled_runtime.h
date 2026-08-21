@@ -232,23 +232,35 @@ int psprecomp_compiled_execute_main_swc1(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
- * Executes and retires one guarded Main-CPU COP1 transport instruction: MFC1,
- * MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28, or FCR31, or CTC1
- * to FCR0. The runtime derives every register index from the validated live
- * word; generated code supplies only fetch identity.
+ * Executes and retires one guarded Main-CPU COP1 transport or scalar-COP1
+ * instruction: MFC1, MTC1, MOV.S, CFC1 from FCR0, FCR25, FCR26, FCR27, FCR28,
+ * or FCR31, CTC1 to FCR0, ABS.S/NEG.S, all sixteen C.cond.S predicates,
+ * TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W, ADD.S/SUB.S/MUL.S/DIV.S/
+ * SQRT.S, and CTC1 to FCR31. The runtime derives every register index from
+ * the validated live word; generated code supplies only fetch identity.
  *
  * These rows move whole uninterpreted 32-bit words between the GPR file, the
- * FPR file, and the pinned FCR control reads, so no floating-point value
- * crosses the compiled ABI and no ABI extension is required. Signed zero and
- * NaN payloads are therefore preserved exactly. GPR 0 is never written; FPR 0
- * is an ordinary destination.
+ * FPR file, and pinned FCR control state, so no floating-point value crosses
+ * the compiled ABI and no ABI extension is required. Signed zero and NaN
+ * payloads are therefore preserved exactly. GPR 0 is never written; FPR 0 is
+ * an ordinary destination. Scalar results use the same measured fpu_math
+ * helpers and corpus-transcribed rounding/saturation tables as the
+ * interpreter.
  *
  * Status.CU1 is checked before any register is read or staged. A disabled
  * COP1 returns the terminal COPROCESSOR_UNUSABLE exit with detail 1 and
  * leaves the GPR and FPR files unobserved, because entering the guest
- * CoprocessorUnusable exception is the interpreter's path. CTC1 to FCR31 is
- * deliberately excluded: it would have to raise an unimplemented-operation
- * FPE, which is not specified here.
+ * CoprocessorUnusable exception is the interpreter's path.
+ *
+ * A scalar row whose operand class is corpus-unrepresented declines instead
+ * of guessing: nothing is staged, the captured fetch is retained, and the
+ * exit reports UNSUPPORTED_INSTRUCTION so the dispatcher replays the equal
+ * word through the interpreter and its identical fail-closed fault. The
+ * declining classes are NaN unary operands (HW-FPU-002), the per-op
+ * arithmetic operand gates (HW-FPU-002), an overflow-producing arithmetic
+ * result value (HW-FPU-003), and a CTC1-to-FCR31 write that would arm an
+ * exception-enable bit (HW-FPU-001). Where no captured fetch is available to
+ * replay, the same decline is a plain terminal exit and retires nothing.
  */
 int psprecomp_compiled_execute_main_cop1_transport(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
