@@ -164,6 +164,16 @@ fail-closed CACHE ordering binding reattributes 16,639 words to executable
 readiness, yielding current locked-firmware totals of 7,000,213 executable,
 zero metadata-only, and 116,839 recognized-unimplemented; no CACHE word
 retires or claims selector semantics.
+The general Main block grammar then admits every executable scalar-COP1 row —
+`ABS.S`/`NEG.S`, all sixteen `C.cond.S` predicates,
+`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W`,
+`ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and `CTC1`-to-FCR31 — through the
+same guarded transport call, with all operands derived from the live word and
+runtime-owned state and corpus-unrepresented operand classes declining to
+captured-fetch interpreter replay (`HW-FPU-001`/`002`/`003`). Blocked
+firmware roots fall 168 to 115 with zero unattributed, exposing the
+executable `BC1F/T/FL/TL` branch family (49 roots) as the next dominant
+emitter frontier ahead of the hardware-queued `cfc0`/`cache` groups.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

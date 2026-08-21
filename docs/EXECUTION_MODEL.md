@@ -285,13 +285,12 @@ Integration is confirmed both ways: a `CTC1`-written `RM` is consumed by a
 following `CVT.W.S`, a `CTC1`-written `FS` is consumed by a following
 `MUL.S` flush-to-zero pair, and a `CTC1`-written `FCC0` is consumed by a
 following `BC1T`, so the five previously-promoted scalar-COP1 slices and this
-one now share one live `fcr31`, not five independently seeded copies. Like
-the other four scalar-COP1 slices, this is interpreter-only: the C emitter's
-`cop1_transport_row()` membership list still does not include CTC1-to-FCR31
-(only the `CFC1` control reads and `CTC1`-to-FCR0 are listed there), so the
-two `CTC1`-to-FCR31 first-blocker roots identified earlier in the corpus stay
-blocked, reattributed from `recognized-unimplemented` to `executable` exactly
-as the four prior slices' first-blocker roots were. Firmware word census
+one now share one live `fcr31`, not five independently seeded copies. At
+promotion time this slice was interpreter-only like the other four, with the
+two `CTC1`-to-FCR31 first-blocker roots reattributed from
+`recognized-unimplemented` to `executable`; the emitter has since admitted all
+five families (see the scalar-COP1 compiled-lowering tranche below), so that
+interpreter-only caveat no longer holds for any of them. Firmware word census
 moves from executable `6,983,559` to `6,983,574` and recognized_unimplemented
 `116,854` to `116,839` (+/-15, the firmware's full `ctc1_fcr31` word count).
 The later `CACHE` ordering-floor reattribution adds 16,639 executable-ready
@@ -830,36 +829,43 @@ path other than the dedicated barrier operation: the generic begin path gates it
 on an explicit dedicated-ABI declaration, so it cannot retire without the
 barrier-aware epilogue.
 
-The remaining COP1 rows are unaffected. Every scalar COP1 row -- `ABS.S`/
-`NEG.S`, the 16 `C.cond.S` compares, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/
-`CVT.W.S`/`CVT.S.W`, `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and now
-`CTC1`-to-FCR31 -- is executable at the ISA/interpreter level
-(`cop1_sign_v1`/`cop1_compare_v1`/`cop1_convert_v1`/`cop1_arith_v1`/
-`cop1_control_v1`) but the C emitter's block grammar admits no
-scalar-COP1-arithmetic row for any of the first four bindings, and its
-`cop1_transport_row()` membership list -- which is what makes `cop1_control_v1`'s
-other rows (the pinned `CFC1` reads and `CTC1`-to-FCR0) emitter-admissible --
-still does not list `CTC1`-to-FCR31, so all five
-promoted families still fall through the same emitter-inadmissible rejection
-path here: the general Main block grammar rejects them exactly as it did
-before this slice. That fail-closed property does not depend on the grammar
-alone: the shared execution gate refuses any row whose `ExecutionReadiness`
-is not executable, before any helper's membership list is consulted, so
-widening a membership list cannot admit a recognition-only row on its own --
-but `CTC1`-to-FCR31 is no longer a recognition-only row, so that gate no
-longer refuses it. It is refused purely because the emitter's own grammar and
-the guarded transport helper's own admitted-list both omit it: for the
-sign/compare/convert/arithmetic families, and for `CTC1`-to-FCR31 exercised
-directly against the guarded transport helper (bypassing the emitter, which
-would never emit such a call), the same guarded operation's `reject_exact_
-opcode` path fires -- a generated-code protocol violation, since invoking an
-exact helper for a row it does not implement is a defect, not an ordinary
-interpreter-fallback request. Such a refusal abandons the captured fetch
-(the wrong-exact-opcode protocol violation), unlike a genuine
-`ExecutionReadiness` gate refusal, which retains the captured fetch so the
-interpreter can replay the instruction precisely.
-`BC1F/T/FL/TL` remain a separate tranche; being branches, they
-need the delay and likely-annul machinery rather than this transport shape.
+The scalar-COP1 compiled-lowering tranche admits every executable scalar-COP1
+row into the general Main block grammar. The `C` emitter's
+`cop1_transport_row()` membership list and the guarded
+`psprecomp_compiled_execute_main_cop1_transport` helper's admitted list were
+extended in lockstep to cover `ABS.S`/`NEG.S`, all sixteen `C.cond.S`
+predicates, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W`,
+`ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and `CTC1`-to-FCR31. No ABI
+extension was needed: every operand derives from the validated live word and
+`CpuState` (the FPR file and `fcr31`), so no value crosses the compiled
+boundary, exactly like the transports. Scalar results reuse the interpreter's
+measured `fpu_math.hpp` helpers and transcribed rounding/saturation tables, so
+compiled and interpreted results are identical by construction. A scalar row
+whose operand class is corpus-unrepresented declines instead of retiring:
+nothing is staged, the captured fetch is retained, and the exit reports
+`UNSUPPORTED_INSTRUCTION`, so the dispatcher replays the equal word through the
+interpreter onto its identical fail-closed fault -- the same decline contract
+as trapping `ADD`/`SUB`. The declining classes are NaN unary operands
+(`HW-FPU-002`), the per-op arithmetic gates (`HW-FPU-002`), an
+overflow-producing result value (`HW-FPU-003`), and a `CTC1`-to-FCR31 write
+arming an exception-enable bit (`HW-FPU-001`). Readiness stays an ISA-table
+fact: the shared execution gate still refuses every recognition-only row
+before any membership list is consulted.
+
+Measured against the full Flash0 corpus, blocked roots fell **168 to 115** and
+planned roots rose 12,783 to 12,836 with zero unattributed at both
+measurements. The previously attributed scalar-COP1 first-blocker groups
+(`CLT.S` 27, `CVT.S.W` 21, `MUL.S` 20, `CLE.S` 12, `C.EQ.S` 6,
+`ADD.S`/`DIV.S`/`SUB.S` 4 each, `NEG.S` 2, `CTC1`-to-FCR31 2) all cleared;
+53 roots advanced past their floating-point blocker and now stop at the next
+gate. The re-measured attribution is `cfc0` 46, `bc1t` 27, `bc1f` 18, `cache`
+7, delay-slot `break` 6, `bc1fl` 4, window-exhausted 2, and one each of an
+undecoded lowio word (`0x4003b000`), `ctc0`, `mfc0_count`, `mtc0_status`, and
+delay-slot `sync`. The dominant remaining actionable class is therefore the
+executable `BC1F/T/FL/TL` branch family at 49 roots: being branches, they need
+the terminal/delay and likely-annul machinery rather than this transport shape.
+The hardware-queued `cfc0`/`cache` groups stay gated on `HW-COP0CTL-001`/
+`HW-CACHE-001`.
 
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is

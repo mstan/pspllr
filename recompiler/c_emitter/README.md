@@ -149,28 +149,43 @@ and are held to the aligned-scalar store contract. The helper checks
 terminal coprocessor-unusable exit when it is clear, leaving the guest
 exception entry to the interpreter.
 
-`T` is the executable COP1 transport set: `MFC1`, `MTC1`, `MOV.S`, the pinned
-`CFC1` control reads from FCR0, FCR25, FCR26, FCR27, FCR28, and FCR31, and
-`CTC1` to FCR0. All of them lower to the single guarded
+`T` is the executable COP1 transport and scalar set: `MFC1`, `MTC1`, `MOV.S`,
+the pinned `CFC1` control reads from FCR0, FCR25, FCR26, FCR27, FCR28, and
+FCR31, `CTC1` to FCR0, `ABS.S`/`NEG.S`, all sixteen `C.cond.S` predicates,
+`TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/`CVT.S.W`,
+`ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and `CTC1` to FCR31. All of them
+lower to the single guarded
 `psprecomp_compiled_execute_main_cop1_transport` helper, which decodes the row
-and every register index from the live word. They are register-to-register
-moves of uninterpreted 32-bit words, so like `LWC1`/`SWC1` they required no ABI
-extension: the runtime owns both register files and no floating-point value
-crosses into generated C. `Status.CU1` is checked before any register is read
-or staged, returning the same terminal coprocessor-unusable exit when clear.
-`GPR 0` is never written while `FPR 0` is an ordinary destination, which is why
-the runtime stages the two files under separate masks. `CTC1` to FCR0 retires
-with no architectural effect, matching the read-only implementation register.
+and every register index from the live word. They move uninterpreted 32-bit
+words between runtime-owned register files, so like `LWC1`/`SWC1` they required
+no ABI extension: no floating-point value crosses into generated C. Scalar
+results use the same measured `fpu_math.hpp` helpers and corpus-transcribed
+rounding/saturation tables as the interpreter. `Status.CU1` is checked before
+any register is read or staged, returning the same terminal
+coprocessor-unusable exit when clear. `GPR 0` is never written while `FPR 0`
+is an ordinary destination, which is why the runtime stages the two files under
+separate masks. `CTC1` to FCR0 retires with no architectural effect, matching
+the read-only implementation register.
 
-The rest of the COP1 opcode is *not* admitted. Single-precision arithmetic,
-the unary and conversion forms, every `C.cond.S` comparison, and `CTC1` to
-FCR31 are decoder-recognition only, so the block grammar rejects them; they
-share the COP1 major opcode with the rows above but not their readiness. That
-rejection does not rest on the block grammar alone: the shared execution gate
-refuses any row whose readiness is not executable, so widening a membership
-list cannot admit one by itself. A refused recognition-only row retains its
-captured fetch so the interpreter replays it precisely, which is what
-distinguishes it from a generated-code protocol failure.
+A scalar row whose operand class is corpus-unrepresented does not retire and
+does not guess an encoding: nothing is staged, the captured fetch is retained,
+and the exit reports `UNSUPPORTED_INSTRUCTION` so the dispatcher replays the
+equal word through the interpreter onto its identical fail-closed fault. The
+declining classes are NaN unary operands (`HW-FPU-002`), the per-op arithmetic
+operand gates (`HW-FPU-002`), an overflow-producing arithmetic result value
+(`HW-FPU-003`), and a `CTC1`-to-FCR31 write that would arm an exception-enable
+bit (`HW-FPU-001`). This mirrors the trapping `ADD`/`SUB` overflow decline:
+readiness is an ISA-table fact and admission is a lowering decision, so the
+grammar admits whole executable rows while their unmeasured operand classes
+stay fail-closed in one place — the interpreter's.
+
+The rest of the COP1 opcode is *not* admitted. The remaining rows are either
+hardware-gated (`CFC0`/`CTC0` control-bank forms under `HW-COP0CTL-001`) or
+belong to other coprocessors, and the shared execution gate refuses any row
+whose readiness is not executable regardless of membership lists. A refused
+recognition-only row retains its captured fetch so the interpreter replays it
+precisely, which is what distinguishes it from a generated-code protocol
+failure.
 
 `K` is the executable COP0 control-read set. Each row lowers to the single
 guarded `psprecomp_compiled_execute_main_cop0_read` call, because the value

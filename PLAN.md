@@ -1628,6 +1628,31 @@ would not help, because the emitter independently bounds a block at 128
 instructions, so the block bound is the lever. The other is ~17,000 zero words,
 a placeholder body no window size fixes. `SYNC` 1 is the delay-slot case refused
 by design. Behind them sit `CFC0` 46 and `CACHE` 7, hardware-queued.
+The scalar-COP1 compiled-lowering tranche then admits every executable
+scalar-COP1 family into the general Main block grammar: `ABS.S`/`NEG.S`, all
+sixteen `C.cond.S` predicates, `TRUNC.W.S`/`CEIL.W.S`/`FLOOR.W.S`/`CVT.W.S`/
+`CVT.S.W`, `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and `CTC1`-to-FCR31. The
+emitter's single membership predicate (body admission, delay admission, and
+emission alike) and the guarded transport operation's admitted list moved in
+lockstep; every operand derives from the validated live word and `CpuState`, so
+— exactly like the transports — no ABI extension was needed and no FPR or FCR
+value crosses the compiled boundary. Scalar results call the interpreter's own
+measured `fpu_math.hpp` helpers with the transcribed rounding/saturation tables.
+Corpus-unrepresented operand classes decline instead of retiring — NaN unary
+operands (`HW-FPU-002`), the per-op arithmetic gates (`HW-FPU-002`), an
+overflow-producing result value (`HW-FPU-003`), and an enable-arming
+`CTC1`-to-FCR31 write (`HW-FPU-001`) — retaining the captured fetch for
+equal-word interpreter replay, the same decline contract as trapping `ADD`/
+`SUB`. Blocked roots fall **168 to 115** — 12,836 planned, zero unattributed at
+both measurements. Every previously attributed scalar-COP1 first-blocker group
+cleared; 53 roots advanced past their floating-point blocker to the next gate.
+The re-measured attribution is `cfc0` 46, `bc1t` 27, `bc1f` 18, `cache` 7,
+delay-slot `break` 6, `bc1fl` 4, `<window-exhausted>` 2, and one each of an
+undecoded lowio word (`0x4003b000`), `ctc0`, `mfc0_count`, `mtc0_status`, and
+delay-slot `sync`. The dominant remaining actionable class is therefore the
+executable `BC1F/T/FL/TL` branch family at 49 roots — branches need the
+terminal/delay and likely-annul lowering rather than this transport shape;
+`cfc0`/`cache` stay hardware-queued under `HW-COP0CTL-001`/`HW-CACHE-001`.
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a
