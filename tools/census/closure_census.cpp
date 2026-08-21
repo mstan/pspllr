@@ -314,9 +314,9 @@ int main(int argc, char** argv) {
       const auto symbol_prefix =
           symbol_stem("cc_" + module_name + "_" + std::to_string(index));
       auto root_stem = identity(symbol_prefix + "_root");
-      const auto root = pd::plan_rooted_main_block(
+      const auto plan = pd::plan_rooted_main_block(
           loaded, catalog, catalog.entries[index].pc, root_stem);
-      if (!root.succeeded()) {
+      if (!plan.succeeded()) {
         ++totals.unplanned;
         // Mirrors root_plan_census's own attribution exactly: an empty
         // grammar message means no instruction is implicated at all, and a
@@ -325,25 +325,25 @@ int main(int argc, char** argv) {
         // otherwise decode as SLL $0,$0,0 and misreport a window-length
         // problem as an instruction problem).
         const bool window_exhausted =
-            root.grammar_diagnostic.raw_word == 0U &&
-            root.grammar_diagnostic.pc == catalog.entries[index].pc;
+            plan.grammar_diagnostic.raw_word == 0U &&
+            plan.grammar_diagnostic.pc == catalog.entries[index].pc;
         std::optional<std::uint32_t> word;
         RowKey key{"<unattributed>", "no-diagnostic"};
         if (window_exhausted) {
           key = RowKey{"<window-exhausted>", "no-row-implicated"};
-        } else if (!root.grammar_diagnostic.message.empty()) {
-          word = root.grammar_diagnostic.raw_word;
+        } else if (!plan.grammar_diagnostic.message.empty()) {
+          word = plan.grammar_diagnostic.raw_word;
           key = classify_word(word);
         }
         record_row(unplanned_tally, key, word, module_name,
                    module_name + ": root " +
                        hex32(catalog.entries[index].pc) + ": " +
-                       root.diagnostic + " [" +
-                       root.grammar_diagnostic.message + "]");
+                       plan.diagnostic + " [" +
+                       plan.grammar_diagnostic.message + "]");
         continue;
       }
 
-      const auto graph = pd::plan_rooted_discovery_graph(loaded, catalog, root);
+      const auto graph = pd::plan_rooted_discovery_graph(loaded, catalog, plan);
       if (!graph.succeeded()) {
         ++totals.invalid_graph;
         continue;

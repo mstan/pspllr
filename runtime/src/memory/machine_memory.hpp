@@ -14,7 +14,7 @@
 namespace psprecomp::cpu {
 class CooperativeScheduler;
 class SchedulerQuiescenceReceipt;
-class CpuState;
+struct CpuState;
 }
 
 namespace psprecomp::memory {
