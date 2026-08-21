@@ -3493,6 +3493,47 @@ void exact_main_cop1_transport_atomic_tests() {
               entry.name);
   }
 
+  // 1d. The fcr31 effects stage like HI/LO instead of writing live state, so
+  // a commit that fails in its faultable section -- here a refused
+  // captured-fetch release, the first failure commit_instruction can hit --
+  // leaves fcr31 exactly as it found it and retires nothing. Both write
+  // shapes are pinned: the compare's single-FCC0 read-modify-write and the
+  // CTC1 masked full-register overwrite.
+  for (const auto& entry :
+       {ScalarCase{UINT32_C(0xd100), kCEqS, "C.EQ.S"},
+        ScalarCase{UINT32_C(0xd200), kCtc1Fcr31, "CTC1 FCR31"}}) {
+    const auto pc = entry.pc;
+    auto state = state_at(pc);
+    state.cop0.status |= kCoprocessor1Usable;
+    state.write_gpr(2U, UINT32_C(0x0100000c));
+    state.write_fpr(3U, UINT32_C(0x3f800000));
+    state.write_fpr(5U, UINT32_C(0x40000000));
+    state.cop1.fcr31 = kFcr31Value;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.capture_abandon_rejects = true;
+    memory.words[pc] = entry.word;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          std::string("staged-fcr31 commit-failure setup did not enter: ") +
+              entry.name);
+    check(psprecomp_compiled_execute_main_cop1_transport(
+              &runtime, pc, entry.word, &output) == 0,
+          std::string("a refused captured-fetch release was accepted by a "
+                      "scalar COP1 row: ") +
+              entry.name);
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                  std::string("staged-fcr31 commit-failure exit reason for ") +
+                      entry.name);
+    check(same_architectural_state(state, before) &&
+              output.retired_instructions == 0U,
+          std::string("a failed scalar COP1 commit left an effect or retired: ") +
+              entry.name);
+  }
+
   // 2. The register-file asymmetry both directions: GPR 0 stays hardwired
   // while FPR 0 is an ordinary destination. A commit loop that treated the two
   // files alike would pass one of these and fail the other.

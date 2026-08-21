@@ -1,4 +1,4 @@
-﻿#include "compiled_runtime.hpp"
+#include "compiled_runtime.hpp"
 
 #include "allegrex_isa.generated.h"
 #include "fpu_math.hpp"
@@ -81,6 +81,12 @@ struct PspCompiledRuntime::Impl final {
   // covers all 32 indices rather than 31.
   std::array<std::uint32_t, 32> pending_fpr{};
   std::uint32_t pending_fpr_mask{};
+  // Scalar-COP1 fcr31 effects (C.cond.S FCC0 writes and the CTC1-to-FCR31
+  // masked overwrite) stage like HI/LO so retirement stays all-or-nothing: a
+  // commit that fails after its faultable section must not leave a half-applied
+  // instruction behind.
+  std::uint32_t pending_fcr31{};
+  bool pending_fcr31_valid{};
   std::uint32_t pending_hi{};
   std::uint32_t pending_lo{};
   bool pending_hi_valid{};
@@ -126,6 +132,8 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.instruction = nullptr;
   runtime.pending_gpr_mask = 0U;
   runtime.pending_fpr_mask = 0U;
+  runtime.pending_fcr31 = 0U;
+  runtime.pending_fcr31_valid = false;
   runtime.pending_hi = 0U;
   runtime.pending_lo = 0U;
   runtime.pending_hi_valid = false;
@@ -506,6 +514,9 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
     runtime.state.interrupt_control_valid = true;
     runtime.state.interrupt_control_enabled =
         runtime.pending_interrupt_control;
+  }
+  if (runtime.pending_fcr31_valid) {
+    runtime.state.cop1.fcr31 = runtime.pending_fcr31;
   }
   if (delayed) {
     runtime.state.pc = runtime.old_next_pc;
@@ -1822,7 +1833,9 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
       return reject_exact_opcode(impl, *output, pc, expected_word);
     }
     if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
-        impl.pending_store) {
+        impl.pending_store || impl.pending_fcr31_valid ||
+        impl.pending_hi_valid || impl.pending_lo_valid ||
+        impl.pending_interrupt_control_valid) {
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
@@ -1934,7 +1947,8 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
       case Id::kCngts: {
         // All 16 C.cond.S predicates write only FCC0 (fcr31 bit 23) from the
         // same transcribed predicate table the interpreter uses; flag/cause
-        // semantics stay open under HW-FPU-001 and no row gates on NaN.
+        // semantics stay open under HW-FPU-001 and no row gates on NaN. The
+        // write stages like HI/LO so retirement stays all-or-nothing.
         const auto left = impl.state.read_fpr(fs);
         const auto right = impl.state.read_fpr(ft);
         const auto ordering = pfpu::compare_s(left, right);
@@ -1978,11 +1992,10 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
             break;
         }
         constexpr std::uint32_t kFcc0Bit = 1U << 23U;
-        if (condition) {
-          impl.state.cop1.fcr31 |= kFcc0Bit;
-        } else {
-          impl.state.cop1.fcr31 &= ~kFcc0Bit;
-        }
+        impl.pending_fcr31 =
+            condition ? (impl.state.cop1.fcr31 | kFcc0Bit)
+                      : (impl.state.cop1.fcr31 & ~kFcc0Bit);
+        impl.pending_fcr31_valid = true;
         break;
       }
       case Id::kTruncws:
@@ -2097,12 +2110,14 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
         // The corpus-proven write mask executes as a full-register
         // overwrite; a write that would leave an exception-enable bit
         // nonzero declines (HW-FPU-001): no measured row ever arms an enable
-        // and then triggers the corresponding floating-point exception.
+        // and then triggers the corresponding floating-point exception. The
+        // write stages like HI/LO so retirement stays all-or-nothing.
         const auto written = impl.state.read_gpr(rt);
         if ((written & pfpu::kFcr31EnableFieldMask) != 0U) {
           return decline_unsupported();
         }
-        impl.state.cop1.fcr31 = written & pfpu::kFcr31ProvenWritableMask;
+        impl.pending_fcr31 = written & pfpu::kFcr31ProvenWritableMask;
+        impl.pending_fcr31_valid = true;
         break;
       }
       default:

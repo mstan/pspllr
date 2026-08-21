@@ -155,6 +155,14 @@ struct CMainBlockPlanResult final {
 // interpreter performs the architectural entry, rather than the compiled tier
 // transcribing COP0 exception sequencing a second time. Their non-trapping
 // ADDU and SUBU counterparts stay inline. Terminals are J, JAL, JR, JALR,
+// BLTZ, BGEZ,
+// BLTZAL, BGEZAL,
+// BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
+// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK and the
+// barrier terminal SYNC, each of which ends the block as its final
+// instruction with no architectural delay slot. SYNC is a terminal because its
+// memory-ordering barrier revokes the block's own compiled dispatch authority,
+// so nothing after it could retire under that authority; the grammar states
 // that stop instead of letting it happen implicitly. Its guarded operation is
 // the block epilogue and is emitted as the block's return, with no trailing
 // leave, because leave would still require the surrendered authority. Unlike an
@@ -178,11 +186,15 @@ struct CMainBlockPlanResult final {
 // transfer effect. The COP1 transport rows are register-to-register and carry
 // the same uninterpreted-word and CU1-first contract, so they are admitted as
 // ordinary non-memory delays alongside MFIC and MTIC rather than as memory
-// delays. The remaining COP1 rows — single-precision arithmetic, unary,
-// conversion, comparison, and CTC1 to FCR31 — are interpreter-executable ISA
-// rows but are not admitted here: the emitter's own dispatch has no case for
-// any of their bindings (cop1_sign_v1/cop1_compare_v1/cop1_convert_v1/
-// cop1_arith_v1/cop1_control_v1's CTC1-FCR31 variant), not a readiness gate.
+// delays. The scalar-COP1 rows — single-precision arithmetic, unary, the
+// conversion family, all sixteen C.cond.S comparisons, and CTC1 to FCR31 —
+// are admitted through the same guarded transport operation as the register
+// transports: their bindings (cop1_sign_v1/cop1_compare_v1/cop1_convert_v1/
+// cop1_arith_v1/cop1_control_v1) are executable, every operand derives from
+// the live word and runtime-owned FPR/FCR state so nothing crosses the
+// compiled ABI, and a corpus-unrepresented operand class declines in the
+// runtime with the captured fetch retained for equal-word interpreter replay
+// rather than the grammar rejecting whole executable rows.
 // BEQL/BNEL execute that guarded delay only when taken and atomically annul it
 // otherwise. Memory, including likely-branch memory delays, and terminal
 // control are delegated to exact guarded runtime operations which derive all
