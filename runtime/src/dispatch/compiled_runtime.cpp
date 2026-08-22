@@ -582,13 +582,19 @@ bool trapping_arith_overflows(const pcpu::CpuState& state,
   }
   const bool subtract =
       decoded.instruction->id == pallegrex::InstructionId::kSub;
-  if (!subtract && decoded.instruction->id != pallegrex::InstructionId::kAdd) {
+  const bool immediate =
+      decoded.instruction->id == pallegrex::InstructionId::kAddi;
+  if (!subtract && !immediate &&
+      decoded.instruction->id != pallegrex::InstructionId::kAdd) {
     return false;
   }
   const auto left =
       state.read_gpr(static_cast<std::uint8_t>((word >> 21U) & 31U));
   const auto right =
-      state.read_gpr(static_cast<std::uint8_t>((word >> 16U) & 31U));
+      immediate
+          ? static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                static_cast<std::int16_t>(word & UINT32_C(0xffff))))
+          : state.read_gpr(static_cast<std::uint8_t>((word >> 16U) & 31U));
   const auto result = subtract ? left - right : left + right;
   return subtract ? signed_subtract_overflows(left, right, result)
                   : signed_add_overflows(left, right, result);
@@ -617,8 +623,8 @@ bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
          !impl.dispatch_claimed && impl.invocation_generation == 0U &&
          !impl.captured_fetch_pending &&
          impl.pending_gpr_mask == 0U && impl.pending_fpr_mask == 0U &&
-         !impl.pending_hi_valid &&
-         !impl.pending_lo_valid &&
+         !impl.pending_fcr31_valid && !impl.pending_cop0_control13_valid &&
+         !impl.pending_hi_valid && !impl.pending_lo_valid &&
          !impl.pending_interrupt_control_valid && !impl.pending_store &&
          !impl.store_leased;
 }
@@ -2513,7 +2519,8 @@ extern "C" int psprecomp_compiled_execute_main_trapping_arith(
     using Id = pallegrex::InstructionId;
     if (impl.instruction == nullptr ||
         (impl.instruction->id != Id::kAdd &&
-         impl.instruction->id != Id::kSub)) {
+         impl.instruction->id != Id::kSub &&
+         impl.instruction->id != Id::kAddi)) {
       return reject_exact_opcode(impl, *output, pc, expected_word);
     }
     if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
@@ -2523,11 +2530,18 @@ extern "C" int psprecomp_compiled_execute_main_trapping_arith(
     }
 
     const bool subtract = impl.instruction->id == Id::kSub;
+    const bool immediate = impl.instruction->id == Id::kAddi;
     const auto rs = static_cast<std::uint8_t>((impl.raw_word >> 21U) & 31U);
     const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
     const auto rd = static_cast<std::uint8_t>((impl.raw_word >> 11U) & 31U);
+    const auto destination = immediate ? rt : rd;
     const auto left = impl.state.read_gpr(rs);
-    const auto right = impl.state.read_gpr(rt);
+    const auto right =
+        immediate
+            ? static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                  static_cast<std::int16_t>(impl.raw_word &
+                                            UINT32_C(0xffff))))
+            : impl.state.read_gpr(rt);
     const auto result = subtract ? left - right : left + right;
     const bool overflow = subtract
                               ? signed_subtract_overflows(left, right, result)
@@ -2549,9 +2563,9 @@ extern "C" int psprecomp_compiled_execute_main_trapping_arith(
                   PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW);
     }
     // GPR 0 stays hardwired zero; the shared commit loop also skips index 0.
-    if (rd != 0U) {
-      impl.pending_gpr[rd] = result;
-      impl.pending_gpr_mask |= UINT32_C(1) << rd;
+    if (destination != 0U) {
+      impl.pending_gpr[destination] = result;
+      impl.pending_gpr_mask |= UINT32_C(1) << destination;
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
   } catch (...) {

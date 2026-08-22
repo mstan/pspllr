@@ -1061,6 +1061,63 @@ void test_general_main_block_emitter() {
           "SYNC was admitted as a branch delay slot");
   }
 
+  // The inline integer rows that the shared begin/retire path executes
+  // generically lower to exactly one begin plus one retire, and the trapping
+  // immediate ADDI lowers to the guarded trapping-arithmetic call.
+  {
+    struct InlineIntegerCase final {
+      std::uint32_t word;
+      const char* semantic_fragment;
+      const char* diagnostic;
+    };
+    constexpr InlineIntegerCase kInlineCases[] = {
+        {UINT32_C(0x00853046),
+         "(right & UINT32_C(31)) == UINT32_C(0) ? left : "
+         "(left >> (right & UINT32_C(31))) | "
+         "(left << (UINT32_C(32) - (right & UINT32_C(31))))",
+         "ROTRV did not emit a variable rotate"},
+        {UINT32_C(0x00c01016),
+         "while (right < UINT32_C(32) && (((left >> "
+         "(UINT32_C(31) - right)) & UINT32_C(1)) == UINT32_C(0))) ++right;",
+         "CLZ did not emit a leading-zero count"},
+        {UINT32_C(0x00c01817),
+         "while (right < UINT32_C(32) && (((left >> "
+         "(UINT32_C(31) - right)) & UINT32_C(1)) != UINT32_C(0))) ++right;",
+         "CLO did not emit a leading-one count"},
+        {UINT32_C(0x7c021d20), "UINT32_C(0x55555555)",
+         "BITREV did not emit bit reversal"},
+        {UINT32_C(0x7c0218a0), "UINT32_C(0xff00ff00)",
+         "WSBH did not emit halfword byte swapping"},
+    };
+    for (const auto& row : kInlineCases) {
+      const auto body = precomp::emit_main_block_c(
+          main_block_request({row.word}, "general_inline_integer_body"));
+      check(body.succeeded() &&
+                count_occurrences(body.source,
+                                  "psprecomp_compiled_begin_instruction") ==
+                    1U &&
+                count_occurrences(
+                    body.source, "psprecomp_compiled_retire_linear") == 1U,
+          std::string(row.diagnostic) +
+              " (expected one guarded begin plus one retire)");
+      check(body.source.find(row.semantic_fragment) != std::string::npos,
+            row.diagnostic);
+      const auto delay = precomp::emit_main_block_c(main_block_request(
+          {direct_jal(0x08809000U), row.word},
+          "general_inline_integer_delay"));
+      check(delay.succeeded(),
+            "an inline integer row was refused as a safe delay slot");
+    }
+    constexpr std::uint32_t kAddi = UINT32_C(0x2042ffff);  // addi v0,at,-1
+    const auto addi_body = precomp::emit_main_block_c(
+        main_block_request({kAddi}, "general_addi_trapping_body"));
+    check(addi_body.succeeded() &&
+              count_occurrences(
+                  addi_body.source,
+                  "psprecomp_compiled_execute_main_trapping_arith") == 1U,
+        "ADDI did not lower to exactly one guarded trapping call");
+  }
+
   // SYNC is a terminal because its memory-ordering barrier revokes the block's
   // own dispatch authority. It must be the final instruction, and the barrier
   // operation is the block epilogue: no psprecomp_compiled_leave may follow it,

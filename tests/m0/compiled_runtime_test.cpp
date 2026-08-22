@@ -3901,6 +3901,9 @@ void exact_main_trapping_arith_atomic_tests() {
   constexpr std::uint32_t kSub = UINT32_C(0x00851022);        // sub v0,a0,a1
   constexpr std::uint32_t kAdd = UINT32_C(0x00851020);        // add v0,a0,a1
   constexpr std::uint32_t kSubToZero = UINT32_C(0x00850022);  // sub zero,a0,a1
+  // Trapping immediate form: addi v0,a0,-1 and its overflow twin.
+  constexpr std::uint32_t kAddi = UINT32_C(0x2082ffff);
+  constexpr std::uint32_t kAddiOverflow = UINT32_C(0x20827fff);  // +0x7fff
   // Non-trapping and therefore not this operation's row: it is inlined.
   constexpr std::uint32_t kAddu = UINT32_C(0x00851021);
   pcpu::InstructionTiming timing;
@@ -3972,6 +3975,61 @@ void exact_main_trapping_arith_atomic_tests() {
           "a declined overflow retired or changed architectural state");
     check(memory.capture_pending,
           "a declined overflow did not retain the captured fetch for replay");
+  }
+
+  // 2b. The trapping immediate form shares the guarded operation and its
+  // decline contract: a non-overflowing ADDI retires like any linear row and
+  // an overflowing one declines with the captured fetch retained, deriving
+  // the immediate operand from the live word rather than a GPR.
+  {
+    const auto pc = UINT32_C(0xd450);
+    auto expected = state_at(pc);
+    expected.write_gpr(4U, UINT32_C(100));
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kAddi;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "ADDI reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(4U, UINT32_C(100));
+    TestMemory memory;
+    memory.words[compiled.pc] = kAddi;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_trapping_arith(
+                  &runtime, compiled.pc, kAddi, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "non-overflowing ADDI did not retire");
+    check(same_architectural_state(compiled, expected),
+          "non-overflowing ADDI diverged from the interpreter");
+  }
+  {
+    constexpr auto pc = UINT32_C(0xd460);
+    auto state = state_at(pc);
+    state.write_gpr(4U, UINT32_C(0x7fffffff));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kAddiOverflow;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "ADDI overflow setup did not enter");
+    check(psprecomp_compiled_execute_main_trapping_arith(
+              &runtime, pc, kAddiOverflow, &output) == 0,
+          "an overflowing ADDI was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_ARITHMETIC_OVERFLOW,
+                  "ADDI overflow exit reason");
+    check(output.detail == 0U && output.address == 0U &&
+              output.retired_instructions == 0U &&
+              same_architectural_state(state, before),
+          "a declined ADDI overflow retired or changed state");
+    check(memory.capture_pending,
+          "a declined ADDI overflow lost the captured fetch for replay");
   }
 
   // The replay itself is deliberately not reachable from here:

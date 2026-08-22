@@ -395,16 +395,16 @@ void firmware_threadman_discovery_frontier() {
             std::to_string(direct.graph.nodes.size()) + " diagnostic=" +
             direct.diagnostic);
 
-  // Post-COP0-control-tranche accounting at budget 200. Every root plans;
-  // 104 reach full static completion; the only decode-gate obstructions left
+  // Post-inline-integer-tranche accounting at budget 200. Every root plans;
+  // 105 reach full static completion; the only decode-gate obstructions left
   // are MTC0 writes to Cause/Status, which stay recognized-unimplemented
-  // under HW-IRQ-001/HW-CP0-001; and the 24 residual stops are emitter-slice
-  // or gated-row stops (ROTRV/CLZ bodies, CACHE, delay-slot BREAK, non-13
-  // CFC0) that are discovery-frontier work rather than decode holes.
+  // under HW-IRQ-001/HW-CP0-001; and the six residual stops are gated-row
+  // stops (CACHE, delay-slot BREAK, non-13 CFC0) that remain
+  // discovery-frontier work rather than decode holes.
   constexpr std::size_t kCompletedRoots = 105U;
   constexpr std::size_t kUnplannedRoots = 0U;
-  constexpr std::size_t kResidualStops = 23U;
-  constexpr std::size_t kGateBlockedRoots = 41U;
+  constexpr std::size_t kResidualStops = 6U;
+  constexpr std::size_t kGateBlockedRoots = 58U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
         const auto at = diagnostic.find("decode gate at ");
@@ -908,7 +908,7 @@ void rooted_block_planning() {
         "linear file bound invented a rooted block end");
 
   auto unsupported = loaded;
-  put_word(unsupported.segments[0], 0U, 0x20420001U);
+  put_word(unsupported.segments[0], 0U, 0xffffffffU);
   auto unsupported_catalog = pd::catalog_prx_entries(
       unsupported, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(pd::plan_rooted_main_block(unsupported, unsupported_catalog, kBase,
@@ -918,7 +918,7 @@ void rooted_block_planning() {
 
   auto unsafe = loaded;
   put_word(unsafe.segments[0], 0U, 0x0e204010U);
-  put_word(unsafe.segments[0], 1U, 0x20420001U);
+  put_word(unsafe.segments[0], 1U, 0xffffffffU);
   auto unsafe_catalog = pd::catalog_prx_entries(
       unsafe, pd::PrxEntryCore::Main, pd::PrxEntryProfile::Main);
   check(pd::plan_rooted_main_block(unsafe, unsafe_catalog, kBase,

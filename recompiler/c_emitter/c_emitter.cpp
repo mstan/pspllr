@@ -324,6 +324,7 @@ static CEmitResult process_main_block_c(
         instruction.immediate =
             static_cast<std::int32_t>(decoded.operands[2].raw);
         break;
+      case pisa::InstructionId::kAddi:
       case pisa::InstructionId::kAddiu:
       case pisa::InstructionId::kSlti:
       case pisa::InstructionId::kSltiu:
@@ -380,8 +381,12 @@ static CEmitResult process_main_block_c(
         instruction.bit_lsb = static_cast<std::uint8_t>(lsb);
         break;
       }
+      case pisa::InstructionId::kClz:
+      case pisa::InstructionId::kClo:
       case pisa::InstructionId::kSeb:
       case pisa::InstructionId::kSeh:
+      case pisa::InstructionId::kBitrev:
+      case pisa::InstructionId::kWsbh:
       // WSBW is the other (source, destination) unary in this family. The field
       // named rs here is the encoding's rt: these hold the *source* register,
       // which is what the name records.
@@ -406,6 +411,7 @@ static CEmitResult process_main_block_c(
       case pisa::InstructionId::kMin:
       case pisa::InstructionId::kSllv:
       case pisa::InstructionId::kSrlv:
+      case pisa::InstructionId::kRotrv:
       case pisa::InstructionId::kSrav:
       case pisa::InstructionId::kSlt:
       case pisa::InstructionId::kSltu:
@@ -562,6 +568,12 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kWsbw ||
             instruction.id == pisa::InstructionId::kAdd ||
             instruction.id == pisa::InstructionId::kSub ||
+            instruction.id == pisa::InstructionId::kAddi ||
+            instruction.id == pisa::InstructionId::kRotrv ||
+            instruction.id == pisa::InstructionId::kClz ||
+            instruction.id == pisa::InstructionId::kClo ||
+            instruction.id == pisa::InstructionId::kBitrev ||
+            instruction.id == pisa::InstructionId::kWsbh ||
             cop1_transport_row(instruction.id) ||
             cop0_read_row(instruction.id) ||
             cop0_control_row(instruction);
@@ -648,11 +660,17 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kMtic ||
                instruction.id == pisa::InstructionId::kRotr ||
                instruction.id == pisa::InstructionId::kWsbw ||
-               instruction.id == pisa::InstructionId::kAdd ||
-               instruction.id == pisa::InstructionId::kSub ||
-               cop1_transport_row(instruction.id) ||
-               cop0_read_row(instruction.id) ||
-            cop0_control_row(instruction);
+                instruction.id == pisa::InstructionId::kAdd ||
+                instruction.id == pisa::InstructionId::kSub ||
+                instruction.id == pisa::InstructionId::kAddi ||
+                instruction.id == pisa::InstructionId::kRotrv ||
+                instruction.id == pisa::InstructionId::kClz ||
+                instruction.id == pisa::InstructionId::kClo ||
+                instruction.id == pisa::InstructionId::kBitrev ||
+                instruction.id == pisa::InstructionId::kWsbh ||
+                cop1_transport_row(instruction.id) ||
+                cop0_read_row(instruction.id) ||
+                cop0_control_row(instruction);
       };
 
   std::size_t terminal_index = words.size();
@@ -771,7 +789,7 @@ static CEmitResult process_main_block_c(
                     "MOVZ, MOVN, "
                     "MAX, MIN, SEB, SEH, WSBW, ROTR, SLLV, SRLV, SRAV, "
                     "SLTI, SLTIU, "
-                    "SLT, SLTU, SUBU, ADD, SUB, "
+                    "SLT, SLTU, SUBU, ADD, SUB, ADDI, ROTRV, CLZ, CLO, BITREV, WSBH, "
                     "LUI, scalar HI/LO arithmetic, LB, LBU, LH, LHU, LWL, LWR, "
                     "LW, SB, SH, SWL, SWR, SW, LWC1, SWC1, or a COP1 "
                     "transport or scalar row (MFC1, MTC1, MOV.S, CFC1 from "
@@ -1134,11 +1152,13 @@ static CEmitResult process_main_block_c(
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;
         }
-        // ADD and SUB are guarded rather than inlined like ADDU and SUBU,
-        // because they can trap on signed overflow and the runtime owns that
-        // decision along with the decline that hands entry to the interpreter.
+        // ADD, SUB, and ADDI are guarded rather than inlined like ADDU and
+        // SUBU, because they can trap on signed overflow and the runtime owns
+        // that decision along with the decline that hands entry to the
+        // interpreter.
         if (instruction.id == pisa::InstructionId::kAdd ||
-            instruction.id == pisa::InstructionId::kSub) {
+            instruction.id == pisa::InstructionId::kSub ||
+            instruction.id == pisa::InstructionId::kAddi) {
           source << indent
                  << "if (!psprecomp_compiled_execute_main_trapping_arith(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
@@ -1287,6 +1307,7 @@ static CEmitResult process_main_block_c(
                     "exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSllv ||
                    instruction.id == pisa::InstructionId::kSrlv ||
+                   instruction.id == pisa::InstructionId::kRotrv ||
                    instruction.id == pisa::InstructionId::kSrav) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
                  << static_cast<unsigned>(instruction.rt)
@@ -1302,6 +1323,10 @@ static CEmitResult process_main_block_c(
             source << "left << (right & UINT32_C(31))";
           } else if (instruction.id == pisa::InstructionId::kSrlv) {
             source << "left >> (right & UINT32_C(31))";
+          } else if (instruction.id == pisa::InstructionId::kRotrv) {
+            source << "(right & UINT32_C(31)) == UINT32_C(0) ? left : "
+                      "(left >> (right & UINT32_C(31))) | "
+                      "(left << (UINT32_C(32) - (right & UINT32_C(31))))";
           } else {
             source << "(right & UINT32_C(31)) == UINT32_C(0) ? left : "
                       "(left >> (right & UINT32_C(31))) | "
@@ -1369,6 +1394,36 @@ static CEmitResult process_main_block_c(
                  << static_cast<unsigned>(instruction.bit_lsb)
                  << "U) & " << hex32(mask)
                  << "), exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kBitrev) {
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent
+                 << "right = ((left & UINT32_C(0x55555555)) << 1U) | "
+                    "((left >> 1U) & UINT32_C(0x55555555));\n"
+                 << indent
+                 << "right = ((right & UINT32_C(0x33333333)) << 2U) | "
+                    "((right >> 2U) & UINT32_C(0x33333333));\n"
+                 << indent
+                 << "right = ((right & UINT32_C(0x0f0f0f0f)) << 4U) | "
+                    "((right >> 4U) & UINT32_C(0x0f0f0f0f));\n"
+                 << indent
+                 << "right = ((right & UINT32_C(0x00ff00ff)) << 8U) | "
+                    "((right >> 8U) & UINT32_C(0x00ff00ff));\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, (right << 16U) | (right >> 16U), exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kWsbh) {
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, ((left & UINT32_C(0xff00ff00)) >> 8U) | "
+                    "((left & UINT32_C(0x00ff00ff)) << 8U), exit)) "
+                    "return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kWsbw) {
           // Full 32-bit byte reversal, transcribed from the interpreter's
           // unary family rather than expressed as two WSBH halves.
@@ -1383,6 +1438,22 @@ static CEmitResult process_main_block_c(
                     "((left & UINT32_C(0x00ff0000)) >> 8U) | "
                     "((left & UINT32_C(0xff000000)) >> 24U)"
                  << ", exit)) return 0;\n";
+        } else if (instruction.id == pisa::InstructionId::kClz ||
+                   instruction.id == pisa::InstructionId::kClo) {
+          source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "
+                 << static_cast<unsigned>(instruction.rs)
+                 << "U, &left, exit)) return 0;\n"
+                 << indent << "right = UINT32_C(0);\n"
+                 << indent
+                 << "while (right < UINT32_C(32) && (((left >> "
+                    "(UINT32_C(31) - right)) & UINT32_C(1)) "
+                 << (instruction.id == pisa::InstructionId::kClz ? "=="
+                                                                 : "!=")
+                 << " UINT32_C(0))) ++right;\n"
+                 << indent << "if (!psprecomp_compiled_write_gpr(\n"
+                 << indent << "        runtime, "
+                 << static_cast<unsigned>(instruction.rd)
+                 << "U, right, exit)) return 0;\n";
         } else if (instruction.id == pisa::InstructionId::kSeb ||
                    instruction.id == pisa::InstructionId::kSeh) {
           source << indent << "if (!psprecomp_compiled_read_gpr(runtime, "

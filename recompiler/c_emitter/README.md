@@ -32,7 +32,8 @@ coverage.
 fixture-shaped checkpoint. It accepts one to 128 words with exact grammar
 
 ```text
-A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ADDIU | ADDU | SUBU
+A   = SLL | SRL | SRA | SLLV | SRLV | SRAV | ROTRV | CLZ | CLO
+    | BITREV | WSBH | ADDIU | ADDU | SUBU
     | AND | ANDI | OR | ORI | NOR | XOR | XORI | MOVZ | MOVN
     | MAX | MIN | SLTI | SLTIU | SLT | SLTU | EXT | INS | SEB | SEH | LUI
     | MFHI | MTHI | MFLO | MTLO | MULT | MULTU | MADD | MADDU
@@ -45,7 +46,7 @@ T   = MFC1 | MTC1 | MOV.S | CTC1 FCR0
     | TRUNC.W.S | CEIL.W.S | FLOOR.W.S | CVT.W.S | CVT.S.W
     | ADD.S | SUB.S | MUL.S | DIV.S | SQRT.S | CTC1 FCR31
 K   = MFC0 (Status | Cause | EPC | EBase | ErrorEPC)
-G   = ADD | SUB                      (signed-overflow trapping)
+G   = ADD | SUB | ADDI               (signed-overflow trapping)
 L   = A | T | K | G | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
     | BGTZ | BLEZ | BEQ | BNE | BC1F | BC1T

@@ -99,4 +99,3 @@ Run the following at start of each coding day:
 Then begin with one small, reversible change and report assumptions, risk, and
 the first expected failing gate.
 ```
-

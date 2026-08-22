@@ -147,7 +147,8 @@ struct CMainBlockPlanResult final {
 // refused as a delay by design (a barrier revoking authority mid-transfer is
 // an unspecified contract).
 // Linear instructions are SLL (with the zero word optimized as NOP), SRL,
-// SRA, SLLV, SRLV, SRAV, ADDIU, ADDU, SUBU, AND, ANDI, OR, ORI, NOR, XOR,
+// SRA, SLLV, SRLV, SRAV, ROTRV, CLZ, CLO, BITREV, WSBH, ADDIU, ADDU, SUBU,
+// AND, ANDI, OR, ORI, NOR, XOR,
 // XORI, EXT, INS, MOVZ, MOVN, MAX, MIN, SEB, SEH, SLTI, SLTIU, SLT, SLTU,
 // LUI,
 // the scalar HI/LO family (MFHI, MTHI, MFLO, MTLO, MULT, MULTU, MADD,
@@ -170,7 +171,8 @@ struct CMainBlockPlanResult final {
 // overflow the runtime declines with the captured fetch retained so the
 // interpreter performs the architectural entry, rather than the compiled tier
 // transcribing COP0 exception sequencing a second time. Their non-trapping
-// ADDU and SUBU counterparts stay inline. Terminals are J, JAL, JR, JALR,
+// ADDU and SUBU counterparts stay inline, and ADDI joins the same trapping
+// guard with its sign-extended immediate operand. Terminals are J, JAL, JR, JALR,
 // BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
