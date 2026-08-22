@@ -893,6 +893,29 @@ parked in `PLAN.md` section 8 (delay-slot `break` 6, delay-slot `sync` 1,
 window-exhausted 2), plus one undecoded lowio word (`0x4003b000`). No plain
 instruction-lowering admission remains on this frontier.
 
+The COP0 control-bank tranche admits the two software-pinned rows. CFC0/CTC0
+promote to executable with one firmware-pinned executed index: control 13 is
+uOFW's `COP0_CTRL_IS_INTERRUPT`, which the kernel itself maintains as an
+interrupt-context counter (IntrManInit zeroes it; the interrupt vector
+read-modify-writes it around dispatch; `sceKernelIsIntrContext` returns it
+verbatim), so it is a plain read/write latch stored in
+`CpuState::cop0.interrupt_context` with no hardware side effects, while every
+other index faults closed in the interpreter and stays rejected by the emitter
+grammar so census attribution keeps pointing at HW-COP0CTL-001. The new exact
+MFC0-from-register-22 row returns CPU ID (0 = Main, 1 = Media Engine) from
+uOFW's `COP0_STATE_CPUID`, corroborated by pspsdk's `0x4000B000` plain-module
+check. Both directions lower through one guarded
+`psprecomp_compiled_execute_main_cop0_control` call behind the CU0 User gate,
+with the CTC0 write staged like HI/LO for all-or-nothing retirement.
+Measured against the same corpus, blocked roots fell **66 to 20** and planned
+roots rose 12,885 to 12,931 with zero unattributed; threadman.prx plans all
+169 catalog roots with 104 full closures. The remainder is exactly the
+non-lowering population: hardware-gated rows (`cache` 7 under HW-CACHE-001,
+one non-13 `cfc0` and one non-13 `ctc0` word plus `mtc0_status`/`mfc0_count`
+under HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the parked PLAN section-8
+block-shape decisions (delay-slot `break` 6, delay-slot `sync` 1, window-
+exhausted 2).
+
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is
 selected by coherent PC/delay context. Implementation 327 executes the main

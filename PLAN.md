@@ -1669,6 +1669,22 @@ remainder is hardware-queued (`cfc0` 46, `cache` 7, `ctc0` 1, `mfc0_count` 1,
 `break` 6, delay-slot `sync` 1, `<window-exhausted>` 2), and one undecoded
 lowio word (`0x4003b000`). No plain instruction-lowering admission remains on
 this frontier.
+The COP0 control-bank tranche then admits the two software-pinned rows:
+CFC0/CTC0 execute for control index 13 only -- uOFW's COP0_CTRL_IS_INTERRUPT,
+which firmware maintains itself as an interrupt-context counter, proving a
+plain read/write latch with no hardware side effects for that index while the
+other 31 indices fail closed at execution and stay grammar-rejected so census
+attribution keeps pointing at HW-COP0CTL-001 -- and a new exact MFC0-from-
+register-22 row returns CPU ID (0 = Main, 1 = ME) per uOFW's COP0_STATE_CPUID,
+corroborated by pspsdk's `0x4000B000` plain-module check. CTC0 writes stage
+like HI/LO for all-or-nothing retirement; both directions lower through one
+guarded control-bank call behind the CU0 User gate; threadman.prx plans 169/
+169 roots with 104 full closures. Blocked roots fall **66 to 20** -- planned
+12,931, zero unattributed at both measurements. The remainder is exactly the
+non-lowering population: hardware-gated rows (`cache` 7 under HW-CACHE-001,
+non-13 `cfc0`/`ctc0` indices 2 and `mtc0_status`/`mfc0_count` 2 under
+HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the parked section-8 block-shape
+decisions (delay-slot `break` 6, delay-slot `sync` 1, `<window-exhausted>` 2).
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a

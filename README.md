@@ -173,10 +173,12 @@ runtime-owned state and corpus-unrepresented operand classes declining to
 captured-fetch interpreter replay (`HW-FPU-001`/`002`/`003`). The four
 executable COP1 branches `BC1F`/`BC1T`/`BC1FL`/`BC1TL` then join the grammar
 as terminals through the guarded control and likely-branch operations, gated
-on `Status.CU1`. Blocked firmware roots fall 168 to 66 with zero
-unattributed; the entire remainder is hardware-queued, parked block-shape
-decisions, or one undecoded word, so no plain instruction-lowering admission
-remains on this frontier.
+on `Status.CU1`. The COP0 control bank then admits its two software-pinned
+rows: CFC0/CTC0 execute control index 13 (firmware's interrupt-context latch,
+all other indices failing closed) and MFC0-from-22 returns the CPU ID. Blocked
+firmware roots fall 168 to 20 with zero unattributed; everything remaining is
+hardware-queued or a parked block-shape decision, so no plain
+instruction-lowering admission remains on this frontier.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
