@@ -41,12 +41,16 @@ M   = LB | LBU | LH | LHU | LWL | LWR | LW | SB | SH | SWL | SWR | SW
     | LWC1 | SWC1
 T   = MFC1 | MTC1 | MOV.S | CTC1 FCR0
     | CFC1 (FCR0 | FCR25 | FCR26 | FCR27 | FCR28 | FCR31)
+    | ABS.S | NEG.S | C.cond.S (all 16 predicates)
+    | TRUNC.W.S | CEIL.W.S | FLOOR.W.S | CVT.W.S | CVT.S.W
+    | ADD.S | SUB.S | MUL.S | DIV.S | SQRT.S | CTC1 FCR31
 K   = MFC0 (Status | Cause | EPC | EBase | ErrorEPC)
 G   = ADD | SUB                      (signed-overflow trapping)
 L   = A | T | K | G | M
 C   = J | JAL | JR | JALR | BLTZ | BGEZ | BLTZAL | BGEZAL
-    | BGTZ | BLEZ | BEQ | BNE
+    | BGTZ | BLEZ | BEQ | BNE | BC1F | BC1T
 CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
+    | BC1FL | BC1TL
 X   = SYSCALL | BREAK
 S   = SYNC
 D   = zero-word NOP | A | T | K | G
@@ -79,9 +83,12 @@ against the complete topology before source generation starts, so failure
 never exposes a partial C translation.
 
 Generated `M` instructions call exact guarded Main memory operations, one
-guarded runtime call per instruction. Non-likely terminal control calls one exact guarded Main control
-operation. `BEQL` and
-`BNEL` call a separate exact operation which returns a taken-delay decision
+guarded runtime call per instruction. Non-likely terminal control — including
+the COP1 branches `BC1F` and `BC1T`, whose FCC0 condition is read inside the
+runtime behind a `Status.CU1` gate — calls one exact guarded Main control
+operation. `BEQL`,
+`BNEL`, `BC1FL`, and
+`BC1TL` call a separate exact operation which returns a taken-delay decision
 only after atomically retiring the live branch; generated C lexically guards
 the delay fetch and body with that decision. The not-taken route annuls the
 delay without fetching it. Those calls receive only the runtime, instruction

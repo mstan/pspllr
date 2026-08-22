@@ -867,6 +867,32 @@ the terminal/delay and likely-annul machinery rather than this transport shape.
 The hardware-queued `cfc0`/`cache` groups stay gated on `HW-COP0CTL-001`/
 `HW-CACHE-001`.
 
+The COP1-branch terminal tranche then admits all four executable `BC1F/T/FL/
+TL` forms into the general Main block grammar. `BC1F` and `BC1T` are non-
+likely terminals lowering through the guarded
+`psprecomp_compiled_execute_main_control` operation; `BC1FL` and `BC1TL`
+lower through the guarded `psprecomp_compiled_execute_main_likely_branch`
+operation with the same atomic taken-delay/annulled-delay contract as
+`BEQL`/`BNEL`. Both operations derive the condition from FCC0 (`fcr31`
+bit 23) with the word's tf bit selecting taken polarity and the signed
+16-bit offset from the live word; generated C supplies no condition or
+target claim. `Status.CU1` gates every form before any condition read or
+control effect, returning the distinct terminal coprocessor-unusable exit so
+the guest exception entry stays in the interpreter. Discovery classifies
+their static successors like the integer branches — `BranchTaken` plus
+`BranchFallthrough` for the non-likely pair, `LikelyBranchTaken` plus
+`LikelyBranchAnnulFallthrough` for the likely pair.
+
+Measured against the same corpus, blocked roots fell **115 to 66** and planned
+roots rose 12,836 to 12,885 with zero unattributed at both measurements. All
+49 BC1-attributed roots cleared without exposing a new first-blocker class:
+the entire remainder is now hardware-queued (`cfc0` 46 under
+`HW-COP0CTL-001`, `cache` 7 under `HW-CACHE-001`, plus one each of `ctc0`,
+`mfc0_count`, and `mtc0_status`) or a block-shape/window decision already
+parked in `PLAN.md` section 8 (delay-slot `break` 6, delay-slot `sync` 1,
+window-exhausted 2), plus one undecoded lowio word (`0x4003b000`). No plain
+instruction-lowering admission remains on this frontier.
+
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is
 selected by coherent PC/delay context. Implementation 327 executes the main

@@ -1653,6 +1653,22 @@ delay-slot `sync`. The dominant remaining actionable class is therefore the
 executable `BC1F/T/FL/TL` branch family at 49 roots — branches need the
 terminal/delay and likely-annul lowering rather than this transport shape;
 `cfc0`/`cache` stay hardware-queued under `HW-COP0CTL-001`/`HW-CACHE-001`.
+The COP1-branch terminal tranche then admits all four executable `BC1` forms:
+`BC1F`/`BC1T` lower through the guarded non-likely control operation and
+`BC1FL`/`BC1TL` through the guarded likely-branch operation with the atomic
+taken/annul delay contract of `BEQL`/`BNEL`. Both derive the FCC0 condition
+(tf polarity) and signed target from the live word, and `Status.CU1` gates
+them before any condition read or control effect, declining to the terminal
+coprocessor-unusable exit so guest exception entry stays in the interpreter.
+Discovery classifies their static successors like the integer branches, with
+likely-specific annul-fallthrough provenance. Blocked roots fall **115 to 66**
+— 12,885 planned, zero unattributed at both measurements — with all 49
+BC1-attributed roots clearing and no new first-blocker class exposed: the
+remainder is hardware-queued (`cfc0` 46, `cache` 7, `ctc0` 1, `mfc0_count` 1,
+`mtc0_status` 1), block-shape/window decisions parked in section 8 (delay-slot
+`break` 6, delay-slot `sync` 1, `<window-exhausted>` 2), and one undecoded
+lowio word (`0x4003b000`). No plain instruction-lowering admission remains on
+this frontier.
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a

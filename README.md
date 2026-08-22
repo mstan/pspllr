@@ -170,10 +170,13 @@ The general Main block grammar then admits every executable scalar-COP1 row —
 `ADD.S`/`SUB.S`/`MUL.S`/`DIV.S`/`SQRT.S`, and `CTC1`-to-FCR31 — through the
 same guarded transport call, with all operands derived from the live word and
 runtime-owned state and corpus-unrepresented operand classes declining to
-captured-fetch interpreter replay (`HW-FPU-001`/`002`/`003`). Blocked
-firmware roots fall 168 to 115 with zero unattributed, exposing the
-executable `BC1F/T/FL/TL` branch family (49 roots) as the next dominant
-emitter frontier ahead of the hardware-queued `cfc0`/`cache` groups.
+captured-fetch interpreter replay (`HW-FPU-001`/`002`/`003`). The four
+executable COP1 branches `BC1F`/`BC1T`/`BC1FL`/`BC1TL` then join the grammar
+as terminals through the guarded control and likely-branch operations, gated
+on `Status.CU1`. Blocked firmware roots fall 168 to 66 with zero
+unattributed; the entire remainder is hardware-queued, parked block-shape
+decisions, or one undecoded word, so no plain instruction-lowering admission
+remains on this frontier.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable
