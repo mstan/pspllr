@@ -826,7 +826,7 @@ void rooted_block_planning() {
         "planned request emission differs from the exact direct request");
 
   pr::CMainBlockRequest prefix_bound{
-      std::vector<std::uint32_t>(126U, 0x24420001U), kBase,
+      std::vector<std::uint32_t>(254U, 0x24420001U), kBase,
       emitter_identity("prefix_bound"), false, 0U};
   check(pr::plan_main_block_prefix(prefix_bound).needs_more_words,
         "rooted prefix planner closed with terminal-plus-delay capacity");
@@ -834,10 +834,10 @@ void rooted_block_planning() {
   const auto exhausted_prefix = pr::plan_main_block_prefix(prefix_bound);
   check(!exhausted_prefix.succeeded() &&
             !exhausted_prefix.needs_more_words,
-        "127 linear words requested an impossible terminal plus delay");
+        "255 linear words requested an impossible terminal plus delay");
   prefix_bound.words.back() = 0x0e204010U;
   check(pr::plan_main_block_prefix(prefix_bound).needs_more_words,
-        "127-word prefix ending in a terminal did not request its delay");
+        "255-word prefix ending in a terminal did not request its delay");
 
   pr::CMainBlockRequest near_wrap{
       {0x24420001U}, 0xfffffff8U, emitter_identity("near_wrap"), false, 0U};

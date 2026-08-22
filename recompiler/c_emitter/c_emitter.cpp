@@ -244,13 +244,13 @@ static CEmitResult process_main_block_c(
     std::optional<CMainTerminalEvidence>* const terminal_evidence,
     const std::vector<CMainSharedEntry>* const shared_entries) {
   if (terminal_evidence != nullptr) terminal_evidence->reset();
-  constexpr std::size_t kMaximumInstructionCount = 128U;
+  constexpr std::size_t kMaximumInstructionCount = 256U;
   const auto& words = request.words;
   const auto base_pc = request.base_pc;
   const auto& identity = request.identity;
   if (words.empty() || words.size() > kMaximumInstructionCount) {
     return reject(CEmitStatus::InvalidRequest, base_pc, 0U,
-                  "Main block emission requires between 1 and 128 "
+                  "Main block emission requires between 1 and 256 "
                   "instructions");
   }
   if ((base_pc & 3U) != 0U ||
@@ -1576,7 +1576,7 @@ CMainBlockPlanResult plan_main_block_prefix(
     return plan;
   }
   const auto maximum =
-      std::min<std::size_t>(available.words.size(), 128U);
+      std::min<std::size_t>(available.words.size(), 256U);
   bool terminal_needs_delay = false;
   for (std::size_t count = 1U; count <= maximum; ++count) {
     CMainBlockRequest candidate = available;
@@ -1614,7 +1614,7 @@ CMainBlockPlanResult plan_main_block_prefix(
        available.base_pc) /
       4U;
   plan.needs_more_words =
-      maximum + required_words <= 128U &&
+      maximum + required_words <= 256U &&
       maximum + required_words <= address_capacity;
   return plan;
 }

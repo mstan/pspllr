@@ -606,23 +606,23 @@ void test_general_main_block_emitter() {
     }
   }
 
-  std::vector<std::uint32_t> maximum(128U, addiu(2U, 2U, 1));
+  std::vector<std::uint32_t> maximum(256U, addiu(2U, 2U, 1));
   const auto maximum_result = precomp::emit_main_block_c(
-      main_block_request(maximum, "general_main_128"));
+      main_block_request(maximum, "general_main_256"));
   check(maximum_result.succeeded(), maximum_result.diagnostic.message);
   check(count_occurrences(maximum_result.source,
-                          "psprecomp_compiled_begin_instruction") == 128U &&
+                          "psprecomp_compiled_begin_instruction") == 256U &&
             count_occurrences(maximum_result.source,
-                              "psprecomp_compiled_retire_linear") == 128U,
-        "128-word general Main block was not emitted completely");
+                              "psprecomp_compiled_retire_linear") == 256U,
+        "256-word general Main block was not emitted completely");
 
   maximum.push_back(addiu(2U, 2U, 1));
   expect_main_block_rejection(
-      main_block_request(maximum, "general_main_129"),
-      precomp::CEmitStatus::InvalidRequest, "between 1 and 128");
+      main_block_request(maximum, "general_main_257"),
+      precomp::CEmitStatus::InvalidRequest, "between 1 and 256");
   expect_main_block_rejection(
       main_block_request({}, "general_main_empty"),
-      precomp::CEmitStatus::InvalidRequest, "between 1 and 128");
+      precomp::CEmitStatus::InvalidRequest, "between 1 and 256");
 
   const auto lui_delay = precomp::emit_main_block_c(
       main_block_request({direct_j(0x08809000U), lui(2U, 1U)},

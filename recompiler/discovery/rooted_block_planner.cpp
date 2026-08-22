@@ -792,7 +792,7 @@ RootedMainBlockPlan plan_rooted_main_block(
                   "entry is outside its aligned file-backed extent");
   }
   const auto available_words = std::min<std::size_t>(
-      (segment->file_size - offset) / 4U, 128U);
+      (segment->file_size - offset) / 4U, 256U);
   if (available_words == 0U) {
     return reject(RootedBlockPlanStatus::InvalidBlock,
                   "entry has no complete file-backed instruction window");
@@ -986,7 +986,7 @@ RootedChildBlockPlan plan_authoritative_child(
         "candidate lacks consistent offline file-backed storage");
   }
   const auto available_words = std::min<std::size_t>(
-      (segment->file_size - offset) / 4U, 128U);
+      (segment->file_size - offset) / 4U, 256U);
   if (available_words == 0U) {
     return reject_child(
         RootedChildBlockPlanStatus::InvalidCandidate,

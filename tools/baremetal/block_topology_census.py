@@ -24,7 +24,7 @@ DELAYED_CONTROLS = frozenset((
     "jump_register",
     "call_register",
 ))
-MAXIMUM_BLOCK_WORDS = 128
+MAXIMUM_BLOCK_WORDS = 256
 
 
 class MainDecoder:

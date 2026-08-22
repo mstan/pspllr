@@ -1685,6 +1685,24 @@ non-lowering population: hardware-gated rows (`cache` 7 under HW-CACHE-001,
 non-13 `cfc0`/`ctc0` indices 2 and `mtc0_status`/`mfc0_count` 2 under
 HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the parked section-8 block-shape
 decisions (delay-slot `break` 6, delay-slot `sync` 1, `<window-exhausted>` 2).
+The two parked section-8 decisions are then resolved. SYSCALL/BREAK become
+legal branch delay slots -- the exception enters with EPC at the owning branch
+and Cause.BD set, which the interpreter and the dedicated exception operation
+already derive from the live frontier, so only the grammar shape was missing;
+under a likely branch the exception stays inside the taken-delay guard, and
+SYNC remains refused as a delay by design because a barrier revoking dispatch
+authority mid-transfer is an unspecified contract. The general Main block
+bound moves from 128 to 256 instructions across all seven literal copies
+(emitter constant and message, prefix-planner growth cap and needs-more-words
+arithmetic, rooted planner root and child windows, Python census constant),
+with the emitter and planner bounds moving together as the recorded decision
+requires. threadman closures rise 105 to 105+; blocked roots fall **14 to 13**
+-- planned 12,938, zero unattributed -- clearing exactly the one real root the
+earlier measurement predicted (its terminal sits nine words past 128); the
+surviving `<window-exhausted>` entry is the ~17k-zero-word placeholder body no
+bound reaches. Every remaining blocked root is now hardware-gated or refused
+by recorded design: the census frontier holds no further instruction-lowering
+or block-shape admission.
 Within `threadman.prx` specifically, `SYNC` was the largest remaining actionable
 group and was a compiled-ABI question rather than a hardware one: executable in
 the interpreter, but rejected by the generic compiled begin/retire ABI because a
@@ -2539,6 +2557,9 @@ would otherwise have to rediscover each one.
   the owning branch and `Cause.BD`. The 128-instruction block bound blocks one
   real, complete function whose terminal sits nine words past it; the window and
   the bound must move together.
+  Both were resolved on 2026-08-21: delay-slot SYSCALL/BREAK are admitted by the
+  general grammar (SYNC stays refused as a delay by design), and the bound moved
+  to 256 across all seven literal copies, clearing the one predicted root.
 - **The 128 bound, costed.** It is six independent literal copies, not one shared
   constant: `c_emitter.cpp` at the `kMaximumInstructionCount` definition, its
   rejection message, the prefix planner's growth cap and its `needs_more_words`

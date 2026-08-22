@@ -52,7 +52,7 @@ class BlockTopologyCensusTest(unittest.TestCase):
         self.assertEqual(report["grammar"], {
             "body": ["sll", "addiu", "addu", "lui", "lw", "sw"],
             "delay": ["raw-zero-nop", "addiu", "addu", "lui"],
-            "maximum_block_words": 128,
+            "maximum_block_words": 256,
             "terminal": ["beq", "bne", "j", "jal", "jalr", "jr"],
         })
 
