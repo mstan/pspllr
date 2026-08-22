@@ -310,9 +310,11 @@ int psprecomp_compiled_execute_main_trapping_arith(
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
  * Executes and retires one guarded Main-CPU COP0 control read: MFC0 from
- * Status, Cause, EPC, EBase, or ErrorEPC. The runtime derives the destination
- * register from the validated live word and reads the control value from its
- * own COP0 state, so no COP0 value crosses the compiled ABI.
+ * Status, Cause, EPC, EBase, ErrorEPC, or the CPU ID register 22. The runtime
+ * derives the destination register from the validated live word and reads the
+ * control value from its own COP0 state, so no COP0 value crosses the
+ * compiled ABI; the CPU ID derives from the dispatch core (0 = Main,
+ * 1 = Media Engine, per uOFW's COP0_STATE_CPUID).
  *
  * Status.CU0 gates User execution only; kernel code reaches the control bank
  * regardless, so privilege is decided before the bit is consulted. A User read
@@ -327,6 +329,23 @@ int psprecomp_compiled_execute_main_trapping_arith(
  * transcription of the read contract above.
  */
 int psprecomp_compiled_execute_main_cop0_read(
+    PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
+    PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
+/*
+ * Executes and retires one guarded Main-CPU COP0 control-bank access: CFC0
+ * from, or CTC0 to, control index 13 only -- uOFW's COP0_CTRL_IS_INTERRUPT,
+ * which firmware maintains itself as an interrupt-context counter, so it is
+ * a plain read/write latch with no hardware side effects. Any other control
+ * index declines with the captured fetch retained so the interpreter takes
+ * its identical fail-closed fault; the emitter admits only index 13 in the
+ * first place. The CTC0 write stages like HI/LO and commits atomically with
+ * retirement.
+ *
+ * Status.CU0 gates User execution exactly like the COP0 state-read operation:
+ * a User access with CU0 clear returns the terminal COPROCESSOR_UNUSABLE exit
+ * with detail 0; an indeterminate privilege is a terminal INVALID_CPU_STATE.
+ */
+int psprecomp_compiled_execute_main_cop0_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*

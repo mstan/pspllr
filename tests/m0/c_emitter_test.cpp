@@ -995,6 +995,36 @@ void test_general_main_block_emitter() {
           "BC1TL terminal did not lower to the guarded likely-branch call");
   }
 
+  // The COP0 control-bank rows are linear body and safe-delay instructions,
+  // admitted only for control index 13 (uOFW's COP0_CTRL_IS_INTERRUPT): both
+  // directions lower to the one guarded control-bank call, while any other
+  // index stays rejected so census attribution keeps pointing at the
+  // hardware-queued rows. Generated C supplies no control-index claim.
+  {
+    constexpr std::uint32_t kCfc0Ctrl13 = UINT32_C(0x40426800);
+    constexpr std::uint32_t kCtc0Ctrl13 = UINT32_C(0x40c26800);
+    constexpr std::uint32_t kCfc0Ctrl12 = UINT32_C(0x40426000);
+    const auto cfc0_body = precomp::emit_main_block_c(
+        main_block_request({kCfc0Ctrl13}, "general_cfc0_ctrl13_body"));
+    const auto ctc0_delay = precomp::emit_main_block_c(
+        main_block_request({direct_jal(0x08809000U), kCtc0Ctrl13},
+                           "general_ctc0_ctrl13_delay"));
+    check(cfc0_body.succeeded() &&
+              count_occurrences(
+                  cfc0_body.source,
+                  "psprecomp_compiled_execute_main_cop0_control") == 1U,
+          "CFC0 index-13 did not lower to exactly one guarded call");
+    check(ctc0_delay.succeeded() &&
+              count_occurrences(
+                  ctc0_delay.source,
+                  "psprecomp_compiled_execute_main_cop0_control") == 1U,
+          "CTC0 index-13 delay did not lower to exactly one guarded call");
+    const auto cfc0_ctrl12 = precomp::emit_main_block_c(
+        main_block_request({kCfc0Ctrl12}, "general_cfc0_ctrl12_body"));
+    check(!cfc0_ctrl12.succeeded(),
+          "general Main block admitted an unmodeled control index");
+  }
+
   // SYNC is a terminal because its memory-ordering barrier revokes the block's
   // own dispatch authority. It must be the final instruction, and the barrier
   // operation is the block epilogue: no psprecomp_compiled_leave may follow it,
@@ -1317,32 +1347,29 @@ void test_general_main_block_emitter() {
         "general Main INS unpredictable-range delay rejection lost the "
         "offending PC or word");
 
-  // CFC0 (COP0 control-from, rs=2) is recognized by the ISA table but
-  // marked recognized_unimplemented in recompiler/isa/allegrex_isa.py, so
-  // it is genuinely still unsupported today -- exactly what currently
-  // blocks firmware discovery. Canonical firmware word: COP0 rs=2 (CFC0),
-  // rt=5, rd=13. Confirmed by running this test: CFC0 is recognized by
-  // decode but fails the executable canonical decode gate before ever
-  // reaching the general Main block linear-instruction predicate, so the
-  // observed status is DecodeRejected with "block instruction failed the
-  // executable canonical decode gate" (not UnsupportedInstruction /
-  // "linear instruction is outside the general Main block slice", which
-  // was this file's prior, now-incorrect, assumption for INS).
-  expect_main_block_rejection(
-      main_block_request(
-          {0x40456800U}, "general_cfc0_unsupported_body"),
-      precomp::CEmitStatus::DecodeRejected,
-      "block instruction failed the executable canonical decode gate");
-  const auto cfc0_unsupported_body = precomp::emit_main_block_c(
-      main_block_request(
-          {0x40456800U}, "general_cfc0_body_evidence"));
-  check(!cfc0_unsupported_body.succeeded() &&
-            cfc0_unsupported_body.status ==
-                precomp::CEmitStatus::DecodeRejected &&
-            cfc0_unsupported_body.diagnostic.pc == UINT32_C(0x08808000) &&
-            cfc0_unsupported_body.diagnostic.raw_word ==
-                UINT32_C(0x40456800),
-        "general Main CFC0 rejection lost the offending PC or word");
+  // CFC0 (COP0 control-from, rs=2) was promoted with the COP0 control-bank
+  // tranche: control index 13 -- uOFW's COP0_CTRL_IS_INTERRUPT, the word that
+  // used to block firmware discovery here -- lowers through the guarded
+  // cop0_control call, while any other index stays outside the general Main
+  // block slice so census attribution keeps pointing at the hardware-queued
+  // rows. The runtime re-derives the index and declines non-13 words, so the
+  // grammar and the operation cannot disagree dangerously.
+  {
+    const auto cfc0_ctrl13 = precomp::emit_main_block_c(
+        main_block_request({0x40456800U}, "general_cfc0_ctrl13_body"));
+    check(cfc0_ctrl13.succeeded() &&
+              count_occurrences(
+                  cfc0_ctrl13.source,
+                  "psprecomp_compiled_execute_main_cop0_control") == 1U,
+        "the firmware CFC0 index-13 word did not lower to exactly one "
+        "guarded control-bank call");
+    const auto cfc0_other = precomp::emit_main_block_c(
+        main_block_request({0x40444000U}, "general_cfc0_ctrl8_body"));
+    check(!cfc0_other.succeeded() &&
+              cfc0_other.diagnostic.raw_word == UINT32_C(0x40444000),
+        "a non-13 COP0 control index was admitted by the general Main "
+        "block grammar");
+  }
 
   const auto subu_delay = precomp::emit_main_block_c(
       main_block_request(

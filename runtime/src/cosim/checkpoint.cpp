@@ -77,6 +77,8 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.exception_base";
   } else if (left.cop0.sccode != right.cop0.sccode) {
     result.field = prefix + ".cop0.sccode";
+  } else if (left.cop0.interrupt_context != right.cop0.interrupt_context) {
+    result.field = prefix + ".cop0.interrupt_context";
   } else if (left.cop1.fcr31 != right.cop1.fcr31) {
     result.field = prefix + ".cop1.fcr31";
   } else if (left.vfpu.source_prefix.raw != right.vfpu.source_prefix.raw) {

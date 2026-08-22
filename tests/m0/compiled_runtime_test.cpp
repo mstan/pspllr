@@ -497,6 +497,7 @@ bool same_architectural_state(const pcpu::CpuState& left,
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
          left.cop0.exception_base == right.cop0.exception_base &&
          left.cop0.sccode == right.cop0.sccode &&
+         left.cop0.interrupt_context == right.cop0.interrupt_context &&
          left.cop1.fpr == right.cop1.fpr &&
          left.cop1.fcr31 == right.cop1.fcr31 &&
          left.vfpu.vpr == right.vfpu.vpr &&
@@ -3604,17 +3605,18 @@ void exact_main_cop1_transport_atomic_tests() {
               entry.name);
   }
 
-  // 4. A genuinely still-recognition-only row (CTC0, the COP0 control write:
-  // its special fields and Main-versus-ME semantics remain hardware-queued)
-  // proves the shared execution gate refuses it before this helper's
-  // membership list is ever consulted, and the captured fetch is retained so
-  // the interpreter can replay the instruction precisely. That gate keys on
-  // ExecutionReadiness, so the guarantee holds for every recognition-only row
-  // regardless of what any helper admits: admitting one by widening a
-  // membership list alone is structurally impossible.
+  // 4. A genuinely still-recognition-only row (MTC0 to Status: the write
+  // mask and interrupt-ordering semantics remain hardware-queued) proves the
+  // shared execution gate refuses it before this helper's membership list is
+  // ever consulted, and the captured fetch is retained so the interpreter can
+  // replay the instruction precisely. That gate keys on ExecutionReadiness,
+  // so the guarantee holds for every recognition-only row regardless of what
+  // any helper admits: admitting one by widening a membership list alone is
+  // structurally impossible. CTC0 used to be this case's example row, but it
+  // is now executable (the control-bank tranche), so MTC0-to-Status stands in.
   {
     constexpr auto pc = UINT32_C(0xac00);
-    constexpr std::uint32_t kCtc0 = UINT32_C(0x40c00000);  // ctc0 zero,$0
+    constexpr std::uint32_t kMtc0Status = UINT32_C(0x40846000);  // mtc0 a0,Status
     auto state = state_at(pc);
     state.cop0.status |= kCoprocessor1Usable;
     state.write_gpr(2U, UINT32_C(0x13572468));
@@ -3622,21 +3624,20 @@ void exact_main_cop1_transport_atomic_tests() {
     TestMemory memory;
     memory.dispatch_enabled = true;
     memory.capture_enabled = true;
-    memory.words[pc] = kCtc0;
+    memory.words[pc] = kMtc0Status;
     PspCompiledRuntime runtime(state, memory, timing, 1U);
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
-          "CTC0 setup did not enter");
-    check(psprecomp_compiled_execute_main_cop1_transport(&runtime, pc,
-                                                         kCtc0,
-                                                         &output) == 0,
-          "recognition-only CTC0 was accepted by the COP1 transport helper");
+          "recognition-only MTC0 setup did not enter");
+    check(psprecomp_compiled_execute_main_cop1_transport(
+              &runtime, pc, kMtc0Status, &output) == 0,
+          "recognition-only MTC0 was accepted by the COP1 transport helper");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
-                  "recognition-only CTC0 exit reason");
+                  "recognition-only MTC0 exit reason");
     check(same_architectural_state(state, before),
-          "refused CTC0 changed architectural state");
+          "refused MTC0 changed architectural state");
     check(memory.capture_pending,
-          "refused CTC0 did not retain the captured fetch for replay");
+          "refused MTC0 did not retain the captured fetch for replay");
   }
 
   // 4b. CTC1 to FCR31 is now one of this helper's admitted rows, so its
@@ -4051,6 +4052,7 @@ void exact_main_cop0_read_atomic_tests() {
   constexpr std::uint32_t kMfc0Epc = UINT32_C(0x40067000);      // mfc0 a2,EPC
   constexpr std::uint32_t kMfc0Ebase = UINT32_C(0x4002c800);    // mfc0 v0,EBase
   constexpr std::uint32_t kMfc0ErrorEpc = UINT32_C(0x4002f000);
+  constexpr std::uint32_t kMfc0Cpuid = UINT32_C(0x4003b000);   // mfc0 v0,$22
   constexpr std::uint32_t kMfc0StatusToZero = UINT32_C(0x40006000);
   // Executable in the ISA but deliberately outside this operation.
   constexpr std::uint32_t kMtc0Epc = UINT32_C(0x40827000);
@@ -4072,7 +4074,7 @@ void exact_main_cop0_read_atomic_tests() {
   // 1. Every admitted control read matches the interpreter exactly, in kernel
   // mode where CU0 does not gate the access.
   const std::uint32_t words[] = {kMfc0Status, kMfc0Cause, kMfc0Epc,
-                                 kMfc0Ebase, kMfc0ErrorEpc};
+                                 kMfc0Ebase, kMfc0ErrorEpc, kMfc0Cpuid};
   std::uint32_t pc = UINT32_C(0xc100);
   for (const auto word : words) {
     pc += UINT32_C(0x100);
@@ -4233,6 +4235,195 @@ void exact_main_cop0_read_atomic_tests() {
                       std::to_string(output.reason));
     check(same_architectural_state(state, before),
           "an inadmissible COP0 word changed architectural state");
+  }
+}
+
+void exact_main_cop0_control_atomic_tests() {
+  // COP0 control-bank accesses, executable only for control index 13
+  // (uOFW's COP0_CTRL_IS_INTERRUPT). rt occupies bits 20:16, the control
+  // index bits 15:11.
+  constexpr std::uint32_t kCfc0Ctrl13 = UINT32_C(0x40426800);  // cfc0 v0,$13
+  constexpr std::uint32_t kCtc0Ctrl13 = UINT32_C(0x40c26800);  // ctc0 v0,$13
+  constexpr std::uint32_t kCfc0Ctrl12 = UINT32_C(0x40426000);  // cfc0 v0,$12
+  constexpr std::uint32_t kMfc0Status = UINT32_C(0x40026000);
+  constexpr std::uint32_t kCoprocessor0Usable = UINT32_C(1) << 28U;
+  constexpr std::uint32_t kUserKsu = UINT32_C(2) << 3U;
+  pcpu::InstructionTiming timing;
+  pcpu::Interpreter interpreter;
+  PspCompiledExitV1 output{};
+
+  const auto seed_latch = [](pcpu::CpuState& state,
+                             const std::uint32_t value) {
+    state.cop0.interrupt_context = value;
+  };
+
+  // 1. Both directions match the interpreter exactly for control index 13,
+  // including the read observing a nonzero kernel-maintained counter and the
+  // write storing the full uninterpreted 32-bit word.
+  for (const bool write : {false, true}) {
+    const auto pc = write ? UINT32_C(0xd200) : UINT32_C(0xd100);
+    const auto word = write ? kCtc0Ctrl13 : kCfc0Ctrl13;
+    const auto seed = [&](pcpu::CpuState& state) {
+      seed_latch(state, UINT32_C(0x00000002));
+      state.write_gpr(2U, write ? UINT32_C(0x13572468) : 0U);
+    };
+    auto expected = state_at(pc);
+    seed(expected);
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = word;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "COP0 control-bank reference did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(pc);
+    seed(compiled);
+    TestMemory memory;
+    memory.words[compiled.pc] = word;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop0_control(
+                  &runtime, compiled.pc, word, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "exact Main COP0 control-bank access did not retire");
+    check(same_architectural_state(compiled, expected) &&
+              memory.load_count == 0U && memory.store_count == 0U &&
+              output.retired_instructions == 1U &&
+              runtime.quiescent_for_handoff(),
+          "exact Main COP0 control-bank access diverged from interpreter");
+  }
+
+  // 2. A control index other than 13 declines with the captured fetch
+  // retained so the dispatcher replays it onto the interpreter's identical
+  // fail-closed fault. Nothing is staged and no architectural effect lands.
+  {
+    constexpr auto pc = UINT32_C(0xd300);
+    auto state = state_at(pc);
+    seed_latch(state, UINT32_C(7));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kCfc0Ctrl12;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "non-13 control-index setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_control(
+              &runtime, pc, kCfc0Ctrl12, &output) == 0,
+          "an unmodeled control index was executed");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "unmodeled control-index exit reason");
+    check(same_architectural_state(state, before),
+          "unmodeled control index left an effect");
+    check(memory.capture_pending,
+          "unmodeled control index did not retain the captured fetch");
+  }
+
+  // 3. The CTC0 latch write stages like HI/LO: a commit that fails in its
+  // faultable section leaves the latch exactly as it found it.
+  {
+    constexpr auto pc = UINT32_C(0xd400);
+    auto state = state_at(pc);
+    seed_latch(state, UINT32_C(1));
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.capture_abandon_rejects = true;
+    memory.words[pc] = kCtc0Ctrl13;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "staged control-write setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_control(
+              &runtime, pc, kCtc0Ctrl13, &output) == 0,
+          "a refused captured-fetch release was accepted by a control write");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_MEMORY_DISPATCH_REJECTED,
+                  "staged control-write commit-failure exit reason");
+    check(same_architectural_state(state, before) &&
+              output.retired_instructions == 0U,
+          "a failed control-bank commit left an effect or retired");
+  }
+
+  // 4. CU0 gates User execution exactly like the COP0 state reads: refused
+  // with CU0 clear in User mode, allowed once CU0 is set.
+  {
+    constexpr auto user_pc = UINT32_C(0xd500);
+    auto state = state_at(user_pc);
+    seed_latch(state, UINT32_C(3));
+    state.cop0.status |= kUserKsu;
+    state.cop0.status &= ~kCoprocessor0Usable;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[user_pc] = kCfc0Ctrl13;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "User control-bank setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_control(
+              &runtime, user_pc, kCfc0Ctrl13, &output) == 0,
+          "a User control-bank access with CU0 clear was accepted");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  "User control-bank exit reason");
+    check(output.detail == 0U &&
+              same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "refused User control-bank access left an effect or authority");
+  }
+  {
+    constexpr auto user_pc = UINT32_C(0xd600);
+    auto expected = state_at(user_pc);
+    seed_latch(expected, UINT32_C(3));
+    expected.cop0.status |= kUserKsu | kCoprocessor0Usable;
+    TestMemory expected_memory;
+    expected_memory.words[expected.pc] = kCfc0Ctrl13;
+    const auto step = interpreter.step(expected, expected_memory);
+    check(step.status == pcpu::StepStatus::Retired,
+          "User control read with CU0 set did not retire");
+    expected.retired_cycles += timing.cost(step.instruction);
+
+    auto compiled = state_at(user_pc);
+    seed_latch(compiled, UINT32_C(3));
+    compiled.cop0.status |= kUserKsu | kCoprocessor0Usable;
+    TestMemory memory;
+    memory.words[compiled.pc] = kCfc0Ctrl13;
+    PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_cop0_control(
+                  &runtime, compiled.pc, kCfc0Ctrl13, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "a User control read with CU0 set was refused");
+    check(same_architectural_state(compiled, expected),
+          "User control read with CU0 set diverged from interpreter");
+  }
+
+  // 5. Invoking this helper for another executable opcode stays a protocol
+  // rejection that relinquishes the captured fetch.
+  {
+    constexpr auto pc = UINT32_C(0xd700);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kMfc0Status;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "wrong-opcode control-bank setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_control(
+              &runtime, pc, kMfc0Status, &output) == 0,
+          "a wrong opcode was accepted by the control-bank helper");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "wrong control-bank opcode exit reason");
+    check(same_architectural_state(state, before) &&
+              runtime.quiescent_for_handoff(),
+          "wrong control-bank opcode retained staged or dispatch authority");
   }
 }
 
@@ -5969,6 +6160,7 @@ int main() {
   exact_main_exception_atomic_tests();
   exact_main_trapping_arith_atomic_tests();
   exact_main_cop0_read_atomic_tests();
+  exact_main_cop0_control_atomic_tests();
   exact_main_barrier_atomic_tests();
   exact_main_control_atomic_tests();
   exact_main_interrupt_control_atomic_tests();

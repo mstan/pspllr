@@ -144,10 +144,25 @@ bool cop0_read_row(const pisa::InstructionId id) noexcept {
     case pisa::InstructionId::kMfc0Epc:
     case pisa::InstructionId::kMfc0Ebase:
     case pisa::InstructionId::kMfc0ErrorEpc:
+    case pisa::InstructionId::kMfc0Cpuid:
       return true;
     default:
       return false;
   }
+}
+
+// The COP0 control-bank access lowers to the one guarded
+// psprecomp_compiled_execute_main_cop0_control call, which re-derives the
+// control index from the validated live word. Only control index 13 --
+// uOFW's COP0_CTRL_IS_INTERRUPT, firmware-maintained as a plain
+// interrupt-context latch -- is admitted; every other index stays rejected by
+// the grammar so the census keeps attributing those roots to their real
+// hardware-queued rows. The runtime declines a non-13 index anyway, so the
+// two cannot disagree dangerously.
+bool cop0_control_row(const ValidatedInstruction& instruction) noexcept {
+  return (instruction.id == pisa::InstructionId::kCfc0 ||
+          instruction.id == pisa::InstructionId::kCtc0) &&
+         instruction.rd == 13U;
 }
 
 bool valid_symbol_stem_impl(const std::string_view value) noexcept {
@@ -455,6 +470,19 @@ static CEmitResult process_main_block_c(
             pc + 4U +
             (static_cast<std::uint32_t>(instruction.immediate) << 2U);
         break;
+      case pisa::InstructionId::kMfc0Cpuid:
+        instruction.rt =
+            static_cast<std::uint8_t>(decoded.operands[0].raw);
+        break;
+      case pisa::InstructionId::kCfc0:
+      case pisa::InstructionId::kCtc0:
+        // The control-bank rows carry rt plus the 5-bit control index; the
+        // emitter admits only index 13, so the projection must expose it.
+        instruction.rt =
+            static_cast<std::uint8_t>(decoded.operands[0].raw);
+        instruction.rd =
+            static_cast<std::uint8_t>(decoded.operands[1].raw);
+        break;
       default:
         break;
     }
@@ -521,10 +549,11 @@ static CEmitResult process_main_block_c(
            instruction.id == pisa::InstructionId::kMtic ||
            instruction.id == pisa::InstructionId::kRotr ||
            instruction.id == pisa::InstructionId::kWsbw ||
-           instruction.id == pisa::InstructionId::kAdd ||
-           instruction.id == pisa::InstructionId::kSub ||
-           cop1_transport_row(instruction.id) ||
-           cop0_read_row(instruction.id);
+            instruction.id == pisa::InstructionId::kAdd ||
+            instruction.id == pisa::InstructionId::kSub ||
+            cop1_transport_row(instruction.id) ||
+            cop0_read_row(instruction.id) ||
+            cop0_control_row(instruction);
   };
   const auto is_terminal =
       [](const ValidatedInstruction& instruction) noexcept {
@@ -611,7 +640,8 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kAdd ||
                instruction.id == pisa::InstructionId::kSub ||
                cop1_transport_row(instruction.id) ||
-               cop0_read_row(instruction.id);
+               cop0_read_row(instruction.id) ||
+            cop0_control_row(instruction);
       };
 
   std::size_t terminal_index = words.size();
@@ -737,8 +767,10 @@ static CEmitResult process_main_block_c(
                     "FCR0, ABS.S/NEG.S, the sixteen C.cond.S predicates, "
                     "TRUNC.W.S/CEIL.W.S/FLOOR.W.S/CVT.W.S/CVT.S.W, "
                     "ADD.S/SUB.S/MUL.S/DIV.S/SQRT.S, or CTC1 to FCR31), "
-                    "or a COP0 control read (MFC0 from Status, Cause, EPC, "
-                    "EBase, or ErrorEPC)");
+                    "a COP0 control read (MFC0 from Status, Cause, EPC, "
+                    "EBase, ErrorEPC, or the CPU ID register 22), or a "
+                    "COP0 control-bank access to index 13 (CFC0/CTC0 "
+                    "COP0_CTRL_IS_INTERRUPT)");
     }
   }
 
@@ -1079,6 +1111,13 @@ static CEmitResult process_main_block_c(
         if (cop0_read_row(instruction.id)) {
           source << indent
                  << "if (!psprecomp_compiled_execute_main_cop0_read(\n"
+                 << indent << "        runtime, " << hex32(pc) << ", "
+                 << hex32(words[index]) << ", exit)) return 0;\n";
+          return;
+        }
+        if (cop0_control_row(instruction)) {
+          source << indent
+                 << "if (!psprecomp_compiled_execute_main_cop0_control(\n"
                  << indent << "        runtime, " << hex32(pc) << ", "
                  << hex32(words[index]) << ", exit)) return 0;\n";
           return;

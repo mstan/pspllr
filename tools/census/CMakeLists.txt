@@ -39,7 +39,7 @@ if(EXISTS "${PSPRECOMP_FIRMWARE_THREADMAN}")
     COMMAND psprecomp-root-plan-census "${PSPRECOMP_FIRMWARE_THREADMAN}")
   set_tests_properties(psprecomp-root-plan-census-pinned PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "total_roots=169 planned_roots=125 blocked_roots=44 unattributed_roots=0"
+      "total_roots=169 planned_roots=169 blocked_roots=0 unattributed_roots=0"
     FAIL_REGULAR_EXPRESSION "MISMATCH")
 endif()
 
@@ -89,16 +89,15 @@ endif()
 if(EXISTS "${PSPRECOMP_FIRMWARE_THREADMAN}")
   add_test(NAME psprecomp-closure-census-pinned-threadman
     COMMAND psprecomp-closure-census --budget=4000 "${PSPRECOMP_FIRMWARE_THREADMAN}")
-  # Reproduces the threadman sanity vector from
-  # tests/m0/prx_entry_catalog_test.cpp's firmware_threadman_discovery_frontier
-  # (kCompletedRoots=56, kUnplannedRoots=44) at the closure level rather than
-  # the budget=200 first-divergence sweep that test runs: 68 CFC0-index-13
-  # stops plus the single MFC0-reg-22 decode hole (0x4007b000) both land in
-  # requires_policy here (69 total) via general ISA-row attribution instead of
-  # the test's CFC0-only regex, so the hole is now counted rather than falling
-  # into an "unattributed residual" bucket.
+  # Reproduces the post-COP0-control-tranche threadman state: every catalog
+  # root plans (169/169) once CFC0/CTC0 execute for control index 13 and
+  # MFC0-from-22 decodes, and the closure completes 104 roots outright while
+  # the remaining 65 require policy at legitimately gated rows (MTC0 Cause/
+  # Status writes under HW-IRQ-001/HW-CP0-001, CACHE under HW-CACHE-001,
+  # delay-slot BREAK) or emitter-slice gaps (ROTRV/CLZ bodies, non-13 CFC0)
+  # that are discovery-frontier work rather than decode holes.
   set_tests_properties(psprecomp-closure-census-pinned-threadman PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "TOTAL: total_roots=169 complete=56 budget_exhausted=0 requires_policy=69 unplanned=44 invalid_graph=0 accounted=169 of 169 OK"
+      "TOTAL: total_roots=169 complete=104 budget_exhausted=0 requires_policy=65 unplanned=0 invalid_graph=0 accounted=169 of 169 OK"
     FAIL_REGULAR_EXPRESSION "MISMATCH")
 endif()

@@ -321,19 +321,19 @@ void real_cpu_branch_module_entry_is_cataloged() {
 // evidence. The dump is read only; nothing derived from it is written to the
 // source or build tree.
 //
-// The stop is not an instruction-lowering gap this tranche could close. The
-// obstruction is CFC0 (`0x40456800`, rs=2, rt=5, rd=13), a COP0 control
-// transfer the ISA table deliberately admits as recognized-but-not-executable
-// because its valid indices, read-only and reset-defined fields, and
-// Main-versus-ME semantics are unresolved hardware behavior. That question is
-// already queued as HW-COP0CTL-001 in docs/HARDWARE_ORACLE.md. Guessing it
-// would invent behavior, so the frontier is recorded here instead.
+// The first-root frontier moved with the COP0 control-bank tranche: CFC0/CTC0
+// now execute for control index 13 (uOFW's COP0_CTRL_IS_INTERRUPT) and
+// MFC0-from-22 decodes, so discovery from the module entry reaches static
+// completion instead of stopping at 0x40456800. The remaining requires-policy
+// population across all roots is legitimately gated rows (MTC0 Cause/Status
+// writes under HW-IRQ-001/HW-CP0-001, CACHE under HW-CACHE-001, delay-slot
+// BREAK) or emitter-slice gaps (ROTRV/CLZ bodies, non-13 CFC0), which the
+// sweep below accounts for root by root.
 void firmware_threadman_discovery_frontier() {
   constexpr std::uint32_t kKernelBase = 0x88000000U;
   constexpr std::size_t kFirmwareRoots = 169U;
-  constexpr std::size_t kFrontierActions = 4U;
-  constexpr std::size_t kFrontierNodes = 4U;
-  constexpr std::uint32_t kFrontierWord = 0x40456800U;
+  constexpr std::size_t kFrontierActions = 64U;
+  constexpr std::size_t kFrontierNodes = 44U;
   constexpr const char* kPrefix = "auto_threadman_frontier";
 
   const auto loaded =
@@ -348,7 +348,9 @@ void firmware_threadman_discovery_frontier() {
 
   // The obstruction word must be a CFC0 encoding, not merely some
   // unsupported word: opcode COP0 with rs == 2. Deriving this from the word
-  // keeps the pin honest if the frozen bytes ever move.
+  // keeps the pin honest if the frozen bytes ever move. The word is retained
+  // as provenance for the frontier this tranche retired.
+  constexpr std::uint32_t kFrontierWord = 0x40456800U;
   check(((kFrontierWord >> 26U) & 0x3fU) == 0x10U &&
             ((kFrontierWord >> 21U) & 0x1fU) == 2U,
         "pinned firmware frontier word is not a COP0 CFC0 encoding");
@@ -380,13 +382,10 @@ void firmware_threadman_discovery_frontier() {
       loaded, catalog, graph, kPrefix, 4000U);
   const auto repeated = pd::run_rooted_discovery_worklist(
       loaded, catalog, graph, kPrefix, 4000U);
-  check(direct.status == pd::RootedWorklistRunStatus::RequiresPolicy &&
+  check(direct.status == pd::RootedWorklistRunStatus::Complete &&
             direct.graph.succeeded() &&
             direct.actions.size() == kFrontierActions &&
             direct.graph.nodes.size() == kFrontierNodes &&
-            direct.diagnostic.find(
-                "block instruction failed the executable canonical decode "
-                "gate at 0x880011ec word 0x40456800") != std::string::npos &&
             repeated.status == direct.status &&
             repeated.actions.size() == direct.actions.size() &&
             repeated.graph.nodes.size() == direct.graph.nodes.size() &&
@@ -396,25 +395,16 @@ void firmware_threadman_discovery_frontier() {
             std::to_string(direct.graph.nodes.size()) + " diagnostic=" +
             direct.diagnostic);
 
-  // Sweep every catalog root, not just the first. This is the load-bearing
-  // claim: across the whole module, CFC0 control index 13 is the *only*
-  // instruction that blocks discovery. If any other instruction ever becomes
-  // the obstruction, that is new information and this fails loudly.
-  //
-  // 56 of the 169 roots already reach full static completion on real
-  // firmware, so the blocked roots are the actionable remainder rather than
-  // the whole module. Admitting INS moved this from 48 to 49, and admitting
-  // SYNC as a barrier terminal moved it from 49 to 56, which is the kind of
-  // movement this count exists to make visible.
-  constexpr std::size_t kCompletedRoots = 56U;
-  // Roots whose own block will not plan, and roots that stop for a reason
-  // other than a decode-gate rejection. The residual is now a single root,
-  // 1x MFC0 from COP0 register 22 (0x4007b000), which is hardware-queued. The
-  // other seven were SYNC (0x0000000f): the compiled ABI rejected them pending
-  // a dedicated barrier operation, which now exists, so they complete and are
-  // counted above. The 44 unplanned are unchanged and remain all CFC0.
-  constexpr std::size_t kUnplannedRoots = 44U;
-  constexpr std::size_t kResidualStops = 1U;
+  // Post-COP0-control-tranche accounting at budget 200. Every root plans;
+  // 104 reach full static completion; the only decode-gate obstructions left
+  // are MTC0 writes to Cause/Status, which stay recognized-unimplemented
+  // under HW-IRQ-001/HW-CP0-001; and the 24 residual stops are emitter-slice
+  // or gated-row stops (ROTRV/CLZ bodies, CACHE, delay-slot BREAK, non-13
+  // CFC0) that are discovery-frontier work rather than decode holes.
+  constexpr std::size_t kCompletedRoots = 104U;
+  constexpr std::size_t kUnplannedRoots = 0U;
+  constexpr std::size_t kResidualStops = 24U;
+  constexpr std::size_t kGateBlockedRoots = 41U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
         const auto at = diagnostic.find("decode gate at ");
@@ -443,11 +433,11 @@ void firmware_threadman_discovery_frontier() {
 
   std::size_t completed = 0U;
   std::size_t gate_blocked = 0U;
-  std::size_t foreign_blockers = 0U;
+  std::size_t unexpected_blockers = 0U;
   std::size_t unplanned_roots = 0U;
   std::size_t residual_stops = 0U;
-  std::string first_foreign;
-  std::set<std::uint32_t> blocking_destinations;
+  std::string first_unexpected;
+  std::set<std::uint32_t> blocking_registers;
   for (std::size_t index = 0U; index < catalog.entries.size(); ++index) {
     auto sweep_identity = identity("threadman_sweep_" + std::to_string(index));
     const auto sweep_root = pd::plan_rooted_main_block(
@@ -471,23 +461,26 @@ void firmware_threadman_discovery_frontier() {
     }
     const auto word = parse_gate_word(sweep_run.diagnostic);
     if (!word.has_value()) {
-      // Stops that are not decode-gate rejections. These were previously
-      // dropped without being counted, which hid a whole population; every
-      // root is now accounted for so that cannot recur silently.
+      // Stops that are not decode-gate rejections: emitter-slice or
+      // gated-row work, accounted so it cannot recur silently.
       ++residual_stops;
       continue;
     }
     ++gate_blocked;
-    const bool is_cfc0_index_13 = ((*word >> 26U) & 0x3fU) == 0x10U &&
-                                  ((*word >> 21U) & 0x1fU) == 2U &&
-                                  ((*word >> 11U) & 0x1fU) == 13U &&
-                                  (*word & 0x7ffU) == 0U;
-    if (!is_cfc0_index_13) {
-      ++foreign_blockers;
-      if (first_foreign.empty()) first_foreign = sweep_run.diagnostic;
+    // Every remaining decode-gate obstruction must be an MTC0 write to the
+    // hardware-queued Cause (13) or Status (12) state register. Anything
+    // else is new information and fails loudly.
+    const bool is_gated_mtc0_write = ((*word >> 26U) & 0x3fU) == 0x10U &&
+                                     ((*word >> 21U) & 0x1fU) == 4U &&
+                                     ((*word >> 11U) & 0x1fU) >= 12U &&
+                                     ((*word >> 11U) & 0x1fU) <= 13U &&
+                                     (*word & 0x7ffU) == 0U;
+    if (!is_gated_mtc0_write) {
+      ++unexpected_blockers;
+      if (first_unexpected.empty()) first_unexpected = sweep_run.diagnostic;
       continue;
     }
-    blocking_destinations.insert((*word >> 16U) & 0x1fU);
+    blocking_registers.insert((*word >> 11U) & 0x1fU);
   }
   // Every root lands in exactly one bucket. This total is asserted because
   // an earlier version of this sweep silently discarded the roots that stop
@@ -495,8 +488,9 @@ void firmware_threadman_discovery_frontier() {
   // contain real, actionable work.
   const auto accounted =
       completed + gate_blocked + unplanned_roots + residual_stops;
-  check(completed == kCompletedRoots && gate_blocked > 0U &&
-            foreign_blockers == 0U && blocking_destinations.size() > 1U &&
+  check(completed == kCompletedRoots && gate_blocked == kGateBlockedRoots &&
+            unexpected_blockers == 0U &&
+            blocking_registers.size() > 1U &&
             unplanned_roots == kUnplannedRoots &&
             residual_stops == kResidualStops &&
             accounted == catalog.entries.size(),
@@ -506,10 +500,10 @@ void firmware_threadman_discovery_frontier() {
             std::to_string(unplanned_roots) + " residual=" +
             std::to_string(residual_stops) + " accounted=" +
             std::to_string(accounted) + " of " +
-            std::to_string(catalog.entries.size()) + " foreign=" +
-            std::to_string(foreign_blockers) + " destinations=" +
-            std::to_string(blocking_destinations.size()) + " first_foreign=" +
-            first_foreign);
+            std::to_string(catalog.entries.size()) + " unexpected=" +
+            std::to_string(unexpected_blockers) + " registers=" +
+            std::to_string(blocking_registers.size()) + " first_unexpected=" +
+            first_unexpected);
 }
 #endif
 

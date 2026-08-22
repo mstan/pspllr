@@ -87,6 +87,9 @@ struct PspCompiledRuntime::Impl final {
   // instruction behind.
   std::uint32_t pending_fcr31{};
   bool pending_fcr31_valid{};
+  // COP0 control-bank index 13 writes stage under the same discipline.
+  std::uint32_t pending_cop0_control13{};
+  bool pending_cop0_control13_valid{};
   std::uint32_t pending_hi{};
   std::uint32_t pending_lo{};
   bool pending_hi_valid{};
@@ -134,6 +137,8 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.pending_fpr_mask = 0U;
   runtime.pending_fcr31 = 0U;
   runtime.pending_fcr31_valid = false;
+  runtime.pending_cop0_control13 = 0U;
+  runtime.pending_cop0_control13_valid = false;
   runtime.pending_hi = 0U;
   runtime.pending_lo = 0U;
   runtime.pending_hi_valid = false;
@@ -517,6 +522,9 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
   }
   if (runtime.pending_fcr31_valid) {
     runtime.state.cop1.fcr31 = runtime.pending_fcr31;
+  }
+  if (runtime.pending_cop0_control13_valid) {
+    runtime.state.cop0.interrupt_context = runtime.pending_cop0_control13;
   }
   if (delayed) {
     runtime.state.pc = runtime.old_next_pc;
@@ -2582,12 +2590,12 @@ extern "C" int psprecomp_compiled_execute_main_cop0_read(
     const bool admitted =
         id == Id::kMfc0Status || id == Id::kMfc0Cause ||
         id == Id::kMfc0Epc || id == Id::kMfc0Ebase ||
-        id == Id::kMfc0ErrorEpc;
+        id == Id::kMfc0ErrorEpc || id == Id::kMfc0Cpuid;
     if (!admitted) {
       return reject_exact_opcode(impl, *output, pc, expected_word);
     }
     if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
-        impl.pending_store) {
+        impl.pending_store || impl.pending_cop0_control13_valid) {
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
@@ -2621,6 +2629,11 @@ extern "C" int psprecomp_compiled_execute_main_cop0_read(
       case Id::kMfc0ErrorEpc:
         value = impl.state.cop0.error_epc;
         break;
+      case Id::kMfc0Cpuid:
+        // CPU ID (uOFW common.S: 0 = Main, 1 = ME), derived from the
+        // dispatch core rather than stored state.
+        value = impl.state.core == pcpu::CoreId::MediaEngine ? 1U : 0U;
+        break;
       default:
         return reject_exact_opcode(impl, *output, pc, expected_word);
     }
@@ -2637,10 +2650,85 @@ extern "C" int psprecomp_compiled_execute_main_cop0_read(
   }
 }
 
-extern "C" int psprecomp_compiled_execute_main_barrier(
+extern "C" int psprecomp_compiled_execute_main_cop0_control(
     PspCompiledRuntime* runtime, const std::uint32_t pc,
     const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {
   try {
+    if (!ready(runtime, output)) {
+      return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    auto& impl = *runtime->impl_;
+    if (!impl.entered || impl.instruction_active) {
+      return begin_instruction_impl(impl, pc, expected_word,
+                                    ExactLikelyControl::None, *output);
+    }
+    if (require_dispatch_identity(impl, *output) == 0) return 0;
+    if (impl.state.core != pcpu::CoreId::Main) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_PROFILE_MISMATCH);
+    }
+    if (begin_instruction_impl(impl, pc, expected_word,
+                               ExactLikelyControl::None, *output) == 0) {
+      return 0;
+    }
+    if (impl.instruction == nullptr ||
+        (impl.instruction->id != pallegrex::InstructionId::kCfc0 &&
+         impl.instruction->id != pallegrex::InstructionId::kCtc0)) {
+      return reject_exact_opcode(impl, *output, pc, expected_word);
+    }
+    if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
+        impl.pending_store || impl.pending_fcr31_valid ||
+        impl.pending_cop0_control13_valid) {
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
+    }
+    // CU0 gates User execution only, decided before the bit is consulted,
+    // exactly like the COP0 state-read operation.
+    const auto privilege = current_dispatch_privilege(impl);
+    if (!privilege.has_value()) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
+    if (*privilege == pcpu::PrivilegeMode::User && !cop0_usable(impl)) {
+      return reject_coprocessor_unusable(impl, *output, pc, expected_word, 0U);
+    }
+
+    const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    const auto control_index =
+        static_cast<std::uint8_t>((impl.raw_word >> 11U) & 31U);
+    if (control_index != 13U) {
+      // The emitter only admits control index 13, so reaching this guard with
+      // another index is a generated-code defect; the captured fetch is
+      // retained anyway so the replay path stays replay-safe and the
+      // interpreter takes its identical fail-closed fault.
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+            0U, 0U, impl.captured_expected_word);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
+    }
+    if (impl.instruction->id == pallegrex::InstructionId::kCfc0) {
+      // GPR 0 stays hardwired zero; the shared commit loop also skips it.
+      if (rt != 0U) {
+        impl.pending_gpr[rt] = impl.state.cop0.interrupt_context;
+        impl.pending_gpr_mask |= UINT32_C(1) << rt;
+      }
+    } else {
+      // The latch write stages like HI/LO so retirement stays all-or-nothing.
+      impl.pending_cop0_control13 = impl.state.read_gpr(rt);
+      impl.pending_cop0_control13_valid = true;
+    }
+    return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
+  } catch (...) {
+    return host_exception(
+        runtime != nullptr && runtime->valid() ? runtime->impl_.get() : nullptr,
+        output);
+  }
+}
+
+extern "C" int psprecomp_compiled_execute_main_barrier(
+    PspCompiledRuntime* runtime, const std::uint32_t pc,
+    const std::uint32_t expected_word, PspCompiledExitV1* output) noexcept {  try {
     if (!ready(runtime, output)) {
       return bare_failure(output, PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }

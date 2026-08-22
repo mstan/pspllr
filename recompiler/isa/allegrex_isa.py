@@ -252,6 +252,14 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("mfc0_error_epc", 0x4000F000, (RT,), vectors=v(0x4000F000),
         **COP0_TRANSFER_EXEC),
+    # CP0 state register 22 is uOFW-documented as CPU ID (0 = Main, 1 = ME)
+    # (COP0_STATE_CPUID, include/common/common.S) with six firmware sites
+    # branching on it to choose Main-versus-ME vector/config paths; pspsdk
+    # independently pins this exact opcode (0x4000B000) as loadexec's
+    # plain-module check. Read-only executable: no firmware path writes it,
+    # so MTC0-to-22 stays unmodeled.
+    Row("mfc0_cpuid", 0x4000B000, (RT,), vectors=v(0x4000B000),
+        **COP0_TRANSFER_EXEC),
     Row("mtc0_epc", 0x40807000, (RT,), vectors=v(0x40807000),
         **COP0_TRANSFER_EXEC),
     Row("mtc0_error_epc", 0x4080F000, (RT,), vectors=v(0x4080F000),
@@ -259,13 +267,20 @@ ROWS = [
     Row("eret", 0x42000018, (), control="exception_return",
         vectors=v(0x42000018), **EXCEPTION_RETURN_EXEC),
     # Firmware saves/restores all 32 Allegrex COP0 control words through these
-    # exact rs=2/6 encodings. Their special fields, reset values, and
-    # Main-versus-ME semantics remain hardware-queued, so recognition is loud
-    # but execution stays closed.
-    Row("cfc0", 0x40400000, (RT, RD), ("main",),
-        readiness="recognized_unimplemented", vectors=v(0x40400000)),
-    Row("ctc0", 0x40C00000, (RT, RD), ("main",),
-        readiness="recognized_unimplemented", vectors=v(0x40C00000)),
+    # exact rs=2/6 encodings (uOFW sysmem bulk save/restore proves the full
+    # 5-bit index space). Executable with one firmware-pinned exception: the
+    # interpreter executes only control index 13 -- uOFW's
+    # COP0_CTRL_IS_INTERRUPT, maintained by the kernel as an explicit
+    # interrupt-context counter (IntrManInit zero; vector entry/dispatch/
+    # completion read-modify-write; sceKernelIsIntrContext returns it
+    # verbatim), so plain read/write latch semantics are software-proven for
+    # that index while every other index fails closed at execution. Special
+    # fields, reset values, and Main-versus-ME semantics for the remaining
+    # indices stay hardware-queued under HW-COP0CTL-001.
+    Row("cfc0", 0x40400000, (RT, RD), ("main",), vectors=v(0x40400000),
+        **COP0_TRANSFER_EXEC),
+    Row("ctc0", 0x40C00000, (RT, RD), ("main",), vectors=v(0x40C00000),
+        **COP0_TRANSFER_EXEC),
     Row("mfc0_count", 0x40004800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40004800)),
     Row("mtc0_count", 0x40804800, (RT,),

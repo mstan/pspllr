@@ -215,6 +215,9 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
+    case allegrex::InstructionId::kMfc0Cpuid:
+    case allegrex::InstructionId::kCfc0:
+    case allegrex::InstructionId::kCtc0:
     case allegrex::InstructionId::kMtc0Epc:
     case allegrex::InstructionId::kMtc0ErrorEpc:
     case allegrex::InstructionId::kEret:
@@ -550,6 +553,54 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
                                      ? state.cop0.exception_base
                                      : state.cop0.error_epc)));
         state.write_gpr(gpr, value);
+      }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMfc0Cpuid: {
+      // CP0 state register 22: CPU ID (uOFW common.S: 0 = Main, 1 = ME).
+      // Read-only executable; the value derives from the executing profile.
+      constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      if (state.effective_privilege() == PrivilegeMode::User &&
+          (state.cop0.status & kCoprocessor0Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 0U);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      state.write_gpr(gpr,
+                      state.core == CoreId::MediaEngine ? 1U : 0U);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kCfc0:
+    case allegrex::InstructionId::kCtc0: {
+      // The COP0 control bank is executable only for control index 13,
+      // uOFW's COP0_CTRL_IS_INTERRUPT: firmware maintains it as an explicit
+      // interrupt-context counter (IntrManInit zeroes it, the interrupt
+      // vector read-modify-writes it around dispatch, and
+      // sceKernelIsIntrContext returns it verbatim), so it is a plain
+      // read/write latch with no hardware side effects. Every other index
+      // fails closed rather than guessing special/reset behavior.
+      constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      if (state.effective_privilege() == PrivilegeMode::User &&
+          (state.cop0.status & kCoprocessor0Usable) == 0U) {
+        return enter_exception(state, ExceptionCode::CoprocessorUnusable,
+                               word, decoded.instruction, 0U);
+      }
+      const auto control_index =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (control_index != 13U) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     state.pc,
+                     "COP0 control index outside the firmware-pinned "
+                     "interrupt-context latch",
+                     decoded.diagnostic);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      if (id == allegrex::InstructionId::kCfc0) {
+        state.write_gpr(gpr, state.cop0.interrupt_context);
+      } else {
+        state.cop0.interrupt_context = state.read_gpr(gpr);
       }
       linear_advance(state, old_next_pc);
       break;

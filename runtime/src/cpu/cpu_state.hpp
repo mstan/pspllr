@@ -48,6 +48,11 @@ struct Cop0State final {
   std::uint32_t bad_virtual_address{};
   std::uint32_t exception_base{};
   std::uint32_t sccode{};
+  // COP0 control-bank index 13 (uOFW COP0_CTRL_IS_INTERRUPT): the kernel
+  // maintains this latch itself as an interrupt-context counter, so it is
+  // plain read/write storage with no hardware side effects. The other 31
+  // control indices have no modeled storage and fail closed.
+  std::uint32_t interrupt_context{};
 };
 
 struct CpuFault final {

@@ -156,7 +156,11 @@ struct CMainBlockPlanResult final {
 // captured fetch retained so the interpreter replays them onto its identical
 // fail-closed fault, rather than the grammar rejecting whole executable
 // rows), and the COP0 control reads (MFC0 from Status, Cause, EPC,
-// EBase, or ErrorEPC), and the trapping arithmetic pair ADD and SUB, which are
+// EBase, ErrorEPC, or the CPU ID register 22) and the COP0 control-bank
+// accesses CFC0/CTC0 restricted to control index 13 -- uOFW's
+// COP0_CTRL_IS_INTERRUPT, a firmware-maintained interrupt-context latch whose
+// other 31 indices stay rejected so census attribution keeps pointing at the
+// hardware-queued rows -- and the trapping arithmetic pair ADD and SUB, which are
 // guarded rather than inlined because they can raise ArithmeticOverflow: on
 // overflow the runtime declines with the captured fetch retained so the
 // interpreter performs the architectural entry, rather than the compiled tier

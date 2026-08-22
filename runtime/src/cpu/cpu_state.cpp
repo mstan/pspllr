@@ -140,6 +140,7 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
          left.cop0.exception_base == right.cop0.exception_base &&
          left.cop0.sccode == right.cop0.sccode &&
+         left.cop0.interrupt_context == right.cop0.interrupt_context &&
          left.cop1.fpr == right.cop1.fpr &&
          left.cop1.fcr31 == right.cop1.fcr31 &&
          left.vfpu.vpr == right.vfpu.vpr &&

@@ -256,7 +256,8 @@ int main() {
     const auto mfc = decode_main(0x40020000u | (rd << 11U));
     const auto mtc = decode_main(0x40820000u | (rd << 11U));
     const bool executable_read =
-        rd == 12U || rd == 13U || rd == 14U || rd == 25U || rd == 30U;
+        rd == 12U || rd == 13U || rd == 14U || rd == 22U || rd == 25U ||
+        rd == 30U;
     const bool blocked_read = rd == 9U;
     const bool executable_write = rd == 14U || rd == 30U;
     const bool blocked_write =
@@ -296,12 +297,12 @@ int main() {
               ctc0.status == DecodeStatus::kDecoded &&
               cfc0.instruction != nullptr && ctc0.instruction != nullptr &&
               cfc0.instruction->readiness ==
-                  ExecutionReadiness::kRecognizedUnimplemented &&
+                  ExecutionReadiness::kExecutable &&
               ctc0.instruction->readiness ==
-                  ExecutionReadiness::kRecognizedUnimplemented &&
-              !execution_gate(cfc0, gate_diagnostic) &&
-              !execution_gate(ctc0, gate_diagnostic),
-          "COP0 control bank did not remain fully recognized and gated");
+                  ExecutionReadiness::kExecutable &&
+              execution_gate(cfc0, gate_diagnostic) &&
+              execution_gate(ctc0, gate_diagnostic),
+          "COP0 control bank lost its promoted executable row contract");
     check(decode_media_engine(0x40420000u | (control << 11U)).status ==
                   DecodeStatus::kProfileViolation &&
               decode_media_engine(0x40C30000u | (control << 11U)).status ==
@@ -439,7 +440,7 @@ int main() {
       {0x4600084Fu, "floorws"}, {0x46000864u, "cvtws"},
       {0x46800860u, "cvtsw"},
   };
-  for (const auto& vector : convert_vectors) {
+   for (const auto& vector : convert_vectors) {
     const auto main = decode_main(vector.word);
     const auto media_engine = decode_media_engine(vector.word);
     check(main.status == DecodeStatus::kDecoded &&
@@ -457,6 +458,48 @@ int main() {
               execution_gate(media_engine, gate_diagnostic),
           "W.S/S.W conversion row lost its promoted executable "
           "cop1_convert_v1 contract");
+  }
+  // The COP0 control-bank rows are promoted to executable with one
+  // firmware-pinned executed index: CFC0/CTC0 execute only control 13
+  // (uOFW's COP0_CTRL_IS_INTERRUPT) and fail closed elsewhere at run time,
+  // so the readiness contract here covers the whole row while the
+  // interpreter/guarded-operation tests pin the index gate. Main-only, and
+  // MFC0 from state register 22 (CPU ID) is the shared read-only row.
+  {
+    const auto cfc0 = decode_main(0x40426800u);  // cfc0 $5,$13
+    check(cfc0.status == DecodeStatus::kDecoded &&
+              cfc0.instruction != nullptr &&
+              cfc0.instruction->mnemonic == "cfc0" &&
+              cfc0.instruction->mask == 0xFFE007FFu &&
+              cfc0.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              cfc0.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              execution_gate(cfc0, gate_diagnostic),
+          "CFC0 row lost its promoted executable cop0_transfer_v1 contract");
+    const auto ctc0 = decode_main(0x40C2F800u);  // ctc0 $5,$31
+    check(ctc0.status == DecodeStatus::kDecoded &&
+              ctc0.instruction != nullptr &&
+              ctc0.instruction->mnemonic == "ctc0" &&
+              ctc0.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              ctc0.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              execution_gate(ctc0, gate_diagnostic),
+          "CTC0 row lost its promoted executable cop0_transfer_v1 contract");
+    const auto cpuid = decode_main(0x4003B000u);  // mfc0 $3,$22
+    check(cpuid.status == DecodeStatus::kDecoded &&
+              cpuid.instruction != nullptr &&
+              cpuid.instruction->mnemonic == "mfc0_cpuid" &&
+              cpuid.instruction->mask == 0xFFE0FFFFu &&
+              cpuid.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              cpuid.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(cpuid) == 0x4003B000u &&
+              execution_gate(cpuid, gate_diagnostic),
+          "MFC0 CPUID row lost its promoted executable cop0_transfer_v1 "
+          "contract");
   }
   for (const std::uint32_t word :
        {0x46010804u, 0x4601080Du, 0x46810820u,

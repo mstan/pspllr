@@ -65,6 +65,8 @@ void test_exact_cpu_state_equality() {
   differs([](auto& state) { state.cop0.exception_base = 1U; },
           "cop0.exception_base");
   differs([](auto& state) { state.cop0.sccode = 1U; }, "cop0.sccode");
+  differs([](auto& state) { state.cop0.interrupt_context = 1U; },
+          "cop0.interrupt_context");
 
   differs([](auto& state) { state.cop1.fpr[31] = 1U; }, "cop1.fpr");
   differs([](auto& state) { state.cop1.fcr31 = 1U; }, "cop1.fcr31");
@@ -1044,7 +1046,10 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 157U &&
+  check(executable == 160U &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCfc0) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
