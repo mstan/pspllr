@@ -4737,6 +4737,53 @@ void exact_main_control_atomic_tests() {
           "disabled-COP1 BC1 left an effect or staged authority");
   }
 
+  {
+    // A BREAK in the architectural delay slot composes the two pinned
+    // operations: the control call exposes the delay frontier, then the
+    // exception call enters with EPC at the owning branch and Cause.BD set.
+    constexpr auto pc = UINT32_C(0x81340060);
+    constexpr std::uint32_t kBeqTaken = UINT32_C(0x10220002);
+    constexpr std::uint32_t kBreakWord = UINT32_C(0x000001cd);
+    auto expected = state_at(pc);
+    expected.write_gpr(1U, 9U);
+    expected.write_gpr(2U, 9U);
+    TestMemory expected_memory;
+    expected_memory.words[pc] = kBeqTaken;
+    expected_memory.words[pc + 4U] = kBreakWord;
+    const auto branch_step = interpreter.step(expected, expected_memory);
+    check(branch_step.status == pcpu::StepStatus::Retired,
+          "delay-BREAK branch reference did not retire");
+    expected.retired_cycles += timing.cost(branch_step.instruction);
+    const auto break_step = interpreter.step(expected, expected_memory);
+    check(break_step.status == pcpu::StepStatus::ExceptionEntered,
+          "delay-BREAK reference did not enter the exception");
+    expected.retired_cycles += timing.cost(break_step.instruction);
+    check(expected.cop0.epc == pc &&
+              (expected.cop0.cause & UINT32_C(1) << 31U) != 0U,
+          "interpreter delay-BREAK reference lost EPC or Cause.BD");
+
+    auto compiled = state_at(pc);
+    compiled.write_gpr(1U, 9U);
+    compiled.write_gpr(2U, 9U);
+    TestMemory memory;
+    memory.words[pc] = kBeqTaken;
+    memory.words[pc + 4U] = kBreakWord;
+    PspCompiledRuntime runtime(compiled, memory, timing, 2U);
+    const auto block = block_for(compiled);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_control(
+                  &runtime, pc, kBeqTaken, &output) != 0,
+          "delay-BREAK composed control call did not retire");
+    check(psprecomp_compiled_execute_main_exception(
+              &runtime, pc + 4U, kBreakWord, &output) != 0 &&
+              psprecomp_compiled_leave(&runtime, &output) != 0,
+          "delay-BREAK composed exception call did not retire");
+    check(same_architectural_state(compiled, expected) &&
+              output.retired_instructions == 2U &&
+              compiled.cop0.epc == pc,
+          "composed delay-BREAK diverged from the interpreter");
+  }
+
   const auto compare_unaligned_indirect =
       [&](const std::uint32_t pc, const std::uint32_t word,
           const std::uint32_t old_source, const std::string& label) {

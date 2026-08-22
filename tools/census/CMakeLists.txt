@@ -98,6 +98,6 @@ if(EXISTS "${PSPRECOMP_FIRMWARE_THREADMAN}")
   # that are discovery-frontier work rather than decode holes.
   set_tests_properties(psprecomp-closure-census-pinned-threadman PROPERTIES
     PASS_REGULAR_EXPRESSION
-      "TOTAL: total_roots=169 complete=104 budget_exhausted=0 requires_policy=65 unplanned=0 invalid_graph=0 accounted=169 of 169 OK"
+      "TOTAL: total_roots=169 complete=105 budget_exhausted=0 requires_policy=64 unplanned=0 invalid_graph=0 accounted=169 of 169 OK"
     FAIL_REGULAR_EXPRESSION "MISMATCH")
 endif()

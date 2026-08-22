@@ -401,9 +401,9 @@ void firmware_threadman_discovery_frontier() {
   // under HW-IRQ-001/HW-CP0-001; and the 24 residual stops are emitter-slice
   // or gated-row stops (ROTRV/CLZ bodies, CACHE, delay-slot BREAK, non-13
   // CFC0) that are discovery-frontier work rather than decode holes.
-  constexpr std::size_t kCompletedRoots = 104U;
+  constexpr std::size_t kCompletedRoots = 105U;
   constexpr std::size_t kUnplannedRoots = 0U;
-  constexpr std::size_t kResidualStops = 24U;
+  constexpr std::size_t kResidualStops = 23U;
   constexpr std::size_t kGateBlockedRoots = 41U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {

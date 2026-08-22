@@ -138,9 +138,14 @@ struct CMainBlockPlanResult final {
 //
 //   linear+
 //   linear* terminal safe-delay
+//   linear* terminal exception-delay
 //   linear* exception-terminal
 //   linear* barrier-terminal
 //
+// An exception delay is SYSCALL or BREAK in the architectural delay slot: the
+// exception enters with EPC at the owning branch and Cause.BD set. SYNC stays
+// refused as a delay by design (a barrier revoking authority mid-transfer is
+// an unspecified contract).
 // Linear instructions are SLL (with the zero word optimized as NOP), SRL,
 // SRA, SLLV, SRLV, SRAV, ADDIU, ADDU, SUBU, AND, ANDI, OR, ORI, NOR, XOR,
 // XORI, EXT, INS, MOVZ, MOVN, MAX, MIN, SEB, SEH, SLTI, SLTIU, SLT, SLTU,

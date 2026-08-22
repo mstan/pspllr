@@ -54,7 +54,9 @@ CL  = BLTZL | BGEZL | BLTZALL | BGEZALL | BGTZL | BLEZL | BEQL | BNEL
 X   = SYSCALL | BREAK
 S   = SYNC
 D   = zero-word NOP | A | T | K | G
-B   = L+ | L* (C | CL) (D | M) | L* X | L* S
+B   = L+ | L* (C | CL) (D | M | Xd) | L* X | L* S
+Xd  = SYSCALL | BREAK as the delay slot (EPC at the owning branch, Cause.BD;
+      SYNC is refused as a delay by design)
 ```
 
 `A` is the linear computational set, `T` the exact guarded COP1 transport set,

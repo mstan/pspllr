@@ -1025,6 +1025,42 @@ void test_general_main_block_emitter() {
           "general Main block admitted an unmodeled control index");
   }
 
+  // An exception terminal in the branch delay slot is architecturally legal:
+  // the delay lowers to the dedicated exception operation, which derives EPC
+  // at the owning branch and Cause.BD from the live frontier. Under a likely
+  // branch it sits inside the taken-delay guard; SYNC stays refused as a
+  // delay by design.
+  {
+    constexpr std::uint32_t kBeqWord = UINT32_C(0x10220002);
+    constexpr std::uint32_t kBeqlWord = UINT32_C(0x50220002);
+    constexpr std::uint32_t kBreakWord = UINT32_C(0x000001cd);
+    constexpr std::uint32_t kSyncWord = UINT32_C(0x0000000f);
+    const auto beq_break = precomp::emit_main_block_c(
+        main_block_request({kBeqWord, kBreakWord}, "general_beq_break_delay"));
+    check(beq_break.succeeded() &&
+              count_occurrences(
+                  beq_break.source,
+                  "psprecomp_compiled_execute_main_control") == 1U &&
+              count_occurrences(
+                  beq_break.source,
+                  "psprecomp_compiled_execute_main_exception") == 1U,
+        "BEQ with a BREAK delay did not lower to control plus exception");
+    const auto beql_break =
+        precomp::emit_main_block_c(
+            main_block_request({kBeqlWord, kBreakWord},
+                               "general_beql_break_delay"));
+    check(beql_break.succeeded() &&
+              beql_break.source.find("delay_executes") != std::string::npos &&
+              count_occurrences(
+                  beql_break.source,
+                  "psprecomp_compiled_execute_main_exception") == 1U,
+        "BEQL with a BREAK delay lost its taken-delay guard");
+    const auto beq_sync = precomp::emit_main_block_c(
+        main_block_request({kBeqWord, kSyncWord}, "general_beq_sync_delay"));
+    check(!beq_sync.succeeded(),
+          "SYNC was admitted as a branch delay slot");
+  }
+
   // SYNC is a terminal because its memory-ordering barrier revokes the block's
   // own dispatch authority. It must be the final instruction, and the barrier
   // operation is the block epilogue: no psprecomp_compiled_leave may follow it,

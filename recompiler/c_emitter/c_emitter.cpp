@@ -165,6 +165,17 @@ bool cop0_control_row(const ValidatedInstruction& instruction) noexcept {
          instruction.rd == 13U;
 }
 
+// An exception terminal is architecturally legal in a branch delay slot: the
+// exception enters with EPC set to the owning branch and Cause.BD set, which
+// the interpreter and the dedicated exception operation both already derive
+// from the live delay frontier. SYNC stays refused as a delay by design -- a
+// barrier that revokes dispatch authority while a transfer is still pending
+// is an unspecified contract.
+bool exception_delay_row(const ValidatedInstruction& instruction) noexcept {
+  return instruction.id == pisa::InstructionId::kSyscall ||
+         instruction.id == pisa::InstructionId::kBreak;
+}
+
 bool valid_symbol_stem_impl(const std::string_view value) noexcept {
   if (value.empty() || value.size() > 127U || value.front() < 'a' ||
       value.front() > 'z') {
@@ -744,7 +755,8 @@ static CEmitResult process_main_block_c(
         instructions[delay_index].id ==
             pisa::InstructionId::kSwc1;
     if (!is_safe_delay(instructions[delay_index], delay_index) &&
-        !exact_memory_delay) {
+        !exact_memory_delay &&
+        !exception_delay_row(instructions[delay_index])) {
       if (instructions[delay_index].control !=
           pisa::ControlFlow::kLinear) {
         return reject(CEmitStatus::InvalidControlFlow, delay_pc,
@@ -1501,9 +1513,24 @@ static CEmitResult process_main_block_c(
              << hex32(words[terminal_index]) << ", exit)) return 0;\n";
     }
     if (!final_terminal) {
-      append_linear(instructions[terminal_index + 1U],
-                    terminal_index + 1U,
-                    likely_branch ? "    " : "  ");
+      const auto& delay = instructions[terminal_index + 1U];
+      if (exception_delay_row(delay)) {
+        // An exception in the delay slot enters the guest vector with EPC at
+        // the owning branch and Cause.BD set; the dedicated operation derives
+        // both from the live frontier. Under a likely branch it sits inside
+        // the taken-delay guard like any other delay body.
+        const auto delay_pc =
+            base_pc + static_cast<std::uint32_t>((terminal_index + 1U) * 4U);
+        source << (likely_branch ? "    " : "  ")
+               << "if (!psprecomp_compiled_execute_main_exception(\n"
+               << (likely_branch ? "    " : "  ")
+               << "        runtime, " << hex32(delay_pc) << ", "
+               << hex32(words[terminal_index + 1U])
+               << ", exit)) return 0;\n";
+      } else {
+        append_linear(delay, terminal_index + 1U,
+                      likely_branch ? "    " : "  ");
+      }
       if (likely_branch) {
         source << "  }\n";
       }
