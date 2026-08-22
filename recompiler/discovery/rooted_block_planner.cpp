@@ -551,6 +551,8 @@ void classify_frontier(
     case CMainTerminalKind::BranchLessEqualZero:
     case CMainTerminalKind::BranchEqual:
     case CMainTerminalKind::BranchNotEqual:
+    case CMainTerminalKind::BranchFpuFalse:
+    case CMainTerminalKind::BranchFpuTrue:
       add_static_edge(loaded, RootedEdgeKind::BranchTaken,
                       terminal.terminal_pc, *terminal.direct_target_pc,
                       identity, queue, unresolved);
@@ -566,6 +568,8 @@ void classify_frontier(
     case CMainTerminalKind::BranchNonNegativeLikely:
     case CMainTerminalKind::BranchNegativeLinkLikely:
     case CMainTerminalKind::BranchNonNegativeLinkLikely:
+    case CMainTerminalKind::BranchFpuFalseLikely:
+    case CMainTerminalKind::BranchFpuTrueLikely:
       add_static_edge(loaded, RootedEdgeKind::LikelyBranchTaken,
                       terminal.terminal_pc, *terminal.direct_target_pc,
                       identity, queue, unresolved);

@@ -444,6 +444,17 @@ static CEmitResult process_main_block_c(
             pc + 4U +
             (static_cast<std::uint32_t>(instruction.immediate) << 2U);
         break;
+      case pisa::InstructionId::kBc1f:
+      case pisa::InstructionId::kBc1t:
+      case pisa::InstructionId::kBc1fl:
+      case pisa::InstructionId::kBc1tl:
+        // The COP1 branch rows carry a single signed immediate operand; the
+        // condition comes from FCC0 at execution time, not from the word.
+        instruction.immediate = decoded.operands[0].signed_value;
+        instruction.transfer_target =
+            pc + 4U +
+            (static_cast<std::uint32_t>(instruction.immediate) << 2U);
+        break;
       default:
         break;
     }
@@ -535,9 +546,13 @@ static CEmitResult process_main_block_c(
                instruction.id == pisa::InstructionId::kBne ||
                instruction.id == pisa::InstructionId::kBeql ||
                instruction.id == pisa::InstructionId::kBnel ||
-               instruction.id == pisa::InstructionId::kBgtzl ||
-               instruction.id == pisa::InstructionId::kBlezl ||
-               instruction.id == pisa::InstructionId::kSyscall ||
+                instruction.id == pisa::InstructionId::kBgtzl ||
+                instruction.id == pisa::InstructionId::kBlezl ||
+                instruction.id == pisa::InstructionId::kBc1f ||
+                instruction.id == pisa::InstructionId::kBc1t ||
+                instruction.id == pisa::InstructionId::kBc1fl ||
+                instruction.id == pisa::InstructionId::kBc1tl ||
+                instruction.id == pisa::InstructionId::kSyscall ||
                instruction.id == pisa::InstructionId::kBreak ||
                // SYNC terminates a block because its memory-ordering barrier
                // revokes the block's own compiled dispatch authority. Nothing
@@ -806,6 +821,16 @@ static CEmitResult process_main_block_c(
         evidence.direct_target_pc = terminal.transfer_target;
         evidence.fallthrough_pc = evidence.terminal_pc + 8U;
         break;
+      case pisa::InstructionId::kBc1f:
+        evidence.kind = CMainTerminalKind::BranchFpuFalse;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBc1t:
+        evidence.kind = CMainTerminalKind::BranchFpuTrue;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
       case pisa::InstructionId::kBnel:
         evidence.kind = CMainTerminalKind::BranchNotEqualLikely;
         evidence.direct_target_pc = terminal.transfer_target;
@@ -844,6 +869,16 @@ static CEmitResult process_main_block_c(
         evidence.fallthrough_pc = evidence.terminal_pc + 8U;
         evidence.link_continuation_pc = evidence.terminal_pc + 8U;
         evidence.link_register = std::uint8_t{31U};
+        break;
+      case pisa::InstructionId::kBc1fl:
+        evidence.kind = CMainTerminalKind::BranchFpuFalseLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
+        break;
+      case pisa::InstructionId::kBc1tl:
+        evidence.kind = CMainTerminalKind::BranchFpuTrueLikely;
+        evidence.direct_target_pc = terminal.transfer_target;
+        evidence.fallthrough_pc = evidence.terminal_pc + 8U;
         break;
       case pisa::InstructionId::kSyscall:
         evidence.kind = CMainTerminalKind::Syscall;
@@ -936,7 +971,9 @@ static CEmitResult process_main_block_c(
        instructions[terminal_index].id == pisa::InstructionId::kBltzl ||
        instructions[terminal_index].id == pisa::InstructionId::kBgezl ||
        instructions[terminal_index].id == pisa::InstructionId::kBltzall ||
-       instructions[terminal_index].id == pisa::InstructionId::kBgezall);
+       instructions[terminal_index].id == pisa::InstructionId::kBgezall ||
+       instructions[terminal_index].id == pisa::InstructionId::kBc1fl ||
+       instructions[terminal_index].id == pisa::InstructionId::kBc1tl);
   std::ostringstream source;
   source << "/* Deterministically generated general Main block by PSPrecomp; "
             "do not edit. */\n"

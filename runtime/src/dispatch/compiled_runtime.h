@@ -137,11 +137,15 @@ int psprecomp_compiled_execute_bgezall(
     uint32_t* delay_executes,
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
- * Executes and retires exactly one guarded Main-CPU BEQL or BNEL. The helper
- * derives both sources, equality sense, and the signed branch target from the
- * validated live word. On success, delay_executes is one at the taken delay
- * frontier and zero after the not-taken delay has been atomically annulled.
- * It is not modified on failure. No other branch-likely form is admitted.
+ * Executes and retires exactly one guarded Main-CPU BEQL, BNEL, BC1FL, or
+ * BC1TL. The helper derives both sources, equality sense, and the signed
+ * branch target from the validated live word; the COP1 forms test FCC0
+ * (fcr31 bit 23) with tf selecting the taken polarity, and Status.CU1 gates
+ * them before any condition read or control effect, returning the terminal
+ * COPROCESSOR_UNUSABLE exit when clear. On success, delay_executes is one at
+ * the taken delay frontier and zero after the not-taken delay has been
+ * atomically annulled. It is not modified on failure. No other branch-likely
+ * form is admitted.
  */
 int psprecomp_compiled_execute_main_likely_branch(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,
@@ -350,11 +354,14 @@ int psprecomp_compiled_execute_main_exception(
     PspCompiledExitV1* exit) PSPRECOMP_COMPILED_NOEXCEPT;
 /*
  * Executes and retires exactly one guarded Main-CPU non-likely J, JAL, JR,
- * JALR, BLTZ, BGEZ, BGTZ, BEQ, or BNE. The helper derives comparisons,
- * destinations, fallthrough, and link state from the validated live word and
- * current CPU state. Indirect source values are captured before any link
- * write. Success exposes the architectural delay frontier; generated code
- * supplies no condition, destination, or link claims.
+ * JALR, BLTZ, BGEZ, BGTZ, BEQ, BNE, BC1F, or BC1T. The helper derives
+ * comparisons, destinations, fallthrough, and link state from the validated
+ * live word and current CPU state; the COP1 forms test FCC0 (fcr31 bit 23)
+ * with tf selecting the taken polarity, and Status.CU1 gates them before any
+ * condition read or control effect, returning the terminal
+ * COPROCESSOR_UNUSABLE exit when clear. Indirect source values are captured
+ * before any link write. Success exposes the architectural delay frontier;
+ * generated code supplies no condition, destination, or link claims.
  */
 int psprecomp_compiled_execute_main_control(
     PspCompiledRuntime* runtime, uint32_t pc, uint32_t expected_word,

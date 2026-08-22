@@ -967,6 +967,34 @@ void test_general_main_block_emitter() {
           "admitted CTC1 FCR31 did not lower to exactly one guarded call");
   }
 
+  // The COP1 branches are terminals: BC1F/BC1T lower to the one guarded
+  // non-likely control call with an unconditional delay slot, and BC1FL/BC1TL
+  // lower to the guarded likely-branch call whose delay executes only when
+  // the runtime's decision says so. Generated C supplies no FCC0 condition
+  // and no target claim.
+  {
+    constexpr std::uint32_t kBc1t = UINT32_C(0x45010003);   // bc1t +3
+    constexpr std::uint32_t kBc1tl = UINT32_C(0x45030007);  // bc1tl +7
+    const auto bc1t_body = precomp::emit_main_block_c(
+        main_block_request({kBc1t, 0U}, "general_bc1t_body"));
+    const auto bc1tl_body = precomp::emit_main_block_c(
+        main_block_request({kBc1tl, 0U}, "general_bc1tl_body"));
+    check(bc1t_body.succeeded() &&
+              count_occurrences(bc1t_body.source,
+                                "psprecomp_compiled_execute_main_control") ==
+                  1U &&
+              bc1t_body.source.find("fcr31") == std::string::npos &&
+              bc1t_body.source.find("0x00800000") == std::string::npos,
+          "BC1T terminal did not lower to exactly one guarded control call");
+    check(bc1tl_body.succeeded() &&
+              count_occurrences(
+                  bc1tl_body.source,
+                  "psprecomp_compiled_execute_main_likely_branch") == 1U &&
+              bc1tl_body.source.find("delay_executes") != std::string::npos &&
+              bc1tl_body.source.find("fcr31") == std::string::npos,
+          "BC1TL terminal did not lower to the guarded likely-branch call");
+  }
+
   // SYNC is a terminal because its memory-ordering barrier revokes the block's
   // own dispatch authority. It must be the final instruction, and the barrier
   // operation is the block epilogue: no psprecomp_compiled_leave may follow it,

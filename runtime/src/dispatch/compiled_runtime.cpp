@@ -2850,7 +2850,9 @@ extern "C" int psprecomp_compiled_execute_main_likely_branch(
          impl.instruction->id != pallegrex::InstructionId::kBltzl &&
          impl.instruction->id != pallegrex::InstructionId::kBgezl &&
          impl.instruction->id != pallegrex::InstructionId::kBltzall &&
-         impl.instruction->id != pallegrex::InstructionId::kBgezall)) {
+         impl.instruction->id != pallegrex::InstructionId::kBgezall &&
+         impl.instruction->id != pallegrex::InstructionId::kBc1fl &&
+         impl.instruction->id != pallegrex::InstructionId::kBc1tl)) {
       return reject_exact_opcode(impl, *output, pc, expected_word);
     }
 
@@ -2860,8 +2862,22 @@ extern "C" int psprecomp_compiled_execute_main_likely_branch(
     const bool link =
         impl.instruction->id == pallegrex::InstructionId::kBltzall ||
         impl.instruction->id == pallegrex::InstructionId::kBgezall;
-    if (impl.instruction->id == pallegrex::InstructionId::kBeql ||
-        impl.instruction->id == pallegrex::InstructionId::kBnel) {
+    if (impl.instruction->id == pallegrex::InstructionId::kBc1fl ||
+        impl.instruction->id == pallegrex::InstructionId::kBc1tl) {
+      // CU1 gates the COP1 branches before any condition read, exactly like
+      // the non-likely control operation; tf selects FCC0-set or FCC0-clear
+      // as the taken polarity.
+      if (!cop1_usable(impl)) {
+        return reject_coprocessor_unusable(impl, *output, pc, expected_word,
+                                           1U);
+      }
+      const bool condition =
+          (impl.state.cop1.fcr31 & UINT32_C(0x00800000)) != 0U;
+      taken = impl.instruction->id == pallegrex::InstructionId::kBc1tl
+                  ? condition
+                  : !condition;
+    } else if (impl.instruction->id == pallegrex::InstructionId::kBeql ||
+               impl.instruction->id == pallegrex::InstructionId::kBnel) {
       const auto target_index =
           static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
       const bool equal = impl.state.read_gpr(source_index) ==
@@ -3033,6 +3049,33 @@ extern "C" int psprecomp_compiled_execute_main_control(
           impl.pending_gpr[31U] = impl.old_next_pc + 4U;
           impl.pending_gpr_mask |= UINT32_C(1) << 31U;
         }
+        break;
+      }
+      case pallegrex::InstructionId::kBc1f:
+      case pallegrex::InstructionId::kBc1t: {
+        // CU1 gates every COP1 instruction including its branches, before any
+        // condition read or control effect; the compiled tier declines to a
+        // terminal coprocessor-unusable exit and leaves the guest exception
+        // entry to the interpreter, exactly like the transport rows.
+        if (!cop1_usable(impl)) {
+          return reject_coprocessor_unusable(impl, *output, pc, expected_word,
+                                             1U);
+        }
+        // The four forms test FCC0 (fcr31 bit 23); tf selects whether FCC0
+        // set or clear takes the branch.
+        const bool condition =
+            (impl.state.cop1.fcr31 & UINT32_C(0x00800000)) != 0U;
+        const bool taken =
+            impl.instruction->id == pallegrex::InstructionId::kBc1t
+                ? condition
+                : !condition;
+        const auto displacement =
+            static_cast<std::uint32_t>(static_cast<std::int32_t>(
+                static_cast<std::int16_t>(
+                    impl.raw_word & UINT32_C(0xffff))))
+            << 2U;
+        destination = taken ? impl.old_next_pc + displacement
+                            : impl.old_next_pc + 4U;
         break;
       }
       default:

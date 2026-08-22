@@ -4471,6 +4471,81 @@ void exact_main_control_atomic_tests() {
   compare_one_control(UINT32_C(0x7820), kBne, 7U, 8U, "taken BNE");
   compare_one_control(UINT32_C(0x7830), kBne, 7U, 7U, "untaken BNE");
 
+  // The COP1 branch forms share the guarded control operation but derive
+  // their condition from FCC0 instead of the GPR file; Status.CU1 gates them.
+  constexpr std::uint32_t kBc1f = UINT32_C(0x45000002);  // bc1f +2
+  constexpr std::uint32_t kBc1t = UINT32_C(0x45010003);  // bc1t +3
+  const auto compare_fpu_control =
+      [&](const std::uint32_t pc, const std::uint32_t word,
+          const bool fcc0_set, const std::string& label) {
+        const auto seed = [&](pcpu::CpuState& state) {
+          state.cop0.status |= UINT32_C(1) << 29U;
+          if (fcc0_set) {
+            state.cop1.fcr31 |= UINT32_C(0x00800000);
+          }
+        };
+        auto expected = state_at(pc);
+        seed(expected);
+        TestMemory expected_memory;
+        expected_memory.words[pc] = word;
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              label + " interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+
+        auto compiled = state_at(pc);
+        seed(compiled);
+        TestMemory memory;
+        memory.words[pc] = word;
+        PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+        auto block = block_for(compiled);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_control(
+                      &runtime, pc, word, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " exact Main COP1 control did not retire");
+        check(same_architectural_state(compiled, expected) &&
+                  compiled.in_delay_slot &&
+                  compiled.delay_slot_owner_pc == pc &&
+                  memory.fetch_count == 1U && memory.load_count == 0U &&
+                  memory.store_count == 0U &&
+                  output.retired_instructions == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exact Main COP1 control diverged from interpreter");
+      };
+
+  compare_fpu_control(UINT32_C(0x81340010), kBc1f, false, "taken BC1F");
+  compare_fpu_control(UINT32_C(0x81340020), kBc1f, true, "untaken BC1F");
+  compare_fpu_control(UINT32_C(0x81340030), kBc1t, true, "taken BC1T");
+  compare_fpu_control(UINT32_C(0x81340040), kBc1t, false, "untaken BC1T");
+
+  {
+    // A disabled COP1 declines the COP1 branch before any condition read or
+    // control effect, leaving the guest CoprocessorUnusable entry to the
+    // interpreter at the same unadvanced pc.
+    constexpr auto pc = UINT32_C(0x81340050);
+    auto state = state_at(pc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[pc] = kBc1t;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "disabled-COP1 BC1 setup did not enter");
+    check(psprecomp_compiled_execute_main_control(&runtime, pc, kBc1t,
+                                                  &output) == 0,
+          "a disabled COP1 accepted a BC1 branch");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  "disabled-COP1 BC1 exit reason");
+    check(output.detail == 1U,
+          "disabled-COP1 BC1 did not report coprocessor 1 as Cause.CE");
+    check(same_architectural_state(state, before) &&
+              !memory.capture_pending && runtime.quiescent_for_handoff(),
+          "disabled-COP1 BC1 left an effect or staged authority");
+  }
+
   const auto compare_unaligned_indirect =
       [&](const std::uint32_t pc, const std::uint32_t word,
           const std::uint32_t old_source, const std::string& label) {
@@ -4885,6 +4960,77 @@ void exact_main_likely_branch_atomic_tests() {
   compare_branch(kBeql, 7U, 8U, false, "annulled BEQL");
   compare_branch(kBnel, 7U, 8U, true, "taken BNEL");
   compare_branch(kBnel, 7U, 7U, false, "annulled BNEL");
+
+  // The COP1 likely forms share the atomic taken/annul contract; their
+  // condition is FCC0 with tf polarity, gated by Status.CU1.
+  constexpr std::uint32_t kBc1fl = UINT32_C(0x45020002);  // bc1fl +2
+  constexpr std::uint32_t kBc1tl = UINT32_C(0x45030007);  // bc1tl +7
+  const auto compare_fpu_likely_branch =
+      [&](const std::uint32_t word, const bool fcc0_set,
+          const bool expected_delay, const std::string& label) {
+        const auto seed = [&](pcpu::CpuState& state) {
+          state.cop0.status |= UINT32_C(1) << 29U;
+          if (fcc0_set) {
+            state.cop1.fcr31 |= UINT32_C(0x00800000);
+          }
+        };
+        auto expected = state_at(kPc);
+        seed(expected);
+        TestMemory expected_memory;
+        expected_memory.words[kPc] = word;
+        const auto step = interpreter.step(expected, expected_memory);
+        check(step.status == pcpu::StepStatus::Retired,
+              label + " interpreter reference did not retire");
+        expected.retired_cycles += timing.cost(step.instruction);
+
+        auto compiled = state_at(kPc);
+        seed(compiled);
+        TestMemory memory;
+        memory.words[kPc] = word;
+        memory.words[kPc + 4U] = kDelay;
+        PspCompiledRuntime runtime(compiled, memory, timing, 1U);
+        auto block = block_for(compiled);
+        std::uint32_t delay_executes = UINT32_C(0xfeedface);
+        check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+                  psprecomp_compiled_execute_main_likely_branch(
+                      &runtime, kPc, word, &delay_executes, &output) != 0 &&
+                  psprecomp_compiled_leave(&runtime, &output) != 0,
+              label + " exact COP1 likely branch did not retire");
+        check(delay_executes == (expected_delay ? 1U : 0U) &&
+                  same_architectural_state(compiled, expected) &&
+                  output.retired_instructions == 1U &&
+                  runtime.quiescent_for_handoff(),
+              label + " exact COP1 likely branch diverged from interpreter");
+      };
+
+  compare_fpu_likely_branch(kBc1fl, false, true, "taken BC1FL");
+  compare_fpu_likely_branch(kBc1fl, true, false, "annulled BC1FL");
+  compare_fpu_likely_branch(kBc1tl, true, true, "taken BC1TL");
+  compare_fpu_likely_branch(kBc1tl, false, false, "annulled BC1TL");
+
+  {
+    // A disabled COP1 declines before any decision or effect; the decision
+    // output is left untouched because nothing retired.
+    auto state = state_at(kPc);
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[kPc] = kBc1fl;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    auto block = block_for(state);
+    std::uint32_t delay_executes = UINT32_C(0xfeedface);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0 &&
+              psprecomp_compiled_execute_main_likely_branch(
+                  &runtime, kPc, kBc1fl, &delay_executes, &output) == 0,
+          "a disabled COP1 accepted a BC1FL branch");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_COPROCESSOR_UNUSABLE,
+                  "disabled-COP1 BC1FL exit reason");
+    check(output.detail == 1U &&
+              delay_executes == UINT32_C(0xfeedface) &&
+              same_architectural_state(state, before),
+          "disabled-COP1 BC1FL decided or took an effect");
+  }
 
   {
     auto state = state_at(kPc);

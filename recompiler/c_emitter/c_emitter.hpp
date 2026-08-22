@@ -75,6 +75,11 @@ enum class CMainTerminalKind : std::uint8_t {
   BranchLessEqualZero,
   BranchEqual,
   BranchNotEqual,
+  // COP1 branches. They test FCC0 (fcr31 bit 23) rather than a GPR, and the
+  // likely forms annul their delay slot when not taken exactly like the
+  // integer likely branches.
+  BranchFpuFalse,
+  BranchFpuTrue,
   BranchEqualLikely,
   BranchNotEqualLikely,
   BranchPositiveLikely,
@@ -83,6 +88,8 @@ enum class CMainTerminalKind : std::uint8_t {
   BranchNonNegativeLikely,
   BranchNegativeLinkLikely,
   BranchNonNegativeLinkLikely,
+  BranchFpuFalseLikely,
+  BranchFpuTrueLikely,
   Syscall,
   Breakpoint,
   // SYNC. Unlike the two exception terminals its successor is statically known:
@@ -158,7 +165,11 @@ struct CMainBlockPlanResult final {
 // BLTZ, BGEZ,
 // BLTZAL, BGEZAL,
 // BLTZL, BGEZL, BLTZALL, BGEZALL, BGTZ, BLEZ, BGTZL, BLEZL, BEQ, BNE,
-// BEQL, and BNEL, plus the exception terminals SYSCALL and BREAK and the
+// BEQL, BNEL, and the four COP1 branches BC1F/BC1T/BC1FL/BC1TL, which test
+// FCC0 (fcr31 bit 23) with tf selecting the taken polarity and whose likely
+// forms annul their delay slot when not taken exactly like the integer
+// likely branches; Status.CU1 gates them in the guarded runtime operations.
+// Plus the exception terminals SYSCALL and BREAK and the
 // barrier terminal SYNC, each of which ends the block as its final
 // instruction with no architectural delay slot. SYNC is a terminal because its
 // memory-ordering barrier revokes the block's own compiled dispatch authority,

@@ -1103,6 +1103,40 @@ void rooted_frontier_classification() {
                     pd::RootedEdgeKind::LikelyBranchAnnulFallthrough},
         "equal BEQL successors lost likely-specific provenance");
 
+  // The COP1 branches are terminals too: their condition lives in FCC0 at
+  // execution time, but their taken target and fallthrough are static.
+  const auto merged_fpu_branch = plan_words(
+      kBase, {UINT32_C(0x45000001), 0U}, "frontier_bc1f_merge");
+  check(merged_fpu_branch.succeeded() &&
+            merged_fpu_branch.terminal.has_value() &&
+            merged_fpu_branch.terminal->kind ==
+                pr::CMainTerminalKind::BranchFpuFalse &&
+            merged_fpu_branch.queue_candidates.size() == 1U &&
+            merged_fpu_branch.queue_candidates[0].pc == kBase + 8U &&
+            merged_fpu_branch.queue_candidates[0].origins ==
+                std::vector<pd::RootedEdgeKind>{
+                    pd::RootedEdgeKind::BranchTaken,
+                    pd::RootedEdgeKind::BranchFallthrough},
+        "BC1F successors were not merged deterministically");
+
+  const auto fpu_likely_branch = plan_words(
+      kBase, {0U, 0U, UINT32_C(0x4503fffe), 0U}, "frontier_bc1tl_negative");
+  check(fpu_likely_branch.succeeded() &&
+            fpu_likely_branch.terminal.has_value() &&
+            fpu_likely_branch.terminal->kind ==
+                pr::CMainTerminalKind::BranchFpuTrueLikely &&
+            fpu_likely_branch.queue_candidates.size() == 2U &&
+            fpu_likely_branch.queue_candidates[0].pc == kBase + 4U &&
+            fpu_likely_branch.queue_candidates[0].origins ==
+                std::vector<pd::RootedEdgeKind>{
+                    pd::RootedEdgeKind::LikelyBranchTaken} &&
+            fpu_likely_branch.queue_candidates[1].pc == kBase + 16U &&
+            fpu_likely_branch.queue_candidates[1].origins ==
+                std::vector<pd::RootedEdgeKind>{
+                    pd::RootedEdgeKind::LikelyBranchAnnulFallthrough},
+        "BC1TL did not split its backward taken edge from its annulled "
+        "fallthrough");
+
   const auto negative_likely_branch = plan_words(
       kBase, {0U, 0U, branch_word(21U, 2U, 3U, -2), 0U},
       "frontier_bnel_negative");
