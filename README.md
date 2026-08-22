@@ -175,10 +175,13 @@ executable COP1 branches `BC1F`/`BC1T`/`BC1FL`/`BC1TL` then join the grammar
 as terminals through the guarded control and likely-branch operations, gated
 on `Status.CU1`. The COP0 control bank then admits its two software-pinned
 rows: CFC0/CTC0 execute control index 13 (firmware's interrupt-context latch,
-all other indices failing closed) and MFC0-from-22 returns the CPU ID. Blocked
-firmware roots fall 168 to 20 with zero unattributed; everything remaining is
-hardware-queued or a parked block-shape decision, so no plain
-instruction-lowering admission remains on this frontier.
+all other indices failing closed) and MFC0-from-22 returns the CPU ID.
+SYSCALL/BREAK become legal branch delay slots (EPC at the owning branch,
+Cause.BD set; SYNC stays refused as a delay by design), and the block bound
+moves to 256 instructions. Blocked firmware roots fall 168 to 13 with zero
+unattributed; every remaining root is hardware-queued or a zero-word
+placeholder, so this census frontier holds no further admission without new
+hardware evidence.
 The scheduler now admits generic MIPS interrupt exceptions as a distinct
 zero-cost boundary: due events settle first, Cause.IP is gated by
 Status.IE/EXL/ERL/IM, and eligible Main/ME cores enter ExcCode 0 in stable

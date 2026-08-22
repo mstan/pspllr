@@ -916,6 +916,24 @@ under HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the parked PLAN section-8
 block-shape decisions (delay-slot `break` 6, delay-slot `sync` 1, window-
 exhausted 2).
 
+The block-shape tranche then resolves the parked section-8 decisions.
+SYSCALL/BREAK become legal branch delay slots: the exception enters with EPC
+at the owning branch and Cause.BD set -- semantics the interpreter and the
+dedicated exception operation already derive from the live frontier, so only
+the grammar shape was missing -- and under a likely branch the exception sits
+inside the taken-delay guard like any other delay body. SYNC remains refused
+as a delay by design: a barrier that revokes dispatch authority while a
+transfer is still pending is an unspecified contract. The general Main block
+bound moves from 128 to 256 instructions across all seven literal copies,
+with the emitter and planner bounds moving together. threadman closures rise
+to 105; blocked roots fall **14 to 13** -- planned 12,938, zero unattributed
+-- clearing exactly the one real window-exhausted root the earlier
+measurement predicted (its terminal sits nine words past 128); the surviving
+`<window-exhausted>` entry is the ~17k-zero-word placeholder body no bound
+reaches. Every remaining blocked root is hardware-gated or refused by
+recorded design: this census frontier holds no further instruction-lowering
+or block-shape admission.
+
 Implementation 326 executes the nested epilogue through a `JR` delay at
 `0x0880463c`; that word is also the initial implementation-301 entry and is
 selected by coherent PC/delay context. Implementation 327 executes the main
