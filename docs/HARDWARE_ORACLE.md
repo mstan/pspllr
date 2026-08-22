@@ -237,6 +237,43 @@ recognized-but-unimplemented row. So the reachability-confirmed inventory is
 exactly one control index, not thirty-two, and the committed regression fails
 if any other instruction ever becomes the obstruction.
 
+Evidence survey, 2026-08-21 (software sources only; nothing here closes a
+hardware row):
+
+- uOFW `include/common/cop0.h` names the separate control namespace accessed
+  by `cfc0`/`ctc0` (`pspCop0CtrlGet`/`pspCop0CtrlSet` inline asm) and names
+  control index 13 `COP0_CTRL_IS_INTERRUPT` (`include/common/common.S`
+  mirrors the table in assembly).
+- Firmware usage pins the software-visible semantics of control 13 as an
+  interrupt-context counter that the kernel itself maintains:
+  `IntrManInit` zeroes it (`src/kd/interruptman/interruptman.c`),
+  the interrupt vector reads it on entry and increments it on dispatch while
+  decrementing it on completion (`src/kd/interruptman/start.S`),
+  `sceKernelIsIntrContext` returns it verbatim (`jr $ra; cfc0 $v0, $13`),
+  and a syscall-path stub reads it before `eret`. Because the count is
+  maintained by explicit ALU-plus-`ctc0` sequences, hardware must not
+  auto-modify this index: a plain read/write latch is firmware-proven for
+  index 13. Its reset value and full width remain unobserved.
+- CP0 state register 22 is documented once in uOFW (`common.S`: "CPU ID
+  (0 = Main, 1 = ME)", named `COP0_STATE_CPUID`) with six firmware sites
+  branching on it to choose Main-versus-ME vector/config paths. pspsdk
+  independently identifies loadexec's plain-module check by the exact
+  opcode `0x4000B000` (`mfc0 $rt, $22`) and patches it to `li 1`,
+  corroborating the row shape and the Main/ME reading.
+- Emulator posture (dev-only instruments, not closure): ppsspp has no
+  `CFC0`/`CTC0` table entries at all (`INVALID` rs=2/rs=6 slots in
+  `tableCop0`) and no CP0 register state anywhere; jpcsp models the control
+  bank as raw 32-entry integer storage with real transfer semantics and
+  consumes control 13 only as an interrupt-context logging flag.
+- Admission design constraint recorded for the implementing tranche: the ISA
+  generator rejects ambiguous mask/match overlap between rows
+  (`gen_allegrex_isa.py`'s pairwise check), so exact executable `rd=13`
+  rows cannot simply coexist with the generic recognized-unimplemented
+  `cfc0`/`ctc0` rows. The tranche must either classify the control index
+  through a selector table under the existing `cop0_rs` parent or split the
+  generic rows, and the `CTC0` write needs staged-commit machinery for
+  atomic retirement (the scalar-COP1 `pending_fcr31` precedent).
+
 Architecture manuals, the locked 6.61 firmware, uOFW, pspautotests, and
 independently authored emulators can advance represented surfaces. Emulator
 agreement does not close a hardware question. The device is a tie-breaker and
