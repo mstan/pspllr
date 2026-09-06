@@ -69,6 +69,28 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-aes-cmac ROLE SHIPPING)
 endif()
 
+add_library(psp-kirk-static STATIC kirk_static.cpp)
+add_library(psprecomp::kirk-static ALIAS psp-kirk-static)
+target_include_directories(psp-kirk-static PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-kirk-static PUBLIC cxx_std_17)
+target_link_libraries(psp-kirk-static
+  PUBLIC psprecomp::aes128
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-kirk-static ROLE SHIPPING)
+endif()
+
+add_library(psp-kirk-private STATIC kirk_private.cpp)
+add_library(psprecomp::kirk-private ALIAS psp-kirk-private)
+target_include_directories(psp-kirk-private PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-kirk-private PUBLIC cxx_std_17)
+target_link_libraries(psp-kirk-private
+  PUBLIC psprecomp::aes128 psprecomp::aes-cmac
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-kirk-private ROLE SHIPPING)
+endif()
+
 add_library(psp-kirk-personalization STATIC kirk_personalization.cpp)
 add_library(psprecomp::kirk-personalization ALIAS psp-kirk-personalization)
 target_include_directories(psp-kirk-personalization PUBLIC

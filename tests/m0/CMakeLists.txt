@@ -98,6 +98,24 @@ target_compile_features(psprecomp-aes-cmac-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-aes-cmac-test)
 add_test(NAME psprecomp-aes-cmac COMMAND psprecomp-aes-cmac-test)
 
+add_executable(psprecomp-kirk-static-test kirk_static_test.cpp)
+target_link_libraries(psprecomp-kirk-static-test PRIVATE psprecomp::kirk-static)
+target_compile_features(psprecomp-kirk-static-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-kirk-static-test)
+add_test(NAME psprecomp-kirk-static COMMAND psprecomp-kirk-static-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-kirk-static-test ROLE DEV_ORACLE)
+endif()
+
+add_executable(psprecomp-kirk-private-test kirk_private_test.cpp)
+target_link_libraries(psprecomp-kirk-private-test PRIVATE psprecomp::kirk-private)
+target_compile_features(psprecomp-kirk-private-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-kirk-private-test)
+add_test(NAME psprecomp-kirk-private COMMAND psprecomp-kirk-private-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-kirk-private-test ROLE DEV_ORACLE)
+endif()
+
 add_executable(psprecomp-kirk-personalization-test
   kirk_personalization_test.cpp)
 target_link_libraries(psprecomp-kirk-personalization-test PRIVATE
