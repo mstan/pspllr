@@ -452,6 +452,10 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
             f"kirk_sha1_runtime {int(args.kirk_latency_cycles)} "
             f"{wire_string('explicit uniform functional KIRK command 11 latency; not measured hardware timing')}"
         )
+        lines.append(
+            f"kirk_ecdsa_runtime {int(args.kirk_latency_cycles)} "
+            f"{wire_string('explicit uniform functional KIRK command 17 latency; not measured hardware timing')}"
+        )
     if args.stop_before is not None:
         lines.append(
             f"stop_before {hex32(check_u32(args.stop_before, 'stop-before'))} "
@@ -489,6 +493,8 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
             "timing_evidence": "explicit synthetic KIRK latency seed for personalized pre-kernel handoff; not measured hardware timing",
             "initialized_cpu_interface_evidence": "explicit initialized KIRK CPU-interface seed paired with the personalization identity; not a hardware reset-state claim",
             "command11_latency_cycles": int(args.kirk_latency_cycles),
+            "command17_latency_cycles": int(args.kirk_latency_cycles),
+            "command17_timing_evidence": "explicit uniform functional KIRK command 17 latency; not measured hardware timing",
             "command11_timing_evidence": "explicit uniform functional KIRK command 11 latency; not measured hardware timing",
         }),
         "known_negative_raw_elf_producer": bool(recipe["module_input_contract"]["current_raw_elf_module_buffers_known_negative"]),

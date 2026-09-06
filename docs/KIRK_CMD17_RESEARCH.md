@@ -176,3 +176,13 @@ Root independently reconstructed explicit EC parameters from uOFW register assig
 ## Independently validated pure verifier
 
 The shipping `ec160` and `kirk-ecdsa` libraries implement fixed 160-bit public-curve verification without a runtime oracle dependency. The curve identity is calculated from the actual compiled parameters. Root reproduced both registered tests, compared 2,200 modular arithmetic cases against Python integers, verified the original SysMem signature, and verified six signatures generated independently by OpenSSL (including zero and maximum SHA-1 digest values). Altered messages and signatures were rejected. Evidence is in `build-recovery/kirk-cmd17-root-openssl/native-verification.json` and `openssl-generated-vectors.json`. These validate the pure mechanism; scheduled device integration and guest firmware execution remain separate gates.
+
+## Scheduled device and native guest validation
+
+The KIRK device now snapshots exactly 100 source bytes at command 17 start, schedules an explicitly configured positive latency, and publishes phase 1/result 0 or 5 at completion. Command 17 does not require a destination register and performs no output DMA. Noncanonical cryptographic inputs reject before scheduling. The pending/completed checkpoint includes the public-key and curve identities.
+
+Native manifests enable it with `kirk_ecdsa_runtime LATENCY "timing evidence"`, alongside the explicitly initialized KIRK profile. The personalized public launcher supplies the same explicitly requested functional latency for commands 8, 11, and 17; this is not measured hardware timing. Reports include command 17 timing and transaction evidence.
+
+Root reproduced the device tests and native guest request/poll/readback tests for valid, mismatched, and noncanonical signatures. An independent isolated guest request using the original SysMem command buffer delivered one event and returned zero; its report repeated byte-for-byte with SHA-256 `67647b6bf4d5f1843f98c1e42335f9a9e87d829af809d39c1fc53a3f3e05dcf1`. Evidence: `build-recovery/cmd17-original-sysmem-guest-root/verification.json`. All 68 active tests passed in the complete shared-build regression suite; the manual hardware matrix was disabled.
+
+The canonical producer still stops before its first KIRK operation at `CACHE 0x14`, PC `0x88600b30`. These isolated device requests do not establish that firmware boot reached command 17.

@@ -605,6 +605,73 @@ class BootRuntimeTests(unittest.TestCase):
                 self.assertEqual((root / 'code.bin').read_bytes(), continued_code)
                 self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
 
+    def test_guest_command17_polls_signature_result_without_destination(self) -> None:
+        # Independently encoded guest MMIO request, polling loop and input readback.
+        words = [0x3c08bde0, 0x24090011, 0xad090010, 0x3c090800,
+                 0x35291000, 0xad09002c, 0x240a0001, 0xad0a000c,
+                 0x8d0b001c, 0x1160fffe, 0x00000000, 0x8d020014,
+                 0x3c0ca800, 0x8d831000]
+        code = guest_words(*words) + bytes(0x200 - 4 * len(words))
+        # Public synthetic ECDSA fixture; provenance is documented in ec160_test.
+        signature = bytes.fromhex(
+            '36d9782848ff248ecf6f9ca648e49cb182e8ab10'
+            'e16199d6444ad1dfc951ce17528008c254488c7b'
+            '0651e2e1570aa9dcbca5339e13e2fb20f9cd000c'
+            'e841928e355cb0df28e1e2c60f1ff614d36adc76'
+            'af509252268850804b948f00bc823cac4f7ce926')
+        wrapper = b'~PSP' + bytes(380)
+        for mutation in ('valid', 'mismatch', 'unsupported-scalar'):
+            with self.subTest(mutation=mutation), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                payload = bytearray(signature)
+                if mutation == 'mismatch':
+                    payload[40] ^= 1
+                elif mutation == 'unsupported-scalar':
+                    payload[60:80] = bytes(20)
+                code_hash, code_size = self.write_image(root, 'code.bin', code)
+                input_hash, input_size = self.write_image(root, 'signature.bin', bytes(payload))
+                wrapper_hash, wrapper_size = self.write_image(root, 'wrapper.bin', wrapper)
+                images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                          self.image_record(RAM_BASE + 0x1000, input_size, input_hash, 'signature.bin'),
+                          self.image_record(RAM_BASE + 0x2000, wrapper_size, wrapper_hash, 'wrapper.bin')
+                          .replace('image ', 'personalized_image ', 1)]
+                seed = (f'personalization 00112233445566778899aabbccddeeff '
+                        f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                        '"explicit synthetic KIRK profile"')
+                runtime = 'kirk_runtime 7 "functional timing input" "initialized test interface"'
+                ecdsa = 'kirk_ecdsa_runtime 7 "functional signature timing input"'
+                boundary = f'stop_before 0x{RAM_BASE + 4 * len(words):08x} "guest read signature result"'
+                manifest = self.manifest(images, extra=[seed, runtime, ecdsa, boundary])
+                completed, output = self.invoke(root, manifest, 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                raw_report = (output / 'last_run_report.json').read_bytes()
+                report = json.loads(raw_report)
+                kirk = report['kirk_runtime']
+                if mutation == 'unsupported-scalar':
+                    self.assertEqual(report['stop_reason'], 'memory_access_rejected')
+                    self.assertEqual(kirk['delivered_events'], 0)
+                    self.assertIsNone(kirk['last_completed_transaction'])
+                    self.assertIsNone(kirk['state']['pending'])
+                else:
+                    self.assertEqual(report['stop_reason'], 'stop_before')
+                    result = 0 if mutation == 'valid' else 5
+                    self.assertEqual(int(report['main']['gpr'][2], 16), result)
+                    self.assertEqual(report['main']['gpr'][3], '0x2878d936')
+                    self.assertEqual(kirk['delivered_events'], 1)
+                    transaction = kirk['last_completed_transaction']
+                    self.assertEqual(transaction['command'], 17)
+                    self.assertEqual(transaction['result'], result)
+                    self.assertEqual(transaction['input_sha256'], input_hash)
+                    self.assertEqual(transaction['public_key_sha256'], hashlib.sha256(signature[:40]).hexdigest())
+                    self.assertEqual(transaction['curve_parameter_sha256'],
+                                     '91b7c05b39032e8592d9fc0ff4bc2fc2dbba1ceeec22961ea0465f240c599d63')
+                    self.assertEqual(transaction['output_size'], 0)
+                    self.assertEqual(transaction['output_sha256'], hashlib.sha256(b'').hexdigest())
+                    repeated, _ = self.invoke(root, manifest, 100)
+                    self.assertEqual(repeated.returncode, 2, repeated.stderr)
+                    self.assertEqual((output / 'last_run_report.json').read_bytes(), raw_report)
+                self.assertEqual((root / 'signature.bin').read_bytes(), payload)
+
     def test_boot_data_window_executes_guest_k1_scalar_read_write(self) -> None:
         payload = guest_words(
             0x3c08bfc0,  # lui t0,0xbfc0

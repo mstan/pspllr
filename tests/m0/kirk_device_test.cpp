@@ -125,8 +125,18 @@ std::vector<std::uint8_t> command11_digest_14c() {
   return bytes("a6e561c018360acb6cb970d50227cb72fb72555d");
 }
 
+std::vector<std::uint8_t> command17_input() {
+  return bytes(
+      "36d9782848ff248ecf6f9ca648e49cb182e8ab10"
+      "e16199d6444ad1dfc951ce17528008c254488c7b"
+      "0651e2e1570aa9dcbca5339e13e2fb20f9cd000c"
+      "e841928e355cb0df28e1e2c60f1ff614d36adc76"
+      "af509252268850804b948f00bc823cac4f7ce926");
+}
+
 pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
-                                const bool command11 = false) {
+                                const bool command11 = false,
+                                const bool command17 = false) {
   pdev::KirkDeviceConfig result{
       block("00112233445566778899aabbccddeeff"),
       block("0f0e0d0c0b0a09080706050403020100"),
@@ -136,11 +146,18 @@ pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
       true,
       "test profile starts from an explicitly initialized idle CPU KIRK interface",
       std::nullopt,
+      std::string{},
+      std::nullopt,
       std::string{}};
   if (command11) {
     result.command11_latency_cycles = latency;
     result.command11_timing_evidence =
         "test positive command 11 guest-time latency; hardware cycle timing unqualified";
+  }
+  if (command17) {
+    result.command17_latency_cycles = latency;
+    result.command17_timing_evidence =
+        "test positive command 17 guest-time latency; hardware cycle timing unqualified";
   }
   return result;
 }
@@ -153,9 +170,10 @@ struct Fixture final {
   pcpu::CpuState media{pcpu::CoreId::MediaEngine};
 
   explicit Fixture(const std::uint64_t latency = 4U,
-                   const bool command11 = false) {
-    auto device =
-        std::make_unique<pdev::KirkDevice>(config(latency, command11), scheduler);
+                   const bool command11 = false,
+                   const bool command17 = false) {
+    auto device = std::make_unique<pdev::KirkDevice>(
+        config(latency, command11, command17), scheduler);
     kirk = device.get();
     memory = std::make_unique<pmem::MachineMemory>(
         psprecomp::machine::MachineProfile::locked_01g_661(0U), pmem::CacheProfile{},
@@ -260,6 +278,16 @@ void program_command11(Fixture& fixture, const std::uint32_t source = kSource,
 void start_command11_at(Fixture& fixture, const std::uint32_t source,
                         const std::uint32_t destination) {
   program_command11(fixture, source, destination);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
+void program_command17(Fixture& fixture, const std::uint32_t source = kSource) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 17U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+}
+
+void start_command17_at(Fixture& fixture, const std::uint32_t source = kSource) {
+  program_command17(fixture, source);
   write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
 }
 
@@ -480,6 +508,43 @@ void command11_config_is_optional_but_strict_when_present() {
   require(rejected, "command 11 evidence without latency accepted");
 }
 
+void command17_config_is_optional_but_strict_when_present() {
+  pcpu::CooperativeScheduler scheduler;
+  pdev::KirkDevice default_device(config(), scheduler);
+  static_cast<void>(default_device);
+
+  auto zero_latency = config();
+  zero_latency.command17_latency_cycles = 0U;
+  zero_latency.command17_timing_evidence = "zero latency fixture";
+  bool rejected = false;
+  try {
+    pdev::KirkDevice device(zero_latency, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "zero command 17 latency accepted");
+
+  auto missing_evidence = config();
+  missing_evidence.command17_latency_cycles = 1U;
+  rejected = false;
+  try {
+    pdev::KirkDevice device(missing_evidence, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing command 17 timing evidence accepted");
+
+  auto evidence_without_latency = config();
+  evidence_without_latency.command17_timing_evidence = "orphan evidence";
+  rejected = false;
+  try {
+    pdev::KirkDevice device(evidence_without_latency, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "command 17 evidence without latency accepted");
+}
+
 void command11_requires_explicit_runtime_profile() {
   Fixture fixture;
   install_bytes(*fixture.memory, kSource, command11_input(0x14cU));
@@ -621,6 +686,165 @@ void command11_dma_uses_physical_backing_without_cache_flush() {
   require(fixture.memory->load(fixture.main, kDestination, 4U, cached_destination, fault) &&
               cached_destination == 0x11111111U,
           "command 11 completion implicitly invalidated cached destination line");
+}
+
+void command17_requires_explicit_runtime_profile() {
+  Fixture fixture;
+  install_bytes(*fixture.memory, kSource, command17_input());
+  program_command17(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "command 17 start without explicit latency/evidence accepted");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "command 17 missing-profile rejection mutated checkpoint");
+}
+
+void command17_success_reports_without_destination_or_output() {
+  Fixture fixture(8U, false, true);
+  const auto input = command17_input();
+  const std::vector<std::uint8_t> destination_seed(20U, 0xccU);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, destination_seed);
+  start_command17_at(fixture);
+  require_pending_diagnostic(fixture, kSource, 0U, 17U);
+  require(read_bytes(*fixture.memory, kSource, static_cast<std::uint32_t>(input.size())) ==
+              input,
+          "command 17 mutated source before deadline");
+  require(read_bytes(*fixture.memory, kDestination, 20U) == destination_seed,
+          "command 17 wrote output before deadline");
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "command 17 completion phase not published");
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "command 17 success result not published");
+  require(read_bytes(*fixture.memory, kSource, static_cast<std::uint32_t>(input.size())) ==
+              input,
+          "command 17 mutated source input");
+  require(read_bytes(*fixture.memory, kDestination, 20U) == destination_seed,
+          "command 17 wrote destination output");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 17U && report->result == 0U &&
+              report->source == kSource && report->destination == 0U &&
+              report->input_size == input.size() && report->output_size == 0U &&
+              report->input_sha256 ==
+                  "71937e6ed55958424e1c2bfd907a08b92bc9dfea739280f7d462700306154d7f" &&
+              report->output_sha256 ==
+                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855" &&
+              report->curve_parameter_sha256 ==
+                  "91b7c05b39032e8592d9fc0ff4bc2fc2dbba1ceeec22961ea0465f240c599d63" &&
+              report->public_key_sha256 ==
+                  "a75e0288b16d05c6eec54aa548da4d62ce242c0915df74682b78acd21a2eab1a" &&
+              report->mesh_identity.empty() && report->mesh_digest.empty(),
+          "command 17 report missing source, result, or public-key identity fields");
+  ack_completed(fixture);
+}
+
+void command17_uses_physical_start_snapshot_without_cache_flush() {
+  Fixture fixture(8U, false, true);
+  const auto input = command17_input();
+  install_bytes(*fixture.memory, kSource, input);
+  pcpu::MemoryFault fault;
+  require(fixture.memory->store(fixture.main, kSource + 0x28U, 0xffffffffU, 4U, fault),
+          "cached dirty command 17 source store rejected");
+  start_command17_at(fixture);
+  require_pending_diagnostic(fixture, kSource, 0U, 17U);
+  auto mutated_physical = input;
+  mutated_physical[0x50U] ^= 1U;
+  install_bytes(*fixture.memory, kSource, mutated_physical);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "command 17 did not use physical source snapshot captured at start");
+  std::uint32_t cached_digest_word = 0U;
+  require(fixture.memory->load(fixture.main, kSource + 0x28U, 4U,
+                               cached_digest_word, fault) &&
+              cached_digest_word == 0xffffffffU,
+          "command 17 implicitly invalidated cached source line");
+  ack_completed(fixture);
+}
+
+void command17_signature_mismatch_schedules_result5_without_output() {
+  Fixture fixture(8U, false, true);
+  auto input = command17_input();
+  input[0x28U] ^= 1U;
+  const std::vector<std::uint8_t> destination_seed(20U, 0x55U);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, destination_seed);
+  start_command17_at(fixture);
+  require_pending_diagnostic(fixture, kSource, 0U, 17U);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 5U,
+          "command 17 mismatch did not publish KIRK data-invalid result");
+  require(read_bytes(*fixture.memory, kDestination, 20U) == destination_seed,
+          "command 17 mismatch wrote destination output");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 17U && report->result == 5U &&
+              report->output_size == 0U &&
+              report->public_key_sha256 ==
+                  "a75e0288b16d05c6eec54aa548da4d62ce242c0915df74682b78acd21a2eab1a",
+          "command 17 mismatch report missing KIRK result fields");
+  ack_completed(fixture);
+}
+
+void command17_unsupported_inputs_reject_before_effect() {
+  Fixture off_curve(8U, false, true);
+  auto input = command17_input();
+  input[0x27U] ^= 1U;
+  install_bytes(*off_curve.memory, kSource, input);
+  program_command17(off_curve);
+  const auto before_off_curve = off_curve.memory->cosim_checkpoint();
+  require(!try_write_reg(*off_curve.memory, off_curve.main, 0x0cU, 1U),
+          "command 17 off-curve public key accepted");
+  require(before_off_curve == off_curve.memory->cosim_checkpoint(),
+          "command 17 off-curve rejection mutated checkpoint");
+
+  Fixture zero_r(8U, false, true);
+  input = command17_input();
+  std::fill(input.begin() + 0x3cU, input.begin() + 0x50U, 0U);
+  install_bytes(*zero_r.memory, kSource, input);
+  program_command17(zero_r);
+  const auto before_zero_r = zero_r.memory->cosim_checkpoint();
+  require(!try_write_reg(*zero_r.memory, zero_r.main, 0x0cU, 1U),
+          "command 17 zero R accepted");
+  require(before_zero_r == zero_r.memory->cosim_checkpoint(),
+          "command 17 zero-R rejection mutated checkpoint");
+
+  Fixture source_overflow(8U, false, true);
+  write_reg(*source_overflow.memory, source_overflow.main, 0x10U, 17U);
+  write_reg(*source_overflow.memory, source_overflow.main, 0x2cU, 0x09fffffdU);
+  const auto before_source = source_overflow.memory->cosim_checkpoint();
+  require(!try_write_reg(*source_overflow.memory, source_overflow.main, 0x0cU, 1U),
+          "command 17 source range crossing RAM end accepted");
+  require(before_source == source_overflow.memory->cosim_checkpoint(),
+          "command 17 source-bound rejection mutated checkpoint");
+}
+
+void command17_busy_and_deadline_reject_without_mutation() {
+  Fixture busy(8U, false, true);
+  install_bytes(*busy.memory, kSource, command17_input());
+  start_command17_at(busy);
+  const auto before_busy = busy.memory->cosim_checkpoint();
+  require(!try_write_reg(*busy.memory, busy.main, 0x10U, 17U),
+          "busy command 17 register write accepted");
+  require(before_busy == busy.memory->cosim_checkpoint(),
+          "busy command 17 rejection mutated checkpoint");
+
+  Fixture overflow(4U, false, true);
+  install_bytes(*overflow.memory, kSource, command17_input());
+  program_command17(overflow);
+  overflow.main.retired_cycles = std::numeric_limits<std::uint64_t>::max() - 2U;
+  const auto before_overflow = overflow.memory->cosim_checkpoint();
+  require(!try_write_reg(*overflow.memory, overflow.main, 0x0cU, 1U),
+          "overflowing command 17 deadline accepted");
+  require(before_overflow == overflow.memory->cosim_checkpoint(),
+          "overflowing command 17 deadline mutated checkpoint");
+  overflow.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = overflow.scheduler.run(overflow.main, overflow.media,
+                                              *overflow.memory, interpreter, 1U,
+                                              timing);
+  require(summary.reason == pcpu::StopReason::NoRunnableCpu && summary.events == 0U,
+          "overflowing command 17 deadline queued an event");
 }
 
 void binding_is_one_time() {
@@ -915,12 +1139,19 @@ int main() {
     busy_and_unknown_transactions_reject_without_mutation();
     invalid_dma_register_writes_reject_without_mutation();
     command11_config_is_optional_but_strict_when_present();
+    command17_config_is_optional_but_strict_when_present();
     command11_requires_explicit_runtime_profile();
     command11_hashes_physical_body_and_reports_transaction();
     zero_size_command11_completes_with_result_and_no_output_write();
     command11_bounds_reject_without_event_or_output_mutation();
     in_place_command11_uses_start_snapshot();
     command11_dma_uses_physical_backing_without_cache_flush();
+    command17_requires_explicit_runtime_profile();
+    command17_success_reports_without_destination_or_output();
+    command17_uses_physical_start_snapshot_without_cache_flush();
+    command17_signature_mismatch_schedules_result5_without_output();
+    command17_unsupported_inputs_reject_before_effect();
+    command17_busy_and_deadline_reject_without_mutation();
     binding_is_one_time();
     unbound_event_validation_rejects();
     wrong_event_rejected_before_removal();

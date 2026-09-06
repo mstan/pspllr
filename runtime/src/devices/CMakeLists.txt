@@ -9,6 +9,7 @@ target_link_libraries(psp-kirk-device PUBLIC
   psprecomp::machine-memory
   psprecomp::kirk-personalization
   psprecomp::kirk-sha1
+  psprecomp::kirk-ecdsa
   psprecomp::sha256)
 target_link_libraries(psp-kirk-device PRIVATE psprecomp::warnings)
 

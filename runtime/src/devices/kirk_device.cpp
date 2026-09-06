@@ -1,5 +1,7 @@
 #include "kirk_device.hpp"
 
+#include "ec160.hpp"
+#include "kirk_ecdsa.hpp"
 #include "kirk_sha1.hpp"
 #include "sha256.hpp"
 
@@ -20,6 +22,7 @@ constexpr std::uint32_t kRegisterSource = 0x2cU;
 constexpr std::uint32_t kRegisterDestination = 0x30U;
 constexpr std::uint32_t kCommand8 = 8U;
 constexpr std::uint32_t kCommand11 = 11U;
+constexpr std::uint32_t kCommand17 = 17U;
 constexpr std::uint32_t kStartPhase1 = 1U;
 constexpr std::uint32_t kPhase1Finished = 1U;
 constexpr std::uint32_t kOperationSuccess = 0U;
@@ -27,8 +30,9 @@ constexpr std::uint32_t kCommand8InputSize = 0xe4U;
 constexpr std::uint32_t kCommand8OutputSize = 0xd0U;
 constexpr std::uint32_t kCommand11HeaderSize = 4U;
 constexpr std::uint32_t kCommand11OutputSize = 0x14U;
+constexpr std::uint32_t kCommand17PublicKeySize = 0x28U;
 constexpr std::uint32_t kMainRamSize01g = 32U * 1024U * 1024U;
-constexpr std::uint64_t kKirkCheckpointVersion = 2U;
+constexpr std::uint64_t kKirkCheckpointVersion = 3U;
 
 void append_u8(std::vector<std::uint8_t>& output, const std::uint8_t value) {
   output.push_back(value);
@@ -114,6 +118,19 @@ KirkDevice::KirkDevice(KirkDeviceConfig config,
       !config_.command11_timing_evidence.empty()) {
     throw std::invalid_argument(
         "KIRK command 11 timing evidence requires an explicit latency");
+  }
+  if (config_.command17_latency_cycles.has_value() &&
+      config_.command17_latency_cycles.value() == 0U) {
+    throw std::invalid_argument("KIRK command 17 latency must be positive");
+  }
+  if (config_.command17_latency_cycles.has_value() &&
+      config_.command17_timing_evidence.empty()) {
+    throw std::invalid_argument("KIRK command 17 latency requires evidence text");
+  }
+  if (!config_.command17_latency_cycles.has_value() &&
+      !config_.command17_timing_evidence.empty()) {
+    throw std::invalid_argument(
+        "KIRK command 17 timing evidence requires an explicit latency");
   }
 }
 
@@ -277,7 +294,7 @@ bool KirkDevice::write(const cpu::CpuState& state,
   switch (offset_from_base(physical_address)) {
     case kRegisterCommand:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (value != kCommand8 && value != kCommand11) {
+      if (value != kCommand8 && value != kCommand11 && value != kCommand17) {
         return reject(physical_address, "unsupported KIRK command register value", fault);
       }
       command_ = value;
@@ -325,13 +342,25 @@ bool KirkDevice::write(const cpu::CpuState& state,
 
 bool KirkDevice::start_command(const cpu::CpuState& state,
                                cpu::MemoryFault& fault) {
-  if (!command_valid_ || !source_valid_ || !destination_valid_) {
+  if (!command_valid_ || !source_valid_) {
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "KIRK start requires command, source, and destination registers",
-                  fault);
+                  "KIRK start requires command and source registers", fault);
   }
-  if (command_ == kCommand8) return start_command8(state, fault);
-  if (command_ == kCommand11) return start_command11(state, fault);
+  if (command_ == kCommand8) {
+    if (!destination_valid_) {
+      return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                    "KIRK command 8 start requires a destination register", fault);
+    }
+    return start_command8(state, fault);
+  }
+  if (command_ == kCommand11) {
+    if (!destination_valid_) {
+      return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                    "KIRK command 11 start requires a destination register", fault);
+    }
+    return start_command11(state, fault);
+  }
+  if (command_ == kCommand17) return start_command17(state, fault);
   return reject(kKirkMmioPhysicalBase + kRegisterStart,
                 "unsupported KIRK command at start", fault);
 }
@@ -340,6 +369,8 @@ bool KirkDevice::prepare_pending_command(
     const cpu::CpuState& state, const std::uint32_t command,
     const std::uint32_t result, const std::uint64_t latency,
     std::vector<std::uint8_t> input, std::vector<std::uint8_t> output,
+    std::string mesh_identity, std::string mesh_digest,
+    std::string curve_parameter_sha256, std::string public_key_sha256,
     cpu::MemoryFault& fault) {
   if (state.retired_cycles > std::numeric_limits<std::uint64_t>::max() -
                                 latency) {
@@ -360,6 +391,10 @@ bool KirkDevice::prepare_pending_command(
   pending.destination = destination_;
   pending.input = std::move(input);
   pending.output = std::move(output);
+  pending.mesh_identity = std::move(mesh_identity);
+  pending.mesh_digest = std::move(mesh_digest);
+  pending.curve_parameter_sha256 = std::move(curve_parameter_sha256);
+  pending.public_key_sha256 = std::move(public_key_sha256);
   scheduler_.schedule(pending.deadline, cpu::CoreId::Main,
                       kKirkCompleteEventKind, pending.transaction_id);
   ++next_transaction_id_;
@@ -388,7 +423,8 @@ bool KirkDevice::start_command8(const cpu::CpuState& state,
   }
   return prepare_pending_command(state, kCommand8, kOperationSuccess,
                                  config_.command8_latency_cycles,
-                                 std::move(input), result.output, fault);
+                                 std::move(input), result.output,
+                                 config_.mesh_identity, mesh_digest_, {}, {}, fault);
 }
 
 bool KirkDevice::start_command11(const cpu::CpuState& state,
@@ -435,7 +471,7 @@ bool KirkDevice::start_command11(const cpu::CpuState& state,
   if (result.status == crypto::KirkCommand11Status::DataSizeZero) {
     return prepare_pending_command(state, kCommand11, crypto::kKirkDataSizeZero,
                                    *config_.command11_latency_cycles,
-                                   std::move(input), {}, fault);
+                                   std::move(input), {}, {}, {}, {}, {}, fault);
   }
   if (result.status != crypto::KirkCommand11Status::Success) {
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
@@ -446,7 +482,37 @@ bool KirkDevice::start_command11(const cpu::CpuState& state,
                                    result.digest.bytes.end());
   return prepare_pending_command(state, kCommand11, crypto::kKirkOperationSuccess,
                                  *config_.command11_latency_cycles,
-                                 std::move(input), std::move(output), fault);
+                                 std::move(input), std::move(output), {}, {}, {}, {}, fault);
+}
+
+
+bool KirkDevice::start_command17(const cpu::CpuState& state,
+                                 cpu::MemoryFault& fault) {
+  if (!config_.command17_latency_cycles.has_value() ||
+      config_.command17_timing_evidence.empty()) {
+    return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                  "KIRK command 17 requires explicit latency and timing evidence",
+                  fault);
+  }
+
+  std::vector<std::uint8_t> input;
+  if (!read_physical_bytes(source_, crypto::kKirkCommand17InputSize, input,
+                           fault)) {
+    return false;
+  }
+  const auto result = crypto::kirk_command17_verify(input);
+  if (result.failure_kind == crypto::KirkCommand17FailureKind::UnsupportedModelInput) {
+    return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                  "unsupported KIRK command 17 public key, scalar, or input size",
+                  fault);
+  }
+
+  const auto public_key_sha256 =
+      crypto::sha256(input.data(), kCommand17PublicKeySize).lower_hex();
+  return prepare_pending_command(
+      state, kCommand17, result.kirk_result, *config_.command17_latency_cycles,
+      std::move(input), {}, {}, {}, crypto::psp_public_curve_parameter_sha256(),
+      public_key_sha256, fault);
 }
 
 bool KirkDevice::before_barrier(const cpu::BarrierReason reason,
@@ -492,12 +558,10 @@ void KirkDevice::complete_pending_command() noexcept {
                                                 pending_->output.size()),
                                             digest_bytes(pending_->input),
                                             digest_bytes(pending_->output),
-                                            pending_->command == kCommand8
-                                                ? config_.mesh_identity
-                                                : std::string{},
-                                            pending_->command == kCommand8
-                                                ? mesh_digest_
-                                                : std::string{}};
+                                            pending_->mesh_identity,
+                                            pending_->mesh_digest,
+                                            pending_->curve_parameter_sha256,
+                                            pending_->public_key_sha256};
     result_ = pending_->result;
     result_valid_ = true;
     status_pattern_ = kPhase1Finished;
@@ -521,6 +585,10 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
   append_u8(output, config_.command11_latency_cycles.has_value() ? 1U : 0U);
   append_u64(output, config_.command11_latency_cycles.value_or(0U));
   append_string(output, config_.command11_timing_evidence);
+  append_u8(output, config_.command17_latency_cycles.has_value() ? 1U : 0U);
+  append_u64(output, config_.command17_latency_cycles.value_or(0U));
+  append_string(output, config_.command17_timing_evidence);
+  append_string(output, crypto::psp_public_curve_parameter_sha256());
   append_string(output, mesh_digest_);
   append_u8(output, memory_ != nullptr ? 1U : 0U);
   append_u8(output, command_valid_ ? 1U : 0U);
@@ -545,6 +613,10 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
     append_u32(output, pending_->destination);
     append_bytes(output, pending_->input);
     append_bytes(output, pending_->output);
+    append_string(output, pending_->mesh_identity);
+    append_string(output, pending_->mesh_digest);
+    append_string(output, pending_->curve_parameter_sha256);
+    append_string(output, pending_->public_key_sha256);
   }
   append_u8(output, last_completed_.has_value() ? 1U : 0U);
   if (last_completed_.has_value()) {
@@ -560,6 +632,8 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
     append_string(output, last_completed_->output_sha256);
     append_string(output, last_completed_->mesh_identity);
     append_string(output, last_completed_->mesh_digest);
+    append_string(output, last_completed_->curve_parameter_sha256);
+    append_string(output, last_completed_->public_key_sha256);
   }
   return output;
 }

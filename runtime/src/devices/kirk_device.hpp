@@ -28,6 +28,8 @@ struct KirkDeviceConfig final {
   std::string initialization_evidence;
   std::optional<std::uint64_t> command11_latency_cycles;
   std::string command11_timing_evidence;
+  std::optional<std::uint64_t> command17_latency_cycles;
+  std::string command17_timing_evidence;
 };
 
 struct KirkTransactionReport final {
@@ -43,6 +45,8 @@ struct KirkTransactionReport final {
   std::string output_sha256;
   std::string mesh_identity;
   std::string mesh_digest;
+  std::string curve_parameter_sha256;
+  std::string public_key_sha256;
 };
 
 struct KirkCommand8TransactionReport final {
@@ -121,6 +125,10 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
     std::uint32_t destination{};
     std::vector<std::uint8_t> input;
     std::vector<std::uint8_t> output;
+    std::string mesh_identity;
+    std::string mesh_digest;
+    std::string curve_parameter_sha256;
+    std::string public_key_sha256;
   };
 
   [[nodiscard]] bool reject(std::uint32_t physical_address,
@@ -141,10 +149,14 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                                     cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command11(const cpu::CpuState& state,
                                      cpu::MemoryFault& fault);
+  [[nodiscard]] bool start_command17(const cpu::CpuState& state,
+                                     cpu::MemoryFault& fault);
   [[nodiscard]] bool prepare_pending_command(
       const cpu::CpuState& state, std::uint32_t command,
       std::uint32_t result, std::uint64_t latency,
       std::vector<std::uint8_t> input, std::vector<std::uint8_t> output,
+      std::string mesh_identity, std::string mesh_digest,
+      std::string curve_parameter_sha256, std::string public_key_sha256,
       cpu::MemoryFault& fault);
   void complete_pending_command() noexcept;
 

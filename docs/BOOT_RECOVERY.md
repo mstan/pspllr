@@ -229,7 +229,7 @@ research evidence, not the next production boot task.
 
 ## Reviewed work beyond the cache frontier
 
-Pure command 17 signature verification is integrated in `7501234`, with independent native/OpenSSL checks of the original SysMem signature and mutation rejections. The scheduled command 17 device path is the next crypto integration step.
+Pure command 17 signature verification is integrated in `7501234`, with independent native/OpenSSL checks of the original SysMem signature and mutation rejections. The scheduled command 17 device path and native guest request/poll/readback tests are also validated. All 68 active tests pass after this integration; the manual hardware matrix remains disabled. The next crypto steps are the reached command 7 and command 1 contracts and physical access to the explicit BFC scratch window.
 
 An explicit post-IPL BFC data-window profile supplies the bytes consumed by the original reboot seed callback. Root has executed that isolated firmware callback and checked its complete output through guest reads; [KIRK_BOOT_SEED_RESEARCH.md](KIRK_BOOT_SEED_RESEARCH.md) documents the derivation, reproduction commands, and unresolved upstream writer. The full producer continues to stop at the same cache instruction. The prepared hardware cache capture remains necessary before admitting that operation, and no XMB frame has been produced.
 
