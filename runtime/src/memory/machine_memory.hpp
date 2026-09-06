@@ -387,6 +387,11 @@ class MachineMemory final : public cpu::Memory {
   bool device_write_bytes(std::uint32_t physical_address,
                           const std::vector<std::uint8_t>& bytes,
                           cpu::MemoryFault& fault);
+  // Non-mutating preflight for the qualified KIRK DMA domains: Main RAM and
+  // explicit post-IPL data. VRAM, MMIO and CPU aliases are outside this scope.
+  [[nodiscard]] bool device_dma_span_supported(std::uint32_t physical_address,
+                                              std::uint32_t size,
+                                              cpu::MemoryFault& fault) const;
 
   [[nodiscard]] const std::vector<std::uint8_t>& physical_ram() const noexcept;
   [[nodiscard]] const std::vector<std::uint8_t>& physical_vram() const noexcept;

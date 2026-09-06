@@ -31,7 +31,6 @@ constexpr std::uint32_t kCommand8OutputSize = 0xd0U;
 constexpr std::uint32_t kCommand11HeaderSize = 4U;
 constexpr std::uint32_t kCommand11OutputSize = 0x14U;
 constexpr std::uint32_t kCommand17PublicKeySize = 0x28U;
-constexpr std::uint32_t kMainRamSize01g = 32U * 1024U * 1024U;
 constexpr std::uint64_t kKirkCheckpointVersion = 3U;
 
 void append_u8(std::vector<std::uint8_t>& output, const std::uint8_t value) {
@@ -209,30 +208,21 @@ bool KirkDevice::can_accept_programming_write(
   return true;
 }
 
-bool KirkDevice::main_ram_range(const std::uint32_t physical_address,
-                                const std::uint32_t size) const noexcept {
-  const auto begin = static_cast<std::uint64_t>(physical_address);
-  const auto end = begin + static_cast<std::uint64_t>(size);
-  return size != 0U && begin >= memory::kMainRamPhysicalBase &&
-         end <= static_cast<std::uint64_t>(memory::kMainRamPhysicalBase) +
-                    kMainRamSize01g &&
-         end > begin;
-}
-
-bool KirkDevice::main_ram_address(
-    const std::uint32_t physical_address) const noexcept {
-  return main_ram_range(physical_address, 1U);
+bool KirkDevice::dma_range(const std::uint32_t physical_address,
+                           const std::uint32_t size,
+                           cpu::MemoryFault& fault) const {
+  if (memory_ == nullptr) {
+    return reject(physical_address, "KIRK device is not bound to MachineMemory", fault);
+  }
+  return memory_->device_dma_span_supported(physical_address, size, fault);
 }
 
 bool KirkDevice::read_physical_bytes(const std::uint32_t physical_address,
                                      const std::uint32_t size,
                                      std::vector<std::uint8_t>& bytes,
                                      cpu::MemoryFault& fault) const {
-  if (memory_ == nullptr) {
-    return reject(physical_address, "KIRK device is not bound to MachineMemory", fault);
-  }
-  if (!main_ram_range(physical_address, size)) {
-    return reject(physical_address, "KIRK DMA range is outside 01g Main RAM", fault);
+  if (!dma_range(physical_address, size, fault)) {
+    return false;
   }
   std::vector<std::uint8_t> local(size);
   for (std::uint32_t offset = 0U; offset < size; ++offset) {
@@ -302,19 +292,13 @@ bool KirkDevice::write(const cpu::CpuState& state,
       return true;
     case kRegisterSource:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (!main_ram_address(value)) {
-        return reject(physical_address,
-                      "KIRK source address is outside 01g Main RAM", fault);
-      }
+      if (!dma_range(value, 1U, fault)) return false;
       source_ = value;
       source_valid_ = true;
       return true;
     case kRegisterDestination:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (!main_ram_address(value)) {
-        return reject(physical_address,
-                      "KIRK destination address is outside 01g Main RAM", fault);
-      }
+      if (!dma_range(value, 1U, fault)) return false;
       destination_ = value;
       destination_valid_ = true;
       return true;
@@ -410,11 +394,7 @@ bool KirkDevice::start_command8(const cpu::CpuState& state,
   if (!read_physical_bytes(source_, kCommand8InputSize, input, fault)) {
     return false;
   }
-  if (!main_ram_range(destination_, kCommand8OutputSize)) {
-    return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "KIRK command 8 destination DMA range is outside 01g Main RAM",
-                  fault);
-  }
+  if (!dma_range(destination_, kCommand8OutputSize, fault)) return false;
   const auto result = crypto::decrypt_kirk_command8_personalized(
       input, config_.mesh1, config_.mesh2);
   if (result.status != crypto::KirkCommand8Status::Success) {
@@ -450,17 +430,8 @@ bool KirkDevice::start_command11(const cpu::CpuState& state,
                     fault);
     }
     input_size += body_size;
-    if (!main_ram_range(source_, input_size)) {
-      return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                    "KIRK command 11 source DMA range is outside 01g Main RAM",
-                    fault);
-    }
-    if (!main_ram_range(destination_, kCommand11OutputSize)) {
-      return reject(
-          kKirkMmioPhysicalBase + kRegisterStart,
-          "KIRK command 11 destination DMA range is outside 01g Main RAM",
-          fault);
-    }
+    if (!dma_range(source_, input_size, fault)) return false;
+    if (!dma_range(destination_, kCommand11OutputSize, fault)) return false;
   }
 
   std::vector<std::uint8_t> input;

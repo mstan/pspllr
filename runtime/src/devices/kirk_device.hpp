@@ -140,9 +140,9 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                                          std::uint32_t size,
                                          std::vector<std::uint8_t>& bytes,
                                          cpu::MemoryFault& fault) const;
-  [[nodiscard]] bool main_ram_range(std::uint32_t physical_address,
-                                    std::uint32_t size) const noexcept;
-  [[nodiscard]] bool main_ram_address(std::uint32_t physical_address) const noexcept;
+  [[nodiscard]] bool dma_range(std::uint32_t physical_address,
+                               std::uint32_t size,
+                               cpu::MemoryFault& fault) const;
   [[nodiscard]] bool start_command(const cpu::CpuState& state,
                                    cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command8(const cpu::CpuState& state,

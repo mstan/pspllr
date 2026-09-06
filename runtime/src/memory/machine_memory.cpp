@@ -2519,6 +2519,40 @@ bool MachineMemory::device_write_bytes(
   return true;
 }
 
+bool MachineMemory::device_dma_span_supported(
+    const std::uint32_t physical_address, const std::uint32_t size,
+    cpu::MemoryFault& fault) const {
+  fault = {};
+  const auto begin = static_cast<std::uint64_t>(physical_address);
+  const auto end = begin + static_cast<std::uint64_t>(size);
+  if (size == 0U || end < begin ||
+      end > static_cast<std::uint64_t>(
+                std::numeric_limits<std::uint32_t>::max()) + 1U) {
+    fault = {cpu::MemoryFaultKind::BusError, physical_address,
+             "device DMA span must be a nonzero physical range"};
+    return false;
+  }
+
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_physical_range(
+      physical_address, size, boot_offset, fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) return true;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+
+  const auto main_begin = static_cast<std::uint64_t>(kMainRamPhysicalBase);
+  const auto main_end = main_begin + impl_->ram.size();
+  if (begin >= main_begin && end <= main_end) return true;
+  if (begin < main_end && end > main_begin) {
+    fault = {cpu::MemoryFaultKind::BusError, physical_address,
+             "device DMA span crosses the Main RAM extent"};
+    return false;
+  }
+
+  fault = {cpu::MemoryFaultKind::BusError, physical_address,
+           "device DMA span is outside admitted physical RAM or post-IPL data"};
+  return false;
+}
+
 const std::vector<std::uint8_t>& MachineMemory::physical_ram() const noexcept {
   impl_->revoke_captured_fetch();
   return impl_->ram;

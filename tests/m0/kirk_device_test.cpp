@@ -25,6 +25,8 @@ constexpr std::uint32_t kSource = 0x08010000U;
 constexpr std::uint32_t kDestination = 0x08012000U;
 constexpr std::uint32_t kCode = 0x08020000U;
 constexpr std::uint32_t kReturnPc = 0x08021000U;
+constexpr std::uint32_t kBfcSource = 0x1fc00080U;
+constexpr std::uint32_t kBfcDestination = 0x1fc00200U;
 constexpr std::uint32_t kKirk = 0xbde00000U;
 
 void require(bool condition, const char* message) {
@@ -134,6 +136,16 @@ std::vector<std::uint8_t> command17_input() {
       "af509252268850804b948f00bc823cac4f7ce926");
 }
 
+pmem::PostIplBootDataWindowConfig boot_data_window_config() {
+  std::vector<std::uint8_t> bytes(
+      pmem::kPostIplBootDataWindowMinimumReachedExtent, 0U);
+  for (std::size_t index = 0U; index < bytes.size(); ++index) {
+    bytes[index] = static_cast<std::uint8_t>((index * 17U + 3U) & 0xffU);
+  }
+  return {std::move(bytes), "kirk-bfc-dma-test-profile",
+          "kirk-bfc-dma-test-evidence"};
+}
+
 pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
                                 const bool command11 = false,
                                 const bool command17 = false) {
@@ -171,13 +183,20 @@ struct Fixture final {
 
   explicit Fixture(const std::uint64_t latency = 4U,
                    const bool command11 = false,
-                   const bool command17 = false) {
+                   const bool command17 = false,
+                   const bool boot_data_window = false) {
     auto device = std::make_unique<pdev::KirkDevice>(
         config(latency, command11, command17), scheduler);
     kirk = device.get();
-    memory = std::make_unique<pmem::MachineMemory>(
-        psprecomp::machine::MachineProfile::locked_01g_661(0U), pmem::CacheProfile{},
-        std::move(device));
+    const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+        boot_data_window ? pmem::kPostIplBootDataWindowMinimumReachedExtent : 0U);
+    if (boot_data_window) {
+      memory = std::make_unique<pmem::MachineMemory>(
+          profile, pmem::CacheProfile{}, boot_data_window_config(), std::move(device));
+    } else {
+      memory = std::make_unique<pmem::MachineMemory>(profile, pmem::CacheProfile{},
+                                                     std::move(device));
+    }
     media.runnable = false;
   }
 };
@@ -688,6 +707,120 @@ void command11_dma_uses_physical_backing_without_cache_flush() {
           "command 11 completion implicitly invalidated cached destination line");
 }
 
+void command11_in_place_bfc_output_and_cpu_visibility() {
+  Fixture fixture(6U, true, false, true);
+  const auto input = command11_input(0x14cU);
+  install_bytes(*fixture.memory, kBfcSource, input);
+  start_command11_at(fixture, kBfcSource, kBfcSource);
+  require_pending_diagnostic(fixture, kBfcSource, kBfcSource, 11U);
+  require(read_bytes(*fixture.memory, kBfcSource, static_cast<std::uint32_t>(input.size())) ==
+              input,
+          "BFC in-place command 11 mutated source before deadline");
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "BFC command 11 did not publish success");
+  const auto expected_digest = command11_digest_14c();
+  const auto final_bytes = read_bytes(*fixture.memory, kBfcSource,
+                                      static_cast<std::uint32_t>(input.size()));
+  require(std::equal(final_bytes.begin(), final_bytes.begin() + 20,
+                     expected_digest.begin(), expected_digest.end()),
+          "BFC command 11 did not write digest output");
+  require(std::equal(final_bytes.begin() + 20, final_bytes.end(),
+                     input.begin() + 20, input.end()),
+          "BFC command 11 overwrote bytes beyond digest output");
+  pcpu::MemoryFault fault;
+  std::uint32_t cpu_visible = 0U;
+  require(fixture.memory->load_u32(fixture.main, 0xbfc00080U, cpu_visible, fault) &&
+              cpu_visible == 0xc061e5a6U,
+          "BFC command 11 output was not CPU-visible through uncached K1");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 11U &&
+              report->source == kBfcSource && report->destination == kBfcSource &&
+              report->input_size == input.size() && report->output_size == 20U,
+          "BFC command 11 report did not preserve DMA span fields");
+  ack_completed(fixture);
+}
+
+void command17_source_bfc_cpu_device_visibility() {
+  Fixture fixture(8U, false, true, true);
+  const auto input = command17_input();
+  install_bytes(*fixture.memory, kBfcSource, input);
+  pcpu::MemoryFault fault;
+  std::uint32_t cpu_visible = 0U;
+  require(fixture.memory->load_u32(fixture.main, 0xbfc00080U, cpu_visible, fault) &&
+              cpu_visible == 0x2878d936U,
+          "BFC command 17 source was not CPU-visible before DMA");
+  start_command17_at(fixture, kBfcSource);
+  require_pending_diagnostic(fixture, kBfcSource, 0U, 17U);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "BFC command 17 did not publish success");
+  require(fixture.memory->load_u32(fixture.main, 0xbfc00080U, cpu_visible, fault) &&
+              cpu_visible == 0x2878d936U,
+          "BFC command 17 mutated or hid source bytes");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 17U &&
+              report->source == kBfcSource && report->destination == 0U &&
+              report->input_size == input.size() && report->output_size == 0U &&
+              report->public_key_sha256 ==
+                  "a75e0288b16d05c6eec54aa548da4d62ce242c0915df74682b78acd21a2eab1a",
+          "BFC command 17 report did not preserve source or public key fields");
+  ack_completed(fixture);
+}
+
+void kirk_bfc_crossings_reject_without_effects() {
+  Fixture source_crossing(6U, true, false, true);
+  const std::vector<std::uint8_t> crossing_header{4U, 0U, 0U, 0U};
+  install_bytes(*source_crossing.memory, 0x1fc003fcU, crossing_header);
+  program_command11(source_crossing, 0x1fc003fcU, kBfcDestination);
+  const auto before_source = source_crossing.memory->cosim_checkpoint();
+  require(!try_write_reg(*source_crossing.memory, source_crossing.main, 0x0cU, 1U),
+          "BFC command 11 source span crossing was accepted");
+  require(before_source == source_crossing.memory->cosim_checkpoint(),
+          "BFC source crossing rejection mutated checkpoint");
+
+  Fixture destination_crossing(6U, true, false, true);
+  install_bytes(*destination_crossing.memory, kBfcSource, command11_input(0x14cU));
+  program_command11(destination_crossing, kBfcSource, 0x1fc003f0U);
+  const auto before_destination = destination_crossing.memory->cosim_checkpoint();
+  require(!try_write_reg(*destination_crossing.memory, destination_crossing.main,
+                         0x0cU, 1U),
+          "BFC command 11 destination span crossing was accepted");
+  require(before_destination == destination_crossing.memory->cosim_checkpoint(),
+          "BFC destination crossing rejection mutated checkpoint");
+
+  Fixture command17_crossing(8U, false, true, true);
+  write_reg(*command17_crossing.memory, command17_crossing.main, 0x10U, 17U);
+  write_reg(*command17_crossing.memory, command17_crossing.main, 0x2cU, 0x1fc003fdU);
+  const auto before_cmd17 = command17_crossing.memory->cosim_checkpoint();
+  require(!try_write_reg(*command17_crossing.memory, command17_crossing.main,
+                         0x0cU, 1U),
+          "BFC command 17 source span crossing was accepted");
+  require(before_cmd17 == command17_crossing.memory->cosim_checkpoint(),
+          "BFC command 17 crossing rejection mutated checkpoint");
+}
+
+void kirk_dma_register_rejects_unconfigured_bfc_and_aliases() {
+  Fixture unconfigured(8U, false, true);
+  write_reg(*unconfigured.memory, unconfigured.main, 0x10U, 17U);
+  const auto before_unconfigured = unconfigured.memory->cosim_checkpoint();
+  require(!try_write_reg(*unconfigured.memory, unconfigured.main, 0x2cU, kBfcSource),
+          "unconfigured BFC DMA source register write accepted");
+  require(before_unconfigured == unconfigured.memory->cosim_checkpoint(),
+          "unconfigured BFC source rejection mutated checkpoint");
+
+  Fixture aliases(8U, false, true, true);
+  write_reg(*aliases.memory, aliases.main, 0x10U, 17U);
+  const auto before_aliases = aliases.memory->cosim_checkpoint();
+  require(!try_write_reg(*aliases.memory, aliases.main, 0x2cU, 0xbfc00080U) &&
+              !try_write_reg(*aliases.memory, aliases.main, 0x2cU, 0x9fc00080U) &&
+              !try_write_reg(*aliases.memory, aliases.main, 0x2cU, 0x88010000U) &&
+              !try_write_reg(*aliases.memory, aliases.main, 0x30U, 0xbfc00200U),
+          "KIRK DMA register accepted CPU aliases instead of physical spans");
+  require(before_aliases == aliases.memory->cosim_checkpoint(),
+          "KIRK DMA alias rejection mutated checkpoint");
+}
+
 void command17_requires_explicit_runtime_profile() {
   Fixture fixture;
   install_bytes(*fixture.memory, kSource, command17_input());
@@ -1146,6 +1279,10 @@ int main() {
     command11_bounds_reject_without_event_or_output_mutation();
     in_place_command11_uses_start_snapshot();
     command11_dma_uses_physical_backing_without_cache_flush();
+    command11_in_place_bfc_output_and_cpu_visibility();
+    command17_source_bfc_cpu_device_visibility();
+    kirk_bfc_crossings_reject_without_effects();
+    kirk_dma_register_rejects_unconfigured_bfc_and_aliases();
     command17_requires_explicit_runtime_profile();
     command17_success_reports_without_destination_or_output();
     command17_uses_physical_start_snapshot_without_cache_flush();

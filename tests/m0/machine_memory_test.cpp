@@ -214,6 +214,25 @@ void test_post_ipl_boot_data_window_scalar_dma_and_rejections() {
             memory.load_u32(main, 0xbfc00340U, value, fault) &&
             value == 0x04030201U,
         "byte DMA to CMD17 scratch did not preserve little-endian CPU reads");
+  const auto before_dma_queries = memory.cosim_checkpoint();
+  check(memory.device_dma_span_supported(0x08000100U, 0x100U, fault) &&
+            memory.device_dma_span_supported(0x1fc00200U, 0x100U, fault) &&
+            memory.device_dma_span_supported(0x1fc003ffU, 1U, fault) &&
+            !memory.device_dma_span_supported(0x1fc003ffU, 2U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_dma_span_supported(0xbfc00200U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_dma_span_supported(0x04000000U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_dma_span_supported(0x1de00000U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_dma_span_supported(0x08000000U, 0U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            before_dma_queries == memory.cosim_checkpoint(),
+        "device DMA span query admitted aliases/MMIO/VRAM/crossings or mutated memory state");
+  check(!unconfigured.device_dma_span_supported(0x1fc00200U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "unconfigured post-IPL boot data window was admitted for physical DMA");
 
   const auto tail_before = read_device(memory, 0x1fc003fcU);
   const std::vector<std::uint8_t> crossing = {0xdeU, 0xadU, 0xbeU, 0xefU};
