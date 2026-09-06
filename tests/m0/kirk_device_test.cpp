@@ -51,6 +51,15 @@ AesBlock block(const std::string& hex) {
   return value;
 }
 
+void write_le32(std::vector<std::uint8_t>& data,
+                const std::size_t offset,
+                const std::uint32_t value) {
+  data[offset] = static_cast<std::uint8_t>(value);
+  data[offset + 1U] = static_cast<std::uint8_t>(value >> 8U);
+  data[offset + 2U] = static_cast<std::uint8_t>(value >> 16U);
+  data[offset + 3U] = static_cast<std::uint8_t>(value >> 24U);
+}
+
 std::vector<std::uint8_t> plaintext_fixture() {
   return bytes(
       "030a11181f262d343b424950575e656c"
@@ -136,6 +145,44 @@ std::vector<std::uint8_t> command17_input() {
       "af509252268850804b948f00bc823cac4f7ce926");
 }
 
+std::vector<std::uint8_t> command7_input90() {
+  return bytes(
+      "05000000000000000000000043000000900000000f584afc4fc2b6d828fb4567"
+      "d9260bde29949fac767734f3654ef875988b14b1e69b75fe71f2cc6ff6f964a2"
+      "dfc31a4d3b7596de48ab84e88d6f0ca1d57d45a93df19081dfc21e19bcaedd92"
+      "32f021aaa01c35a1e96e8c7ffc3e485ff43e1b3b28ac0235acd03f142459b0c4"
+      "60445eee002e332769c0aaccd328276d35886eaa3a7a60484b52d2b596dfea70"
+      "b80b0dd4");
+}
+
+std::vector<std::uint8_t> command7_output90() {
+  return bytes(
+      "5a7fa4c9ee13385d82a7ccf1163b6085aacff4193e6388add2f71c41668bb0d5"
+      "fa1f44698eb3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b5075"
+      "9abfe4092e53789dc2e70c31567ba0c5ea0f34597ea3c8ed12375c81a6cbf015"
+      "3a5f84a9cef3183d6287acd1f61b40658aafd4f91e43688db2d7fc21466b90b5"
+      "daff24496e93b8dd02274c7196bbe005");
+}
+
+std::vector<std::uint8_t> command1_input31() {
+  return bytes(
+      "7e0e2ac3b2da92a206e9b8bd917e4cc3e9801405514c796a21e1c53b4c75cc6c"
+      "017d9c6a6a15a16b02337376ff965388c9b6682889df1476db73b40cef6e5517"
+      "93b8dd02274c7196bbe0052a4f7499bee3082d52779cc1e60b30557a9fc4e90e"
+      "010000000000000000000000ef14395e1f00000080000000abd0f51a3f6489ae"
+      "d3f81d42678cb1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e"
+      "7398bde2072c51769bc0e50a2f54799ec3e80d32577ca1c6eb10355a7fa4c9ee"
+      "13385d82a7ccf1163b6085aacff4193e6388add2f71c41668bb0d5fa1f44698e"
+      "b3d8fd22476c91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e"
+      "53789dc2e70c31567ba0c5ea0f34597e31e9e61052593e646ca47e0f4c06ba73"
+      "701ccadd192aa6ef0086fbe835427464");
+}
+
+std::vector<std::uint8_t> command1_output31() {
+  return bytes(
+      "f61b40658aafd4f91e43688db2d7fc21466b90b5daff24496e93b8dd02274c");
+}
+
 pmem::PostIplBootDataWindowConfig boot_data_window_config() {
   std::vector<std::uint8_t> bytes(
       pmem::kPostIplBootDataWindowMinimumReachedExtent, 0U);
@@ -146,9 +193,17 @@ pmem::PostIplBootDataWindowConfig boot_data_window_config() {
           "kirk-bfc-dma-test-evidence"};
 }
 
+pdev::KirkStaticKeyProfile static_key_profile(
+    const std::string& identity = "synthetic-kirk-static-keys-v1") {
+  return {block("00112233445566778899aabbccddeeff"),
+          block("00112233445566778899aabbccddeeff"), identity,
+          "OpenSSL synthetic CMD7/CMD1 key-profile evidence"};
+}
+
 pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
-                                const bool command11 = false,
-                                const bool command17 = false) {
+                              const bool command11 = false,
+                              const bool command17 = false,
+                              const bool static_commands = false) {
   pdev::KirkDeviceConfig result{
       block("00112233445566778899aabbccddeeff"),
       block("0f0e0d0c0b0a09080706050403020100"),
@@ -157,6 +212,11 @@ pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
       "test positive guest-time latency; hardware cycle timing unqualified",
       true,
       "test profile starts from an explicitly initialized idle CPU KIRK interface",
+      std::nullopt,
+      std::string{},
+      std::nullopt,
+      std::string{},
+      std::nullopt,
       std::nullopt,
       std::string{},
       std::nullopt,
@@ -171,6 +231,15 @@ pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
     result.command17_timing_evidence =
         "test positive command 17 guest-time latency; hardware cycle timing unqualified";
   }
+  if (static_commands) {
+    result.static_keys = static_key_profile();
+    result.command7_latency_cycles = latency;
+    result.command7_timing_evidence =
+        "test positive command 7 guest-time latency; hardware cycle timing unqualified";
+    result.command1_latency_cycles = latency;
+    result.command1_timing_evidence =
+        "test positive command 1 guest-time latency; hardware cycle timing unqualified";
+  }
   return result;
 }
 
@@ -184,9 +253,10 @@ struct Fixture final {
   explicit Fixture(const std::uint64_t latency = 4U,
                    const bool command11 = false,
                    const bool command17 = false,
-                   const bool boot_data_window = false) {
+                   const bool boot_data_window = false,
+                   const bool static_commands = false) {
     auto device = std::make_unique<pdev::KirkDevice>(
-        config(latency, command11, command17), scheduler);
+        config(latency, command11, command17, static_commands), scheduler);
     kirk = device.get();
     const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
         boot_data_window ? pmem::kPostIplBootDataWindowMinimumReachedExtent : 0U);
@@ -259,6 +329,12 @@ std::uint32_t device_word(pmem::MachineMemory& memory, const std::uint32_t addre
   return value;
 }
 
+bool contains_subsequence(const std::vector<std::uint8_t>& haystack,
+                          const AesBlock& needle) {
+  return std::search(haystack.begin(), haystack.end(), needle.begin(),
+                     needle.end()) != haystack.end();
+}
+
 std::uint32_t i_word(const std::uint32_t opcode, const std::uint32_t rs,
                      const std::uint32_t rt, const std::uint32_t imm) noexcept {
   return (opcode << 26U) | (rs << 21U) | (rt << 16U) | (imm & 0xffffU);
@@ -307,6 +383,32 @@ void program_command17(Fixture& fixture, const std::uint32_t source = kSource) {
 
 void start_command17_at(Fixture& fixture, const std::uint32_t source = kSource) {
   program_command17(fixture, source);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
+void program_command7(Fixture& fixture, const std::uint32_t source,
+                      const std::uint32_t destination) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 7U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+  write_reg(*fixture.memory, fixture.main, 0x30U, destination);
+}
+
+void start_command7_at(Fixture& fixture, const std::uint32_t source,
+                       const std::uint32_t destination) {
+  program_command7(fixture, source, destination);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
+void program_command1(Fixture& fixture, const std::uint32_t source,
+                      const std::uint32_t destination) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 1U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+  write_reg(*fixture.memory, fixture.main, 0x30U, destination);
+}
+
+void start_command1_at(Fixture& fixture, const std::uint32_t source,
+                       const std::uint32_t destination) {
+  program_command1(fixture, source, destination);
   write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
 }
 
@@ -980,6 +1082,341 @@ void command17_busy_and_deadline_reject_without_mutation() {
           "overflowing command 17 deadline queued an event");
 }
 
+void command7_bfc_dma_schedules_exact_output_and_reports_static_profile() {
+  Fixture fixture(6U, false, false, true, true);
+  const auto input = command7_input90();
+  const auto expected = command7_output90();
+  install_bytes(*fixture.memory, kBfcSource, input);
+  install_bytes(*fixture.memory, kBfcDestination,
+                std::vector<std::uint8_t>(expected.size(), 0xeeU));
+
+  start_command7_at(fixture, kBfcSource, kBfcDestination);
+  require_pending_diagnostic(fixture, kBfcSource, kBfcDestination, 7U);
+  const auto pending = fixture.kirk->diagnostic_state();
+  require(pending.static_key_profile_identity ==
+              "synthetic-kirk-static-keys-v1" &&
+              pending.command7_key_sha256 ==
+                  "a8faed6abbf35c12a4b26e40f6feb19d736d90045c83b9f9a31f638d323e6811" &&
+              pending.command1_key_sha256 ==
+                  "a8faed6abbf35c12a4b26e40f6feb19d736d90045c83b9f9a31f638d323e6811",
+          "pending command 7 did not expose static key profile hashes");
+  require(read_bytes(*fixture.memory, kBfcDestination,
+                     static_cast<std::uint32_t>(expected.size())) ==
+              std::vector<std::uint8_t>(expected.size(), 0xeeU),
+          "command 7 wrote output before deadline");
+
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "command 7 success did not publish KIRK result 0");
+  require(read_bytes(*fixture.memory, kBfcDestination,
+                     static_cast<std::uint32_t>(expected.size())) == expected,
+          "command 7 BFC output mismatch");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 7U && report->result == 0U &&
+              report->source == kBfcSource &&
+              report->destination == kBfcDestination &&
+              report->input_size == input.size() &&
+              report->output_size == expected.size() &&
+              report->static_key_profile_identity ==
+                  "synthetic-kirk-static-keys-v1" &&
+              report->static_key_evidence_identity ==
+                  "OpenSSL synthetic CMD7/CMD1 key-profile evidence" &&
+              report->command7_key_sha256 ==
+                  "a8faed6abbf35c12a4b26e40f6feb19d736d90045c83b9f9a31f638d323e6811",
+          "command 7 report missing static profile or DMA fields");
+  ack_completed(fixture);
+}
+
+void command1_main_ram_partial_snapshot_and_cache_staleness() {
+  Fixture fixture(5U, false, false, false, true);
+  const auto input = command1_input31();
+  const auto expected = command1_output31();
+  install_bytes(*fixture.memory, kSource, input);
+
+  pcpu::MemoryFault fault;
+  std::uint32_t cached_destination = 0U;
+  require(fixture.memory->load(fixture.main, kSource, 4U, cached_destination, fault),
+          "failed to populate cached command 1 destination line");
+  require(fixture.memory->store(fixture.main, kSource + 0x90U, 0xffffffffU, 4U,
+                                fault),
+          "failed to dirty cached command 1 source line");
+
+  start_command1_at(fixture, kSource, kSource);
+  require_pending_diagnostic(fixture, kSource, kSource, 1U);
+  require(read_bytes(*fixture.memory, kSource,
+                     static_cast<std::uint32_t>(expected.size())) ==
+              std::vector<std::uint8_t>(input.begin(),
+                                        input.begin() +
+                                            static_cast<std::ptrdiff_t>(
+                                                expected.size())),
+          "command 1 wrote output before deadline");
+
+  auto mutated = input;
+  mutated[0x90U] ^= 0x7fU;
+  install_bytes(*fixture.memory, kSource, mutated);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "command 1 success did not publish KIRK result 0");
+  const auto final_bytes = read_bytes(*fixture.memory, kSource,
+                                      static_cast<std::uint32_t>(input.size()));
+  require(std::equal(final_bytes.begin(),
+                     final_bytes.begin() +
+                         static_cast<std::ptrdiff_t>(expected.size()),
+                     expected.begin(), expected.end()),
+          "command 1 did not publish exact truncated body output");
+  require(std::equal(final_bytes.begin() +
+                         static_cast<std::ptrdiff_t>(expected.size()),
+                     final_bytes.end(),
+                     mutated.begin() + static_cast<std::ptrdiff_t>(expected.size()),
+                     mutated.end()),
+          "command 1 overwrote bytes beyond exact body size");
+  require(device_word(*fixture.memory, kSource) != cached_destination,
+          "command 1 physical destination did not change");
+  std::uint32_t stale_destination = 0U;
+  require(fixture.memory->load(fixture.main, kSource, 4U, stale_destination, fault) &&
+              stale_destination == cached_destination,
+          "command 1 implicitly invalidated stale cached destination line");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 1U && report->result == 0U &&
+              report->source == kSource && report->destination == kSource &&
+              report->input_size == input.size() &&
+              report->output_size == expected.size() &&
+              report->static_key_profile_identity ==
+                  "synthetic-kirk-static-keys-v1" &&
+              report->command1_key_sha256 ==
+                  "a8faed6abbf35c12a4b26e40f6feb19d736d90045c83b9f9a31f638d323e6811",
+          "command 1 report missing static profile or DMA fields");
+  ack_completed(fixture);
+}
+
+void command7_kirk_error_results_schedule_without_output() {
+  Fixture invalid_mode(4U, false, false, true, true);
+  auto input = command7_input90();
+  write_le32(input, 0U, 4U);
+  install_bytes(*invalid_mode.memory, kBfcSource, input);
+  install_bytes(*invalid_mode.memory, kBfcDestination,
+                std::vector<std::uint8_t>(0x90U, 0x44U));
+  start_command7_at(invalid_mode, kBfcSource, kBfcDestination);
+  run_until_event(invalid_mode);
+  require(read_reg(*invalid_mode.memory, invalid_mode.main, 0x14U) == 2U,
+          "command 7 invalid mode did not publish result 2");
+  require(read_bytes(*invalid_mode.memory, kBfcDestination, 0x90U) ==
+              std::vector<std::uint8_t>(0x90U, 0x44U),
+          "command 7 invalid mode wrote output");
+
+  Fixture zero_body(4U, false, false, true, true);
+  input = command7_input90();
+  write_le32(input, 0x10U, 0U);
+  install_bytes(*zero_body.memory, kBfcSource, input);
+  install_bytes(*zero_body.memory, kBfcDestination,
+                std::vector<std::uint8_t>(0x90U, 0x33U));
+  start_command7_at(zero_body, kBfcSource, kBfcDestination);
+  run_until_event(zero_body);
+  require(read_reg(*zero_body.memory, zero_body.main, 0x14U) == 16U,
+          "command 7 zero body did not publish result 16");
+  require(read_bytes(*zero_body.memory, kBfcDestination, 0x90U) ==
+              std::vector<std::uint8_t>(0x90U, 0x33U),
+          "command 7 zero body wrote output");
+}
+
+void command7_unsupported_inputs_reject_before_event_or_checkpoint_mutation() {
+  Fixture fixture(4U, false, false, true, true);
+  auto input = command7_input90();
+  input[0x0cU] = 0x44U;
+  install_bytes(*fixture.memory, kBfcSource, input);
+  install_bytes(*fixture.memory, kBfcDestination, std::vector<std::uint8_t>(0x90U, 0x55U));
+  program_command7(fixture, kBfcSource, kBfcDestination);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "unsupported command 7 seed accepted");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "unsupported command 7 rejection mutated checkpoint");
+  fixture.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 1U,
+                                             timing);
+  require(summary.events == 0U, "unsupported command 7 queued an event");
+}
+
+void command1_kirk_error_results_schedule_without_output() {
+  Fixture invalid_mode(4U, false, false, false, true);
+  auto input = command1_input31();
+  write_le32(input, 0x60U, 2U);
+  install_bytes(*invalid_mode.memory, kSource, input);
+  install_bytes(*invalid_mode.memory, kDestination,
+                std::vector<std::uint8_t>(0x40U, 0x99U));
+  start_command1_at(invalid_mode, kSource, kDestination);
+  run_until_event(invalid_mode);
+  require(read_reg(*invalid_mode.memory, invalid_mode.main, 0x14U) == 2U,
+          "command 1 invalid mode did not publish result 2");
+  require(read_bytes(*invalid_mode.memory, kDestination, 0x40U) ==
+              std::vector<std::uint8_t>(0x40U, 0x99U),
+          "command 1 invalid mode wrote output");
+
+  Fixture zero_body(4U, false, false, false, true);
+  input = command1_input31();
+  write_le32(input, 0x70U, 0U);
+  install_bytes(*zero_body.memory, kSource, input);
+  install_bytes(*zero_body.memory, kDestination,
+                std::vector<std::uint8_t>(0x40U, 0x88U));
+  start_command1_at(zero_body, kSource, kDestination);
+  run_until_event(zero_body);
+  require(read_reg(*zero_body.memory, zero_body.main, 0x14U) == 16U,
+          "command 1 zero body did not publish result 16");
+  require(read_bytes(*zero_body.memory, kDestination, 0x40U) ==
+              std::vector<std::uint8_t>(0x40U, 0x88U),
+          "command 1 zero body wrote output");
+
+  Fixture header_bad(4U, false, false, false, true);
+  input = command1_input31();
+  input[0x6cU] ^= 0x40U;
+  install_bytes(*header_bad.memory, kSource, input);
+  install_bytes(*header_bad.memory, kDestination, std::vector<std::uint8_t>(0x40U, 0x77U));
+  start_command1_at(header_bad, kSource, kDestination);
+  run_until_event(header_bad);
+  require(read_reg(*header_bad.memory, header_bad.main, 0x14U) == 3U,
+          "command 1 header CMAC mismatch did not publish result 3");
+  require(read_bytes(*header_bad.memory, kDestination, 0x40U) ==
+              std::vector<std::uint8_t>(0x40U, 0x77U),
+          "command 1 header CMAC failure wrote output");
+
+  Fixture body_bad(4U, false, false, false, true);
+  input = command1_input31();
+  input[0x90U] ^= 0x80U;
+  install_bytes(*body_bad.memory, kSource, input);
+  install_bytes(*body_bad.memory, kDestination, std::vector<std::uint8_t>(0x40U, 0x66U));
+  start_command1_at(body_bad, kSource, kDestination);
+  run_until_event(body_bad);
+  require(read_reg(*body_bad.memory, body_bad.main, 0x14U) == 4U,
+          "command 1 body CMAC mismatch did not publish result 4");
+  require(read_bytes(*body_bad.memory, kDestination, 0x40U) ==
+              std::vector<std::uint8_t>(0x40U, 0x66U),
+          "command 1 body CMAC failure wrote output");
+}
+
+void command7_and_command1_require_static_profile_and_latency() {
+  Fixture no_profile(4U, false, false, true, false);
+  install_bytes(*no_profile.memory, kBfcSource, command7_input90());
+  program_command7(no_profile, kBfcSource, kBfcDestination);
+  const auto before_no_profile = no_profile.memory->cosim_checkpoint();
+  require(!try_write_reg(*no_profile.memory, no_profile.main, 0x0cU, 1U),
+          "command 7 accepted missing static key profile");
+  require(before_no_profile == no_profile.memory->cosim_checkpoint(),
+          "missing static profile rejection mutated checkpoint");
+
+  pcpu::CooperativeScheduler scheduler;
+  auto cfg = config();
+  cfg.static_keys = static_key_profile();
+  auto device = std::make_unique<pdev::KirkDevice>(cfg, scheduler);
+  auto& kirk = *device;
+  auto memory = std::make_unique<pmem::MachineMemory>(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U),
+      pmem::CacheProfile{}, std::move(device));
+  pcpu::CpuState main{pcpu::CoreId::Main, kCode};
+  install_bytes(*memory, kSource, command1_input31());
+  write_reg(*memory, main, 0x10U, 1U);
+  write_reg(*memory, main, 0x2cU, kSource);
+  write_reg(*memory, main, 0x30U, kDestination);
+  const auto before_no_latency = memory->cosim_checkpoint();
+  require(!try_write_reg(*memory, main, 0x0cU, 1U),
+          "command 1 accepted missing static latency");
+  require(before_no_latency == memory->cosim_checkpoint(),
+          "missing static latency rejection mutated checkpoint");
+  require(!kirk.diagnostic_state().pending,
+          "missing static latency queued a command");
+}
+
+void command1_unsupported_and_overflow_inputs_reject_before_scheduling() {
+  Fixture flags(4U, false, false, false, true);
+  auto input = command1_input31();
+  write_reg(*flags.memory, flags.main, 0x10U, 1U);
+  install_bytes(*flags.memory, kSource, input);
+  input[0x68U] = 1U;
+  install_bytes(*flags.memory, kSource, input);
+  write_reg(*flags.memory, flags.main, 0x2cU, kSource);
+  write_reg(*flags.memory, flags.main, 0x30U, kDestination);
+  const auto before_flags = flags.memory->cosim_checkpoint();
+  require(!try_write_reg(*flags.memory, flags.main, 0x0cU, 1U),
+          "unsupported command 1 wipe flag accepted");
+  require(before_flags == flags.memory->cosim_checkpoint(),
+          "unsupported command 1 rejection mutated checkpoint");
+
+  Fixture overflow(4U, false, false, false, true);
+  input = command1_input31();
+  write_le32(input, 0x70U, 0xfffffff0U);
+  write_le32(input, 0x74U, 0xfffffff0U);
+  install_bytes(*overflow.memory, kSource, input);
+  program_command1(overflow, kSource, kDestination);
+  const auto before_overflow = overflow.memory->cosim_checkpoint();
+  require(!try_write_reg(*overflow.memory, overflow.main, 0x0cU, 1U),
+          "overflow-sized command 1 source accepted");
+  require(before_overflow == overflow.memory->cosim_checkpoint(),
+          "overflow-sized command 1 rejection mutated checkpoint");
+}
+
+void command7_and_command1_range_faults_reject_before_scheduling() {
+  Fixture bfc_cross(4U, false, false, true, true);
+  auto header = command7_input90();
+  header.resize(0x14U);
+  const std::uint32_t crossing_bfc = pmem::kPostIplBootDataWindowPhysicalBase +
+      pmem::kPostIplBootDataWindowMinimumReachedExtent - 0x14U;
+  install_bytes(*bfc_cross.memory, crossing_bfc, header);
+  program_command7(bfc_cross, crossing_bfc, kBfcDestination);
+  const auto before_bfc = bfc_cross.memory->cosim_checkpoint();
+  require(!try_write_reg(*bfc_cross.memory, bfc_cross.main, 0x0cU, 1U),
+          "command 7 BFC body crossing accepted");
+  require(before_bfc == bfc_cross.memory->cosim_checkpoint(),
+          "command 7 BFC range rejection mutated checkpoint");
+  bfc_cross.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  auto summary = bfc_cross.scheduler.run(bfc_cross.main, bfc_cross.media,
+                                         *bfc_cross.memory, interpreter, 1U,
+                                         timing);
+  require(summary.events == 0U, "command 7 BFC range fault queued an event");
+
+  Fixture dest_cross(4U, false, false, false, true);
+  install_bytes(*dest_cross.memory, kSource, command1_input31());
+  const std::uint32_t crossing_destination = 0x09fffff0U;
+  program_command1(dest_cross, kSource, crossing_destination);
+  const auto before_dest = dest_cross.memory->cosim_checkpoint();
+  require(!try_write_reg(*dest_cross.memory, dest_cross.main, 0x0cU, 1U),
+          "command 1 destination crossing accepted");
+  require(before_dest == dest_cross.memory->cosim_checkpoint(),
+          "command 1 destination range rejection mutated checkpoint");
+  dest_cross.main.runnable = false;
+  summary = dest_cross.scheduler.run(dest_cross.main, dest_cross.media,
+                                     *dest_cross.memory, interpreter, 1U,
+                                     timing);
+  require(summary.events == 0U, "command 1 destination range fault queued an event");
+}
+
+void static_key_profile_changes_checkpoint_without_serializing_raw_keys() {
+  pcpu::CooperativeScheduler left_scheduler;
+  auto left_config = config(4U, false, false, true);
+  pdev::KirkDevice left(left_config, left_scheduler);
+  pcpu::CooperativeScheduler right_scheduler;
+  auto right_config = config(4U, false, false, true);
+  right_config.static_keys = static_key_profile("synthetic-kirk-static-keys-v2");
+  pdev::KirkDevice right(right_config, right_scheduler);
+  require(left.checkpoint() != right.checkpoint(),
+          "static key profile identity did not affect checkpoint");
+
+  pcpu::CooperativeScheduler mutated_scheduler;
+  auto mutated_config = config(4U, false, false, true);
+  mutated_config.static_keys->command7_seed43_key[0] ^= 0xffU;
+  pdev::KirkDevice mutated(mutated_config, mutated_scheduler);
+  require(left.checkpoint() != mutated.checkpoint(),
+          "static key bytes did not affect checkpoint digest");
+  require(!contains_subsequence(left.checkpoint(),
+                                left_config.static_keys->command7_seed43_key) &&
+              !contains_subsequence(left.checkpoint(),
+                                    left_config.static_keys->command1_keyslot2_key),
+          "KIRK checkpoint serialized raw static key bytes");
+}
+
 void binding_is_one_time() {
   pcpu::CooperativeScheduler scheduler;
   auto device = std::make_unique<pdev::KirkDevice>(config(), scheduler);
@@ -1289,6 +1726,15 @@ int main() {
     command17_signature_mismatch_schedules_result5_without_output();
     command17_unsupported_inputs_reject_before_effect();
     command17_busy_and_deadline_reject_without_mutation();
+    command7_bfc_dma_schedules_exact_output_and_reports_static_profile();
+    command1_main_ram_partial_snapshot_and_cache_staleness();
+    command7_kirk_error_results_schedule_without_output();
+    command7_unsupported_inputs_reject_before_event_or_checkpoint_mutation();
+    command1_kirk_error_results_schedule_without_output();
+    command7_and_command1_require_static_profile_and_latency();
+    command1_unsupported_and_overflow_inputs_reject_before_scheduling();
+    command7_and_command1_range_faults_reject_before_scheduling();
+    static_key_profile_changes_checkpoint_without_serializing_raw_keys();
     binding_is_one_time();
     unbound_event_validation_rejects();
     wrong_event_rejected_before_removal();

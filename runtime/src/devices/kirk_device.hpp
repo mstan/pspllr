@@ -3,6 +3,8 @@
 #include "aes128.hpp"
 #include "interpreter.hpp"
 #include "kirk_personalization.hpp"
+#include "kirk_private.hpp"
+#include "kirk_static.hpp"
 #include "machine_memory.hpp"
 #include "mmio_device.hpp"
 #include "scheduler.hpp"
@@ -18,6 +20,13 @@ constexpr std::uint32_t kKirkMmioPhysicalBase = 0x1de00000U;
 constexpr std::uint32_t kKirkCompleteEventKind = 0x4b433038U;
 constexpr std::uint32_t kKirkCommand8CompleteEventKind = kKirkCompleteEventKind;
 
+struct KirkStaticKeyProfile final {
+  crypto::AesBlock command7_seed43_key{};
+  crypto::AesBlock command1_keyslot2_key{};
+  std::string profile_identity;
+  std::string evidence_identity;
+};
+
 struct KirkDeviceConfig final {
   crypto::AesBlock mesh1{};
   crypto::AesBlock mesh2{};
@@ -30,6 +39,11 @@ struct KirkDeviceConfig final {
   std::string command11_timing_evidence;
   std::optional<std::uint64_t> command17_latency_cycles;
   std::string command17_timing_evidence;
+  std::optional<KirkStaticKeyProfile> static_keys;
+  std::optional<std::uint64_t> command7_latency_cycles;
+  std::string command7_timing_evidence;
+  std::optional<std::uint64_t> command1_latency_cycles;
+  std::string command1_timing_evidence;
 };
 
 struct KirkTransactionReport final {
@@ -47,6 +61,10 @@ struct KirkTransactionReport final {
   std::string mesh_digest;
   std::string curve_parameter_sha256;
   std::string public_key_sha256;
+  std::string static_key_profile_identity;
+  std::string static_key_evidence_identity;
+  std::string command7_key_sha256;
+  std::string command1_key_sha256;
 };
 
 struct KirkCommand8TransactionReport final {
@@ -75,10 +93,13 @@ struct KirkDeviceDiagnosticState final {
   std::uint32_t pending_command{};
   std::uint32_t pending_source{};
   std::uint32_t pending_destination{};
+  std::string static_key_profile_identity;
+  std::string command7_key_sha256;
+  std::string command1_key_sha256;
 };
 
-// Narrow physical model of the reached 6.61 reboot KIRK command-8 and
-// command-11 MMIO transactions. uOFW maps CPU-visible registers as start 0x0c,
+// Narrow physical model of the reached 6.61 reboot KIRK command-1,
+// command-7, command-8, command-11, and command-17 MMIO transactions. uOFW maps CPU-visible registers as start 0x0c,
 // command 0x10, result 0x14, status/phase pattern 0x1c, ack 0x28, source 0x2c,
 // and destination 0x30. Reboot writes command, source, destination, then
 // start=1; on the normal path it waits for status bit 0, reads result, and
@@ -129,6 +150,10 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
     std::string mesh_digest;
     std::string curve_parameter_sha256;
     std::string public_key_sha256;
+    std::string static_key_profile_identity;
+    std::string static_key_evidence_identity;
+    std::string command7_key_sha256;
+    std::string command1_key_sha256;
   };
 
   [[nodiscard]] bool reject(std::uint32_t physical_address,
@@ -147,16 +172,23 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                                    cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command8(const cpu::CpuState& state,
                                     cpu::MemoryFault& fault);
+  [[nodiscard]] bool start_command7(const cpu::CpuState& state,
+                                    cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command11(const cpu::CpuState& state,
                                      cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command17(const cpu::CpuState& state,
                                      cpu::MemoryFault& fault);
+  [[nodiscard]] bool start_command1(const cpu::CpuState& state,
+                                    cpu::MemoryFault& fault);
   [[nodiscard]] bool prepare_pending_command(
       const cpu::CpuState& state, std::uint32_t command,
       std::uint32_t result, std::uint64_t latency,
       std::vector<std::uint8_t> input, std::vector<std::uint8_t> output,
       std::string mesh_identity, std::string mesh_digest,
       std::string curve_parameter_sha256, std::string public_key_sha256,
+      std::string static_key_profile_identity,
+      std::string static_key_evidence_identity,
+      std::string command7_key_sha256, std::string command1_key_sha256,
       cpu::MemoryFault& fault);
   void complete_pending_command() noexcept;
 
@@ -164,6 +196,8 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
   cpu::CooperativeScheduler& scheduler_;
   memory::MachineMemory* memory_{};
   std::string mesh_digest_;
+  std::string command7_key_digest_;
+  std::string command1_key_digest_;
   std::uint32_t command_{};
   std::uint32_t source_{};
   std::uint32_t destination_{};

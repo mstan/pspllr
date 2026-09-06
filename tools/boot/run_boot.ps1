@@ -16,7 +16,10 @@ param(
     [Nullable[long]]$KirkLatencyCycles = $null,
     [string]$BootDataWindow = "",
     [string]$BootDataProfile = "",
-    [string]$BootDataEvidence = ""
+    [string]$BootDataEvidence = "",
+    [string]$KirkStaticKeys = "",
+    [string]$KirkStaticProfile = "",
+    [string]$KirkStaticEvidence = ""
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -69,6 +72,14 @@ if ($null -ne $KirkLatencyCycles) {
 }
 if (-not [string]::IsNullOrWhiteSpace($ModuleInputRoot)) {
     $argsList += @("--module-input-root", [IO.Path]::GetFullPath($ModuleInputRoot))
+}
+if ($KirkStaticKeys -or $KirkStaticProfile -or $KirkStaticEvidence) {
+    if (-not ($KirkStaticKeys -and $KirkStaticProfile -and $KirkStaticEvidence)) {
+        throw "KirkStaticKeys, KirkStaticProfile, and KirkStaticEvidence must be supplied together."
+    }
+    $argsList += @("--kirk-static-keys", [IO.Path]::GetFullPath($KirkStaticKeys),
+                   "--kirk-static-profile", $KirkStaticProfile,
+                   "--kirk-static-evidence", $KirkStaticEvidence)
 }
 if ($BootDataWindow -or $BootDataProfile -or $BootDataEvidence) {
     if (-not ($BootDataWindow -and $BootDataProfile -and $BootDataEvidence)) {

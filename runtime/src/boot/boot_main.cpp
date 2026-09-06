@@ -149,6 +149,16 @@ struct BootDataWindowInput final {
   std::string evidence;
 };
 
+struct KirkStaticRuntime final {
+  fs::path path;
+  std::string digest;
+  std::string profile_identity;
+  std::string evidence;
+  std::string timing_evidence;
+  std::uint64_t command7_latency{};
+  std::uint64_t command1_latency{};
+};
+
 struct Handoff final {
   std::string profile;
   std::string recipe;
@@ -177,6 +187,7 @@ struct Handoff final {
   std::optional<std::uint64_t> kirk_ecdsa_latency;
   std::string kirk_ecdsa_timing_evidence;
   std::optional<BootDataWindowInput> boot_data_window;
+  std::optional<KirkStaticRuntime> kirk_static_runtime;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -197,7 +208,10 @@ void read_handoff(const fs::path& path, Handoff& result) {
     std::istringstream fields(declaration);
     std::string key, address, size, digest, name;
     fields >> key;
-    if (key == "boot_data_window") {
+    if (key == "kirk_static_runtime") {
+      std::string latency7, latency1;
+      fields >> latency7 >> latency1 >> size >> digest >> std::quoted(name);
+    } else if (key == "boot_data_window") {
       fields >> size >> digest >> std::quoted(name);
     } else {
       if (key != "image" && key != "prx" && key != "personalized_image") continue;
@@ -300,6 +314,24 @@ void read_handoff(const fs::path& path, Handoff& result) {
       window.path = fs::u8path(name);
       if (window.path.is_relative()) window.path = path.parent_path() / window.path;
       result.boot_data_window = std::move(window);
+    } else if (key == "kirk_static_runtime" && !result.kirk_static_runtime.has_value()) {
+      KirkStaticRuntime config;
+      std::string latency7, latency1, size, name;
+      fields >> latency7 >> latency1 >> size >> config.digest >> std::quoted(name)
+             >> std::quoted(config.profile_identity) >> std::quoted(config.evidence)
+             >> std::quoted(config.timing_evidence);
+      config.command7_latency = number(latency7, UINT64_MAX);
+      config.command1_latency = number(latency1, UINT64_MAX);
+      require_digest(config.digest);
+      if (word(size) != 32U || config.command7_latency == 0U ||
+          config.command1_latency == 0U || name.empty() ||
+          config.profile_identity.empty() || config.evidence.empty() ||
+          config.timing_evidence.empty()) {
+        throw std::runtime_error("KIRK static runtime requires 32 key bytes, positive latencies and profile/evidence");
+      }
+      config.path = fs::u8path(name);
+      if (config.path.is_relative()) config.path = path.parent_path() / config.path;
+      result.kirk_static_runtime = std::move(config);
     } else if (key == "kirk_ecdsa_runtime" && !result.kirk_ecdsa_latency.has_value()) {
       std::string latency;
       fields >> latency >> std::quoted(result.kirk_ecdsa_timing_evidence);
@@ -559,6 +591,9 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.kirk_ecdsa_latency.has_value() && !handoff.kirk_runtime.has_value()) {
     throw std::runtime_error("KIRK ECDSA runtime requires the initialized KIRK runtime");
   }
+  if (handoff.kirk_static_runtime.has_value() && !handoff.kirk_runtime.has_value()) {
+    throw std::runtime_error("KIRK static runtime requires the initialized KIRK runtime");
+  }
   if (handoff.kirk_runtime.has_value() && handoff.ram_configuration.has_value()) {
     throw std::runtime_error("combined KIRK and RAM-controller boot configuration is not yet supported");
   }
@@ -643,6 +678,23 @@ int run(Handoff handoff, const fs::path& output,
     config.command11_timing_evidence = handoff.kirk_sha1_timing_evidence;
     config.command17_latency_cycles = handoff.kirk_ecdsa_latency;
     config.command17_timing_evidence = handoff.kirk_ecdsa_timing_evidence;
+    if (handoff.kirk_static_runtime.has_value()) {
+      const auto& input = *handoff.kirk_static_runtime;
+      const auto keys = read_bytes(input.path, 32U);
+      if (keys.size() != 32U || crypto::sha256(keys).lower_hex() != input.digest) {
+        throw std::runtime_error("KIRK static key identity mismatch: " + input.path.u8string());
+      }
+      psprecomp::devices::KirkStaticKeyProfile static_keys;
+      std::copy_n(keys.begin(), 16U, static_keys.command7_seed43_key.begin());
+      std::copy_n(keys.begin() + 16U, 16U, static_keys.command1_keyslot2_key.begin());
+      static_keys.profile_identity = input.profile_identity;
+      static_keys.evidence_identity = input.evidence;
+      config.static_keys = std::move(static_keys);
+      config.command7_latency_cycles = input.command7_latency;
+      config.command1_latency_cycles = input.command1_latency;
+      config.command7_timing_evidence = input.timing_evidence;
+      config.command1_timing_evidence = input.timing_evidence;
+    }
     auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
     kirk = device.get();
     peripherals = std::move(device);
@@ -916,6 +968,21 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"mesh_sha256\":" << json_string(kirk->mesh_digest())
            << ",\"checkpoint_sha256\":" << json_string(crypto::sha256(kirk->checkpoint()).lower_hex())
            << ",\"delivered_events\":" << delivered_events;
+    report << ",\"command7_latency_cycles\":"
+           << (config.command7_latency_cycles.has_value() ? std::to_string(*config.command7_latency_cycles) : "null")
+           << ",\"command1_latency_cycles\":"
+           << (config.command1_latency_cycles.has_value() ? std::to_string(*config.command1_latency_cycles) : "null")
+           << ",\"static_key_profile\":";
+    if (handoff.kirk_static_runtime.has_value()) {
+      const auto& input = *handoff.kirk_static_runtime;
+      report << "{\"path\":" << json_string(input.path.u8string())
+             << ",\"size\":32,\"sha256\":" << json_string(input.digest)
+             << ",\"profile_identity\":" << json_string(input.profile_identity)
+             << ",\"evidence\":" << json_string(input.evidence)
+             << ",\"timing_evidence\":" << json_string(input.timing_evidence) << '}';
+    } else {
+      report << "null";
+    }
     const auto state = kirk->diagnostic_state();
     report << ",\"state\":{\"bound\":" << (state.bound ? "true" : "false")
            << ",\"fatal_model_error\":" << (state.fatal_model_error ? "true" : "false")
@@ -961,7 +1028,11 @@ int run(Handoff handoff, const fs::path& output,
              << ",\"input_sha256\":" << json_string(completed->input_sha256)
              << ",\"output_sha256\":" << json_string(completed->output_sha256)
              << ",\"curve_parameter_sha256\":" << json_string(completed->curve_parameter_sha256)
-             << ",\"public_key_sha256\":" << json_string(completed->public_key_sha256) << '}';
+             << ",\"public_key_sha256\":" << json_string(completed->public_key_sha256)
+             << ",\"static_key_profile_identity\":" << json_string(completed->static_key_profile_identity)
+             << ",\"static_key_evidence_identity\":" << json_string(completed->static_key_evidence_identity)
+             << ",\"command7_key_sha256\":" << json_string(completed->command7_key_sha256)
+             << ",\"command1_key_sha256\":" << json_string(completed->command1_key_sha256) << '}';
     } else {
       report << "null";
     }

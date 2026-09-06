@@ -229,9 +229,34 @@ research evidence, not the next production boot task.
 
 ## Reviewed work beyond the cache frontier
 
-Pure command 17 signature verification is integrated in `7501234`, with independent native/OpenSSL checks of the original SysMem signature and mutation rejections. The scheduled command 17 device path and native guest request/poll/readback tests are also validated. All 68 active tests pass after this integration; the manual hardware matrix remains disabled. KIRK physical access to the explicit BFC scratch window is also tested with span and alias rejection. The next crypto steps are the reached command 7 and command 1 transforms.
+Pure command 17 signature verification is integrated in `7501234`, with independent native/OpenSSL checks of the original SysMem signature and mutation rejections. The scheduled command 17 device path and native guest request/poll/readback tests are also validated. All 68 active tests pass after this integration; the manual hardware matrix remains disabled. KIRK physical access to the explicit BFC scratch window is also tested with span and alias rejection. The reached command 7 and CMAC-form command 1 primitives are integrated in `4c433ec`, following the AES-CMAC and explicit key-profile generator in `33d29ba`. Root reproduced all four crypto tests and independently checked all three original SysMem CMD7 inputs against OpenSSL. Native CMD1 produced the exact 42,242-byte KL4E payload with SHA-256 `978e40e10179c855fde109bb735e6a4fe30901b81715b4ab29a7c1cad0925c36`; three authentication mutations were rejected. These are isolated primitive checks, not canonical firmware execution. Scheduled CMD7/CMD1 integration and explicit native/public key provenance now pass the targeted device, native CLI, firmware-frontier, and launcher regression checks. The last complete suite was 68 active tests at the earlier CMD17 checkpoint; the two new pure crypto tests and the expanded hardware probe require a new full-suite run before claiming a later complete-suite count.
+
+The key-profile review corrected a consequential indexing error: firmware seed `0x43` selects hardware slot `0x47`, but the public compatibility key table is indexed directly by seed, row `0x43`. [KIRK_CMD7_CMD1_RESEARCH.md](KIRK_CMD7_CMD1_RESEARCH.md) records primary firmware evidence and the version-specific CMAC flags. The derivation tool emits explicit compatibility inputs; it does not identify measured console reset keys.
+
+Root also invoked the unchanged original KL4E function at `0x88601e54` in isolation with this payload. At 2,354 scheduler steps it reaches `CACHE 0x18,63(t3)` at `0x886023d8` (word `0xbd78003f`). The diagnostic uses explicit uncached input/output aliases and does not establish full decompression. Its report is `build-recovery/kl4e-original-guest-root/run/last_run_report.json`. The existing staged probe covers `0x14` and `0x19/0x1a/0x1b`, so an expanded package for `0x18` is being prepared separately before the physical session. The historical reviewed payload remains intact. No behavior is admitted from an instruction name or an emulator's implementation alone.
 
 An explicit post-IPL BFC data-window profile supplies the bytes consumed by the original reboot seed callback. Root has executed that isolated firmware callback and checked its complete output through guest reads; [KIRK_BOOT_SEED_RESEARCH.md](KIRK_BOOT_SEED_RESEARCH.md) documents the derivation, reproduction commands, and unresolved upstream writer. The full producer continues to stop at the same cache instruction. The prepared hardware cache capture remains necessary before admitting that operation, and no XMB frame has been produced.
+
+## Explicit CMD7/CMD1 experiment
+
+The native handoff accepts one optional record:
+
+```text
+kirk_static_runtime CMD7_LATENCY CMD1_LATENCY 32 SHA256 "key-bundle-path" "profile" "key evidence" "timing evidence"
+```
+
+Both latencies must be positive. The 32-byte file contains the seed-`0x43` CMD7 key followed by the CMD1 keyslot-2 key. Its exact file length and SHA-256 are verified before device construction. The record requires the initialized `kirk_runtime` profile. Input aliases of diagnostic output paths are rejected, including hard links and manifests with an earlier malformed record. Device checkpoints and transaction reports bind the actual key hashes and profile evidence.
+
+Generate the reviewed compatibility bundle locally, then enable it explicitly:
+
+```powershell
+python tools/boot/derive_kirk_key_profile.py --output-dir build-recovery/kirk-static-key-profile
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -KirkLatencyCycles 7 -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; not measured reset keys' -OutputDirectory build-recovery/boot-static-keys
+```
+
+Add the explicit BFC window from [KIRK_BOOT_SEED_RESEARCH.md](KIRK_BOOT_SEED_RESEARCH.md) for the seed/scratch input needed by the subsequent firmware path. Key bytes are device inputs, never a substitute for firmware loading or authentication calls. The public launcher records the same chosen functional latency for CMD7 and CMD1; this is not measured timing.
+
+Root's isolated original-SysMem DMA checks are in `build-recovery/kirk-original-dma-root/verification.json`: CMD7 performs 144-byte BFC DMA, and CMD1 performs the exact 42,242-byte overlapping RAM write. Independent guest request/poll/ack/readback code observes result zero and the first/last output bytes. Complete output hashes match the independent OpenSSL derivation, and both execution reports repeat byte-for-byte. The canonical producer with both explicit input profiles still stops after 4,128 steps at `CACHE 0x14`, with zero KIRK events and no framebuffer; `build-recovery/boot-cmd7-cmd1-root/root-repeat-verification.json` records that repeated result. These commands remain bring-up diagnostics and do not satisfy the XMB frame gate.
 
 ## Verification gates
 

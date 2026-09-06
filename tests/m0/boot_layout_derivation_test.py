@@ -403,6 +403,45 @@ def main() -> int:
             if evidence["module_input_contract"]["module_input_kind"] != "encrypted":
                 raise RuntimeError("personalized mode must reuse the encrypted predecrypt inventory contract")
 
+        with tempfile.TemporaryDirectory(prefix="psprecomp-static-profile-launcher-") as directory:
+            root = Path(directory)
+            key_path = root / "keys.bin"
+            key_bytes = bytes(range(32))
+            key_path.write_bytes(key_bytes)
+            output = root / "output"
+            common = ["--recipe", "reboot-producer", "--module-input", "personalized",
+                      "--kirk-latency-cycles", "7", "--output-dir", str(output),
+                      "--kirk-static-profile", "synthetic-test-profile",
+                      "--kirk-static-evidence", "synthetic test input"]
+            prepared = run_boot_prepare(*common, "--kirk-static-keys", str(key_path))
+            if prepared.returncode:
+                raise RuntimeError(prepared.stderr)
+            evidence = json.loads((output / "handoff-evidence.json").read_bytes())
+            static = evidence["kirk_static_runtime"]
+            digest = hashlib.sha256(key_bytes).hexdigest()
+            if (static["sha256"] != digest or static["command7_latency_cycles"] != 7 or
+                    static["command1_latency_cycles"] != 7):
+                raise RuntimeError("launcher lost explicit static KIRK key/timing identity")
+            lines = (output / "handoff.txt").read_text(encoding="utf8").splitlines()
+            if len([line for line in lines if line.startswith(f"kirk_static_runtime 7 7 32 {digest} ")]) != 1:
+                raise RuntimeError("launcher omitted static KIRK profile declaration")
+            key_path.write_bytes(key_bytes[:-1])
+            before = (output / "handoff.txt").read_bytes()
+            failed = run_boot_prepare(*common, "--kirk-static-keys", str(key_path))
+            if failed.returncode == 0 or (output / "handoff.txt").read_bytes() != before:
+                raise RuntimeError("short KIRK key bundle admitted or modified previous output")
+            alias = output / "run-identity.json"
+            alias.write_bytes(key_bytes)
+            failed = run_boot_prepare(*common, "--kirk-static-keys", str(alias))
+            if failed.returncode == 0 or alias.read_bytes() != key_bytes:
+                raise RuntimeError("launcher overwrote aliased KIRK key input")
+            key_path.write_bytes(key_bytes)
+            for extra in (["--recipe", "reboot-prefix"], ["--module-input", "encrypted"],
+                          ["--kirk-static-evidence", ""]):
+                failed = run_boot_prepare(*common, "--kirk-static-keys", str(key_path), *extra)
+                if failed.returncode == 0:
+                    raise RuntimeError("launcher admitted incomplete/unused static KIRK profile")
+
         boot_window = bytearray(0x400)
         boot_window[0x200:0x204] = (0x44371601).to_bytes(4, "little")
         boot_window_bytes = bytes(boot_window)

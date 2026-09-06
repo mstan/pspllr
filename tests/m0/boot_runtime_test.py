@@ -672,6 +672,123 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual((output / 'last_run_report.json').read_bytes(), raw_report)
                 self.assertEqual((root / 'signature.bin').read_bytes(), payload)
 
+    def test_guest_static_kirk_dma_and_explicit_key_identity(self) -> None:
+        # OpenSSL-generated synthetic vectors; no firmware inputs or keys.
+        key = bytes.fromhex('00112233445566778899aabbccddeeff')
+        cipher7 = bytes.fromhex(
+            '0f584afc4fc2b6d828fb4567d9260bde29949fac767734f3654ef875988b14b1'
+            'e69b75fe71f2cc6ff6f964a2dfc31a4d3b7596de48ab84e88d6f0ca1d57d45a9')
+        source7 = struct.pack('<5I', 5, 0, 0, 0x43, 64) + cipher7
+        expected7 = bytes((0x5a + 37 * i) & 255 for i in range(64))
+        source1 = bytes.fromhex(
+            '7e0e2ac3b2da92a206e9b8bd917e4cc3e9801405514c796a21e1c53b4c75cc6c'
+            'add7d6c0b05d70a1c455ae3e87fdd1286214cd339e3ce91beadefea0e63fe70e'
+            '7196bbe0052a4f7499bee3082d52779cc1e60b30557a9fc4e90e33587da2c7ec'
+            '010000000000000000000000cdf2173c110000008000000089aed3f81d42678c'
+            'b1d6fb20456a8fb4d9fe23486d92b7dc01264b7095badf04294e7398bde2072c'
+            '51769bc0e50a2f54799ec3e80d32577ca1c6eb10355a7fa4c9ee13385d82a7cc'
+            'f1163b6085aacff4193e6388add2f71c41668bb0d5fa1f44698eb3d8fd22476c'
+            '91b6db00254a6f94b9de03284d7297bce1062b50759abfe4092e53789dc2e70c'
+            '31567ba0c5ea0f34597ea3c8ed12375c7bbbf54a38c6bf07830ddde48f9f0a54'
+            '0632cba094813aed59516a813af186eb')
+        expected1 = bytes.fromhex('94b9de03284d7297bce1062b50759abfe4')
+        cases = [(7, source7, expected7, 0), (1, source1, expected1, 0)]
+        damaged = bytearray(source1)
+        damaged[0x20] ^= 1
+        cases.append((1, bytes(damaged), b'', 3))
+        damaged = bytearray(source1)
+        damaged[0x90] ^= 1
+        cases.append((1, bytes(damaged), b'', 4))
+        for command, payload, expected, result in cases:
+            with self.subTest(command=command, result=result), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                # Program physical in-place DMA, poll, read result, ack, read the
+                # destination through K1, and read the first byte after output.
+                words = [0x3c08bde0, 0x24090000 | command, 0xad090010,
+                         0x3c090800, 0x35291000, 0xad09002c, 0xad090030,
+                         0x240a0001, 0xad0a000c, 0x8d0b001c, 0x1160fffe,
+                         0, 0x8d020014, 0xad0a0028, 0x3c0ca800, 0x8d831000,
+                         0x91841000 | len(expected)]
+                code = guest_words(*words) + bytes(0x200 - 4 * len(words))
+                code_hash, code_size = self.write_image(root, 'code.bin', code)
+                input_hash, input_size = self.write_image(root, 'request.bin', payload)
+                wrapped_hash, wrapped_size = self.write_image(root, 'wrapper.bin', b'~PSP' + bytes(380))
+                keys_hash, _ = self.write_image(root, 'keys.bin', key + key)
+                images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                          self.image_record(RAM_BASE + 0x1000, input_size, input_hash, 'request.bin'),
+                          self.image_record(RAM_BASE + 0x2000, wrapped_size, wrapped_hash, 'wrapper.bin')
+                          .replace('image ', 'personalized_image ', 1)]
+                extra = [f'personalization {key.hex()} {key.hex()} {code_hash} 0x100 0x110 "synthetic meshes"',
+                         'kirk_runtime 7 "functional cycles" "initialized test interface"',
+                         f'kirk_static_runtime 7 9 32 {keys_hash} "keys.bin" "synthetic static profile" "OpenSSL test keys" "functional cycles"',
+                         f'stop_before 0x{RAM_BASE + 4 * len(words):08x} "guest read DMA output"']
+                manifest = self.manifest(images, extra=extra)
+                completed, output = self.invoke(root, manifest, 200)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                raw = (output / 'last_run_report.json').read_bytes()
+                report = json.loads(raw)
+                self.assertEqual(report['stop_reason'], 'stop_before')
+                self.assertEqual(int(report['main']['gpr'][2], 16), result)
+                first = expected[:4] if expected else payload[:4]
+                self.assertEqual(int(report['main']['gpr'][3], 16), int.from_bytes(first, 'little'))
+                self.assertEqual(int(report['main']['gpr'][4], 16), payload[len(expected)])
+                kirk = report['kirk_runtime']
+                self.assertEqual(kirk['delivered_events'], 1)
+                self.assertEqual(kirk['command7_latency_cycles'], 7)
+                self.assertEqual(kirk['command1_latency_cycles'], 9)
+                self.assertEqual(kirk['static_key_profile']['sha256'], keys_hash)
+                txn = kirk['last_completed_transaction']
+                self.assertEqual((txn['command'], txn['result']), (command, result))
+                self.assertEqual(txn['output_size'], len(expected))
+                self.assertEqual(txn['output_sha256'], hashlib.sha256(expected).hexdigest())
+                self.assertEqual(txn['static_key_profile_identity'], 'synthetic static profile')
+                self.assertEqual(txn['command7_key_sha256'], hashlib.sha256(key).hexdigest())
+                self.assertEqual(txn['command1_key_sha256'], hashlib.sha256(key).hexdigest())
+                self.assertIsNone(kirk['state']['pending'])
+                repeated, _ = self.invoke(root, manifest, 200)
+                self.assertEqual(repeated.returncode, 2, repeated.stderr)
+                self.assertEqual((output / 'last_run_report.json').read_bytes(), raw)
+                self.assertEqual((root / 'request.bin').read_bytes(), payload)
+                self.assertEqual((root / 'keys.bin').read_bytes(), key + key)
+
+    def test_static_kirk_profile_rejection_and_output_aliases(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code = bytes(0x200)
+            code_hash, code_size = self.write_image(root, 'code.bin', code)
+            wrapper_hash, wrapper_size = self.write_image(root, 'wrapper.bin', b'~PSP' + bytes(380))
+            key_bytes = bytes(range(32))
+            keys_hash, _ = self.write_image(root, 'keys.bin', key_bytes)
+            images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                      self.image_record(RAM_BASE + 0x1000, wrapper_size, wrapper_hash, 'wrapper.bin')
+                      .replace('image ', 'personalized_image ', 1)]
+            base = [f'personalization {bytes(16).hex()} {bytes(16).hex()} {code_hash} 0x100 0x110 "synthetic meshes"',
+                    'kirk_runtime 7 "functional timing" "initialized interface"']
+            declaration = f'kirk_static_runtime 7 9 32 {keys_hash} "keys.bin" "profile" "key evidence" "timing"'
+            variants = [declaration.replace(' 7 9 ', ' 0 9 '),
+                        declaration.replace(' 7 9 ', ' 7 0 '),
+                        declaration.replace(' 32 ', ' 31 '),
+                        declaration.replace(keys_hash, '0' * 64),
+                        declaration.replace('"profile"', '""'),
+                        declaration.replace('"key evidence"', '""'),
+                        declaration.replace('"timing"', '""'),
+                        declaration + '\n' + declaration]
+            for value in variants:
+                with self.subTest(value=value):
+                    completed, output = self.invoke(root, self.manifest(images, extra=base + [value]), 1)
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    self.assertEqual((root / 'keys.bin').read_bytes(), key_bytes)
+            # Existing hard-link aliases must survive even when an earlier
+            # malformed record prevents the normal key declaration from parsing.
+            target = root / 'last_run_report.json'
+            os.link(root / 'keys.bin', target)
+            malformed = self.manifest(images, extra=['config invalid "bad"', declaration])
+            completed, _ = self.invoke(root, malformed, 1, output=root)
+            self.assertEqual(completed.returncode, 1, completed.stderr)
+            self.assertIn('diagnostic output aliases', completed.stderr)
+            self.assertEqual(target.read_bytes(), key_bytes)
+            self.assertEqual((root / 'keys.bin').read_bytes(), key_bytes)
+
     def test_boot_data_window_executes_guest_k1_scalar_read_write(self) -> None:
         payload = guest_words(
             0x3c08bfc0,  # lui t0,0xbfc0

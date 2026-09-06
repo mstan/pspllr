@@ -524,6 +524,34 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
 
 
 def prepare(output: Path, args: argparse.Namespace) -> Path:
+    static_path = getattr(args, "kirk_static_keys", None)
+    static_profile = getattr(args, "kirk_static_profile", None)
+    static_evidence = getattr(args, "kirk_static_evidence", None)
+    static = None
+    if any(value is not None for value in (static_path, static_profile, static_evidence)):
+        if not all((static_path, static_profile, static_evidence)):
+            raise ValueError("KIRK static keys require a file, profile identity, and evidence")
+        if args.recipe != "reboot-producer" or args.module_input != "personalized":
+            raise ValueError("KIRK static keys require the personalized reboot-producer recipe")
+        path = Path(static_path).resolve(strict=True)
+        for name in ("handoff.txt", "handoff-recipe.json", "handoff-evidence.json",
+                     "run-identity.json", "last_run_report.json", "dispatch_misses.log"):
+            destination = output / name
+            if path == destination.resolve() or (destination.exists() and path.samefile(destination)):
+                raise ValueError("KIRK static keys alias a launcher output")
+        if path.stat().st_size != 32:
+            raise ValueError("KIRK static keys must contain exactly 32 bytes")
+        data = path.read_bytes()
+        if len(data) != 32:
+            raise ValueError("KIRK static keys changed while reading")
+        wire_string(static_profile)
+        wire_string(static_evidence)
+        static = {"path": path.as_posix(), "size": 32,
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "profile_identity": static_profile, "evidence": static_evidence,
+                  "command7_latency_cycles": args.kirk_latency_cycles,
+                  "command1_latency_cycles": args.kirk_latency_cycles,
+                  "timing_evidence": "explicit functional scheduling input; not measured KIRK timing"}
     window_path = getattr(args, "boot_data_window", None)
     window_profile = getattr(args, "boot_data_profile", None)
     window_evidence = getattr(args, "boot_data_evidence", None)
@@ -574,6 +602,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(config_seed=config, config_evidence=evidence)
         write_json(evidence_path, record)
+    if static is not None:
+        line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
+                f"{static['command1_latency_cycles']} 32 {static['sha256']} "
+                f"{wire_string(static['path'])} {wire_string(static['profile_identity'])} "
+                f"{wire_string(static['evidence'])} {wire_string(static['timing_evidence'])}\n")
+        manifest.write_bytes(manifest.read_bytes() + line.encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["kirk_static_runtime"] = static
+        write_json(evidence_path, record)
     if window is not None:
         line = (f"boot_data_window {window['size']} {window['sha256']} "
                 f"{wire_string(window['path'])} {wire_string(window['profile_identity'])} "
@@ -605,6 +643,10 @@ def main() -> int:
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
     parser.add_argument("--kirk-latency-cycles", type=parse_int,
                         help="Required positive explicit synthetic KIRK latency for --module-input personalized")
+    parser.add_argument("--kirk-static-keys", type=Path,
+                        help="Explicit 32-byte CMD7 seed43 / CMD1 keyslot2 bundle")
+    parser.add_argument("--kirk-static-profile", help="Identity of the supplied KIRK key profile")
+    parser.add_argument("--kirk-static-evidence", help="Provenance and assumptions of the KIRK keys")
     parser.add_argument("--boot-data-window", type=Path,
                         help="Explicit post-IPL BFC data bytes; requires profile identity and evidence")
     parser.add_argument("--boot-data-profile", help="Identity of the supplied post-IPL data profile")
@@ -648,6 +690,7 @@ def main() -> int:
             "personalization": evidence.get("personalization"),
             "kirk_runtime": evidence.get("kirk_runtime"),
             "boot_data_window": evidence.get("boot_data_window"),
+            "kirk_static_runtime": evidence.get("kirk_static_runtime"),
         })
         result = subprocess.run(command, check=False)
         return result.returncode
