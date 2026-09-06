@@ -28,6 +28,27 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-sha256 ROLE SHIPPING)
 endif()
 
+add_library(psp-ec160 STATIC ec160.cpp)
+add_library(psprecomp::ec160 ALIAS psp-ec160)
+target_include_directories(psp-ec160 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-ec160 PUBLIC cxx_std_17)
+target_link_libraries(psp-ec160
+  PRIVATE psprecomp::sha256 psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-ec160 ROLE SHIPPING)
+endif()
+
+add_library(psp-kirk-ecdsa STATIC kirk_ecdsa.cpp)
+add_library(psprecomp::kirk-ecdsa ALIAS psp-kirk-ecdsa)
+target_include_directories(psp-kirk-ecdsa PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-kirk-ecdsa PUBLIC cxx_std_17)
+target_link_libraries(psp-kirk-ecdsa
+  PUBLIC psprecomp::ec160
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-kirk-ecdsa ROLE SHIPPING)
+endif()
+
 add_library(psp-aes128 STATIC aes128.cpp)
 add_library(psprecomp::aes128 ALIAS psp-aes128)
 target_include_directories(psp-aes128 PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")

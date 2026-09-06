@@ -153,7 +153,7 @@ This verifies the actual original SysMem normalized signature expected by the ra
 
 Do not copy pspdecrypt/libkirk `ec.c` or `bn.c`; those files are GPLv2 reference code. Treat them as corroboration only.
 
-There is no existing in-repo ECC or arbitrary-precision implementation. The current runtime crypto code is local SHA1/AES and CMake has no existing Boost or OpenSSL runtime dependency. On this machine, OpenSSL 3.5.0 is available as a command-line tool and MSYS OpenSSL headers are present, but the repo does not currently link OpenSSL. Boost.Multiprecision headers were not found in the checked MSYS include paths.
+There is no existing in-repo ECC or arbitrary-precision implementation. The current runtime crypto code is local SHA1/AES and CMake has no existing Boost or OpenSSL runtime dependency. On this machine, native OpenSSL 3.6.0 is available as a command-line tool and MSYS OpenSSL headers are present, but the repo does not currently link OpenSSL. Boost.Multiprecision headers were not found in the checked MSYS include paths.
 
 The smallest clean runtime implementation is a dedicated command 17 verifier using fixed 160-bit arithmetic over five 32-bit limbs or another compact clean-room integer representation. That keeps the emulator deterministic and avoids adding a binary crypto dependency. The implementation surface is small: parse the fixed 0x64-byte buffer as big-endian fields, validate canonical ECDSA inputs, perform affine point add/double/multiply and modular inverse over the public curve, and return only result `0` or `5` for guest cryptographic data.
 
@@ -167,8 +167,12 @@ A bounded command 17 implementation can be admitted for the reached SysMem path 
 - Source snapshot is the fixed 0x64-byte command 17 buffer from physical memory.
 - No destination write is required for command 17 success or failure.
 - Completion publishes phase `1` and result `0` or `5`.
-- Malformed cryptographic fields return result `5`; malformed host memory/range/device protocol is rejected before state mutation.
+- Canonical signature mismatches return result `5`. Noncanonical public keys and zero or out-of-range signature scalars remain unsupported model inputs until their hardware behavior is qualified; malformed host memory/range/device protocol is rejected before state mutation.
 - The public curve parameter identity and firmware public-key hash should be included in boot reports.
 - No claim is made about undocumented ECC hardware side effects or noncanonical-point quirks beyond the source-visible result mapping.
 
 Root independently reconstructed explicit EC parameters from uOFW register assignments and verified the original SysMem signature with native OpenSSL. The public-key check and signature check passed; mutated message and signature checks failed. Evidence: `build-recovery/kirk-cmd17-root-openssl/verification.json`. This confirms the canonical input and correct public-key offset independently of the worker Python arithmetic; no guest firmware command 17 has executed.
+
+## Independently validated pure verifier
+
+The shipping `ec160` and `kirk-ecdsa` libraries implement fixed 160-bit public-curve verification without a runtime oracle dependency. The curve identity is calculated from the actual compiled parameters. Root reproduced both registered tests, compared 2,200 modular arithmetic cases against Python integers, verified the original SysMem signature, and verified six signatures generated independently by OpenSSL (including zero and maximum SHA-1 digest values). Altered messages and signatures were rejected. Evidence is in `build-recovery/kirk-cmd17-root-openssl/native-verification.json` and `openssl-generated-vectors.json`. These validate the pure mechanism; scheduled device integration and guest firmware execution remain separate gates.
