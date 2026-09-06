@@ -6,7 +6,8 @@ at `0x88600b30`, after 4,128 scheduler steps. Raw firmware shows two index
 operations per 64-byte step, over half the Config-derived D-cache capacity.
 After that loop it writes KIRK command, source, destination, and start registers
 at `0xbde00010`, `0xbde0002c`, `0xbde00030`, and `0xbde0000c`, then polls
-`0xbde0001c`. No KIRK device is connected yet.
+`0xbde0001c`. The opt-in personalized recipe connects the scheduled
+[command-8 device](KIRK_DEVICE.md); firmware has not reached its MMIO yet.
 
 The reached command is **8**, with source and destination `0x88612e80`.
 The callback at `0x88601620` copies and XORs the module header before that
@@ -27,7 +28,7 @@ matching precursor: forward-personalize original update wrappers in memory
 using an explicit synthetic mesh identity, then let firmware command 8 restore
 their original headers. A nonzero-byte signcheck heuristic does not qualify
 update wrappers as already personalized. The native boot manifest now supports
-that precursor; integration with the scheduled KIRK device remains in progress.
+that precursor and the scheduled KIRK command-8 device.
 No console-unique key, dummy successful decrypt, or post-kernel snapshot has
 been introduced.
 
@@ -51,10 +52,22 @@ starting at offset zero. Root independently regenerated its complete known-answe
 vector with OpenSSL. Unsupported input forms publish no output and are model
 scope rejections, not invented hardware error results.
 
+The SHA-1 primitive implements the algorithm from
+[FIPS 180-4](https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf).
+Its pure command-11 helper reads the guest little-endian size at source +0,
+hashes the following bytes, and produces 20 output bytes. Zero size returns
+the actual KIRK result 16 with no output write, following uOFW's
+`kirk_cmd11_hash`; invalid host spans are separate model rejections. Root
+independently matched 141 inputs against Python hashlib, including incremental
+updates, repeated finalization, padding boundaries and in-place command-11
+output. Registered known-answer tests also pass. Command-11 MMIO integration
+is subsequent work; this primitive adds no firmware execution progress.
+
 ## Next integration
 
-Validate the native input-personalization precursor against all selected
-wrappers. Implement the reached KIRK commands over physical memory with
+The native precursor matches independent OpenSSL results for all 61 selected
+wrappers. Continue the [statically traced PRX command sequence](KIRK_PRX_DECRYPT_RESEARCH.md)
+over physical memory with
 bounded input/header validation, private staging before destination writes,
 guest-time completion, and explicit status/acknowledgment state. Dirty CPU
 cache bytes must remain invisible to KIRK until real cache maintenance writes

@@ -175,17 +175,21 @@ Root's `build-recovery/boot-personalized-config-root` diagnostic independently
 matches OpenSSL for all 61 installed wrappers, reverses them to the original
 bytes, and reproduces two identical reports at the same 4,128-step CACHE
 frontier. It is a precursor validation; real firmware command 8 execution still
-requires the cache and scheduled-device work. Original module files are intact.
+requires the cache behavior. The scheduled device is integrated in `403e0bf`.
+Original module files are intact.
 
 ## Execution order
 
-The validated boot/CPU/MMIO tranche is integrated in `f64c751`. The immediate
+The validated boot/CPU/MMIO tranche is integrated in `f64c751`; `c8d8f14`
+adds independently verified wrapper personalization and `403e0bf` connects the
+scheduled command-8 device and public launcher. The immediate
 firmware frontier is the wrapped-input producer's `CACHE 0x14`, followed by
 KIRK command 8. The replacement [cache capture](ALLEGREX_CACHE_CAPTURE.md) is
 independently rebuilt, reviewed and staged; its physical capture awaits a
-connected PSPLink session. In parallel, resolve the update-wrapper
-personalization contract and implement the bounded crypto operation described
-in [KIRK_BOOT.md](KIRK_BOOT.md). No frame or completed kernel handoff exists.
+connected PSPLink session. In parallel, implement the additional commands
+identified in the [raw PRX decrypt continuation](KIRK_PRX_DECRYPT_RESEARCH.md)
+and qualify the [BFC seed/scratch dependency](KIRK_BOOT_SEED_RESEARCH.md).
+No frame or completed kernel handoff exists.
 
 1. Advance the same real boot command, resolving the first unsupported CPU,
    cache or device operation with independent evidence. Preserve strict cache

@@ -54,6 +54,22 @@ target_link_libraries(psprecomp-address-map-test PRIVATE psprecomp::machine-prof
 target_compile_features(psprecomp-address-map-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-address-map-test)
 
+add_executable(psprecomp-sha1-test sha1_test.cpp)
+target_link_libraries(psprecomp-sha1-test PRIVATE psprecomp::sha1)
+target_compile_features(psprecomp-sha1-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-sha1-test)
+add_test(NAME psprecomp-sha1 COMMAND psprecomp-sha1-test)
+
+add_executable(psprecomp-kirk-sha1-test kirk_sha1_test.cpp)
+target_link_libraries(psprecomp-kirk-sha1-test PRIVATE psprecomp::kirk-sha1)
+target_compile_features(psprecomp-kirk-sha1-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-kirk-sha1-test)
+add_test(NAME psprecomp-kirk-sha1 COMMAND psprecomp-kirk-sha1-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-sha1-test ROLE DEV_ORACLE)
+  psprecomp_register_target(psprecomp-kirk-sha1-test ROLE DEV_ORACLE)
+endif()
+
 add_executable(psprecomp-aes128-test aes128_test.cpp)
 target_link_libraries(psprecomp-aes128-test PRIVATE psprecomp::aes128)
 target_compile_features(psprecomp-aes128-test PRIVATE cxx_std_17)
