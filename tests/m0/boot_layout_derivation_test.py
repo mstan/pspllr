@@ -49,6 +49,17 @@ def run_derivation(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+
+def run_boot_prepare(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "tools/boot/run_boot.py"), "--prepare-only", *args],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
 def copy_selected_predecrypt_modules(destination: Path) -> None:
     profile = json.loads(PREDECRYPT_PROFILE.read_text(encoding="utf-8"))
     for record in profile["selected_vsh_modules"]:
@@ -334,6 +345,70 @@ def main() -> int:
             raise RuntimeError(f"unexpected encrypted LoadCore descriptor: {encrypted_second!r}")
         if encrypted_contract["selected_module_status"]["selected_present_count"] != 61:
             raise RuntimeError("encrypted module root must cover all selected VSH modules")
+
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-personalized-runboot-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            image_lines = [line for line in manifest if line.startswith("image ")]
+            personalized_lines = [line for line in manifest if line.startswith("personalized_image ")]
+            if len(image_lines) != 1 or "reboot_01g.bin" not in image_lines[0]:
+                raise RuntimeError(f"personalized run must keep only reboot as raw image: {image_lines!r}")
+            if len(personalized_lines) != 61:
+                raise RuntimeError(f"personalized run must personalize all selected modules: {len(personalized_lines)}")
+            if not any(line.startswith("personalization ") for line in manifest):
+                raise RuntimeError("personalized run did not emit a personalization seed record")
+            kirk_lines = [line for line in manifest if line.startswith("kirk_runtime ")]
+            if len(kirk_lines) != 1 or not kirk_lines[0].startswith("kirk_runtime 7 "):
+                raise RuntimeError(f"personalized run did not emit the explicit KIRK runtime seed: {kirk_lines!r}")
+            mesh1 = hashlib.sha256(b"psprecomp.synthetic.kirk.mesh1.v1").digest()[:16].hex()
+            mesh2 = hashlib.sha256(b"psprecomp.synthetic.kirk.mesh2.v1").digest()[:16].hex()
+            personalization = evidence["personalization"]
+            if (personalization["mesh1"], personalization["mesh2"],
+                    personalization["xor_image_sha256"], personalization["xor0_offset"],
+                    personalization["xor1_offset"]) != (
+                    mesh1, mesh2,
+                    "89a0a8e97fd32c3087e1f183857a7b2180ed67004be22ad4b441530e9f8238f4",
+                    0x12058, 0x12068):
+                raise RuntimeError(f"unexpected personalization identity record: {personalization!r}")
+            if evidence["public_module_input"] != "personalized" or evidence["personalized_module_count"] != 61:
+                raise RuntimeError(f"personalized evidence did not record public mode/count: {evidence!r}")
+            if evidence["kirk_runtime"]["latency_cycles"] != 7:
+                raise RuntimeError(f"KIRK latency evidence missing: {evidence['kirk_runtime']!r}")
+            if evidence["module_input_contract"]["module_input_kind"] != "encrypted":
+                raise RuntimeError("personalized mode must reuse the encrypted predecrypt inventory contract")
+
+        missing_latency = run_boot_prepare("--recipe", "reboot-producer", "--module-input", "personalized")
+        if missing_latency.returncode == 0 or "--kirk-latency-cycles is required" not in missing_latency.stderr:
+            raise RuntimeError("personalized mode admitted a missing KIRK latency seed")
+        zero_latency = run_boot_prepare("--recipe", "reboot-producer", "--module-input", "personalized",
+                                        "--kirk-latency-cycles", "0")
+        if zero_latency.returncode == 0 or "--kirk-latency-cycles must be positive" not in zero_latency.stderr:
+            raise RuntimeError("personalized mode admitted a nonpositive KIRK latency seed")
+        stray_latency = run_boot_prepare("--recipe", "reboot-producer", "--module-input", "encrypted",
+                                         "--kirk-latency-cycles", "1")
+        if stray_latency.returncode == 0 or "--kirk-latency-cycles is only valid" not in stray_latency.stderr:
+            raise RuntimeError("non-personalized mode admitted a KIRK latency seed")
+        prefix_latency = run_boot_prepare("--recipe", "reboot-prefix", "--kirk-latency-cycles", "1")
+        if prefix_latency.returncode == 0 or "--kirk-latency-cycles is only valid" not in prefix_latency.stderr:
+            raise RuntimeError("prefix mode admitted a KIRK latency seed")
+        prefix_personalized = run_boot_prepare("--module-input", "personalized")
+        if prefix_personalized.returncode == 0 or "requires --recipe reboot-producer" not in prefix_personalized.stderr:
+            raise RuntimeError("prefix mode silently ignored personalized input")
+        overflow_latency = run_boot_prepare("--recipe", "reboot-producer", "--module-input", "personalized",
+                                           "--kirk-latency-cycles", "9223372036854775808")
+        if overflow_latency.returncode == 0 or "signed 64-bit launcher limit" not in overflow_latency.stderr:
+            raise RuntimeError("prepare-only admitted an out-of-range latency")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-predecrypt-mutated-") as directory:
             root = Path(directory) / "F0"

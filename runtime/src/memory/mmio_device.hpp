@@ -8,6 +8,8 @@
 
 namespace psprecomp::memory {
 
+class MachineMemory;
+
 // A machine-owned peripheral bus. Register semantics belong to its concrete
 // devices, never to the CPU or an import service. A rejected transaction must
 // leave device state and the read output unchanged. Addresses are physical;
@@ -15,6 +17,9 @@ namespace psprecomp::memory {
 class MmioDevice {
  public:
   virtual ~MmioDevice() = default;
+  virtual void bind_memory(MachineMemory& memory) {
+    static_cast<void>(memory);
+  }
   virtual bool read(const cpu::CpuState& state, std::uint32_t physical_address,
                     std::uint32_t size, std::uint32_t& value,
                     cpu::MemoryFault& fault) = 0;

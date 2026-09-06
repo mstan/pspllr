@@ -1,0 +1,692 @@
+#include "interpreter.hpp"
+#include "kirk_device.hpp"
+#include "machine_memory.hpp"
+#include "scheduler.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstdint>
+#include <iostream>
+#include <limits>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+namespace pcpu = psprecomp::cpu;
+namespace pdev = psprecomp::devices;
+namespace pmem = psprecomp::memory;
+using psprecomp::crypto::AesBlock;
+
+constexpr std::uint32_t kSource = 0x08010000U;
+constexpr std::uint32_t kDestination = 0x08012000U;
+constexpr std::uint32_t kCode = 0x08020000U;
+constexpr std::uint32_t kReturnPc = 0x08021000U;
+constexpr std::uint32_t kKirk = 0xbde00000U;
+
+void require(bool condition, const char* message) {
+  if (!condition) throw std::runtime_error(message);
+}
+
+std::vector<std::uint8_t> bytes(const std::string& hex) {
+  std::vector<std::uint8_t> result;
+  result.reserve(hex.size() / 2U);
+  for (std::size_t i = 0; i < hex.size(); i += 2U) {
+    result.push_back(static_cast<std::uint8_t>(
+        std::stoul(hex.substr(i, 2U), nullptr, 16)));
+  }
+  return result;
+}
+
+AesBlock block(const std::string& hex) {
+  const auto data = bytes(hex);
+  require(data.size() == 16U, "AES block fixture size");
+  AesBlock value{};
+  std::copy(data.begin(), data.end(), value.begin());
+  return value;
+}
+
+std::vector<std::uint8_t> plaintext_fixture() {
+  return bytes(
+      "030a11181f262d343b424950575e656c"
+      "737a81888f969da4abb2b9c0c7ced5dc"
+      "e3eaf1f8ff060d141b222930373e454c"
+      "535a61686f767d848b9299a0a7aeb5bc"
+      "c3cad1d8dfe6edf4fb020910171e252c"
+      "333a41484f565d646b727980878e959c"
+      "a3aab1b8bfc6cdd4dbe2e9f0f7fe050c"
+      "131a21282f363d444b525960676e757c"
+      "838a91989fa6adb4bbc2c9d0d7dee5ec"
+      "f3fa01080f161d242b323940474e555c"
+      "636a71787f868d949ba2a9b0b7bec5cc"
+      "d3dae1e8eff6fd040b121920272e353c"
+      "434a51585f666d747b828990979ea5ac");
+}
+
+std::vector<std::uint8_t> ciphertext_fixture() {
+  return bytes(
+      "4babe2ddff74fc46e7eaee375e02a511"
+      "75fd79104a3dc6c7443d6765f41467aa"
+      "ed10e5e8083e6f7ffa9824b90ffc7a00"
+      "23ac0bf0b277b16b897366af81978a35"
+      "e0ef2a4e14e6b8e659df731b02514a03"
+      "ba4000c6e4d35a3d817217ddb0f3afed"
+      "046c41bf2f24a806ee4bfd7c5f682700"
+      "613e90ce96f8e9594f7fbcfab949093f"
+      "82a100d0b7ffa67c0220bf465d71ff0c"
+      "1c995b1dcc6f9b391c3897a7bf9767e8"
+      "a123fc72d5bc127c90d2bc5d99d6f1"
+      "a6a866627225c87004fbae8a89a44eb2"
+      "13dfe5e8a264cbb207a2b83a2bca4853d8");
+}
+
+std::vector<std::uint8_t> command8_input() {
+  auto body = ciphertext_fixture();
+  std::vector<std::uint8_t> input(0x14U, 0U);
+  const auto put_le32 = [&input](const std::size_t offset, std::uint32_t value) {
+    input[offset] = static_cast<std::uint8_t>(value);
+    input[offset + 1U] = static_cast<std::uint8_t>(value >> 8U);
+    input[offset + 2U] = static_cast<std::uint8_t>(value >> 16U);
+    input[offset + 3U] = static_cast<std::uint8_t>(value >> 24U);
+  };
+  put_le32(0x00U, 5U);
+  put_le32(0x04U, 0U);
+  put_le32(0x08U, 0U);
+  put_le32(0x0cU, 0x100U);
+  put_le32(0x10U, 0xd0U);
+  input.insert(input.end(), body.begin(), body.end());
+  return input;
+}
+
+pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U) {
+  return {block("00112233445566778899aabbccddeeff"),
+          block("0f0e0d0c0b0a09080706050403020100"),
+          "synthetic-kirk-mesh-test-v1",
+          latency,
+          "test positive guest-time latency; hardware cycle timing unqualified",
+          true,
+          "test profile starts from an explicitly initialized idle CPU KIRK interface"};
+}
+
+struct Fixture final {
+  pcpu::CooperativeScheduler scheduler;
+  pdev::KirkDevice* kirk{};
+  std::unique_ptr<pmem::MachineMemory> memory;
+  pcpu::CpuState main{pcpu::CoreId::Main, kCode};
+  pcpu::CpuState media{pcpu::CoreId::MediaEngine};
+
+  explicit Fixture(const std::uint64_t latency = 4U) {
+    auto device = std::make_unique<pdev::KirkDevice>(config(latency), scheduler);
+    kirk = device.get();
+    memory = std::make_unique<pmem::MachineMemory>(
+        psprecomp::machine::MachineProfile::locked_01g_661(0U), pmem::CacheProfile{},
+        std::move(device));
+    media.runnable = false;
+  }
+};
+
+void install_input(pmem::MachineMemory& memory,
+                   const std::vector<std::uint8_t>& input = command8_input(),
+                   std::uint32_t destination_seed = 0xeeeeeeeeU) {
+  pcpu::MemoryFault fault;
+  require(memory.device_write_bytes(kSource, input, fault), "install command 8 input");
+  for (std::uint32_t offset = 0U; offset < 0xd0U; offset += 4U) {
+    require(memory.device_write(kDestination + offset, destination_seed, 4U, fault),
+            "seed destination");
+  }
+}
+
+void install_bytes(pmem::MachineMemory& memory, const std::uint32_t address,
+                   const std::vector<std::uint8_t>& bytes) {
+  pcpu::MemoryFault fault;
+  require(memory.device_write_bytes(address, bytes, fault), "install physical bytes");
+}
+
+std::vector<std::uint8_t> read_bytes(pmem::MachineMemory& memory,
+                                     const std::uint32_t address,
+                                     const std::uint32_t size) {
+  std::vector<std::uint8_t> result(size);
+  pcpu::MemoryFault fault;
+  for (std::uint32_t offset = 0U; offset < size; ++offset) {
+    std::uint32_t value = 0U;
+    require(memory.device_read(address + offset, 1U, value, fault),
+            "read physical byte");
+    result[offset] = static_cast<std::uint8_t>(value);
+  }
+  return result;
+}
+
+void write_reg(pmem::MachineMemory& memory, pcpu::CpuState& state,
+               const std::uint32_t offset, const std::uint32_t value) {
+  pcpu::MemoryFault fault;
+  require(memory.store(state, kKirk + offset, value, 4U, fault), "KIRK MMIO write");
+}
+
+bool try_write_reg(pmem::MachineMemory& memory, pcpu::CpuState& state,
+                   const std::uint32_t offset, const std::uint32_t value) {
+  pcpu::MemoryFault fault;
+  return memory.store(state, kKirk + offset, value, 4U, fault);
+}
+
+std::uint32_t read_reg(pmem::MachineMemory& memory, pcpu::CpuState& state,
+                       const std::uint32_t offset) {
+  std::uint32_t value = 0U;
+  pcpu::MemoryFault fault;
+  require(memory.load(state, kKirk + offset, 4U, value, fault), "KIRK MMIO read");
+  return value;
+}
+
+std::uint32_t device_word(pmem::MachineMemory& memory, const std::uint32_t address) {
+  std::uint32_t value = 0U;
+  pcpu::MemoryFault fault;
+  require(memory.device_read(address, 4U, value, fault), "physical read");
+  return value;
+}
+
+std::uint32_t i_word(const std::uint32_t opcode, const std::uint32_t rs,
+                     const std::uint32_t rt, const std::uint32_t imm) noexcept {
+  return (opcode << 26U) | (rs << 21U) | (rt << 16U) | (imm & 0xffffU);
+}
+
+std::uint32_t r_word(const std::uint32_t rs, const std::uint32_t funct) noexcept {
+  return (rs << 21U) | funct;
+}
+
+void program_command8(Fixture& fixture) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+}
+
+void start_command8(Fixture& fixture) {
+  program_command8(fixture);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
+void start_command8_at(Fixture& fixture, const std::uint32_t source,
+                       const std::uint32_t destination) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+  write_reg(*fixture.memory, fixture.main, 0x30U, destination);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
+void require_pending_diagnostic(const Fixture& fixture,
+                                const std::uint32_t source,
+                                const std::uint32_t destination) {
+  const auto state = fixture.kirk->diagnostic_state();
+  require(state.bound, "KIRK diagnostic did not expose bound state");
+  require(!state.fatal_model_error && state.fatal_model_error_code == 0U,
+          "KIRK diagnostic exposed unexpected fatal state");
+  require(state.pending && state.pending_transaction_id != 0U &&
+              state.pending_deadline != 0U && state.pending_source == source &&
+              state.pending_destination == destination,
+          "KIRK diagnostic did not expose pending transaction fields");
+  require(state.status_pattern == 0U && !state.result_valid && state.result == 0U,
+          "KIRK diagnostic exposed premature result/phase");
+}
+
+void run_until_event(Fixture& fixture) {
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  fixture.main.runnable = false;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media, *fixture.memory,
+                                             interpreter, 1U, timing, fixture.kirk);
+  require(summary.reason == pcpu::StopReason::NoRunnableCpu, "event did not drain");
+  require(summary.events == 1U, "completion event was not delivered");
+}
+
+void ack_completed(Fixture& fixture) {
+  const auto status = read_reg(*fixture.memory, fixture.main, 0x1cU);
+  require(status == 1U, "expected completed phase before ack");
+  write_reg(*fixture.memory, fixture.main, 0x28U, status);
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 0U,
+          "ack did not clear completed phase pattern");
+}
+
+void constructor_requires_explicit_identity_and_latency() {
+  pcpu::CooperativeScheduler scheduler;
+  auto missing_identity = config();
+  missing_identity.mesh_identity.clear();
+  bool rejected = false;
+  try {
+    pdev::KirkDevice device(missing_identity, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing mesh identity accepted");
+
+  auto zero_latency = config(0U);
+  rejected = false;
+  try {
+    pdev::KirkDevice device(zero_latency, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "zero latency accepted");
+
+  auto missing_evidence = config();
+  missing_evidence.timing_evidence.clear();
+  rejected = false;
+  try {
+    pdev::KirkDevice device(missing_evidence, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing timing evidence accepted");
+
+  auto uninitialized = config();
+  uninitialized.cpu_interface_initialized = false;
+  rejected = false;
+  try {
+    pdev::KirkDevice device(uninitialized, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing initialized-interface profile accepted");
+}
+
+void completion_is_scheduled_and_atomic() {
+  Fixture fixture;
+  install_input(*fixture.memory);
+  start_command8(fixture);
+  require_pending_diagnostic(fixture, kSource, kDestination);
+  std::uint32_t premature_result = 0xccccccccU;
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->load(fixture.main, kKirk + 0x14U, 4U,
+                                premature_result, fault) &&
+              premature_result == 0xccccccccU,
+          "result read before phase1 completion was accepted");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 0U,
+          "completion became visible before event deadline");
+  require(device_word(*fixture.memory, kDestination) == 0xeeeeeeeeU,
+          "destination changed before completion event");
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "completion phase not published");
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "success result not published");
+  const auto completed_state = fixture.kirk->diagnostic_state();
+  require(completed_state.bound && !completed_state.pending &&
+              completed_state.status_pattern == 1U &&
+              completed_state.result_valid && completed_state.result == 0U,
+          "KIRK diagnostic did not expose completed phase/result state");
+  const auto expected = plaintext_fixture();
+  for (std::uint32_t offset = 0U; offset < expected.size(); offset += 4U) {
+    const auto word = static_cast<std::uint32_t>(expected[offset]) |
+        (static_cast<std::uint32_t>(expected[offset + 1U]) << 8U) |
+        (static_cast<std::uint32_t>(expected[offset + 2U]) << 16U) |
+        (static_cast<std::uint32_t>(expected[offset + 3U]) << 24U);
+    require(device_word(*fixture.memory, kDestination + offset) == word,
+            "completed KIRK output mismatch");
+  }
+  const auto report = fixture.kirk->last_completed_command8();
+  require(report.has_value() && report->source == kSource &&
+              report->destination == kDestination && report->input_size == 0xe4U &&
+              report->output_size == 0xd0U &&
+              report->mesh_identity == config().mesh_identity &&
+              report->mesh_digest == fixture.kirk->mesh_digest(),
+          "completed command report missing identity or DMA fields");
+  ack_completed(fixture);
+}
+
+void malformed_start_has_no_device_or_output_mutation() {
+  Fixture fixture;
+  auto malformed = command8_input();
+  malformed[0] ^= 1U;
+  install_input(*fixture.memory, malformed, 0xababababU);
+  program_command8(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "malformed command 8 input accepted");
+  const auto after = fixture.memory->cosim_checkpoint();
+  require(before == after, "malformed start mutated device checkpoint");
+  require(device_word(*fixture.memory, kDestination) == 0xababababU,
+          "malformed start partially wrote destination");
+}
+
+void busy_and_unknown_transactions_reject_without_mutation() {
+  Fixture fixture;
+  install_input(*fixture.memory);
+  start_command8(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x10U, 8U),
+          "busy command register write accepted");
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x20U, 1U),
+          "unknown KIRK register write accepted");
+  std::uint32_t value = 0x77777777U;
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->load(fixture.main, kKirk + 0x20U, 4U, value, fault) &&
+              value == 0x77777777U,
+          "unknown KIRK register read mutated read output");
+  const auto after = fixture.memory->cosim_checkpoint();
+  require(before == after, "rejected busy/unknown access mutated device state");
+}
+
+void invalid_dma_register_writes_reject_without_mutation() {
+  Fixture fixture;
+  install_input(*fixture.memory);
+  write_reg(*fixture.memory, fixture.main, 0x10U, 8U);
+  const auto before_source = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x2cU, 0x04000000U),
+          "non-RAM source register write accepted");
+  require(before_source == fixture.memory->cosim_checkpoint(),
+          "rejected source register write mutated checkpoint");
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  const auto before_destination = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x30U, 0x09ffff80U),
+          "overflowing destination register write accepted");
+  require(before_destination == fixture.memory->cosim_checkpoint(),
+          "rejected destination register write mutated checkpoint");
+}
+
+void binding_is_one_time() {
+  pcpu::CooperativeScheduler scheduler;
+  auto device = std::make_unique<pdev::KirkDevice>(config(), scheduler);
+  auto& kirk = *device;
+  auto first = std::make_unique<pmem::MachineMemory>(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U), pmem::CacheProfile{},
+      std::move(device));
+  auto second = std::make_unique<pmem::MachineMemory>(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U));
+  bool rejected = false;
+  try {
+    kirk.bind_memory(*second);
+  } catch (const std::logic_error&) {
+    rejected = true;
+  }
+  require(rejected, "KIRK device rebind to another MachineMemory accepted");
+  static_cast<void>(first);
+}
+
+void unbound_event_validation_rejects() {
+  pcpu::CooperativeScheduler scheduler;
+  pdev::KirkDevice kirk(config(), scheduler);
+  const pcpu::ScheduledEvent event{4U, 0U, pcpu::CoreId::Main,
+                                   pdev::kKirkCommand8CompleteEventKind, 1U};
+  require(!kirk.before_event_delivery(event),
+          "unbound KIRK device accepted an event delivery");
+}
+
+void wrong_event_rejected_before_removal() {
+  Fixture fixture;
+  install_input(*fixture.memory);
+  fixture.scheduler.schedule(4U, pcpu::CoreId::Main,
+                             pdev::kKirkCommand8CompleteEventKind, 0x1234U);
+  start_command8(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  fixture.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto rejected = fixture.scheduler.run(fixture.main, fixture.media,
+                                              *fixture.memory, interpreter, 1U,
+                                              timing, fixture.kirk);
+  require(rejected.reason == pcpu::StopReason::BarrierRejected,
+          "spoofed event was not rejected");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "spoofed event mutated or removed pending device state");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 0U,
+          "spoofed event completed KIRK");
+}
+
+void kirk_hook_rejects_interrupt_admission_and_preserves_pending_interrupt() {
+  constexpr std::uint32_t kIe = 1U;
+  constexpr std::uint32_t kIp2 = 1U << 10U;
+  Fixture fixture;
+  fixture.main.pc = 0x08024000U;
+  fixture.main.next_pc = fixture.main.pc + 4U;
+  fixture.main.cop0.status = kIe | kIp2;
+  fixture.main.cop0.cause = kIp2;
+  fixture.main.interrupt_control_valid = true;
+  fixture.main.interrupt_control_enabled = true;
+  const auto before = fixture.main;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto rejected = fixture.scheduler.run(fixture.main, fixture.media,
+                                              *fixture.memory, interpreter, 1U,
+                                              timing, fixture.kirk);
+  require(rejected.reason == pcpu::StopReason::BarrierRejected &&
+              rejected.interrupts == 0U && rejected.events == 0U &&
+              rejected.instructions == 0U,
+          "KIRK hook authorized interrupt admission");
+  require(fixture.main.pc == before.pc &&
+              fixture.main.next_pc == before.next_pc &&
+              fixture.main.cop0.status == before.cop0.status &&
+              fixture.main.cop0.cause == before.cop0.cause &&
+              fixture.main.pending_exception == before.pending_exception,
+          "KIRK hook rejection changed pending interrupt state");
+}
+
+void event_scheduled_during_run_requires_hooks_before_delivery() {
+  Fixture fixture(1U);
+  install_input(*fixture.memory);
+  const std::array<std::uint32_t, 8U> code{
+      i_word(0x0fU, 0U, 8U, 0xbde0U),
+      i_word(0x09U, 0U, 9U, 8U),
+      i_word(0x2bU, 8U, 9U, 0x10U),
+      i_word(0x0fU, 0U, 10U, kSource >> 16U),
+      i_word(0x0dU, 10U, 10U, kSource),
+      i_word(0x2bU, 8U, 10U, 0x2cU),
+      i_word(0x0fU, 0U, 11U, kDestination >> 16U),
+      i_word(0x0dU, 11U, 11U, kDestination),
+  };
+  pcpu::MemoryFault fault;
+  for (std::size_t index = 0U; index < code.size(); ++index) {
+    require(fixture.memory->device_write(
+                kCode + static_cast<std::uint32_t>(index * 4U), code[index],
+                4U, fault),
+            "install no-hook event fixture");
+  }
+  require(fixture.memory->device_write(kCode + 32U,
+                                       i_word(0x2bU, 8U, 11U, 0x30U), 4U,
+                                       fault) &&
+              fixture.memory->device_write(
+                  kCode + 36U, i_word(0x09U, 0U, 12U, 1U), 4U, fault) &&
+              fixture.memory->device_write(
+                  kCode + 40U, i_word(0x2bU, 8U, 12U, 0x0cU), 4U, fault),
+          "install no-hook start fixture");
+
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto rejected = fixture.scheduler.run(fixture.main, fixture.media,
+                                              *fixture.memory, interpreter,
+                                              20U, timing);
+  require(rejected.reason == pcpu::StopReason::BarrierRejected,
+          "event scheduled during a no-hook run was not rejected");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 0U,
+          "no-hook rejection completed pending KIRK event");
+  fixture.main.runnable = false;
+  const auto drained = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 1U,
+                                             timing, fixture.kirk);
+  require(drained.events == 1U, "pending no-hook event was removed");
+}
+
+void deadline_overflow_rejects_without_checkpoint_or_event_mutation() {
+  Fixture fixture(4U);
+  install_input(*fixture.memory);
+  write_reg(*fixture.memory, fixture.main, 0x10U, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  fixture.main.retired_cycles = std::numeric_limits<std::uint64_t>::max() - 2U;
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "overflowing KIRK deadline accepted");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "overflowing deadline mutated device checkpoint");
+  fixture.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 1U,
+                                             timing);
+  require(summary.reason == pcpu::StopReason::NoRunnableCpu &&
+              summary.events == 0U,
+          "overflowing deadline queued an event");
+}
+
+void dma_uses_physical_backing_without_cache_coherence_side_effects() {
+  Fixture fixture;
+  install_input(*fixture.memory, command8_input(), 0x11111111U);
+  pcpu::MemoryFault fault;
+  require(fixture.memory->store(fixture.main, kSource + 0x14U, 0xffffffffU, 4U, fault),
+          "cached dirty source store rejected");
+  std::uint32_t stale_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U, stale_destination, fault) &&
+              stale_destination == 0x11111111U,
+          "failed to populate stale destination cache line");
+  start_command8(fixture);
+  run_until_event(fixture);
+  const auto expected = plaintext_fixture();
+  const auto expected_word = static_cast<std::uint32_t>(expected[0]) |
+      (static_cast<std::uint32_t>(expected[1]) << 8U) |
+      (static_cast<std::uint32_t>(expected[2]) << 16U) |
+      (static_cast<std::uint32_t>(expected[3]) << 24U);
+  require(device_word(*fixture.memory, kDestination) == expected_word,
+          "KIRK did not read the original physical input backing");
+  std::uint32_t cached_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U, cached_destination, fault) &&
+              cached_destination == 0x11111111U,
+          "KIRK completion implicitly invalidated a cached destination line");
+}
+
+void in_place_command8_uses_start_snapshot_and_preserves_remainder() {
+  constexpr std::uint32_t kInPlace = 0x08014000U;
+  Fixture fixture(5U);
+  const auto original_input = command8_input();
+  install_bytes(*fixture.memory, kInPlace, original_input);
+  start_command8_at(fixture, kInPlace, kInPlace);
+  require_pending_diagnostic(fixture, kInPlace, kInPlace);
+  require(read_bytes(*fixture.memory, kInPlace, 0xe4U) == original_input,
+          "in-place command mutated source before deadline");
+
+  auto mutated = command8_input();
+  mutated[0x14U] ^= 0xffU;
+  install_bytes(*fixture.memory, kInPlace, mutated);
+  require(read_bytes(*fixture.memory, kInPlace, 0xe4U) == mutated,
+          "failed to mutate in-place source after start");
+
+  run_until_event(fixture);
+  const auto final_bytes = read_bytes(*fixture.memory, kInPlace, 0xe4U);
+  const auto expected_plaintext = plaintext_fixture();
+  require(std::equal(final_bytes.begin(),
+                     final_bytes.begin() +
+                         static_cast<std::ptrdiff_t>(expected_plaintext.size()),
+                     expected_plaintext.begin(), expected_plaintext.end()),
+          "in-place command did not write full plaintext output");
+  require(std::equal(final_bytes.begin() + 0xd0U, final_bytes.end(),
+                     mutated.begin() + 0xd0U, mutated.end()),
+          "in-place command overwrote bytes beyond fixed CMD8 output");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "in-place command did not delay completion until event");
+  const auto report = fixture.kirk->last_completed_command8();
+  require(report.has_value() && report->source == kInPlace &&
+              report->destination == kInPlace,
+          "in-place transaction report did not preserve source/destination");
+}
+
+class StopAtReturn final : public pcpu::InstructionBoundary {
+ public:
+  bool stop_before(pcpu::CoreId, const pcpu::CpuState& state) noexcept override {
+    return state.pc == kReturnPc;
+  }
+};
+
+void install_guest_poll_program(pmem::MachineMemory& memory) {
+  const std::array<std::uint32_t, 19U> code{
+      i_word(0x0fU, 0U, 8U, 0xbde0U),
+      i_word(0x0fU, 0U, 9U, kSource >> 16U),
+      i_word(0x0dU, 9U, 9U, kSource),
+      i_word(0x2bU, 8U, 9U, 0x2cU),
+      i_word(0x0fU, 0U, 10U, kDestination >> 16U),
+      i_word(0x0dU, 10U, 10U, kDestination),
+      i_word(0x2bU, 8U, 10U, 0x30U),
+      i_word(0x09U, 0U, 11U, 8U),
+      i_word(0x2bU, 8U, 11U, 0x10U),
+      i_word(0x09U, 0U, 12U, 1U),
+      i_word(0x2bU, 8U, 12U, 0x0cU),
+      i_word(0x23U, 8U, 13U, 0x1cU),
+      i_word(0x04U, 13U, 0U, 0xfffeU),
+      0U,
+      i_word(0x23U, 8U, 16U, 0x14U),
+      i_word(0x23U, 8U, 17U, 0x1cU),
+      i_word(0x2bU, 8U, 17U, 0x28U),
+      r_word(31U, 0x08U),
+      0U,
+  };
+  pcpu::MemoryFault fault;
+  for (std::size_t index = 0U; index < code.size(); ++index) {
+    require(memory.device_write(kCode + static_cast<std::uint32_t>(index * 4U),
+                                code[index], 4U, fault),
+            "install guest poll program");
+  }
+}
+
+void real_guest_poll_loop_completes_command8() {
+  Fixture fixture(3U);
+  install_input(*fixture.memory, command8_input(), 0x22222222U);
+  install_guest_poll_program(*fixture.memory);
+  fixture.main.pc = kCode;
+  fixture.main.next_pc = kCode + 4U;
+  fixture.main.write_gpr(31U, kReturnPc);
+  StopAtReturn boundary;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 100U,
+                                             timing, fixture.kirk, &boundary);
+  require(summary.reason == pcpu::StopReason::InstructionBoundary,
+          "guest poll program did not reach return boundary");
+  require(summary.events == 1U, "guest poll program did not receive completion event");
+  require(fixture.main.read_gpr(16U) == 0U, "guest observed nonzero KIRK result");
+  require(fixture.main.read_gpr(17U) == 1U, "guest did not observe phase1 completion");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 0U,
+          "guest ack did not clear phase");
+  const auto expected = plaintext_fixture();
+  const auto expected_word = static_cast<std::uint32_t>(expected[0]) |
+      (static_cast<std::uint32_t>(expected[1]) << 8U) |
+      (static_cast<std::uint32_t>(expected[2]) << 16U) |
+      (static_cast<std::uint32_t>(expected[3]) << 24U);
+  require(device_word(*fixture.memory, kDestination) == expected_word,
+          "guest-run KIRK output mismatch");
+}
+
+void pending_checkpoint_is_repeatable() {
+  Fixture left;
+  Fixture right;
+  install_input(*left.memory);
+  install_input(*right.memory);
+  start_command8(left);
+  start_command8(right);
+  require(left.memory->cosim_checkpoint() == right.memory->cosim_checkpoint(),
+          "equivalent pending KIRK checkpoints diverged");
+}
+
+}  // namespace
+
+int main() {
+  try {
+    constructor_requires_explicit_identity_and_latency();
+    completion_is_scheduled_and_atomic();
+    malformed_start_has_no_device_or_output_mutation();
+    busy_and_unknown_transactions_reject_without_mutation();
+    invalid_dma_register_writes_reject_without_mutation();
+    binding_is_one_time();
+    unbound_event_validation_rejects();
+    wrong_event_rejected_before_removal();
+    kirk_hook_rejects_interrupt_admission_and_preserves_pending_interrupt();
+    event_scheduled_during_run_requires_hooks_before_delivery();
+    deadline_overflow_rejects_without_checkpoint_or_event_mutation();
+    dma_uses_physical_backing_without_cache_coherence_side_effects();
+    in_place_command8_uses_start_snapshot_and_preserves_remainder();
+    real_guest_poll_loop_completes_command8();
+    pending_checkpoint_is_repeatable();
+    std::cout << "KIRK command 8 device tests passed\n";
+    return 0;
+  } catch (const std::exception& error) {
+    std::cerr << "KIRK command 8 device tests failed: " << error.what() << '\n';
+    return 1;
+  }
+}

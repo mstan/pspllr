@@ -74,9 +74,24 @@ after 4,128 steps. Reproduce the most advanced producer checkpoint with:
 .\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput encrypted -ConfigSeed 0x480
 ```
 
-This loop precedes KIRK command 8, which removes per-console module personalization. Update-package wrappers are format-correct but their
-personalization contract is still being resolved. No reset-path or kernel
-handoff success is inferred from these intermediate checkpoints.
+This loop precedes KIRK command 8, which removes per-console module
+personalization. The original update-package wrappers need the forward
+personalization transform before that command. All 61 native transforms were
+independently checked against OpenSSL, and the inverse restored every original
+wrapper byte. The opt-in device experiment now has a public command:
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -KirkLatencyCycles 7 -OutputDirectory build-recovery/boot-personalized
+```
+
+The two meshes derive from explicitly named synthetic seeds; the value 7 is
+an explicit functional scheduling assumption, not measured KIRK timing. This
+command still stops at the same CACHE instruction after 4,128 steps: **no KIRK
+command has executed in the real firmware run and no image exists**. The native
+device is independently exercised by a synthetic guest that copies a
+personalized header, starts in-place DMA, polls completion, acknowledges it,
+and reads the decrypted bytes. That mechanism check does not establish firmware
+boot progress. The exact hardware cache capture remains pending.
 
 An isolated original-SysMem diagnostic, with native in-memory relocation and
 explicit callback options, reaches `MemoryProtectInit`: 206 scheduler steps
@@ -147,6 +162,14 @@ and installed hashes. Such buffers cannot qualify as the boot entry image.
 The transform identity hashes its v1 domain including the terminating NUL,
 followed by mesh1, mesh2, XOR0 and XOR1 in that order. Missing/unused seeds,
 ambiguous sources and out-of-bounds constant spans reject.
+
+`kirk_runtime LATENCY "timing evidence" "initialized-interface evidence"`
+attaches the bounded [KIRK device](KIRK_DEVICE.md), using the same explicit
+personalization meshes. It requires positive latency and both evidence strings.
+The report records device state, pending DMA, completed transaction hashes,
+and timing/initialization assumptions. Combining it with `ram_configuration`
+currently rejects explicitly; a composed bus remains necessary when canonical
+boot reaches both devices.
 
 Root's `build-recovery/boot-personalized-config-root` diagnostic independently
 matches OpenSSL for all 61 installed wrappers, reverses them to the original

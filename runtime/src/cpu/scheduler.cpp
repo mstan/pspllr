@@ -153,6 +153,9 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   const auto deliver_due = [&]() {
     update_frontier();
     while (!events_.empty() && events_.front().deadline <= cycle_) {
+      if (hooks == nullptr) {
+        return false;
+      }
       const auto event = events_.front();
       if (memory.dispatch_barrier(MemoryBarrierReason::ScheduledEvent) !=
           MemoryCapabilityStatus::Success) {
@@ -160,6 +163,9 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       }
       if (!hooks->before_barrier(BarrierReason::ScheduledEvent, event.target,
                                  event.target, event.deadline)) {
+        return false;
+      }
+      if (!hooks->before_event_delivery(event)) {
         return false;
       }
       auto& target = event.target == CoreId::Main ? main : media_engine;

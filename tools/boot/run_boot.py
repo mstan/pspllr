@@ -31,6 +31,10 @@ KERNEL_RAM_END = 0x8A000000
 MAX_SEED32 = 4096
 MAX_BOOT_IMAGES = 256
 PRODUCER_RECIPE = "01g-661-reboot-sysmem-loadcore-producer-v1"
+PERSONALIZATION_MESH1_LABEL = b"psprecomp.synthetic.kirk.mesh1.v1"
+PERSONALIZATION_MESH2_LABEL = b"psprecomp.synthetic.kirk.mesh2.v1"
+PERSONALIZATION_XOR0_OFFSET = 0x12058
+PERSONALIZATION_XOR1_OFFSET = 0x12068
 PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 
 
@@ -235,7 +239,7 @@ def producer_layout_args(args: argparse.Namespace) -> argparse.Namespace:
         reboot_a3=check_u32(args.reboot_a3, "reboot-a3"),
         cp0_count=check_u32(args.cp0_count, "cp0-count"),
         stack_pointer=check_u32(args.stack_pointer, "stack-pointer"),
-        module_input=args.module_input,
+        module_input="encrypted" if args.module_input == "personalized" else args.module_input,
         module_input_root=args.module_input_root,
         predecrypt_profile=getattr(args, "predecrypt_profile", None),
         protect_address=0,
@@ -243,7 +247,60 @@ def producer_layout_args(args: argparse.Namespace) -> argparse.Namespace:
     )
 
 
+def personalization_mesh(label: bytes) -> bytes:
+    return hashlib.sha256(label).digest()[:16]
+
+
+def personalization_identity(mesh1: bytes, mesh2: bytes, xor0: bytes, xor1: bytes) -> str:
+    digest = hashlib.sha256()
+    digest.update(b"psprecomp.wrapper-personalization.v1\0")
+    digest.update(mesh1)
+    digest.update(mesh2)
+    digest.update(xor0)
+    digest.update(xor1)
+    return digest.hexdigest()
+
+
+def build_personalization_record(reboot_data: bytes) -> dict[str, Any]:
+    for label, offset in (("xor0", PERSONALIZATION_XOR0_OFFSET), ("xor1", PERSONALIZATION_XOR1_OFFSET)):
+        if offset < 0 or offset + 16 > len(reboot_data):
+            raise ValueError(f"personalization {label} offset outside reviewed reboot image")
+    mesh1 = personalization_mesh(PERSONALIZATION_MESH1_LABEL)
+    mesh2 = personalization_mesh(PERSONALIZATION_MESH2_LABEL)
+    xor0 = reboot_data[PERSONALIZATION_XOR0_OFFSET:PERSONALIZATION_XOR0_OFFSET + 16]
+    xor1 = reboot_data[PERSONALIZATION_XOR1_OFFSET:PERSONALIZATION_XOR1_OFFSET + 16]
+    return {
+        "mesh1": mesh1.hex(),
+        "mesh2": mesh2.hex(),
+        "mesh1_label": PERSONALIZATION_MESH1_LABEL.decode("ascii"),
+        "mesh2_label": PERSONALIZATION_MESH2_LABEL.decode("ascii"),
+        "mesh1_rule": "first 16 bytes of SHA256(label)",
+        "mesh2_rule": "first 16 bytes of SHA256(label)",
+        "xor_image_sha256": REBOOT_SHA256,
+        "xor0_offset": PERSONALIZATION_XOR0_OFFSET,
+        "xor1_offset": PERSONALIZATION_XOR1_OFFSET,
+        "xor0_sha256": hashlib.sha256(xor0).hexdigest(),
+        "xor1_sha256": hashlib.sha256(xor1).hexdigest(),
+        "identity": personalization_identity(mesh1, mesh2, xor0, xor1),
+        "evidence": (
+            "explicit synthetic KIRK mesh identity for clean-room pre-kernel handoff; "
+            "forward wrapper personalization is applied in memory only; not a private hardware-key or reset-state claim"
+        ),
+    }
+
+
 def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
+    personalized_mode = args.module_input == "personalized"
+    if personalized_mode:
+        if args.kirk_latency_cycles is None:
+            raise ValueError("--kirk-latency-cycles is required for personalized module input")
+        if args.kirk_latency_cycles <= 0:
+            raise ValueError("--kirk-latency-cycles must be positive for personalized module input")
+        if args.kirk_latency_cycles > 0x7FFFFFFFFFFFFFFF:
+            raise ValueError("--kirk-latency-cycles exceeds the signed 64-bit launcher limit")
+    elif args.kirk_latency_cycles is not None:
+        raise ValueError("--kirk-latency-cycles is only valid with --module-input personalized")
+
     profile = profile_tool.validate_profile(
         profile_tool.read_canonical_json(ROOT / "profiles" / "01g-661.json"))
     profile_digest = profile_tool.machine_profile_digest(profile)
@@ -282,8 +339,12 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
             "size": raw_size,
             "sha256": digest,
             "path": raw_path,
+            "personalized": personalized_mode,
             "evidence": (
                 f"verified pre-decrypt Flash0 {descriptor['raw_magic']} module buffer for {descriptor['psp_path']}"
+                if descriptor["raw_magic"] == "~PSP" and not personalized_mode
+                else f"verified pre-decrypt Flash0 {descriptor['raw_magic']} module buffer for {descriptor['psp_path']}; "
+                     "native runtime forward-personalizes this wrapper in memory with the explicit synthetic KIRK identity"
                 if descriptor["raw_magic"] == "~PSP"
                 else f"known-negative decrypted Flash0 {descriptor['raw_magic']} module buffer for "
                      f"{descriptor['psp_path']}; reboot's pre-decrypt validator expects ~PSP wrapper bytes"
@@ -373,14 +434,29 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
         f"interrupt_control {int(args.interrupt_control)} "
         f"{wire_string('explicit exploratory interrupt-control seed; disabled does not claim hardware reset state')}"
     )
+    personalization: dict[str, Any] | None = None
+    if personalized_mode:
+        personalization = build_personalization_record(reboot_data)
+        lines.append(
+            f"personalization {personalization['mesh1']} {personalization['mesh2']} "
+            f"{personalization['xor_image_sha256']} "
+            f"{hex32(personalization['xor0_offset'])} {hex32(personalization['xor1_offset'])} "
+            f"{wire_string(personalization['evidence'])}"
+        )
+        lines.append(
+            f"kirk_runtime {int(args.kirk_latency_cycles)} "
+            f"{wire_string('explicit synthetic KIRK latency seed for personalized pre-kernel handoff; not measured hardware timing')} "
+            f"{wire_string('explicit initialized KIRK CPU-interface seed paired with the personalization identity; not a hardware reset-state claim')}"
+        )
     if args.stop_before is not None:
         lines.append(
             f"stop_before {hex32(check_u32(args.stop_before, 'stop-before'))} "
             f"{wire_string('explicit producer debug stop boundary')}"
         )
     for image in images:
+        record_kind = "personalized_image" if image.get("personalized") else "image"
         lines.append(
-            f"image {hex32(image['address'])} {image['size']} {image['sha256']} "
+            f"{record_kind} {hex32(image['address'])} {image['size']} {image['sha256']} "
             f"{wire_string(Path(image['path']).as_posix())} {wire_string(image['evidence'])}"
         )
     for address, (value, evidence) in sorted(seeds.items()):
@@ -401,6 +477,14 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
         "image_count": len(images),
         "seed32_count": len(seeds),
         "raw_module_count": len(images) - 1,
+        "public_module_input": args.module_input,
+        "personalized_module_count": sum(1 for image in images if image.get("personalized")),
+        "personalization": personalization,
+        "kirk_runtime": (None if not personalized_mode else {
+            "latency_cycles": int(args.kirk_latency_cycles),
+            "timing_evidence": "explicit synthetic KIRK latency seed for personalized pre-kernel handoff; not measured hardware timing",
+            "initialized_cpu_interface_evidence": "explicit initialized KIRK CPU-interface seed paired with the personalization identity; not a hardware reset-state claim",
+        }),
         "known_negative_raw_elf_producer": bool(recipe["module_input_contract"]["current_raw_elf_module_buffers_known_negative"]),
         "module_input_contract": recipe["module_input_contract"],
         "available_encrypted_sources": recipe["available_encrypted_sources"],
@@ -419,7 +503,8 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
               else ["format/provenance-valid encrypted ~PSP module buffers for reboot's pre-decrypt validator are missing from the current workspace"]),
             "interrupt controller behavior after first MFIC/MTIC sites",
             "hardware provenance for exploratory Status and CP0 Count seeds",
-            "KIRK CMD8 device-personalization contract after wrapper-format validation",
+            "KIRK command execution remains firmware-driven; personalized mode provides an explicit synthetic mesh input, not KIRK success",
+            "cache semantics and KIRK MMIO behavior are required before the personalized producer can advance beyond the current frontier",
             "protected memory table normalization when nonempty protect inputs are needed",
         ],
     })
@@ -427,6 +512,11 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
 
 
 def prepare(output: Path, args: argparse.Namespace) -> Path:
+    if args.module_input == "personalized" and args.recipe != "reboot-producer":
+        raise ValueError("--module-input personalized requires --recipe reboot-producer")
+    if (getattr(args, "kirk_latency_cycles", None) is not None and
+            not (args.recipe == "reboot-producer" and args.module_input == "personalized")):
+        raise ValueError("--kirk-latency-cycles is only valid with --recipe reboot-producer --module-input personalized")
     config = None if args.config_seed is None else check_u32(args.config_seed, "config-seed")
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
@@ -457,13 +547,15 @@ def main() -> int:
                         default="reboot-prefix")
     parser.add_argument("--module-input-root", type=Path,
                         help="Optional Flash0 root containing pre-decrypt ~PSP module buffers for reboot-producer")
-    parser.add_argument("--module-input", choices=["decrypted", "encrypted"], default="decrypted",
-                        help="For reboot-producer: use decrypted out/F0 known-negative buffers or recovered encrypted wrapper buffers")
+    parser.add_argument("--module-input", choices=["decrypted", "encrypted", "personalized"], default="decrypted",
+                        help="For reboot-producer: use decrypted out/F0 known-negative buffers, recovered encrypted wrapper buffers, or opt-in in-memory personalized wrappers")
     parser.add_argument("--predecrypt-profile", type=Path,
                         help="Pinned 01g/6.61 pre-decrypt module inventory used to admit encrypted/custom roots")
     parser.add_argument("--status-seed", type=parse_int, default=0)
     parser.add_argument("--config-seed", type=parse_int,
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
+    parser.add_argument("--kirk-latency-cycles", type=parse_int,
+                        help="Required positive explicit synthetic KIRK latency for --module-input personalized")
     parser.add_argument("--budget", type=int, default=1000000)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dips-lo", type=parse_int, default=0)
@@ -492,11 +584,16 @@ def main() -> int:
                                   check=True, capture_output=True, text=True).stdout.strip()
         changes = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],
                                  check=True, capture_output=True, text=True).stdout
+        evidence_path = output / "handoff-evidence.json"
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
         write_json(output / "run-identity.json", {
             "schema": "psprecomp.boot-run-identity.v1", "argv": command,
             "source_revision": revision, "source_dirty": bool(changes),
             "runtime_sha256": hashlib.sha256(runtime.read_bytes()).hexdigest(),
             "handoff_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest(),
+            "public_module_input": evidence.get("public_module_input"),
+            "personalization": evidence.get("personalization"),
+            "kirk_runtime": evidence.get("kirk_runtime"),
         })
         result = subprocess.run(command, check=False)
         return result.returncode

@@ -18,6 +18,8 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
                    "${CMAKE_CURRENT_BINARY_DIR}/crypto")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/memory"
                    "${CMAKE_CURRENT_BINARY_DIR}/memory")
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/devices"
+                   "${CMAKE_CURRENT_BINARY_DIR}/devices")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/runtime"
                    "${CMAKE_CURRENT_BINARY_DIR}/runtime")
   add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../runtime/src/cosim"
@@ -150,6 +152,18 @@ target_link_libraries(psprecomp-mmio-memory-test PRIVATE
 target_compile_features(psprecomp-mmio-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-mmio-memory-test)
 add_test(NAME psprecomp-mmio-memory COMMAND psprecomp-mmio-memory-test)
+
+add_executable(psprecomp-kirk-device-test kirk_device_test.cpp)
+target_link_libraries(psprecomp-kirk-device-test PRIVATE
+  psprecomp::kirk-device
+  psprecomp::machine-memory
+  psprecomp::cpu-executor)
+target_compile_features(psprecomp-kirk-device-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-kirk-device-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-kirk-device-test ROLE DEV_ORACLE)
+endif()
+add_test(NAME psprecomp-kirk-device COMMAND psprecomp-kirk-device-test)
 
 add_executable(psprecomp-compiled-runtime-test
   compiled_runtime_test.cpp

@@ -72,6 +72,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
       runtime/src/dispatch
       runtime/src/crypto
       runtime/src/memory
+      runtime/src/devices
       runtime/src/cosim
       runtime/src/display
       runtime/src/runtime

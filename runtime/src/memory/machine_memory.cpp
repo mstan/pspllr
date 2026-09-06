@@ -685,6 +685,9 @@ MachineMemory::MachineMemory(machine::MachineProfile profile,
     validate_geometry(cache_profile.media_engine, ram_size);
   }
   impl_ = std::make_unique<Impl>(profile, cache_profile, std::move(mmio));
+  if (impl_->mmio != nullptr) {
+    impl_->mmio->bind_memory(*this);
+  }
 }
 
 MachineMemory::~MachineMemory() = default;

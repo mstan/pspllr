@@ -1,6 +1,7 @@
 #include "boot_memory_controller.hpp"
 #include "cpu_state.hpp"
 #include "interpreter.hpp"
+#include "kirk_device.hpp"
 #include "machine_memory.hpp"
 #include "profile.hpp"
 #include "prx_image_identity.hpp"
@@ -134,6 +135,12 @@ struct Personalization final {
   std::string identity;
 };
 
+struct KirkRuntime final {
+  std::uint64_t latency{};
+  std::string timing_evidence;
+  std::string initialization_evidence;
+};
+
 struct Handoff final {
   std::string profile;
   std::string recipe;
@@ -156,6 +163,7 @@ struct Handoff final {
   std::vector<fs::path> declared_image_paths;
   std::vector<SeedWord> seed_words;
   std::optional<Personalization> personalization;
+  std::optional<KirkRuntime> kirk_runtime;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -260,6 +268,17 @@ void read_handoff(const fs::path& path, Handoff& result) {
         throw std::runtime_error("unaligned seed or missing seed evidence");
       }
       result.seed_words.push_back(std::move(seed));
+    } else if (key == "kirk_runtime" && !result.kirk_runtime.has_value()) {
+      KirkRuntime config;
+      std::string latency;
+      fields >> latency >> std::quoted(config.timing_evidence)
+             >> std::quoted(config.initialization_evidence);
+      config.latency = number(latency, UINT64_MAX);
+      if (config.latency == 0U || config.timing_evidence.empty() ||
+          config.initialization_evidence.empty()) {
+        throw std::runtime_error("KIRK runtime requires positive latency and explicit timing/initialization evidence");
+      }
+      result.kirk_runtime = std::move(config);
     } else if (key == "personalization" && !result.personalization.has_value()) {
       Personalization seed;
       std::string mesh1, mesh2, offset0, offset1;
@@ -480,11 +499,13 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.profile != profile.identity().machine_profile_digest.lower_hex()) {
     throw std::runtime_error("boot manifest does not match runtime machine profile");
   }
-  std::unique_ptr<mem::MmioDevice> peripherals;
-  if (handoff.ram_configuration.has_value()) {
-    peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+  if (handoff.kirk_runtime.has_value() && !handoff.personalization.has_value()) {
+    throw std::runtime_error("KIRK runtime requires the explicit wrapper personalization identity");
   }
-  mem::MachineMemory memory(profile, {}, std::move(peripherals));
+  if (handoff.kirk_runtime.has_value() && handoff.ram_configuration.has_value()) {
+    throw std::runtime_error("combined KIRK and RAM-controller boot configuration is not yet supported");
+  }
+  cpu::CooperativeScheduler scheduler;
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
@@ -507,8 +528,6 @@ int run(Handoff handoff, const fs::path& output,
   if (entry_translation.region != psprecomp::machine::PhysicalRegion::MainRam) {
     throw std::runtime_error("firmware boot entry must map to Main RAM");
   }
-  const void* owner = &handoff;
-  if (!memory.claim_installation(owner)) throw std::runtime_error("installation ownership rejected");
   std::vector<std::pair<std::uint32_t, std::uint64_t>> ranges;
   bool entry_covered = false;
   for (auto& image : handoff.images) {
@@ -550,6 +569,28 @@ int run(Handoff handoff, const fs::path& output,
     }
     seed.identity = identity.finish().lower_hex();
   }
+  std::unique_ptr<mem::MmioDevice> peripherals;
+  psprecomp::devices::KirkDevice* kirk = nullptr;
+  if (handoff.kirk_runtime.has_value()) {
+    const auto& seed = *handoff.personalization;
+    const auto& runtime = *handoff.kirk_runtime;
+    psprecomp::devices::KirkDeviceConfig config;
+    config.mesh1 = seed.parameters.mesh1;
+    config.mesh2 = seed.parameters.mesh2;
+    config.mesh_identity = seed.identity;
+    config.command8_latency_cycles = runtime.latency;
+    config.timing_evidence = runtime.timing_evidence;
+    config.cpu_interface_initialized = true;
+    config.initialization_evidence = runtime.initialization_evidence;
+    auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
+    kirk = device.get();
+    peripherals = std::move(device);
+  } else if (handoff.ram_configuration.has_value()) {
+    peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+  }
+  mem::MachineMemory memory(profile, {}, std::move(peripherals));
+  const void* owner = &handoff;
+  if (!memory.claim_installation(owner)) throw std::runtime_error("installation ownership rejected");
   for (auto& image : handoff.images) {
     if (image.personalized) {
       auto transformed = crypto::personalize_psp_wrapper_for_kirk_command8(
@@ -651,12 +692,12 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!memory.seal_installation(owner)) throw std::runtime_error("could not seal boot installation");
   ObservedMemory observed(memory);
-  cpu::CooperativeScheduler scheduler;
   cpu::Interpreter interpreter;
   cpu::InstructionTiming timing;
   std::deque<Trace> trace;
   std::size_t retired = 0U;
   std::uint64_t attempts = 0U;
+  std::size_t delivered_events = 0U;
   std::string reason = "instruction_budget";
   std::string detail = "instruction watchdog reached; no boot milestone claimed";
   while (retired < budget) {
@@ -669,8 +710,9 @@ int run(Handoff handoff, const fs::path& output,
     record.sequence = attempts++;
     record.before = main;
     observed.accesses.clear();
-    const auto summary = scheduler.run(main, me, observed, interpreter, 1U, timing);
+    const auto summary = scheduler.run(main, me, observed, interpreter, 1U, timing, kirk);
     retired += summary.instructions;
+    delivered_events += summary.events;
     record.accesses = std::move(observed.accesses);
     trace.push_back(std::move(record));
     if (trace.size() > 128U) trace.pop_front();
@@ -777,6 +819,50 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"xor1_offset\":" << seed.xor1_offset
            << ",\"evidence\":" << json_string(seed.evidence)
            << ",\"transform\":\"forward signcheck in memory before kernel boot\"}";
+  } else {
+    report << "null";
+  }
+  report << ",\"kirk_runtime\":";
+  if (kirk != nullptr) {
+    const auto& config = kirk->config();
+    report << "{\"command8_latency_cycles\":" << config.command8_latency_cycles
+           << ",\"timing_evidence\":" << json_string(config.timing_evidence)
+           << ",\"initialization_evidence\":" << json_string(config.initialization_evidence)
+           << ",\"mesh_identity\":" << json_string(config.mesh_identity)
+           << ",\"mesh_sha256\":" << json_string(kirk->mesh_digest())
+           << ",\"checkpoint_sha256\":" << json_string(crypto::sha256(kirk->checkpoint()).lower_hex())
+           << ",\"delivered_events\":" << delivered_events;
+    const auto state = kirk->diagnostic_state();
+    report << ",\"state\":{\"bound\":" << (state.bound ? "true" : "false")
+           << ",\"fatal_model_error\":" << (state.fatal_model_error ? "true" : "false")
+           << ",\"fatal_model_error_code\":" << state.fatal_model_error_code
+           << ",\"status_pattern\":" << state.status_pattern
+           << ",\"result_valid\":" << (state.result_valid ? "true" : "false")
+           << ",\"result\":" << (state.result_valid ? std::to_string(state.result) : "null")
+           << ",\"pending\":";
+    if (state.pending) {
+      report << "{\"transaction_id\":" << state.pending_transaction_id
+             << ",\"deadline\":" << state.pending_deadline
+             << ",\"source\":" << hex32(state.pending_source)
+             << ",\"destination\":" << hex32(state.pending_destination) << '}';
+    } else {
+      report << "null";
+    }
+    report << "},\"last_completed_command8\":";
+    const auto transaction = kirk->last_completed_command8();
+    if (transaction.has_value()) {
+      report << "{\"transaction_id\":" << transaction->transaction_id
+             << ",\"deadline\":" << transaction->deadline
+             << ",\"source\":" << hex32(transaction->source)
+             << ",\"destination\":" << hex32(transaction->destination)
+             << ",\"input_size\":" << transaction->input_size
+             << ",\"output_size\":" << transaction->output_size
+             << ",\"input_sha256\":" << json_string(transaction->input_sha256)
+             << ",\"output_sha256\":" << json_string(transaction->output_sha256) << '}';
+    } else {
+      report << "null";
+    }
+    report << '}';
   } else {
     report << "null";
   }

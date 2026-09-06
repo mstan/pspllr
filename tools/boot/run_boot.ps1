@@ -5,14 +5,15 @@ param(
     [string]$PythonPath = "",
     [ValidateSet("reboot-prefix", "reboot-producer")]
     [string]$Recipe = "reboot-prefix",
-    [ValidateSet("decrypted", "encrypted")]
+    [ValidateSet("decrypted", "encrypted", "personalized")]
     [string]$ModuleInput = "decrypted",
     [string]$ModuleInputRoot = "",
     [string]$PredecryptProfile = "",
     [string]$StatusSeed = "0",
     [string]$ConfigSeed = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
-    [Nullable[int]]$InterruptControl = $null
+    [Nullable[int]]$InterruptControl = $null,
+    [Nullable[long]]$KirkLatencyCycles = $null
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -56,6 +57,12 @@ if ($null -ne $InterruptControl) {
         throw "InterruptControl must be 0 or 1."
     }
     $argsList += @("--interrupt-control", $InterruptControl)
+}
+if ($null -ne $KirkLatencyCycles) {
+    if ($KirkLatencyCycles -le 0) {
+        throw "KirkLatencyCycles must be positive."
+    }
+    $argsList += @("--kirk-latency-cycles", $KirkLatencyCycles)
 }
 if (-not [string]::IsNullOrWhiteSpace($ModuleInputRoot)) {
     $argsList += @("--module-input-root", [IO.Path]::GetFullPath($ModuleInputRoot))

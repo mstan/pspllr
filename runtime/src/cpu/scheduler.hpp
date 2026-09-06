@@ -80,6 +80,11 @@ class SchedulerHooks {
   [[nodiscard]] virtual bool before_barrier(
       BarrierReason reason, CoreId from, CoreId to,
       std::uint64_t cycle) noexcept = 0;
+  [[nodiscard]] virtual bool before_event_delivery(
+      const ScheduledEvent& event) noexcept {
+    static_cast<void>(event);
+    return true;
+  }
   virtual void deliver_event(const ScheduledEvent& event, CpuState& main,
                              CpuState& media_engine) noexcept = 0;
 };

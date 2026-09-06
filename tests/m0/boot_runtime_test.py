@@ -459,6 +459,87 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertEqual((root / 'code.bin').read_bytes(), bytes(code))
             self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
 
+    def test_guest_copies_personalized_header_and_runs_in_place_kirk_dma(self) -> None:
+        # Guest stages an unsigned command-8 header and copies the personalized
+        # body through uncached RAM. Zero fixture XORs isolate the inverse CBC
+        # and the firmware's 0x90/0x40 permutation without host-staging DMA input.
+        words = [
+            0x3C08A800, 0x35081000, 0x3C09A800, 0x35292000,
+            0x240A0005, 0xAD2A0000, 0xAD200004, 0xAD200008,
+            0x240A0100, 0xAD2A000C, 0x240A00D0, 0xAD2A0010,
+            0x250A0080, 0x252B0014, 0x240C0034,
+            # lw t5,0(t2); sw t5,0(t3); advance; bne count,zero,copy
+            0x8D4D0000, 0xAD6D0000, 0x254A0004, 0x256B0004,
+            0x258CFFFF, 0x1580FFFA, 0x00000000,
+            # command=8; physical source=destination=0x08002000; start=1
+            0x3C0EBDE0, 0x240F0008, 0xADCF0010, 0x3C0F0800,
+            0x35EF2000, 0xADCF002C, 0xADCF0030, 0x240F0001, 0xADCF000C,
+            # Poll phase1; read result; acknowledge; consume first/last output.
+            0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
+            0x8DD20014, 0xADD00028, 0x8D330000, 0x8D3400CC,
+        ]
+        code = guest_words(*words) + bytes(0x200 - 4 * len(words))
+        raw = bytearray((11 + 13 * i) & 255 for i in range(384))
+        raw[:4] = b'~PSP'
+        expected = raw[0x110:0x150] + raw[0x80:0x110]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code_hash, code_size = self.write_image(root, 'code.bin', code)
+            raw_hash, raw_size = self.write_image(root, 'wrapped.bin', bytes(raw))
+            images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                      self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, 'wrapped.bin')
+                      .replace('image ', 'personalized_image ', 1)]
+            seed = (f'personalization 00112233445566778899aabbccddeeff '
+                    f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                    '"synthetic CLI fixture; zero XORs from verified code image"')
+            runtime = 'kirk_runtime 7 "explicit functional test latency" "explicit initialized idle test state"'
+            boundary = f'stop_before 0x{RAM_BASE + 4 * len(words):08x} "guest consumed DMA result"'
+            manifest = self.manifest(images, extra=[seed, runtime, boundary])
+            completed, output = self.invoke(root, manifest, 1000)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['stop_reason'], 'stop_before')
+            self.assertEqual(report['main']['gpr'][18], '0x00000000')
+            self.assertEqual(report['main']['gpr'][19], f'0x{int.from_bytes(expected[:4], "little"):08x}')
+            self.assertEqual(report['main']['gpr'][20], f'0x{int.from_bytes(expected[-4:], "little"):08x}')
+            kirk = report['kirk_runtime']
+            self.assertEqual(kirk['command8_latency_cycles'], 7)
+            self.assertEqual(kirk['delivered_events'], 1)
+            self.assertEqual(kirk['mesh_identity'], report['personalization']['identity'])
+            self.assertEqual(kirk['state'], {
+                'bound': True, 'fatal_model_error': False, 'fatal_model_error_code': 0,
+                'status_pattern': 0, 'result_valid': False, 'result': None, 'pending': None})
+            txn = kirk['last_completed_command8']
+            self.assertEqual(txn['source'], '0x08002000')
+            self.assertEqual(txn['destination'], txn['source'])
+            self.assertEqual(txn['output_sha256'], hashlib.sha256(expected).hexdigest())
+            again, repeated = self.invoke(root, manifest, 1000)
+            self.assertEqual(again.returncode, 2, again.stderr)
+            self.assertEqual(json.loads((repeated / 'last_run_report.json').read_text(encoding='utf-8')), report)
+            # Stop immediately after start, before the scheduled completion.
+            pending_manifest = manifest.replace(boundary,
+                f'stop_before 0x{RAM_BASE + 31 * 4:08x} "pending DMA checkpoint"')
+            pending_run, pending_output = self.invoke(root, pending_manifest, 1000)
+            self.assertEqual(pending_run.returncode, 2, pending_run.stderr)
+            pending_report = json.loads((pending_output / 'last_run_report.json').read_text(encoding='utf-8'))
+            pending_kirk = pending_report['kirk_runtime']
+            self.assertEqual(pending_kirk['delivered_events'], 0)
+            self.assertIsNone(pending_kirk['last_completed_command8'])
+            self.assertEqual(pending_kirk['state']['pending']['source'], '0x08002000')
+            self.assertGreater(pending_kirk['state']['pending']['deadline'], pending_report['cycle'])
+            for name, extra in (
+                    ('missing-mesh', [runtime]),
+                    ('zero-latency', [seed, runtime.replace('runtime 7', 'runtime 0')]),
+                    ('overflow-latency', [seed, runtime.replace('runtime 7', 'runtime 18446744073709551616')]),
+                    ('duplicate-device', [seed, runtime, runtime]),
+                    ('missing-init-evidence', [seed, 'kirk_runtime 7 "timing" ""']),
+                    ('uncomposed-ram-device', [seed, runtime, 'ram_configuration 1 "test"'])):
+                with self.subTest(name=name):
+                    failed, _ = self.invoke(root, self.manifest(images, extra=extra), 1000)
+                    self.assertEqual(failed.returncode, 1, failed.stderr)
+            self.assertEqual((root / 'code.bin').read_bytes(), code)
+            self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
+
     def test_reboot_producer_recipe_replays_current_firmware_frontier(self) -> None:
         required = [
             FIRMWARE_ROOT / "F0/kd/pspbtcnf.bin",

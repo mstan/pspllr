@@ -20,6 +20,7 @@ target_link_libraries(psp-runtime PRIVATE
   psprecomp::prx-loader
   psprecomp::prx-image-identity
   psprecomp::psp-personalization
+  psprecomp::kirk-device
   psprecomp::sha256)
 target_link_libraries(psp-runtime PRIVATE psprecomp::warnings)
 psprecomp_register_target(psp-runtime ROLE SHIPPING)

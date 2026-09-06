@@ -3,9 +3,12 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-05: interpreter runtime present; real reboot prefix reaches the
-MTC0 Status evidence gate after six instructions. Firmware boot and XMB remain
-incomplete. P0/M0/M1 completion and optimization are separate tracks.**
+**2026-09-06: the interpreter executes the real reboot prefix and the wrapped-module
+producer. Explicit Config 0x480 reaches CACHE 0x14 at 0x88600b30 after
+4,128 scheduler steps. Native forward personalization of all 61 original
+wrappers matches independent OpenSSL results; real boot still stops before
+KIRK. The exact hardware cache probe is prepared and awaits PSPLink capture.
+Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.
