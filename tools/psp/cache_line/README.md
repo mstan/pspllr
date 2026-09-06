@@ -1,5 +1,12 @@
 # PSP Main cache-line probe
 
+> **Status: NOT READY / superseded. Do not execute this package on PSP hardware.**
+>
+> This bundle was built around standard MIPS CACHE selector names. That contract
+> is invalid for Allegrex selector adjudication: reboot/uOFW and PSP developer
+> records require a replacement probe for selector `0x01`, `0x03`, `0x14`, and
+> optional hit-selector calibration. The replacement package is
+> `tools/psp/allegrex_cache_probe`; machine-readable status is in `status.json`.
 `HW-CACHE-001`'s one falsifiable question, quoted from
 `docs/HARDWARE_ORACLE.md`:
 

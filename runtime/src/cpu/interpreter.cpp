@@ -212,12 +212,14 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMtic:
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
+    case allegrex::InstructionId::kMfc0Config:
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
     case allegrex::InstructionId::kMfc0Cpuid:
     case allegrex::InstructionId::kCfc0:
     case allegrex::InstructionId::kCtc0:
+    case allegrex::InstructionId::kMtc0Status:
     case allegrex::InstructionId::kMtc0Epc:
     case allegrex::InstructionId::kMtc0ErrorEpc:
     case allegrex::InstructionId::kEret:
@@ -525,23 +527,129 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
     }
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
+    case allegrex::InstructionId::kMfc0Config:
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
+    case allegrex::InstructionId::kMtc0Status:
     case allegrex::InstructionId::kMtc0Epc:
     case allegrex::InstructionId::kMtc0ErrorEpc: {
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      constexpr std::uint32_t kExceptionLevel = 1U << 1U;
+      constexpr std::uint32_t kErrorLevel = 1U << 2U;
+      constexpr std::uint32_t kKsuMask = 3U << 3U;
+      constexpr std::uint32_t kInterruptPendingMask = 0x0000ff00U;
+      constexpr std::uint32_t kRebootStatusMask = 0xffbffff9U;
       if (state.effective_privilege() == PrivilegeMode::User &&
           (state.cop0.status & kCoprocessor0Usable) == 0U) {
         return enter_exception(state, ExceptionCode::CoprocessorUnusable,
                                word, decoded.instruction, 0U);
       }
       const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
-      if (id == allegrex::InstructionId::kMtc0Epc) {
+      if (id == allegrex::InstructionId::kMfc0Config) {
+        const auto privilege = state.effective_privilege();
+        if (state.core != CoreId::Main) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 Config is currently qualified only for the "
+                       "Main core reviewed-profile seed; ME Config remains "
+                       "open under HW-CP0-002",
+                       decoded.diagnostic);
+        }
+        if (privilege != PrivilegeMode::Kernel) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 Config requires effective kernel privilege for "
+                       "the reviewed-profile seed tranche; broader CP0 "
+                       "privilege behavior remains open under HW-CP0-002",
+                       decoded.diagnostic);
+        }
+        if (!state.cop0.config_valid) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 Config requires an explicit valid profile seed; "
+                       "cold/reset Config is not claimed by HW-CP0-002",
+                       decoded.diagnostic);
+        }
+        state.write_gpr(gpr, state.cop0.config);
+        linear_advance(state, old_next_pc);
+        break;
+      }
+      if (id == allegrex::InstructionId::kMtc0Status) {
+        const auto old_status = state.cop0.status;
+        const auto requested = state.read_gpr(gpr);
+        if (state.core != CoreId::Main) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status is currently qualified only for the Main "
+                       "core reboot mask path; HW-CP0-001 keeps ME Status "
+                       "writes open",
+                       decoded.diagnostic);
+        }
+        if (state.in_delay_slot) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status in a delay slot is not hardware-qualified "
+                       "under HW-CP0-001",
+                       decoded.diagnostic);
+        }
+        if (state.cp0_status_readback_hazard) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status while a prior Status write still needs a "
+                       "qualified CP0 hazard-clear path is not admitted under "
+                       "HW-CP0-001",
+                       decoded.diagnostic);
+        }
+        if (state.ll_valid) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status with a live LL reservation is not "
+                       "hardware-qualified under HW-CP0-001",
+                       decoded.diagnostic);
+        }
+        if ((state.cop0.cause & kInterruptPendingMask) != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status with pending Cause.IP bits is not "
+                       "hardware-qualified under HW-CP0-001/HW-IRQ-002",
+                       decoded.diagnostic);
+        }
+        if ((old_status & kKsuMask) != 0U ||
+            (requested & kKsuMask) != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status reboot-mask tranche requires raw "
+                       "Status.KSU=0 before and after the write; HW-CP0-001 "
+                       "keeps broader privilege transitions open",
+                       decoded.diagnostic);
+        }
+        if (requested != (old_status & kRebootStatusMask)) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status request is outside the qualified "
+                       "reboot-mask form Status := old & 0xffbffff9; "
+                       "HW-CP0-001 remains open for broader writes",
+                       decoded.diagnostic);
+        }
+        state.cop0.status = requested;
+        state.pending_exception =
+            (requested & (kExceptionLevel | kErrorLevel)) != 0U;
+        state.cp0_status_readback_hazard =
+            state.cp0_status_readback_hazard || requested != old_status;
+      } else if (id == allegrex::InstructionId::kMtc0Epc) {
         state.cop0.epc = state.read_gpr(gpr);
       } else if (id == allegrex::InstructionId::kMtc0ErrorEpc) {
         state.cop0.error_epc = state.read_gpr(gpr);
       } else {
+        if (id == allegrex::InstructionId::kMfc0Status &&
+            state.cp0_status_readback_hazard) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 Status after MTC0 Status requires a qualified "
+                       "CP0 hazard-clear path; HW-CP0-001 remains open",
+                       decoded.diagnostic);
+        }
         const std::uint32_t value =
             id == allegrex::InstructionId::kMfc0Status
                 ? state.cop0.status

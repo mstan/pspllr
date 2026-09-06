@@ -43,6 +43,8 @@ enum class ExceptionCode : std::uint8_t {
 struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
+  std::uint32_t config{};
+  bool config_valid{};
   std::uint32_t epc{};
   std::uint32_t error_epc{};
   std::uint32_t bad_virtual_address{};
@@ -126,6 +128,12 @@ struct CpuState final {
   std::uint32_t delay_slot_owner_pc{};
   bool ll_valid{};
   std::uint32_t ll_address{};
+  // A qualified MTC0 Status write can change interrupt-state visibility. MIPS
+  // Release 2 documents an EHB mechanism for this class, but Allegrex EHB/SYNC
+  // behavior is not yet pinned for this runtime. Until HW-CP0-001 settles the
+  // clear path, Status reads fail closed while this marker is set instead of
+  // promising read-after-write timing.
+  bool cp0_status_readback_hazard{};
   // MFIC/MTIC rd=0 expose a separate immediate 0/1 interrupt-admission
   // latch. Reset and ME values remain invalid until explicitly seeded or
   // written; the PSP process-entry value is hardware-pinned to enabled.

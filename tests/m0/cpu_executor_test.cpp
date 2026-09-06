@@ -51,6 +51,8 @@ void test_exact_cpu_state_equality() {
           "delay_slot_owner_pc");
   differs([](auto& state) { state.ll_valid = true; }, "ll_valid");
   differs([](auto& state) { state.ll_address = 1U; }, "ll_address");
+  differs([](auto& state) { state.cp0_status_readback_hazard = true; },
+          "cp0_status_readback_hazard");
   differs([](auto& state) { state.interrupt_control_valid = true; },
           "interrupt_control_valid");
   differs([](auto& state) { state.interrupt_control_enabled = true; },
@@ -58,6 +60,9 @@ void test_exact_cpu_state_equality() {
 
   differs([](auto& state) { state.cop0.status = 1U; }, "cop0.status");
   differs([](auto& state) { state.cop0.cause = 1U; }, "cop0.cause");
+  differs([](auto& state) { state.cop0.config = 1U; }, "cop0.config");
+  differs([](auto& state) { state.cop0.config_valid = true; },
+          "cop0.config_valid");
   differs([](auto& state) { state.cop0.epc = 1U; }, "cop0.epc");
   differs([](auto& state) { state.cop0.error_epc = 1U; }, "cop0.error_epc");
   differs([](auto& state) { state.cop0.bad_virtual_address = 1U; },
@@ -1046,10 +1051,13 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 160U &&
+  check(executable == 162U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCfc0) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kMtc0Status) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
@@ -1206,9 +1214,11 @@ void test_cp0_state_and_exception_return() {
   constexpr std::uint32_t ie = 1U << 0U;
   constexpr std::uint32_t exl = 1U << 1U;
   constexpr std::uint32_t erl = 1U << 2U;
+  constexpr std::uint32_t bev = 1U << 22U;
   constexpr std::uint32_t ksu_user = 2U << 3U;
   constexpr std::uint32_t cu0 = 1U << 28U;
   constexpr std::uint32_t ip2 = 1U << 10U;
+  constexpr std::uint32_t reboot_status_mask = 0xffbffff9U;
   constexpr std::uint32_t eret = 0x42000018U;
   constexpr std::uint32_t user_pc = 0x5000U;
   constexpr std::uint32_t handler = 0x5200U;
@@ -1311,6 +1321,177 @@ void test_cp0_state_and_exception_return() {
             raw.cop0.error_epc == 0xfedcba98U && raw.read_gpr(4U) ==
                 0xfedcba98U && raw.read_gpr(0U) == 0U,
         "raw CP0 transfer lost bits, source, or GPR0 invariance");
+
+  constexpr std::uint32_t config_pc = transfer + 0x20U;
+  constexpr std::uint32_t mfc0_config = 0x40028000U;  // mfc0 v0,Config
+  memory.put_word(config_pc, mfc0_config);
+  pcpu::CpuState seeded_config(pcpu::CoreId::Main, config_pc);
+  seeded_config.cop0.config = 0x00000480U;
+  seeded_config.cop0.config_valid = true;
+  check(interpreter.step(seeded_config, memory).status ==
+                pcpu::StepStatus::Retired &&
+            seeded_config.read_gpr(2U) == 0x00000480U &&
+            seeded_config.pc == config_pc + 4U &&
+            seeded_config.next_pc == config_pc + 8U,
+        "seeded Main/kernel MFC0 Config did not expose the reviewed profile "
+        "value");
+  pcpu::CpuState unseeded_config(pcpu::CoreId::Main, config_pc);
+  unseeded_config.write_gpr(2U, 0xaaaaaaaaU);
+  check(interpreter.step(unseeded_config, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            unseeded_config.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            unseeded_config.fault.message.find("explicit valid profile seed") !=
+                std::string::npos &&
+            unseeded_config.read_gpr(2U) == 0xaaaaaaaaU,
+        "unseeded MFC0 Config did not fail closed before GPR effects");
+  pcpu::CpuState user_config(pcpu::CoreId::Main, config_pc);
+  user_config.cop0.config = 0x00000480U;
+  user_config.cop0.config_valid = true;
+  user_config.cop0.status = cu0;
+  user_config.set_base_privilege(pcpu::PrivilegeMode::User);
+  check(interpreter.step(user_config, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            user_config.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            user_config.fault.message.find("effective kernel privilege") !=
+                std::string::npos,
+        "User+CU0 MFC0 Config bypassed the Main/kernel seed guard");
+  pcpu::CpuState media_config(pcpu::CoreId::MediaEngine, config_pc);
+  media_config.cop0.config = 0x00000480U;
+  media_config.cop0.config_valid = true;
+  check(interpreter.step(media_config, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            media_config.fault.kind == pcpu::FaultKind::ProfileViolation,
+        "Media Engine MFC0 Config bypassed the Main-only ISA profile gate");
+
+  constexpr std::uint32_t status_pc = transfer + 0x10U;
+  constexpr std::uint32_t mtc0_status = 0x40826000U;  // mtc0 v0,Status
+  constexpr std::uint32_t mfc0_status = 0x40036000U;  // mfc0 v1,Status
+  memory.put_word(status_pc, mtc0_status);
+  memory.put_word(status_pc + 4U, mfc0_status);
+  constexpr std::uint32_t status_exception_pc = transfer + 0x30U;
+  constexpr std::uint32_t status_exception_handler = transfer + 0x3cU;
+  memory.put_word(status_pc + 8U, syscall(0x42U));
+  memory.put_word(status_pc + 12U, mfc0_status);
+  memory.put_word(status_exception_pc, mtc0_status);
+  memory.put_word(status_exception_pc + 4U, syscall(0x43U));
+  memory.put_word(status_exception_handler, mfc0_status);
+  pcpu::CpuState zero_status(pcpu::CoreId::Main, status_pc);
+  zero_status.write_gpr(2U, 0U);
+  check(interpreter.step(zero_status, memory).status ==
+                pcpu::StepStatus::Retired &&
+            zero_status.cop0.status == 0U &&
+            !zero_status.pending_exception &&
+            !zero_status.cp0_status_readback_hazard &&
+            zero_status.pc == status_pc + 4U &&
+            zero_status.next_pc == status_pc + 8U,
+        "bounded MTC0 Status default 0->0 path acquired an unsubstantiated "
+        "readback hazard");
+  pcpu::CpuState reboot_mask(pcpu::CoreId::Main, status_pc);
+  reboot_mask.cop0.status = exl | erl | bev | cu0 | ie;
+  reboot_mask.pending_exception = true;
+  reboot_mask.write_gpr(2U, reboot_mask.cop0.status & reboot_status_mask);
+  check(interpreter.step(reboot_mask, memory).status ==
+                pcpu::StepStatus::Retired &&
+            reboot_mask.cop0.status == (cu0 | ie) &&
+            !reboot_mask.pending_exception && reboot_mask.ll_address == 0U &&
+            reboot_mask.cp0_status_readback_hazard &&
+            reboot_mask.pc == status_pc + 4U &&
+            reboot_mask.next_pc == status_pc + 8U,
+        "bounded MTC0 Status did not apply exactly old&0xffbffff9 or clear "
+        "EXL/ERL pending state");
+  reboot_mask.write_gpr(3U, 0xaaaaaaaaU);
+  check(interpreter.step(reboot_mask, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            reboot_mask.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            reboot_mask.read_gpr(3U) == 0xaaaaaaaaU &&
+            reboot_mask.cop0.status == (cu0 | ie) &&
+            reboot_mask.cp0_status_readback_hazard,
+        "post-MTC0 Status MFC0 readback was silently treated as "
+        "hardware-qualified");
+
+  pcpu::CpuState exception_preserves_hazard(pcpu::CoreId::Main,
+                                            status_exception_pc);
+  exception_preserves_hazard.cop0.exception_base = status_exception_handler;
+  exception_preserves_hazard.cop0.status = bev;
+  exception_preserves_hazard.write_gpr(
+      2U, exception_preserves_hazard.cop0.status & reboot_status_mask);
+  exception_preserves_hazard.write_gpr(3U, 0xccccccccU);
+  check(interpreter.step(exception_preserves_hazard, memory).status ==
+                pcpu::StepStatus::Retired &&
+            exception_preserves_hazard.cp0_status_readback_hazard,
+        "bounded MTC0 Status did not mark the unqualified readback hazard");
+  check(interpreter.step(exception_preserves_hazard, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            exception_preserves_hazard.cp0_status_readback_hazard,
+        "exception entry silently qualified the CP0 Status readback hazard");
+  check(interpreter.step(exception_preserves_hazard, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            exception_preserves_hazard.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            exception_preserves_hazard.read_gpr(3U) == 0xccccccccU &&
+            exception_preserves_hazard.cp0_status_readback_hazard,
+        "MFC0 Status in an exception handler bypassed the unresolved "
+        "hazard-clear requirement");
+
+  const auto reject_status = [&](pcpu::CpuState state,
+                                 const char* expected_message,
+                                 const char* label) {
+    state.pc = status_pc;
+    state.next_pc = status_pc + 4U;
+    const auto before = state;
+    check(interpreter.step(state, memory).status ==
+                  pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find(expected_message) != std::string::npos &&
+              state.pc == before.pc && state.next_pc == before.next_pc &&
+              state.cop0.status == before.cop0.status &&
+              state.cop0.cause == before.cop0.cause &&
+              state.ll_valid == before.ll_valid &&
+              state.cp0_status_readback_hazard ==
+                  before.cp0_status_readback_hazard,
+          label);
+  };
+  pcpu::CpuState broader_write(pcpu::CoreId::Main, status_pc);
+  broader_write.write_gpr(2U, ie);
+  reject_status(broader_write, "old & 0xffbffff9",
+                "broader MTC0 Status write did not fail closed precisely");
+  pcpu::CpuState with_ll(pcpu::CoreId::Main, status_pc);
+  with_ll.ll_valid = true;
+  with_ll.ll_address = 0x08801234U;
+  with_ll.write_gpr(2U, 0U);
+  reject_status(with_ll, "live LL reservation",
+                "MTC0 Status with live LL reservation was admitted");
+  pcpu::CpuState with_prior_hazard(pcpu::CoreId::Main, status_pc);
+  with_prior_hazard.cp0_status_readback_hazard = true;
+  with_prior_hazard.write_gpr(2U, 0U);
+  reject_status(with_prior_hazard, "hazard-clear path",
+                "MTC0 Status cleared a prior readback hazard");
+  pcpu::CpuState with_ip(pcpu::CoreId::Main, status_pc);
+  with_ip.cop0.cause = ip2;
+  with_ip.write_gpr(2U, 0U);
+  reject_status(with_ip, "pending Cause.IP",
+                "MTC0 Status with pending interrupt bits was admitted");
+  pcpu::CpuState with_ksu(pcpu::CoreId::Main, status_pc);
+  with_ksu.cop0.status = exl | ksu_user;
+  with_ksu.write_gpr(2U, with_ksu.cop0.status & reboot_status_mask);
+  reject_status(with_ksu, "Status.KSU=0",
+                "MTC0 Status with nonzero raw KSU was admitted");
+  pcpu::CpuState after_ksu(pcpu::CoreId::Main, status_pc);
+  after_ksu.write_gpr(2U, ksu_user);
+  reject_status(after_ksu, "Status.KSU=0",
+                "MTC0 Status writing nonzero raw KSU was admitted");
+  pcpu::CpuState me_status(pcpu::CoreId::MediaEngine, status_pc);
+  me_status.write_gpr(2U, 0U);
+  reject_status(me_status, "Main core reboot mask path",
+                "Media Engine MTC0 Status was admitted");
+  pcpu::CpuState delay_status(pcpu::CoreId::Main, status_pc);
+  delay_status.in_delay_slot = true;
+  delay_status.delay_slot_owner_pc = status_pc - 4U;
+  delay_status.write_gpr(2U, 0U);
+  reject_status(delay_status, "delay slot",
+                "delay-slot MTC0 Status was admitted");
+
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, transfer);
   media_engine.cop0.exception_base = 0x88400180U;
   check(interpreter.step(media_engine, memory).status ==

@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import struct
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,9 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools" / "profile"))
 import profile_tool  # noqa: E402
+
+
+FIRMWARE_ROOT = REPO_ROOT.parent / "dumps/firmware661/out"
 
 
 PROFILE_DIGEST = profile_tool.machine_profile_digest(
@@ -261,6 +265,190 @@ class BootRuntimeTests(unittest.TestCase):
         self.assertEqual(report["main"]["cop0"]["epc"], "0x08000004")
         self.assertEqual(report["main"]["cop0"]["cause"], "0x8000001c")
         self.assertTrue(report["main"]["pending_exception"])
+
+    def test_config_read_requires_explicit_seed(self) -> None:
+        payload = guest_words(0x40088000, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            completed, output = self.invoke(root, self.manifest([image], extra=[
+                'config 0x480 "reviewed Main Config sample; not cold reset"',
+                'stop_before 0x08000004 "after actual MFC0 Config"']), 2)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding='utf-8'))
+            self.assertEqual(report["retired_instructions"], 1)
+            self.assertEqual(report["main"]["gpr"][8], "0x00000480")
+            self.assertEqual(report["config_seed"], "0x00000480")
+            completed, output = self.invoke(root, self.manifest([image]), 2)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding='utf-8'))
+            self.assertEqual(report["retired_instructions"], 0)
+            self.assertIsNone(report["config_seed"])
+
+    def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
+        # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection
+        # register. Firmware may reassert mode 1; other controller work is open.
+        payload = guest_words(0x3c08bc10, 0x8d090040, 0xad090040,
+                              0x8d0a0040, 0x3c08bc00, 0xad090000)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            records = [self.image_record(RAM_BASE, size, digest)]
+            completed, output = self.invoke(root, self.manifest(records, extra=[
+                'ram_configuration 1 "01g mode 1 experiment; not measured reset"']), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text())
+            self.assertEqual(report["ram_configuration_seed"], "0x00000001")
+            self.assertEqual(report["retired_instructions"], 6)  # includes exception-entry step
+            self.assertEqual(report["first_failure"]["pc"], "0x08000014")
+            for extra in ([], ['ram_configuration 2 "unsupported mode"'],
+                          ['ram_configuration 1 ""'],
+                          ['ram_configuration 1 "one"', 'ram_configuration 1 "two"']):
+                completed, output = self.invoke(root, self.manifest(records, extra=extra), 10)
+                self.assertNotEqual(completed.returncode, 0)
+                if not extra:
+                    report = json.loads((output / "last_run_report.json").read_text())
+                    self.assertEqual(report["first_failure"]["pc"], "0x08000004")
+                else:
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+
+    def test_interrupt_control_seed_is_explicit_and_bounded(self) -> None:
+        payload = guest_words(0x70020024, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            for seed in (0, 1):
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    f'interrupt_control {seed} "explicit experiment; not measured reset"',
+                    'stop_before 0x08000004 "after actual MFIC"']), 2)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text())
+                self.assertEqual(report["retired_instructions"], 1)
+                self.assertEqual(report["main"]["gpr"][2], f"0x{seed:08x}")
+                self.assertEqual(report["interrupt_control_seed"], seed)
+            completed, output = self.invoke(root, self.manifest([image]), 2)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text())
+            self.assertEqual(report["retired_instructions"], 0)
+            self.assertIsNone(report["interrupt_control_seed"])
+            for records in ([ 'interrupt_control 2 "invalid"' ],
+                            [ 'interrupt_control 0 ""' ],
+                            [ 'interrupt_control 0 "first"', 'interrupt_control 1 "second"' ]):
+                completed, _ = self.invoke(root, self.manifest([image], extra=records), 2)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+
+    def test_explicit_pre_kernel_seeds_are_zero_checked_and_visible_to_guest(self) -> None:
+        payload = guest_words(0x3C088800, 0x8D091000, 0x8D0A1004, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            extra = ['seed32 0x88001000 0x12345678 "explicit prekernel input"',
+                     'stop_before 0x0800000c "after guest reads input and adjacent zero"']
+            completed, output = self.invoke(root, self.manifest([image], extra=extra), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text())
+            self.assertEqual(report["main"]["gpr"][9], "0x12345678")
+            self.assertEqual(report["main"]["gpr"][10], "0x00000000")
+            self.assertEqual(report["initial_seed_words"][0]["previous"], "0x00000000")
+            self.assertEqual((root / "image.bin").read_bytes(), payload)
+            for seed_lines in [
+                ['seed32 0x88000000 0 "must not erase original code"'],
+                ['seed32 0xbc800100 1 "not a data seed"'],
+                ['seed32 0x88001001 1 "unaligned"'],
+                ['seed32 0x88001000 1 "first"', 'seed32 0xa8001000 2 "physical alias"'],
+                ['seed32 0x88001000 0 ""'],
+            ]:
+                completed, _ = self.invoke(root, self.manifest([image], extra=seed_lines), 10)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+                self.assertEqual((root / "image.bin").read_bytes(), payload)
+
+    def test_boot_prx_maps_segments_and_zero_fills_bss_in_memory(self) -> None:
+        # Sectionless ELF with independently encoded loadable segments. Its
+        # file offsets differ from runtime offsets, so treating it as a raw
+        # image cannot satisfy either execution or the initialized-data check.
+        code = guest_words(0x3C080800, 0x8D091000, 0x8D0A1004, 0x24020007)
+        initialized = guest_words(0xDEADBEEF)
+        raw = bytearray(0x144)
+        raw[:7] = b'\x7fELF\x01\x01\x01'
+        struct.pack_into('<HHIIIIIHHHHHH', raw, 16,
+                         0xFFA0, 8, 1, 0, 52, 0, 0, 52, 32, 2, 0, 0, 0)
+        struct.pack_into('<8I', raw, 52, 1, 0x100, 0, 0, len(code), 32, 5, 16)
+        struct.pack_into('<8I', raw, 84, 1, 0x140, 0x1000, 0, 4, 8, 6, 16)
+        raw[0x100:0x110] = code
+        raw[0x140:0x144] = initialized
+        segments = [code + bytes(16), initialized + bytes(4)]
+        flat = hashlib.sha256(b''.join(segments)).hexdigest()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, 'input.prx', bytes(raw))
+            record = (f'prx 0x{RAM_BASE:08x} {size} {digest} "input.prx" '
+                      f'"independent ELF segment fixture" reboot {flat}')
+            completed, output = self.invoke(root, self.manifest([record], extra=[
+                'stop_before 0x08000010 "end of fixture code"']), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['stop_reason'], 'stop_before')
+            self.assertEqual(report['main']['gpr'][9:11], ['0xdeadbeef', '0x00000000'])
+            self.assertEqual(report['main']['gpr'][2], '0x00000007')
+            self.assertEqual(report['inputs'][0]['kind'], 'reboot_prx')
+            self.assertEqual([s['address'] for s in report['inputs'][0]['segments']],
+                             ['0x08000000', '0x08001000'])
+            self.assertEqual((root / 'input.prx').read_bytes(), bytes(raw))
+            for name, rejected in (
+                    ('bss-entry', self.manifest([record], entry=RAM_BASE + 16)),
+                    ('wrong-relocated-hash', self.manifest([record.replace(flat, '00' * 32)])),
+                    ('wrong-dialect', self.manifest([record.replace('reboot ', 'loadcore ')]))):
+                with self.subTest(name=name):
+                    failed, _ = self.invoke(root, rejected, 1)
+                    self.assertEqual(failed.returncode, 1, failed.stderr)
+
+    def test_reboot_producer_recipe_replays_current_firmware_frontier(self) -> None:
+        required = [
+            FIRMWARE_ROOT / "F0/kd/pspbtcnf.bin",
+            FIRMWARE_ROOT / "PSARDUMPER/reboot_01g.bin",
+        ]
+        if not all(path.is_file() for path in required):
+            self.skipTest("locked 01g/6.61 firmware dump unavailable")
+        with tempfile.TemporaryDirectory(prefix="psprecomp-reboot-producer-") as directory:
+            output = Path(directory) / "boot-producer"
+            completed = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "tools/boot/run_boot.py"),
+                 "--recipe", "reboot-producer",
+                 "--runtime", str(self.runtime),
+                 "--output-dir", str(output),
+                 "--budget", "1000000"],
+                cwd=REPO_ROOT, text=True, capture_output=True, check=False)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            evidence = json.loads((output / "handoff-evidence.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["recipe"], "01g-661-reboot-sysmem-loadcore-producer-v1")
+        self.assertEqual(report["stop_reason"], "memory_access_rejected")
+        self.assertEqual(report["retired_instructions"], 468)
+        self.assertEqual(report["first_failure"]["pc"], "0x886056d0")
+        self.assertEqual(report["first_failure"]["word"], "0x8c840040")
+        self.assertEqual(report["first_failure"]["address"], "0xbc100040")
+        reset_branch = next(t for t in report["trace"] if t["before"]["pc"] == "0x886055b8")
+        self.assertEqual(reset_branch["before"]["gpr"][2], "0x80020148",
+                         "reboot must reject the ELF-only buffer before its reset MMIO")
+        self.assertEqual(report["interrupt_control_seed"], 0)
+        self.assertEqual(len(report["inputs"]), 62)
+        self.assertEqual(len(report["initial_seed_words"]), 2597)
+        self.assertFalse(evidence["native_prx_records_used"])
+        self.assertTrue(evidence["known_negative_raw_elf_producer"])
+        self.assertEqual(evidence["expected_negative_rejection"]["reset_error"], "0x80020148")
+        self.assertEqual(evidence["expected_negative_rejection"]["first_failure_address"], "0xbc100040")
+        self.assertTrue(evidence["module_input_contract"]["current_raw_elf_module_buffers_known_negative"])
+        self.assertEqual(evidence["module_input_contract"]["accepted_wrappers"], ["~PSP", "~SCE"])
+        self.assertEqual(evidence["available_encrypted_sources"]["contract_status"],
+                         "local_psar_payload_and_extract_only_wrappers_available")
+        if evidence["available_encrypted_sources"]["data_psar"]["present"]:
+            self.assertEqual(evidence["available_encrypted_sources"]["data_psar"]["magic"], "unknown:d5ffd304")
+            self.assertEqual(evidence["available_encrypted_sources"]["data_psar"]["psar_payload_offset"], "0x200")
+        self.assertEqual(evidence["config_file_destination"]["address"], "0x88613370")
+        self.assertEqual(evidence["config_file_destination"]["copied_mode_string"], "/kd/sysmem.prx")
 
 
 if __name__ == "__main__":

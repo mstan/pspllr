@@ -1,7 +1,10 @@
+#include "boot_memory_controller.hpp"
 #include "cpu_state.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
 #include "profile.hpp"
+#include "prx_image_identity.hpp"
+#include "prx_loader.hpp"
 #include "scheduler.hpp"
 #include "sha256.hpp"
 
@@ -25,6 +28,7 @@ namespace {
 namespace cpu = psprecomp::cpu;
 namespace mem = psprecomp::memory;
 namespace crypto = psprecomp::crypto;
+namespace prx = psprecomp::baremetal;
 namespace fs = std::filesystem;
 
 std::string json_string(const std::string& value) {
@@ -94,6 +98,16 @@ struct Image final {
   std::uint32_t size{};
   std::string evidence;
   std::vector<std::uint8_t> bytes;
+  bool reboot_prx{};
+  std::string relocated_flat_digest;
+  std::string relocated_identity;
+  std::vector<prx::LoadedSegment> segments;
+};
+
+struct SeedWord final {
+  std::uint32_t address{};
+  std::uint32_t value{};
+  std::string evidence;
 };
 
 struct Handoff final {
@@ -103,12 +117,19 @@ struct Handoff final {
   std::uint32_t entry{};
   std::uint32_t status{};
   std::string status_evidence;
+  std::optional<std::uint32_t> config;
+  std::string config_evidence;
+  std::optional<std::uint32_t> ram_configuration;
+  std::string ram_configuration_evidence;
+  std::optional<bool> interrupt_control;
+  std::string interrupt_evidence;
   std::optional<std::uint32_t> stop_before;
   std::string stop_evidence;
   std::array<std::uint32_t, 32> gpr{};
   std::array<bool, 32> gpr_defined{};
   std::array<std::string, 32> gpr_evidence{};
   std::vector<Image> images;
+  std::vector<SeedWord> seed_words;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -151,6 +172,23 @@ void read_handoff(const fs::path& path, Handoff& result) {
       result.status = word(value);
       have_status = true;
       if (result.status_evidence.empty()) throw std::runtime_error("missing Status evidence");
+    } else if (key == "ram_configuration" && !result.ram_configuration.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.ram_configuration_evidence);
+      result.ram_configuration = word(value);
+      if ((*result.ram_configuration & 3U) != 1U || result.ram_configuration_evidence.empty()) {
+        throw std::runtime_error("RAM configuration requires explicit 01g mode 1 and evidence");
+      }
+    } else if (key == "config" && !result.config.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.config_evidence);
+      result.config = word(value);
+      if (result.config_evidence.empty()) throw std::runtime_error("missing Config seed evidence");
+    } else if (key == "interrupt_control" && !result.interrupt_control.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.interrupt_evidence);
+      result.interrupt_control = number(value, 1U) != 0U;
+      if (result.interrupt_evidence.empty()) throw std::runtime_error("missing interrupt seed evidence");
     } else if (key == "stop_before" && !result.stop_before.has_value()) {
       std::string value;
       fields >> value >> std::quoted(result.stop_evidence);
@@ -169,13 +207,25 @@ void read_handoff(const fs::path& path, Handoff& result) {
       result.gpr[index] = word(value);
       result.gpr_defined[index] = true;
       result.gpr_evidence[index] = evidence;
-    } else if (key == "image") {
-      if (result.images.size() >= 64U) throw std::runtime_error("too many boot images");
+    } else if (key == "seed32") {
+      if (result.seed_words.size() >= 4096U) throw std::runtime_error("too many seed words");
+      SeedWord seed;
+      std::string address, value;
+      fields >> address >> value >> std::quoted(seed.evidence);
+      seed.address = word(address);
+      seed.value = word(value);
+      if ((seed.address & 3U) != 0U || seed.evidence.empty()) {
+        throw std::runtime_error("unaligned seed or missing seed evidence");
+      }
+      result.seed_words.push_back(std::move(seed));
+    } else if (key == "image" || key == "prx") {
+      if (result.images.size() >= 256U) throw std::runtime_error("too many boot images");
       result.images.emplace_back();
       auto& image = result.images.back();
       std::string address, size, name;
       fields >> address >> size >> image.digest >> std::quoted(name)
              >> std::quoted(image.evidence);
+      image.reboot_prx = key == "prx";
       // Preserve even a partially parsed input path for output-alias rejection
       // if a later field or record is malformed.
       if (!name.empty()) {
@@ -185,8 +235,14 @@ void read_handoff(const fs::path& path, Handoff& result) {
       image.address = word(address);
       image.size = word(size);
       require_digest(image.digest);
+      if (image.reboot_prx) {
+        std::string dialect;
+        fields >> dialect >> image.relocated_flat_digest;
+        if (dialect != "reboot") throw std::runtime_error("unsupported boot PRX dialect");
+        require_digest(image.relocated_flat_digest);
+      }
       if (image.size == 0U || name.empty() || image.evidence.empty() ||
-          result.images.size() > 64U) {
+          result.images.size() > 256U) {
         throw std::runtime_error("invalid image record");
       }
     } else {
@@ -294,7 +350,11 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
   out << "],\"hi\":" << hex32(state.hi) << ",\"lo\":" << hex32(state.lo)
       << ",\"ll_valid\":" << (state.ll_valid ? "true" : "false")
       << ",\"ll_address\":" << hex32(state.ll_address)
+      << ",\"cp0_status_readback_hazard\":"
+      << (state.cp0_status_readback_hazard ? "true" : "false")
       << ",\"cop0\":{\"status\":" << hex32(state.cop0.status)
+      << ",\"config\":" << hex32(state.cop0.config)
+      << ",\"config_valid\":" << (state.cop0.config_valid ? "true" : "false")
       << ",\"cause\":" << hex32(state.cop0.cause)
       << ",\"epc\":" << hex32(state.cop0.epc)
       << ",\"error_epc\":" << hex32(state.cop0.error_epc)
@@ -365,11 +425,23 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.profile != profile.identity().machine_profile_digest.lower_hex()) {
     throw std::runtime_error("boot manifest does not match runtime machine profile");
   }
-  mem::MachineMemory memory(profile);
+  std::unique_ptr<mem::MmioDevice> peripherals;
+  if (handoff.ram_configuration.has_value()) {
+    peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+  }
+  mem::MachineMemory memory(profile, {}, std::move(peripherals));
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
   main.cop0.status = handoff.status;
+  if (handoff.config.has_value()) {
+    main.cop0.config = *handoff.config;
+    main.cop0.config_valid = true;
+  }
+  if (handoff.interrupt_control.has_value()) {
+    main.interrupt_control_valid = true;
+    main.interrupt_control_enabled = *handoff.interrupt_control;
+  }
   main.gpr = handoff.gpr;
   if (main.effective_privilege() != cpu::PrivilegeMode::Kernel) {
     throw std::runtime_error("boot handoff must select a supported kernel privilege");
@@ -389,28 +461,93 @@ int run(Handoff handoff, const fs::path& output,
     if (image.bytes.size() != image.size || crypto::sha256(image.bytes).lower_hex() != image.digest) {
       throw std::runtime_error("image identity mismatch: " + image.path.u8string());
     }
-    std::uint32_t physical{};
-    cpu::MemoryFault fault;
-    if (!memory.resolve_install_range(owner, image.address, image.bytes.size(), physical, fault)) {
-      throw std::runtime_error("image mapping rejected: " + fault.message);
+    if (image.reboot_prx) {
+      const auto source = prx::PrxImage::parse(std::move(image.bytes),
+                                              prx::RelocationDialect::reboot);
+      std::uint64_t total_size = 0U;
+      for (const auto& segment : source.segments()) total_size += segment.memory_size;
+      if (total_size > 32U * 1024U * 1024U) {
+        throw std::runtime_error("boot PRX exceeds machine RAM capacity");
+      }
+      auto relocated = source.load(image.address);
+      const auto identity = prx::relocated_prx_image_identity(relocated);
+      if (!identity.succeeded()) throw std::runtime_error(identity.diagnostic);
+      crypto::Sha256 flat;
+      for (const auto& segment : relocated.segments) flat.update(segment.bytes);
+      if (flat.finish().lower_hex() != image.relocated_flat_digest) {
+        throw std::runtime_error("relocated boot PRX identity mismatch");
+      }
+      image.relocated_identity = identity.digest;
+      image.segments = std::move(relocated.segments);
+    } else {
+      image.segments.emplace_back(image.address, std::move(image.bytes), 0U,
+                                   image.size, prx::kElfProgramFlagExecutable,
+                                   std::nullopt);
     }
-    const std::uint64_t end = static_cast<std::uint64_t>(physical) + image.bytes.size();
-    for (const auto& range : ranges) {
-      if (physical < range.second && range.first < end) throw std::runtime_error("overlapping physical boot images");
-    }
-    ranges.emplace_back(physical, end);
-    const auto entry_physical = entry_translation.physical_address;
-    if (entry_physical >= physical && static_cast<std::uint64_t>(entry_physical) + 4U <= end) {
-      entry_covered = true;
-      main.provenance = {image.path.filename().u8string(), "raw firmware input", image.evidence,
-                         image.digest, "manifest-backed initial installation", 1U};
+    for (const auto& segment : image.segments) {
+      if (segment.bytes.empty()) continue;
+      std::uint32_t physical{};
+      cpu::MemoryFault fault;
+      if (!memory.resolve_install_range(owner, segment.runtime_address,
+                                        segment.bytes.size(), physical, fault)) {
+        throw std::runtime_error("image mapping rejected: " + fault.message);
+      }
+      const std::uint64_t end = static_cast<std::uint64_t>(physical) + segment.bytes.size();
+      for (const auto& range : ranges) {
+        if (physical < range.second && range.first < end) {
+          throw std::runtime_error("overlapping physical boot images");
+        }
+      }
+      ranges.emplace_back(physical, end);
+      const auto entry_physical = entry_translation.physical_address;
+      if ((segment.flags & prx::kElfProgramFlagExecutable) != 0U &&
+          entry_physical >= physical &&
+          static_cast<std::uint64_t>(entry_physical) + 4U <=
+              static_cast<std::uint64_t>(physical) + segment.file_size) {
+        entry_covered = true;
+        main.provenance = {image.path.filename().u8string(),
+                           image.reboot_prx ? "reboot-relocated PT_LOAD" : "raw firmware input",
+                           image.evidence,
+                           image.reboot_prx ? image.relocated_identity : image.digest,
+                           "manifest-backed initial installation", 1U};
+      }
     }
   }
   if (!entry_covered) throw std::runtime_error("entry is outside boot image bytes");
   for (const auto& image : handoff.images) {
+    for (const auto& segment : image.segments) {
+      if (segment.bytes.empty()) continue;
+      cpu::MemoryFault fault;
+      if (!memory.install_bytes(owner, segment.runtime_address, segment.bytes, fault)) {
+        throw std::runtime_error("image installation failed: " + fault.message);
+      }
+    }
+  }
+  // Only explicit pre-kernel data initialization is permitted here. Refuse to
+  // replace any nonzero source word, including through a virtual alias. The
+  // original firmware inputs remain immutable; every seed is reported.
+  std::vector<std::uint32_t> seed_physical;
+  for (const auto& seed : handoff.seed_words) {
     cpu::MemoryFault fault;
-    if (!memory.install_bytes(owner, image.address, image.bytes, fault)) {
-      throw std::runtime_error("image installation failed: " + fault.message);
+    std::uint32_t physical{}, previous{};
+    if (!memory.resolve_install_range(owner, seed.address, 4U, physical, fault) ||
+        !memory.device_read(physical, 4U, previous, fault)) {
+      throw std::runtime_error("seed mapping rejected: " + fault.message);
+    }
+    if (std::find(seed_physical.begin(), seed_physical.end(), physical) != seed_physical.end()) {
+      throw std::runtime_error("duplicate physical seed word");
+    }
+    seed_physical.push_back(physical);
+    if (previous != 0U) throw std::runtime_error("seed would replace a nonzero image word");
+  }
+  for (const auto& seed : handoff.seed_words) {
+    std::vector<std::uint8_t> bytes(4U);
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+      bytes[i] = static_cast<std::uint8_t>(seed.value >> (i * 8U));
+    }
+    cpu::MemoryFault fault;
+    if (!memory.install_bytes(owner, seed.address, bytes, fault)) {
+      throw std::runtime_error("seed installation rejected: " + fault.message);
     }
   }
   if (!memory.seal_installation(owner)) throw std::runtime_error("could not seal boot installation");
@@ -461,8 +598,17 @@ int run(Handoff handoff, const fs::path& output,
          << ",\"manifest_sha256\":" << json_string(handoff.digest)
          << ",\"profile_sha256\":" << json_string(handoff.profile)
          << ",\"stop_reason\":" << json_string(reason) << ",\"detail\":" << json_string(detail)
+         << ",\"instruction_count_semantics\":\"scheduler steps including architectural exception entry\""
          << ",\"retired_instructions\":" << retired << ",\"cycle\":" << scheduler.cycle()
          << ",\"status_seed_evidence\":" << json_string(handoff.status_evidence)
+         << ",\"interrupt_control_seed\":"
+         << (handoff.interrupt_control.has_value() ? (*handoff.interrupt_control ? "1" : "0") : "null")
+         << ",\"interrupt_control_evidence\":" << json_string(handoff.interrupt_evidence)
+         << ",\"ram_configuration_seed\":"
+         << (handoff.ram_configuration.has_value() ? hex32(*handoff.ram_configuration) : "null")
+         << ",\"ram_configuration_evidence\":" << json_string(handoff.ram_configuration_evidence)
+         << ",\"config_seed\":" << (handoff.config.has_value() ? hex32(*handoff.config) : "null")
+         << ",\"config_evidence\":" << json_string(handoff.config_evidence)
          << ",\"initial_gprs\":[";
   for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {
     if (i != 0U) report << ',';
@@ -507,7 +653,27 @@ int run(Handoff handoff, const fs::path& output,
     report << "{\"path\":" << json_string(image.path.u8string())
            << ",\"sha256\":" << json_string(image.digest)
            << ",\"address\":" << hex32(image.address)
-           << ",\"size\":" << image.size << ",\"evidence\":" << json_string(image.evidence) << '}';
+           << ",\"size\":" << image.size << ",\"evidence\":" << json_string(image.evidence)
+           << ",\"kind\":" << json_string(image.reboot_prx ? "reboot_prx" : "image")
+           << ",\"relocated_identity\":" << json_string(image.relocated_identity)
+           << ",\"segments\":[";
+    for (std::size_t index = 0; index < image.segments.size(); ++index) {
+      if (index != 0U) report << ',';
+      const auto& segment = image.segments[index];
+      report << "{\"address\":" << hex32(segment.runtime_address)
+             << ",\"size\":" << segment.bytes.size()
+             << ",\"file_size\":" << segment.file_size
+             << ",\"sha256\":" << json_string(crypto::sha256(segment.bytes).lower_hex()) << '}';
+    }
+    report << "]}";
+  }
+  report << "],\"initial_seed_words\":[";
+  for (std::size_t i = 0; i < handoff.seed_words.size(); ++i) {
+    if (i != 0U) report << ',';
+    const auto& seed = handoff.seed_words[i];
+    report << "{\"address\":" << hex32(seed.address)
+           << ",\"value\":" << hex32(seed.value)
+           << ",\"previous\":\"0x00000000\",\"evidence\":" << json_string(seed.evidence) << '}';
   }
   report << "],\"trace_total\":" << attempts << ",\"trace_dropped\":"
          << (attempts - trace.size()) << ",\"trace\":[";

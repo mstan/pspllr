@@ -2624,6 +2624,18 @@ extern "C" int psprecomp_compiled_execute_main_cop0_read(
     if (*privilege == pcpu::PrivilegeMode::User && !cop0_usable(impl)) {
       return reject_coprocessor_unusable(impl, *output, pc, expected_word, 0U);
     }
+    if (id == Id::kMfc0Status && impl.state.cp0_status_readback_hazard) {
+      // Interpreter owns the HW-CP0-001 hazard qualification. Retain captured
+      // replay when present so the identical fail-closed Status read fault is
+      // produced in one place.
+      if (impl.captured_fetch_pending) {
+        return captured_fetch_exit(
+            impl, *output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+            0U, 0U, impl.captured_expected_word);
+      }
+      return fail(impl, *output,
+                  PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
+    }
 
     const auto rt = static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
     std::uint32_t value = 0U;

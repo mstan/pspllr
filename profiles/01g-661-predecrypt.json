@@ -1,0 +1,2898 @@
+{
+  "contract": {
+    "accepted_wrapper_magic": [
+      "~PSP",
+      "~SCE"
+    ],
+    "admission_rule": "verify every selected module input path against exact size and SHA-256 below; do not trust external parity booleans",
+    "flash0_file_count": 404,
+    "selected_count": 61,
+    "selected_mode_id": 2
+  },
+  "flash0_files": [
+    {
+      "magic": "unknown",
+      "path": "/codepage/cptbl.dat",
+      "sha256": "4e3a7662b16d27805c4a7be173fd83258ec12783fac1dd6397cedf77ac7b2bbb",
+      "size": 182356
+    },
+    {
+      "magic": "unknown",
+      "path": "/data/cert/CA_LIST.cer",
+      "sha256": "95b88a406a76051ab19993a150aeddbfc899656967f13ba05d581ea019be40d5",
+      "size": 65174
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/apotp.dic",
+      "sha256": "8d0adceaec32e8cc924a8bda68c973b597bcd2e61c2830c2a07bf732d9440836",
+      "size": 1346880
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/atokp.dic",
+      "sha256": "8113e180bb5ce68c5e8dfc3252347234339a681ef85706d45d4eb26ad29497bd",
+      "size": 939166
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/aux0.dic",
+      "sha256": "ea2460d417c8e137fa25c959ee8339dd0066c4bfd6aad9c3172e2dc94b1a50d9",
+      "size": 14886
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/aux1.dic",
+      "sha256": "2a844460cb5c3b0b3e27122f9a30f23edd27108043710fc179844ee127d09b18",
+      "size": 9647
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/aux2.dic",
+      "sha256": "0d4e55e39b33eae09569eee57984b99bc7cd46e189d40e6d8b70bd74592467ac",
+      "size": 4631
+    },
+    {
+      "magic": "unknown",
+      "path": "/dic/aux3.dic",
+      "sha256": "d79adf5018ccb14aa289d5aa40cfd2aff43e4efb055532be9bed15df2f364330",
+      "size": 13172
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/arib.pgf",
+      "sha256": "b58f41682e14be79dd0638777168258cd19c507d8216232db26a02927af034c9",
+      "size": 185512
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/gb3s1518.bwfon",
+      "sha256": "05c9991fc82c96672026d5e71da595d0a5b028a74607d726e613099db8a3699a",
+      "size": 1023372
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/imagefont.bin",
+      "sha256": "8e99690279b94a67e8c2a83930c6e0583171d24036d4943205a29ed07c47d4b5",
+      "size": 13805
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/jpn0.pgf",
+      "sha256": "7a5773a751725ca041b62425b7714d247f268ec954717d365584108fa82bcebb",
+      "size": 1581700
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/kr0.pgf",
+      "sha256": "bac796bc7b0869d024ccccac33714a31961f548f19d4b65eeabb8a0b7beb137c",
+      "size": 394192
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn0.pgf",
+      "sha256": "9caade8e32074501b721277946a9056585ba92090842db5976339591c0f5b595",
+      "size": 69108
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn1.pgf",
+      "sha256": "3f71c97d9eb6c4a9736822e14a48a15b8ff46ca39f97faae2c44bc99bf5b610d",
+      "size": 65124
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn10.pgf",
+      "sha256": "ad2ff67767d555dd41a266ae456a3d663bc91f48822220501a59367303a1afd8",
+      "size": 42692
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn11.pgf",
+      "sha256": "087724b44c08227b42302d26b18fa1ed9fdb3059488f7bbe752fc36f7d509544",
+      "size": 41488
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn12.pgf",
+      "sha256": "233e6ce9541d5572df1f9b43bd802e097987eb7bfa286ce04dcfb18d873c8920",
+      "size": 43136
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn13.pgf",
+      "sha256": "9814d98a7bc72fc02beafa791bf953c5a7f86c46cc582d2716832a9f8cc33eba",
+      "size": 41772
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn14.pgf",
+      "sha256": "bb7bf6c67e1439b5fee2605328caf74bf583ff347eee659c1519762b61e65b04",
+      "size": 45184
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn15.pgf",
+      "sha256": "08ef126a7f40297f61eaab5add570940753b2a727050af043daf05db2f07e100",
+      "size": 43044
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn2.pgf",
+      "sha256": "f243bef19e2b51d6903703d16a1f9c5e6885b06d770ae47aeb3033f92b2d2967",
+      "size": 72948
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn3.pgf",
+      "sha256": "86c94f13fe09ed41a4b1d15a46be75b076ba41d32ccb3fbfa92ee639708ba71a",
+      "size": 67700
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn4.pgf",
+      "sha256": "d0ed6d7397ba0d42ab0d991da803ec2c2adb847efc453a89b07da6d4f717a94f",
+      "size": 72828
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn5.pgf",
+      "sha256": "9e4e4c89510965f0235161373e9318f7b2efca8e4729dc09655f0c45f8d73f44",
+      "size": 68220
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn6.pgf",
+      "sha256": "dbd43a14c0990856b8712f7077b3ec249070b52cb864f03624a25981c428ec2c",
+      "size": 77032
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn7.pgf",
+      "sha256": "aef70e8e4ff0d6284c8a379efd368e70bde7f99496ccc2f0adbcba4a9fbc4b3e",
+      "size": 71144
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn8.pgf",
+      "sha256": "3c842878632fae835f78f83aee6f74a91d255fc5fdb32b163340033645e6b17f",
+      "size": 41000
+    },
+    {
+      "magic": "unknown",
+      "path": "/font/ltn9.pgf",
+      "sha256": "2e175c98df0d02d97c1b5c2ce1c75991a20625163c6b79bae584b23d6137653c",
+      "size": 40164
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/amctrl.prx",
+      "sha256": "2db6dcee9613e7b4e9ded0ca3f2cdb0bec21c6efb09b85b4a75466865393c64e",
+      "size": 3808
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ata.prx",
+      "sha256": "a778366d4d15654a91350fe2bbd0640004238ebb9fb99a9d2d8d00e8ba5b5836",
+      "size": 9536
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/audio.prx",
+      "sha256": "238405fc109d587af40c0684b7912709aa9cb6de602060009fb1476f23967f43",
+      "size": 9328
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/audiocodec_260.prx",
+      "sha256": "b776bf2b42306ee82964f79d627a0cfebe3ada844fc5e40160fed4188dbbe8ad",
+      "size": 2640
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/avcodec.prx",
+      "sha256": "bfc904d541fea466c9c2ae134ab28864c62790cf78dd1000189fef3b46fe23f4",
+      "size": 11856
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/cert_loader.prx",
+      "sha256": "65f9adda737bd90110dbd22a52377873e96b03ed2ad21d3ec1d42af2a0e80070",
+      "size": 3376
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/chkreg.prx",
+      "sha256": "72663214952efb084ac9a7be702f03d29d4470a3783ff264f4d8cfb22389c73d",
+      "size": 1952
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/chnnlsv.prx",
+      "sha256": "7a5d21ca78112367d16be01eb81d1a39f91f8898fdac1fefe6a040ab22e32ff8",
+      "size": 3312
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/clockgen.prx",
+      "sha256": "6b9847fd53846210ada4b1bd67e7b15c9b5a44f7b7c30d27e8f30df6c6ab36b0",
+      "size": 2000
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_01g.prx",
+      "sha256": "412b4358ea7b2792caa2133b977be4af89797644959d4603204b533173b498a0",
+      "size": 2960
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_02g.prx",
+      "sha256": "962d1f43a6873f087036941b43b976d87a0c04ecd9b347d3d129e91f19ff53fe",
+      "size": 3264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_03g.prx",
+      "sha256": "9c5132e734860c6817cdb48f11fd702dd33432088092795eb074e3277e483f2b",
+      "size": 3264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_04g.prx",
+      "sha256": "db78b23ad8cab3955e2fd342cff15408307aa2502c2288f94aa927f5b535b5af",
+      "size": 2992
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_07g.prx",
+      "sha256": "b7a9398fa65d353f50a7621f637eda548996bd56b010083dc5503fbf51cebc40",
+      "size": 2992
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_09g.prx",
+      "sha256": "c8f49911194562aa7382715866f0239261555ec4783ff9f43f1a58c3b01c64df",
+      "size": 2992
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_11g.prx",
+      "sha256": "9dbf3e29fa6851fac4ba0f933dd2aea079a89cc035a34d54c29080fd3cf5e0e1",
+      "size": 3024
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codepage.prx",
+      "sha256": "ad2be933f2c60bf198984cde99ee443acbe0d27e74e128774f4f3531d3d70bfb",
+      "size": 5904
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ctrl.prx",
+      "sha256": "5eb61f58b324c4f4b5e7bb76ac31219a8a4a726c6f7a0ef0502fd052b0200956",
+      "size": 7616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_01g.prx",
+      "sha256": "8f7b7eae4e84bff4943f76175266ce53a0c666ad02ed3523cd03243a486c7909",
+      "size": 10208
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_02g.prx",
+      "sha256": "a53428cb137a979c672643fd39bb6a02f040b4c8d9606a0b0bff39a757723d71",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_03g.prx",
+      "sha256": "2dd3d6e141c9873b523a43f4247c9651513a071334171f55bce4c58515e154c6",
+      "size": 27376
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_04g.prx",
+      "sha256": "4ef18c8704d3952a7ab0e12739144a112002f9cfd1023070b9851b733c8c62e1",
+      "size": 27536
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_07g.prx",
+      "sha256": "90a9b3d9d26053e67caa1d86b6699b0997b82a8a29a20d1a3db8e8e4bdd42178",
+      "size": 23120
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_09g.prx",
+      "sha256": "b59be9904afec48a7ba6951af7609c6782b2c07516453780bc5adb50a3836bf7",
+      "size": 27536
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_11g.prx",
+      "sha256": "4785ee084e650f5bf57352add03386dac2809e4b9a427228ac70483681ddfe13",
+      "size": 10656
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/dmacman.prx",
+      "sha256": "1648339866f17f0c2c1cb076f8d9596a8d523e259970939fcdb3bd2f2c5b1cf4",
+      "size": 6080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/exceptionman.prx",
+      "sha256": "9ab34b0e06de32238127bef1645ba0a41de716410086f313d4e7b58d1804da48",
+      "size": 2720
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/fatms.prx",
+      "sha256": "b7f453aafdb3f7db327bde885c3a60788046a170ca652498426a85e92ea611d8",
+      "size": 28592
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/g729.prx",
+      "sha256": "49f47e0050de8610df294e6beefb1a4df9906a06f4315753d33d69b5e4ed2ddd",
+      "size": 2960
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ge.prx",
+      "sha256": "ddaa389ed7dc7ae04cdd6cec303919fb8c7df77c280e839ea2b3294c48ccee4c",
+      "size": 17376
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_01g.prx",
+      "sha256": "077bcedf0fd55e7f4bf4d8a3f8997fd305185be54e761d5454fffb755a42cece",
+      "size": 6992
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_02g.prx",
+      "sha256": "22bfbbaaae8276bed7d2151e29437f0f7e5a95ce14df8eb9127f512e105a5b1a",
+      "size": 9712
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_03g.prx",
+      "sha256": "f905ebf0c160754658c3829e00d4d6f7fa28bd085c62f83083b2fb12ecdabfe8",
+      "size": 9744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_04g.prx",
+      "sha256": "e205eae22fc6fff560538db9487ef6d0afa7767c3f7e8855d5bf9f2e17c830ed",
+      "size": 9744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_07g.prx",
+      "sha256": "faa7dffbef2b3da0c57fa381b2055936d80b7852deadaa6176b6893fbe9ad3c6",
+      "size": 9744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_09g.prx",
+      "sha256": "145eb74fd4cdcce3dd56695fbeab3bace073051bfc3aa20623094b81682b2171",
+      "size": 9744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_11g.prx",
+      "sha256": "82972bc98d5f22a2d93d9ecb597d59e2a111ca1aef193c7a2cbb9b6eace71f82",
+      "size": 7392
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/http_storage.prx",
+      "sha256": "a31cb5e2e3813e096162af28e1e7e8c562ac66b9500d0b91b0df26f032af4c01",
+      "size": 1936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/idstorage.prx",
+      "sha256": "432ad6752b4fa5633a08086c81729695933df7c25e16fc5585edf1a1ba4847a3",
+      "size": 5360
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ifhandle.prx",
+      "sha256": "c69679f372d67898625cd97167339c310b15d82e6a42e686669040396c4e07c4",
+      "size": 9664
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_01g.prx",
+      "sha256": "f3192cb58333bc969dbfab8595e25964b228165ce9ef800ba78d32b3c0f66327",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_02g.prx",
+      "sha256": "d37ede3af6b5467a0c81fd3453208b5091849c469999b434c2990e877abed2a9",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_03g.prx",
+      "sha256": "b831ce5ce86c7e72d83144353d80dd1ca53790d2e6e1d15ba0031d0c25c4aae2",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_04g.prx",
+      "sha256": "b5ffb165d2f6917ff1ea6f99efd6089ac7cd36273d51150a13439b789118303e",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_07g.prx",
+      "sha256": "3f03f5a31e5d2cab92b9274fddba4aedf8d4528260b637ce5ba1ebe216777b6c",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_09g.prx",
+      "sha256": "820f5e58126b35c7dd8ae99d9d9e689e1e882856b13e0a204a77d49ea8091942",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_11g.prx",
+      "sha256": "b1d13d4026f1a2d129cfdc0174d90290b13df799d7b8935f500fa8a6cb8968b0",
+      "size": 27552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/init.prx",
+      "sha256": "fb5960c6d8a7fb721ef453041fd6f99c782ec413f63d4c71c055b6ea61998b88",
+      "size": 5776
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/interruptman.prx",
+      "sha256": "8eb651303dfb966f19c365416c477d408d9e984219d507c5bdbb595c62508651",
+      "size": 9392
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/iofilemgr.prx",
+      "sha256": "25141a68f343e394136faa6188445e3b609de68c81d28489e67eaed379c93bf9",
+      "size": 15616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/iofilemgr_dnas.prx",
+      "sha256": "b01ed59c27712cb624899a0ceab84c3511bfee09da2bb0ab4a4fea04c06dffac",
+      "size": 4384
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/irda.prx",
+      "sha256": "7122db9a388fdfe53efaadfe7e8340fedaf1c39e2629ab964d9bb24e4395cdfe",
+      "size": 4096
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/isofs.prx",
+      "sha256": "18860065e6748a429a3a7b64c9987abf953b3e834794bddd6cf9565120b1a3e1",
+      "size": 17760
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/led.prx",
+      "sha256": "44f5ba52a633d1c01336685d8a66be9e7a4a7054d9b05cea0a4c0686f1659f3c",
+      "size": 2848
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/lfatfs.prx",
+      "sha256": "4640094e54342631201bec1fede90c40468e15bf53f3e440e8701bbc68076cd7",
+      "size": 29280
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/lflash_fatfmt.prx",
+      "sha256": "c8727757286ea47f3966d0a350d367ac03e57396611f88dde8aad07aad9d89c2",
+      "size": 4128
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libaac.prx",
+      "sha256": "2e8ea26276f04396977bcc9757556bee45a7a01a7138500dd66e59b5e956fc2c",
+      "size": 3952
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libasfparser.prx",
+      "sha256": "e76b6d951d6262e4c385b90113e54280739f4d024a545a202535ce959268a37b",
+      "size": 31984
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libatrac3plus.prx",
+      "sha256": "1d3f87dd1c112d455b55e49c4700693273eb4eb74db72d5d8238d3cb20b9668e",
+      "size": 10544
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libaudiocodec2.prx",
+      "sha256": "95c1aab3fa3f17deef2cf56810b5bd2cde5720f5aba9e602ce59bf884d3967ad",
+      "size": 11520
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libdnas.prx",
+      "sha256": "690da02c276e61331eb2be375f541c16a593486a0cf17a4502d7003492e11049",
+      "size": 5952
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libdnas_core.prx",
+      "sha256": "13b6f10414164c7cda16777287221c1ebb95cad06c41ca1a49c513aeaeb21945",
+      "size": 7024
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libgameupdate.prx",
+      "sha256": "6edd9c72ec867b06e9fdd041f938a9da5bdbebd12a30a13807d3f4a3dee8f8e1",
+      "size": 8064
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libhttp.prx",
+      "sha256": "bbebc0eef2ca85c14d4690045325d3e77c100a4219111a3ec6f2a841577307ba",
+      "size": 47776
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libmp3.prx",
+      "sha256": "94575c0f7a7c6d43e773b343263681bfbe15ca1467c19c57a7f6c0d16f8de081",
+      "size": 6848
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libmp4.prx",
+      "sha256": "cf3103ff293567e3bf1ea203f2f212560a826f9113f6adcb93889a118ed34064",
+      "size": 14672
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libparse_http.prx",
+      "sha256": "4201a8d5d08941ab02652bd6cf7c99c1df468a0ec0819235c4089477bd1d6d3b",
+      "size": 2080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libparse_uri.prx",
+      "sha256": "67aaf0d0d86791e42501f680bd8e7627c267b4be9399c21a12b939ec475a82b8",
+      "size": 7264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libssl.prx",
+      "sha256": "1e4eeea605a71387207a7d904439ccaf0d5ebec1b6cf3433708307312a9138e8",
+      "size": 79968
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libupdown.prx",
+      "sha256": "da212d316727c3e3cda2c0478347aa8508c10e04dbee1242999ec383228c1ef7",
+      "size": 8208
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadcore.prx",
+      "sha256": "cc3793cba954bbf25ba4e1caa00f14daa4e048204ffcadb17c0be2fa99a5f581",
+      "size": 19264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_01g.prx",
+      "sha256": "7dfdf68a555f8cfe144533610402957e7065b50b09227db57ca8da6276ed818d",
+      "size": 47616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_02g.prx",
+      "sha256": "cb041fe4f41dfedc9a1d3673a0ceef4f863074029dce4e3b15f9e66b62192fb9",
+      "size": 47744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_03g.prx",
+      "sha256": "86ae53a8af0c193d28222c4cae6972e3876228cc629cad51e4034b001e418b34",
+      "size": 47744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_04g.prx",
+      "sha256": "c90b1d6ae1442a502303675a8aebd834d664d1cb8da6ac42cea1022fc8043b5f",
+      "size": 47728
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_07g.prx",
+      "sha256": "dfbf32773805c3e2e4c84ebbd662c2d8b0e2e7d0f8bfacab931cc67fdd0d6b4c",
+      "size": 47728
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_09g.prx",
+      "sha256": "830b744b225effef70322e04c4a5583189732c07b3c4285bbce5b6e1b8364996",
+      "size": 47712
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_11g.prx",
+      "sha256": "3242afa370cb24d54472942a555c98013a7e1ba27e4a35ce825e78f31a9db3d6",
+      "size": 47712
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/lowio.prx",
+      "sha256": "6f26efe1fb3bde1b68b49db97f7e0c5cff95b2dd346c622c7602689c198d2260",
+      "size": 29120
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mcctrl.prx",
+      "sha256": "3bf929d6ffec344f5fc3cb8e66d5277aaf15bf547d9d0ea9c6ba3280d907dd4c",
+      "size": 2864
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/me_wrapper.prx",
+      "sha256": "37d51d3b2759a4383ace8132a54678440afb9275298e0f9c19c81c731803eef5",
+      "size": 7008
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mediaman.prx",
+      "sha256": "74b0ce536bb7d6cc8dec67af867a781e2f6c811eb56ac83f4f1d1baa11227673",
+      "size": 3232
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mediasync.prx",
+      "sha256": "cee7c808a13a0d7faac62d34ee6adf8f101f5a35a2bdcfce0453180e54236c0d",
+      "size": 11264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memab.prx",
+      "sha256": "8a506995be5316afc785a47c088eb1eab171e079b3d29631d5f08aff2a765ee2",
+      "size": 5744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_01g.prx",
+      "sha256": "348686754dbb4e848cdef53e58987d059fe3defd2ad939022bc03bb636026e0d",
+      "size": 5264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_02g.prx",
+      "sha256": "cccf055498f0fb8cce29dea9166aaba3a4513c1ccd6f5401c52fed3725081981",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_03g.prx",
+      "sha256": "a995a623e165d432ba7c71dd534c95326b61a42989f883b1ea3f3cb33affbdb1",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_04g.prx",
+      "sha256": "a995a623e165d432ba7c71dd534c95326b61a42989f883b1ea3f3cb33affbdb1",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_07g.prx",
+      "sha256": "a995a623e165d432ba7c71dd534c95326b61a42989f883b1ea3f3cb33affbdb1",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_09g.prx",
+      "sha256": "a995a623e165d432ba7c71dd534c95326b61a42989f883b1ea3f3cb33affbdb1",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_11g.prx",
+      "sha256": "a995a623e165d432ba7c71dd534c95326b61a42989f883b1ea3f3cb33affbdb1",
+      "size": 5424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_01g.prx",
+      "sha256": "84d38b45ab24d4b1b3cf2be28ebe11e3dd8b96dfb470a3fd4f511ed8801e6e3e",
+      "size": 17552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_02g.prx",
+      "sha256": "8e94fc7ceb26ad0b219ba2bd4d82c43d3d7b18cdf41283bca7dd91ae18b95d20",
+      "size": 18736
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_03g.prx",
+      "sha256": "5c83221e96eac58454396c28c6fcdc85b979bd6df1c87987c56d0014917f0e9f",
+      "size": 19680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_04g.prx",
+      "sha256": "5c83221e96eac58454396c28c6fcdc85b979bd6df1c87987c56d0014917f0e9f",
+      "size": 19680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_07g.prx",
+      "sha256": "5c83221e96eac58454396c28c6fcdc85b979bd6df1c87987c56d0014917f0e9f",
+      "size": 19680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_09g.prx",
+      "sha256": "5c83221e96eac58454396c28c6fcdc85b979bd6df1c87987c56d0014917f0e9f",
+      "size": 19680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_11g.prx",
+      "sha256": "5c83221e96eac58454396c28c6fcdc85b979bd6df1c87987c56d0014917f0e9f",
+      "size": 19680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mgr.prx",
+      "sha256": "a882a48df9092a146e7b0c17536371640f1d8b34410b107dac10163d2ed25995",
+      "size": 24256
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mgvideo.prx",
+      "sha256": "38abeba079cd26940c815b9d1ee72a7ceb48808ffbcbc08244ebab9ad9c25991",
+      "size": 23920
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mlnbridge.prx",
+      "sha256": "4455fcbb7762b3f852d89fc574074ee61f2562721cda25e3f0c3e278af644348",
+      "size": 34768
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mlnbridge_msapp.prx",
+      "sha256": "5ce701fd4384434fa37091a2263c8b0aa3912d4b8cf09befc4457d6771c0b79d",
+      "size": 1776
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/modulemgr.prx",
+      "sha256": "ff0023c17eb52abbadac63fff1a61a862209274f2af405e034bd7514612bde01",
+      "size": 19168
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mp4msv.prx",
+      "sha256": "9e1418a407b4e9d26abd675d147b2c76274d9943520650eedd7f186b4a073e58",
+      "size": 72816
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mpeg.prx",
+      "sha256": "bb52621242fca596434e538d318de505762b74e3b9a090ff7b7c2b593c688a1a",
+      "size": 18160
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mpeg_vsh.prx",
+      "sha256": "62886839654fe40a3c6c9180d74984c2da45d5f0667f258163de5f5f66acc303",
+      "size": 23584
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mpegbase_260.prx",
+      "sha256": "d6bcfa5c1dbfb1828aac37a2ae867421b0dd4b43084b64b772ec42669ecd039a",
+      "size": 4384
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/msaudio.prx",
+      "sha256": "a3517e02cc16eb016a11a9bdc0bee7eb3b5663b6e2a4e4fec2a35407066abf62",
+      "size": 15536
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/msstor.prx",
+      "sha256": "66c0d6aab581983906c4afc9d32a26a21455b7fcba25fc0182fd7aeb016c8f96",
+      "size": 31664
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np.prx",
+      "sha256": "1a8b28caa22f89db6472b371b237b69ce2d6b30f5271d7a143965f51ead2adeb",
+      "size": 11072
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np9660.prx",
+      "sha256": "3b874be688b9bccd600cb77c669d18aec802a07f4484f44244b43f3f98b72759",
+      "size": 23264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_auth.prx",
+      "sha256": "6995f3280c45d4a619a544fd0f5248372f016027b0b1692cc9253c01cedf115e",
+      "size": 9376
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_campaign.prx",
+      "sha256": "8754e60083f4f963a15018072d686767978b73ceb6745780232e6b3da8a78963",
+      "size": 6848
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_commerce2.prx",
+      "sha256": "e431d1b43bf0438aff57967da0bdf74399550f5daaa32058b1a9c0f8e0d7c745",
+      "size": 47872
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_commerce2_regcam.prx",
+      "sha256": "07f303440edc075b9799c814756d96c960be60cbba51b6680924488ade2281f2",
+      "size": 27776
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_commerce2_store.prx",
+      "sha256": "7486a96e971407ac8482d2318f6cc060b65d0961c35fd34a414feb000fef0045",
+      "size": 34224
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_core.prx",
+      "sha256": "df82cb559b74ee91feca0c27132c055c18a8efd96356f48f7aafd7ee307c837e",
+      "size": 2560
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_inst.prx",
+      "sha256": "1232d5675928dca8f6de40390cc716c172a25eb3e3d37c19538cb3416352840e",
+      "size": 1872
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_matching2.prx",
+      "sha256": "59f7a50a9131fd92e7d6946427d9513fe27c18a2a28935c958358dab36a6be28",
+      "size": 83104
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/np_service.prx",
+      "sha256": "c6d17caa4982bd49657852b4740563527809eb5f91ab1ee0d0235592ceddc146",
+      "size": 31936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/npdrm.prx",
+      "sha256": "a5dd2d3cefecc5c4d58017621e94fde4ba30fcd1ceadf762afb48862c80de7f9",
+      "size": 10720
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/openpsid.prx",
+      "sha256": "3c9c71d139b974346448b6b6256423428a00e31b6bda30edf5e42a24fc2d4c7d",
+      "size": 6080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_01g.prx",
+      "sha256": "5acb32c00f085f3f9def8941f30f91fb577d3ad2d358f43e1fbecbdfdce86dd1",
+      "size": 472528
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_02g.prx",
+      "sha256": "f6c032bd44f0bcab8d41fbe3fa95dae99b0176164c0f0bd3da1935e86ffeebd3",
+      "size": 474592
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_03g.prx",
+      "sha256": "b5a70d25e052928e1f3807ee5576a6b665c7d6a9cd7955f3eee7df047a9070a0",
+      "size": 474592
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_04g.prx",
+      "sha256": "3cee74a769db939112038aec225da76375a596d5c168f7445d6f584e1f05e948",
+      "size": 474704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_07g.prx",
+      "sha256": "8ed95deba8f75d1e836f22d8a8fbb27a9a107a57b0fa1378439e2658562d1146",
+      "size": 474704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_09g.prx",
+      "sha256": "80d2ccb942e59edcd551e135839649cc2f639fc58c17ec76adae218a0c957142",
+      "size": 474704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pops_11g.prx",
+      "sha256": "9c27246ba13e98cb51e175c04c9611c801b2333311daee900fa52ab8da3c1bd1",
+      "size": 472640
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/popsman.prx",
+      "sha256": "c4b072f591902a258387883e4df5ae89768b1f20b39dc1b0772675681c757277",
+      "size": 12880
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_01g.prx",
+      "sha256": "d3c6db91d845413997f12458b8b024a2b7fd7708946d15a8625d4dee97631021",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_02g.prx",
+      "sha256": "b1efd2404737648b4f62cf5308a2012804b625ece286085664632c640f0f713b",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_03g.prx",
+      "sha256": "1d1af8f01f183c727fc339a69976eeec940cc88975ff1637bed39dee53d58bf9",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_04g.prx",
+      "sha256": "95e39e0c258c337787546d813b5e4dc29a0f14a023bd4540f9741aad26ccf5d4",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_07g.prx",
+      "sha256": "fb545a630c70066c01f3567d942569700705dd30e7e4eff61db45fe4e1320111",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_09g.prx",
+      "sha256": "668e26a7a08add3d4bbbb2de06ce60bca0cee5dcfbe1a1a1d6685517232b760e",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_11g.prx",
+      "sha256": "ed59e7ed8cc1f49b95473908fb48bed38feef502914a0b9e3557fa6790fdfb85",
+      "size": 18416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/psheet.prx",
+      "sha256": "fe63889f63543bb1557e460c998d23b581013bb1472e557a109c501a48056728",
+      "size": 6704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf.bin",
+      "sha256": "479769274c5d423bc077569b65974f9148942b6f25723a28671dae2463e73f83",
+      "size": 4384
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_02g.bin",
+      "sha256": "29534c03ff68d0ab51e70ceb0f1fcc3ecbdb88e5e647853038b42b0c78869117",
+      "size": 4544
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_03g.bin",
+      "sha256": "71ab9a564cb19b7918c9d231ccd8cffda381fdba4472fa4ee97bcb7ba4f37b10",
+      "size": 4544
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_04g.bin",
+      "sha256": "e63ab66ee77b710c310efe74921f782841702436336bd6b382f83a333ca33013",
+      "size": 4544
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_07g.bin",
+      "sha256": "f2407638e94da5b27b264873859a9ea7d33171c15746faaaa1147a5f8b9fe951",
+      "size": 4576
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_09g.bin",
+      "sha256": "bc6de0b93d165f66de2112135bc5093f2cf3581a7dc0235a2681a82d596f055b",
+      "size": 4576
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspbtcnf_11g.bin",
+      "sha256": "91f39fd56fdad49904c9969c8c42e156c720dae72cad2678ee236130317895a3",
+      "size": 4512
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet.prx",
+      "sha256": "229f544360cf7e989d0e7b3a11f2b7602c4ba77d238e2de9613ce30a6c641b4e",
+      "size": 26608
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc.prx",
+      "sha256": "ba0d2ec5932b5d7f967b3267586e0a9bdce4bc6bf82ec4b9e109817329860605",
+      "size": 18912
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc_auth.prx",
+      "sha256": "4c3def793f563ed46e8a351fccb7c6e7891083464dd28d3832c8aebb81c00ae4",
+      "size": 9360
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc_discover.prx",
+      "sha256": "fa4ff740b1cc03c0bcef16be6f4abda376c672a472fb86a158e38f9b214a58c5",
+      "size": 3552
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc_download.prx",
+      "sha256": "207f28fc170703a6d1876b81e41760001fe6c599887f6ca2a3053cc99be44420",
+      "size": 10336
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc_matching.prx",
+      "sha256": "22ea0c017021bf184385ca6322f58fb0185fdf4ed092cb31bf397f23eb878e0e",
+      "size": 9408
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhoc_transfer_int.prx",
+      "sha256": "d333539bd9277dc88195b7547c836c8d832ee0085479c99c3bbc4b699fee0c63",
+      "size": 5616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_adhocctl.prx",
+      "sha256": "174fae794a0dfc3244d8dae610632cf425a71989b9568dcfc086e9a6723e54b3",
+      "size": 14608
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_apctl.prx",
+      "sha256": "c5a4c37680cda6d0004b41325887683b4638de2876ac243f6e8f9ac39dbcc713",
+      "size": 36560
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_inet.prx",
+      "sha256": "f351787132fd0c2960be062671e08c9fb2c4fb410c624c4fd9a9928c7900f84f",
+      "size": 116144
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_resolver.prx",
+      "sha256": "177abda3b0048e13e0f9cef95b14c4fa007a83097e30dbf84c0e5415ab57b153",
+      "size": 6992
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_upnp.prx",
+      "sha256": "5a6a22c8125fa3d4cc558253d248ce7089f1a9c4701619046b98db5f0df2d714",
+      "size": 20448
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/pspnet_wispr.prx",
+      "sha256": "dd0c99a96e910a919ba40c0e20e9413f7490cc09117ab94f93f9f24c4a2d069e",
+      "size": 7504
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/registry.prx",
+      "sha256": "3a9a87d0d6b95b59932af212b53cdc81a6b0336605e4a071b6e35ba5f433cd57",
+      "size": 17376
+    },
+    {
+      "magic": "unknown",
+      "path": "/kd/resource/impose.rsc",
+      "sha256": "504a9327fc845ba449f7494d90d857096b3d2020d1501c45a127031388194f5e",
+      "size": 113676
+    },
+    {
+      "magic": "unknown",
+      "path": "/kd/resource/me_blimg.img",
+      "sha256": "00add966633223cdfc9c437ae97ea3bab2224f524f0174787df1fb1fa139b74a",
+      "size": 138048
+    },
+    {
+      "magic": "unknown",
+      "path": "/kd/resource/me_sdimg.img",
+      "sha256": "3154fd552f0d8e372df53ae3efeea23ebc3f469593dd99a60deefc6f63cec54f",
+      "size": 147520
+    },
+    {
+      "magic": "unknown",
+      "path": "/kd/resource/me_t2img.img",
+      "sha256": "e7f5d4bfd3e0086e887d54d19fb85802385a7f40e4086649a1ebd58a664f99f6",
+      "size": 391792
+    },
+    {
+      "magic": "unknown",
+      "path": "/kd/resource/meimg.img",
+      "sha256": "127d3a38c7df24f2aaf3221da5959cb663f024512b4bd7c56cbc69b34c14733e",
+      "size": 349200
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/rtc.prx",
+      "sha256": "834bf4073b89e3b54ac3c32822f207a8cfbdc414c7726e07a35c69b67b64c6a8",
+      "size": 12064
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/sc_sascore.prx",
+      "sha256": "490a83295a58d418d0b9f919abbe2cbbb70c0657d08166c9c51fca02fb81fa91",
+      "size": 7632
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/semawm.prx",
+      "sha256": "f3d67d695ab711d2297044150f6d80e7905ee9c4f312eb0468a72ec15d035abd",
+      "size": 5856
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/sircs.prx",
+      "sha256": "6f6b536e998fac364f09110e9314b4cfb313dfba0c5d91cf771407e7ddc37edb",
+      "size": 6656
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/syscon.prx",
+      "sha256": "8d01927806952619c7ff15bc2d01bc2949b60d721eca318aff7d6e614046dbc1",
+      "size": 12400
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/sysmem.prx",
+      "sha256": "4eafd5dbc4c1e671074fb80eb00098d62b0b03f6e2b9b22e466bb88f3db0b8d4",
+      "size": 42592
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/systimer.prx",
+      "sha256": "e03e100b38d8169729631ae89b51675cdfc1cd23b64f8a31eec966757a60813c",
+      "size": 2272
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/threadman.prx",
+      "sha256": "ff584220b5ec59f0d58003c02fee2462e63fd1b670ff517d8f2105040f01fd18",
+      "size": 58080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/umd9660.prx",
+      "sha256": "e94a18d21a1671357cd534a007e0d129c531795b458d0589e43b9ca14c365baa",
+      "size": 21136
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/umdcache.prx",
+      "sha256": "7e29a776255e13ce83c5a2e33fe482e9005bceefd089c71141b3e4ed2d80c66e",
+      "size": 9120
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/umdman.prx",
+      "sha256": "f465d77ad5b3e33e00dde1c0f0bc11c38f3caefec0950f931fd5283989773d8e",
+      "size": 32736
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usb.prx",
+      "sha256": "8210515e92b0eaaa40261e0345023df5d6e3b95d79ab084bacbd567f16133df9",
+      "size": 25024
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usb1seg.prx",
+      "sha256": "ea0c301b1bde8ae16c464dc069d58d3bb968617d757f594d11bee3ae98a7bf5c",
+      "size": 11712
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbacc.prx",
+      "sha256": "af9c3cb9f4400ae2c2e770be083cb12f8a3cb61f81a6c854c1de8624b8d87ea7",
+      "size": 2688
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbcam.prx",
+      "sha256": "8185041cb70c10d9e0ff4679710d80e916ba18e08256e86efd5e7d119743a85f",
+      "size": 21856
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbdmb.prx",
+      "sha256": "36693a820fd4c8f73e7b6e0e225c48c66e11355909cd1fa82968d705b78e52d8",
+      "size": 10032
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbgps.prx",
+      "sha256": "b6444c5253649c00cd486f9de3296caede59eb13db1bb297e3e378ed78e7668b",
+      "size": 15296
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbmic.prx",
+      "sha256": "e86d6a59e88f74d0ac1521b479692e45d262041833d76240f1250d53d3162ac0",
+      "size": 5136
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbpspcm.prx",
+      "sha256": "69b2f8126a7694d9320744fe7938375d1b0e44a8f7d4559ce165f9dc160d2ae5",
+      "size": 11136
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbstor.prx",
+      "sha256": "a1985baf689559a4d354ae44c0733e79b8fd4f2fed2981fc59cd175b2ca0b775",
+      "size": 6768
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbstorboot.prx",
+      "sha256": "e04af88ac0ace8d8a8f44165ca9afb2b3231ae42b13ab7efb346509db5304c11",
+      "size": 4112
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbstormgr.prx",
+      "sha256": "4de73df335d5e80d46b0ce251ca597ffe86e3f960a27d2ea1a208ab9750c1050",
+      "size": 14272
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usbstorms.prx",
+      "sha256": "dac9a1ddee999dc9cf7a84ce8844860a83ead36049ad296740e2b6fdf0cb519b",
+      "size": 14480
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usersystemlib.prx",
+      "sha256": "56563171406121ccfb471f48deae8a0f58df6aa54223d703a15a36079e53b281",
+      "size": 2272
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/utility.prx",
+      "sha256": "2751a54123e265e32d4c2ea8db87f24c42fae06b437d612db732392373289d5e",
+      "size": 22112
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/vaudio.prx",
+      "sha256": "7a196a22ec498282de48cb14e6b09104572a923280d93edcd1147d0c9a6da4c2",
+      "size": 3824
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/videocodec_260.prx",
+      "sha256": "2859c36fcccec57d9df37b7c57d45efa0330a998f740d00124226f71277d825e",
+      "size": 2864
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/vshbridge.prx",
+      "sha256": "d69e94395f76fedd15054498ae418fcbae7ebcf25215007b73394a0e15dc1b49",
+      "size": 8928
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/vshbridge_msapp.prx",
+      "sha256": "6a3b58d09ab0c3ce029ce426114defd8e54de327b0ac63f87b5f15fbe82ab385",
+      "size": 3616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlan.prx",
+      "sha256": "cce38f13090e063000b4f2bef651c1dbd002b09e72ef640f7ea7e968515c167f",
+      "size": 58048
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_01g.prx",
+      "sha256": "d43f28a54d058580d271569e3c9e31842b71dbcbd739cd8da6b9ee21da5c1f5a",
+      "size": 63040
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_02g.prx",
+      "sha256": "0cb49bf97883b0913d72e8cc9592df79f55bc78fd23aa68d1c3e5c4ad54e3696",
+      "size": 68896
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_03g.prx",
+      "sha256": "db5d9edbf3ad7bf510676d5edd8076be1cdaccccee3fbe08e83ac839e762f446",
+      "size": 68896
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_04g.prx",
+      "sha256": "aaa59447dccba5f24495415933e9f5c9c87e9bb556b6a9a294b42fd5512d09b2",
+      "size": 68896
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_07g.prx",
+      "sha256": "6af7d476445d8fe95692de732edcca375c647b74f2b8e424296e4efb8bf51977",
+      "size": 68896
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_09g.prx",
+      "sha256": "fd0fed7a6a709f3736de5b55463e1ca6ada801cffcd5a7b6400d1807d0829c37",
+      "size": 68896
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_01g.dat",
+      "sha256": "b9cb1d601341f474fe0bed2d06ab834a670ac5e71a5e432b317f157d67c40711",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_02g.dat",
+      "sha256": "edd253bd015da11fdef6f008bd1cd400c4c3fc7f2547779759adf5c6073fdc2c",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_03g.dat",
+      "sha256": "e283d1884b4b7e48d775d5394abeec11915f6524553af83d378758eb5b5a9688",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_04g.dat",
+      "sha256": "31981baaf9e6c6b3f045a392ed170cd13af1d771211697f7fa153bfed7b50c8e",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_07g.dat",
+      "sha256": "676c6d9e41eca6ba32dc5325314048d1cd0bcc600fba55cca215e7d6efce10a0",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_09g.dat",
+      "sha256": "b304b1d82476b3774a4039108108a7cf49df5da50458e7c068481a7d157959b0",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/index_11g.dat",
+      "sha256": "e26e2e80bec7b4465430930c461026eb1a21bd83fcf15f5d6e20a3e8ab005901",
+      "size": 496
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/etc/version.txt",
+      "sha256": "118bbea3b95716b9a9cb73c9744963fd293290ef91d7215270a75c0d69b25922",
+      "size": 159
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/adhoc_transfer.prx",
+      "sha256": "c55c60de0066617794f71f04779ff6bda61fe6a301262ced94fb825006f75515",
+      "size": 11008
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/auth_plugin.prx",
+      "sha256": "802f918601cb24c471d534a4f131c308ff8b31751e67f2fb84e33a87901f3867",
+      "size": 6256
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/auto_connect.prx",
+      "sha256": "22ce5ed7921279ac3993e3e775784c3f9a0e4156046bd23a51adde18f2d94273",
+      "size": 4448
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/camera_plugin.prx",
+      "sha256": "d04251cc4f8d6992c26da14c0343fcc2861e39c2789fae06efe6e7af327b3b3e",
+      "size": 72832
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/common_gui.prx",
+      "sha256": "d8f0fedcd51bbf2ddf64b60f7a1ef0242fe6c564f20a8381c73b3613380dd270",
+      "size": 14032
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/common_util.prx",
+      "sha256": "108762feb4c6635e4831d7165a905a2cbbf1750e217e4b4ae177254d90049989",
+      "size": 11024
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/content_browser.prx",
+      "sha256": "e7e4aa3fe8737630434d432e96449a0426690012e95b03ba149e1a530210c06e",
+      "size": 111968
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/dd_helper.prx",
+      "sha256": "fc45e7cd02d3e38ef40db5d670633680234d64bd9627be19219e34470b4cfabd",
+      "size": 81424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/dd_helper_utility.prx",
+      "sha256": "6911afe72c261aa4bf8e9bc0aeaf0bdc534dce96c0d45e6f3dc41de706d76b8a",
+      "size": 35120
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/dialogmain.prx",
+      "sha256": "f5629e2637b8ed131a32225f26c14ee8e6ba5af4a6d6513dba1e1deea81f7e6f",
+      "size": 21104
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/dnas_plugin.prx",
+      "sha256": "3a7c11cdb4f45fa930eecbf905ff1ddd8124584c4d65ed076f900bfc92f621bc",
+      "size": 5072
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/file_parser_base.prx",
+      "sha256": "97d89a5263f47b3c967263b21101921e2168603a198aa1cb1bbb0d8a0c27f32c",
+      "size": 22416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/game_install_plugin.prx",
+      "sha256": "fccae78d43dd9168d89d9264405b2d8575131ac4942bf9b333987b5b7e356f29",
+      "size": 32000
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/game_plugin.prx",
+      "sha256": "9c4d22331da80ebd8a67c3c15d209153c54b9edc407c60ac5232fdbdc4d40cca",
+      "size": 90800
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/htmlviewer_plugin.prx",
+      "sha256": "4e237edb6c733920e7fdc4fa094d2b409913fb465737d336a4d53930cf9e84f9",
+      "size": 65616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/htmlviewer_ui.prx",
+      "sha256": "94022385ecb189150077edd186bc65875d280eaa19a7d913b70e1a981dfbfd6e",
+      "size": 196192
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/htmlviewer_utility.prx",
+      "sha256": "31afd28d51f21967f501163e60e0c29b3a2293db46f7fef4b91836c3ebf06d9f",
+      "size": 35072
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/hvauth_r.prx",
+      "sha256": "ee1f806e7402e529606234a9bbd7099c31154b7f823d0434fd34fd380381cd0b",
+      "size": 4224
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/impose_plugin.prx",
+      "sha256": "b50f202b179c24252ef0f8a87b2a00a27202907bb05db5ebcda12954f4d06143",
+      "size": 4384
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/launcher_plugin.prx",
+      "sha256": "d3f54f32545d616a938144c3d524777f19439ea964731e4393359a6a29143716",
+      "size": 9648
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/lftv_main_plugin.prx",
+      "sha256": "b87ec74e933dd3c0d19c3c3532105cddae8ebb65de46782095b0368ba95d51ad",
+      "size": 163936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/lftv_middleware.prx",
+      "sha256": "7dca3d37c5e5e2071c6bca1e7bb9e938012f82447b650ca979fee007e203f8b5",
+      "size": 154016
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/lftv_plugin.prx",
+      "sha256": "2ce31cf89940d64726e4307a5d99b7c04da0beb448f88adc9ab5a38d31667923",
+      "size": 8816
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/libfont_arib.prx",
+      "sha256": "99b340241c240a6adf8313fe95e56ae12dea3a2949f9939315de6766656e0ad9",
+      "size": 27488
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/libfont_hv.prx",
+      "sha256": "aa73de05f678708e1e3fefe7c324ece3a2e30f20e10afe89e6dbcc23884de24d",
+      "size": 30112
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/libpspvmc.prx",
+      "sha256": "b9f7f316eaefc41e8595e7210ccd7dd49b51db0218ae4e7a807a3843672e12a5",
+      "size": 21648
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/libslim.prx",
+      "sha256": "31932c4e030be8faba1bbd4a7fc0bed494cb78e9b99e70756d5c73420dc92866",
+      "size": 40896
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/libwww.prx",
+      "sha256": "a813ff511946634348c2591e524affb124fc840f5183ddeec8fc37479272d51c",
+      "size": 401696
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/marlindownloader.prx",
+      "sha256": "97d5b3213cf256461bedb391311850802b5dda2b5fcb107868aefbe71667adf3",
+      "size": 10544
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mcore.prx",
+      "sha256": "e783d9c96467c8f964c2aa0617ccf5464bbbc55cf725bb86d9fc05ad96ee32a0",
+      "size": 11680
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mlnapp_proxy.prx",
+      "sha256": "7aaf6d6aca9bfdc79fca6ac4c831049737e6d5b268edd7e5b6c90c8533411095",
+      "size": 31296
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mlnbb.prx",
+      "sha256": "9b4e53bdff0e3e747861fc45cadf3964afa22c7d3b29ebb6efb6624753fbf961",
+      "size": 46640
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mlncmn.prx",
+      "sha256": "9f822d9033f00d1577904ccc5b892f901dff23ea255c6b18e9dfb9942f4eccbc",
+      "size": 95792
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mlnusb.prx",
+      "sha256": "bfc12dbe39ec2432ba1c71c72c1aff42384b3048833e4292cd690da9c493eec6",
+      "size": 18704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/mm_flash.prx",
+      "sha256": "53504637411e9f33f597e3238a8a98bf7b3e1df51ff64ec5b67939b46ea7ec23",
+      "size": 424368
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/msgdialog_plugin.prx",
+      "sha256": "814325f7a5f35e3c0846f8de80169e91182c82d17266fb69fdcd65ad966dfd10",
+      "size": 5808
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/msvideo_main_plugin.prx",
+      "sha256": "5d6cf4c5ae9832bec127335d95496c45ca9783f9f51702545efe9e78b58f9698",
+      "size": 328080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/msvideo_plugin.prx",
+      "sha256": "e5337ec26a99abe061e7650b5ccfd295f1888da2cb5035e21835ef7a91240b8d",
+      "size": 7712
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/music_browser.prx",
+      "sha256": "b2c12b323c3539b1a7390db800c356ba3e561dc2c0a413859c9dd4cefe701fe5",
+      "size": 82864
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/music_main_plugin.prx",
+      "sha256": "67636a0c3b76c5e4aea9535f1e67f9041b42fcd85f6072807db6f1a2ed7762f1",
+      "size": 5968
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/music_parser.prx",
+      "sha256": "55fbe6dcf84007c3c913e1a115d3642f12aed6725e571eac3e5184bc6c83d5c5",
+      "size": 42704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/music_player.prx",
+      "sha256": "38ca9ca3deec1cd768b611faf5ef923bbe645b1dc9fbd5d15501bf10db8155d7",
+      "size": 122480
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netconf_plugin.prx",
+      "sha256": "81aa4be7969b83f81318cdca2f4831e230523cf49922b6812d61cee2ff9875d2",
+      "size": 70048
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netconf_plugin_auto_bfl.prx",
+      "sha256": "0f7a6914497450a6c84a3b01b48fcb08d4c5e7af7f0b7abcd5702c3cbc418fe7",
+      "size": 11872
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netconf_plugin_auto_nec.prx",
+      "sha256": "6224a45b0816c6fb8172db5a71f9083d38cef5c02601dbffe1d80647ab2eba64",
+      "size": 21264
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netfront.prx",
+      "sha256": "ac60c0b7e6896ab2405ba812d99967f6c6f765ac1e8a87432f5d493e201b668f",
+      "size": 574816
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netplay_client_plugin.prx",
+      "sha256": "4702c0efbec11bd47b717b3078f47586fc2f4e3487d7d57e7bc5e3f1c0c6fa6e",
+      "size": 22704
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netplay_server2_utility.prx",
+      "sha256": "f8e748dc319e2685ca1a3c0cb77a5b79a3d1bb2fe878d8663a071e93e57477c3",
+      "size": 10640
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netplay_server_plus_utility.prx",
+      "sha256": "f8f8c71e6628d6238f4dcb8b9ca667778a93dd2a21566729cc7fe3c390fee1fb",
+      "size": 11104
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/netplay_server_utility.prx",
+      "sha256": "7b322fdb1f4392b36392c73bcc151ee12cefbade78183e6790e350c0fb513548",
+      "size": 10464
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/npadmin_plugin.prx",
+      "sha256": "9da622fb7397515cf1127788335e9ae159225f1eb14d416e4b0b376a6c80f819",
+      "size": 91376
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/npinstaller_plugin.prx",
+      "sha256": "c3c3ef1c68927d60dd050b3b69d2cdde2c838f71d6c82234bdb7173809822e44",
+      "size": 45152
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/npsignin_plugin.prx",
+      "sha256": "206654e3a5112ba11914e86da7e182a264391df3773dfaa4501a0ffbea4415d3",
+      "size": 21632
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/npsignup_plugin.prx",
+      "sha256": "88d09cfb1ea01925af2d3e56e85a7df1cf9d873d3e8cb4466f428a16c0e423c6",
+      "size": 124416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_core.prx",
+      "sha256": "9a8cee596fb631a6c91778982cd4cdf02bccf02e6f9f0b9ee848347783a3fd0a",
+      "size": 217424
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_hal_toolbox.prx",
+      "sha256": "6b6542ac7cecc35cea3488d4799084236f5c3dfbf3b955156a596a84089ee8be",
+      "size": 20480
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_launcher_plugin.prx",
+      "sha256": "96cbf08f0a523e7a8a9127d2bbc5d8d192436ddbb456d344e32ab8f8a89b521c",
+      "size": 6784
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_plugin.prx",
+      "sha256": "541215d50a2cc84eada75a219014219a50d0487b3565095371717f198a063bf8",
+      "size": 220816
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_sal.prx",
+      "sha256": "8954bda48c9d7732eb5018c64010ceed0d680e9777b0299edbd68d1dcace5dcb",
+      "size": 7392
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_sdk.prx",
+      "sha256": "e9537b4732f0db3db322f3e9a9ff8890c55e0915cdec1c523dba5e1438c6cdcf",
+      "size": 452464
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/oneseg_sdkcore.prx",
+      "sha256": "a3468df19e57390488a90f1312a44fdc3108e4b1fe59cd89643aa731890400c6",
+      "size": 27728
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/opening_plugin.prx",
+      "sha256": "660283c1990041c5f4cfb133ebcd3e672312922a54eb77f4f64c11d77155d50c",
+      "size": 53632
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/osk_plugin.prx",
+      "sha256": "73a3562edc9f66512b5de68c01b16dccba6d1c600625a2514a023a79144d3dd4",
+      "size": 44208
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/paf.prx",
+      "sha256": "9de359b50b0a1235d888fe49e31a388f0c05ce05e3f77b6fc02b7032b5c6d660",
+      "size": 717936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/pafmini.prx",
+      "sha256": "e6f15aaf9a517eb09746e381ec0db8d80c28b8ce4fd55cb8ef0d69784719bbb5",
+      "size": 424208
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/photo_browser.prx",
+      "sha256": "598de2c65f7fb776983f91e3364c25b313ca1807d6ac73e98d6422ffaa2dbd56",
+      "size": 67952
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/photo_main_plugin.prx",
+      "sha256": "5f193fd655eac12719fdb381e8b37cf82527d2eb69275166076e85dca24c35fd",
+      "size": 5856
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/photo_player.prx",
+      "sha256": "d716a9bc63c39d1ab1e02d8e3d34f19c0194317aee789c24163872c832e3a3dc",
+      "size": 97616
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/premo_plugin.prx",
+      "sha256": "6a152e2dae8ede5d2db5b96f55b8d58f797e65b142f6d9def566fde01ca7a2bc",
+      "size": 82752
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/ps3scan_plugin.prx",
+      "sha256": "e243694a56d52303b07e272d66d23c4a88e83fdec5789aae761ba2c91a81b34d",
+      "size": 10880
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/psn_plugin.prx",
+      "sha256": "817eff1e1f5bbae23ac8487f29bfce93addd45b219b0ac154a42a3e38c3caef8",
+      "size": 22064
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/psn_utility.prx",
+      "sha256": "5b4a418b8d81f6387de8467f2959e60ebb28d2aaa3d83000653b1ed09bee240d",
+      "size": 8512
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/radioshack_plugin.prx",
+      "sha256": "0dcf57acaf34716925fbae38608d82be24ecf0988235b0db003553b2db6a586e",
+      "size": 58080
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/recommend_browser.prx",
+      "sha256": "1d7ed4e8bc5bcb5a50417ec89eabacdf24e4b1f9997203441117d44b4753c0f3",
+      "size": 24480
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/recommend_launcher_plugin.prx",
+      "sha256": "7617c1f89c09b4bcb18bfcada2b2dc4e9d23de0d5a266f0170a1c32786c55959",
+      "size": 6416
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/recommend_main.prx",
+      "sha256": "0ff63737820c6e3766c2648ed6e3e39ae653729be2818b770ee8fcdba8768ece",
+      "size": 5504
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_browser.prx",
+      "sha256": "b2a1e21e973184ce7574caa8b69d74de3a99b07b662045bcf89f88445d9aabcd",
+      "size": 43040
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_common.prx",
+      "sha256": "6664f14a1d9d52f1eb592fbcf42b77963d55e7558786590448f0315072053da6",
+      "size": 49968
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_downloader.prx",
+      "sha256": "487868e64912c3461029a65bd8407d9767176d568791df24313f99924a0d4aff",
+      "size": 28848
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_main_plugin.prx",
+      "sha256": "85be89d73c13f98cb11a507c2bdcc4bef6452bd7a54664870187350d64c1abef",
+      "size": 9808
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_reader.prx",
+      "sha256": "194578222d327099b962f8052d7fd6fb47f10f873862e84c4af09b6cc3062300",
+      "size": 6672
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/rss_subscriber.prx",
+      "sha256": "7c8f6c5171814312f808270115554d6cf34b2debacc5778b912b858ace544b10",
+      "size": 14464
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/savedata_auto_dialog.prx",
+      "sha256": "a45f57393655144b127eb99313420d3573dee4e77913b79bbdb38c107ce85cb7",
+      "size": 47936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/savedata_plugin.prx",
+      "sha256": "659af516b3f11738e2488f7529a4dcdd80267d9dcda0ffbce3262fdec2de6798",
+      "size": 67312
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/savedata_utility.prx",
+      "sha256": "325191b64d0ee1b94b5c559ae8d5357b4b469cccbb1d9fc17b83ed0a43ae03b0",
+      "size": 61744
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/screenshot_plugin.prx",
+      "sha256": "17d7792654468e20e436c587206934f2faf1193ce7a43332acb381063acbaa9a",
+      "size": 69120
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/skype_main_plugin.prx",
+      "sha256": "2316724f89c621104aa3f695cd12a0383667813b9a48055c975c27ffeb406a76",
+      "size": 271152
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/skype_plugin.prx",
+      "sha256": "5f0fc9bbbe920033fc2f7fb82375cc4be204fa20a047d95267b4258c025281fe",
+      "size": 8400
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/skype_skyhost.prx",
+      "sha256": "2aeaeef188d7bdf98e378299da28e7fc8016c6448745c1f8fbf94ba04aa1a1da",
+      "size": 954256
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/skype_ve.prx",
+      "sha256": "d931c96ddeb16c1a0da74114688561037581916a85292f8b47249dbed391c34a",
+      "size": 134384
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/store_browser_plugin.prx",
+      "sha256": "3f23f85a4eef770052536f25283a4304be1664528cd12208b31a029bb4a4027d",
+      "size": 147776
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/store_checkout_plugin.prx",
+      "sha256": "fd38e1f9b835e6f68b90683e1de3ed5b93d1a35e5c7ebccee407258f6bf9db67",
+      "size": 80768
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/store_checkout_utility.prx",
+      "sha256": "442e3141ebf383d08c916eca2d18824641dae52a77da269f17e91edccceac828",
+      "size": 67104
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/subs_plugin.prx",
+      "sha256": "ad8a7184044ecbbef04548b7dfce62521a3a629f796b6c4de3cb4fe24e50d3dd",
+      "size": 11936
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/sysconf_plugin.prx",
+      "sha256": "4c68dcd137c040e21f16fe6c3d3a02d818584c4bc4d37f77be99e7f695dc6716",
+      "size": 89568
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/update_plugin.prx",
+      "sha256": "0af956a2ae2a5db13a4005d680cd0e13a32fe4cb7d04bfe9ef53585b204f8731",
+      "size": 23008
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/video_main_plugin.prx",
+      "sha256": "85f6cd73babaa0439789e1b382c216b1e001aca81985fc7c80bdcb6148c9de07",
+      "size": 144304
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/video_plugin.prx",
+      "sha256": "55786664717c4864a383dfcbe6f4dd4cf0f2da4f9aa17234ccc373f6f94b0d60",
+      "size": 7104
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/visualizer_plugin.prx",
+      "sha256": "e5cd8ba394dc05c8d56df5e57d412084aa31917ae4809d734b600f74a2a3256d",
+      "size": 46288
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/vshmain.prx",
+      "sha256": "d6ad17b2102a65d55ae5506d015cffb19ff98249d178d12b8d79f18f4f443383",
+      "size": 146544
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/01-12.bmp",
+      "sha256": "d370e628d080ff07c765f2d675029f0c8879e82563625f489805c085b63613b3",
+      "size": 74112
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/01-12_03g.bmp",
+      "sha256": "a89fad156af8e0f385c563f1bdcc403ecd953c876db1194c8a1306c4f67921c1",
+      "size": 74112
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/13-27.bmp",
+      "sha256": "da36cfd5fa2065680932499952d317df0cb4527661db60cd5971e4d45e634d04",
+      "size": 135872
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/adhoc_transfer.rco",
+      "sha256": "34d0b1545124ea2d6a3a67f966e152a867f45dccabdf1fcd9a88444f6b8ac27b",
+      "size": 3792
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/auth_plugin.rco",
+      "sha256": "41825bc28125e730f13a1d0c92c150b3218256dd5bde816d2c23de895df0efbe",
+      "size": 1816
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/camera_plugin.rco",
+      "sha256": "6cbb1429a57ee672ebaea5641b9f5c986ea8aa82dee3ecc7302838e079bb7043",
+      "size": 174256
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/common_page.rco",
+      "sha256": "2e4449bcf76300513b058e99aebaf3799e47646f507b8ee59214ba266e6df293",
+      "size": 239
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/content_browser_plugin.rco",
+      "sha256": "858b04ec7d8d0473be01190fac1e824f378c99799d57ad69e2f88aa268fcfc5b",
+      "size": 41248
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/custom_theme.dat",
+      "sha256": "f14d9e94cd89c46f8854cfd9118f1d1c89f995612b7e33ab3b963013091e1fce",
+      "size": 462076
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/dd_helper.rco",
+      "sha256": "2a187e82a18320394528e14adf6cbd84caec8c03e5946266d9c8b6782a2cbced",
+      "size": 86516
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/dnas_plugin.rco",
+      "sha256": "7fae1f382f0f16875c392258988aefe26e5b5f559e2074fc05ad3118be69f029",
+      "size": 34552
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/game_install_plugin.rco",
+      "sha256": "c103cf8ba6b417f7c1886a967d1c186a1efda3b78fd70812d938057cf26de57c",
+      "size": 9672
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/game_plugin.rco",
+      "sha256": "842244c18832ddd1be43e8e6ebd0df7bedee9fcdfa5a250264677d9e3bb17055",
+      "size": 58732
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/gameboot.pmf",
+      "sha256": "a41e209c649b5d3dceea17339915e9ffb6c318505407993dc0a5b68a938ff84d",
+      "size": 200704
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/htmlviewer.res",
+      "sha256": "05a7d2b79cc3ca78373a37c666fe22c878f14f42fdd021284a7d8aa2c552bb84",
+      "size": 140641
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/htmlviewer_plugin.rco",
+      "sha256": "b396a0069d9574236cf515279cceb9b5278858f56f0e9129b391854869105b44",
+      "size": 41752
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/impose_plugin.rco",
+      "sha256": "6c61ee61be80fc095981497eb92003ec8796f47c2b930727409926658eb25406",
+      "size": 69540
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_main_plugin.rco",
+      "sha256": "e7318c33bcfa27797a085d3cc222c6ffe854a331084f9abeddce957735f41fd5",
+      "size": 106236
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univer3in1.rco",
+      "sha256": "4b1837ad7c73baddc9b76bd3bc54818ddd3f114872c99737ae40ea827922235c",
+      "size": 55760
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univer3in1_jp.rco",
+      "sha256": "2ad6ba1b82611c86c15bbc66e2efa7d88d4284594218bfd364ad25af8c781b07",
+      "size": 55728
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univerpanel.rco",
+      "sha256": "e0806b730d54bb99a7d0f81c2423d8fdb1badaf96cb99e7bf7106669d5c7e9cb",
+      "size": 19672
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univerpanel_jp.rco",
+      "sha256": "a5b9abd68721a0100357cc237f28e235db1c992d4e25da0d4b9a6611f679f2e4",
+      "size": 19700
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univertuner.rco",
+      "sha256": "675c976d2d0687e9dc48f0fffd3f304f3d6caff4398a8fe823225f0538caf452",
+      "size": 36832
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_rmc_univertuner_jp.rco",
+      "sha256": "5f7258f5e330ece5feee014b326d7e3cf01918353d7ccb6f2169f03c4e88438c",
+      "size": 37316
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_tuner_jp_jp.rco",
+      "sha256": "cc94cd59cb2f49af8ba84a4f287de55e1c7ff6747e4cbf6e38059e971c0f703d",
+      "size": 17880
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/lftv_tuner_us_en.rco",
+      "sha256": "a23e6f53ce39664753f38b3812c8d8e613c27b947730ab848ea25083f830a542",
+      "size": 21768
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/msgdialog_plugin.rco",
+      "sha256": "6d9aa1345bd318635600077f943a555437c02e8774360d338222e9013615cdf4",
+      "size": 17972
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/msvideo_main_plugin.rco",
+      "sha256": "040331502e458c955d9a0ad26959846498b98fd98b2f8a8c93ee0d8ada78122a",
+      "size": 192396
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/music_browser_plugin.rco",
+      "sha256": "4150fcafc1d720265072e71ea7cef2ce540906005c71f568012601a8e2527afb",
+      "size": 56828
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/music_player_plugin.rco",
+      "sha256": "a9fa85d8ed72f4a4bddc6d0e1e2ead849d763a44c999722316a2ce9d94d82474",
+      "size": 36148
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/netconf_dialog.rco",
+      "sha256": "4fd401955a2a8c2b094e183ea0def710cd097aeb72fb21607e5d51d664ac22a0",
+      "size": 77168
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/netplay_plugin.rco",
+      "sha256": "d61b6efc53a2f3a1e3238e768957bffe1ec77e7518c020c8b356179eb5cfcd02",
+      "size": 17032
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/npadmin_plugin.rco",
+      "sha256": "34b2e0392815df3b6e364b5c1fccb418df5e28fee60d008020889f7d786fa3ff",
+      "size": 96764
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/npinstaller_plugin.rco",
+      "sha256": "8d3a2aa2e07e49d655dc3fe17bdaf17a9881d2743f1e789bd820edef66355023",
+      "size": 19988
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/npsignin_plugin.rco",
+      "sha256": "9164abbe9840b8fb219381cba6b7c1417b7a3baf994710f1c9c3e10332daa00f",
+      "size": 19740
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/npsignup_plugin.rco",
+      "sha256": "cf65c6fb97b084b85596c48eaf03a8735cbefceb89872b031b60bc7d2391acc2",
+      "size": 228760
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/oneseg_plugin.rco",
+      "sha256": "c1780016f93d2a9074435a32950020a43269d0b044b92c5ae7f715c920a5bff5",
+      "size": 358668
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/opening_plugin.rco",
+      "sha256": "0fb457dc83663ae173475dedfa8010931dc8ea4bfb1eca018aced5196f6571f1",
+      "size": 32076
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/osk_plugin.rco",
+      "sha256": "11d8c4e34611f55d21954e88e13512fc64d2acddaf221ef52d1a5c07a8ff01d1",
+      "size": 138424
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/photo_browser_plugin.rco",
+      "sha256": "05673b0d97f8d5519bd7cc903c8fb876aee1928e7b2eba96473ed58a0e22f625",
+      "size": 65356
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/photo_player_plugin.rco",
+      "sha256": "bc4eac744f0135ed185f609e25d93f9be46348555b01a4bb76a4417afa15a850",
+      "size": 69704
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/premo_plugin.rco",
+      "sha256": "82f23270f3e01bcc68e4b36b1a298b717902d3c3e640789eab53e2dff559956c",
+      "size": 64636
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/ps3scan_plugin.rco",
+      "sha256": "1a63ffcba11e2f306cabb085c34fe743a1e2f985423a5d9f5560cecab9ba77c8",
+      "size": 4696
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/psn_plugin.rco",
+      "sha256": "ad04f6d0d82ecfa96d470a107ed9457c324f20dc13e229a835e97f9647bfcfa3",
+      "size": 4768
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/radioshack_plugin.rco",
+      "sha256": "6ad12c65368a6ce94ace436353617e9c8a0837f1ad26c2ce0313c3b70d5fe94d",
+      "size": 47156
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/recommend_browser.rco",
+      "sha256": "48ff4c077f8fae4bd434d47e0aeb72064358ddb8f0e8eee432f25ebb7cae4885",
+      "size": 27888
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/rss_browser_plugin.rco",
+      "sha256": "2dbcc87bfc7e81091326e7f973132e81e40f99ce18d5d835a942f49255f3d976",
+      "size": 63348
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/rss_downloader_plugin.rco",
+      "sha256": "ddb3a8c2ddb1691d9757af17faa88e01e8fc27abefcd63be8f831f5376897cf4",
+      "size": 21688
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/rss_subscriber.rco",
+      "sha256": "a782665eaad107bdbfff930c6e7858d284fbb141d820f6c045fea3e6c27341df",
+      "size": 12412
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/savedata_plugin.rco",
+      "sha256": "007f8cf2254fad54f8c90d30ec699da51fe273e78aea7816ce1b94dca55024f3",
+      "size": 55036
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/savedata_utility.rco",
+      "sha256": "c17fbea0e60a48d8a9348b0037c3d70b07add148479160e49720435a54fef737",
+      "size": 50708
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/screenshot_plugin.rco",
+      "sha256": "c729d97bccffbd64f971d57146bdf3392bca78b650c08dfdfbd43bb8cbc8e5e5",
+      "size": 67364
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/skype_main_plugin.rco",
+      "sha256": "7fc7ceb8a18bede583ac688e6597b9ebce0a813b544feb074a8f159de81eacb8",
+      "size": 309232
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/store_browser_plugin.rco",
+      "sha256": "b9ca1c9daa660be54a9b02bf536d74a21f30531a6c253a91c58f6b2c2aa7715d",
+      "size": 147908
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/store_checkout_plugin.rco",
+      "sha256": "82ee2f99ce326f41fe9e73c891c4020b0ee628040b5d7c368d84f87ca51a146f",
+      "size": 75052
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/subs_plugin.rco",
+      "sha256": "4746fd8565f761b6512aab78d1e96ddbfe93e680fb24dda6bb741e7ea3824d18",
+      "size": 9532
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/sysconf_plugin.rco",
+      "sha256": "e1097d45cc44305959cf26a7d732eb674ab0ab4382dab893f5d9b3cc604d31af",
+      "size": 196768
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/sysconf_plugin_about.rco",
+      "sha256": "baec003084f6072a06df98a30670b3350ca7bc6ddd07561610c988f01c6e6609",
+      "size": 212532
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/system_plugin.rco",
+      "sha256": "183ec1bf1076ce8fa77ce83e5b94b3bf0f043a73b7db37205bb32cdedb27adb3",
+      "size": 89012
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/system_plugin_bg.rco",
+      "sha256": "e99e23f5b459563c24651d77fa2429868b0bda60b447a68aa428531e39ac479e",
+      "size": 8380
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/system_plugin_fg.rco",
+      "sha256": "3da2042c7042faf1d810c970bdb500ce812ea31e548ee9d0d17e57483c1c71dd",
+      "size": 34336
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/topmenu_icon.rco",
+      "sha256": "ef5a1759600ca36b8f1339a06bf0fffb5dbcb16e72d81b8d17b5d14e92e57de2",
+      "size": 227684
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/topmenu_plugin.rco",
+      "sha256": "6d643ef7ab35636e83abee548b0a4371d9f4c12910fb7ed2b46ec0e9b1603dff",
+      "size": 38716
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/update_plugin.rco",
+      "sha256": "83a0109640278b0c1c5151e418435b957347b87dd28c56cf0ee57b512bf18865",
+      "size": 19560
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/video_main_plugin.rco",
+      "sha256": "7a81cf52a29413967d23ac03a1a8add4cb183b94b048aba9cd24547fab9c3d5b",
+      "size": 35148
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/video_plugin_videotoolbar.rco",
+      "sha256": "bfa6e040a072661886a41df6162d542338c7ea5c28c2b400bdb2651131145527",
+      "size": 69032
+    },
+    {
+      "magic": "unknown",
+      "path": "/vsh/resource/visualizer_plugin.rco",
+      "sha256": "c8a6010acf383af0de7c509501b857ba650ea4a39b541d39df0b82e98e96b365",
+      "size": 30260
+    }
+  ],
+  "profile": "01g-661-vsh-predecrypt",
+  "provenance": {
+    "locked_decrypted_profile_digest": "6455c6dac80a433559beb42b43ca85fddbcf243f12acbb9213980e62d6bd787d",
+    "official_sony_661_eboot": {
+      "md5": "6be8878f475ac5b1a499b95ab2f7d301",
+      "psar_offset": "0x577635",
+      "sha256": "dc23a6dabdaed40bbfaad811d1f170346b911ba9750478fe5928d9f10c94f552",
+      "size": 32580549,
+      "url": "http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP"
+    },
+    "psar_payload": {
+      "first16": "505341520300000070ad990101000000",
+      "offset": "0x200",
+      "sha256": "0fdd5915d48a30a8b5d6f32bc343b5cc1c153c9fc8f03050cd641f9bac0189aa",
+      "size": 26848656
+    },
+    "pspdecrypt": {
+      "command": "pspdecrypt.exe -e -O out_extract_only_from_DATA_PSAR_0x200 DATA.from_0x200.PSAR",
+      "tool_path_hint": "../refs/pspdecrypt/pspdecrypt.exe",
+      "tool_sha256": "1a061869bf8ca94c561f7b9b86dd24a9ee60dfb034c6e86d099c01f339893391",
+      "tool_size": 485901
+    },
+    "root_verification": "root independently reproduced full decrypt parity and extraction-only byte equality under ../dumps/firmware661/root_profile_parity_verification and root_wrapped_input_verification",
+    "source_data_psar": {
+      "first16": "d5ffd30469c2611022e6ecd83669925c",
+      "path_hint": "../dumps/firmware661/DATA.PSAR",
+      "sha256": "128dd3ef81f4ee09bf771222bae5027d90cea575deab38bd154c64c18a1a98c4",
+      "size": 26849168
+    }
+  },
+  "schema": "psprecomp.firmware661.predecrypt-profile.v1",
+  "selected_vsh_modules": [
+    {
+      "magic": "~PSP",
+      "path": "/kd/sysmem.prx",
+      "sha256": "4eafd5dbc4c1e671074fb80eb00098d62b0b03f6e2b9b22e466bb88f3db0b8d4",
+      "size": 42592,
+      "source_index": 0
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadcore.prx",
+      "sha256": "cc3793cba954bbf25ba4e1caa00f14daa4e048204ffcadb17c0be2fa99a5f581",
+      "size": 19264,
+      "source_index": 1
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/exceptionman.prx",
+      "sha256": "9ab34b0e06de32238127bef1645ba0a41de716410086f313d4e7b58d1804da48",
+      "size": 2720,
+      "source_index": 2
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/interruptman.prx",
+      "sha256": "8eb651303dfb966f19c365416c477d408d9e984219d507c5bdbb595c62508651",
+      "size": 9392,
+      "source_index": 3
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/threadman.prx",
+      "sha256": "ff584220b5ec59f0d58003c02fee2462e63fd1b670ff517d8f2105040f01fd18",
+      "size": 58080,
+      "source_index": 4
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/dmacman.prx",
+      "sha256": "1648339866f17f0c2c1cb076f8d9596a8d523e259970939fcdb3bd2f2c5b1cf4",
+      "size": 6080,
+      "source_index": 5
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/systimer.prx",
+      "sha256": "e03e100b38d8169729631ae89b51675cdfc1cd23b64f8a31eec966757a60813c",
+      "size": 2272,
+      "source_index": 6
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/iofilemgr.prx",
+      "sha256": "25141a68f343e394136faa6188445e3b609de68c81d28489e67eaed379c93bf9",
+      "size": 15616,
+      "source_index": 7
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/memlmd_01g.prx",
+      "sha256": "348686754dbb4e848cdef53e58987d059fe3defd2ad939022bc03bb636026e0d",
+      "size": 5264,
+      "source_index": 8
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/modulemgr.prx",
+      "sha256": "ff0023c17eb52abbadac63fff1a61a862209274f2af405e034bd7514612bde01",
+      "size": 19168,
+      "source_index": 9
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/init.prx",
+      "sha256": "fb5960c6d8a7fb721ef453041fd6f99c782ec413f63d4c71c055b6ea61998b88",
+      "size": 5776,
+      "source_index": 10
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/loadexec_01g.prx",
+      "sha256": "7dfdf68a555f8cfe144533610402957e7065b50b09227db57ca8da6276ed818d",
+      "size": 47616,
+      "source_index": 11
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/lowio.prx",
+      "sha256": "6f26efe1fb3bde1b68b49db97f7e0c5cff95b2dd346c622c7602689c198d2260",
+      "size": 29120,
+      "source_index": 12
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ge.prx",
+      "sha256": "ddaa389ed7dc7ae04cdd6cec303919fb8c7df77c280e839ea2b3294c48ccee4c",
+      "size": 17376,
+      "source_index": 13
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/idstorage.prx",
+      "sha256": "432ad6752b4fa5633a08086c81729695933df7c25e16fc5585edf1a1ba4847a3",
+      "size": 5360,
+      "source_index": 14
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/syscon.prx",
+      "sha256": "8d01927806952619c7ff15bc2d01bc2949b60d721eca318aff7d6e614046dbc1",
+      "size": 12400,
+      "source_index": 15
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/rtc.prx",
+      "sha256": "834bf4073b89e3b54ac3c32822f207a8cfbdc414c7726e07a35c69b67b64c6a8",
+      "size": 12064,
+      "source_index": 16
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/lfatfs.prx",
+      "sha256": "4640094e54342631201bec1fede90c40468e15bf53f3e440e8701bbc68076cd7",
+      "size": 29280,
+      "source_index": 17
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/clockgen.prx",
+      "sha256": "6b9847fd53846210ada4b1bd67e7b15c9b5a44f7b7c30d27e8f30df6c6ab36b0",
+      "size": 2000,
+      "source_index": 18
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mediaman.prx",
+      "sha256": "74b0ce536bb7d6cc8dec67af867a781e2f6c811eb56ac83f4f1d1baa11227673",
+      "size": 3232,
+      "source_index": 19
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ata.prx",
+      "sha256": "a778366d4d15654a91350fe2bbd0640004238ebb9fb99a9d2d8d00e8ba5b5836",
+      "size": 9536,
+      "source_index": 20
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/umdman.prx",
+      "sha256": "f465d77ad5b3e33e00dde1c0f0bc11c38f3caefec0950f931fd5283989773d8e",
+      "size": 32736,
+      "source_index": 21
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/umd9660.prx",
+      "sha256": "e94a18d21a1671357cd534a007e0d129c531795b458d0589e43b9ca14c365baa",
+      "size": 21136,
+      "source_index": 22
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/isofs.prx",
+      "sha256": "18860065e6748a429a3a7b64c9987abf953b3e834794bddd6cf9565120b1a3e1",
+      "size": 17760,
+      "source_index": 23
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/display_01g.prx",
+      "sha256": "8f7b7eae4e84bff4943f76175266ce53a0c666ad02ed3523cd03243a486c7909",
+      "size": 10208,
+      "source_index": 24
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/ctrl.prx",
+      "sha256": "5eb61f58b324c4f4b5e7bb76ac31219a8a4a726c6f7a0ef0502fd052b0200956",
+      "size": 7616,
+      "source_index": 25
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/led.prx",
+      "sha256": "44f5ba52a633d1c01336685d8a66be9e7a4a7054d9b05cea0a4c0686f1659f3c",
+      "size": 2848,
+      "source_index": 26
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/power_01g.prx",
+      "sha256": "d3c6db91d845413997f12458b8b024a2b7fd7708946d15a8625d4dee97631021",
+      "size": 18416,
+      "source_index": 27
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/msstor.prx",
+      "sha256": "66c0d6aab581983906c4afc9d32a26a21455b7fcba25fc0182fd7aeb016c8f96",
+      "size": 31664,
+      "source_index": 28
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codepage.prx",
+      "sha256": "ad2be933f2c60bf198984cde99ee443acbe0d27e74e128774f4f3531d3d70bfb",
+      "size": 5904,
+      "source_index": 29
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/fatms.prx",
+      "sha256": "b7f453aafdb3f7db327bde885c3a60788046a170ca652498426a85e92ea611d8",
+      "size": 28592,
+      "source_index": 30
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/codec_01g.prx",
+      "sha256": "412b4358ea7b2792caa2133b977be4af89797644959d4603204b533173b498a0",
+      "size": 2960,
+      "source_index": 32
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/audio.prx",
+      "sha256": "238405fc109d587af40c0684b7912709aa9cb6de602060009fb1476f23967f43",
+      "size": 9328,
+      "source_index": 33
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/hpremote_01g.prx",
+      "sha256": "077bcedf0fd55e7f4bf4d8a3f8997fd305185be54e761d5454fffb755a42cece",
+      "size": 6992,
+      "source_index": 34
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/openpsid.prx",
+      "sha256": "3c9c71d139b974346448b6b6256423428a00e31b6bda30edf5e42a24fc2d4c7d",
+      "size": 6080,
+      "source_index": 35
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usb.prx",
+      "sha256": "8210515e92b0eaaa40261e0345023df5d6e3b95d79ab084bacbd567f16133df9",
+      "size": 25024,
+      "source_index": 36
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlan.prx",
+      "sha256": "cce38f13090e063000b4f2bef651c1dbd002b09e72ef640f7ea7e968515c167f",
+      "size": 58048,
+      "source_index": 37
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/wlanfirm_01g.prx",
+      "sha256": "d43f28a54d058580d271569e3c9e31842b71dbcbd739cd8da6b9ee21da5c1f5a",
+      "size": 63040,
+      "source_index": 38
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/registry.prx",
+      "sha256": "3a9a87d0d6b95b59932af212b53cdc81a6b0336605e4a071b6e35ba5f433cd57",
+      "size": 17376,
+      "source_index": 39
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mgr.prx",
+      "sha256": "a882a48df9092a146e7b0c17536371640f1d8b34410b107dac10163d2ed25995",
+      "size": 24256,
+      "source_index": 40
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/msaudio.prx",
+      "sha256": "a3517e02cc16eb016a11a9bdc0bee7eb3b5663b6e2a4e4fec2a35407066abf62",
+      "size": 15536,
+      "source_index": 41
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/chkreg.prx",
+      "sha256": "72663214952efb084ac9a7be702f03d29d4470a3783ff264f4d8cfb22389c73d",
+      "size": 1952,
+      "source_index": 42
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mesg_led_01g.prx",
+      "sha256": "84d38b45ab24d4b1b3cf2be28ebe11e3dd8b96dfb470a3fd4f511ed8801e6e3e",
+      "size": 17552,
+      "source_index": 43
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/semawm.prx",
+      "sha256": "f3d67d695ab711d2297044150f6d80e7905ee9c4f312eb0468a72ec15d035abd",
+      "size": 5856,
+      "source_index": 44
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/amctrl.prx",
+      "sha256": "2db6dcee9613e7b4e9ded0ca3f2cdb0bec21c6efb09b85b4a75466865393c64e",
+      "size": 3808,
+      "source_index": 45
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/npdrm.prx",
+      "sha256": "a5dd2d3cefecc5c4d58017621e94fde4ba30fcd1ceadf762afb48862c80de7f9",
+      "size": 10720,
+      "source_index": 46
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/iofilemgr_dnas.prx",
+      "sha256": "b01ed59c27712cb624899a0ceab84c3511bfee09da2bb0ab4a4fea04c06dffac",
+      "size": 4384,
+      "source_index": 47
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/chnnlsv.prx",
+      "sha256": "7a5d21ca78112367d16be01eb81d1a39f91f8898fdac1fefe6a040ab22e32ff8",
+      "size": 3312,
+      "source_index": 50
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/utility.prx",
+      "sha256": "2751a54123e265e32d4c2ea8db87f24c42fae06b437d612db732392373289d5e",
+      "size": 22112,
+      "source_index": 51
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/me_wrapper.prx",
+      "sha256": "37d51d3b2759a4383ace8132a54678440afb9275298e0f9c19c81c731803eef5",
+      "size": 7008,
+      "source_index": 53
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/vaudio.prx",
+      "sha256": "7a196a22ec498282de48cb14e6b09104572a923280d93edcd1147d0c9a6da4c2",
+      "size": 3824,
+      "source_index": 54
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/impose_01g.prx",
+      "sha256": "f3192cb58333bc969dbfab8595e25964b228165ce9ef800ba78d32b3c0f66327",
+      "size": 27552,
+      "source_index": 55
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/avcodec.prx",
+      "sha256": "bfc904d541fea466c9c2ae134ab28864c62790cf78dd1000189fef3b46fe23f4",
+      "size": 11856,
+      "source_index": 57
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/vshbridge.prx",
+      "sha256": "d69e94395f76fedd15054498ae418fcbae7ebcf25215007b73394a0e15dc1b49",
+      "size": 8928,
+      "source_index": 58
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/mediasync.prx",
+      "sha256": "cee7c808a13a0d7faac62d34ee6adf8f101f5a35a2bdcfce0453180e54236c0d",
+      "size": 11264,
+      "source_index": 59
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/usersystemlib.prx",
+      "sha256": "56563171406121ccfb471f48deae8a0f58df6aa54223d703a15a36079e53b281",
+      "size": 2272,
+      "source_index": 62
+    },
+    {
+      "magic": "~PSP",
+      "path": "/kd/libatrac3plus.prx",
+      "sha256": "1d3f87dd1c112d455b55e49c4700693273eb4eb74db72d5d8238d3cb20b9668e",
+      "size": 10544,
+      "source_index": 69
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/paf.prx",
+      "sha256": "9de359b50b0a1235d888fe49e31a388f0c05ce05e3f77b6fc02b7032b5c6d660",
+      "size": 717936,
+      "source_index": 70
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/common_gui.prx",
+      "sha256": "d8f0fedcd51bbf2ddf64b60f7a1ef0242fe6c564f20a8381c73b3613380dd270",
+      "size": 14032,
+      "source_index": 71
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/common_util.prx",
+      "sha256": "108762feb4c6635e4831d7165a905a2cbbf1750e217e4b4ae177254d90049989",
+      "size": 11024,
+      "source_index": 72
+    },
+    {
+      "magic": "~PSP",
+      "path": "/vsh/module/vshmain.prx",
+      "sha256": "d6ad17b2102a65d55ae5506d015cffb19ff98249d178d12b8d79f18f4f443383",
+      "size": 146544,
+      "source_index": 75
+    }
+  ]
+}

@@ -10,6 +10,8 @@ These files turn the decisions in `PLAN.md` into implementation contracts:
 - `CACHE_VISIBILITY.md`: authoritative memory/cache value semantics.
 - `DYNAMIC-CODE.md`: PRX templates, instances, mutation, and native shards.
 - `TIMING.md`: shared cycle ruler, scheduling, and deterministic promotion.
+- `CP0_CONFIG.md`: bounded CP0 Config seed-read tranche and adjacent
+  rd24/CACHE evidence limits.
 - `COSIM_ORACLE.md`: engine lockstep and independent oracle roles.
 - `JPCSP_ORACLE.md`: pinned Jpcsp capability, authority, and qualification
   gates for test and LLE boot use.

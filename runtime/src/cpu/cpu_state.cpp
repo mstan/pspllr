@@ -131,10 +131,14 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
          left.ll_valid == right.ll_valid &&
          left.ll_address == right.ll_address &&
+         left.cp0_status_readback_hazard ==
+             right.cp0_status_readback_hazard &&
          left.interrupt_control_valid == right.interrupt_control_valid &&
          left.interrupt_control_enabled == right.interrupt_control_enabled &&
          left.cop0.status == right.cop0.status &&
          left.cop0.cause == right.cop0.cause &&
+         left.cop0.config == right.cop0.config &&
+         left.cop0.config_valid == right.cop0.config_valid &&
          left.cop0.epc == right.cop0.epc &&
          left.cop0.error_epc == right.cop0.error_epc &&
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&

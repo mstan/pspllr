@@ -246,6 +246,12 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("mfc0_cause", 0x40006800, (RT,), vectors=v(0x40006800),
         **COP0_TRANSFER_EXEC),
+    # Main CP0 Config is admitted only when an explicit reviewed profile seed
+    # made CpuState::cop0.config valid. The 20260728 PSP-1000/6.60ME profile
+    # accepts rd16 as cp0-config identity evidence; cold/reset values, ME
+    # state, kernel semantics, and cache geometry remain outside that scope.
+    Row("mfc0_config", 0x40008000, (RT,), ("main",),
+        vectors=v(0x40008000), **COP0_TRANSFER_EXEC),
     Row("mfc0_epc", 0x40007000, (RT,), vectors=v(0x40007000),
         **COP0_TRANSFER_EXEC),
     Row("mfc0_ebase", 0x4000C800, (RT,), vectors=v(0x4000C800),
@@ -285,8 +291,13 @@ ROWS = [
         readiness="recognized_unimplemented", vectors=v(0x40004800)),
     Row("mtc0_count", 0x40804800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40804800)),
-    Row("mtc0_status", 0x40806000, (RT,),
-        readiness="recognized_unimplemented", vectors=v(0x40806000)),
+    # Executable only as a guarded runtime tranche: the interpreter accepts
+    # Main-core reboot handoff writes exactly of the form
+    # Status := old & 0xffbffff9, with no pending IP bits, no delay slot, no
+    # live LL reservation, and raw Status.KSU=0 before/after. Broader Status
+    # writes remain fail-closed in the interpreter under HW-CP0-001.
+    Row("mtc0_status", 0x40806000, (RT,), vectors=v(0x40806000),
+        **COP0_TRANSFER_EXEC),
     Row("mtc0_cause", 0x40806800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40806800)),
     Row("mtc0_ebase", 0x4080C800, (RT,),

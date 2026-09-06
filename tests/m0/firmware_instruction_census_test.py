@@ -167,16 +167,20 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 7000636,
+            "executable": 7000846,
             "metadata_only": 0,
-            "recognized_unimplemented": 116426,
-            "unknown": 1158714,
+            "recognized_unimplemented": 116269,
+            "unknown": 1158661,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
              for name in ("add", "addi", "sub")},
             {"add": 2843, "addi": 94335, "sub": 1369})
         self.assertEqual(report["mnemonics"]["sync"], 1027)
+        # 157 exact Status-transfer encodings now advertise bounded interpreter
+        # support. This metadata count does not qualify every dynamic context.
+        self.assertEqual(report["mnemonics"]["mtc0_status"], 157)
+        self.assertEqual(report["mnemonics"]["mfc0_config"], 53)
         self.assertEqual(
             {name: report["mnemonics"][name]
             for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},

@@ -4,6 +4,22 @@ This is the active recovery sequence approved on 2026-09-05. `PLAN.md` retains
 the architectural contracts; its historical foundation journal is archived
 under `docs/history/`. Central Beads owns live issue status.
 
+## Active goal: first real XMB frame
+
+`beads-fv2s` tracks the active user goal: one documented command must display
+a recognizable firmware-rendered XMB frame, save the framebuffer image, and
+save an execution report that identifies the inputs and reproduces the result
+on another run. Kernel services remain guest firmware operations. Isolated
+graphics checks establish intermediate mechanisms; they do not satisfy this
+goal. Core interaction and homebrew launch/return follow the first-frame gate.
+
+Astra orchestrates bounded GPT-5.5/high tasks, reviews their evidence and
+changes independently, and reproduces their tests and original failure probes.
+The active work proceeds together on reached CPU semantics, pre-kernel input
+derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
+their exact unresolved behavior; compilation coverage and optimization do not
+hold interpreter machine integration.
+
 ## Current executable checkpoint
 
 The SHIPPING `psp-runtime` executable composes the shared interpreter,
@@ -24,17 +40,50 @@ entire local Flash0 inventory against the committed profile, verifies the
 the build tree, and invokes the native executable by absolute path. It never
 copies firmware into the repository or patches its code.
 
-Current result: six instructions retire from `0x88600000`; the next fetched
-word is `0x409a6000` (`MTC0 k0,Status`) at `0x88600018`. The shared interpreter
-reports recognized-but-unimplemented semantics. `HW-CP0-001` owns this exact
-blocker. This is real firmware execution, not completed boot or M1.5 handoff
-validation. The Status seed is an explicit exploratory sample (default zero),
-not a claimed hardware reset value. No a0/a1 boot descriptors, kernel UIDs,
-module objects or syscall results are synthesized.
+Current result: 634,299 instructions retire from `0x88600000` and stop before
+`0x886029a8`, the first caller boot-descriptor read. The original firmware
+establishes its stack and clears BSS `[0x88612e40, 0x886399a1)` through its
+own memset routine. The two unchanged `MTC0 Status` writes retire under the
+bounded semantics in [CP0_STATUS.md](CP0_STATUS.md). The Status seed remains
+an explicit exploratory sample (default zero), not a measured hardware reset
+value. No kernel services or kernel object state have been synthesized.
 
-The recipe has a future stop boundary at `0x8860001c`. Once the Status write
-is implemented, that boundary prevents silently running into a later handoff
-whose inputs are not yet derived. It is not the current observed stop.
+The declared boundary prevents consuming unspecified boot arguments. The
+next integration is the audited pre-kernel input layout and real reboot
+SysMem/LoadCore producer; [BOOT_LAYOUT_DERIVATION.md](BOOT_LAYOUT_DERIVATION.md)
+records its derivations and unresolved seeds. This is real firmware execution,
+not completed boot or hardware-validated M1.5 handoff. No frame exists yet.
+
+The explicit `-Recipe reboot-producer` experiment currently supplies decrypted
+ELF module files to a pre-decrypt consumer that requires `~PSP`/`~SCE` wrappers.
+Its 468 scheduler steps end on the reset path: SysMem magic `0x464c457f` is
+rejected with `0x80020148`, the branch at `0x886055b8` enters reset, and the
+load at `0x886056d0` reaches `0xbc100040`. This is an input-contract rejection,
+not evidence that canonical boot reached SysMem. This remains a rejection
+regression; do not accept reset MMIO to disguise it.
+
+A valid PSAR container was recovered from the existing `DATA.PSAR` at offset
+`0x200`. Independent extraction reproduced all 404 wrapped files, and independent
+full decryption rebuilt the exact locked Flash0 profile. The explicit
+`-Recipe reboot-producer -ModuleInput encrypted` recipe passes wrapper-format
+validation. With no Config seed it stops at `0x88600b10` after 4,120 steps;
+with explicit Main Config `0x480`, it reaches `CACHE 0x14` at `0x88600b30`
+after 4,128 steps. Reproduce the most advanced producer checkpoint with:
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput encrypted -ConfigSeed 0x480
+```
+
+This loop precedes KIRK command 8, which removes per-console module personalization. Update-package wrappers are format-correct but their
+personalization contract is still being resolved. No reset-path or kernel
+handoff success is inferred from these intermediate checkpoints.
+
+An isolated original-SysMem diagnostic, with native in-memory relocation and
+explicit callback options, reaches `MemoryProtectInit`: 206 scheduler steps
+without an endpoint, or 227 with an explicitly assumed existing RAM mode 1.
+The latter rejects the protection write of `0xcccccccc` to `0xbc000000` at
+`0x8800a33c`. This establishes a real firmware consumer for bounded device
+work; the isolated callback does not establish canonical handoff success.
 
 ## Reports and input interface
 
@@ -42,7 +91,9 @@ whose inputs are not yet derived. It is not the current observed stop.
 word/address, initial-state evidence, input identities, physical-memory and
 cache hashes, and the last 128 instruction attempts with their actual fetch,
 load and store observations. Sequence numbers and dropped-record counts make
-retention explicit. Observation does not fetch again or flush caches.
+retention explicit. The legacy `retired_instructions` field counts scheduler
+instruction steps, including architectural exception entry; the report states
+this through `instruction_count_semantics`. Observation does not fetch again or flush caches.
 `dispatch_misses.log` explicitly records that compiled dispatch is inactive;
 an empty list is not a compiled-coverage claim. `run-identity.json` records
 the executable hash, source revision/dirty flag, manifest hash and exact argv.
@@ -62,8 +113,23 @@ including hard links, must be rejected without modifying the inputs.
 The UTF-8 `psprecomp.boot-handoff.v1` line protocol accepts one `profile`
 SHA-256, one quoted `recipe`, one `entry` address and one `status` word with
 quoted evidence. Each `image` record gives virtual address, byte size, SHA-256,
-quoted path and quoted evidence. Optional `gpr` records supply index, value and
-evidence; optional `stop_before` supplies an aligned PC and evidence. Strings
+quoted path and quoted evidence. An isolated-debug `prx` record has the same
+fields followed by `reboot` and a flat relocated-segment SHA-256; the native
+loader verifies raw bytes, relocates in memory, verifies that digest, and
+records the canonical relocated image identity. It binds no imports.
+Optional `gpr` records supply index, value and
+evidence; optional `stop_before` supplies an aligned PC and evidence. Optional
+`interrupt_control 0|1 "evidence"` seeds the separate interrupt-admission latch;
+without it, the latch remains invalid until guest MTIC. Optional
+`config VALUE "evidence"` seeds an explicit CP0 Config word; otherwise Config
+reads remain unqualified. `ram_configuration VALUE "evidence"` attaches the
+bounded RAM-mode endpoint described in [MMIO.md](MMIO.md); it requires low bits
+`01`, permits only reasserting the complete seeded word, and leaves every
+other register or mode transition unsupported. Neither is a reset-value claim.
+`seed32 ADDRESS VALUE
+"evidence"` initializes aligned pre-kernel RAM words only when their installed
+value is zero, with physical duplicates rejected and every seed recorded. Seeds
+are not a post-boot mutation or kernel-service seam. Strings
 use C++ `std::quoted` escaping. Unknown, duplicate and trailing fields reject.
 Images are verified from the bytes actually installed; physical-alias overlaps
 reject. Unspecified CPU storage is exposed as such, not hardware provenance.
@@ -80,12 +146,14 @@ manifests are developer-supplied experiments, not validated boot profiles.
    and evidence; execute real SysMem/LoadCore/ThreadMan/Init. Kernel gate: idle
    thread, timer IRQ and guest syscall round trip. Module order comes from the
    selected boot configuration. Guest-loaded code may execute interpreted.
-3. Implement storage/device seams and real PRX lifecycle; load, start, exit and
-   relaunch a small homebrew through firmware. Original media inputs remain
-   immutable; guest writes use private images/overlays.
-4. In parallel, connect display latching to guest-time events and build the
-   software GE from captured/replayable command subsets. Image ladder: timed
-   CPU framebuffer, GE microtest, firmware-driven homebrew, real VSH frame.
+3. Implement storage/device behavior and real PRX lifecycle required by the
+   selected VSH module path. Original media inputs remain immutable; guest
+   writes use private images/overlays. Homebrew launch/return is an intermediate
+   diagnostic when useful, not a prerequisite for the first XMB frame.
+4. Connect display latching to guest-time events and build the software GE for
+   command subsets actually reached. Timed CPU framebuffers and GE microtests
+   validate mechanisms; the completion gate remains a real VSH frame displayed
+   and saved by the canonical interpreter command.
 5. Reach core XMB navigation and homebrew launch/return. This unlocks commercial
    game work; exhaustive categories, suspend/resume, network features,
    full-speed operation and audiovisual polish are separate later gates.
@@ -116,4 +184,4 @@ post-link inspection qualify the probe package, not CPU semantics. The probe
 only applies the reboot mask to its entry Status and restores that entry.
 An unchanged readback cannot prove writability of bits it did not exercise.
 No live PSP capture has been obtained for this package; the production
-`MTC0 Status` gate remains open.
+broader `MTC0 Status` write/hazard qualification remains open.

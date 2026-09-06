@@ -56,6 +56,9 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".ll_valid";
   } else if (left.ll_address != right.ll_address) {
     result.field = prefix + ".ll_address";
+  } else if (left.cp0_status_readback_hazard !=
+             right.cp0_status_readback_hazard) {
+    result.field = prefix + ".cp0_status_readback_hazard";
   } else if (left.interrupt_control_valid !=
              right.interrupt_control_valid) {
     result.field = prefix + ".interrupt_control_valid";
@@ -66,6 +69,10 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.status";
   } else if (left.cop0.cause != right.cop0.cause) {
     result.field = prefix + ".cop0.cause";
+  } else if (left.cop0.config != right.cop0.config) {
+    result.field = prefix + ".cop0.config";
+  } else if (left.cop0.config_valid != right.cop0.config_valid) {
+    result.field = prefix + ".cop0.config_valid";
   } else if (left.cop0.epc != right.cop0.epc) {
     result.field = prefix + ".cop0.epc";
   } else if (left.cop0.error_epc != right.cop0.error_epc) {

@@ -1,0 +1,392 @@
+﻿"""Tests for the structural pre-kernel boot-layout derivation helper."""
+
+from __future__ import annotations
+
+import json
+import hashlib
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[2]
+FIRMWARE_ROOT = ROOT.parent / "dumps/firmware661/out"
+PSPBTCNF = FIRMWARE_ROOT / "F0/kd/pspbtcnf.bin"
+REBOOT = FIRMWARE_ROOT / "PSARDUMPER/reboot_01g.bin"
+EXTRACT_ONLY_F0 = ROOT.parent / "dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0"
+PREDECRYPT_PROFILE = ROOT / "profiles/01g-661-predecrypt.json"
+
+
+def read_u32(data: bytes, offset: int) -> int:
+    return int.from_bytes(data[offset:offset + 4], "little")
+
+
+def sign_extend16(value: int) -> int:
+    value &= 0xFFFF
+    return value - 0x10000 if value & 0x8000 else value
+
+
+def decode_lui_addiu(data: bytes, base: int, lui_address: int, addiu_address: int) -> int:
+    lui = read_u32(data, lui_address - base)
+    addiu = read_u32(data, addiu_address - base)
+    if (lui >> 26) != 0x0F or (addiu >> 26) != 0x09:
+        raise RuntimeError("BSS-boundary address pair is no longer LUI/ADDIU")
+    register = (lui >> 16) & 0x1F
+    if ((addiu >> 21) & 0x1F) != register or ((addiu >> 16) & 0x1F) != register:
+        raise RuntimeError("BSS-boundary address pair changed register")
+    return (((lui & 0xFFFF) << 16) + sign_extend16(addiu)) & 0xFFFFFFFF
+
+
+def run_derivation(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "tools/boot/derive_boot_layout.py"), *args],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
+def copy_selected_predecrypt_modules(destination: Path) -> None:
+    profile = json.loads(PREDECRYPT_PROFILE.read_text(encoding="utf-8"))
+    for record in profile["selected_vsh_modules"]:
+        relative = record["path"].lstrip("/")
+        target = destination / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(EXTRACT_ONLY_F0 / relative, target)
+
+
+def main() -> int:
+    if not PSPBTCNF.is_file() or not REBOOT.is_file():
+        print("locked firmware unavailable; boot layout derivation NOT VALIDATED")
+        return 77
+
+    with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-") as directory:
+        output = Path(directory) / "recipe.json"
+        completed = subprocess.run(
+            [sys.executable, str(ROOT / "tools/boot/derive_boot_layout.py"),
+             "--output", str(output)],
+            cwd=ROOT,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if completed.returncode != 0:
+            raise RuntimeError(completed.stderr)
+        recipe = json.loads(output.read_text(encoding="utf-8"))
+
+    if recipe["schema"] != "psprecomp.boot-layout.v1":
+        raise RuntimeError("unexpected boot-layout schema")
+    if recipe["enabled_as_default"]:
+        raise RuntimeError("incomplete structural recipe must not be enabled by default")
+    if recipe["review_status"] != "structural_pending_runtime_boundary_input_installation":
+        raise RuntimeError("recipe must remain pending until runtime boundary inputs are reproduced")
+    if recipe["recipe"] != "01g-661-reboot-sysmem-loadcore-producer-v1":
+        raise RuntimeError("unexpected recipe name")
+
+    reboot = REBOOT.read_bytes()
+    bss_start = decode_lui_addiu(reboot, 0x88600000, 0x8860298C, 0x88602990)
+    bss_end = decode_lui_addiu(reboot, 0x88600000, 0x88602994, 0x88602998)
+    if (bss_start, bss_end, bss_end - bss_start) != (0x88612E40, 0x886399A1, 0x26B61):
+        raise RuntimeError("independent signed ADDIU decode of reboot BSS bounds changed")
+    if recipe["raw_reboot_derivations"]["bss_clear"]["end"] != "0x886399a1":
+        raise RuntimeError("helper did not preserve signed ADDIU decode for BSS end")
+    if recipe["local_reboot_store_destinations"]["bss_clear_end"] != "0x886399a1":
+        raise RuntimeError("local reboot BSS clear end is wrong")
+
+    btcnf = PSPBTCNF.read_bytes()
+    expected_header = {
+        "magic": 0x0F803001,
+        "devkit": 0x06060110,
+        "mode_offset": 0x40,
+        "mode_count": 7,
+        "module_offset": 0x120,
+        "module_count": 76,
+        "string_offset": 0xAA0,
+        "end_offset": 0xFD0,
+    }
+    actual_header = {
+        "magic": read_u32(btcnf, 0x00),
+        "devkit": read_u32(btcnf, 0x04),
+        "mode_offset": read_u32(btcnf, 0x10),
+        "mode_count": read_u32(btcnf, 0x14),
+        "module_offset": read_u32(btcnf, 0x20),
+        "module_count": read_u32(btcnf, 0x24),
+        "string_offset": read_u32(btcnf, 0x30),
+        "end_offset": read_u32(btcnf, 0x34),
+    }
+    if actual_header != expected_header:
+        raise RuntimeError(f"independent pspbtcnf header parse changed: {actual_header!r}")
+
+    mode0 = [read_u32(btcnf, 0x40 + i * 4) for i in range(8)]
+    if mode0 != [76, 1, 2, 0, 0, 0, 0, 0]:
+        raise RuntimeError(f"unexpected VSH mode record: {mode0!r}")
+    if btcnf[expected_header["string_offset"]] != 0:
+        raise RuntimeError("pspbtcnf string-pool sentinel moved")
+    first_real_string_end = btcnf.index(0, expected_header["string_offset"] + 1)
+    first_real_string = btcnf[expected_header["string_offset"] + 1:first_real_string_end].decode("ascii")
+    if first_real_string != "/kd/sysmem.prx":
+        raise RuntimeError(f"unexpected first pspbtcnf string: {first_real_string!r}")
+    config = recipe["raw_reboot_derivations"]["config_file_destination"]
+    if config["address"] != "0x88613370" or config["copied_mode_string"] != "/kd/sysmem.prx":
+        raise RuntimeError(f"unexpected reboot config destination derivation: {config!r}")
+    if recipe["reboot_info_fields"]["+0x38 configFile"] != "0x88613370":
+        raise RuntimeError("reboot_info+0x38 must point at the copied config destination")
+    selected = 0
+    for index in range(expected_header["module_count"]):
+        flags = read_u32(btcnf, expected_header["module_offset"] + index * 0x20 + 8)
+        if flags & 1:
+            selected += 1
+    if selected != 61 or recipe["selected_mode"]["selected_descriptor_count"] != 61:
+        raise RuntimeError("VSH selected descriptor count changed")
+
+    descriptors = recipe["boot_module_descriptors"]
+    first, second, last = descriptors[0], descriptors[1], descriptors[-1]
+    if (first["psp_path"], first["raw_size"], first["attr"], first["buffer_address"]) != (
+            "/kd/sysmem.prx", 87956, "0x00000100", "0x88800000"):
+        raise RuntimeError(f"unexpected SysMem descriptor: {first!r}")
+    if first["raw_magic"] != "ELF" or first["raw_input_contract"].find("known negative") < 0:
+        raise RuntimeError(f"SysMem descriptor must record the current decrypted-ELF negative input: {first!r}")
+    if (second["psp_path"], second["raw_size"], second["attr"], second["buffer_address"]) != (
+            "/kd/loadcore.prx", 36580, "0x00000100", "0x888157c0"):
+        raise RuntimeError(f"unexpected LoadCore descriptor: {second!r}")
+    if second["raw_magic"] != "ELF":
+        raise RuntimeError(f"LoadCore descriptor must record current decrypted ELF input: {second!r}")
+    if last["psp_path"] != "/vsh/module/vshmain.prx" or last["attr"] != "0x00000103":
+        raise RuntimeError(f"unexpected final VSH descriptor: {last!r}")
+    if (read_u32(btcnf, expected_header["module_offset"] + descriptors[-1]["source_index"] * 0x20 + 8) & 0x00FF0000) != 0x00040000:
+        raise RuntimeError("independent descriptor class-mask check changed")
+    if any("dummy_anchor" in item["psp_path"] for item in descriptors):
+        raise RuntimeError("VSH descriptors should not include non-selected dummy anchors")
+
+    contract = recipe["module_input_contract"]
+    if not contract["current_raw_elf_module_buffers_known_negative"]:
+        raise RuntimeError("current Flash0 module buffers must be marked as a known-negative producer input")
+    if contract["observed_negative_frontier"]["reset_error"] != "0x80020148":
+        raise RuntimeError(f"unexpected raw-ELF negative frontier: {contract!r}")
+    if contract["accepted_wrappers"] != ["~PSP", "~SCE"]:
+        raise RuntimeError(f"unexpected reboot wrapper contract: {contract!r}")
+    encrypted = recipe["available_encrypted_sources"]
+    data_psar = encrypted["data_psar"]
+    if data_psar["present"]:
+        if (data_psar["size"], data_psar["sha256"], data_psar["first16"]) != (
+                26849168,
+                "128dd3ef81f4ee09bf771222bae5027d90cea575deab38bd154c64c18a1a98c4",
+                "d5ffd30469c2611022e6ecd83669925c"):
+            raise RuntimeError(f"unexpected DATA.PSAR inventory: {data_psar!r}")
+        if data_psar["magic"] != "unknown:d5ffd304" or data_psar["literal_magic_scan"]["~PSP"] != -1:
+            raise RuntimeError(f"DATA.PSAR must remain recorded as not directly usable ~PSP input: {data_psar!r}")
+        if (data_psar["psar_payload_offset"], data_psar["psar_payload_size"], data_psar["psar_payload_sha256"], data_psar["psar_payload_first16"]) != (
+                "0x200", 26848656,
+                "0fdd5915d48a30a8b5d6f32bc343b5cc1c153c9fc8f03050cd641f9bac0189aa",
+                "505341520300000070ad990101000000"):
+            raise RuntimeError(f"DATA.PSAR payload inventory changed: {data_psar!r}")
+    tables = encrypted["psardumper_file_tables"]
+    if not any(table.get("references_sysmem") and table.get("references_loadcore") for table in tables):
+        raise RuntimeError("PSARDUMPER file tables must identify SysMem and LoadCore numeric PSAR records")
+    if encrypted["file_table_module_numbers"]["flash0:/kd/sysmem.prx"] != "00481":
+        raise RuntimeError("SysMem PSAR file-table number changed")
+    official = encrypted["official_sony_661_eboot"]
+    if (official["md5"], official["sha256"], official["psar_offset"], official["psar_payload_sha256"]) != (
+            "6be8878f475ac5b1a499b95ab2f7d301",
+            "dc23a6dabdaed40bbfaad811d1f170346b911ba9750478fe5928d9f10c94f552",
+            "0x577635",
+            "0fdd5915d48a30a8b5d6f32bc343b5cc1c153c9fc8f03050cd641f9bac0189aa"):
+        raise RuntimeError(f"official EBOOT provenance changed: {official!r}")
+    extracted = encrypted["extract_only_flash0"]
+    if extracted["present"]:
+        sample_magic = {sample["path"].replace("\\", "/").split("/F0/")[-1]: sample.get("magic")
+                        for sample in extracted["samples"] if sample["present"]}
+        if sample_magic.get("kd/sysmem.prx") != "~PSP" or sample_magic.get("kd/loadcore.prx") != "~PSP":
+            raise RuntimeError(f"extraction-only samples are not valid wrappers: {extracted!r}")
+        predecrypt = extracted["predecrypt_profile"]
+        if (not predecrypt.get("valid") or predecrypt.get("selected_count") != 61 or
+                predecrypt.get("flash0_file_count") != 404 or
+                predecrypt.get("sha256") != "3ac7da624245da0472a9f032001f549bd870af8c1b0233d63b85edffd7458b96"):
+            raise RuntimeError(f"pre-decrypt profile inventory is not bound to the recovered source: {predecrypt!r}")
+        if (predecrypt["source_data_psar_sha256"], predecrypt["psar_payload_sha256"],
+                predecrypt["pspdecrypt_tool_sha256"], predecrypt["locked_decrypted_profile_digest"]) != (
+                "128dd3ef81f4ee09bf771222bae5027d90cea575deab38bd154c64c18a1a98c4",
+                "0fdd5915d48a30a8b5d6f32bc343b5cc1c153c9fc8f03050cd641f9bac0189aa",
+                "1a061869bf8ca94c561f7b9b86dd24a9ee60dfb034c6e86d099c01f339893391",
+                "6455c6dac80a433559beb42b43ca85fddbcf243f12acbb9213980e62d6bd787d"):
+            raise RuntimeError(f"pre-decrypt profile provenance changed: {predecrypt!r}")
+    pspdecrypt = encrypted["pspdecrypt"]
+    if not pspdecrypt["exe"]["present"]:
+        raise RuntimeError("pspdecrypt.exe is required to document the extraction-only path")
+    if not pspdecrypt["main_source"]["matches"] or not pspdecrypt["psar_source"]["matches"]:
+        raise RuntimeError("pspdecrypt extraction-only source evidence is missing")
+
+    sysmem_words = {
+        int(item["offset"], 16): item["value"]
+        for item in recipe["expected_reboot_store_map"]["sysMemOpt_words_before_SysMem_callback"]
+    }
+    expected_sysmem = {
+        0x00: "0x00000000",
+        0x04: "0x88000000",
+        0x08: "0x00000000",
+        0x0C: "0x00000003",
+        0x10: "0x00000006",
+        0x14: "0x00000000",
+        0x18: "0x00000002",
+        0x50: "0x88604e84",
+        0x54: "0x00008ee4",
+        0x58: "0x886134f0",
+        0x60: "0x02000000",
+        0x64: "0x00000000",
+    }
+    for offset, value in expected_sysmem.items():
+        if sysmem_words[offset] != value:
+            raise RuntimeError(f"unexpected sysMemOpt {offset:#x}: {sysmem_words[offset]}")
+
+    audit = recipe["boundary_prerequisite_audit"]["required_before_entry_0x88605088"]
+    required_kinds = {item["kind"] for item in audit}
+    if not {"zeroed_reboot_bss", "loader_callback_globals", "raw_module_buffers"} <= required_kinds:
+        raise RuntimeError("boundary prerequisite audit is incomplete")
+    callback_item = next(item for item in audit if item["kind"] == "loader_callback_globals")
+    callback_writes = [(item["address"], item["value"]) for item in callback_item["writes"]]
+    if callback_writes != [
+            ("0x88612b88", "0x88600d3c"),
+            ("0x88612b8c", "0x88601620"),
+            ("0x88612b90", "0x8860178c"),
+            ("0x88612b94", "0x88601844"),
+            ("0x88612b98", "0x88601858")]:
+        raise RuntimeError(f"unexpected loader callback globals: {callback_writes!r}")
+
+    native_records = recipe["native_runtime_integration_record_v1"]["records"]
+    native_kinds = [record["kind"] for record in native_records]
+    if native_kinds != [
+            "raw_image", "generated_struct_layout", "zero_fill",
+            "generated_word_writes", "flash0_module_buffers"]:
+        raise RuntimeError(f"unexpected producer native record kinds: {native_kinds!r}")
+    if any(record["kind"] == "prx" for record in native_records):
+        raise RuntimeError("producer runtime records must not preinstall relocated PRX output")
+    flash0_record = next(record for record in native_records if record["kind"] == "flash0_module_buffers")
+    if flash0_record.get("known_negative") is not True or flash0_record.get("expected_by_reboot") != "~PSP/~SCE wrapper bytes":
+        raise RuntimeError(f"flash0 module record must be explicit known-negative evidence: {flash0_record!r}")
+    struct_layout = next(record for record in native_records if record["kind"] == "generated_struct_layout")
+    struct_names = {item["name"] for item in struct_layout["guest_ranges"]}
+    if "config_file_destination" not in struct_names:
+        raise RuntimeError("producer layout must include the copied config destination")
+    protect_layout = next(item for item in struct_layout["guest_ranges"] if item["name"] == "protect_entries")
+    if protect_layout["size"] != 0 or protect_layout.get("enabled") is not False:
+        raise RuntimeError(f"protect entries must remain disabled pending stride audit: {protect_layout!r}")
+    zero_fill = next(record for record in native_records if record["kind"] == "zero_fill")
+    if zero_fill["guest_address"] != "0x88612e40" or zero_fill["size"] != 0x26B61:
+        raise RuntimeError(f"unexpected BSS zero-fill record: {zero_fill!r}")
+    seed_writes = next(record for record in native_records if record["kind"] == "generated_word_writes")
+    if ("0x88612b88", "0x88600d3c") not in [
+            (item["address"], item["value"]) for item in seed_writes["writes"]]:
+        raise RuntimeError("native seed32 records do not include loader callback globals")
+    prx_records = recipe["isolated_debug_prx_records_v1"]
+    if len(prx_records) != 2:
+        raise RuntimeError("expected exactly two isolated debug prx records")
+    if not all("expected_flat_segment_sha256" in record for record in prx_records):
+        raise RuntimeError("isolated debug prx records must use the flat relocated segment digest oracle")
+    if not all(record["manifest_line"].startswith("prx ") for record in prx_records):
+        raise RuntimeError("isolated debug prx records must include proposed manifest lines")
+    if any("\\" in record["manifest_line"] for record in prx_records):
+        raise RuntimeError("isolated debug manifest lines must use forward-slash paths for std::quoted")
+    if not all('"' in record["manifest_line"] and record["path"].replace("\\", "/") in record["manifest_line"] for record in prx_records):
+        raise RuntimeError("isolated debug manifest lines must quote absolute forward-slash paths")
+    if any("relocated" in record.get("path", "").lower() for record in native_records):
+        raise RuntimeError("native records must not reference relocated firmware copies")
+
+    if EXTRACT_ONLY_F0.is_dir():
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-encrypted-") as directory:
+            encrypted_output = Path(directory) / "recipe.json"
+            completed = subprocess.run(
+                [sys.executable, str(ROOT / "tools/boot/derive_boot_layout.py"),
+                 "--module-input-root", str(EXTRACT_ONLY_F0),
+                 "--output", str(encrypted_output)],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            if completed.returncode != 0:
+                raise RuntimeError(completed.stderr)
+            encrypted_recipe = json.loads(encrypted_output.read_text(encoding="utf-8"))
+        encrypted_contract = encrypted_recipe["module_input_contract"]
+        if encrypted_contract["current_raw_elf_module_buffers_known_negative"]:
+            raise RuntimeError("verified extraction-only module root must not be marked as raw-ELF negative")
+        if encrypted_contract["valid_predecrypt_input_status"] != "format_and_provenance_valid_predecrypt_module_inputs_available":
+            raise RuntimeError(f"unexpected encrypted module root status: {encrypted_contract!r}")
+        binding = encrypted_contract["predecrypt_profile_binding"]
+        if not binding["exact_selected_match"] or binding["selected_verified_count"] != 61:
+            raise RuntimeError(f"encrypted inputs were not bound to the pinned profile: {binding!r}")
+        if binding["profile_sha256"] != "3ac7da624245da0472a9f032001f549bd870af8c1b0233d63b85edffd7458b96":
+            raise RuntimeError(f"runtime evidence is missing pinned pre-decrypt profile digest: {binding!r}")
+        if encrypted_contract["crypto_frontier"]["status"] != "format_valid_wrappers_reach_pre_KIRK_cache_maintenance_cmd8_contract_unresolved":
+            raise RuntimeError(f"encrypted recipe must retain unresolved KIRK frontier evidence: {encrypted_contract!r}")
+        encrypted_first, encrypted_second = encrypted_recipe["boot_module_descriptors"][:2]
+        if (encrypted_first["raw_magic"], encrypted_first["raw_size"], encrypted_first["raw_sha256"]) != (
+                "~PSP", 42592, "4eafd5dbc4c1e671074fb80eb00098d62b0b03f6e2b9b22e466bb88f3db0b8d4"):
+            raise RuntimeError(f"unexpected encrypted SysMem descriptor: {encrypted_first!r}")
+        if (encrypted_second["raw_magic"], encrypted_second["raw_size"], encrypted_second["raw_sha256"]) != (
+                "~PSP", 19264, "cc3793cba954bbf25ba4e1caa00f14daa4e048204ffcadb17c0be2fa99a5f581"):
+            raise RuntimeError(f"unexpected encrypted LoadCore descriptor: {encrypted_second!r}")
+        if encrypted_contract["selected_module_status"]["selected_present_count"] != 61:
+            raise RuntimeError("encrypted module root must cover all selected VSH modules")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-predecrypt-mutated-") as directory:
+            root = Path(directory) / "F0"
+            copy_selected_predecrypt_modules(root)
+            sysmem = root / "kd/sysmem.prx"
+            data = bytearray(sysmem.read_bytes())
+            data[0x10] ^= 1
+            sysmem.write_bytes(data)
+            failed = run_derivation("--module-input-root", str(root))
+            if failed.returncode == 0 or "pre-decrypt profile inventory" not in failed.stderr:
+                raise RuntimeError("mutated selected wrapper was admitted as a valid pre-decrypt input")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-predecrypt-missing-") as directory:
+            root = Path(directory) / "F0"
+            copy_selected_predecrypt_modules(root)
+            (root / "kd/loadcore.prx").unlink()
+            failed = run_derivation("--module-input-root", str(root))
+            if failed.returncode == 0 or "pre-decrypt profile inventory" not in failed.stderr:
+                raise RuntimeError("missing selected wrapper was admitted as a valid pre-decrypt input")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-predecrypt-malformed-") as directory:
+            profile = Path(directory) / "bad-profile.json"
+            profile.write_text('{"schema":"wrong"}\n', encoding="utf-8")
+            failed = run_derivation("--module-input-root", str(EXTRACT_ONLY_F0),
+                                    "--predecrypt-profile", str(profile))
+            if failed.returncode == 0 or "pre-decrypt profile inventory does not match the pinned reviewed file digest" not in failed.stderr:
+                raise RuntimeError("malformed pre-decrypt profile was admitted")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-predecrypt-paired-tamper-") as directory:
+            root = Path(directory) / "F0"
+            copy_selected_predecrypt_modules(root)
+            sysmem = root / "kd/sysmem.prx"
+            data = bytearray(sysmem.read_bytes())
+            data[0x10] ^= 1
+            sysmem.write_bytes(data)
+            profile_data = json.loads(PREDECRYPT_PROFILE.read_text(encoding="utf-8"))
+            tampered = next(item for item in profile_data["selected_vsh_modules"]
+                            if item["path"] == "/kd/sysmem.prx")
+            tampered["sha256"] = hashlib.sha256(bytes(data)).hexdigest()
+            bad_profile = Path(directory) / "matching-tampered-profile.json"
+            bad_profile.write_text(json.dumps(profile_data, indent=2, sort_keys=True) + "\n",
+                                   encoding="utf-8")
+            failed = run_derivation("--module-input-root", str(root),
+                                    "--predecrypt-profile", str(bad_profile))
+            if failed.returncode == 0 or "pre-decrypt profile inventory does not match the pinned reviewed file digest" not in failed.stderr:
+                raise RuntimeError("paired wrapper/profile tamper was admitted")
+
+    protect_probe = subprocess.run(
+        [sys.executable, str(ROOT / "tools/boot/derive_boot_layout.py"),
+         "--protect", "0x88100000:0x1000:0x20"],
+        cwd=ROOT, text=True, capture_output=True, check=False)
+    if protect_probe.returncode == 0 or "nonempty protect entries are not enabled" not in protect_probe.stderr:
+        raise RuntimeError("nonempty protect entries must fail closed until stride normalization is audited")
+
+    print("boot layout derivation validated against independently parsed firmware inputs")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

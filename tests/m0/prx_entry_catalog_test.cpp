@@ -397,14 +397,14 @@ void firmware_threadman_discovery_frontier() {
 
   // Post-inline-integer-tranche accounting at budget 200. Every root plans;
   // 105 reach full static completion; the only decode-gate obstructions left
-  // are MTC0 writes to Cause/Status, which stay recognized-unimplemented
-  // under HW-IRQ-001/HW-CP0-001; and the six residual stops are gated-row
-  // stops (CACHE, delay-slot BREAK, non-13 CFC0) that remain
+  // are MTC0 Cause writes under HW-IRQ-001. Status is interpreter-only: root
+  // 137 now reaches the unchanged emitter rejection at 0x88014428. The seven
+  // residual stops (including CACHE and non-13 COP0 controls) remain
   // discovery-frontier work rather than decode holes.
   constexpr std::size_t kCompletedRoots = 105U;
   constexpr std::size_t kUnplannedRoots = 0U;
-  constexpr std::size_t kResidualStops = 6U;
-  constexpr std::size_t kGateBlockedRoots = 58U;
+  constexpr std::size_t kResidualStops = 7U;
+  constexpr std::size_t kGateBlockedRoots = 57U;
   const auto parse_gate_word =
       [](const std::string& diagnostic) -> std::optional<std::uint32_t> {
         const auto at = diagnostic.find("decode gate at ");
@@ -464,16 +464,19 @@ void firmware_threadman_discovery_frontier() {
       // Stops that are not decode-gate rejections: emitter-slice or
       // gated-row work, accounted so it cannot recur silently.
       ++residual_stops;
+      if (index == 137U) {
+        check(sweep_run.diagnostic.find("outside the general Main block slice at 0x88014428 word 0x40836000") != std::string::npos,
+              "interpreter-only Status write unexpectedly gained compiled admission");
+      }
       continue;
     }
     ++gate_blocked;
     // Every remaining decode-gate obstruction must be an MTC0 write to the
-    // hardware-queued Cause (13) or Status (12) state register. Anything
+    // hardware-queued Cause (13) state register. Anything
     // else is new information and fails loudly.
     const bool is_gated_mtc0_write = ((*word >> 26U) & 0x3fU) == 0x10U &&
                                      ((*word >> 21U) & 0x1fU) == 4U &&
-                                     ((*word >> 11U) & 0x1fU) >= 12U &&
-                                     ((*word >> 11U) & 0x1fU) <= 13U &&
+                                     ((*word >> 11U) & 0x1fU) == 13U &&
                                      (*word & 0x7ffU) == 0U;
     if (!is_gated_mtc0_write) {
       ++unexpected_blockers;
@@ -490,7 +493,7 @@ void firmware_threadman_discovery_frontier() {
       completed + gate_blocked + unplanned_roots + residual_stops;
   check(completed == kCompletedRoots && gate_blocked == kGateBlockedRoots &&
             unexpected_blockers == 0U &&
-            blocking_registers.size() > 1U &&
+            blocking_registers == std::set<std::uint32_t>{13U} &&
             unplanned_roots == kUnplannedRoots &&
             residual_stops == kResidualStops &&
             accounted == catalog.entries.size(),

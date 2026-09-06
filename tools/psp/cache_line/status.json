@@ -1,0 +1,13 @@
+{
+  "schema": "psprecomp.probe-status.v1",
+  "probe_id": "HW-CACHE-001-old-cache-line",
+  "review_status": "not_ready_superseded",
+  "do_not_execute": true,
+  "replacement": "../allegrex_cache_probe",
+  "date": "2026-09-06",
+  "reason": [
+    "This package used standard MIPS CACHE selector naming as its operation contract.",
+    "Allegrex firmware sources and PSP developer records require a replacement selector contract for 0x01, 0x03, 0x14, and hit-calibration selectors.",
+    "The existing static-inspection.json is historical evidence for that stale package, not permission to execute it."
+  ]
+}

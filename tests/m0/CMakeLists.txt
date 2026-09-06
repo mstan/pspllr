@@ -52,6 +52,12 @@ target_link_libraries(psprecomp-address-map-test PRIVATE psprecomp::machine-prof
 target_compile_features(psprecomp-address-map-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-address-map-test)
 
+add_executable(psprecomp-aes128-test aes128_test.cpp)
+target_link_libraries(psprecomp-aes128-test PRIVATE psprecomp::aes128)
+target_compile_features(psprecomp-aes128-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-aes128-test)
+add_test(NAME psprecomp-aes128 COMMAND psprecomp-aes128-test)
+
 add_executable(psprecomp-isa-fixture isa_fixture.cpp)
 target_link_libraries(psprecomp-isa-fixture PRIVATE psprecomp::allegrex_isa)
 target_compile_features(psprecomp-isa-fixture PRIVATE cxx_std_17)
@@ -118,6 +124,13 @@ target_link_libraries(psprecomp-machine-memory-test PRIVATE
   psprecomp::machine-memory)
 target_compile_features(psprecomp-machine-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-machine-memory-test)
+
+add_executable(psprecomp-mmio-memory-test mmio_memory_test.cpp)
+target_link_libraries(psprecomp-mmio-memory-test PRIVATE
+  psprecomp::machine-memory psprecomp::cpu-executor)
+target_compile_features(psprecomp-mmio-memory-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-mmio-memory-test)
+add_test(NAME psprecomp-mmio-memory COMMAND psprecomp-mmio-memory-test)
 
 add_executable(psprecomp-compiled-runtime-test
   compiled_runtime_test.cpp
@@ -514,11 +527,13 @@ psprecomp_m0_test_warnings(psprecomp-cpu-branch-general-bridge-test)
 if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
+      psprecomp-aes128-test
       psprecomp-isa-fixture
       psprecomp-prx-loader-test
       psprecomp-prx-entry-catalog-test
       psprecomp-cpu-executor-test
       psprecomp-machine-memory-test
+      psprecomp-mmio-memory-test
       psprecomp-compiled-runtime-test
       psprecomp-compiled-registry-test
       psprecomp-compiled-dispatcher-test
@@ -648,6 +663,12 @@ add_test(
   NAME psprecomp-firmware-instruction-census
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/firmware_instruction_census_test.py")
+add_test(
+  NAME psprecomp-boot-layout-derivation
+  COMMAND "${Python3_EXECUTABLE}"
+          "${CMAKE_CURRENT_SOURCE_DIR}/boot_layout_derivation_test.py")
+set_tests_properties(psprecomp-boot-layout-derivation
+  PROPERTIES SKIP_RETURN_CODE 77)
 add_test(
   NAME psprecomp-cp0-status-probe
   COMMAND "${Python3_EXECUTABLE}"

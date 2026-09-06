@@ -17,6 +17,8 @@ target_link_libraries(psp-runtime PRIVATE
   psprecomp::machine-profile
   psprecomp::machine-memory
   psprecomp::cpu-executor
+  psprecomp::prx-loader
+  psprecomp::prx-image-identity
   psprecomp::sha256)
 target_link_libraries(psp-runtime PRIVATE psprecomp::warnings)
 psprecomp_register_target(psp-runtime ROLE SHIPPING)
@@ -31,4 +33,9 @@ if(BUILD_TESTING)
       "${PROJECT_SOURCE_DIR}/tests/m0/boot_firmware_test.py"
       "$<TARGET_FILE:psp-runtime>")
   set_tests_properties(psprecomp-boot-firmware-frontier PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(NAME psprecomp-boot-encrypted-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/../tests/m0/boot_firmware_test.py"
+      "$<TARGET_FILE:psp-runtime>" --encrypted)
+  set_tests_properties(psprecomp-boot-encrypted-frontier PROPERTIES SKIP_RETURN_CODE 77)
 endif()

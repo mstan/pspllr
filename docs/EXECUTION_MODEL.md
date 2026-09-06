@@ -911,10 +911,21 @@ Measured against the same corpus, blocked roots fell **66 to 20** and planned
 roots rose 12,885 to 12,931 with zero unattributed; threadman.prx plans all
 169 catalog roots with 104 full closures. The remainder is exactly the
 non-lowering population: hardware-gated rows (`cache` 7 under HW-CACHE-001,
-one non-13 `cfc0` and one non-13 `ctc0` word plus `mtc0_status`/`mfc0_count`
-under HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the parked PLAN section-8
+one non-13 `cfc0` and one non-13 `ctc0` word plus broad `mtc0_status`
+contexts/`mfc0_count` under HW-COP0CTL-001/HW-CP0-001/HW-TIME-001) and the
+parked PLAN section-8
 block-shape decisions (delay-slot `break` 6, delay-slot `sync` 1, window-
 exhausted 2).
+
+The CP0 Status reboot-mask tranche promotes `MTC0 Status` to executable ISA
+metadata but only the interpreter owns its runtime semantics. The admitted
+write is `Status := old & 0xffbffff9` on the Main core with raw KSU=0
+before/after, no delay slot, no live LL reservation, and no pending `Cause.IP`
+bits. It updates `pending_exception` from the resulting `EXL|ERL` bits and
+sets a local readback-hazard marker only when the Status value changes, so
+later `MFC0 Status` reads remain fail-closed while the marker is set until
+Allegrex's CP0 hazard clear path is qualified. See
+`docs/CP0_STATUS.md`; `HW-CP0-001` remains open for every broader Status write.
 
 The block-shape tranche then resolves the parked section-8 decisions.
 SYSCALL/BREAK become legal branch delay slots: the exception enters with EPC

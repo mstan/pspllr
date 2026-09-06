@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the locked firmware and run its real reboot prefix in psp-runtime."""
+"""Verify locked firmware and run reviewed boot handoff recipes in psp-runtime."""
 
 from __future__ import annotations
 
@@ -10,18 +10,28 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "profile"))
+sys.path.insert(0, str(ROOT / "tools" / "boot"))
 import profile_tool  # noqa: E402
+import derive_boot_layout  # noqa: E402
 
 REBOOT_SIZE = 77320
 REBOOT_SHA256 = "89a0a8e97fd32c3087e1f183857a7b2180ed67004be22ad4b441530e9f8238f4"
 REBOOT_ENTRY = 0x88600000
+REBOOT_ARGUMENT_READ = 0x886029A8
 REBOOT_PREFIX = (
     0x401A6000, 0x3C1BFFBF, 0x377BFFF9, 0x035BD024,
     0x241B0000, 0x035BD025, 0x409A6000,
 )
+KERNEL_RAM_START = 0x88000000
+KERNEL_RAM_END = 0x8A000000
+MAX_SEED32 = 4096
+MAX_BOOT_IMAGES = 256
+PRODUCER_RECIPE = "01g-661-reboot-sysmem-loadcore-producer-v1"
+PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 
 
 def wire_string(value: str) -> str:
@@ -34,19 +44,55 @@ def write_json(path: Path, value: object) -> None:
     path.write_bytes(profile_tool.canonical_bytes(value))
 
 
-def prepare(output: Path, status_seed: int) -> Path:
-    profile = profile_tool.validate_profile(
-        profile_tool.read_canonical_json(ROOT / "profiles" / "01g-661.json"))
-    flash0 = ROOT.parent / "dumps" / "firmware661" / "out" / "F0"
-    inventory = profile_tool.inventory_flash0(flash0)
-    if profile_tool.build_profile(inventory) != profile:
-        raise ValueError("local Flash0 inventory differs from the locked 01g/6.61 profile")
+def parse_int(value: str) -> int:
+    return int(value, 0)
+
+
+def u32(value: int) -> int:
+    return value & 0xFFFFFFFF
+
+
+def hex32(value: int) -> str:
+    return f"0x{u32(value):08x}"
+
+
+def parse_hex32(value: str) -> int:
+    return int(value, 16) if value.startswith("0x") else int(value, 0)
+
+
+def check_u32(value: int, name: str) -> int:
+    if not 0 <= value <= 0xFFFFFFFF:
+        raise ValueError(f"{name} must be a 32-bit value")
+    return value
+
+
+def read_reboot_image(flash0: Path) -> tuple[Path, bytes]:
     reboot = flash0.parent / "PSARDUMPER" / "reboot_01g.bin"
     data = reboot.read_bytes()
     if len(data) != REBOOT_SIZE or hashlib.sha256(data).hexdigest() != REBOOT_SHA256:
         raise ValueError("local reboot image differs from the reviewed 01g/6.61 input")
     if struct.unpack_from("<7I", data) != REBOOT_PREFIX:
         raise ValueError("reboot entry instructions differ from independent prefix evidence")
+    return reboot, data
+
+
+def prepare_prefix(output: Path, status_seed: int) -> Path:
+    profile = profile_tool.validate_profile(
+        profile_tool.read_canonical_json(ROOT / "profiles" / "01g-661.json"))
+    flash0 = ROOT.parent / "dumps" / "firmware661" / "out" / "F0"
+    inventory = profile_tool.inventory_flash0(flash0)
+    if profile_tool.build_profile(inventory) != profile:
+        raise ValueError("local Flash0 inventory differs from the locked 01g/6.61 profile")
+    reboot, data = read_reboot_image(flash0)
+    # The original entry establishes its stack and enters reboot main at
+    # +0x2950. That prologue saves caller arguments, clears Status and BSS,
+    # then first reads the caller's descriptor at +0x29a8. Pin both control
+    # transfer and the input consumer before extending the executable prefix.
+    continuation = (0x0000D821, 0x3C1D8880, 0x27BDFFC0, 0x3C028860,
+                    0x24422950, 0x00400008, 0x00000000)
+    if (struct.unpack_from('<7I', data, 0x1C) != continuation or
+            struct.unpack_from('<I', data, 0x29A8)[0] != 0x8E230040):
+        raise ValueError('reboot continuation or first argument read changed')
     if not 0 <= status_seed <= 0xFFFFFFFF or status_seed & 0x18:
         raise ValueError("Status seed must be a 32-bit kernel-mode sample")
     profile_digest = profile_tool.machine_profile_digest(profile)
@@ -57,19 +103,17 @@ def prepare(output: Path, status_seed: int) -> Path:
         "exact 01g/6.61 reboot image; uOFW src/reboot/main.c _start; "
         "local entry words independently checked"
     )
-    # This prefix does not read a0..a3 or any boot argument RAM. A future CPU
-    # admission must not silently advance into the still-unspecified handoff.
     boundary_evidence = (
-        "end of qualified entry prefix; a0/a1 boot descriptors and device state "
+        "first boot-argument read; a0/a1 boot descriptors and device state "
         "need provenance before extending this recipe; HW-BOOT-001"
     )
     lines = [
         "psprecomp.boot-handoff.v1",
         f"profile {profile_digest}",
-        'recipe "01g-661-reboot-prefix-v1"',
+        f"recipe {wire_string(PREFIX_RECIPE)}",
         f"entry 0x{REBOOT_ENTRY:08x}",
         f"status 0x{status_seed:08x} {wire_string(status_evidence)}",
-        f"stop_before 0x{REBOOT_ENTRY + 28:08x} {wire_string(boundary_evidence)}",
+        f"stop_before 0x{REBOOT_ARGUMENT_READ:08x} {wire_string(boundary_evidence)}",
         f"image 0x{REBOOT_ENTRY:08x} {REBOOT_SIZE} {REBOOT_SHA256} "
         f"{wire_string(reboot.as_posix())} {wire_string(image_evidence)}",
     ]
@@ -78,7 +122,7 @@ def prepare(output: Path, status_seed: int) -> Path:
     manifest.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
     write_json(output / "handoff-evidence.json", {
         "schema": "psprecomp.boot-evidence.v1",
-        "recipe": "01g-661-reboot-prefix-v1",
+        "recipe": PREFIX_RECIPE,
         "profile_sha256": profile_digest,
         "firmware_sha256": REBOOT_SHA256,
         "entry": REBOOT_ENTRY,
@@ -87,7 +131,7 @@ def prepare(output: Path, status_seed: int) -> Path:
         "images": [{"path": str(reboot), "sha256": REBOOT_SHA256,
                     "size": REBOOT_SIZE, "address": REBOOT_ENTRY,
                     "evidence": image_evidence}],
-        "stop_before": REBOOT_ENTRY + 28,
+        "stop_before": REBOOT_ARGUMENT_READ,
         "boundary_evidence": boundary_evidence,
         "boot_complete": False,
         "hardware_validated_handoff": False,
@@ -97,19 +141,347 @@ def prepare(output: Path, status_seed: int) -> Path:
     return manifest
 
 
+def ensure_ram_range(address: int, size: int, label: str) -> None:
+    if size < 0:
+        raise ValueError(f"negative range size for {label}")
+    end = address + size
+    if address < KERNEL_RAM_START or end > KERNEL_RAM_END or end < address:
+        raise ValueError(f"{label} range outside 01g kernel RAM: {hex32(address)} size {size}")
+
+
+def ranges_overlap(left: tuple[int, int], right: tuple[int, int]) -> bool:
+    return left[0] < right[1] and right[0] < left[1]
+
+
+def add_seed32(seeds: dict[int, tuple[int, str]], address: int, value: int, evidence: str) -> None:
+    check_u32(address, "seed address")
+    check_u32(value, "seed value")
+    if address & 3:
+        raise ValueError(f"unaligned seed32 address {hex32(address)}")
+    ensure_ram_range(address, 4, "seed32")
+    if address in seeds:
+        raise ValueError(f"duplicate seed32 address {hex32(address)}")
+    if not evidence:
+        raise ValueError("seed32 evidence is required")
+    seeds[address] = (u32(value), evidence)
+
+
+def seed_zero_words(seeds: dict[int, tuple[int, str]], address: int, size: int, evidence: str) -> None:
+    if size & 3:
+        raise ValueError(f"generated word range is not u32-aligned: {hex32(address)} size {size}")
+    for offset in range(0, size, 4):
+        add_seed32(seeds, address + offset, 0, evidence)
+
+
+def seed_bytes_as_words(seeds: dict[int, tuple[int, str]], address: int, size: int,
+                        data: bytes, evidence: str) -> None:
+    if size & 3:
+        raise ValueError(f"generated byte range is not u32-aligned: {hex32(address)} size {size}")
+    if len(data) > size:
+        raise ValueError("generated byte payload exceeds destination")
+    payload = data + bytes(size - len(data))
+    for offset in range(0, size, 4):
+        add_seed32(seeds, address + offset,
+                   struct.unpack_from("<I", payload, offset)[0], evidence)
+
+
+def install_reboot_info_seeds(seeds: dict[int, tuple[int, str]], recipe: dict[str, Any]) -> None:
+    base = parse_hex32(recipe["struct_layout"]["reboot_info"])
+    seed_zero_words(seeds, base, 0x1000, "generated reboot_info zero/default word")
+    for name, value in recipe["reboot_info_fields"].items():
+        if value is None:
+            raise ValueError(f"unresolved reboot_info field {name}")
+        offset_text = name.split()[0]
+        offset = int(offset_text[1:], 16)
+        address = base + offset
+        if address not in seeds:
+            raise ValueError(f"reboot_info field outside seeded structure: {name}")
+        seeds[address] = (parse_hex32(value), f"generated reboot_info field {name}")
+
+
+def install_descriptor_seeds(seeds: dict[int, tuple[int, str]], recipe: dict[str, Any]) -> None:
+    for descriptor in recipe["boot_module_descriptors"]:
+        base = parse_hex32(descriptor["descriptor_address"])
+        values = [
+            parse_hex32(descriptor["path_pointer"]),
+            parse_hex32(descriptor["buffer_address"]) if descriptor["buffer_address"] else 0,
+            int(descriptor["raw_size"]),
+            0,
+            parse_hex32(descriptor["attr"]),
+            int(descriptor["boot_data"]),
+            int(descriptor["arg_size"]),
+            int(descriptor["arg_part_id"]),
+        ]
+        for index, value in enumerate(values):
+            add_seed32(seeds, base + index * 4, value,
+                       f"generated boot module descriptor {descriptor['source_index']} word +0x{index * 4:02x}")
+
+
+def producer_layout_args(args: argparse.Namespace) -> argparse.Namespace:
+    return argparse.Namespace(
+        repo_root=ROOT,
+        output=None,
+        mem_base=0x88000000,
+        mem_size=0x02000000,
+        model=0,
+        mode_id=2,
+        unknown24=0,
+        dips_lo=check_u32(args.dips_lo, "dips-lo"),
+        dips_hi=check_u32(args.dips_hi, "dips-hi"),
+        dips_mask_lo=check_u32(args.dips_mask_lo, "dips-mask-lo"),
+        dips_mask_hi=check_u32(args.dips_mask_hi, "dips-mask-hi"),
+        build_version=check_u32(args.build_version, "build-version"),
+        cp_time=check_u32(args.cp_time, "cp-time"),
+        reboot_a3=check_u32(args.reboot_a3, "reboot-a3"),
+        cp0_count=check_u32(args.cp0_count, "cp0-count"),
+        stack_pointer=check_u32(args.stack_pointer, "stack-pointer"),
+        module_input=args.module_input,
+        module_input_root=args.module_input_root,
+        predecrypt_profile=getattr(args, "predecrypt_profile", None),
+        protect_address=0,
+        protect=[],
+    )
+
+
+def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
+    profile = profile_tool.validate_profile(
+        profile_tool.read_canonical_json(ROOT / "profiles" / "01g-661.json"))
+    profile_digest = profile_tool.machine_profile_digest(profile)
+    flash0 = ROOT.parent / "dumps" / "firmware661" / "out" / "F0"
+    inventory = profile_tool.inventory_flash0(flash0)
+    if profile_tool.build_profile(inventory) != profile:
+        raise ValueError("local Flash0 inventory differs from the locked 01g/6.61 profile")
+    reboot, reboot_data = read_reboot_image(flash0)
+    recipe = derive_boot_layout.build_recipe(producer_layout_args(args))
+    if recipe["recipe"] != PRODUCER_RECIPE:
+        raise ValueError("unexpected producer recipe identity")
+    if recipe["review_status"] != "structural_pending_runtime_boundary_input_installation":
+        raise ValueError("unexpected producer recipe review status")
+    if recipe["protect_entries"]:
+        raise ValueError("producer recipe unexpectedly enabled protect entries")
+
+    images: list[dict[str, Any]] = [{
+        "address": REBOOT_ENTRY,
+        "size": REBOOT_SIZE,
+        "sha256": REBOOT_SHA256,
+        "path": reboot,
+        "evidence": "exact 01g/6.61 reboot image; producer entry covered by raw executable input",
+    }]
+    module_end = parse_hex32(recipe["struct_layout"]["module_buffer_base"])
+    for descriptor in recipe["boot_module_descriptors"]:
+        if not descriptor["buffer_address"]:
+            continue
+        raw_path = Path(descriptor["raw_path"])
+        raw_size = int(descriptor["raw_size"])
+        digest = descriptor["raw_sha256"]
+        if not raw_path.is_file() or raw_size <= 0 or hashlib.sha256(raw_path.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"module input identity mismatch: {raw_path}")
+        address = parse_hex32(descriptor["buffer_address"])
+        images.append({
+            "address": address,
+            "size": raw_size,
+            "sha256": digest,
+            "path": raw_path,
+            "evidence": (
+                f"verified pre-decrypt Flash0 {descriptor['raw_magic']} module buffer for {descriptor['psp_path']}"
+                if descriptor["raw_magic"] in {"~PSP", "~SCE"}
+                else f"known-negative decrypted Flash0 {descriptor['raw_magic']} module buffer for "
+                     f"{descriptor['psp_path']}; reboot's pre-decrypt validator expects ~PSP/~SCE wrapper bytes"
+            ),
+        })
+        module_end = max(module_end, address + raw_size)
+    if len(images) > MAX_BOOT_IMAGES:
+        raise ValueError(f"producer image count exceeds native limit: {len(images)}")
+
+    image_ranges: list[tuple[int, int, dict[str, Any]]] = []
+    for image in images:
+        ensure_ram_range(image["address"], image["size"], f"image {image['path']}")
+        current = (image["address"], image["address"] + image["size"])
+        for start, end, other in image_ranges:
+            if ranges_overlap(current, (start, end)):
+                raise ValueError(f"overlapping boot images: {image['path']} and {other['path']}")
+        image_ranges.append((current[0], current[1], image))
+    if not (REBOOT_ENTRY <= parse_hex32(recipe["entry"]["address"]) and
+            parse_hex32(recipe["entry"]["address"]) + 4 <= REBOOT_ENTRY + REBOOT_SIZE):
+        raise ValueError("producer entry is not covered by the raw reboot image")
+    ensure_ram_range(parse_hex32(recipe["struct_layout"]["module_buffer_base"]),
+                     module_end - parse_hex32(recipe["struct_layout"]["module_buffer_base"]),
+                     "module buffer packing")
+
+    seeds: dict[int, tuple[int, str]] = {}
+    install_reboot_info_seeds(seeds, recipe)
+    config = recipe["raw_reboot_derivations"]["config_file_destination"]
+    config_address = parse_hex32(config["address"])
+    config_string = config["copied_mode_string"].encode("ascii") + b"\0"
+    seed_bytes_as_words(seeds, config_address, 0x100, config_string,
+                        "generated pspbtcnf selected mode config string copy")
+    seed_zero_words(seeds, parse_hex32(recipe["struct_layout"]["cleared_pspbtcnf_buffer"]),
+                    int(recipe["locked_inputs"]["pspbtcnf"]["size"]),
+                    "cleared pspbtcnf parser buffer after reboot parse")
+    install_descriptor_seeds(seeds, recipe)
+    writes_record = next(record for record in recipe["native_runtime_integration_record_v1"]["records"]
+                         if record["kind"] == "generated_word_writes")
+    for write in writes_record["writes"]:
+        add_seed32(seeds, parse_hex32(write["address"]), parse_hex32(write["value"]),
+                   "generated reboot boundary global prerequisite")
+    if len(seeds) > MAX_SEED32:
+        raise ValueError(f"producer seed32 count exceeds native limit: {len(seeds)}")
+
+    zero_checked_overlaps: list[dict[str, Any]] = []
+    image_bytes = {str(reboot): reboot_data}
+    for image in images[1:]:
+        image_bytes[str(image["path"])] = Path(image["path"]).read_bytes()
+    for address, (value, evidence) in sorted(seeds.items()):
+        for start, end, image in image_ranges:
+            if start <= address and address + 4 <= end:
+                previous = struct.unpack_from("<I", image_bytes[str(image["path"])], address - start)[0]
+                if previous != 0:
+                    raise ValueError(
+                        f"seed32 would replace nonzero input word at {hex32(address)} from {image['path']}")
+                zero_checked_overlaps.append({
+                    "address": hex32(address),
+                    "value": hex32(value),
+                    "image": str(image["path"]),
+                    "evidence": evidence,
+                })
+    bss = recipe["raw_reboot_derivations"]["bss_clear"]
+    bss_range = (parse_hex32(bss["start"]), parse_hex32(bss["end"]))
+    bss_image_overlaps = []
+    for start, end, image in image_ranges:
+        if ranges_overlap(bss_range, (start, end)):
+            overlap = (max(start, bss_range[0]), min(end, bss_range[1]))
+            for offset in range(overlap[0] - start, overlap[1] - start, 4):
+                if struct.unpack_from("<I", image_bytes[str(image["path"])], offset)[0] != 0:
+                    raise ValueError(f"raw image has nonzero word in derived BSS clear overlap: {image['path']}")
+            bss_image_overlaps.append({"path": str(image["path"]), "start": hex32(overlap[0]), "end": hex32(overlap[1])})
+
+    status_seed = check_u32(args.status_seed, "status-seed")
+    if status_seed & 0x18:
+        raise ValueError("Status seed must be a 32-bit kernel-mode sample")
+    status_evidence = "explicit exploratory Status input for producer boundary; not a measured reset value; HW-BOOT-001"
+    lines = [
+        "psprecomp.boot-handoff.v1",
+        f"profile {profile_digest}",
+        f"recipe {wire_string(PRODUCER_RECIPE)}",
+        f"entry {recipe['entry']['address']}",
+        f"status {hex32(status_seed)} {wire_string(status_evidence)}",
+        f"gpr 4 {recipe['entry']['gpr']['4']} {wire_string('a0 points to generated reboot_info structure derived from local pspbtcnf')}",
+        f"gpr 5 {recipe['entry']['gpr']['5']} {wire_string('a1 boot_random equals u32(reboot a3 seed plus CP0 Count seed)')}",
+        f"gpr 29 {recipe['entry']['stack_pointer']} {wire_string('producer stack pointer explicit pre-kernel seed; no direct SysMem return frame fabricated')}",
+    ]
+    lines.append(
+        f"interrupt_control {int(args.interrupt_control)} "
+        f"{wire_string('explicit exploratory interrupt-control seed; disabled does not claim hardware reset state')}"
+    )
+    if args.stop_before is not None:
+        lines.append(
+            f"stop_before {hex32(check_u32(args.stop_before, 'stop-before'))} "
+            f"{wire_string('explicit producer debug stop boundary')}"
+        )
+    for image in images:
+        lines.append(
+            f"image {hex32(image['address'])} {image['size']} {image['sha256']} "
+            f"{wire_string(Path(image['path']).as_posix())} {wire_string(image['evidence'])}"
+        )
+    for address, (value, evidence) in sorted(seeds.items()):
+        lines.append(f"seed32 {hex32(address)} {hex32(value)} {wire_string(evidence)}")
+
+    output.mkdir(parents=True, exist_ok=True)
+    manifest = output / "handoff.txt"
+    manifest.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    write_json(output / "handoff-recipe.json", recipe)
+    write_json(output / "handoff-evidence.json", {
+        "schema": "psprecomp.boot-evidence.v1",
+        "recipe": PRODUCER_RECIPE,
+        "profile_sha256": profile_digest,
+        "entry": parse_hex32(recipe["entry"]["address"]),
+        "status_seed": status_seed,
+        "status_evidence": status_evidence,
+        "interrupt_control_seed": int(args.interrupt_control),
+        "image_count": len(images),
+        "seed32_count": len(seeds),
+        "raw_module_count": len(images) - 1,
+        "known_negative_raw_elf_producer": bool(recipe["module_input_contract"]["current_raw_elf_module_buffers_known_negative"]),
+        "module_input_contract": recipe["module_input_contract"],
+        "available_encrypted_sources": recipe["available_encrypted_sources"],
+        "expected_negative_rejection": recipe["module_input_contract"]["observed_negative_frontier"],
+        "module_buffer_end": hex32(module_end),
+        "zero_checked_seed_image_overlaps": zero_checked_overlaps,
+        "bss_clear": bss,
+        "bss_image_overlaps": bss_image_overlaps,
+        "config_file_destination": config,
+        "protect_entries_enabled": False,
+        "native_prx_records_used": False,
+        "boot_complete": False,
+        "hardware_validated_handoff": False,
+        "unresolved_execution_dependencies": [
+            *([] if recipe["module_input_contract"]["valid_predecrypt_input_status"] == "format_and_provenance_valid_predecrypt_module_inputs_available"
+              else ["format/provenance-valid encrypted ~PSP/~SCE module buffers for reboot's pre-decrypt validator are missing from the current workspace"]),
+            "interrupt controller behavior after first MFIC/MTIC sites",
+            "hardware provenance for exploratory Status and CP0 Count seeds",
+            "KIRK CMD8 device-personalization contract after wrapper-format validation",
+            "protected memory table normalization when nonempty protect inputs are needed",
+        ],
+    })
+    return manifest
+
+
+def prepare(output: Path, args: argparse.Namespace) -> Path:
+    config = None if args.config_seed is None else check_u32(args.config_seed, "config-seed")
+    if args.recipe == "reboot-prefix":
+        manifest = prepare_prefix(output, args.status_seed)
+    elif args.recipe == "reboot-producer":
+        manifest = prepare_producer(output, args)
+    else:
+        raise ValueError(f"unsupported recipe: {args.recipe}")
+    if config is not None:
+        evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
+        if config == 0x480:
+            evidence += "; Main identity agrees with PSP-1000-660ME-20260728.profile.json"
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"config {hex32(config)} {wire_string(evidence)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(config_seed=config, config_evidence=evidence)
+        write_json(evidence_path, record)
+    return manifest
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runtime", type=Path,
                         default=ROOT / "build-recovery" / "runtime" / "psp-runtime.exe")
     parser.add_argument("--output-dir", type=Path,
                         default=ROOT / "build-recovery" / "boot")
-    parser.add_argument("--status-seed", type=lambda value: int(value, 0), default=0)
+    parser.add_argument("--recipe", choices=["reboot-prefix", "reboot-producer"],
+                        default="reboot-prefix")
+    parser.add_argument("--module-input-root", type=Path,
+                        help="Optional Flash0 root containing pre-decrypt ~PSP/~SCE module buffers for reboot-producer")
+    parser.add_argument("--module-input", choices=["decrypted", "encrypted"], default="decrypted",
+                        help="For reboot-producer: use decrypted out/F0 known-negative buffers or recovered encrypted wrapper buffers")
+    parser.add_argument("--predecrypt-profile", type=Path,
+                        help="Pinned 01g/6.61 pre-decrypt module inventory used to admit encrypted/custom roots")
+    parser.add_argument("--status-seed", type=parse_int, default=0)
+    parser.add_argument("--config-seed", type=parse_int,
+                        help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
     parser.add_argument("--budget", type=int, default=1000000)
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--dips-lo", type=parse_int, default=0)
+    parser.add_argument("--dips-hi", type=parse_int, default=0)
+    parser.add_argument("--dips-mask-lo", type=parse_int, default=0)
+    parser.add_argument("--dips-mask-hi", type=parse_int, default=0)
+    parser.add_argument("--build-version", type=parse_int, default=0x06060110)
+    parser.add_argument("--cp-time", type=parse_int, default=0)
+    parser.add_argument("--reboot-a3", type=parse_int, default=0)
+    parser.add_argument("--cp0-count", type=parse_int, default=0)
+    parser.add_argument("--stack-pointer", type=parse_int, default=0x887FFFC0)
+    parser.add_argument("--interrupt-control", type=parse_int, choices=[0, 1], default=0,
+                        help="Explicit native interrupt controller seed for reboot-producer; default 0 is exploratory disabled")
+    parser.add_argument("--stop-before", type=parse_int, default=None)
     args = parser.parse_args()
     output = args.output_dir.resolve()
     try:
-        manifest = prepare(output, args.status_seed)
+        manifest = prepare(output, args)
         if args.prepare_only:
             print(json.dumps({"handoff": str(manifest)}))
             return 0
@@ -128,7 +500,7 @@ def main() -> int:
         })
         result = subprocess.run(command, check=False)
         return result.returncode
-    except (OSError, ValueError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, subprocess.SubprocessError, derive_boot_layout.LayoutError) as error:
         print(json.dumps({"error": str(error)}), file=sys.stderr)
         return 1
 

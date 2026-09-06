@@ -2,6 +2,7 @@
 
 #include "address_map.hpp"
 #include "interpreter.hpp"
+#include "mmio_device.hpp"
 #include "sha256.hpp"
 
 #include <array>
@@ -248,7 +249,8 @@ enum class CpuReadKind : std::uint8_t { Data, Instruction };
 class MachineMemory final : public cpu::Memory {
  public:
   explicit MachineMemory(machine::MachineProfile profile,
-                         CacheProfile cache_profile = {});
+                         CacheProfile cache_profile = {},
+                         std::unique_ptr<MmioDevice> mmio = nullptr);
   ~MachineMemory() override;
 
   MachineMemory(const MachineMemory&) = delete;

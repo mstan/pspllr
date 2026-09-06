@@ -3,8 +3,16 @@ param(
     [string]$BuildDirectory = "build-recovery",
     [string]$OutputDirectory = "",
     [string]$PythonPath = "",
+    [ValidateSet("reboot-prefix", "reboot-producer")]
+    [string]$Recipe = "reboot-prefix",
+    [ValidateSet("decrypted", "encrypted")]
+    [string]$ModuleInput = "decrypted",
+    [string]$ModuleInputRoot = "",
+    [string]$PredecryptProfile = "",
     [string]$StatusSeed = "0",
-    [ValidateRange(1, 1000000000)][long]$Budget = 1000000
+    [string]$ConfigSeed = "",
+    [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
+    [Nullable[int]]$InterruptControl = $null
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -34,6 +42,29 @@ foreach ($program in @($python, $runtime)) {
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $OutputDirectory = Join-Path $build "boot"
 }
-& $python (Join-Path $PSScriptRoot "run_boot.py") --runtime $runtime `
-    --output-dir $OutputDirectory --status-seed $StatusSeed --budget $Budget
+$argsList = @(
+    (Join-Path $PSScriptRoot "run_boot.py"),
+    "--runtime", $runtime,
+    "--output-dir", $OutputDirectory,
+    "--recipe", $Recipe,
+    "--module-input", $ModuleInput,
+    "--status-seed", $StatusSeed,
+    "--budget", $Budget
+)
+if ($null -ne $InterruptControl) {
+    if ($InterruptControl -ne 0 -and $InterruptControl -ne 1) {
+        throw "InterruptControl must be 0 or 1."
+    }
+    $argsList += @("--interrupt-control", $InterruptControl)
+}
+if (-not [string]::IsNullOrWhiteSpace($ModuleInputRoot)) {
+    $argsList += @("--module-input-root", [IO.Path]::GetFullPath($ModuleInputRoot))
+}
+if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
+    $argsList += @("--config-seed", $ConfigSeed)
+}
+if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
+    $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))
+}
+& $python @argsList
 exit $LASTEXITCODE

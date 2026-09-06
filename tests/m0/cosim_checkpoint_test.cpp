@@ -246,6 +246,24 @@ void known_equal_and_register_injection_gate() {
   require(latch_difference.kind == pcosim::DifferenceKind::CpuField &&
               latch_difference.field == "main.interrupt_control_valid",
           "interrupt-control mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol config_protocol;
+  pcpu::CpuState config_left(pcpu::CoreId::Main);
+  pcpu::CpuState config_right(config_left);
+  pcpu::CpuState config_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState config_right_me(config_left_me);
+  config_right.cop0.config_valid = true;
+  static_cast<void>(config_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, config_left, config_left_me,
+                              latch_left_memory)));
+  const auto config_difference = config_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, config_right, config_right_me,
+                              latch_right_memory));
+  require(config_difference.kind == pcosim::DifferenceKind::CpuField &&
+              config_difference.field == "main.cop0.config_valid",
+          "Config seed validity mismatch was absent from checkpoint reports");
 }
 
 void memory_injection_and_profile_gate() {

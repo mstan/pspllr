@@ -133,10 +133,10 @@ bool cop1_transport_row(const pisa::InstructionId id) noexcept {
 // The COP0 control reads all lower to the one guarded
 // psprecomp_compiled_execute_main_cop0_read call, which decodes the row and the
 // destination register from the validated live word. Single membership test for
-// body admission, delay-slot admission, and emission alike. The MTC0 writes to
-// EPC and ErrorEPC are absent on purpose: they are executable, but staging a
-// COP0 write to retire atomically needs a pending-COP0 path the runtime does not
-// have yet.
+// body admission, delay-slot admission, and emission alike. The executable MTC0
+// writes stay absent on purpose: EPC/ErrorEPC would need a pending-COP0 path for
+// atomic compiled retirement, and Status has an interpreter-only HW-CP0-001
+// reboot-mask guard plus an unqualified post-write readback hazard.
 bool cop0_read_row(const pisa::InstructionId id) noexcept {
   switch (id) {
     case pisa::InstructionId::kMfc0Status:

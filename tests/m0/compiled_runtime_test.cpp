@@ -488,10 +488,14 @@ bool same_architectural_state(const pcpu::CpuState& left,
          left.delay_slot_owner_pc == right.delay_slot_owner_pc &&
          left.ll_valid == right.ll_valid &&
          left.ll_address == right.ll_address &&
+         left.cp0_status_readback_hazard ==
+             right.cp0_status_readback_hazard &&
          left.interrupt_control_valid == right.interrupt_control_valid &&
          left.interrupt_control_enabled == right.interrupt_control_enabled &&
          left.cop0.status == right.cop0.status &&
          left.cop0.cause == right.cop0.cause &&
+         left.cop0.config == right.cop0.config &&
+         left.cop0.config_valid == right.cop0.config_valid &&
          left.cop0.epc == right.cop0.epc &&
          left.cop0.error_epc == right.cop0.error_epc &&
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
@@ -3605,18 +3609,18 @@ void exact_main_cop1_transport_atomic_tests() {
               entry.name);
   }
 
-  // 4. A genuinely still-recognition-only row (MTC0 to Status: the write
-  // mask and interrupt-ordering semantics remain hardware-queued) proves the
+  // 4. A genuinely still-recognition-only row (MTC0 to Cause: pending-bit
+  // write semantics remain hardware-queued) proves the
   // shared execution gate refuses it before this helper's membership list is
   // ever consulted, and the captured fetch is retained so the interpreter can
   // replay the instruction precisely. That gate keys on ExecutionReadiness,
   // so the guarantee holds for every recognition-only row regardless of what
   // any helper admits: admitting one by widening a membership list alone is
-  // structurally impossible. CTC0 used to be this case's example row, but it
-  // is now executable (the control-bank tranche), so MTC0-to-Status stands in.
+  // structurally impossible. Status is now an interpreter-only bounded reboot
+  // tranche, so MTC0-to-Cause stands in for broader CP0 writes.
   {
     constexpr auto pc = UINT32_C(0xac00);
-    constexpr std::uint32_t kMtc0Status = UINT32_C(0x40846000);  // mtc0 a0,Status
+    constexpr std::uint32_t kMtc0Cause = UINT32_C(0x40846800);  // mtc0 a0,Cause
     auto state = state_at(pc);
     state.cop0.status |= kCoprocessor1Usable;
     state.write_gpr(2U, UINT32_C(0x13572468));
@@ -3624,13 +3628,13 @@ void exact_main_cop1_transport_atomic_tests() {
     TestMemory memory;
     memory.dispatch_enabled = true;
     memory.capture_enabled = true;
-    memory.words[pc] = kMtc0Status;
+    memory.words[pc] = kMtc0Cause;
     PspCompiledRuntime runtime(state, memory, timing, 1U);
     const auto block = block_for(state);
     check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
           "recognition-only MTC0 setup did not enter");
     check(psprecomp_compiled_execute_main_cop1_transport(
-              &runtime, pc, kMtc0Status, &output) == 0,
+              &runtime, pc, kMtc0Cause, &output) == 0,
           "recognition-only MTC0 was accepted by the COP1 transport helper");
     expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
                   "recognition-only MTC0 exit reason");
@@ -4160,6 +4164,34 @@ void exact_main_cop0_read_atomic_tests() {
               memory.load_count == 0U && memory.store_count == 0U &&
               output.retired_instructions == 1U,
           "exact Main COP0 control read diverged from the interpreter");
+  }
+
+  // 1b. A Status read after a changing MTC0 Status remains interpreter-owned
+  // until HW-CP0-001 qualifies the Allegrex hazard clear path. The compiled
+  // helper must decline and retain captured replay rather than reading the
+  // raw field directly.
+  {
+    constexpr auto hazard_pc = UINT32_C(0xc780);
+    auto state = state_at(hazard_pc);
+    seed_cop0(state);
+    state.cp0_status_readback_hazard = true;
+    const auto before = state;
+    TestMemory memory;
+    memory.dispatch_enabled = true;
+    memory.capture_enabled = true;
+    memory.words[hazard_pc] = kMfc0Status;
+    PspCompiledRuntime runtime(state, memory, timing, 1U);
+    const auto block = block_for(state);
+    check(psprecomp_compiled_enter(&runtime, &block, &output) != 0,
+          "hazard-marked COP0 read setup did not enter");
+    check(psprecomp_compiled_execute_main_cop0_read(
+              &runtime, hazard_pc, kMfc0Status, &output) == 0,
+          "hazard-marked MFC0 Status was accepted by compiled code");
+    expect_reason(output, PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION,
+                  "hazard-marked MFC0 Status exit reason");
+    check(same_architectural_state(state, before) && memory.capture_pending &&
+              state.read_gpr(2U) == 0U,
+          "hazard-marked MFC0 Status changed state or lost replay authority");
   }
 
   // 2. CU0 gates User execution only. The same read succeeds in kernel mode

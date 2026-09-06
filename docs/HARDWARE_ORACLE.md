@@ -2,14 +2,14 @@
 
 ## Current production-path dependency (2026-09-05)
 
-The new interpreter-first `psp-runtime` reproduces the raw 01g/6.61 reboot
-entry at `0x88600000`. Six instructions retire, then MTC0 Status
-(`0x409a6000`) at `0x88600018` faults before retirement. `HW-CP0-001` is now a
-reached boot dependency, not an inventory-only question. The Status input is
-an explicit exploratory sample; this result does not establish reset values
-or authorize the later boot descriptors. `docs/BOOT_RECOVERY.md` documents the
-reproducible command. No live device request or semantic promotion follows
-from merely reaching this boundary.
+The interpreter-first `psp-runtime` now executes 634,299 original reboot
+instructions from `0x88600000` to the declared first boot-descriptor read at
+`0x886029a8`. The bounded Status mask in `docs/CP0_STATUS.md` admits the
+unchanged Status-zero writes; broader writes and hazard clearing remain
+`HW-CP0-001`. The Status input is an explicit exploratory sample, not a reset
+measurement. The raw prologue's own stack and BSS initialization now execute.
+`docs/BOOT_RECOVERY.md` owns the command and current pre-kernel input work.
+No framebuffer or hardware-validated handoff is claimed.
 
 This file is the durable status source for questions that can ultimately need
 a real PSP. Enqueueing a question does not block adjacent work. Only the exact
@@ -99,7 +99,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-CPU-002-LLSC-001` | H0 | RESOLVED | Across three clean loads, what raw SC result and owned-word state follow the exact baseline, load-control, same-word-store, +4-store, and +4096-store leaf sequences? | All five exact same-agent cases returned SC=1 for 96/96 trials with zero anomalies; ordinary same-agent stores must not unconditionally clear the reservation | Only aligned module-owned user-RAM behavior for sequence hash `8c6477e366cee8e7627542938afc3e3f99dc72a5df43c716d962f6cd57d839b9`; all aliases, exceptions, interrupts, threads, caches, and agents remain excluded |
 | `HW-CPU-002-LLSC-002` | H0 | RESOLVED | Does SC survive a nonblocking syscall and an identical semaphore handoff to a higher-priority user thread, and how do that thread's exact load/same-word-store/+4-store/+4096-store operations change the result? | Direct SC succeeded 96/96; the exact GetThreadId-call and no-target-access semaphore-handoff windows both failed SC 96/96, matching the existing completed-ERET reservation clear without requiring new production boundary logic | Worker load/store effects are not attributable because the no-target-access handoff control already failed; generic syscalls, context switches, scheduling, faults, interrupts, aliases, cache, DMA/ME/GE, and reservation granularity remain excluded |
 | `HW-BREAK-001` | H1 | SPECIFIED | How are SYSCALL/BREAK code fields, including SCCODE, reflected in exception state? | Preserve raw instruction provenance; do not invent an exposed code value | SCCODE-dependent BREAK/SYSCALL behavior and its M0 probe |
-| `HW-CP0-001` | H0 | SPECIFIED | Which Status bits are writable, and how do privilege/ERL/ERET and LLbit transitions order? | Execute the evidence-backed exception/ERET subset; keep unsupported Status writes gated | Exact MTC0 Status row and exception-return cases; post-ERET IRQ sampling depends on `HW-IRQ-001` |
+| `HW-CP0-001` | H0 | SPECIFIED | Which Status bits are writable, and how do privilege/ERL/ERET and LLbit transitions order? | Execute the evidence-backed exception/ERET subset; keep unsupported Status writes gated | Broader MTC0 Status contexts, readback hazards and exception-return cases; post-ERET IRQ sampling depends on `HW-IRQ-001` |
 | `HW-CP0-002` | H1 | SPECIFIED | What are EBase mask/alignment, CP0 identity/Config/PRId/CPUID/Tag values, and cold/reset validity? | Seed only manifest-backed values and fail closed on guest-visible unseeded reads | EBase writes and boot-only identity/control reads |
 | `HW-IRQ-001` | H0 | SPECIFIED | What are MTC0 Cause per-IP write/ack semantics, retirement/resampling order, and first post-ERET IRQ boundary? | Route synthetic events through the generic Cause.IP seam | MTC0 Cause and real interrupt acknowledgement |
 | `HW-IRQ-002` | H0 | RESOLVED | For Main-core kernel execution, what do exact `MFIC/MTIC rd=0` forms report for MTIC inputs 0/1, and when is the change instruction-visible? | Three clean loads produced the same 384 observations: entry/restore/settled state 1 and post-MTIC-zero state 0 at every tested spacing, including zero NOPs | Only Main-core kernel execution, exact rd=0 words, MTIC inputs 0/1, and the reviewed trace profile; reset, user mode, ME, other inputs, and pending-IRQ ordering remain excluded |

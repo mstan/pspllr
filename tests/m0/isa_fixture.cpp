@@ -58,6 +58,7 @@ int main() {
       {0x0085001Cu, "madd"}, {0x0085002Eu, "msub"},
       {0x02AF378Cu, "syscall"}, {0x02AF378Du, "break"},
       {0x40026000u, "mfc0_status"}, {0x40036800u, "mfc0_cause"},
+      {0x40028000u, "mfc0_config"},
       {0x40047000u, "mfc0_epc"}, {0x4008C800u, "mfc0_ebase"},
       {0x4009F000u, "mfc0_error_epc"},
       {0x408A7000u, "mtc0_epc"}, {0x408BF000u, "mtc0_error_epc"},
@@ -256,12 +257,12 @@ int main() {
     const auto mfc = decode_main(0x40020000u | (rd << 11U));
     const auto mtc = decode_main(0x40820000u | (rd << 11U));
     const bool executable_read =
-        rd == 12U || rd == 13U || rd == 14U || rd == 22U || rd == 25U ||
-        rd == 30U;
+        rd == 12U || rd == 13U || rd == 14U || rd == 16U || rd == 22U ||
+        rd == 25U || rd == 30U;
     const bool blocked_read = rd == 9U;
-    const bool executable_write = rd == 14U || rd == 30U;
+    const bool executable_write = rd == 12U || rd == 14U || rd == 30U;
     const bool blocked_write =
-        rd == 9U || rd == 12U || rd == 13U || rd == 25U;
+        rd == 9U || rd == 13U || rd == 25U;
     check(mfc.status == (executable_read || blocked_read
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown) &&
@@ -281,8 +282,10 @@ int main() {
                 !execution_gate(mtc, gate_diagnostic),
             "blocked MTC0 register passed the execution gate");
     }
+    const auto me_read_status = rd == 16U ? DecodeStatus::kProfileViolation
+                                          : mfc.status;
     check(decode_media_engine(0x40020000u | (rd << 11U)).status ==
-                  mfc.status &&
+                  me_read_status &&
               decode_media_engine(0x40820000u | (rd << 11U)).status ==
                   mtc.status,
           "shared CP0 register classification diverged on the ME");
@@ -499,6 +502,34 @@ int main() {
               canonical_encoding(cpuid) == 0x4003B000u &&
               execution_gate(cpuid, gate_diagnostic),
           "MFC0 CPUID row lost its promoted executable cop0_transfer_v1 "
+          "contract");
+    const auto config = decode_main(0x40038000u);  // mfc0 $3,Config
+    check(config.status == DecodeStatus::kDecoded &&
+              config.instruction != nullptr &&
+              config.instruction->mnemonic == "mfc0_config" &&
+              config.instruction->mask == 0xFFE0FFFFu &&
+              config.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              config.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(config) == 0x40038000u &&
+              execution_gate(config, gate_diagnostic),
+          "MFC0 Config row lost its Main executable cop0_transfer_v1 contract");
+    const auto me_config = decode_media_engine(0x40038000u);
+    check(me_config.status == DecodeStatus::kProfileViolation,
+          "MFC0 Config row became advertised on ME without evidence");
+    const auto status_write = decode_main(0x409A6000u);  // mtc0 k0,Status
+    check(status_write.status == DecodeStatus::kDecoded &&
+              status_write.instruction != nullptr &&
+              status_write.instruction->mnemonic == "mtc0_status" &&
+              status_write.instruction->mask == 0xFFE0FFFFu &&
+              status_write.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              status_write.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(status_write) == 0x409A6000u &&
+              execution_gate(status_write, gate_diagnostic),
+          "MTC0 Status lost its bounded executable cop0_transfer_v1 "
           "contract");
   }
   for (const std::uint32_t word :

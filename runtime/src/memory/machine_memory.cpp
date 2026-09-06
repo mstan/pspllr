@@ -221,7 +221,7 @@ std::vector<std::uint8_t> serialize_cache(const FunctionalCache& cache) {
 struct MachineMemory::Impl final {
   enum class RetainedLeaseKind : std::uint8_t { None, Store, Load };
   Impl(const machine::MachineProfile& profile,
-       const CacheProfile& cache_profile)
+       const CacheProfile& cache_profile, std::unique_ptr<MmioDevice> devices)
       : map(profile),
         machine_profile_digest(
             profile.identity().machine_profile_digest.bytes()),
@@ -230,7 +230,8 @@ struct MachineMemory::Impl final {
         vram(kVramSizeBytes, 0U),
         main(cache_profile.main_cpu),
         media_engine_geometry_pinned(
-            cache_profile.media_engine_geometry_pinned) {
+            cache_profile.media_engine_geometry_pinned),
+        mmio(std::move(devices)) {
     if (media_engine_geometry_pinned) {
       media_engine =
           std::make_unique<CpuCaches>(cache_profile.media_engine);
@@ -245,6 +246,7 @@ struct MachineMemory::Impl final {
   CpuCaches main;
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
+  std::unique_ptr<MmioDevice> mmio;
   struct InstalledRange final {
     std::uint32_t physical_address{};
     std::uint32_t size{};
@@ -434,7 +436,8 @@ struct MachineMemory::Impl final {
                       const std::uint32_t address,
                       const std::uint32_t size,
                       machine::AddressTranslation& translation,
-                      cpu::MemoryFault& fault) const {
+                      cpu::MemoryFault& fault,
+                      const bool allow_mmio = false) const {
     if (size == 0U || size > 16U) {
       fault = {cpu::MemoryFaultKind::AddressError, address,
                "CPU access size is outside one to sixteen bytes"};
@@ -450,8 +453,16 @@ struct MachineMemory::Impl final {
       translation = map.translate(address, machine_privilege(state));
       const auto final = map.translate(static_cast<std::uint32_t>(last),
                                        machine_privilege(state));
-      if (!implemented_translation(translation) ||
-          !implemented_translation(final) ||
+      const bool scalar_mmio = allow_mmio && mmio != nullptr &&
+          translation.region == machine::PhysicalRegion::Mmio &&
+          final.region == machine::PhysicalRegion::Mmio &&
+          state.core == cpu::CoreId::Main &&
+          state.effective_privilege() == cpu::PrivilegeMode::Kernel &&
+          translation.cache_policy == machine::CachePolicy::Uncached &&
+          (size == 1U || size == 2U || size == 4U) &&
+          (address & (size - 1U)) == 0U;
+      if ((!scalar_mmio && (!implemented_translation(translation) ||
+                            !implemented_translation(final))) ||
           final.region != translation.region ||
           (translation.region == machine::PhysicalRegion::Vram &&
            final.vram_view != translation.vram_view) ||
@@ -479,7 +490,7 @@ struct MachineMemory::Impl final {
                "CPU scalar access size is outside one to four bytes"};
       return false;
     }
-    return translate_span(state, address, size, translation, fault);
+    return translate_span(state, address, size, translation, fault, true);
   }
 
   std::uint32_t bus_read(const std::uint32_t physical_address,
@@ -665,14 +676,15 @@ struct MachineMemory::Impl final {
 static_assert(std::is_nothrow_move_constructible_v<PostSealModuleRecord>);
 
 MachineMemory::MachineMemory(machine::MachineProfile profile,
-                             CacheProfile cache_profile) {
+                             CacheProfile cache_profile,
+                             std::unique_ptr<MmioDevice> mmio) {
   const auto ram_size =
       static_cast<std::size_t>(profile.identity().ram_size_bytes);
   validate_geometry(cache_profile.main_cpu, ram_size);
   if (cache_profile.media_engine_geometry_pinned) {
     validate_geometry(cache_profile.media_engine, ram_size);
   }
-  impl_ = std::make_unique<Impl>(profile, cache_profile);
+  impl_ = std::make_unique<Impl>(profile, cache_profile, std::move(mmio));
 }
 
 MachineMemory::~MachineMemory() = default;
@@ -1617,6 +1629,23 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
     return false;
   }
+  if (translation.region == machine::PhysicalRegion::Mmio) {
+    if (kind != CpuReadKind::Data) {
+      fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+               "instruction fetch from peripheral MMIO is unsupported"};
+      return false;
+    }
+    impl_->revoke_dispatch();
+    std::uint32_t observed{};
+    if (!impl_->mmio->read(state, translation.physical_address, size,
+                           observed, fault)) {
+      fault.kind = cpu::MemoryFaultKind::BusError;
+      fault.address = virtual_address;
+      return false;
+    }
+    value = observed;
+    return true;
+  }
   if (translation.cache_policy == machine::CachePolicy::Uncached) {
     value = impl_->bus_read(translation.physical_address, size);
     return true;
@@ -1641,6 +1670,16 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
     return false;
+  }
+  if (translation.region == machine::PhysicalRegion::Mmio) {
+    impl_->revoke_dispatch();
+    if (!impl_->mmio->write(state, translation.physical_address, size,
+                            value, fault)) {
+      fault.kind = cpu::MemoryFaultKind::BusError;
+      fault.address = virtual_address;
+      return false;
+    }
+    return true;
   }
   if (translation.cache_policy == machine::CachePolicy::Uncached) {
     impl_->bus_write(translation.physical_address, value, size);
@@ -2186,6 +2225,16 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
             impl_->installation_owner != nullptr ? 1U : 0U);
   append_u8(result.control_state, impl_->installation_sealed ? 1U : 0U);
   append_u8(result.control_state, impl_->runtime_accessed ? 1U : 0U);
+  if (impl_->mmio != nullptr) {
+    const auto devices = impl_->mmio->checkpoint();
+    if (devices.empty() || devices.size() > UINT32_MAX) {
+      throw std::logic_error("MMIO checkpoint lacks bounded device identity");
+    }
+    append_u32(result.control_state, 0x4f494d4dU);
+    append_u32(result.control_state, static_cast<std::uint32_t>(devices.size()));
+    result.control_state.insert(result.control_state.end(), devices.begin(),
+                                devices.end());
+  }
 
   result.physical_ram_digest =
       domain_digest("psprecomp.cosim.ram.v1", result.physical_ram);
