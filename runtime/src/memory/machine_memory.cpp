@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
 #include <type_traits>
 #include <string>
@@ -172,6 +173,14 @@ void append_u64(std::vector<std::uint8_t>& output,
   }
 }
 
+void append_string(std::vector<std::uint8_t>& output, const std::string& value) {
+  if (value.size() > UINT32_MAX) {
+    throw std::logic_error("checkpoint string is too large");
+  }
+  append_u32(output, static_cast<std::uint32_t>(value.size()));
+  output.insert(output.end(), value.begin(), value.end());
+}
+
 crypto::Sha256Digest domain_digest(const char* domain,
                                    const std::vector<std::uint8_t>& bytes) {
   crypto::Sha256 digest;
@@ -220,8 +229,22 @@ std::vector<std::uint8_t> serialize_cache(const FunctionalCache& cache) {
 
 struct MachineMemory::Impl final {
   enum class RetainedLeaseKind : std::uint8_t { None, Store, Load };
+  enum class PostIplWindowRangeStatus : std::uint8_t {
+    Outside,
+    Accepted,
+    Rejected,
+  };
+
+  struct PostIplBootDataWindowState final {
+    std::vector<std::uint8_t> bytes;
+    std::string profile_identity;
+    std::string evidence_identity;
+    crypto::Sha256Digest initial_bytes_digest;
+  };
+
   Impl(const machine::MachineProfile& profile,
-       const CacheProfile& cache_profile, std::unique_ptr<MmioDevice> devices)
+       const CacheProfile& cache_profile, std::unique_ptr<MmioDevice> devices,
+       std::optional<PostIplBootDataWindowConfig> boot_data_window_config)
       : map(profile),
         machine_profile_digest(
             profile.identity().machine_profile_digest.bytes()),
@@ -231,11 +254,42 @@ struct MachineMemory::Impl final {
         main(cache_profile.main_cpu),
         media_engine_geometry_pinned(
             cache_profile.media_engine_geometry_pinned),
-        mmio(std::move(devices)) {
+        mmio(std::move(devices)),
+        post_ipl_boot_data_window(
+            boot_data_window_config.has_value()
+                ? std::optional<PostIplBootDataWindowState>(
+                      make_post_ipl_boot_data_window(
+                          profile, std::move(*boot_data_window_config)))
+                : std::nullopt) {
     if (media_engine_geometry_pinned) {
       media_engine =
           std::make_unique<CpuCaches>(cache_profile.media_engine);
     }
+  }
+
+  static PostIplBootDataWindowState make_post_ipl_boot_data_window(
+      const machine::MachineProfile& profile,
+      PostIplBootDataWindowConfig config) {
+    if (config.initial_bytes.size() <
+        kPostIplBootDataWindowMinimumReachedExtent) {
+      throw std::invalid_argument(
+          "post-IPL boot data window must cover the reached seed/scratch extent");
+    }
+    if (config.initial_bytes.size() > kPostIplBootDataWindowMaximumExtent) {
+      throw std::invalid_argument(
+          "post-IPL boot data window exceeds the bounded profile extent");
+    }
+    if (config.initial_bytes.size() > profile.boot_rom_size_bytes()) {
+      throw std::invalid_argument(
+          "post-IPL boot data window exceeds the locked BootRom profile extent");
+    }
+    if (config.profile_identity.empty() || config.evidence_identity.empty()) {
+      throw std::invalid_argument(
+          "post-IPL boot data window requires explicit profile and evidence identity");
+    }
+    const auto initial_digest = crypto::sha256(config.initial_bytes);
+    return {std::move(config.initial_bytes), std::move(config.profile_identity),
+            std::move(config.evidence_identity), initial_digest};
   }
 
   machine::AddressMap map;
@@ -247,6 +301,7 @@ struct MachineMemory::Impl final {
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
   std::unique_ptr<MmioDevice> mmio;
+  std::optional<PostIplBootDataWindowState> post_ipl_boot_data_window;
   struct InstalledRange final {
     std::uint32_t physical_address{};
     std::uint32_t size{};
@@ -375,6 +430,135 @@ struct MachineMemory::Impl final {
     return translation.region == machine::PhysicalRegion::MainRam ||
            (translation.region == machine::PhysicalRegion::Vram &&
             supported_vram_view(translation.vram_view));
+  }
+
+  PostIplWindowRangeStatus post_ipl_physical_range(
+      const std::uint32_t address, const std::uint32_t size,
+      std::uint32_t& offset, cpu::MemoryFault& fault) const {
+    constexpr std::uint32_t kPhysicalAddressMask = 0x1fffffffU;
+    const auto begin = static_cast<std::uint64_t>(address);
+    const auto end = begin + size;
+    if (size == 0U || address > kPhysicalAddressMask || end < begin ||
+        end > static_cast<std::uint64_t>(kPhysicalAddressMask) + 1U) {
+      return PostIplWindowRangeStatus::Outside;
+    }
+    const auto window_begin =
+        static_cast<std::uint64_t>(kPostIplBootDataWindowPhysicalBase);
+    const auto profile_window_end = window_begin + boot_rom_size_bytes;
+    if (end <= window_begin || begin >= profile_window_end) {
+      return PostIplWindowRangeStatus::Outside;
+    }
+    if (begin < window_begin || end > profile_window_end) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window access crosses the BootRom profile extent"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (!post_ipl_boot_data_window.has_value()) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window is not configured"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    const auto configured_end = window_begin +
+        static_cast<std::uint64_t>(post_ipl_boot_data_window->bytes.size());
+    if (end > configured_end) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window access exceeds the configured byte extent"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    offset = static_cast<std::uint32_t>(begin - window_begin);
+    return PostIplWindowRangeStatus::Accepted;
+  }
+
+  PostIplWindowRangeStatus post_ipl_cpu_range(
+      const cpu::CpuState& state, const std::uint32_t address,
+      const std::uint32_t size, std::uint32_t& offset,
+      cpu::MemoryFault& fault) const {
+    const auto last = static_cast<std::uint64_t>(address) + size - 1U;
+    if (size == 0U || last > std::numeric_limits<std::uint32_t>::max()) {
+      return PostIplWindowRangeStatus::Outside;
+    }
+    machine::AddressTranslation first{};
+    machine::AddressTranslation final{};
+    try {
+      const auto privilege = machine_privilege(state);
+      first = map.translate(address, privilege);
+      final = map.translate(static_cast<std::uint32_t>(last), privilege);
+    } catch (const machine::AddressError& error) {
+      constexpr std::uint32_t kK1Base = 0xA0000000U;
+      constexpr std::uint32_t kK2Base = 0xC0000000U;
+      constexpr std::uint32_t kPhysicalAddressMask = 0x1fffffffU;
+      const auto physical = address & kPhysicalAddressMask;
+      const auto window_begin =
+          static_cast<std::uint64_t>(kPostIplBootDataWindowPhysicalBase);
+      const auto profile_window_end = window_begin + boot_rom_size_bytes;
+      const bool names_k1_boot_data =
+          address >= kK1Base && address < kK2Base &&
+          static_cast<std::uint64_t>(physical) >= window_begin &&
+          static_cast<std::uint64_t>(physical) < profile_window_end;
+      if (!names_k1_boot_data) return PostIplWindowRangeStatus::Outside;
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(), error.what()};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (first.region != machine::PhysicalRegion::BootRom &&
+        final.region != machine::PhysicalRegion::BootRom) {
+      return PostIplWindowRangeStatus::Outside;
+    }
+    if (first.region != machine::PhysicalRegion::BootRom ||
+        final.region != machine::PhysicalRegion::BootRom ||
+        final.physical_address != first.physical_address + size - 1U) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "CPU access crosses the post-IPL boot data window boundary"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (state.core != cpu::CoreId::Main) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window CPU access is Main-core only"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      fault = {cpu::MemoryFaultKind::AddressError, address,
+               "post-IPL boot data window CPU access requires kernel privilege"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (first.segment != machine::VirtualSegment::K1 ||
+        final.segment != machine::VirtualSegment::K1 ||
+        first.cache_policy != machine::CachePolicy::Uncached ||
+        final.cache_policy != machine::CachePolicy::Uncached) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window admits only the uncached K1 alias"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if (!(size == 1U || size == 2U || size == 4U)) {
+      fault = {cpu::MemoryFaultKind::BusError, address,
+               "post-IPL boot data window admits only scalar CPU data access"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    if ((address & (size - 1U)) != 0U) {
+      fault = {cpu::MemoryFaultKind::AddressError, address,
+               "post-IPL boot data window scalar access is misaligned"};
+      return PostIplWindowRangeStatus::Rejected;
+    }
+    return post_ipl_physical_range(first.physical_address, size, offset, fault);
+  }
+
+  std::uint32_t post_ipl_read(const std::uint32_t offset,
+                              const std::uint32_t size) const {
+    const auto& bytes = post_ipl_boot_data_window->bytes;
+    std::uint32_t value = 0U;
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      value |= static_cast<std::uint32_t>(bytes[offset + byte])
+               << (byte * 8U);
+    }
+    return value;
+  }
+
+  void post_ipl_write(const std::uint32_t offset, const std::uint32_t value,
+                      const std::uint32_t size) {
+    auto& bytes = post_ipl_boot_data_window->bytes;
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      bytes[offset + byte] =
+          static_cast<std::uint8_t>(value >> (byte * 8U));
+    }
   }
 
   bool physical_range(const std::uint32_t address, const std::uint32_t size,
@@ -684,7 +868,25 @@ MachineMemory::MachineMemory(machine::MachineProfile profile,
   if (cache_profile.media_engine_geometry_pinned) {
     validate_geometry(cache_profile.media_engine, ram_size);
   }
-  impl_ = std::make_unique<Impl>(profile, cache_profile, std::move(mmio));
+  impl_ = std::make_unique<Impl>(profile, cache_profile, std::move(mmio),
+                                 std::nullopt);
+  if (impl_->mmio != nullptr) {
+    impl_->mmio->bind_memory(*this);
+  }
+}
+
+MachineMemory::MachineMemory(machine::MachineProfile profile,
+                             CacheProfile cache_profile,
+                             PostIplBootDataWindowConfig boot_data_window,
+                             std::unique_ptr<MmioDevice> mmio) {
+  const auto ram_size =
+      static_cast<std::size_t>(profile.identity().ram_size_bytes);
+  validate_geometry(cache_profile.main_cpu, ram_size);
+  if (cache_profile.media_engine_geometry_pinned) {
+    validate_geometry(cache_profile.media_engine, ram_size);
+  }
+  impl_ = std::make_unique<Impl>(profile, cache_profile, std::move(mmio),
+                                 std::move(boot_data_window));
   if (impl_->mmio != nullptr) {
     impl_->mmio->bind_memory(*this);
   }
@@ -1438,6 +1640,37 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
   }
 }
 
+bool MachineMemory::preflight_local_llsc(
+    const cpu::CpuState& state, const std::uint32_t address,
+    cpu::MemoryFault& fault) {
+  impl_->revoke_captured_fetch();
+  fault = {};
+  if (!impl_->core_supported(state, address, fault)) return false;
+  machine::AddressTranslation first{};
+  machine::AddressTranslation final{};
+  try {
+    const auto privilege = machine_privilege(state);
+    first = impl_->map.translate(address, privilege);
+    final = impl_->map.translate(address + 3U, privilege);
+  } catch (const machine::AddressError& error) {
+    fault = {cpu::MemoryFaultKind::BusError, error.address(),
+             "local LL/SC target is outside the qualified memory model"};
+    return false;
+  }
+  if (first.region != machine::PhysicalRegion::MainRam ||
+      final.region != machine::PhysicalRegion::MainRam ||
+      !impl_->implemented_translation(first) ||
+      !impl_->implemented_translation(final) ||
+      first.cache_policy != machine::CachePolicy::Cached ||
+      final.cache_policy != machine::CachePolicy::Cached ||
+      final.physical_address != first.physical_address + 3U) {
+    fault = {cpu::MemoryFaultKind::BusError, address,
+             "local LL/SC is qualified only for cached Main RAM"};
+    return false;
+  }
+  return true;
+}
+
 bool MachineMemory::fetch_u32(const cpu::CpuState& state,
                               const std::uint32_t address,
                               std::uint32_t& value,
@@ -1470,6 +1703,10 @@ bool MachineMemory::load_u32x4(
       !impl_->core_supported(state, address, fault)) {
     return false;
   }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status =
+      impl_->post_ipl_cpu_range(state, address, 16U, boot_offset, fault);
+  if (boot_status != Impl::PostIplWindowRangeStatus::Outside) return false;
   machine::AddressTranslation translation{};
   if (!impl_->translate_span(state, address, 16U, translation, fault)) {
     return false;
@@ -1501,6 +1738,10 @@ bool MachineMemory::store_u32x4(
       !impl_->core_supported(state, address, fault)) {
     return false;
   }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status =
+      impl_->post_ipl_cpu_range(state, address, 16U, boot_offset, fault);
+  if (boot_status != Impl::PostIplWindowRangeStatus::Outside) return false;
   machine::AddressTranslation translation{};
   if (!impl_->translate_span(state, address, 16U, translation, fault)) {
     return false;
@@ -1543,6 +1784,16 @@ bool MachineMemory::load_u32x4_masked(
   const auto span_size = (last - first + 1U) * 4U;
   if (!impl_->begin_runtime_access(first_address, fault) ||
       !impl_->core_supported(state, first_address, fault)) {
+    return false;
+  }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_cpu_range(
+      state, first_address, span_size, boot_offset, fault);
+  if (boot_status != Impl::PostIplWindowRangeStatus::Outside) {
+    if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+      fault = {cpu::MemoryFaultKind::BusError, first_address,
+               "masked quad access on the post-IPL boot data window is unsupported"};
+    }
     return false;
   }
   machine::AddressTranslation translation{};
@@ -1594,6 +1845,16 @@ bool MachineMemory::store_u32x4_masked(
       !impl_->core_supported(state, first_address, fault)) {
     return false;
   }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_cpu_range(
+      state, first_address, span_size, boot_offset, fault);
+  if (boot_status != Impl::PostIplWindowRangeStatus::Outside) {
+    if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+      fault = {cpu::MemoryFaultKind::BusError, first_address,
+               "masked quad access on the post-IPL boot data window is unsupported"};
+    }
+    return false;
+  }
   machine::AddressTranslation translation{};
   if (!impl_->translate_span(
           state, first_address, span_size, translation, fault)) {
@@ -1628,6 +1889,19 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_cpu_range(
+      state, virtual_address, size, boot_offset, fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    if (kind != CpuReadKind::Data) {
+      fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+               "instruction fetch from the post-IPL boot data window is unsupported"};
+      return false;
+    }
+    value = impl_->post_ipl_read(boot_offset, size);
+    return true;
+  }
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
     return false;
@@ -1670,6 +1944,14 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
   fault = {};
   if (!impl_->begin_runtime_access(virtual_address, fault)) return false;
   if (!impl_->core_supported(state, virtual_address, fault)) return false;
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_cpu_range(
+      state, virtual_address, size, boot_offset, fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    impl_->post_ipl_write(boot_offset, value, size);
+    return true;
+  }
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
     return false;
@@ -1720,6 +2002,16 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
   if (last > std::numeric_limits<std::uint32_t>::max()) {
     fault = {cpu::MemoryFaultKind::AddressError, virtual_address,
              "cache operation wraps the virtual address space"};
+    return false;
+  }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_cpu_range(
+      state, virtual_address, size, boot_offset, fault);
+  if (boot_status != Impl::PostIplWindowRangeStatus::Outside) {
+    if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+      fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+               "cache operation on the post-IPL boot data window is unsupported"};
+    }
     return false;
   }
   machine::AddressTranslation first{};
@@ -2129,6 +2421,20 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
                                 cpu::MemoryFault& fault) const {
   impl_->revoke_captured_fetch();
   fault = {};
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_physical_range(
+      physical_address, size, boot_offset, fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    if (size > 4U) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "device scalar access exceeds four bytes"};
+      return false;
+    }
+    impl_->revoke_dispatch();
+    value = impl_->post_ipl_read(boot_offset, size);
+    return true;
+  }
   std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address, size, canonical, fault) ||
       size > 4U) {
@@ -2149,6 +2455,20 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
                                  cpu::MemoryFault& fault) {
   impl_->revoke_captured_fetch();
   fault = {};
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_physical_range(
+      physical_address, size, boot_offset, fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    if (size > 4U) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "device scalar access exceeds four bytes"};
+      return false;
+    }
+    impl_->revoke_dispatch();
+    impl_->post_ipl_write(boot_offset, value, size);
+    return true;
+  }
   std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address, size, canonical, fault) ||
       size > 4U) {
@@ -2173,6 +2493,17 @@ bool MachineMemory::device_write_bytes(
     fault = {cpu::MemoryFaultKind::BusError, physical_address,
              "device byte write is too large"};
     return false;
+  }
+  std::uint32_t boot_offset = 0U;
+  const auto boot_status = impl_->post_ipl_physical_range(
+      physical_address, static_cast<std::uint32_t>(bytes.size()), boot_offset,
+      fault);
+  if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    impl_->revoke_dispatch();
+    auto& backing = impl_->post_ipl_boot_data_window->bytes;
+    std::copy(bytes.begin(), bytes.end(), backing.begin() + boot_offset);
+    return true;
   }
   std::uint32_t canonical = 0U;
   if (!impl_->physical_range(physical_address,
@@ -2228,6 +2559,21 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
             impl_->installation_owner != nullptr ? 1U : 0U);
   append_u8(result.control_state, impl_->installation_sealed ? 1U : 0U);
   append_u8(result.control_state, impl_->runtime_accessed ? 1U : 0U);
+  if (impl_->post_ipl_boot_data_window.has_value()) {
+    const auto& window = *impl_->post_ipl_boot_data_window;
+    append_u32(result.control_state, 0x57444250U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state, kPostIplBootDataWindowPhysicalBase);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(window.bytes.size()));
+    append_string(result.control_state, window.profile_identity);
+    append_string(result.control_state, window.evidence_identity);
+    result.control_state.insert(result.control_state.end(),
+                                window.initial_bytes_digest.bytes.begin(),
+                                window.initial_bytes_digest.bytes.end());
+    result.control_state.insert(result.control_state.end(),
+                                window.bytes.begin(), window.bytes.end());
+  }
   if (impl_->mmio != nullptr) {
     const auto devices = impl_->mmio->checkpoint();
     if (devices.empty() || devices.size() > UINT32_MAX) {
@@ -2305,6 +2651,8 @@ std::uint64_t MachineMemory::drain_and_snapshot() {
   };
   constexpr std::uint64_t kMainRamDomain = UINT64_C(0x6d61696e72616d31);
   constexpr std::uint64_t kVramDomain = UINT64_C(0x7672616d30316731);
+  constexpr std::uint64_t kPostIplBootDataDomain =
+      UINT64_C(0x706f737469706c31);
   mix_u64(kMainRamDomain);
   mix_u64(impl_->ram.size());
   for (const auto byte : impl_->ram) {
@@ -2314,6 +2662,15 @@ std::uint64_t MachineMemory::drain_and_snapshot() {
   mix_u64(impl_->vram.size());
   for (const auto byte : impl_->vram) {
     mix_byte(byte);
+  }
+  mix_u64(kPostIplBootDataDomain);
+  if (impl_->post_ipl_boot_data_window.has_value()) {
+    mix_u64(impl_->post_ipl_boot_data_window->bytes.size());
+    for (const auto byte : impl_->post_ipl_boot_data_window->bytes) {
+      mix_byte(byte);
+    }
+  } else {
+    mix_u64(0U);
   }
   return digest;
 }

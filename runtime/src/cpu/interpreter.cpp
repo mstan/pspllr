@@ -1836,6 +1836,10 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
         return address_exception(state, ExceptionCode::AddressErrorLoad, word,
                                  address, decoded.instruction);
       }
+      if (!memory.preflight_local_llsc(state, address, memory_fault)) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     address, memory_fault.message, decoded.diagnostic);
+      }
       std::uint32_t value = 0U;
       if (!memory.load(state, address, 4U, value, memory_fault)) {
         if (memory_fault.kind == MemoryFaultKind::BusError) {
@@ -1899,6 +1903,10 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       if ((address & 3U) != 0U) {
         return address_exception(state, ExceptionCode::AddressErrorStore,
                                  word, address, decoded.instruction);
+      }
+      if (!memory.preflight_local_llsc(state, address, memory_fault)) {
+        return fault(state, FaultKind::UnimplementedInstruction, word,
+                     address, memory_fault.message, decoded.diagnostic);
       }
       const auto rt = static_cast<std::uint8_t>(decoded.operands[1].raw);
       if (state.ll_valid && state.ll_address == address) {

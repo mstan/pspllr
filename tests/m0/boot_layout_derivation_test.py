@@ -60,6 +60,16 @@ def run_boot_prepare(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def run_postipl_seed(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(ROOT / "tools/boot/derive_postipl_seed.py"), *args],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+
 def copy_selected_predecrypt_modules(destination: Path) -> None:
     profile = json.loads(PREDECRYPT_PROFILE.read_text(encoding="utf-8"))
     for record in profile["selected_vsh_modules"]:
@@ -392,6 +402,150 @@ def main() -> int:
                 raise RuntimeError("KIRK command 11 timing evidence missing")
             if evidence["module_input_contract"]["module_input_kind"] != "encrypted":
                 raise RuntimeError("personalized mode must reuse the encrypted predecrypt inventory contract")
+
+        boot_window = bytearray(0x400)
+        boot_window[0x200:0x204] = (0x44371601).to_bytes(4, "little")
+        boot_window_bytes = bytes(boot_window)
+        boot_window_sha = hashlib.sha256(boot_window_bytes).hexdigest()
+        boot_window_profile = "synthetic-postipl-window-profile-v1"
+        boot_window_evidence = "synthetic public prepare-only boot data window test"
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-bootdata-runboot-") as directory:
+            root = Path(directory)
+            window_path = root / "bootdata.bin"
+            output_dir = root / "boot"
+            window_path.write_bytes(boot_window_bytes)
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--boot-data-window", str(window_path),
+                "--boot-data-profile", boot_window_profile,
+                "--boot-data-evidence", boot_window_evidence,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            boot_data_lines = [line for line in manifest if line.startswith("boot_data_window ")]
+            if len(boot_data_lines) != 1:
+                raise RuntimeError(f"prepare-only did not emit exactly one boot data window line: {boot_data_lines!r}")
+            expected_prefix = f"boot_data_window 1024 {boot_window_sha} "
+            if not boot_data_lines[0].startswith(expected_prefix):
+                raise RuntimeError(f"unexpected boot data window manifest line: {boot_data_lines[0]!r}")
+            if window_path.resolve().as_posix() not in boot_data_lines[0]:
+                raise RuntimeError("boot data window manifest did not use the resolved input path")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence["boot_data_window"] != {
+                    "path": window_path.resolve().as_posix(),
+                    "size": 0x400,
+                    "sha256": boot_window_sha,
+                    "profile_identity": boot_window_profile,
+                    "evidence": boot_window_evidence}:
+                raise RuntimeError(f"unexpected boot data window evidence: {evidence['boot_data_window']!r}")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-bootdata-reject-") as directory:
+            root = Path(directory)
+            window_path = root / "bootdata.bin"
+            short_path = root / "short.bin"
+            window_path.write_bytes(boot_window_bytes)
+            short_path.write_bytes(boot_window_bytes[:-1])
+            missing_profile = run_boot_prepare(
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--boot-data-window", str(window_path),
+                "--boot-data-evidence", boot_window_evidence,
+            )
+            if missing_profile.returncode == 0 or "requires a file, profile identity, and evidence" not in missing_profile.stderr:
+                raise RuntimeError("prepare-only admitted an incomplete boot data window tuple")
+            prefix_bootdata = run_boot_prepare(
+                "--recipe", "reboot-prefix",
+                "--boot-data-window", str(window_path),
+                "--boot-data-profile", boot_window_profile,
+                "--boot-data-evidence", boot_window_evidence,
+            )
+            if prefix_bootdata.returncode == 0 or "only valid with --recipe reboot-producer" not in prefix_bootdata.stderr:
+                raise RuntimeError("prefix recipe admitted a boot data window")
+            short_bootdata = run_boot_prepare(
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--boot-data-window", str(short_path),
+                "--boot-data-profile", boot_window_profile,
+                "--boot-data-evidence", boot_window_evidence,
+            )
+            if short_bootdata.returncode == 0 or "1024 through 4194304 bytes" not in short_bootdata.stderr:
+                raise RuntimeError("prepare-only admitted an undersized boot data window")
+            output_dir = root / "boot"
+            output_dir.mkdir()
+            alias_path = output_dir / "handoff.txt"
+            alias_path.write_bytes(boot_window_bytes)
+            alias_bootdata = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--boot-data-window", str(alias_path),
+                "--boot-data-profile", boot_window_profile,
+                "--boot-data-evidence", boot_window_evidence,
+            )
+            if alias_bootdata.returncode == 0 or "aliases a launcher output" not in alias_bootdata.stderr:
+                raise RuntimeError("prepare-only admitted a boot data window aliasing launcher output")
+            if alias_path.read_bytes() != boot_window_bytes:
+                raise RuntimeError("boot data window alias rejection modified the aliased output path")
+
+        public_tag_source = ROOT.parent / "refs/pspdecrypt/PrxDecrypter.cpp"
+        if public_tag_source.is_file():
+            with tempfile.TemporaryDirectory(prefix="psprecomp-postipl-seed-") as directory:
+                root = Path(directory)
+                output_dir = root / "seed"
+                derived = run_postipl_seed("--output-dir", str(output_dir))
+                if derived.returncode != 0:
+                    raise RuntimeError(derived.stderr)
+                window_path = output_dir / "boot-data.bin"
+                evidence_path = output_dir / "seed-evidence.json"
+                window = window_path.read_bytes()
+                evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+                if len(window) != 0x400 or hashlib.sha256(window).hexdigest() != evidence["window_sha256"]:
+                    raise RuntimeError("post-IPL seed helper emitted inconsistent window identity")
+                if window[0:0x200] != bytes(0x200) or window[0x210:] != bytes(0x400 - 0x210):
+                    raise RuntimeError("post-IPL seed helper wrote outside the bounded callback seed slice")
+                if (evidence["schema"], evidence["hardware_observed"], evidence["physical_base"],
+                        evidence["seed_offset"]) != (
+                        "psprecomp.postipl-seed-input.v1", False, "0x1fc00000", "0x200"):
+                    raise RuntimeError(f"unexpected post-IPL seed evidence boundary: {evidence!r}")
+                mutated_reboot = root / "mutated-reboot.bin"
+                mutated = bytearray(REBOOT.read_bytes())
+                mutated[0x120A0] ^= 1
+                mutated_reboot.write_bytes(mutated)
+                failed_mutation = run_postipl_seed(
+                    "--reboot", str(mutated_reboot),
+                    "--public-tag-source", str(public_tag_source),
+                    "--output-dir", str(root / "mutation-output"),
+                )
+                if failed_mutation.returncode == 0 or "reboot differs from the pinned" not in failed_mutation.stderr:
+                    raise RuntimeError("post-IPL seed helper admitted a mutated reboot image")
+                short_source = root / "short-tag-source.cpp"
+                short_source.write_bytes(public_tag_source.read_bytes()[:-1])
+                failed_size = run_postipl_seed(
+                    "--reboot", str(REBOOT),
+                    "--public-tag-source", str(short_source),
+                    "--output-dir", str(root / "short-output"),
+                )
+                if failed_size.returncode == 0 or "seed source size differs" not in failed_size.stderr:
+                    raise RuntimeError("post-IPL seed helper admitted a wrong-size public source")
+                alias_output = root / "alias-output"
+                alias_output.mkdir()
+                alias_reboot = alias_output / "boot-data.bin"
+                alias_reboot.write_bytes(REBOOT.read_bytes())
+                failed_alias = run_postipl_seed(
+                    "--reboot", str(alias_reboot),
+                    "--public-tag-source", str(public_tag_source),
+                    "--output-dir", str(alias_output),
+                )
+                if failed_alias.returncode == 0 or "seed output aliases a source input" not in failed_alias.stderr:
+                    raise RuntimeError("post-IPL seed helper admitted an output path aliasing a source")
 
         missing_latency = run_boot_prepare("--recipe", "reboot-producer", "--module-input", "personalized")
         if missing_latency.returncode == 0 or "--kirk-latency-cycles is required" not in missing_latency.stderr:

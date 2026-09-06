@@ -518,6 +518,34 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
 
 
 def prepare(output: Path, args: argparse.Namespace) -> Path:
+    window_path = getattr(args, "boot_data_window", None)
+    window_profile = getattr(args, "boot_data_profile", None)
+    window_evidence = getattr(args, "boot_data_evidence", None)
+    window = None
+    if any(value is not None for value in (window_path, window_profile, window_evidence)):
+        if not all((window_path, window_profile, window_evidence)):
+            raise ValueError("boot data window requires a file, profile identity, and evidence")
+        if args.recipe != "reboot-producer":
+            raise ValueError("boot data window is only valid with --recipe reboot-producer")
+        path = Path(window_path).resolve(strict=True)
+        # Protect this input before any launcher output is written, including
+        # aliases through existing hard links and directory symlinks.
+        for name in ("handoff.txt", "handoff-recipe.json", "handoff-evidence.json",
+                     "run-identity.json", "last_run_report.json", "dispatch_misses.log"):
+            destination = output / name
+            if path == destination.resolve() or (destination.exists() and path.samefile(destination)):
+                raise ValueError("boot data window aliases a launcher output")
+        size = path.stat().st_size
+        if not 0x400 <= size <= 4 * 1024 * 1024:
+            raise ValueError("boot data window must contain 1024 through 4194304 bytes")
+        data = path.read_bytes()
+        if len(data) != size:
+            raise ValueError("boot data window changed while reading")
+        wire_string(window_profile)
+        wire_string(window_evidence)
+        window = {"path": path.as_posix(), "size": size,
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "profile_identity": window_profile, "evidence": window_evidence}
     if args.module_input == "personalized" and args.recipe != "reboot-producer":
         raise ValueError("--module-input personalized requires --recipe reboot-producer")
     if (getattr(args, "kirk_latency_cycles", None) is not None and
@@ -539,6 +567,15 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         evidence_path = output / "handoff-evidence.json"
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(config_seed=config, config_evidence=evidence)
+        write_json(evidence_path, record)
+    if window is not None:
+        line = (f"boot_data_window {window['size']} {window['sha256']} "
+                f"{wire_string(window['path'])} {wire_string(window['profile_identity'])} "
+                f"{wire_string(window['evidence'])}\n")
+        manifest.write_bytes(manifest.read_bytes() + line.encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["boot_data_window"] = window
         write_json(evidence_path, record)
     return manifest
 
@@ -562,6 +599,10 @@ def main() -> int:
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
     parser.add_argument("--kirk-latency-cycles", type=parse_int,
                         help="Required positive explicit synthetic KIRK latency for --module-input personalized")
+    parser.add_argument("--boot-data-window", type=Path,
+                        help="Explicit post-IPL BFC data bytes; requires profile identity and evidence")
+    parser.add_argument("--boot-data-profile", help="Identity of the supplied post-IPL data profile")
+    parser.add_argument("--boot-data-evidence", help="Provenance and assumptions of the supplied data")
     parser.add_argument("--budget", type=int, default=1000000)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dips-lo", type=parse_int, default=0)
@@ -600,6 +641,7 @@ def main() -> int:
             "public_module_input": evidence.get("public_module_input"),
             "personalization": evidence.get("personalization"),
             "kirk_runtime": evidence.get("kirk_runtime"),
+            "boot_data_window": evidence.get("boot_data_window"),
         })
         result = subprocess.run(command, check=False)
         return result.returncode

@@ -180,6 +180,15 @@ class Memory {
       MemoryBarrierReason) noexcept {
     return MemoryCapabilityStatus::Unsupported;
   }
+  // Local LL/SC is only qualified for memory domains that can preserve the
+  // existing same-agent reservation contract. The default admits legacy test
+  // memories; authoritative memories override it to reject unsupported
+  // regions before LL load or SC reservation/result effects.
+  [[nodiscard]] virtual bool preflight_local_llsc(
+      const CpuState&, std::uint32_t, MemoryFault& fault) {
+    fault = {};
+    return true;
+  }
   virtual bool fetch_u32(const CpuState& state, std::uint32_t address,
                          std::uint32_t& value, MemoryFault& fault) = 0;
   virtual bool load(const CpuState& state, std::uint32_t address,

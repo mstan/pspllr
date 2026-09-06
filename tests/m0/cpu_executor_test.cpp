@@ -4726,6 +4726,107 @@ void test_scalar_byte_halfword_memory_family() {
         "failed halfword store was not atomic before AdES");
 }
 
+void test_ll_sc_post_ipl_model_boundary_preserves_pre_effect_state() {
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+      psprecomp::memory::kPostIplBootDataWindowMinimumReachedExtent);
+  auto config = psprecomp::memory::PostIplBootDataWindowConfig{
+      std::vector<std::uint8_t>(
+          psprecomp::memory::kPostIplBootDataWindowMinimumReachedExtent, 0U),
+      "llsc-post-ipl-profile",
+      "llsc-post-ipl-evidence"};
+  config.initial_bytes[0x200U] = 0x44U;
+  config.initial_bytes[0x201U] = 0x33U;
+  config.initial_bytes[0x202U] = 0x22U;
+  config.initial_bytes[0x203U] = 0x11U;
+  psprecomp::memory::MachineMemory memory(
+      profile, psprecomp::memory::CacheProfile{}, std::move(config), nullptr);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t code = psprecomp::memory::kMainRamPhysicalBase + 0x6000U;
+  check(memory.device_write(code, ll(2U, 8U, 0), 4U, fault) &&
+            memory.device_write(code + 4U, sc(2U, 8U, 0), 4U, fault),
+        "failed to install LL/SC post-IPL boundary program");
+
+  pcpu::Interpreter interpreter;
+  pcpu::CpuState ll_state(pcpu::CoreId::Main, code);
+  ll_state.write_gpr(8U, 0xbfc00200U);
+  ll_state.write_gpr(2U, 0xa5a5a5a5U);
+  const auto ll_before = ll_state;
+  const auto ll_result = interpreter.step(ll_state, memory);
+  check(ll_result.status == pcpu::StepStatus::Faulted &&
+            ll_state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            ll_state.fault.address == 0xbfc00200U &&
+            ll_state.pc == ll_before.pc &&
+            ll_state.next_pc == ll_before.next_pc &&
+            ll_state.read_gpr(2U) == 0xa5a5a5a5U &&
+            !ll_state.ll_valid,
+        "post-IPL LL boundary changed RT/reservation/PC before rejection");
+
+  pcpu::CpuState sc_state(pcpu::CoreId::Main, code + 4U);
+  sc_state.write_gpr(8U, 0xbfc00220U);
+  sc_state.write_gpr(2U, 0xdeadbeefU);
+  sc_state.ll_valid = true;
+  sc_state.ll_address = 0xbfc00220U;
+  const auto sc_before = sc_state;
+  const auto sc_result = interpreter.step(sc_state, memory);
+  std::uint32_t observed = 0U;
+  check(memory.device_read(0x1fc00220U, 4U, observed, fault), fault.message);
+  check(sc_result.status == pcpu::StepStatus::Faulted &&
+            sc_state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            sc_state.fault.address == 0xbfc00220U &&
+            sc_state.pc == sc_before.pc &&
+            sc_state.next_pc == sc_before.next_pc &&
+            sc_state.read_gpr(2U) == 0xdeadbeefU &&
+            sc_state.ll_valid && sc_state.ll_address == 0xbfc00220U &&
+            observed == 0U,
+        "post-IPL SC boundary changed RT/reservation/PC/memory before rejection");
+
+  pcpu::CpuState failed_sc(pcpu::CoreId::Main, code + 4U);
+  failed_sc.write_gpr(8U, 0xbfc00224U);
+  failed_sc.write_gpr(2U, 0xcafebabeU);
+  const auto failed_before = failed_sc;
+  const auto failed_result = interpreter.step(failed_sc, memory);
+  check(memory.device_read(0x1fc00224U, 4U, observed, fault), fault.message);
+  check(failed_result.status == pcpu::StepStatus::Faulted &&
+            failed_sc.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            failed_sc.pc == failed_before.pc &&
+            failed_sc.next_pc == failed_before.next_pc &&
+            failed_sc.read_gpr(2U) == 0xcafebabeU &&
+            !failed_sc.ll_valid && observed == 0U,
+        "post-IPL SC without reservation wrote RT/memory or advanced before rejection");
+}
+
+void test_ll_sc_machine_memory_cached_main_ram_regression() {
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  psprecomp::memory::MachineMemory memory(profile);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t code = psprecomp::memory::kMainRamPhysicalBase + 0x7000U;
+  constexpr std::uint32_t data = psprecomp::memory::kMainRamPhysicalBase + 0x7100U;
+  check(memory.device_write(code, ll(2U, 8U, 0), 4U, fault) &&
+            memory.device_write(code + 4U, sc(2U, 8U, 0), 4U, fault) &&
+            memory.device_write(data, 0x11223344U, 4U, fault),
+        "failed to install LL/SC cached Main RAM regression program");
+
+  pcpu::Interpreter interpreter;
+  pcpu::CpuState state(pcpu::CoreId::Main, code);
+  state.write_gpr(8U, data);
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(2U) == 0x11223344U &&
+            state.ll_valid && state.ll_address == data,
+        "MachineMemory cached Main RAM LL no longer establishes a reservation");
+  state.write_gpr(2U, 0xaabbccddU);
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(2U) == 1U && !state.ll_valid,
+        "MachineMemory cached Main RAM SC no longer reports success");
+  check(memory.cache_operation(
+            state, psprecomp::memory::CacheOperation::DataWriteback, data,
+            4U, fault),
+        fault.message);
+  std::uint32_t physical = 0U;
+  check(memory.device_read(data, 4U, physical, fault) &&
+            physical == 0xaabbccddU,
+        "MachineMemory cached Main RAM SC did not preserve write semantics");
+}
+
 void test_ll_sc_same_agent_reservation_family() {
   // HW-CPU-002-LLSC-001/-002 (RESOLVED) cover only the same-agent case in
   // aligned module-owned user RAM; cross-agent invalidation stays gated on
@@ -6081,6 +6182,8 @@ int main() {
     test_multiply_divide_unit_family();
     test_special3_scalar_family();
     test_scalar_byte_halfword_memory_family();
+    test_ll_sc_post_ipl_model_boundary_preserves_pre_effect_state();
+    test_ll_sc_machine_memory_cached_main_ram_regression();
     test_ll_sc_same_agent_reservation_family();
     test_unaligned_word_merge_family();
     test_jump_and_link_ordering();

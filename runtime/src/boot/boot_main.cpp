@@ -141,6 +141,14 @@ struct KirkRuntime final {
   std::string initialization_evidence;
 };
 
+struct BootDataWindowInput final {
+  fs::path path;
+  std::uint32_t size{};
+  std::string digest;
+  std::string profile_identity;
+  std::string evidence;
+};
+
 struct Handoff final {
   std::string profile;
   std::string recipe;
@@ -166,6 +174,7 @@ struct Handoff final {
   std::optional<KirkRuntime> kirk_runtime;
   std::optional<std::uint64_t> kirk_sha1_latency;
   std::string kirk_sha1_timing_evidence;
+  std::optional<BootDataWindowInput> boot_data_window;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -186,8 +195,12 @@ void read_handoff(const fs::path& path, Handoff& result) {
     std::istringstream fields(declaration);
     std::string key, address, size, digest, name;
     fields >> key;
-    if (key != "image" && key != "prx" && key != "personalized_image") continue;
-    fields >> address >> size >> digest >> std::quoted(name);
+    if (key == "boot_data_window") {
+      fields >> size >> digest >> std::quoted(name);
+    } else {
+      if (key != "image" && key != "prx" && key != "personalized_image") continue;
+      fields >> address >> size >> digest >> std::quoted(name);
+    }
     if (name.empty()) continue;
     auto image_path = fs::u8path(name);
     if (image_path.is_relative()) image_path = path.parent_path() / image_path;
@@ -270,6 +283,21 @@ void read_handoff(const fs::path& path, Handoff& result) {
         throw std::runtime_error("unaligned seed or missing seed evidence");
       }
       result.seed_words.push_back(std::move(seed));
+    } else if (key == "boot_data_window" && !result.boot_data_window.has_value()) {
+      BootDataWindowInput window;
+      std::string size, name;
+      fields >> size >> window.digest >> std::quoted(name)
+             >> std::quoted(window.profile_identity) >> std::quoted(window.evidence);
+      window.size = word(size);
+      require_digest(window.digest);
+      if (window.size < mem::kPostIplBootDataWindowMinimumReachedExtent ||
+          window.size > mem::kPostIplBootDataWindowMaximumExtent ||
+          name.empty() || window.profile_identity.empty() || window.evidence.empty()) {
+        throw std::runtime_error("boot data window requires bounded bytes and explicit profile/evidence");
+      }
+      window.path = fs::u8path(name);
+      if (window.path.is_relative()) window.path = path.parent_path() / window.path;
+      result.boot_data_window = std::move(window);
     } else if (key == "kirk_sha1_runtime" && !result.kirk_sha1_latency.has_value()) {
       std::string latency;
       fields >> latency >> std::quoted(result.kirk_sha1_timing_evidence);
@@ -357,6 +385,10 @@ class ObservedMemory final : public cpu::Memory {
   explicit ObservedMemory(mem::MachineMemory& memory) : memory_(memory) {}
   std::vector<Access> accesses;
   bool rejected{};
+  bool preflight_local_llsc(const cpu::CpuState& state, std::uint32_t address,
+                            cpu::MemoryFault& fault) override {
+    return memory_.preflight_local_llsc(state, address, fault);
+  }
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override {
     const bool ok = memory_.fetch_u32(state, address, value, fault);
@@ -504,7 +536,8 @@ void write_text(const fs::path& path, const std::string& text) {
 
 int run(Handoff handoff, const fs::path& output,
         const std::size_t budget) {
-  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+      handoff.boot_data_window.has_value() ? handoff.boot_data_window->size : 0U);
   if (handoff.profile != profile.identity().machine_profile_digest.lower_hex()) {
     throw std::runtime_error("boot manifest does not match runtime machine profile");
   }
@@ -602,7 +635,24 @@ int run(Handoff handoff, const fs::path& output,
   } else if (handoff.ram_configuration.has_value()) {
     peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
   }
-  mem::MachineMemory memory(profile, {}, std::move(peripherals));
+  std::unique_ptr<mem::MachineMemory> memory_owner;
+  if (handoff.boot_data_window.has_value()) {
+    const auto& input = *handoff.boot_data_window;
+    auto bytes = read_bytes(input.path, mem::kPostIplBootDataWindowMaximumExtent);
+    if (bytes.size() != input.size || crypto::sha256(bytes).lower_hex() != input.digest) {
+      throw std::runtime_error("boot data window identity mismatch: " + input.path.u8string());
+    }
+    mem::PostIplBootDataWindowConfig config;
+    config.initial_bytes = std::move(bytes);
+    config.profile_identity = input.profile_identity;
+    config.evidence_identity = input.evidence;
+    memory_owner = std::make_unique<mem::MachineMemory>(
+        profile, mem::CacheProfile{}, std::move(config), std::move(peripherals));
+  } else {
+    memory_owner = std::make_unique<mem::MachineMemory>(
+        profile, mem::CacheProfile{}, std::move(peripherals));
+  }
+  auto& memory = *memory_owner;
   const void* owner = &handoff;
   if (!memory.claim_installation(owner)) throw std::runtime_error("installation ownership rejected");
   for (auto& image : handoff.images) {
@@ -897,6 +947,18 @@ int run(Handoff handoff, const fs::path& output,
       report << "null";
     }
     report << '}';
+  } else {
+    report << "null";
+  }
+  report << ",\"boot_data_window\":";
+  if (handoff.boot_data_window.has_value()) {
+    const auto& window = *handoff.boot_data_window;
+    report << "{\"physical_base\":" << hex32(mem::kPostIplBootDataWindowPhysicalBase)
+           << ",\"size\":" << window.size
+           << ",\"initial_sha256\":" << json_string(window.digest)
+           << ",\"path\":" << json_string(window.path.u8string())
+           << ",\"profile_identity\":" << json_string(window.profile_identity)
+           << ",\"evidence\":" << json_string(window.evidence) << '}';
   } else {
     report << "null";
   }

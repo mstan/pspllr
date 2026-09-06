@@ -13,7 +13,10 @@ param(
     [string]$ConfigSeed = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
-    [Nullable[long]]$KirkLatencyCycles = $null
+    [Nullable[long]]$KirkLatencyCycles = $null,
+    [string]$BootDataWindow = "",
+    [string]$BootDataProfile = "",
+    [string]$BootDataEvidence = ""
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -66,6 +69,14 @@ if ($null -ne $KirkLatencyCycles) {
 }
 if (-not [string]::IsNullOrWhiteSpace($ModuleInputRoot)) {
     $argsList += @("--module-input-root", [IO.Path]::GetFullPath($ModuleInputRoot))
+}
+if ($BootDataWindow -or $BootDataProfile -or $BootDataEvidence) {
+    if (-not ($BootDataWindow -and $BootDataProfile -and $BootDataEvidence)) {
+        throw "BootDataWindow, BootDataProfile, and BootDataEvidence must be supplied together."
+    }
+    $argsList += @("--boot-data-window", [IO.Path]::GetFullPath($BootDataWindow),
+                   "--boot-data-profile", $BootDataProfile,
+                   "--boot-data-evidence", $BootDataEvidence)
 }
 if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
     $argsList += @("--config-seed", $ConfigSeed)

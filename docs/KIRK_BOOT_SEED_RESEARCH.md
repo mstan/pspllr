@@ -4,7 +4,7 @@
 
 This note traces the post-CMD8 seed dependency reached by the 6.61 `reboot_01g.bin` SysMem path. It answers only the bounded question: what produces or must populate the 16 bytes read from `0xbfc00200`, how those bytes feed the later PRX decrypt path, and whether deriving a synthetic handoff seed from the public 6.60/6.61 PRX key table is defensible.
 
-No runtime, test, script, boot recipe, hardware probe, or PSP-side mutation is proposed here.
+The implementation section below records the explicit handoff input and bounded runtime support added after this research. It does not establish a hardware reset value.
 
 ## Evidence inputs
 
@@ -135,3 +135,26 @@ source_evidence = algebraic compatibility with raw reboot callback + pspdecrypt 
 This does not mask wrong state if the report keeps the distinction visible: the raw firmware consumes a nonzero 16-byte source at `0xbfc00200`; local sources do not identify the actual upstream writer; pspdecrypt and JPCSP show the value needed for public SysMem PRX decryption compatibility. It would mask wrong state if presented as an IPL/pre-IPL dump, as a reset default, or as evidence that all BFC/BFD boot-ROM-window contents are known.
 
 The implementation boundary should therefore reject absent seed identity instead of installing a silent default. If the producer uses this algebraic handoff, the boot report should include the raw reboot hash, XOR-table hash, desired post-callback hash, synthetic input hash, and a label such as `synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key`. Broader claims still require either hardware capture of the BFC/BFD window before the callback or primary IPL/pre-IPL evidence for the writer.
+
+## Explicit data-window implementation and reproduction
+
+`MachineMemory` now accepts an explicitly initialized post-IPL data window at physical `0x1fc00000`. Main/kernel K1 scalar reads and writes and physical device access share its private backing. Fetches, cached aliases, vector accesses, and LL/SC remain outside this qualified data-window model. The initial identity and current bytes participate in execution checkpoints. No window exists by default.
+
+From the repository root, derive the bounded algebraic input using the native Python executable recorded by the build:
+
+```powershell
+& 'C:/Users/Matthew/AppData/Local/Programs/Python/Python312/python.exe' tools/boot/derive_postipl_seed.py --output-dir build-recovery/postipl-seed-input
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -OutputDirectory build-recovery/boot-postipl
+```
+
+The derivation verifies the complete reboot image and public data-table source identities before extracting data. It saves `boot-data.bin` and `seed-evidence.json`; no reference implementation code executes. The 16 source bytes are placed at offset `0x200`, and all other 0x400-window bytes are an explicit zero-valued synthetic input. This profile is scoped to the reached SysMem/k1 route; it does not qualify every module tag or identify the upstream hardware writer.
+
+The native manifest record is:
+
+```text
+boot_data_window SIZE SHA256 "path" "profile identity" "evidence"
+```
+
+Root separately executed the original callback at `0x8860178c`: 193 firmware instructions returned zero, followed by five diagnostic guest instructions reading back all 16 output bytes. Their SHA-256 was `44371603be4260a698d64cbc3e4e4cefd4d56b935fd1b54b4b06b01fc694b413`. Repeated reports were byte-identical (`8859170001a9a289f0cec0740603ae8dff70ab9645111f02f2cc26e2a29f1857`); evidence is `build-recovery/postipl-seed-root/callback-verification.json`. The firmware image was unchanged; the separate readback harness only verified the result.
+
+The public producer with this explicit input still stops after 4,128 steps at `CACHE 0x14`, PC `0x88600b30`, with no KIRK transaction or framebuffer. The isolated callback experiment does not count as canonical boot progress. KIRK command-specific admission of this physical window remains a separate integration step.

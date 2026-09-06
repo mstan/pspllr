@@ -83,6 +83,22 @@ class BootRuntimeTests(unittest.TestCase):
         return (f'image 0x{address:08x} {size} {digest} "{name}" '
                 '"generated raw guest input for black-box CLI test"')
 
+    @staticmethod
+    def boot_data_window_record(size: int, digest: str, name: str = "bootdata.bin",
+                                profile: str = "synthetic-post-ipl-profile",
+                                evidence: str = "synthetic post-IPL data-window test input") -> str:
+        return (f'boot_data_window 0x{size:08x} {digest} "{name}" '
+                f'"{profile}" "{evidence}"')
+
+    @staticmethod
+    def boot_data_window_payload(seed_word: int = 0xfeedface) -> bytes:
+        payload = bytearray(0x400)
+        for index in range(len(payload)):
+            payload[index] = (index * 17 + 3) & 0xff
+        payload[0x200:0x204] = seed_word.to_bytes(4, "little")
+        payload[0x220:0x224] = (0).to_bytes(4, "little")
+        return bytes(payload)
+
     def test_executes_raw_guest_arithmetic_branch_and_store_until_boundary(self) -> None:
         # addiu t0,zero,5; addiu t1,zero,7; addu t2,t0,t1
         # lui/ori t3,0x08000100; sw/lw t2,0(t3); beq t4,t2,+1; delay;
@@ -588,6 +604,181 @@ class BootRuntimeTests(unittest.TestCase):
                 self.assertEqual(report['main']['gpr'][22], f'0x{int.from_bytes(last, "little"):08x}')
                 self.assertEqual((root / 'code.bin').read_bytes(), continued_code)
                 self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
+
+    def test_boot_data_window_executes_guest_k1_scalar_read_write(self) -> None:
+        payload = guest_words(
+            0x3c08bfc0,  # lui t0,0xbfc0
+            0x8d090200,  # lw t1,0x200(t0)
+            0x3c0a1234,  # lui t2,0x1234
+            0x354a5678,  # ori t2,t2,0x5678
+            0xad0a0220,  # sw t2,0x220(t0)
+            0x8d0b0220,  # lw t3,0x220(t0)
+            0x00000000,
+        )
+        boot_window = self.boot_data_window_payload()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code_hash, code_size = self.write_image(root, "image.bin", payload)
+            window_hash, window_size = self.write_image(root, "bootdata.bin", boot_window)
+            manifest = self.manifest(
+                [self.image_record(RAM_BASE, code_size, code_hash)],
+                extra=[
+                    self.boot_data_window_record(window_size, window_hash),
+                    f'stop_before 0x{RAM_BASE + 24:08x} "guest consumed post-IPL data window"',
+                ],
+            )
+            completed, output = self.invoke(root, manifest, 100)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            repeated, repeated_output = self.invoke(root, manifest, 100, output=root / "repeat-report")
+            self.assertEqual(repeated.returncode, 2, repeated.stderr)
+            repeated_report = json.loads((repeated_output / "last_run_report.json").read_text(encoding="utf-8"))
+
+        self.assertEqual(report, repeated_report)
+        self.assertEqual(report["stop_reason"], "stop_before")
+        self.assertEqual(report["retired_instructions"], 6)
+        self.assertEqual(report["main"]["gpr"][9], "0xfeedface")
+        self.assertEqual(report["main"]["gpr"][11], "0x12345678")
+        window = report["boot_data_window"]
+        self.assertEqual(window["physical_base"], "0x1fc00000")
+        self.assertEqual(window["size"], 0x400)
+        self.assertEqual(window["initial_sha256"], hashlib.sha256(boot_window).hexdigest())
+        self.assertEqual(window["profile_identity"], "synthetic-post-ipl-profile")
+        self.assertEqual(window["evidence"], "synthetic post-IPL data-window test input")
+        accesses = [access for item in report["trace"] for access in item["accesses"]]
+        self.assertTrue(any(access["kind"] == "load" and access["address"] == "0xbfc00200" and
+                            access["value"] == "0xfeedface" and access["accepted"]
+                            for access in accesses))
+        self.assertTrue(any(access["kind"] == "store" and access["address"] == "0xbfc00220" and
+                            access["value"] == "0x12345678" and access["accepted"]
+                            for access in accesses))
+
+    def test_boot_data_window_rejects_unconfigured_cached_fetch_and_llsc(self) -> None:
+        boot_window = self.boot_data_window_payload()
+        cases = {
+            "unconfigured": {
+                "payload": guest_words(0x3c08bfc0, 0x8d090200),
+                "extra": [],
+                "stop": "memory_access_rejected",
+                "failure_access": "load",
+                "failure_address": "0xbfc00200",
+            },
+            "cached-alias": {
+                "payload": guest_words(0x3c089fc0, 0x8d090200),
+                "extra": ["boot"],
+                "stop": "memory_access_rejected",
+                "failure_access": "load",
+                "failure_address": "0x9fc00200",
+            },
+            "fetch": {
+                "payload": guest_words(0x3c08bfc0, 0x35080200, 0x01000008, 0x00000000),
+                "extra": ["boot"],
+                "stop": "memory_access_rejected",
+                "failure_access": "fetch",
+                "failure_address": "0xbfc00200",
+            },
+            "ll": {
+                "payload": guest_words(0x3c08bfc0, 0xc1020200),
+                "extra": ["boot"],
+                "stop": "cpu_fault",
+                "fault_address": "0xbfc00200",
+                "fault_message": "local LL/SC is qualified only for cached Main RAM",
+                "gpr2": "0x00000000",
+                "ll_valid": False,
+            },
+        }
+        for name, case in cases.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                code_hash, code_size = self.write_image(root, "image.bin", case["payload"])
+                extra: list[str] = []
+                if case["extra"]:
+                    window_hash, window_size = self.write_image(root, "bootdata.bin", boot_window)
+                    extra.append(self.boot_data_window_record(window_size, window_hash))
+                completed, output = self.invoke(
+                    root, self.manifest([self.image_record(RAM_BASE, code_size, code_hash)], extra=extra), 16)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["stop_reason"], case["stop"])
+            if case["stop"] == "memory_access_rejected":
+                self.assertEqual(report["first_failure"]["access"], case["failure_access"])
+                self.assertEqual(report["first_failure"]["address"], case["failure_address"])
+            else:
+                self.assertEqual(report["main"]["fault"]["address"], case["fault_address"])
+                self.assertIn(case["fault_message"], report["main"]["fault"]["message"])
+                self.assertEqual(report["main"]["gpr"][2], case["gpr2"])
+                self.assertEqual(report["main"]["ll_valid"], case["ll_valid"])
+
+    def test_boot_data_window_sc_rejection_preserves_ram_reservation(self) -> None:
+        payload = bytearray(0x200)
+        program = guest_words(
+            0x3c080800,  # lui t0,0x0800
+            0xc1020100,  # ll v0,0x100(t0)
+            0x3c08bfc0,  # lui t0,0xbfc0
+            0xe1020220,  # sc v0,0x220(t0)
+        )
+        payload[:len(program)] = program
+        payload[0x100:0x104] = (0x10203040).to_bytes(4, "little")
+        boot_window = self.boot_data_window_payload()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code_hash, code_size = self.write_image(root, "image.bin", bytes(payload))
+            window_hash, window_size = self.write_image(root, "bootdata.bin", boot_window)
+            completed, output = self.invoke(
+                root,
+                self.manifest([self.image_record(RAM_BASE, code_size, code_hash)],
+                              extra=[self.boot_data_window_record(window_size, window_hash)]),
+                16,
+            )
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+        self.assertEqual(report["stop_reason"], "cpu_fault")
+        self.assertEqual(report["main"]["fault"]["address"], "0xbfc00220")
+        self.assertIn("local LL/SC is qualified only for cached Main RAM",
+                      report["main"]["fault"]["message"])
+        self.assertEqual(report["main"]["gpr"][2], "0x10203040")
+        self.assertTrue(report["main"]["ll_valid"])
+        self.assertEqual(report["main"]["ll_address"], "0x08000100")
+        stores = [access for item in report["trace"] for access in item["accesses"]
+                  if access["kind"] == "store" and access["address"] == "0xbfc00220"]
+        self.assertEqual(stores, [])
+
+    def test_boot_data_window_rejects_bad_file_identity_size_and_report_alias(self) -> None:
+        payload = guest_words(0x00000000)
+        boot_window = self.boot_data_window_payload()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code_hash, code_size = self.write_image(root, "image.bin", payload)
+            window_hash, window_size = self.write_image(root, "bootdata.bin", boot_window)
+            image = self.image_record(RAM_BASE, code_size, code_hash)
+            cases = {
+                "wrong-digest": self.boot_data_window_record(window_size, "00" * 32),
+                "wrong-size": self.boot_data_window_record(window_size + 1, window_hash),
+                "short-size": self.boot_data_window_record(0x3ff, window_hash),
+                "missing-evidence": self.boot_data_window_record(window_size, window_hash, evidence=""),
+            }
+            for name, record in cases.items():
+                with self.subTest(name=name):
+                    completed, output = self.invoke(
+                        root, self.manifest([image], extra=[record]), 4,
+                        output=root / f"bad-{name}")
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(report["stop_reason"], "input_rejected")
+
+            alias_payload = self.boot_data_window_payload(0xabcdef01)
+            alias_path = root / "last_run_report.json"
+            alias_path.write_bytes(alias_payload)
+            alias_hash = hashlib.sha256(alias_payload).hexdigest()
+            alias_manifest = self.manifest(
+                [image],
+                extra=[self.boot_data_window_record(len(alias_payload), alias_hash,
+                                                    name="last_run_report.json")],
+            )
+            completed, _ = self.invoke(root, alias_manifest, 4, output=root)
+            self.assertEqual(completed.returncode, 1, completed.stderr)
+            self.assertEqual(alias_path.read_bytes(), alias_payload)
+            self.assertIn("diagnostic output aliases", completed.stderr)
 
     def test_reboot_producer_recipe_replays_current_firmware_frontier(self) -> None:
         required = [

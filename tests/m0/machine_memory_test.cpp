@@ -139,8 +139,186 @@ void test_default_dispatch_capability_is_unsupported() {
                 pcpu::MemoryCapabilityStatus::Unsupported &&
             memory.dispatch_barrier(
                 pcpu::MemoryBarrierReason::ScheduledEvent) ==
-                pcpu::MemoryCapabilityStatus::Unsupported,
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.preflight_local_llsc(state, 0x08000000U, fetch_fault) &&
+            fetch_fault.message.empty(),
         "base Memory dispatch capability did not fail closed");
+}
+
+pmem::PostIplBootDataWindowConfig boot_data_window_config(
+    const std::uint8_t salt = 0U) {
+  std::vector<std::uint8_t> bytes(
+      pmem::kPostIplBootDataWindowMinimumReachedExtent, 0U);
+  for (std::size_t index = 0U; index < bytes.size(); ++index) {
+    bytes[index] = static_cast<std::uint8_t>(index + salt);
+  }
+  bytes[0x200U] = 0x11U;
+  bytes[0x201U] = 0x22U;
+  bytes[0x202U] = 0x33U;
+  bytes[0x203U] = 0x44U;
+  return {std::move(bytes), "post-ipl-test-profile",
+          "post-ipl-test-evidence"};
+}
+
+void test_post_ipl_boot_data_window_scalar_dma_and_rejections() {
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+      pmem::kPostIplBootDataWindowMinimumReachedExtent);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xa5a5a5a5U;
+
+  pmem::MachineMemory unconfigured(profile, pinned_test_cache_profile());
+  check(!unconfigured.load_u32(main, 0xbfc00200U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            value == 0xa5a5a5a5U &&
+            !unconfigured.device_read(0x1fc00200U, 4U, value, fault),
+        "unconfigured post-IPL boot data window was implicitly materialized");
+
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile(),
+                             boot_data_window_config(), nullptr);
+  check(memory.load_u32(main, 0xbfc00200U, value, fault) &&
+            value == 0x44332211U,
+        "Main/kernel uncached seed read did not use post-IPL data bytes");
+  value = 0xa5a5a5a5U;
+  check(memory.cpu_read(main, pmem::CpuReadKind::Data, 0xbfc00201U, 1U,
+                        value, fault) &&
+            value == 0x22U &&
+            memory.cpu_read(main, pmem::CpuReadKind::Data, 0xbfc00202U, 2U,
+                            value, fault) &&
+            value == 0x4433U,
+        "post-IPL scalar byte/halfword reads lost byte ordering");
+  check(memory.cpu_write(main, 0xbfc00220U, 0xaabbccddU, 4U, fault) &&
+            memory.device_read(0x1fc00220U, 4U, value, fault) &&
+            value == 0xaabbccddU &&
+            memory.cpu_write(main, 0xbfc00224U, 0x00007788U, 2U, fault) &&
+            memory.device_read(0x1fc00224U, 2U, value, fault) &&
+            value == 0x7788U &&
+            memory.cpu_write(main, 0xbfc00226U, 0x00000099U, 1U, fault) &&
+            memory.device_read(0x1fc00226U, 1U, value, fault) &&
+            value == 0x99U,
+        "Main/kernel scalar post-IPL writes were not device visible");
+  value = 0xa5a5a5a5U;
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data, 0xbfc00201U, 2U,
+                         value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError &&
+            value == 0xa5a5a5a5U &&
+            !memory.cpu_write(main, 0xbfc00202U, 0xdeadbeefU, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError,
+        "misaligned post-IPL scalar access was accepted or changed output");
+  check(memory.device_write(0x1fc00280U, 0x12345678U, 4U, fault) &&
+            memory.load_u32(main, 0xbfc00280U, value, fault) &&
+            value == 0x12345678U,
+        "physical KIRK scratch DMA did not update CPU-visible post-IPL bytes");
+  const std::vector<std::uint8_t> scratch = {0x01U, 0x02U, 0x03U, 0x04U};
+  check(memory.device_write_bytes(0x1fc00340U, scratch, fault) &&
+            memory.load_u32(main, 0xbfc00340U, value, fault) &&
+            value == 0x04030201U,
+        "byte DMA to CMD17 scratch did not preserve little-endian CPU reads");
+
+  const auto tail_before = read_device(memory, 0x1fc003fcU);
+  const std::vector<std::uint8_t> crossing = {0xdeU, 0xadU, 0xbeU, 0xefU};
+  check(!memory.device_write_bytes(0x1fc003feU, crossing, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            read_device(memory, 0x1fc003fcU) == tail_before,
+        "post-IPL DMA crossing the configured extent partially mutated bytes");
+
+  value = 0xaaaaaaaaU;
+  check(!memory.fetch_u32(main, 0xbfc00200U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            value == 0xaaaaaaaaU,
+        "post-IPL data window admitted instruction fetch");
+  check(!memory.load_u32(main, 0x9fc00200U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "cached BootRom alias was accepted as post-IPL data");
+
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  check(!memory.load_u32(user, 0xbfc00200U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError,
+        "user-mode K1 post-IPL data access was accepted");
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  check(!memory.load_u32(media_engine, 0xbfc00200U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "Media Engine post-IPL data access was accepted");
+
+  std::array<std::uint32_t, 4> quad = {
+      0xaaaaaaaaU, 0xbbbbbbbbU, 0xccccccccU, 0xddddddddU};
+  const auto quad_before = quad;
+  check(!memory.load_u32x4(main, 0xbfc00200U, quad, fault) &&
+            quad == quad_before &&
+            !memory.store_u32x4(main, 0xbfc00200U, quad, fault) &&
+            !memory.load_u32x4_masked(main, 0xbfc00200U, 0x01U,
+                                      quad, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            fault.message.find("masked quad") != std::string::npos &&
+            quad == quad_before &&
+            !memory.store_u32x4_masked(main, 0xbfc00200U, 0x01U,
+                                       quad, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            fault.message.find("masked quad") != std::string::npos &&
+            !memory.cache_operation(main, pmem::CacheOperation::DataWriteback,
+                                    0xbfc00200U, 4U, fault),
+        "post-IPL data window admitted vector/cache operations");
+}
+
+void test_post_ipl_boot_data_window_identity_and_bounds() {
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+      pmem::kPostIplBootDataWindowMinimumReachedExtent);
+  const auto rejects = [&](pmem::PostIplBootDataWindowConfig config) {
+    try {
+      pmem::MachineMemory memory(profile, pinned_test_cache_profile(),
+                                 std::move(config), nullptr);
+      static_cast<void>(memory);
+      return false;
+    } catch (const std::invalid_argument&) {
+      return true;
+    }
+  };
+  auto too_small = boot_data_window_config();
+  too_small.initial_bytes.resize(
+      pmem::kPostIplBootDataWindowMinimumReachedExtent - 1U);
+  auto no_profile = boot_data_window_config();
+  no_profile.profile_identity.clear();
+  auto no_evidence = boot_data_window_config();
+  no_evidence.evidence_identity.clear();
+  auto too_large = boot_data_window_config();
+  too_large.initial_bytes.resize(
+      pmem::kPostIplBootDataWindowMaximumExtent + 1U);
+  check(rejects(std::move(too_small)) && rejects(std::move(no_profile)) &&
+            rejects(std::move(no_evidence)) && rejects(std::move(too_large)),
+        "invalid post-IPL boot data window identity or extent was accepted");
+
+  const auto short_profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(
+          pmem::kPostIplBootDataWindowMinimumReachedExtent - 1U);
+  try {
+    pmem::MachineMemory memory(short_profile, pinned_test_cache_profile(),
+                               boot_data_window_config(), nullptr);
+    static_cast<void>(memory);
+    check(false, "post-IPL data exceeded profile BootRom extent");
+  } catch (const std::invalid_argument&) {
+  }
+
+  pmem::MachineMemory baseline(profile, pinned_test_cache_profile(),
+                               boot_data_window_config(), nullptr);
+  pmem::MachineMemory same(profile, pinned_test_cache_profile(),
+                           boot_data_window_config(), nullptr);
+  auto different_identity = boot_data_window_config();
+  different_identity.evidence_identity = "different-evidence";
+  pmem::MachineMemory identity_changed(profile, pinned_test_cache_profile(),
+                                       std::move(different_identity), nullptr);
+  pmem::MachineMemory bytes_changed(profile, pinned_test_cache_profile(),
+                                    boot_data_window_config(), nullptr);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  check(bytes_changed.cpu_write(main, 0xbfc00220U, 0x01020304U, 4U, fault),
+        fault.message);
+  check(baseline.cosim_checkpoint() == same.cosim_checkpoint() &&
+            baseline.cosim_checkpoint() != identity_changed.cosim_checkpoint() &&
+            baseline.cosim_checkpoint() != bytes_changed.cosim_checkpoint() &&
+            baseline.drain_and_snapshot() == same.drain_and_snapshot() &&
+            baseline.drain_and_snapshot() != bytes_changed.drain_and_snapshot(),
+        "post-IPL boot data identity/current bytes were omitted from snapshots");
 }
 
 void test_data_alias_and_core_visibility() {
@@ -1621,6 +1799,8 @@ void test_unknown_core_rejects_before_memory_effects() {
 int main() {
   try {
     test_default_dispatch_capability_is_unsupported();
+    test_post_ipl_boot_data_window_scalar_dma_and_rejections();
+    test_post_ipl_boot_data_window_identity_and_bounds();
     test_data_alias_and_core_visibility();
     test_instruction_visibility_and_faults();
     test_vram_linear_views_and_visibility();

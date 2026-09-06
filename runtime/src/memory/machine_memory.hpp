@@ -113,6 +113,15 @@ constexpr std::uint32_t kMainRamPhysicalBase = 0x08000000U;
 constexpr std::uint32_t kVramPhysicalBase = 0x04000000U;
 constexpr std::uint32_t kVramSizeBytes = 2U * 1024U * 1024U;
 constexpr std::uint32_t kVramLinearMirrorPhysicalBase = 0x04400000U;
+constexpr std::uint32_t kPostIplBootDataWindowPhysicalBase = 0x1FC00000U;
+constexpr std::uint32_t kPostIplBootDataWindowMinimumReachedExtent = 0x400U;
+constexpr std::uint32_t kPostIplBootDataWindowMaximumExtent = 4U * 1024U * 1024U;
+
+struct PostIplBootDataWindowConfig final {
+  std::vector<std::uint8_t> initial_bytes;
+  std::string profile_identity;
+  std::string evidence_identity;
+};
 
 struct CacheGeometry final {
   std::size_t line_size{64U};
@@ -251,6 +260,9 @@ class MachineMemory final : public cpu::Memory {
   explicit MachineMemory(machine::MachineProfile profile,
                          CacheProfile cache_profile = {},
                          std::unique_ptr<MmioDevice> mmio = nullptr);
+  MachineMemory(machine::MachineProfile profile, CacheProfile cache_profile,
+                PostIplBootDataWindowConfig boot_data_window,
+                std::unique_ptr<MmioDevice> mmio);
   ~MachineMemory() override;
 
   MachineMemory(const MachineMemory&) = delete;
@@ -302,6 +314,9 @@ class MachineMemory final : public cpu::Memory {
       const cpu::CapturedFetchTicket& ticket) noexcept override;
   [[nodiscard]] cpu::MemoryCapabilityStatus dispatch_barrier(
       cpu::MemoryBarrierReason reason) noexcept override;
+  [[nodiscard]] bool preflight_local_llsc(
+      const cpu::CpuState& state, std::uint32_t address,
+      cpu::MemoryFault& fault) override;
   bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
                  std::uint32_t& value, cpu::MemoryFault& fault) override;
   bool load(const cpu::CpuState& state, std::uint32_t address,

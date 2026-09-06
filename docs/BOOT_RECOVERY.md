@@ -227,6 +227,12 @@ GE list ID without executing a list, or a module UID without loading a module,
 cannot advance these LLE gates. Its previous no-frame frontier is retained as
 research evidence, not the next production boot task.
 
+## Reviewed work beyond the cache frontier
+
+Pure command 17 signature verification is integrated in `7501234`, with independent native/OpenSSL checks of the original SysMem signature and mutation rejections. The scheduled command 17 device path is the next crypto integration step.
+
+An explicit post-IPL BFC data-window profile supplies the bytes consumed by the original reboot seed callback. Root has executed that isolated firmware callback and checked its complete output through guest reads; [KIRK_BOOT_SEED_RESEARCH.md](KIRK_BOOT_SEED_RESEARCH.md) documents the derivation, reproduction commands, and unresolved upstream writer. The full producer continues to stop at the same cache instruction. The prepared hardware cache capture remains necessary before admitting that operation, and no XMB frame has been produced.
+
 ## Verification gates
 
 `psprecomp-boot-runtime` exercises native CLI arithmetic/control/memory,
