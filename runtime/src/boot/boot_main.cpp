@@ -1,0 +1,612 @@
+#include "cpu_state.hpp"
+#include "interpreter.hpp"
+#include "machine_memory.hpp"
+#include "profile.hpp"
+#include "scheduler.hpp"
+#include "sha256.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstdint>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <optional>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+namespace cpu = psprecomp::cpu;
+namespace mem = psprecomp::memory;
+namespace crypto = psprecomp::crypto;
+namespace fs = std::filesystem;
+
+std::string json_string(const std::string& value) {
+  std::ostringstream out;
+  out << '"';
+  for (const unsigned char ch : value) {
+    if (ch == '"' || ch == '\\') out << '\\' << ch;
+    else if (ch < 32U) out << "\\u" << std::hex << std::setw(4)
+                           << std::setfill('0') << static_cast<unsigned int>(ch);
+    else out << ch;
+  }
+  out << '"';
+  return out.str();
+}
+
+std::string hex32(const std::uint32_t value) {
+  std::ostringstream out;
+  out << "0x" << std::hex << std::setw(8) << std::setfill('0') << value;
+  return json_string(out.str());
+}
+
+std::uint64_t number(const std::string& value, const std::uint64_t maximum) {
+  std::uint64_t result{};
+  const bool hex = value.rfind("0x", 0U) == 0U;
+  const auto* first = value.data() + (hex ? 2U : 0U);
+  const auto* end = value.data() + value.size();
+  const auto parsed = std::from_chars(first, end, result, hex ? 16 : 10);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || result > maximum) {
+    throw std::runtime_error("invalid bounded unsigned number: " + value);
+  }
+  return result;
+}
+
+std::uint32_t word(const std::string& value) {
+  return static_cast<std::uint32_t>(number(value, UINT32_MAX));
+}
+
+void require_digest(const std::string& value) {
+  if (value.size() != 64U || value.find_first_not_of("0123456789abcdef") !=
+                                 std::string::npos) {
+    throw std::runtime_error("expected lowercase SHA-256 digest");
+  }
+}
+
+std::vector<std::uint8_t> read_bytes(const fs::path& path,
+                                      const std::size_t maximum) {
+  std::ifstream input(path, std::ios::binary | std::ios::ate);
+  if (!input) throw std::runtime_error("cannot open input: " + path.u8string());
+  const auto size = input.tellg();
+  if (size <= 0 || static_cast<std::uint64_t>(size) > maximum) {
+    throw std::runtime_error("input size outside allowed range: " + path.u8string());
+  }
+  std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+  input.seekg(0);
+  input.read(reinterpret_cast<char*>(bytes.data()),
+             static_cast<std::streamsize>(bytes.size()));
+  if (!input || input.peek() != std::char_traits<char>::eof()) {
+    throw std::runtime_error("input changed size or could not be read");
+  }
+  return bytes;
+}
+
+struct Image final {
+  fs::path path;
+  std::string digest;
+  std::uint32_t address{};
+  std::uint32_t size{};
+  std::string evidence;
+  std::vector<std::uint8_t> bytes;
+};
+
+struct Handoff final {
+  std::string profile;
+  std::string recipe;
+  std::string digest;
+  std::uint32_t entry{};
+  std::uint32_t status{};
+  std::string status_evidence;
+  std::optional<std::uint32_t> stop_before;
+  std::string stop_evidence;
+  std::array<std::uint32_t, 32> gpr{};
+  std::array<bool, 32> gpr_defined{};
+  std::array<std::string, 32> gpr_evidence{};
+  std::vector<Image> images;
+};
+
+// A small line protocol keeps the native boot input independent of a host
+// language runtime. Every field is consumed exactly once; quoted strings use
+// std::quoted escaping, not JSON. The producer also writes a JSON evidence file.
+void read_handoff(const fs::path& path, Handoff& result) {
+  const auto bytes = read_bytes(path, 1024U * 1024U);
+  if (std::find(bytes.begin(), bytes.end(), 0U) != bytes.end()) {
+    throw std::runtime_error("NUL in boot manifest");
+  }
+  result.digest = crypto::sha256(bytes).lower_hex();
+  result.gpr_defined[0] = true;
+  result.gpr_evidence[0] = "architectural zero register";
+  std::istringstream input(std::string(bytes.begin(), bytes.end()));
+  std::string line;
+  if (!std::getline(input, line) || line != "psprecomp.boot-handoff.v1") {
+    throw std::runtime_error("unsupported boot manifest schema");
+  }
+  bool have_entry = false;
+  bool have_status = false;
+  while (std::getline(input, line)) {
+    if (line.empty()) throw std::runtime_error("empty boot manifest record");
+    std::istringstream fields(line);
+    std::string key;
+    fields >> key;
+    if (key == "profile" && result.profile.empty()) {
+      fields >> result.profile;
+      require_digest(result.profile);
+    } else if (key == "recipe" && result.recipe.empty()) {
+      fields >> std::quoted(result.recipe);
+      if (result.recipe.empty()) throw std::runtime_error("missing recipe");
+    } else if (key == "entry" && !have_entry) {
+      std::string value;
+      fields >> value;
+      result.entry = word(value);
+      have_entry = true;
+    } else if (key == "status" && !have_status) {
+      std::string value;
+      fields >> value >> std::quoted(result.status_evidence);
+      result.status = word(value);
+      have_status = true;
+      if (result.status_evidence.empty()) throw std::runtime_error("missing Status evidence");
+    } else if (key == "stop_before" && !result.stop_before.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.stop_evidence);
+      result.stop_before = word(value);
+      if ((*result.stop_before & 3U) != 0U || result.stop_evidence.empty()) {
+        throw std::runtime_error("unaligned stop boundary or missing evidence");
+      }
+    } else if (key == "gpr") {
+      std::string index_text, value;
+      std::string evidence;
+      fields >> index_text >> value >> std::quoted(evidence);
+      const auto index = static_cast<std::size_t>(number(index_text, 31U));
+      if (result.gpr_defined[index] || evidence.empty()) {
+        throw std::runtime_error("duplicate GPR or missing evidence");
+      }
+      result.gpr[index] = word(value);
+      result.gpr_defined[index] = true;
+      result.gpr_evidence[index] = evidence;
+    } else if (key == "image") {
+      if (result.images.size() >= 64U) throw std::runtime_error("too many boot images");
+      result.images.emplace_back();
+      auto& image = result.images.back();
+      std::string address, size, name;
+      fields >> address >> size >> image.digest >> std::quoted(name)
+             >> std::quoted(image.evidence);
+      // Preserve even a partially parsed input path for output-alias rejection
+      // if a later field or record is malformed.
+      if (!name.empty()) {
+        image.path = fs::u8path(name);
+        if (image.path.is_relative()) image.path = path.parent_path() / image.path;
+      }
+      image.address = word(address);
+      image.size = word(size);
+      require_digest(image.digest);
+      if (image.size == 0U || name.empty() || image.evidence.empty() ||
+          result.images.size() > 64U) {
+        throw std::runtime_error("invalid image record");
+      }
+    } else {
+      throw std::runtime_error("unknown or duplicate boot record: " + key);
+    }
+    if (fields.fail()) throw std::runtime_error("incomplete boot record: " + key);
+    fields >> std::ws;
+    if (!fields.eof()) throw std::runtime_error("trailing boot record fields: " + key);
+  }
+  if (result.profile.empty() || result.recipe.empty() || !have_entry ||
+      !have_status || result.images.empty() || (result.entry & 3U) != 0U) {
+    throw std::runtime_error("incomplete boot handoff or unaligned entry");
+  }
+}
+
+struct Access final {
+  std::string kind;
+  std::uint32_t address{};
+  std::uint32_t size{};
+  std::uint32_t value{};
+  bool accepted{};
+  std::string detail;
+};
+
+// Interpreter accesses still use MachineMemory's functional caches. Observation
+// records actual accesses; it never performs an extra fetch/load or drains caches.
+class ObservedMemory final : public cpu::Memory {
+ public:
+  explicit ObservedMemory(mem::MachineMemory& memory) : memory_(memory) {}
+  std::vector<Access> accesses;
+  bool rejected{};
+  bool fetch_u32(const cpu::CpuState& state, std::uint32_t address,
+                 std::uint32_t& value, cpu::MemoryFault& fault) override {
+    const bool ok = memory_.fetch_u32(state, address, value, fault);
+    record("fetch", address, 4U, value, ok, fault);
+    return ok;
+  }
+  bool load(const cpu::CpuState& state, std::uint32_t address,
+            std::uint32_t size, std::uint32_t& value,
+            cpu::MemoryFault& fault) override {
+    const bool ok = memory_.load(state, address, size, value, fault);
+    record("load", address, size, value, ok, fault);
+    return ok;
+  }
+  bool store(const cpu::CpuState& state, std::uint32_t address,
+             std::uint32_t value, std::uint32_t size,
+             cpu::MemoryFault& fault) override {
+    const bool ok = memory_.store(state, address, value, size, fault);
+    record("store", address, size, value, ok, fault);
+    return ok;
+  }
+  bool load_u32x4(const cpu::CpuState& state, std::uint32_t address,
+                  std::array<std::uint32_t, 4>& values,
+                  cpu::MemoryFault& fault) override {
+    const bool ok = memory_.load_u32x4(state, address, values, fault);
+    record("load_quad", address, 16U, 0U, ok, fault);
+    return ok;
+  }
+  bool store_u32x4(const cpu::CpuState& state, std::uint32_t address,
+                   const std::array<std::uint32_t, 4>& values,
+                   cpu::MemoryFault& fault) override {
+    const bool ok = memory_.store_u32x4(state, address, values, fault);
+    record("store_quad", address, 16U, 0U, ok, fault);
+    return ok;
+  }
+  bool load_u32x4_masked(const cpu::CpuState& state, std::uint32_t address,
+                         std::uint8_t mask, std::array<std::uint32_t, 4>& values,
+                         cpu::MemoryFault& fault) override {
+    const bool ok = memory_.load_u32x4_masked(state, address, mask, values, fault);
+    record("load_quad_masked", address, 16U, mask, ok, fault);
+    return ok;
+  }
+  bool store_u32x4_masked(const cpu::CpuState& state, std::uint32_t address,
+                          std::uint8_t mask,
+                          const std::array<std::uint32_t, 4>& values,
+                          cpu::MemoryFault& fault) override {
+    const bool ok = memory_.store_u32x4_masked(state, address, mask, values, fault);
+    record("store_quad_masked", address, 16U, mask, ok, fault);
+    return ok;
+  }
+  cpu::MemoryCapabilityStatus dispatch_barrier(cpu::MemoryBarrierReason reason)
+      noexcept override {
+    return memory_.dispatch_barrier(reason);
+  }
+ private:
+  void record(const char* kind, std::uint32_t address, std::uint32_t size,
+              std::uint32_t value, bool ok, const cpu::MemoryFault& fault) {
+    accesses.push_back({kind, address, size, ok ? value : 0U, ok,
+                       ok ? std::string{} : fault.message});
+    rejected = rejected || !ok;
+  }
+  mem::MachineMemory& memory_;
+};
+
+void cpu_json(std::ostream& out, const cpu::CpuState& state) {
+  out << "{\"pc\":" << hex32(state.pc) << ",\"next_pc\":" << hex32(state.next_pc)
+      << ",\"cycle\":" << state.retired_cycles
+      << ",\"delay\":" << (state.in_delay_slot ? "true" : "false")
+      << ",\"delay_owner\":" << hex32(state.delay_slot_owner_pc)
+      << ",\"gpr\":[";
+  for (std::size_t i = 0; i < state.gpr.size(); ++i) {
+    if (i != 0U) out << ',';
+    out << hex32(state.gpr[i]);
+  }
+  out << "],\"hi\":" << hex32(state.hi) << ",\"lo\":" << hex32(state.lo)
+      << ",\"ll_valid\":" << (state.ll_valid ? "true" : "false")
+      << ",\"ll_address\":" << hex32(state.ll_address)
+      << ",\"cop0\":{\"status\":" << hex32(state.cop0.status)
+      << ",\"cause\":" << hex32(state.cop0.cause)
+      << ",\"epc\":" << hex32(state.cop0.epc)
+      << ",\"error_epc\":" << hex32(state.cop0.error_epc)
+      << ",\"ebase\":" << hex32(state.cop0.exception_base)
+      << ",\"badvaddr\":" << hex32(state.cop0.bad_virtual_address)
+      << ",\"interrupt_context\":" << hex32(state.cop0.interrupt_context)
+      << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
+      << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
+      << ",\"interrupt_control_enabled\":" << (state.interrupt_control_enabled ? "true" : "false")
+      << ",\"runnable\":" << (state.runnable ? "true" : "false")
+      << ",\"next_event_deadline\":" << state.next_event_deadline
+      << ",\"sccode\":" << hex32(state.cop0.sccode)
+      << ",\"fcr31\":" << hex32(state.cop1.fcr31) << ",\"fpr\":[";
+  for (std::size_t i = 0; i < state.cop1.fpr.size(); ++i) {
+    if (i != 0U) out << ',';
+    out << hex32(state.cop1.fpr[i]);
+  }
+  out << "],\"vfpu\":{\"vpr\":[";
+  for (std::size_t i = 0; i < state.vfpu.vpr.size(); ++i) {
+    if (i != 0U) out << ',';
+    out << hex32(state.vfpu.vpr[i]);
+  }
+  out << "],\"valid\":[";
+  for (std::size_t i = 0; i < state.vfpu.valid.size(); ++i) {
+    if (i != 0U) out << ',';
+    out << (state.vfpu.valid[i] ? "true" : "false");
+  }
+  out << "],\"prefixes\":[";
+  bool first_prefix = true;
+  for (const auto& prefix : {state.vfpu.source_prefix, state.vfpu.target_prefix,
+                            state.vfpu.destination_prefix}) {
+    if (!first_prefix) out << ',';
+    first_prefix = false;
+    out << "{\"raw\":" << hex32(prefix.raw)
+        << ",\"valid\":" << (prefix.valid ? "true" : "false")
+        << ",\"pending\":" << (prefix.pending ? "true" : "false") << '}';
+  }
+  out << "]},\"provenance\":{\"module\":" << json_string(state.provenance.module)
+      << ",\"segment\":" << json_string(state.provenance.segment)
+      << ",\"edge\":" << json_string(state.provenance.edge)
+      << ",\"image_sha256\":" << json_string(state.provenance.post_relocation_digest)
+      << ",\"last_executable_writer\":" << json_string(state.provenance.last_executable_writer)
+      << ",\"visibility_epoch\":" << state.provenance.instruction_visibility_epoch << '}'
+      << ",\"fault\":{\"kind\":" << static_cast<unsigned int>(state.fault.kind)
+      << ",\"pc\":" << hex32(state.fault.pc)
+      << ",\"word\":" << hex32(state.fault.raw_word)
+      << ",\"address\":" << hex32(state.fault.address)
+      << ",\"message\":" << json_string(state.fault.message) << "}}";
+}
+
+struct Trace final {
+  std::uint64_t sequence{};
+  cpu::CpuState before{cpu::CoreId::Main};
+  std::vector<Access> accesses;
+};
+
+void write_text(const fs::path& path, const std::string& text) {
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  if (!out) throw std::runtime_error("cannot create report: " + path.u8string());
+  out << text;
+  out.close();
+  if (!out) throw std::runtime_error("could not finish report: " + path.u8string());
+}
+
+int run(Handoff handoff, const fs::path& output,
+        const std::size_t budget) {
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  if (handoff.profile != profile.identity().machine_profile_digest.lower_hex()) {
+    throw std::runtime_error("boot manifest does not match runtime machine profile");
+  }
+  mem::MachineMemory memory(profile);
+  cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
+  cpu::CpuState me(cpu::CoreId::MediaEngine);
+  me.runnable = false;
+  main.cop0.status = handoff.status;
+  main.gpr = handoff.gpr;
+  if (main.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+    throw std::runtime_error("boot handoff must select a supported kernel privilege");
+  }
+  const psprecomp::machine::AddressMap address_map(profile);
+  const auto entry_translation = address_map.translate(
+      handoff.entry, psprecomp::machine::PrivilegeMode::Kernel);
+  if (entry_translation.region != psprecomp::machine::PhysicalRegion::MainRam) {
+    throw std::runtime_error("firmware boot entry must map to Main RAM");
+  }
+  const void* owner = &handoff;
+  if (!memory.claim_installation(owner)) throw std::runtime_error("installation ownership rejected");
+  std::vector<std::pair<std::uint32_t, std::uint64_t>> ranges;
+  bool entry_covered = false;
+  for (auto& image : handoff.images) {
+    image.bytes = read_bytes(image.path, 32U * 1024U * 1024U);
+    if (image.bytes.size() != image.size || crypto::sha256(image.bytes).lower_hex() != image.digest) {
+      throw std::runtime_error("image identity mismatch: " + image.path.u8string());
+    }
+    std::uint32_t physical{};
+    cpu::MemoryFault fault;
+    if (!memory.resolve_install_range(owner, image.address, image.bytes.size(), physical, fault)) {
+      throw std::runtime_error("image mapping rejected: " + fault.message);
+    }
+    const std::uint64_t end = static_cast<std::uint64_t>(physical) + image.bytes.size();
+    for (const auto& range : ranges) {
+      if (physical < range.second && range.first < end) throw std::runtime_error("overlapping physical boot images");
+    }
+    ranges.emplace_back(physical, end);
+    const auto entry_physical = entry_translation.physical_address;
+    if (entry_physical >= physical && static_cast<std::uint64_t>(entry_physical) + 4U <= end) {
+      entry_covered = true;
+      main.provenance = {image.path.filename().u8string(), "raw firmware input", image.evidence,
+                         image.digest, "manifest-backed initial installation", 1U};
+    }
+  }
+  if (!entry_covered) throw std::runtime_error("entry is outside boot image bytes");
+  for (const auto& image : handoff.images) {
+    cpu::MemoryFault fault;
+    if (!memory.install_bytes(owner, image.address, image.bytes, fault)) {
+      throw std::runtime_error("image installation failed: " + fault.message);
+    }
+  }
+  if (!memory.seal_installation(owner)) throw std::runtime_error("could not seal boot installation");
+  ObservedMemory observed(memory);
+  cpu::CooperativeScheduler scheduler;
+  cpu::Interpreter interpreter;
+  cpu::InstructionTiming timing;
+  std::deque<Trace> trace;
+  std::size_t retired = 0U;
+  std::uint64_t attempts = 0U;
+  std::string reason = "instruction_budget";
+  std::string detail = "instruction watchdog reached; no boot milestone claimed";
+  while (retired < budget) {
+    if (handoff.stop_before == main.pc && !main.in_delay_slot) {
+      reason = "stop_before";
+      detail = handoff.stop_evidence;
+      break;
+    }
+    Trace record;
+    record.sequence = attempts++;
+    record.before = main;
+    observed.accesses.clear();
+    const auto summary = scheduler.run(main, me, observed, interpreter, 1U, timing);
+    retired += summary.instructions;
+    record.accesses = std::move(observed.accesses);
+    trace.push_back(std::move(record));
+    if (trace.size() > 128U) trace.pop_front();
+    if (observed.rejected) {
+      reason = "memory_access_rejected";
+      detail = "first unsupported memory access; guest exception state preserved";
+      break;
+    }
+    if (summary.reason == cpu::StopReason::CpuFault) {
+      reason = "cpu_fault";
+      detail = main.fault.message;
+      break;
+    }
+    if (summary.reason != cpu::StopReason::InstructionBudget || summary.instructions == 0U) {
+      reason = "scheduler_stopped";
+      detail = "scheduler could not retire the next instruction";
+      break;
+    }
+  }
+  const auto checkpoint = memory.cosim_checkpoint();
+  std::ostringstream report;
+  report << "{\"schema\":\"psprecomp.boot-report.v1\",\"engine\":\"interpreter\","
+         << "\"boot_complete\":false,\"recipe\":" << json_string(handoff.recipe)
+         << ",\"manifest_sha256\":" << json_string(handoff.digest)
+         << ",\"profile_sha256\":" << json_string(handoff.profile)
+         << ",\"stop_reason\":" << json_string(reason) << ",\"detail\":" << json_string(detail)
+         << ",\"retired_instructions\":" << retired << ",\"cycle\":" << scheduler.cycle()
+         << ",\"status_seed_evidence\":" << json_string(handoff.status_evidence)
+         << ",\"initial_gprs\":[";
+  for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {
+    if (i != 0U) report << ',';
+    report << "{\"register\":" << i << ",\"value\":" << hex32(handoff.gpr[i])
+           << ",\"supplied\":" << (handoff.gpr_defined[i] ? "true" : "false")
+           << ",\"evidence\":" << json_string(handoff.gpr_evidence[i]) << '}';
+  }
+  report << "],\"initial_unspecified_state\":\"zero storage is not measured reset state; "
+         << "only the recipe-qualified prefix may rely on this handoff\",\"first_failure\":";
+  if ((reason == "cpu_fault" || reason == "memory_access_rejected") && !trace.empty()) {
+    const auto& last = trace.back();
+    report << "{\"pc\":" << hex32(last.before.pc)
+           << ",\"cycle\":" << last.before.retired_cycles;
+    for (const auto& access : last.accesses) {
+      if (access.kind == "fetch" && access.accepted) {
+        report << ",\"word\":" << hex32(access.value);
+      }
+      if (!access.accepted) {
+        report << ",\"access\":" << json_string(access.kind)
+               << ",\"address\":" << hex32(access.address)
+               << ",\"detail\":" << json_string(access.detail);
+        break;
+      }
+    }
+    report << '}';
+  } else {
+    report << "null";
+  }
+  report << ",\"main\":";
+  cpu_json(report, main);
+  report << ",\"media_engine\":";
+  cpu_json(report, me);
+  report << ",\"memory_sha256\":" << json_string(checkpoint.aggregate_digest.lower_hex())
+         << ",\"ram_sha256\":" << json_string(checkpoint.physical_ram_digest.lower_hex())
+         << ",\"vram_sha256\":" << json_string(checkpoint.physical_vram_digest.lower_hex())
+         << ",\"icache_sha256\":" << json_string(checkpoint.main_instruction_cache_digest.lower_hex())
+         << ",\"dcache_sha256\":" << json_string(checkpoint.main_data_cache_digest.lower_hex())
+         << ",\"inputs\":[";
+  for (std::size_t i = 0; i < handoff.images.size(); ++i) {
+    if (i != 0U) report << ',';
+    const auto& image = handoff.images[i];
+    report << "{\"path\":" << json_string(image.path.u8string())
+           << ",\"sha256\":" << json_string(image.digest)
+           << ",\"address\":" << hex32(image.address)
+           << ",\"size\":" << image.size << ",\"evidence\":" << json_string(image.evidence) << '}';
+  }
+  report << "],\"trace_total\":" << attempts << ",\"trace_dropped\":"
+         << (attempts - trace.size()) << ",\"trace\":[";
+  bool first = true;
+  for (const auto& record : trace) {
+    if (!first) report << ',';
+    first = false;
+    report << "{\"sequence\":" << record.sequence << ",\"before\":";
+    cpu_json(report, record.before);
+    report << ",\"accesses\":[";
+    for (std::size_t i = 0; i < record.accesses.size(); ++i) {
+      if (i != 0U) report << ',';
+      const auto& access = record.accesses[i];
+      report << "{\"kind\":" << json_string(access.kind) << ",\"address\":" << hex32(access.address)
+             << ",\"size\":" << access.size << ",\"value\":" << hex32(access.value)
+             << ",\"accepted\":" << (access.accepted ? "true" : "false")
+             << ",\"detail\":" << json_string(access.detail) << '}';
+    }
+    report << "]}";
+  }
+  report << "]}\n";
+  fs::create_directories(output);
+  write_text(output / "last_run_report.json", report.str());
+  write_text(output / "dispatch_misses.log",
+             "{\"schema\":\"psprecomp.dispatch-misses.v1\",\"engine\":\"interpreter\","
+             "\"compiled_dispatch_active\":false,\"records\":[]}\n");
+  std::cout << "{\"report\":" << json_string((output / "last_run_report.json").u8string())
+            << ",\"stop_reason\":" << json_string(reason) << ",\"pc\":" << hex32(main.pc)
+            << ",\"retired_instructions\":" << retired << "}\n";
+  return reason == "instruction_budget" ? 3 : 2;
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+  std::optional<fs::path> output;
+  Handoff handoff;
+  const auto reject_image_output_aliases = [&]() {
+    if (!output.has_value()) return;
+    for (const auto& image : handoff.images) {
+      for (const auto* name : {"last_run_report.json", "dispatch_misses.log"}) {
+        const auto target = *output / name;
+        if (!image.path.empty() && fs::exists(target) && fs::exists(image.path) &&
+            fs::equivalent(target, image.path)) {
+          output.reset();
+          throw std::runtime_error("diagnostic output aliases a boot image");
+        }
+      }
+    }
+  };
+  try {
+    if (argc == 2 && std::string(argv[1]) == "--help") {
+      std::cout << "psp-runtime --handoff PATH --output-dir PATH --budget INSTRUCTIONS\n";
+      return 0;
+    }
+    if (argc != 7 || std::string(argv[1]) != "--handoff" ||
+        std::string(argv[3]) != "--output-dir" || std::string(argv[5]) != "--budget") {
+      throw std::runtime_error("usage: psp-runtime --handoff PATH --output-dir PATH --budget INSTRUCTIONS");
+    }
+    output = fs::absolute(fs::u8path(argv[4]));
+    fs::create_directories(*output);
+    const auto manifest = fs::absolute(fs::u8path(argv[2]));
+    for (const auto* name : {"last_run_report.json", "dispatch_misses.log"}) {
+      const auto target = *output / name;
+      if (fs::exists(target) && (fs::is_symlink(target) || fs::equivalent(target, manifest))) {
+        output.reset();
+        throw std::runtime_error("diagnostic output aliases an input or symbolic link");
+      }
+    }
+    read_handoff(manifest, handoff);
+    // Inspect every resolved image before opening an output, including aliases
+    // through hard links and parent-directory junctions. Refusal must preserve
+    // the input, so this failure must not publish even an error to that target.
+    reject_image_output_aliases();
+    write_text(*output / "last_run_report.json",
+               "{\"schema\":\"psprecomp.boot-report.v1\",\"boot_complete\":false,"
+               "\"stop_reason\":\"starting\"}\n");
+    write_text(*output / "dispatch_misses.log",
+               "{\"schema\":\"psprecomp.dispatch-misses.v1\",\"engine\":\"interpreter\","
+               "\"compiled_dispatch_active\":false,\"records\":[]}\n");
+    const auto budget = static_cast<std::size_t>(number(argv[6], 1000000000U));
+    if (budget == 0U) throw std::runtime_error("instruction budget must be nonzero");
+    return run(std::move(handoff), *output, budget);
+  } catch (const std::exception& error) {
+    try {
+      reject_image_output_aliases();
+    } catch (const std::exception& alias_error) {
+      std::cerr << "{\"error\":" << json_string(alias_error.what()) << "}\n";
+      return 1;
+    }
+    if (output.has_value()) {
+      try {
+        write_text(*output / "last_run_report.json",
+                   "{\"schema\":\"psprecomp.boot-report.v1\",\"boot_complete\":false,"
+                   "\"stop_reason\":\"input_rejected\",\"detail\":" + json_string(error.what()) + "}\n");
+      } catch (const std::exception& report_error) {
+        std::cerr << "{\"report_error\":" << json_string(report_error.what()) << "}\n";
+      }
+    }
+    std::cerr << "{\"error\":" << json_string(error.what()) << "}\n";
+    return 1;
+  }
+}

@@ -1,5 +1,13 @@
 # Runtime
 
+**Current entry point (2026-09-05):** `runtime/src/boot/boot_main.cpp` builds
+the SHIPPING `psp-runtime` executable. It executes the locked raw reboot entry
+through the interpreter and stops at unsupported MTC0 Status (`0x88600018`)
+after six instructions. See [BOOT_RECOVERY](../docs/BOOT_RECOVERY.md) for its
+manifest, reports and runtime-only build. The component history below predates
+this executable; statements about an absent top-level runtime are historical.
+It still does not establish kernel boot, timed display, GE or XMB.
+
 This directory owns the C99/C++17 `psp-runtime` target. The runtime holds the
 locked machine profile, physical memory, independent main/ME cache state, CPU
 contexts, interpreter floor, compiled dispatch, event scheduler, devices, and

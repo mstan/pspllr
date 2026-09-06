@@ -1,5 +1,9 @@
 # Architecture documents
 
+- `BOOT_RECOVERY.md`: active interpreter-first recovery sequence, canonical
+  firmware command, manifest/report interface and current real boot failure.
+- `history/`: superseded chronological foundation notes; not the work queue.
+
 These files turn the decisions in `PLAN.md` into implementation contracts:
 
 - `EXECUTION_MODEL.md`: CPU state, dispatch tiers, and call boundaries.

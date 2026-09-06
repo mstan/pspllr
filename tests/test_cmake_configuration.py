@@ -122,6 +122,39 @@ def main() -> int:
                 "present" in forced_diagnostic,
                 "explicit ON values did not reach required-target validation", forced_full)
 
+        runtime_only = run([
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(root / "runtime-only"),
+            "-DPSPRECOMP_FOUNDATION_ONLY=ON",
+            "-DPSPRECOMP_BUILD_RECOMPILER=OFF",
+            "-DPSPRECOMP_BUILD_RUNTIME=ON",
+            "-DPSPRECOMP_BUILD_CRUCIBLE=OFF",
+        ])
+        require(runtime_only.returncode == 0,
+                "runtime-only configuration was rejected", runtime_only)
+        runtime_build = run([
+            str(cmake), "--build", str(root / "runtime-only"),
+            "--target", "psp-runtime",
+        ])
+        require(runtime_build.returncode == 0,
+                "runtime-only target did not build", runtime_build)
+
+        runtime_without_m0 = run([
+            str(cmake), *configure_flags, "-S", str(source),
+            "-B", str(root / "runtime-without-m0"),
+            "-DPSPRECOMP_FOUNDATION_ONLY=ON",
+            "-DPSPRECOMP_BUILD_RECOMPILER=OFF",
+            "-DPSPRECOMP_BUILD_RUNTIME=ON",
+            "-DPSPRECOMP_BUILD_M0_SPEC=OFF",
+            "-DPSPRECOMP_BUILD_CRUCIBLE=OFF",
+        ])
+        require(runtime_without_m0.returncode != 0,
+                "runtime configuration accepted M0 specification disabled", runtime_without_m0)
+        require("psprecomp_build_m0_spec=on" in
+                (runtime_without_m0.stdout + runtime_without_m0.stderr).casefold(),
+                "runtime-without-M0 rejection lacked the required diagnostic",
+                runtime_without_m0)
+
         in_source = root / "in-source"
         in_source.mkdir()
         shutil.copy2(source / "CMakeLists.txt", in_source / "CMakeLists.txt")

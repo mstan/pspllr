@@ -104,10 +104,15 @@ if(PSPRECOMP_BUILD_RECOMPILER AND NOT PSPRECOMP_FOUNDATION_ONLY)
   set(_psprecomp_recompiler_status "PRESENT")
 endif()
 
-if(PSPRECOMP_BUILD_RUNTIME AND NOT PSPRECOMP_FOUNDATION_ONLY)
+if(PSPRECOMP_BUILD_RUNTIME)
+  if(NOT PSPRECOMP_BUILD_M0_SPEC)
+    message(FATAL_ERROR
+      "psp-runtime requires PSPRECOMP_BUILD_M0_SPEC=ON because it links the "
+      "interpreter-first M0 machine components")
+  endif()
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/runtime/CMakeLists.txt")
     message(FATAL_ERROR
-      "Full mode requested the runtime, but runtime/CMakeLists.txt is not present")
+      "Runtime requested, but runtime/CMakeLists.txt is not present")
   endif()
   add_subdirectory(runtime)
   if(NOT TARGET psp-runtime)

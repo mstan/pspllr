@@ -1,5 +1,16 @@
 # Real PSP hardware oracle queue
 
+## Current production-path dependency (2026-09-05)
+
+The new interpreter-first `psp-runtime` reproduces the raw 01g/6.61 reboot
+entry at `0x88600000`. Six instructions retire, then MTC0 Status
+(`0x409a6000`) at `0x88600018` faults before retirement. `HW-CP0-001` is now a
+reached boot dependency, not an inventory-only question. The Status input is
+an explicit exploratory sample; this result does not establish reset values
+or authorize the later boot descriptors. `docs/BOOT_RECOVERY.md` documents the
+reproducible command. No live device request or semantic promotion follows
+from merely reaching this boundary.
+
 This file is the durable status source for questions that can ultimately need
 a real PSP. Enqueueing a question does not block adjacent work. Only the exact
 ISA rows, implementation tranche, or milestone gate named below may wait, and

@@ -2,7 +2,8 @@
 param(
     [string]$BuildDirectory = "build",
     [string]$CMakePath = "",
-    [switch]$Full
+    [switch]$Full,
+    [switch]$RuntimeOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,9 +51,13 @@ function Invoke-Checked {
 Invoke-Checked -Program $cmake -Arguments @("--version")
 Invoke-Checked -Program $ctest -Arguments @("--version")
 
+if ($Full -and $RuntimeOnly) {
+    throw "-Full and -RuntimeOnly are mutually exclusive"
+}
+
 $foundation = if ($Full) { "OFF" } else { "ON" }
 $recompiler = if ($Full) { "ON" } else { "OFF" }
-$runtime = if ($Full) { "ON" } else { "OFF" }
+$runtime = if ($Full -or $RuntimeOnly) { "ON" } else { "OFF" }
 Invoke-Checked -Program $cmake -Arguments @(
     "-S", $root,
     "-B", $build,

@@ -1,5 +1,10 @@
 # Boot handoff contract
 
+The canonical interpreter executable and current bounded reboot-prefix recipe
+are documented in `BOOT_RECOVERY.md`. That exploratory recipe uses an explicit
+Status input sample and stops on MTC0 Status before consuming boot argument
+descriptors. It is not a completed synthetic IPL handoff or M1.5 validation.
+
 The default boot is an explicitly bounded clean-room synthesis of the state the
 IPL hands to the LLE kernel. It transforms the user's exact firmware inputs; it
 does not replace the kernel, module loader, or later initialization behavior.
