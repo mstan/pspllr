@@ -1,0 +1,38 @@
+{
+  "data_offsets": [
+    "0x0000",
+    "0x0040",
+    "0x1000"
+  ],
+  "dcache_way_trials": 240,
+  "hit_calibration_selectors": [
+    "0x19",
+    "0x1a",
+    "0x1b"
+  ],
+  "icache_offsets": [
+    "0x0000",
+    "0x0040",
+    "0x1000"
+  ],
+  "payload_version": "1",
+  "probe_id": "HW-CACHE-001",
+  "prx_sha256": "91fc2adab7e4154225f6e5fdacd8bcdf0ffd0c305c30b405c667954af28a4133",
+  "reboot_selectors_under_test": [
+    "0x01",
+    "0x03",
+    "0x14"
+  ],
+  "record_size_bytes": 47872,
+  "schema": "psprecomp.allegrex-cache-payload-manifest.v1",
+  "scope": "PSP-1000 6.60 ME-1.6-profile Main-kernel Allegrex CACHE selector probe",
+  "sequence_words_sha256": "642814282a36a07c88f0b5ca996efbff9c6b966ac0358f11805c9d34a63331da",
+  "source_bundle_sha256": "331a3b50e814128c82f30e4451d5680fc92945ed3668858f298860bbd8d4ed65",
+  "span_bytes": [
+    "0x1000",
+    "0x2000",
+    "0x4000",
+    "0x8000"
+  ],
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

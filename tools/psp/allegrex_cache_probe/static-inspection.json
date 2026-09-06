@@ -1,0 +1,75 @@
+{
+  "artifacts": {
+    "elf_sha256": "847d7e701f3bdeabea3ae43ffe88bfe60acd8f94af3d621182ec9523f1dba37f",
+    "inspector_sha256": "15a4a5da1124ed7ea1e82025ff4f5b3dab9e3c93fddf54a4ed20d04d4286f9d5",
+    "manifest_sha256": "639e860a12de0144503e7eedce8c615f27bf4bb4c463e36382ac99d4e38fef86",
+    "prx_sha256": "91fc2adab7e4154225f6e5fdacd8bcdf0ffd0c305c30b405c667954af28a4133",
+    "sequence_words_sha256": "642814282a36a07c88f0b5ca996efbff9c6b966ac0358f11805c9d34a63331da",
+    "source_bundle_sha256": "331a3b50e814128c82f30e4451d5680fc92945ed3668858f298860bbd8d4ed65",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "instruction_policy": {
+    "allowed_cache_words": [
+      "0xBC990000",
+      "0xBC9A0000",
+      "0xBC9B0000",
+      "0xBCB40000",
+      "0xBCF40000",
+      "0xBD610000",
+      "0xBD630000"
+    ],
+    "cache_count": 9,
+    "cop0_count": 6,
+    "forbidden": [
+      "unapproved CACHE",
+      "unapproved COP0",
+      "unapproved MFIC/MTIC",
+      "LL",
+      "SC",
+      "SYSCALL",
+      "BREAK",
+      "flash/ms/ef storage paths"
+    ],
+    "hit_calibration_selectors": [
+      "0x19",
+      "0x1a",
+      "0x1b"
+    ],
+    "mfic_mtic_count": 30,
+    "reboot_selectors_under_test": [
+      "0x01",
+      "0x03",
+      "0x14"
+    ],
+    "sequence_addresses": {
+      "allegrex_cache_hit_19_trial": "0x00000E84",
+      "allegrex_cache_hit_1a_trial": "0x00000EE8",
+      "allegrex_cache_hit_1b_trial": "0x00000F4C",
+      "allegrex_dcache_14_way_trial": "0x00000D04",
+      "allegrex_reboot_dcache_14_trial": "0x00000C80",
+      "allegrex_reboot_icache_0103_trial": "0x00000BF4"
+    }
+  },
+  "module": {
+    "attributes": "0x1006",
+    "name": "psprecomp_allegrex_cache",
+    "output": "exclusive host0 binary record"
+  },
+  "objects": {
+    "data_buffer": {
+      "address": "0x00004000",
+      "size": 262144
+    },
+    "executable_buffer": {
+      "address": "0x00002000",
+      "size": 8192
+    },
+    "record": {
+      "address": "0x00044000",
+      "size": 47872
+    }
+  },
+  "probe_id": "HW-CACHE-001",
+  "review_status": "static_inspection_passed_not_executed",
+  "schema": "psprecomp.allegrex-cache-payload-inspection.v1"
+}

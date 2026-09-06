@@ -138,6 +138,14 @@ manifests are developer-supplied experiments, not validated boot profiles.
 
 ## Execution order
 
+The validated boot/CPU/MMIO tranche is integrated in `f64c751`. The immediate
+firmware frontier is the wrapped-input producer's `CACHE 0x14`, followed by
+KIRK command 8. The replacement [cache capture](ALLEGREX_CACHE_CAPTURE.md) is
+independently rebuilt, reviewed and staged; its physical capture awaits a
+connected PSPLink session. In parallel, resolve the update-wrapper
+personalization contract and implement the bounded crypto operation described
+in [KIRK_BOOT.md](KIRK_BOOT.md). No frame or completed kernel handoff exists.
+
 1. Advance the same real boot command, resolving the first unsupported CPU,
    cache or device operation with independent evidence. Preserve strict cache
    visibility and exception ordering. Do not wait for cache fast-path or

@@ -1,0 +1,34 @@
+{
+  "schema": "psprecomp.allegrex-cache-root-review.v1",
+  "date_utc": "2026-09-06",
+  "reviewer": "Astra root",
+  "status": "accepted_for_one_bounded_capture_not_executed",
+  "source_commit_before_probe": "f64c751",
+  "artifacts": {
+    "elf_sha256": "847d7e701f3bdeabea3ae43ffe88bfe60acd8f94af3d621182ec9523f1dba37f",
+    "inspector_sha256": "15a4a5da1124ed7ea1e82025ff4f5b3dab9e3c93fddf54a4ed20d04d4286f9d5",
+    "manifest_sha256": "639e860a12de0144503e7eedce8c615f27bf4bb4c463e36382ac99d4e38fef86",
+    "prx_sha256": "91fc2adab7e4154225f6e5fdacd8bcdf0ffd0c305c30b405c667954af28a4133",
+    "sequence_words_sha256": "642814282a36a07c88f0b5ca996efbff9c6b966ac0358f11805c9d34a63331da",
+    "source_bundle_sha256": "331a3b50e814128c82f30e4451d5680fc92945ed3668858f298860bbd8d4ed65",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "staged_prx": "F:\\Projects\\psprecomp\\psp-probe-host\\allegrex-cache-20260906-01\\served\\psprecomp_allegrex_cache.prx",
+  "record_bytes": 47872,
+  "root_validation": [
+    "Independently read C, assembly, inspector and normalizer",
+    "Independently rebuilt clean/all/inspect/test with pinned PSPDEV toolchain; exact ELF/PRX/manifest/source/sequence hashes reproduced",
+    "Independently disassembled linked I-cache, D-cache loop and paired-way leaves; checked pointer bases, branch bounds, disabled interrupt window, TagLo/Hi restoration, uncached record accesses and selected refill",
+    "Reproduced original wrong-store-base, wrong-SLTU-bound, missing-TagLo-zero and wrong-D14-base rejection probes",
+    "Checked owned data maximum offset 0x27000 within 0x40000 bytes, exclusive host0 output and module imports"
+  ],
+  "scope": "Main kernel mode, owned aligned RAM on PSP-1000 6.60 ME-1.6 trace-profile identity. No live results or 6.61 semantic qualification.",
+  "device_state": "No Sony USB PSP connected at read-only preflight; AMD PSP PCI security device is unrelated.",
+  "minimal_device_action": "Connect the PSP-1000 by USB and launch its existing PSPLink 3.2.1 into a clean session. No firmware installation or flash changes.",
+  "runbook": "docs/ALLEGREX_CACHE_CAPTURE.md",
+  "unresolved": [
+    "Individual CACHE selector behavior and per-way effects await physical capture",
+    "Stale preconditions must hold per row before interpretation",
+    "One matrix does not establish natural replacement order, cache reset state, ME behavior, DMA timing or full geometry"
+  ]
+}
