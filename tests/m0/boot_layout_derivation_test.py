@@ -615,6 +615,43 @@ def main() -> int:
             if failed.returncode == 0 or "pre-decrypt profile inventory does not match the pinned reviewed file digest" not in failed.stderr:
                 raise RuntimeError("paired wrapper/profile tamper was admitted")
 
+    key_source = ROOT.parent / "refs/pspdecrypt/libkirk/kirk_engine.c"
+    if key_source.is_file():
+        with tempfile.TemporaryDirectory(prefix="psprecomp-kirk-key-profile-") as directory:
+            temporary = Path(directory)
+            command = [sys.executable, str(ROOT / "tools/boot/derive_kirk_key_profile.py")]
+            output = temporary / "keys"
+            result = subprocess.run(command + ["--output-dir", str(output)],
+                                    capture_output=True, text=True)
+            if result.returncode:
+                raise RuntimeError(result.stderr)
+            data = (output / "kirk-static-keys.bin").read_bytes()
+            evidence = json.loads((output / "key-evidence.json").read_bytes())
+            if (len(data) != 32 or hashlib.sha256(data).hexdigest() !=
+                    "89b6742683a978dab4674a1f14480e257aa542116eac1192cb431758538f6a05"):
+                raise RuntimeError("KIRK static key extraction confused table rows and hardware slots")
+            if (evidence["command7"]["reference_table_row"] != 0x43 or
+                    evidence["command7"]["hardware_keyslot"] != 0x47 or
+                    evidence["hardware_observed"]):
+                raise RuntimeError("KIRK key profile lost numbering/provenance distinction")
+            mutated = bytearray(key_source.read_bytes())
+            mutated[100] ^= 1
+            source = temporary / "changed.c"
+            source.write_bytes(mutated)
+            failed = subprocess.run(command + ["--source", str(source), "--output-dir", str(output)],
+                                    capture_output=True, text=True)
+            if failed.returncode == 0 or (output / "kirk-static-keys.bin").read_bytes() != data:
+                raise RuntimeError("invalid key source was accepted or modified existing profile")
+            alias = temporary / "alias"
+            alias.mkdir()
+            alias_source = alias / "kirk-static-keys.bin"
+            original_source = key_source.read_bytes()
+            alias_source.write_bytes(original_source)
+            failed = subprocess.run(command + ["--source", str(alias_source), "--output-dir", str(alias)],
+                                    capture_output=True, text=True)
+            if failed.returncode == 0 or alias_source.read_bytes() != original_source:
+                raise RuntimeError("key extraction output/source alias was not rejected before writes")
+
     protect_probe = subprocess.run(
         [sys.executable, str(ROOT / "tools/boot/derive_boot_layout.py"),
          "--protect", "0x88100000:0x1000:0x20"],

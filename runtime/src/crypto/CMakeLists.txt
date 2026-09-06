@@ -58,6 +58,17 @@ if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-aes128 ROLE SHIPPING)
 endif()
 
+add_library(psp-aes-cmac STATIC aes_cmac.cpp)
+add_library(psprecomp::aes-cmac ALIAS psp-aes-cmac)
+target_include_directories(psp-aes-cmac PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-aes-cmac PUBLIC cxx_std_17)
+target_link_libraries(psp-aes-cmac
+  PUBLIC psprecomp::aes128
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-aes-cmac ROLE SHIPPING)
+endif()
+
 add_library(psp-kirk-personalization STATIC kirk_personalization.cpp)
 add_library(psprecomp::kirk-personalization ALIAS psp-kirk-personalization)
 target_include_directories(psp-kirk-personalization PUBLIC

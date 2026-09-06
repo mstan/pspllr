@@ -92,6 +92,12 @@ target_compile_features(psprecomp-aes128-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-aes128-test)
 add_test(NAME psprecomp-aes128 COMMAND psprecomp-aes128-test)
 
+add_executable(psprecomp-aes-cmac-test aes_cmac_test.cpp)
+target_link_libraries(psprecomp-aes-cmac-test PRIVATE psprecomp::aes-cmac)
+target_compile_features(psprecomp-aes-cmac-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-aes-cmac-test)
+add_test(NAME psprecomp-aes-cmac COMMAND psprecomp-aes-cmac-test)
+
 add_executable(psprecomp-kirk-personalization-test
   kirk_personalization_test.cpp)
 target_link_libraries(psprecomp-kirk-personalization-test PRIVATE
@@ -593,6 +599,7 @@ if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-aes128-test
+      psprecomp-aes-cmac-test
       psprecomp-kirk-personalization-test
       psprecomp-psp-personalization-test
       psprecomp-isa-fixture
