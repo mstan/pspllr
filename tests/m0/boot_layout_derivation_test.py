@@ -166,8 +166,10 @@ def main() -> int:
         raise RuntimeError("current Flash0 module buffers must be marked as a known-negative producer input")
     if contract["observed_negative_frontier"]["reset_error"] != "0x80020148":
         raise RuntimeError(f"unexpected raw-ELF negative frontier: {contract!r}")
-    if contract["accepted_wrappers"] != ["~PSP", "~SCE"]:
+    if contract["accepted_wrappers"] != ["~PSP"]:
         raise RuntimeError(f"unexpected reboot wrapper contract: {contract!r}")
+    if contract["known_rejected_wrappers"] != ["~SCE"]:
+        raise RuntimeError(f"unexpected reboot known-rejected wrapper class: {contract!r}")
     encrypted = recipe["available_encrypted_sources"]
     data_psar = encrypted["data_psar"]
     if data_psar["present"]:
@@ -204,7 +206,7 @@ def main() -> int:
         predecrypt = extracted["predecrypt_profile"]
         if (not predecrypt.get("valid") or predecrypt.get("selected_count") != 61 or
                 predecrypt.get("flash0_file_count") != 404 or
-                predecrypt.get("sha256") != "3ac7da624245da0472a9f032001f549bd870af8c1b0233d63b85edffd7458b96"):
+                predecrypt.get("sha256") != "dbfcb8aa350f8e972ecb43e9ecc5b33b9aaef7eaef93926cd11cb1efcbf3fa2b"):
             raise RuntimeError(f"pre-decrypt profile inventory is not bound to the recovered source: {predecrypt!r}")
         if (predecrypt["source_data_psar_sha256"], predecrypt["psar_payload_sha256"],
                 predecrypt["pspdecrypt_tool_sha256"], predecrypt["locked_decrypted_profile_digest"]) != (
@@ -264,8 +266,10 @@ def main() -> int:
     if any(record["kind"] == "prx" for record in native_records):
         raise RuntimeError("producer runtime records must not preinstall relocated PRX output")
     flash0_record = next(record for record in native_records if record["kind"] == "flash0_module_buffers")
-    if flash0_record.get("known_negative") is not True or flash0_record.get("expected_by_reboot") != "~PSP/~SCE wrapper bytes":
+    if flash0_record.get("known_negative") is not True or flash0_record.get("expected_by_reboot") != "~PSP wrapper bytes":
         raise RuntimeError(f"flash0 module record must be explicit known-negative evidence: {flash0_record!r}")
+    if flash0_record.get("known_rejected_source_class") != "~SCE":
+        raise RuntimeError(f"flash0 module record must retain known-rejected ~SCE evidence: {flash0_record!r}")
     struct_layout = next(record for record in native_records if record["kind"] == "generated_struct_layout")
     struct_names = {item["name"] for item in struct_layout["guest_ranges"]}
     if "config_file_destination" not in struct_names:
@@ -317,7 +321,7 @@ def main() -> int:
         binding = encrypted_contract["predecrypt_profile_binding"]
         if not binding["exact_selected_match"] or binding["selected_verified_count"] != 61:
             raise RuntimeError(f"encrypted inputs were not bound to the pinned profile: {binding!r}")
-        if binding["profile_sha256"] != "3ac7da624245da0472a9f032001f549bd870af8c1b0233d63b85edffd7458b96":
+        if binding["profile_sha256"] != "dbfcb8aa350f8e972ecb43e9ecc5b33b9aaef7eaef93926cd11cb1efcbf3fa2b":
             raise RuntimeError(f"runtime evidence is missing pinned pre-decrypt profile digest: {binding!r}")
         if encrypted_contract["crypto_frontier"]["status"] != "format_valid_wrappers_reach_pre_KIRK_cache_maintenance_cmd8_contract_unresolved":
             raise RuntimeError(f"encrypted recipe must retain unresolved KIRK frontier evidence: {encrypted_contract!r}")

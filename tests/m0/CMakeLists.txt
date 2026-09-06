@@ -58,6 +58,25 @@ target_compile_features(psprecomp-aes128-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-aes128-test)
 add_test(NAME psprecomp-aes128 COMMAND psprecomp-aes128-test)
 
+add_executable(psprecomp-kirk-personalization-test
+  kirk_personalization_test.cpp)
+target_link_libraries(psprecomp-kirk-personalization-test PRIVATE
+  psprecomp::kirk-personalization)
+target_compile_features(psprecomp-kirk-personalization-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-kirk-personalization-test)
+add_test(NAME psprecomp-kirk-personalization
+  COMMAND psprecomp-kirk-personalization-test)
+
+add_executable(psprecomp-psp-personalization-test
+  psp_personalization_test.cpp)
+target_link_libraries(psprecomp-psp-personalization-test PRIVATE
+  psprecomp::psp-personalization
+  psprecomp::kirk-personalization)
+target_compile_features(psprecomp-psp-personalization-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-psp-personalization-test)
+add_test(NAME psprecomp-psp-personalization
+  COMMAND psprecomp-psp-personalization-test)
+
 add_executable(psprecomp-isa-fixture isa_fixture.cpp)
 target_link_libraries(psprecomp-isa-fixture PRIVATE psprecomp::allegrex_isa)
 target_compile_features(psprecomp-isa-fixture PRIVATE cxx_std_17)
@@ -528,6 +547,8 @@ if(COMMAND psprecomp_register_target)
   foreach(_target IN ITEMS
       psprecomp-address-map-test
       psprecomp-aes128-test
+      psprecomp-kirk-personalization-test
+      psprecomp-psp-personalization-test
       psprecomp-isa-fixture
       psprecomp-prx-loader-test
       psprecomp-prx-entry-catalog-test

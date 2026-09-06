@@ -5,6 +5,7 @@
 #include "profile.hpp"
 #include "prx_image_identity.hpp"
 #include "prx_loader.hpp"
+#include "psp_personalization.hpp"
 #include "scheduler.hpp"
 #include "sha256.hpp"
 
@@ -73,6 +74,18 @@ void require_digest(const std::string& value) {
   }
 }
 
+crypto::AesBlock hex_block(const std::string& value) {
+  if (value.size() != 32U || value.find_first_not_of("0123456789abcdef") !=
+                                 std::string::npos) {
+    throw std::runtime_error("expected explicit 16-byte lowercase hex material");
+  }
+  crypto::AesBlock result{};
+  for (std::size_t i = 0U; i < result.size(); ++i) {
+    result[i] = static_cast<std::uint8_t>(number("0x" + value.substr(i * 2U, 2U), 255U));
+  }
+  return result;
+}
+
 std::vector<std::uint8_t> read_bytes(const fs::path& path,
                                       const std::size_t maximum) {
   std::ifstream input(path, std::ios::binary | std::ios::ate);
@@ -99,6 +112,8 @@ struct Image final {
   std::string evidence;
   std::vector<std::uint8_t> bytes;
   bool reboot_prx{};
+  bool personalized{};
+  std::string installed_digest;
   std::string relocated_flat_digest;
   std::string relocated_identity;
   std::vector<prx::LoadedSegment> segments;
@@ -108,6 +123,15 @@ struct SeedWord final {
   std::uint32_t address{};
   std::uint32_t value{};
   std::string evidence;
+};
+
+struct Personalization final {
+  crypto::PspWrapperPersonalizationParams parameters;
+  std::string xor_image_digest;
+  std::uint32_t xor0_offset{};
+  std::uint32_t xor1_offset{};
+  std::string evidence;
+  std::string identity;
 };
 
 struct Handoff final {
@@ -129,7 +153,9 @@ struct Handoff final {
   std::array<bool, 32> gpr_defined{};
   std::array<std::string, 32> gpr_evidence{};
   std::vector<Image> images;
+  std::vector<fs::path> declared_image_paths;
   std::vector<SeedWord> seed_words;
+  std::optional<Personalization> personalization;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -141,6 +167,22 @@ void read_handoff(const fs::path& path, Handoff& result) {
     throw std::runtime_error("NUL in boot manifest");
   }
   result.digest = crypto::sha256(bytes).lower_hex();
+  // Collect input paths from the same manifest bytes before validating other
+  // fields. An early malformed seed must not allow an error report to overwrite
+  // an image declared later in the document, including a hard-link alias.
+  std::istringstream declarations(std::string(bytes.begin(), bytes.end()));
+  std::string declaration;
+  while (std::getline(declarations, declaration)) {
+    std::istringstream fields(declaration);
+    std::string key, address, size, digest, name;
+    fields >> key;
+    if (key != "image" && key != "prx" && key != "personalized_image") continue;
+    fields >> address >> size >> digest >> std::quoted(name);
+    if (name.empty()) continue;
+    auto image_path = fs::u8path(name);
+    if (image_path.is_relative()) image_path = path.parent_path() / image_path;
+    result.declared_image_paths.push_back(std::move(image_path));
+  }
   result.gpr_defined[0] = true;
   result.gpr_evidence[0] = "architectural zero register";
   std::istringstream input(std::string(bytes.begin(), bytes.end()));
@@ -218,7 +260,19 @@ void read_handoff(const fs::path& path, Handoff& result) {
         throw std::runtime_error("unaligned seed or missing seed evidence");
       }
       result.seed_words.push_back(std::move(seed));
-    } else if (key == "image" || key == "prx") {
+    } else if (key == "personalization" && !result.personalization.has_value()) {
+      Personalization seed;
+      std::string mesh1, mesh2, offset0, offset1;
+      fields >> mesh1 >> mesh2 >> seed.xor_image_digest >> offset0 >> offset1
+             >> std::quoted(seed.evidence);
+      seed.parameters.mesh1 = hex_block(mesh1);
+      seed.parameters.mesh2 = hex_block(mesh2);
+      require_digest(seed.xor_image_digest);
+      seed.xor0_offset = word(offset0);
+      seed.xor1_offset = word(offset1);
+      if (seed.evidence.empty()) throw std::runtime_error("missing personalization evidence");
+      result.personalization = seed;
+    } else if (key == "image" || key == "prx" || key == "personalized_image") {
       if (result.images.size() >= 256U) throw std::runtime_error("too many boot images");
       result.images.emplace_back();
       auto& image = result.images.back();
@@ -226,6 +280,7 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> address >> size >> image.digest >> std::quoted(name)
              >> std::quoted(image.evidence);
       image.reboot_prx = key == "prx";
+      image.personalized = key == "personalized_image";
       // Preserve even a partially parsed input path for output-alias rejection
       // if a later field or record is malformed.
       if (!name.empty()) {
@@ -461,6 +516,50 @@ int run(Handoff handoff, const fs::path& output,
     if (image.bytes.size() != image.size || crypto::sha256(image.bytes).lower_hex() != image.digest) {
       throw std::runtime_error("image identity mismatch: " + image.path.u8string());
     }
+  }
+  const bool has_personalized = std::any_of(handoff.images.begin(), handoff.images.end(),
+      [](const Image& image) { return image.personalized; });
+  if (has_personalized != handoff.personalization.has_value()) {
+    throw std::runtime_error("personalized images require exactly one used personalization seed");
+  }
+  if (handoff.personalization.has_value()) {
+    auto& seed = *handoff.personalization;
+    const Image* source = nullptr;
+    for (const auto& image : handoff.images) {
+      if (image.digest != seed.xor_image_digest) continue;
+      if (source != nullptr || image.reboot_prx || image.personalized) {
+        throw std::runtime_error("ambiguous or transformed personalization constant source");
+      }
+      source = &image;
+    }
+    if (source == nullptr) throw std::runtime_error("missing personalization constant source");
+    const auto copy_material = [&](std::uint32_t offset, crypto::AesBlock& destination) {
+      if (static_cast<std::uint64_t>(offset) + destination.size() > source->bytes.size()) {
+        throw std::runtime_error("personalization constant span outside verified image");
+      }
+      std::copy_n(source->bytes.begin() + offset, destination.size(), destination.begin());
+    };
+    copy_material(seed.xor0_offset, seed.parameters.xor0);
+    copy_material(seed.xor1_offset, seed.parameters.xor1);
+    crypto::Sha256 identity;
+    constexpr char domain[] = "psprecomp.wrapper-personalization.v1";
+    identity.update(reinterpret_cast<const std::uint8_t*>(domain), sizeof(domain));
+    for (const auto* block : {&seed.parameters.mesh1, &seed.parameters.mesh2,
+                              &seed.parameters.xor0, &seed.parameters.xor1}) {
+      identity.update(block->data(), block->size());
+    }
+    seed.identity = identity.finish().lower_hex();
+  }
+  for (auto& image : handoff.images) {
+    if (image.personalized) {
+      auto transformed = crypto::personalize_psp_wrapper_for_kirk_command8(
+          image.bytes, handoff.personalization->parameters);
+      if (transformed.status != crypto::PspWrapperPersonalizationStatus::Success) {
+        throw std::runtime_error("unsupported wrapper personalization input: " + image.path.u8string());
+      }
+      image.bytes = std::move(transformed.output);
+      image.installed_digest = crypto::sha256(image.bytes).lower_hex();
+    }
     if (image.reboot_prx) {
       const auto source = prx::PrxImage::parse(std::move(image.bytes),
                                               prx::RelocationDialect::reboot);
@@ -481,7 +580,7 @@ int run(Handoff handoff, const fs::path& output,
       image.segments = std::move(relocated.segments);
     } else {
       image.segments.emplace_back(image.address, std::move(image.bytes), 0U,
-                                   image.size, prx::kElfProgramFlagExecutable,
+                                   image.size, image.personalized ? 0U : prx::kElfProgramFlagExecutable,
                                    std::nullopt);
     }
     for (const auto& segment : image.segments) {
@@ -654,7 +753,9 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"sha256\":" << json_string(image.digest)
            << ",\"address\":" << hex32(image.address)
            << ",\"size\":" << image.size << ",\"evidence\":" << json_string(image.evidence)
-           << ",\"kind\":" << json_string(image.reboot_prx ? "reboot_prx" : "image")
+           << ",\"kind\":" << json_string(image.reboot_prx ? "reboot_prx" :
+                (image.personalized ? "personalized_image" : "image"))
+           << ",\"personalized_sha256\":" << json_string(image.installed_digest)
            << ",\"relocated_identity\":" << json_string(image.relocated_identity)
            << ",\"segments\":[";
     for (std::size_t index = 0; index < image.segments.size(); ++index) {
@@ -667,7 +768,19 @@ int run(Handoff handoff, const fs::path& output,
     }
     report << "]}";
   }
-  report << "],\"initial_seed_words\":[";
+  report << "],\"personalization\":";
+  if (handoff.personalization.has_value()) {
+    const auto& seed = *handoff.personalization;
+    report << "{\"identity\":" << json_string(seed.identity)
+           << ",\"xor_source_sha256\":" << json_string(seed.xor_image_digest)
+           << ",\"xor0_offset\":" << seed.xor0_offset
+           << ",\"xor1_offset\":" << seed.xor1_offset
+           << ",\"evidence\":" << json_string(seed.evidence)
+           << ",\"transform\":\"forward signcheck in memory before kernel boot\"}";
+  } else {
+    report << "null";
+  }
+  report << ",\"initial_seed_words\":[";
   for (std::size_t i = 0; i < handoff.seed_words.size(); ++i) {
     if (i != 0U) report << ',';
     const auto& seed = handoff.seed_words[i];
@@ -712,11 +825,11 @@ int main(int argc, char** argv) {
   Handoff handoff;
   const auto reject_image_output_aliases = [&]() {
     if (!output.has_value()) return;
-    for (const auto& image : handoff.images) {
+    for (const auto& image_path : handoff.declared_image_paths) {
       for (const auto* name : {"last_run_report.json", "dispatch_misses.log"}) {
         const auto target = *output / name;
-        if (!image.path.empty() && fs::exists(target) && fs::exists(image.path) &&
-            fs::equivalent(target, image.path)) {
+        if (fs::exists(target) && fs::exists(image_path) &&
+            fs::equivalent(target, image_path)) {
           output.reset();
           throw std::runtime_error("diagnostic output aliases a boot image");
         }

@@ -19,6 +19,7 @@ target_link_libraries(psp-runtime PRIVATE
   psprecomp::cpu-executor
   psprecomp::prx-loader
   psprecomp::prx-image-identity
+  psprecomp::psp-personalization
   psprecomp::sha256)
 target_link_libraries(psp-runtime PRIVATE psprecomp::warnings)
 psprecomp_register_target(psp-runtime ROLE SHIPPING)

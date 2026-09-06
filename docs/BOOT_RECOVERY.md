@@ -55,7 +55,7 @@ records its derivations and unresolved seeds. This is real firmware execution,
 not completed boot or hardware-validated M1.5 handoff. No frame exists yet.
 
 The explicit `-Recipe reboot-producer` experiment currently supplies decrypted
-ELF module files to a pre-decrypt consumer that requires `~PSP`/`~SCE` wrappers.
+ELF module files to a pre-decrypt consumer that requires `~PSP` wrappers.
 Its 468 scheduler steps end on the reset path: SysMem magic `0x464c457f` is
 rejected with `0x80020148`, the branch at `0x886055b8` enters reset, and the
 load at `0x886056d0` reaches `0xbc100040`. This is an input-contract rejection,
@@ -135,6 +135,24 @@ Images are verified from the bytes actually installed; physical-alias overlaps
 reject. Unspecified CPU storage is exposed as such, not hardware provenance.
 The registered firmware recipe only qualifies its entry prefix. Arbitrary
 manifests are developer-supplied experiments, not validated boot profiles.
+
+The optional `personalization MESH1_HEX MESH2_HEX XOR_IMAGE_SHA256
+XOR0_OFFSET XOR1_OFFSET "evidence"` record defines an explicit pre-kernel
+wrapper transform. Each mesh is 16 bytes written as lowercase hex. XOR material
+is read from the named, hash-verified raw image at the two byte offsets; a
+transformed image cannot supply those constants. `personalized_image` uses the
+same fields as `image`, retaining the original file size and SHA-256. The native
+loader forward-personalizes only its in-memory header and records both source
+and installed hashes. Such buffers cannot qualify as the boot entry image.
+The transform identity hashes its v1 domain including the terminating NUL,
+followed by mesh1, mesh2, XOR0 and XOR1 in that order. Missing/unused seeds,
+ambiguous sources and out-of-bounds constant spans reject.
+
+Root's `build-recovery/boot-personalized-config-root` diagnostic independently
+matches OpenSSL for all 61 installed wrappers, reverses them to the original
+bytes, and reproduces two identical reports at the same 4,128-step CACHE
+frontier. It is a precursor validation; real firmware command 8 execution still
+requires the cache and scheduled-device work. Original module files are intact.
 
 ## Execution order
 

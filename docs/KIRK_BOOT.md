@@ -22,7 +22,12 @@ identifies commands 5/8 as using a device-specific derived key. The uOFW KIRK
 ROM decompilation, `refs/uofw/src/kirk/kirk-rom.c`, corroborates command 8's
 header requirements and key-seed 1 selection, followed by CBC decryption.
 Its `aes_set_perconsole_key` derives the key from internal key-mesh state.
-That initial state and a matching input-personalization transform remain open.
+The [personalization analysis](KIRK_PERSONALIZATION_RESEARCH.md) identifies the
+matching precursor: forward-personalize original update wrappers in memory
+using an explicit synthetic mesh identity, then let firmware command 8 restore
+their original headers. A nonzero-byte signcheck heuristic does not qualify
+update wrappers as already personalized. The native boot manifest now supports
+that precursor; integration with the scheduled KIRK device remains in progress.
 No console-unique key, dummy successful decrypt, or post-kernel snapshot has
 been introduced.
 
@@ -39,12 +44,17 @@ and [SP 800-38A](https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublicat
 It has no implicit key, IV, randomness, firmware data, or PSP service result.
 The known-answer tests independently check encryption and decryption, four-block
 CBC chaining, and rejection of partial blocks. This validates a primitive,
-not KIRK device behavior or successful firmware decryption.
+not KIRK device behavior or successful firmware decryption. The separate
+`kirk_personalization` helper implements only the reached command 8 header
+`[5, 0, 0, 0x100, 0xd0]`, with explicit mesh inputs, zero-IV CBC, and output
+starting at offset zero. Root independently regenerated its complete known-answer
+vector with OpenSSL. Unsupported input forms publish no output and are model
+scope rejections, not invented hardware error results.
 
 ## Next integration
 
-Resolve the input-personalization contract within the explicit pre-kernel
-handoff. Then implement the reached KIRK commands over physical memory with
+Validate the native input-personalization precursor against all selected
+wrappers. Implement the reached KIRK commands over physical memory with
 bounded input/header validation, private staging before destination writes,
 guest-time completion, and explicit status/acknowledgment state. Dirty CPU
 cache bytes must remain invisible to KIRK until real cache maintenance writes

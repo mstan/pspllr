@@ -284,9 +284,9 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
             "path": raw_path,
             "evidence": (
                 f"verified pre-decrypt Flash0 {descriptor['raw_magic']} module buffer for {descriptor['psp_path']}"
-                if descriptor["raw_magic"] in {"~PSP", "~SCE"}
+                if descriptor["raw_magic"] == "~PSP"
                 else f"known-negative decrypted Flash0 {descriptor['raw_magic']} module buffer for "
-                     f"{descriptor['psp_path']}; reboot's pre-decrypt validator expects ~PSP/~SCE wrapper bytes"
+                     f"{descriptor['psp_path']}; reboot's pre-decrypt validator expects ~PSP wrapper bytes"
             ),
         })
         module_end = max(module_end, address + raw_size)
@@ -416,7 +416,7 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
         "hardware_validated_handoff": False,
         "unresolved_execution_dependencies": [
             *([] if recipe["module_input_contract"]["valid_predecrypt_input_status"] == "format_and_provenance_valid_predecrypt_module_inputs_available"
-              else ["format/provenance-valid encrypted ~PSP/~SCE module buffers for reboot's pre-decrypt validator are missing from the current workspace"]),
+              else ["format/provenance-valid encrypted ~PSP module buffers for reboot's pre-decrypt validator are missing from the current workspace"]),
             "interrupt controller behavior after first MFIC/MTIC sites",
             "hardware provenance for exploratory Status and CP0 Count seeds",
             "KIRK CMD8 device-personalization contract after wrapper-format validation",
@@ -456,7 +456,7 @@ def main() -> int:
     parser.add_argument("--recipe", choices=["reboot-prefix", "reboot-producer"],
                         default="reboot-prefix")
     parser.add_argument("--module-input-root", type=Path,
-                        help="Optional Flash0 root containing pre-decrypt ~PSP/~SCE module buffers for reboot-producer")
+                        help="Optional Flash0 root containing pre-decrypt ~PSP module buffers for reboot-producer")
     parser.add_argument("--module-input", choices=["decrypted", "encrypted"], default="decrypted",
                         help="For reboot-producer: use decrypted out/F0 known-negative buffers or recovered encrypted wrapper buffers")
     parser.add_argument("--predecrypt-profile", type=Path,

@@ -16,3 +16,27 @@ target_link_libraries(psp-aes128 PRIVATE psprecomp::warnings)
 if(COMMAND psprecomp_register_target)
   psprecomp_register_target(psp-aes128 ROLE SHIPPING)
 endif()
+
+add_library(psp-kirk-personalization STATIC kirk_personalization.cpp)
+add_library(psprecomp::kirk-personalization ALIAS psp-kirk-personalization)
+target_include_directories(psp-kirk-personalization PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-kirk-personalization PUBLIC cxx_std_17)
+target_link_libraries(psp-kirk-personalization
+  PUBLIC psprecomp::aes128
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-kirk-personalization ROLE SHIPPING)
+endif()
+
+add_library(psp-personalization STATIC psp_personalization.cpp)
+add_library(psprecomp::psp-personalization ALIAS psp-personalization)
+target_include_directories(psp-personalization PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_features(psp-personalization PUBLIC cxx_std_17)
+target_link_libraries(psp-personalization
+  PUBLIC psprecomp::aes128 psprecomp::kirk-personalization
+  PRIVATE psprecomp::warnings)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psp-personalization ROLE SHIPPING)
+endif()

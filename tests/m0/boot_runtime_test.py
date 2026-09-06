@@ -235,6 +235,10 @@ class BootRuntimeTests(unittest.TestCase):
                 "malformed-with-image-alias": self.manifest([
                     self.image_record(RAM_BASE, size, digest, "image.bin")],
                     extra=['unknown_record "must preserve image on parse failure too"']),
+                "malformed-before-personalized-alias": self.manifest([
+                    'personalization malformed',
+                    self.image_record(RAM_BASE, size, digest, "image.bin")
+                    .replace('image ', 'personalized_image ', 1)]),
             }
             for name, manifest in cases.items():
                 with self.subTest(name=name):
@@ -405,6 +409,56 @@ class BootRuntimeTests(unittest.TestCase):
                     failed, _ = self.invoke(root, rejected, 1)
                     self.assertEqual(failed.returncode, 1, failed.stderr)
 
+    def test_personalization_installs_derived_bytes_and_preserves_originals(self) -> None:
+        # Independent OpenSSL CBC fixture: explicit synthetic meshes and XORs.
+        # The guest reads the installed wrapper through its physical RAM alias.
+        code = bytearray(0x60)
+        code[:16] = guest_words(0x3C08A800, 0x35081000, 0x8D090080, 0)
+        code[0x40:0x50] = bytes(range(0x10, 0x20))
+        code[0x50:0x60] = bytes(range(0xF0, 0x100))
+        raw = bytearray((11 + 13 * i) & 255 for i in range(384))
+        raw[:4] = b'~PSP'
+        expected = 'b68517c860309e07a4f64fac42d0d1fd06dbe613518cb3c47ec0999b53bda11d'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            code_hash, code_size = self.write_image(root, 'code.bin', bytes(code))
+            raw_hash, raw_size = self.write_image(root, 'wrapped.bin', bytes(raw))
+            images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                      self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, 'wrapped.bin')
+                      .replace('image ', 'personalized_image ', 1)]
+            seed = (f'personalization 00112233445566778899aabbccddeeff '
+                    f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x40 0x50 '
+                    '"explicit synthetic identity and source constants"')
+            boundary = 'stop_before 0x0800000c "guest consumed personalized wrapper word"'
+            completed, output = self.invoke(root, self.manifest(images, extra=[seed, boundary]), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['main']['gpr'][9], '0xbb73d6db')
+            self.assertEqual(report['inputs'][1]['sha256'], raw_hash)
+            self.assertEqual(report['inputs'][1]['personalized_sha256'], expected)
+            self.assertEqual(report['inputs'][1]['segments'][0]['sha256'], expected)
+            self.assertEqual(report['personalization']['xor_source_sha256'], code_hash)
+            changed, changed_output = self.invoke(root, self.manifest(images, extra=[
+                seed.replace('00112233', '01112233'), boundary]), 10)
+            self.assertEqual(changed.returncode, 2, changed.stderr)
+            second = json.loads((changed_output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertNotEqual(second['personalization']['identity'], report['personalization']['identity'])
+            self.assertNotEqual(second['inputs'][1]['personalized_sha256'], expected)
+            for name, text in (
+                    ('missing-seed', self.manifest(images)),
+                    ('duplicate-seed', self.manifest(images, extra=[seed, seed])),
+                    ('unused-seed', self.manifest(images[:1], extra=[seed])),
+                    ('missing-constant-source', self.manifest(images, extra=[seed.replace(code_hash, '00' * 32)])),
+                    ('transformed-constant-source', self.manifest(images, extra=[seed.replace(code_hash, raw_hash)])),
+                    ('constant-overflow', self.manifest(images, extra=[seed.replace('0x40', '0xfffffff8')])),
+                    ('short-mesh', self.manifest(images, extra=[seed.replace('00112233445566778899aabbccddeeff', '00')])),
+                    ('personalized-entry', self.manifest(images, entry=RAM_BASE + 0x1000, extra=[seed]))):
+                with self.subTest(name=name):
+                    failed, _ = self.invoke(root, text, 10)
+                    self.assertEqual(failed.returncode, 1, failed.stderr)
+            self.assertEqual((root / 'code.bin').read_bytes(), bytes(code))
+            self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
+
     def test_reboot_producer_recipe_replays_current_firmware_frontier(self) -> None:
         required = [
             FIRMWARE_ROOT / "F0/kd/pspbtcnf.bin",
@@ -441,7 +495,7 @@ class BootRuntimeTests(unittest.TestCase):
         self.assertEqual(evidence["expected_negative_rejection"]["reset_error"], "0x80020148")
         self.assertEqual(evidence["expected_negative_rejection"]["first_failure_address"], "0xbc100040")
         self.assertTrue(evidence["module_input_contract"]["current_raw_elf_module_buffers_known_negative"])
-        self.assertEqual(evidence["module_input_contract"]["accepted_wrappers"], ["~PSP", "~SCE"])
+        self.assertEqual(evidence["module_input_contract"]["accepted_wrappers"], ["~PSP"])
         self.assertEqual(evidence["available_encrypted_sources"]["contract_status"],
                          "local_psar_payload_and_extract_only_wrappers_available")
         if evidence["available_encrypted_sources"]["data_psar"]["present"]:

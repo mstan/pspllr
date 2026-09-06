@@ -1,7 +1,9 @@
 {
   "contract": {
     "accepted_wrapper_magic": [
-      "~PSP",
+      "~PSP"
+    ],
+    "known_rejected_wrapper_magic": [
       "~SCE"
     ],
     "admission_rule": "verify every selected module input path against exact size and SHA-256 below; do not trust external parity booleans",

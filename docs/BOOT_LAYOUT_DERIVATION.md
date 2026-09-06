@@ -51,8 +51,9 @@ The extraction path is now local and reproducible:
 refs/pspdecrypt/pspdecrypt.exe -e -O ../dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200 ../dumps/firmware661/DATA.from_0x200.PSAR
 ```
 
-The extraction-only tree contains the legitimate pre-decrypt `~PSP`/`~SCE`
-module wrappers needed by this reboot boundary. PSARDUMPER file tables are
+The extraction-only tree contains the legitimate pre-decrypt `~PSP` module
+wrappers needed by this reboot boundary. `~SCE` is a recognized wrapper class,
+but reboot's raw validator rejects it for this path. PSARDUMPER file tables are
 present and identify the relevant numeric entries:
 `00481,flash0:/kd/sysmem.prx` and `00314,flash0:/kd/loadcore.prx`.
 
@@ -235,7 +236,7 @@ The first two selected wrapper identities are:
 The default decrypted-ELF runtime frontier remains a negative input-contract
 result, not a reset MMIO requirement. With the decrypted ELF SysMem buffer at
 descriptor 0, reboot's validator sees magic `0x464c457f` where it expects
-`~PSP` or `~SCE`, returns `0x80020148`, branches through the reset path at
+`~PSP`, returns `0x80020148`, branches through the reset path at
 `0x886055b8`, and then faults on the reset-control load from `0xbc100040` at PC
 `0x886056d0` after 468 retired instructions. Runtime work must not advance this
 by adding reset MMIO or faking success.

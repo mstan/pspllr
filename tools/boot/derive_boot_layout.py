@@ -49,8 +49,8 @@ DATA_PSAR_PAYLOAD_PREFIX16 = "505341520300000070ad990101000000"
 EXTRACT_ONLY_FLASH0_PATH = Path("../dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0")
 EXTRACT_ONLY_PROFILE_PARITY_PATH = Path("../dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/PROFILE_PARITY.json")
 PREDECRYPT_PROFILE_PATH = Path("profiles/01g-661-predecrypt.json")
-PREDECRYPT_PROFILE_SIZE = 87528
-PREDECRYPT_PROFILE_SHA256 = "3ac7da624245da0472a9f032001f549bd870af8c1b0233d63b85edffd7458b96"
+PREDECRYPT_PROFILE_SIZE = 87572
+PREDECRYPT_PROFILE_SHA256 = "dbfcb8aa350f8e972ecb43e9ecc5b33b9aaef7eaef93926cd11cb1efcbf3fa2b"
 LOCKED_PROFILE_DIGEST = "6455c6dac80a433559beb42b43ca85fddbcf243f12acbb9213980e62d6bd787d"
 OFFICIAL_661_EBOOT_URL = "http://du01.psp.update.playstation.org/update/psp/image/us/2014_1212_6be8878f475ac5b1a499b95ab2f7d301/EBOOT.PBP"
 OFFICIAL_661_EBOOT_SIZE = 32580549
@@ -265,7 +265,8 @@ def load_predecrypt_profile(repo: Path, profile_path: Path | None = None) -> dic
         (pspdecrypt, "tool_size", PSPDECRYPT_EXE_SIZE, "pspdecrypt"),
         (pspdecrypt, "tool_sha256", PSPDECRYPT_EXE_SHA256, "pspdecrypt"),
         (provenance, "locked_decrypted_profile_digest", LOCKED_PROFILE_DIGEST, "provenance"),
-        (contract, "accepted_wrapper_magic", ["~PSP", "~SCE"], "contract"),
+        (contract, "accepted_wrapper_magic", ["~PSP"], "contract"),
+        (contract, "known_rejected_wrapper_magic", ["~SCE"], "contract"),
         (contract, "selected_mode_id", 2, "contract"),
         (contract, "selected_count", 61, "contract"),
     ]
@@ -283,7 +284,7 @@ def load_predecrypt_profile(repo: Path, profile_path: Path | None = None) -> dic
         if record["path"] in selected_paths:
             raise LayoutError(f"duplicate selected pre-decrypt module path: {record['path']}")
         selected_paths.add(record["path"])
-        if record["magic"] not in {"~PSP", "~SCE"}:
+        if record["magic"] != "~PSP":
             raise LayoutError(f"pre-decrypt profile contains non-wrapper module: {record['path']}")
 
     data_psar = (repo / DATA_PSAR_PATH).resolve()
@@ -543,7 +544,7 @@ def inventory_encrypted_module_sources(repo: Path, psardumper: Path) -> dict[str
             "extract_only_contract": (
                 "with a valid PBP or raw PSAR input, pspdecrypt -e -O writes PSAR-contained "
                 "module bytes before pspDecryptPRX; these are the legitimate pre-decrypt "
-                "~PSP/~SCE buffers for reboot's validator"
+                "~PSP buffers for reboot's validator. ~SCE is recognized but rejected by this raw boundary."
             ),
             "main_source": source_line_evidence(main_source, ["case PBP_MAGIC", "case PSAR_MAGIC", "psarOff", "pspDecryptPSAR"]),
             "psar_source": source_line_evidence(psar_source, ["extractOnly", "memcmp(data2, \"~PSP\"", "WriteFile(szDataPath", "Invalid PSAR magic"]),
@@ -551,7 +552,7 @@ def inventory_encrypted_module_sources(repo: Path, psardumper: Path) -> dict[str
         "contract_status": "local_psar_payload_and_extract_only_wrappers_available",
         "required_next_step": (
             "run the producer with --module-input-root ../dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0 "
-            "after verifying selected module paths have ~PSP/~SCE magic and recorded SHA-256 values"
+            "after verifying selected module paths have ~PSP magic and recorded SHA-256 values"
         ),
     }
 
@@ -702,7 +703,7 @@ def selected_module_input_status(descriptors: list[dict[str, Any]]) -> dict[str,
     bad_magic = [
         {"psp_path": descriptor["psp_path"], "magic": descriptor["raw_magic"]}
         for descriptor in present
-        if descriptor["raw_magic"] not in {"~PSP", "~SCE"}
+        if descriptor["raw_magic"] != "~PSP"
     ]
     return {
         "selected_present_count": len(present),
@@ -777,9 +778,9 @@ def derive_module_descriptors(
             "raw_size": size,
             "raw_magic": file_magic_label(host_path) if present else "missing",
             "raw_input_contract": (
-                "valid pre-decrypt wrapper for reboot loadModule"
-                if file_magic_label(host_path) in {"~PSP", "~SCE"}
-                else "known negative for reboot pre-decrypt producer when raw_magic is ELF; reboot's validator expects an encrypted ~PSP/~SCE module wrapper here"
+                "valid pre-decrypt ~PSP wrapper for reboot loadModule"
+                if file_magic_label(host_path) == "~PSP"
+                else "known negative for reboot pre-decrypt producer when raw_magic is not ~PSP; reboot's validator rejects ~SCE and decrypted ELF here"
             ) if present else "missing Flash0 input",
             "buffer_address": hex32(buffer_address) if present else None,
             "buffer_size": size,
@@ -1007,7 +1008,8 @@ def build_recipe(args: argparse.Namespace) -> dict[str, Any]:
         },
         "module_input_contract": {
             "consumer": "reboot loadModule pre-decrypt validator at/after local 0x88606048",
-            "accepted_wrappers": ["~PSP", "~SCE"],
+            "accepted_wrappers": ["~PSP"],
+            "known_rejected_wrappers": ["~SCE"],
             "module_input_root": str(module_input_root),
             "module_input_kind": module_input_kind,
             "default_flash0_out_tree": "decrypted ELF PRX files from PSARDUMPER/pspdecrypt normal extraction",
@@ -1021,7 +1023,7 @@ def build_recipe(args: argparse.Namespace) -> dict[str, Any]:
                 "reset_branch_pc": "0x886055b8",
                 "first_failure_pc": "0x886056d0",
                 "first_failure_address": "0xbc100040",
-                "cause": "descriptor 0 points to decrypted ELF SysMem bytes (0x464c457f) where reboot expects an encrypted ~PSP/~SCE wrapper",
+                "cause": "descriptor 0 points to decrypted ELF SysMem bytes (0x464c457f) where reboot expects an encrypted ~PSP wrapper",
             },
             "valid_predecrypt_input_status": module_input_contract_status,
             "crypto_frontier": {
@@ -1195,7 +1197,7 @@ def build_recipe(args: argparse.Namespace) -> dict[str, Any]:
                         for item in CALLBACK_GLOBALS
                     ],
                 ]},
-                {"kind": "flash0_module_buffers", "source": "boot_module_descriptors", "known_negative": module_buffers_known_negative, "input_format": "verified ~PSP/~SCE wrappers" if not module_buffers_known_negative else "decrypted ELF from current out/F0 tree", "expected_by_reboot": "~PSP/~SCE wrapper bytes", "copy_policy": "runtime reads original raw_path, verifies raw_sha256, installs bytes in memory; helper writes no copies"},
+                {"kind": "flash0_module_buffers", "source": "boot_module_descriptors", "known_negative": module_buffers_known_negative, "input_format": "verified ~PSP wrappers" if not module_buffers_known_negative else "decrypted ELF from current out/F0 tree", "expected_by_reboot": "~PSP wrapper bytes", "known_rejected_source_class": "~SCE", "copy_policy": "runtime reads original raw_path, verifies raw_sha256, installs bytes in memory; helper writes no copies"},
             ],
         },
         "isolated_debug_prx_records_v1": [
@@ -1208,8 +1210,8 @@ def build_recipe(args: argparse.Namespace) -> dict[str, Any]:
             "The SysMem callback return is handled only when entering the reboot producer at 0x88605088; a direct SysMem-entry recipe must additionally derive the nested reboot loadModule/sub_4FB4 stack frames.",
             "Native PRX records are isolated-debug records only for this recipe; preinstalling relocated SysMem/LoadCore would bypass the real reboot loadModule path and can be overwritten by it.",
             "The current reboot-producer module buffers are decrypted ELF files and intentionally reproduce reboot's 0x80020148 validator failure; they are not a valid pre-decrypt SysMem handoff producer input.",
-            "No synthetic ~PSP/~SCE wrapper may be generated for this boundary without deriving the full wrapper contract; the next valid producer input must come from original updater/PSAR extraction-only output or a proven later post-crypto boundary.",
-            "Recovered extraction-only ~PSP/~SCE wrappers are admitted only after exact pre-decrypt profile hash binding; this proves wrapper provenance and reboot validator format, not pre-KIRK cache behavior or device-personalized KIRK CMD8 success.",
+            "No synthetic ~PSP wrapper may be generated for this boundary without deriving the full wrapper contract; the next valid producer input must come from original updater/PSAR extraction-only output or a proven later post-crypto boundary. ~SCE remains a recognized but rejected source class for this raw validator.",
+            "Recovered extraction-only ~PSP wrappers are admitted only after exact pre-decrypt profile hash binding; this proves wrapper provenance and reboot validator format, not pre-KIRK cache behavior or device-personalized KIRK CMD8 success.",
         ],
     }
 
@@ -1219,7 +1221,7 @@ def main() -> int:
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[2])
     parser.add_argument("--output", type=Path, help="Write recipe JSON to this path; stdout is used when omitted")
     parser.add_argument("--module-input-root", type=Path,
-                        help="Optional Flash0 root containing pre-decrypt ~PSP/~SCE module buffers; defaults to decrypted out/F0 for the known-negative regression")
+                        help="Optional Flash0 root containing pre-decrypt ~PSP module buffers; defaults to decrypted out/F0 for the known-negative regression")
     parser.add_argument("--module-input", choices=["decrypted", "encrypted"], default="decrypted",
                         help="Select decrypted out/F0 known-negative buffers or the recovered extraction-only encrypted wrapper root")
     parser.add_argument("--predecrypt-profile", type=Path, default=PREDECRYPT_PROFILE_PATH,
