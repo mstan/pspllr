@@ -1,11 +1,7 @@
 # Allegrex Main CACHE selector probe
 
-Status: source-ready and statically inspectable; not device-approved and not
-executed on PSP hardware. Do not execute on PSP hardware until root accepts the
-exact PRX, manifest, static-inspection JSON, and runbook staging. This
-replacement supersedes `tools/psp/cache_line/`, whose selector contract was
-based on standard MIPS names and is marked not-ready in that package's
-`status.json`.
+Status: v2 source-ready and built/inspected in an isolated WSL source copy;
+not executed on PSP hardware. The existing checked-in 7078-byte PRX/manifest/static-inspection artifacts are preserved historical v1 review artifacts. Build any v2 package in a copied source tree or clean worktree so those artifacts are not overwritten. Do not execute a v2 PRX on PSP hardware until root accepts the exact PRX, manifest, static-inspection JSON, and runbook staging. This replacement supersedes `tools/psp/cache_line/`, whose selector contract was based on standard MIPS names and is marked not-ready in that package's `status.json`.
 
 ## Evidence boundary
 
@@ -45,15 +41,19 @@ of hit selectors `0x19`, `0x1a`, and `0x1b`.
   span results and never derives cache geometry from Config alone.
 - Whether hit selectors `0x19`, `0x1a`, and `0x1b` match the PSP developer ME
   observations on the Main CPU. These cells are calibration only.
+- Whether reached selector `0x18` operates on the encoded effective address,
+  its containing line, or an implementation-specific alias view. The v2 rows
+  record both KSEG0 and KSEG1 operands with the same physical target but do not
+  assign semantics.
 
 ## Payload contract
 
-`psprecomp_allegrex_cache.prx` is a bare `PSP_MODULE_KERNEL` payload. It writes
-one file, `host0:/psprecomp_allegrex_cache_v1.bin`, only after all trials
-complete. It never opens `ms0:`, `ef0:`, `flash0:`, or `flash1:` and never
-writes flash, idstorage, NAND, game content, or MMIO.
+`psprecomp_allegrex_cache.prx` is a bare `PSP_MODULE_KERNEL` payload. The v2
+source writes one file, `host0:/psprecomp_allegrex_cache_v2.bin`, only after all
+trials complete. It never opens `ms0:`, `ef0:`, `flash0:`, or `flash1:` and
+never writes flash, idstorage, NAND, game content, or MMIO.
 
-The record has fixed size 47,872 bytes:
+The v2 record has fixed size 100,592 bytes:
 
 - header: magic `PSPACHE1`, schema/payload version, source/sequence/profile
   SHA-256 digests, module UID, dimensions, completion counters, and fatal stage;
@@ -66,6 +66,10 @@ The record has fixed size 47,872 bytes:
   repeat;
 - 18 hit-calibration trials: 3 selectors x 3 owned data-buffer offsets x 2
   repeats;
+- 72 CACHE18 line-observation trials: 3 prior-state setups x 2 observation
+  modes x 2 operand aliases x 3 owned data-buffer offsets x 2 repeats.
+  These rows serialize in physical C array order; execution ordinals separately
+  record the rotated runtime order;
 - tail: record size and end magic `0x31484341`.
 
 All raw cache instructions are literal `.word` encodings in `cache_sequences.S`.
@@ -77,6 +81,8 @@ The exact allowed cache words are:
   reboot D-cache loop at `0x88600b30`;
 - `0xBCB40000`: `cache 0x14,0($a1)` for bounded single/double way
   observations at recorded A-line candidate addresses;
+- `0xBD78003F`: reached KL4E-family `cache 0x18,63($t3)` shape, with the
+  record storing the exact operand base and the derived effective address;
 - `0xBC990000`, `0xBC9A0000`, `0xBC9B0000`: hit-calibration selectors
   `0x19`, `0x1a`, and `0x1b` at `0($a0)`.
 
@@ -114,6 +120,18 @@ show its backing seed. X is an off-index control and selected refills are
 independent rows, so a cached refill of A does not evict B/C before their
 qualifying observations.
 
+
+The CACHE18 line-observation rows are additive v2 trials for the reached raw
+word `0xBD78003F`. Each row seeds a complete 64-byte target line plus previous
+and next-line sentinels through the uncached alias, then executes the literal
+`cache 0x18,63($t3)`. Offset 44 in the row is the base operand loaded into
+`$t3`; the encoded immediate is recorded separately as `63`, and the effective
+address is recorded as `base + 63`. Rows cover both cached-K0 and uncached-K1
+operand bases for the same physical target. Prior-state setups are clean
+resident, dirty resident, and cold-intended. Observation modes are direct cached
+readback after CACHE18 and refill-probe readback after an uncached backing
+mutation. The normalizer records full 16-word target-line arrays, previous / next sentinel values, and a separate post-trial `sceKernelDcacheWBinvAll` cleanup readback only as observations.
+
 The D-cache way rows use offsets `{0, 64, 4096}` and span candidates
 `{4096, 8192, 16384, 32768}`. The owned data-buffer group bases are
 `{0x00000, 0x04000, 0x0a000, 0x16000}` for those spans. For each row,
@@ -132,6 +150,7 @@ returning. These fields are recorded in each trial for review.
 The source package is prepared for a PSPSDK build. On the build host:
 
 ```sh
+# Run this in a copied probe source tree, not over the preserved v1 artifact set.
 make clean all
 make inspect
 python test_allegrex_cache_probe.py
@@ -149,7 +168,7 @@ Normalize a raw result with:
 
 ```sh
 python normalize_allegrex_cache_probe.py \
-  psprecomp_allegrex_cache_v1.bin \
+  psprecomp_allegrex_cache_v2.bin \
   --manifest psprecomp_allegrex_cache.manifest.json \
   --output normalized-allegrex-cache.json
 ```
@@ -169,7 +188,7 @@ preservation-first PSPLink discipline as the reviewed IRQ/LLSC probes:
 
 1. Start from a clean PSPLink session and record read-only `ver`, `pwd`, `ls`,
    and module-list preflight output.
-2. Confirm `host0:/psprecomp_allegrex_cache_v1.bin` is absent.
+2. Confirm `host0:/psprecomp_allegrex_cache_v2.bin` is absent.
 3. Load the PRX exactly once. Do not reset, reboot, relaunch PSPLink, or run a
    recovery payload if the module faults or fails to return; preserve evidence
    and stop.

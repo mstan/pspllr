@@ -24,14 +24,14 @@ EXPECTED_IMPORT_FLAGS = {
     "ModuleMgrForUser": 0x4001,
 }
 EXPECTED_OBJECTS = {
-    "record": 47872,
+    "record": 100592,
     "data_buffer": 262144,
     "executable_buffer": 8192,
 }
-OUTPUT_PATH = b"host0:/psprecomp_allegrex_cache_v1.bin\0"
+OUTPUT_PATH = b"host0:/psprecomp_allegrex_cache_v2.bin\0"
 FORBIDDEN_STORAGE = (b"ms0:", b"ef0:", b"flash0:", b"flash1:")
 ALLOWED_CACHE_WORDS = {0xBD610000, 0xBD630000, 0xBCF40000, 0xBCB40000,
-                       0xBC990000, 0xBC9A0000, 0xBC9B0000}
+                       0xBD78003F, 0xBC990000, 0xBC9A0000, 0xBC9B0000}
 ALLOWED_COP0_WORDS = {0x4008E000, 0x4009E800, 0x4080E000, 0x4080E800,
                       0x4088E000, 0x4089E800}
 ALLOWED_INTERRUPT_WORDS = {0x70020024, 0x70030024, 0x70000026, 0x70020026}
@@ -98,11 +98,11 @@ def assert_branch_to(name, words, index, target_index):
             f"{name}[{index}] does not branch to instruction {target_index}")
 
 
-def assert_cache(name, words, index, selector, base):
+def assert_cache(name, words, index, selector, base, offset=0):
     word = words[index]
-    if opcode(word) != 0x2F or rs(word) != base or rt(word) != selector or imm16(word) != 0:
+    if opcode(word) != 0x2F or rs(word) != base or rt(word) != selector or imm16(word) != offset:
         raise InspectionError(
-            f"{name}[{index}] is not cache 0x{selector:02X},0(r{base})")
+            f"{name}[{index}] is not cache 0x{selector:02X},{offset}(r{base})")
 
 
 def assert_beq_to(name, words, index, left, right, target_index):
@@ -200,6 +200,83 @@ def validate_decoded_sequence_contract(name, words):
         assert_beq_to(name, words, 76, 0, 0, 86)
         assert_beq_to(name, words, 78, 0, 0, 86)
         assert_word(name, words, 94, 0x03E00008)
+        return
+    if name == "allegrex_cache_18_line_trial":
+        if len(words) != 144:
+            raise InspectionError(f"{name} length mismatch")
+        for index, source, base, offset in (
+                (1, 2, 4, 624), (4, 3, 4, 628),
+                (5, 0, 4, 636), (6, 0, 4, 640),
+                (7, 0, 4, 644), (8, 0, 4, 648),
+                (29, 25, 7, 0), (35, 25, 10, 0),
+                (37, 25, 12, 0), (45, 25, 7, 0),
+                (51, 25, 4, 576), (53, 25, 4, 580),
+                (59, 25, 7, 0), (65, 25, 4, 584),
+                (67, 25, 4, 588), (76, 25, 7, 0),
+                (83, 25, 4, 592), (85, 25, 4, 596),
+                (98, 25, 7, 0), (104, 25, 4, 600),
+                (106, 25, 4, 604), (114, 25, 7, 0),
+                (120, 25, 11, 0), (122, 25, 13, 0),
+                (129, 25, 7, 0), (135, 25, 4, 616),
+                (137, 25, 4, 620), (141, 3, 4, 632)):
+            assert_store(name, words, index, source, base, offset)
+        for index, target, base, offset in (
+                (9, 8, 4, 20), (10, 9, 4, 24),
+                (11, 10, 4, 28), (12, 11, 4, 32),
+                (13, 12, 4, 36), (14, 13, 4, 40),
+                (15, 14, 4, 0), (16, 15, 4, 4),
+                (27, 25, 7, 0), (34, 25, 4, 568),
+                (36, 25, 4, 572), (43, 25, 7, 0),
+                (50, 25, 10, 0), (52, 25, 12, 0),
+                (57, 25, 7, 0), (64, 25, 11, 0),
+                (66, 25, 13, 0), (68, 11, 4, 44),
+                (74, 25, 7, 0), (81, 11, 4, 32),
+                (82, 25, 11, 0), (84, 25, 13, 0),
+                (96, 25, 7, 0), (103, 25, 10, 0),
+                (105, 25, 12, 0), (112, 25, 7, 0),
+                (119, 25, 4, 608), (121, 25, 4, 612),
+                (127, 25, 7, 0), (134, 25, 10, 0),
+                (136, 25, 12, 0), (138, 2, 4, 624)):
+            assert_load(name, words, index, target, base, offset)
+        for index, expected in (
+                (24, 0x24850070), (25, 0x00003025),
+                (26, 0x00A63821), (28, 0x01063821),
+                (30, 0x24C60004), (31, 0x2CC70040),
+                (32, 0x14E0FFF9), (40, 0x248500B0),
+                (41, 0x00003025), (42, 0x01063821),
+                (44, 0x00A63821), (46, 0x24C60004),
+                (47, 0x2CC70040), (48, 0x14E0FFF9),
+                (54, 0x248500F0), (55, 0x00003025),
+                (56, 0x01263821), (58, 0x00A63821),
+                (60, 0x24C60004), (61, 0x2CC70040),
+                (62, 0x14E0FFF9), (71, 0x24850130),
+                (72, 0x00003025), (73, 0x01263821),
+                (75, 0x00A63821), (77, 0x24C60004),
+                (78, 0x2CC70040), (79, 0x14E0FFF9),
+                (93, 0x24850170), (94, 0x00003025),
+                (95, 0x01063821), (97, 0x00A63821),
+                (99, 0x24C60004), (100, 0x2CC70040),
+                (101, 0x14E0FFF9), (109, 0x248501B0),
+                (110, 0x00003025), (111, 0x00A63821),
+                (113, 0x01263821), (115, 0x24C60004),
+                (116, 0x2CC70040), (117, 0x14E0FFF9),
+                (124, 0x248501F0), (125, 0x00003025),
+                (126, 0x01063821), (128, 0x00A63821),
+                (130, 0x24C60004), (131, 0x2CC70040),
+                (132, 0x14E0FFF9)):
+            assert_word(name, words, index, expected)
+        assert_beq_to(name, words, 18, 14, 24, 24)
+        assert_beq_to(name, words, 20, 14, 0, 40)
+        assert_beq_to(name, words, 22, 0, 0, 54)
+        assert_cache(name, words, 69, 0x18, 11, 63)
+        assert_word(name, words, 70, 0x0000000F)
+        assert_beq_to(name, words, 86, 15, 0, 93)
+        assert_beq_to(name, words, 89, 15, 24, 109)
+        assert_beq_to(name, words, 91, 0, 0, 138)
+        assert_beq_to(name, words, 107, 0, 0, 138)
+        assert_word(name, words, 139, 0x70020026)
+        assert_word(name, words, 140, 0x70030024)
+        assert_word(name, words, 142, 0x03E00008)
         return
     if name.startswith("allegrex_cache_hit_"):
         if len(words) != 25:
@@ -421,8 +498,9 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
         },
         "objects": objects,
         "instruction_policy": {
-            "reboot_selectors_under_test": ["0x01", "0x03", "0x14"],
+            "reboot_selectors_under_test": ["0x01", "0x03", "0x14", "0x18"],
             "hit_calibration_selectors": ["0x19", "0x1a", "0x1b"],
+            "cache18_line_trials": 72,
             "allowed_cache_words": [f"0x{x:08X}" for x in sorted(ALLOWED_CACHE_WORDS)],
             "sequence_addresses": addresses,
             **counts,

@@ -13,6 +13,7 @@
      *   allegrex_cache_hit_19/1a/1b_trial(a0=cached_target,
      *                                     a1=uncached_backing,
      *                                     a3=HitTrial*)
+     *   allegrex_cache_18_line_trial(a0=uncached Cache18LineTrial*)
      *
      * Normal MIPS instructions use mnemonics. Allegrex-specific MFIC/MTIC,
      * TagLo/TagHi, and CACHE instructions remain literal .word encodings and
@@ -205,6 +206,169 @@ allegrex_dcache_14_way_trial:
     jr      $ra
     nop
     .size allegrex_dcache_14_way_trial, .-allegrex_dcache_14_way_trial
+
+
+    .globl allegrex_cache_18_line_trial
+    .type allegrex_cache_18_line_trial, @function
+allegrex_cache_18_line_trial:
+    .word   0x70020024        /* mfic $v0,$0 */
+    sw      $v0, 624($a0)
+    .word   0x70000026        /* mtic $zero,$0 */
+    .word   0x70030024        /* mfic $v1,$0 */
+    sw      $v1, 628($a0)
+    sw      $zero, 636($a0)
+    sw      $zero, 640($a0)
+    sw      $zero, 644($a0)
+    sw      $zero, 648($a0)
+    lw      $t0, 20($a0)
+    lw      $t1, 24($a0)
+    lw      $t2, 28($a0)
+    lw      $t3, 32($a0)
+    lw      $t4, 36($a0)
+    lw      $t5, 40($a0)
+    lw      $t6, 0($a0)
+    lw      $t7, 4($a0)
+    addiu   $t8, $zero, 1
+    beq     $t6, $t8, 9f
+    nop
+    beq     $t6, $zero, 10f
+    nop
+    b       11f
+    nop
+9:
+    addiu   $a1, $a0, 112
+    or      $a2, $zero, $zero
+1:
+    addu    $a3, $a1, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $t0, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 1b
+    nop
+    lw      $t9, 568($a0)
+    sw      $t9, 0($t2)
+    lw      $t9, 572($a0)
+    sw      $t9, 0($t4)
+    b       11f
+    nop
+10:
+    addiu   $a1, $a0, 176
+    or      $a2, $zero, $zero
+2:
+    addu    $a3, $t0, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $a1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 2b
+    nop
+    lw      $t9, 0($t2)
+    sw      $t9, 576($a0)
+    lw      $t9, 0($t4)
+    sw      $t9, 580($a0)
+11:
+    addiu   $a1, $a0, 240
+    or      $a2, $zero, $zero
+3:
+    addu    $a3, $t1, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $a1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 3b
+    nop
+    lw      $t9, 0($t3)
+    sw      $t9, 584($a0)
+    lw      $t9, 0($t5)
+    sw      $t9, 588($a0)
+    lw      $t3, 44($a0)
+    .word   0xBD78003F        /* cache 0x18,63($t3) */
+    sync
+    addiu   $a1, $a0, 304
+    or      $a2, $zero, $zero
+4:
+    addu    $a3, $t1, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $a1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 4b
+    nop
+    lw      $t3, 32($a0)
+    lw      $t9, 0($t3)
+    sw      $t9, 592($a0)
+    lw      $t9, 0($t5)
+    sw      $t9, 596($a0)
+    beq     $t7, $zero, 12f
+    nop
+    addiu   $t8, $zero, 1
+    beq     $t7, $t8, 13f
+    nop
+    b       14f
+    nop
+12:
+    addiu   $a1, $a0, 368
+    or      $a2, $zero, $zero
+5:
+    addu    $a3, $t0, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $a1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 5b
+    nop
+    lw      $t9, 0($t2)
+    sw      $t9, 600($a0)
+    lw      $t9, 0($t4)
+    sw      $t9, 604($a0)
+    b       14f
+    nop
+13:
+    addiu   $a1, $a0, 432
+    or      $a2, $zero, $zero
+6:
+    addu    $a3, $a1, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $t1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 6b
+    nop
+    lw      $t9, 608($a0)
+    sw      $t9, 0($t3)
+    lw      $t9, 612($a0)
+    sw      $t9, 0($t5)
+    sync
+    addiu   $a1, $a0, 496
+    or      $a2, $zero, $zero
+7:
+    addu    $a3, $t0, $a2
+    lw      $t9, 0($a3)
+    addu    $a3, $a1, $a2
+    sw      $t9, 0($a3)
+    addiu   $a2, $a2, 4
+    sltiu   $a3, $a2, 64
+    bnez    $a3, 7b
+    nop
+    lw      $t9, 0($t2)
+    sw      $t9, 616($a0)
+    lw      $t9, 0($t4)
+    sw      $t9, 620($a0)
+14:
+    lw      $v0, 624($a0)
+    .word   0x70020026        /* mtic $v0,$0 */
+    .word   0x70030024        /* mfic $v1,$0 */
+    sw      $v1, 632($a0)
+    jr      $ra
+    nop
+    .size allegrex_cache_18_line_trial, .-allegrex_cache_18_line_trial
 
     .macro HIT_CASE name, word
     .globl \name

@@ -25,6 +25,19 @@ PSP_MODULE_INFO("psprecomp_allegrex_cache",
 #define DCACHE_REFILL_C 2u
 #define DCACHE_REFILL_X 3u
 #define HIT_SELECTOR_COUNT 3u
+#define CACHE18_STATE_COUNT 3u
+#define CACHE18_OBSERVATION_MODE_COUNT 2u
+#define CACHE18_OPERAND_ALIAS_COUNT 2u
+#define CACHE18_LINE_TRIAL_COUNT 72u
+#define CACHE18_STATE_CLEAN 0u
+#define CACHE18_STATE_DIRTY 1u
+#define CACHE18_STATE_COLD 2u
+#define CACHE18_MODE_DIRECT_READ 0u
+#define CACHE18_MODE_REFILL_PROBE 1u
+#define CACHE18_OPERAND_CACHED 0u
+#define CACHE18_OPERAND_UNCACHED 1u
+#define CACHE18_WORDS_PER_LINE 16u
+#define CACHE18_BASE_OFFSET 0x30000u
 #define DATA_BUFFER_BYTES 262144u
 #define EXECUTABLE_BUFFER_BYTES 8192u
 #define CACHE_PHYS_MASK 0x1FFFFFFFu
@@ -128,6 +141,60 @@ typedef struct HitTrial {
     CacheControlObservation control;
 } HitTrial;
 
+/*
+ * Cache18LineTrial offsets are part of cache_sequences.S:
+ *   0 state, 4 observation_mode, 8 offset, 12 repeat_index,
+ *   16 execution_ordinal, 20/24 cached/uncached target line,
+ *   28/32 previous-line sentinel, 36/40 next-line sentinel,
+ *   44 CACHE operand base for the encoded cache 0x18,63($t3),
+ *   48..623 line arrays and sentinels, 624 control observation,
+ *   652..723 SDK cleanup readback, 724 effective address, 728 operand alias.
+ */
+typedef struct Cache18LineTrial {
+    uint32_t state;
+    uint32_t observation_mode;
+    uint32_t offset;
+    uint32_t repeat_index;
+    uint32_t execution_ordinal;
+    uint32_t line_cached;
+    uint32_t line_uncached;
+    uint32_t previous_cached;
+    uint32_t previous_uncached;
+    uint32_t next_cached;
+    uint32_t next_uncached;
+    uint32_t cache_operand_base;
+    uint32_t seed_line[CACHE18_WORDS_PER_LINE];
+    uint32_t dirty_line[CACHE18_WORDS_PER_LINE];
+    uint32_t warm_line[CACHE18_WORDS_PER_LINE];
+    uint32_t before_uncached_line[CACHE18_WORDS_PER_LINE];
+    uint32_t after_uncached_line[CACHE18_WORDS_PER_LINE];
+    uint32_t cached_after_cache_line[CACHE18_WORDS_PER_LINE];
+    uint32_t refill_line[CACHE18_WORDS_PER_LINE];
+    uint32_t cached_after_refill_line[CACHE18_WORDS_PER_LINE];
+    uint32_t seed_previous;
+    uint32_t seed_next;
+    uint32_t dirty_previous;
+    uint32_t dirty_next;
+    uint32_t warm_previous;
+    uint32_t warm_next;
+    uint32_t before_previous;
+    uint32_t before_next;
+    uint32_t after_previous;
+    uint32_t after_next;
+    uint32_t cached_after_cache_previous;
+    uint32_t cached_after_cache_next;
+    uint32_t refill_previous;
+    uint32_t refill_next;
+    uint32_t cached_after_refill_previous;
+    uint32_t cached_after_refill_next;
+    CacheControlObservation control;
+    uint32_t sdk_cleanup_uncached_line[CACHE18_WORDS_PER_LINE];
+    uint32_t sdk_cleanup_previous;
+    uint32_t sdk_cleanup_next;
+    uint32_t cache_effective_address;
+    uint32_t cache_operand_alias;
+} Cache18LineTrial;
+
 typedef struct CacheProbeRecord {
     unsigned char magic[8];
     uint32_t schema_version;
@@ -140,15 +207,20 @@ typedef struct CacheProbeRecord {
     uint32_t offset_count;
     uint32_t repeat_count;
     uint32_t hit_selector_count;
+    uint32_t cache18_state_count;
+    uint32_t cache18_observation_mode_count;
+    uint32_t cache18_operand_alias_count;
     uint32_t completed_icache_trials;
     uint32_t completed_dcache_trials;
     uint32_t completed_dcache_way_trials;
     uint32_t completed_hit_trials;
+    uint32_t completed_cache18_trials;
     uint32_t fatal_stage;
     IcacheTrial icache[CACHE_SPAN_COUNT][CACHE_OFFSET_COUNT][CACHE_REPEAT_COUNT];
     DcacheTrial dcache[CACHE_SPAN_COUNT][CACHE_OFFSET_COUNT][CACHE_REPEAT_COUNT];
     DcacheWayTrial dcache_way[DCACHE_WAY_TRIAL_COUNT];
     HitTrial hit[HIT_SELECTOR_COUNT][CACHE_OFFSET_COUNT][CACHE_REPEAT_COUNT];
+    Cache18LineTrial cache18[CACHE_REPEAT_COUNT][CACHE_OFFSET_COUNT][CACHE18_OPERAND_ALIAS_COUNT][CACHE18_STATE_COUNT][CACHE18_OBSERVATION_MODE_COUNT];
     uint32_t record_size;
     uint32_t end_magic;
 } CacheProbeRecord;
@@ -174,6 +246,7 @@ extern void allegrex_cache_hit_1a_trial(volatile uint32_t *target,
 extern void allegrex_cache_hit_1b_trial(volatile uint32_t *target,
                                         volatile uint32_t *backing,
                                         uint32_t unused, HitTrial *trial);
+extern void allegrex_cache_18_line_trial(Cache18LineTrial *trial);
 
 static CacheProbeRecord record;
 static uint32_t data_buffer[DATA_BUFFER_BYTES / sizeof(uint32_t)]
@@ -394,6 +467,80 @@ static void run_dcache_way_trial(uint32_t family, uint32_t span_index,
     ++record.completed_dcache_way_trials;
 }
 
+
+static void run_cache18_line_trial(uint32_t state, uint32_t observation_mode,
+                                   uint32_t operand_alias,
+                                   uint32_t offset_index, uint32_t repeat,
+                                   uint32_t ordinal)
+{
+    static const uint32_t offsets[CACHE_OFFSET_COUNT] = {
+        0u, 64u, 4096u
+    };
+    uint32_t word_index;
+    uint32_t base = CACHE18_BASE_OFFSET + offsets[offset_index];
+    volatile uint32_t *line_cached = cached_alias(
+        &data_buffer[base / sizeof(uint32_t)]);
+    volatile uint32_t *line_uncached = uncached_alias(line_cached);
+    volatile uint32_t *previous_cached = cached_alias(
+        &data_buffer[(base - 4u) / sizeof(uint32_t)]);
+    volatile uint32_t *previous_uncached = uncached_alias(previous_cached);
+    volatile uint32_t *next_cached = cached_alias(
+        &data_buffer[(base + 64u) / sizeof(uint32_t)]);
+    volatile uint32_t *next_uncached = uncached_alias(next_cached);
+    volatile uint32_t *cache_operand =
+        operand_alias == CACHE18_OPERAND_UNCACHED ? line_uncached : line_cached;
+    Cache18LineTrial *trial =
+        &record.cache18[repeat][offset_index][operand_alias][state][observation_mode];
+
+    sceKernelDcacheWBinvAll();
+    for (word_index = 0; word_index < CACHE18_WORDS_PER_LINE; ++word_index) {
+        uint32_t line_seed = make_data_value(0x90000000u | (word_index << 16),
+                                             state, offset_index, repeat);
+        uint32_t dirty = make_data_value(0xA0000000u | (word_index << 16),
+                                         state, offset_index, repeat);
+        uint32_t refill = make_data_value(0xB0000000u | (word_index << 16),
+                                          state, offset_index, repeat);
+        line_uncached[word_index] = line_seed;
+        trial->seed_line[word_index] = line_seed;
+        trial->dirty_line[word_index] = dirty;
+        trial->refill_line[word_index] = refill;
+    }
+    *previous_uncached = make_data_value(0xC0000000u, state, offset_index, repeat);
+    *next_uncached = make_data_value(0xC1000000u, state, offset_index, repeat);
+    __asm__ volatile(".word 0x0000000F" ::: "memory");
+
+    trial->state = state;
+    trial->observation_mode = observation_mode;
+    trial->offset = offsets[offset_index];
+    trial->repeat_index = repeat;
+    trial->execution_ordinal = ordinal;
+    trial->line_cached = (uint32_t)(uintptr_t)line_cached;
+    trial->line_uncached = (uint32_t)(uintptr_t)line_uncached;
+    trial->previous_cached = (uint32_t)(uintptr_t)previous_cached;
+    trial->previous_uncached = (uint32_t)(uintptr_t)previous_uncached;
+    trial->next_cached = (uint32_t)(uintptr_t)next_cached;
+    trial->next_uncached = (uint32_t)(uintptr_t)next_uncached;
+    trial->cache_operand_base = (uint32_t)(uintptr_t)cache_operand;
+    trial->cache_effective_address =
+        (uint32_t)(uintptr_t)cache_operand + 63u;
+    trial->cache_operand_alias = operand_alias;
+    trial->seed_previous = make_data_value(0xC0000000u, state, offset_index, repeat);
+    trial->seed_next = make_data_value(0xC1000000u, state, offset_index, repeat);
+    trial->dirty_previous = make_data_value(0xD0000000u, state, offset_index, repeat);
+    trial->dirty_next = make_data_value(0xD1000000u, state, offset_index, repeat);
+    trial->refill_previous = make_data_value(0xE0000000u, state, offset_index, repeat);
+    trial->refill_next = make_data_value(0xE1000000u, state, offset_index, repeat);
+    sceKernelDcacheWBinvAll();
+    allegrex_cache_18_line_trial((Cache18LineTrial *)uncached_pointer(trial));
+    sceKernelDcacheWBinvAll();
+    for (word_index = 0; word_index < CACHE18_WORDS_PER_LINE; ++word_index) {
+        trial->sdk_cleanup_uncached_line[word_index] = line_uncached[word_index];
+    }
+    trial->sdk_cleanup_previous = *previous_uncached;
+    trial->sdk_cleanup_next = *next_uncached;
+    ++record.completed_cache18_trials;
+}
+
 static void run_hit_trial(uint32_t selector_index, uint32_t offset_index,
                           uint32_t repeat, uint32_t ordinal)
 {
@@ -449,6 +596,7 @@ int module_start(SceSize args, void *argp)
     uint32_t span_index;
     uint32_t offset_index;
     uint32_t selector_index;
+    uint32_t operand_alias;
     int descriptor;
     int written;
     int closed;
@@ -467,10 +615,14 @@ int module_start(SceSize args, void *argp)
     record.offset_count = CACHE_OFFSET_COUNT;
     record.repeat_count = CACHE_REPEAT_COUNT;
     record.hit_selector_count = HIT_SELECTOR_COUNT;
+    record.cache18_state_count = CACHE18_STATE_COUNT;
+    record.cache18_observation_mode_count = CACHE18_OBSERVATION_MODE_COUNT;
+    record.cache18_operand_alias_count = CACHE18_OPERAND_ALIAS_COUNT;
     record.completed_icache_trials = 0;
     record.completed_dcache_trials = 0;
     record.completed_dcache_way_trials = 0;
     record.completed_hit_trials = 0;
+    record.completed_cache18_trials = 0;
     record.fatal_stage = 0;
 
     for (repeat = 0; repeat < CACHE_REPEAT_COUNT; ++repeat) {
@@ -562,6 +714,37 @@ int module_start(SceSize args, void *argp)
     }
 
     for (repeat = 0; repeat < CACHE_REPEAT_COUNT; ++repeat) {
+        phase = repeat == 0u ? 1u : 2u;
+        for (order = 0; order < CACHE_OFFSET_COUNT; ++order) {
+            offset_index = phase + order;
+            if (offset_index >= CACHE_OFFSET_COUNT) {
+                offset_index -= CACHE_OFFSET_COUNT;
+            }
+            for (operand_alias = 0; operand_alias < CACHE18_OPERAND_ALIAS_COUNT;
+                 ++operand_alias) {
+                run_cache18_line_trial(CACHE18_STATE_CLEAN,
+                    CACHE18_MODE_DIRECT_READ, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+                run_cache18_line_trial(CACHE18_STATE_CLEAN,
+                    CACHE18_MODE_REFILL_PROBE, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+                run_cache18_line_trial(CACHE18_STATE_DIRTY,
+                    CACHE18_MODE_DIRECT_READ, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+                run_cache18_line_trial(CACHE18_STATE_DIRTY,
+                    CACHE18_MODE_REFILL_PROBE, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+                run_cache18_line_trial(CACHE18_STATE_COLD,
+                    CACHE18_MODE_DIRECT_READ, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+                run_cache18_line_trial(CACHE18_STATE_COLD,
+                    CACHE18_MODE_REFILL_PROBE, operand_alias, offset_index,
+                    repeat, record.completed_cache18_trials);
+            }
+        }
+    }
+
+    for (repeat = 0; repeat < CACHE_REPEAT_COUNT; ++repeat) {
         phase = repeat == 0u ? 2u : 0u;
         for (selector_index = 0; selector_index < HIT_SELECTOR_COUNT;
              ++selector_index) {
@@ -579,7 +762,7 @@ int module_start(SceSize args, void *argp)
     record.record_size = sizeof(record);
     record.end_magic = CACHE_RECORD_END_MAGIC;
 
-    descriptor = sceIoOpen("host0:/psprecomp_allegrex_cache_v1.bin",
+    descriptor = sceIoOpen("host0:/psprecomp_allegrex_cache_v2.bin",
                            PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0644);
     if (descriptor < 0) return descriptor;
     written = sceIoWrite(descriptor, &record, sizeof(record));

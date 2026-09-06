@@ -277,3 +277,9 @@ No live PSP capture has been obtained for this package; the production
 broader `MTC0 Status` write/hazard qualification remains open.
 
 The next isolated SysMem dependency is documented in [SYSMEM_MEMORY_PROTECTION_RESEARCH.md](SYSMEM_MEMORY_PROTECTION_RESEARCH.md). Root reproduced its 206-step unconfigured and 227-step mode-1 stops. Four protection words have a source-backed indexing and permission interpretation; later register side effects, denied-access exceptions, cache transitions, and other bus masters remain unresolved. This is research for the real kernel continuation, not completed kernel boot.
+
+## CACHE probe v2 accepted for capture (2026-09-06)
+
+The expanded CACHE14/CACHE18 payload is staged with a [capture runbook](ALLEGREX_CACHE18_CAPTURE.md). Root independently rebuilt it and obtained identical PRX, ELF, manifest and inspection bytes, reproduced all seven positive instruction contracts and the original plus additive rejection tests, and reviewed the C record layout and assembly. The PRX is 9,046 bytes, SHA-256 `bdd8a91616475416a9ea56b996f4d83276f4d6796e4e8bef99499cf82ac77c37`; its expected hardware record is 100,592 bytes. The historical v1 artifact and its archived normalizer remain available.
+
+No hardware capture has occurred. The smallest outstanding device action is connecting the PSP-1000 over USB and launching its existing PSPLink 3.2.1 clean session. Canonical boot still stops at CACHE14 after 4,128 steps, with no KIRK transaction and no framebuffer. The runtime regression result remains 71 active tests passed; the manual hardware matrix is disabled. Probe structural fixtures establish no runtime cache semantics.

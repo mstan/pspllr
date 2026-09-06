@@ -37,7 +37,10 @@ checking its host root.
 3. Copy the raw result outside the served directory before cleanup. Stop/unload
    only the returned module UID using `modstun UID`; preserve its result, then
    confirm module absence with `modlist` and responsiveness with `ver`.
-4. From `tools/psp/allegrex_cache_probe`, normalize the preserved raw file:
+4. Use the archived v1 normalizer in
+   `F:/Projects/psprecomp/psp-probe-host/allegrex-cache-20260906-01/tools-v1`
+   to normalize the preserved raw file. The current source package is v2 and
+   does not parse the historical v1 record:
 
    ```text
    python normalize_allegrex_cache_probe.py PRESERVED_RAW --manifest STAGED_MANIFEST --output FRESH_NORMALIZED_JSON

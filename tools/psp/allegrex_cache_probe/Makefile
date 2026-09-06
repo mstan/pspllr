@@ -9,7 +9,7 @@ FIXUP := psp-fixup-imports
 PRXGEN := psp-prxgen
 BUILD_EXPORTS := psp-build-exports
 PROFILE := ../../../docs/hardware-results/PSP-1000-660ME-20260728.profile.json
-SOURCES := main.c cache_sequences.S exports.exp Makefile generate_build_id.py inspect_allegrex_cache_probe.py normalize_allegrex_cache_probe.py test_allegrex_cache_probe.py README.md ../llsc_local/inspect_llsc_probe.py ../metadata_handshake/inspect_metadata_handshake.py $(PROFILE)
+SOURCES := main.c cache_sequences.S exports.exp Makefile generate_build_id.py inspect_allegrex_cache_probe.py normalize_allegrex_cache_probe.py test_allegrex_cache_probe.py README.md ../llsc_local/generate_build_id.py ../llsc_local/inspect_llsc_probe.py ../metadata_handshake/inspect_metadata_handshake.py $(PROFILE)
 CPPFLAGS := -I. -I$(PSPDEV)/psp/include -I$(PSPSDK)/include -D_PSP_FW_VERSION=660
 CFLAGS := -Os -G0 -Wall -Wextra -Werror -ffunction-sections -fdata-sections -fno-builtin -mabi=eabi
 LDFLAGS := -L. -L$(PSPDEV)/psp/lib -L$(PSPSDK)/lib -Wl,-q -T$(PSPSDK)/lib/linkfile.prx -nostartfiles -Wl,-zmax-page-size=128 -mabi=eabi

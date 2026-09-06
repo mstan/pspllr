@@ -5,12 +5,15 @@ import json
 import pathlib
 
 PROBE_ID = "HW-CACHE-001"
-PAYLOAD_VERSION = "1"
+PAYLOAD_VERSION = "2"
 SCHEMA = "psprecomp.allegrex-cache-payload-manifest.v1"
 SPAN_BYTES = (0x1000, 0x2000, 0x4000, 0x8000)
 DATA_OFFSETS = (0, 64, 4096)
 ICACHE_OFFSETS = (0, 64, 4096)
 HIT_SELECTORS = (0x19, 0x1A, 0x1B)
+CACHE18_STATES = ("clean", "dirty", "cold")
+CACHE18_OBSERVATION_MODES = ("direct-read", "refill-probe")
+CACHE18_OPERAND_ALIASES = ("cached-k0", "uncached-k1")
 
 SEQUENCE_WORDS = {
     "allegrex_reboot_icache_0103_trial": (
@@ -60,6 +63,44 @@ SEQUENCE_WORDS = {
         0x8C860024, 0x8C870034, 0xACE30000, 0x0000000F,
         0x8CC20000, 0xAC820094, 0x8C820098, 0x70020026,
         0x70030024, 0xAC8300A0, 0x03E00008, 0x00000000
+    ),
+    "allegrex_cache_18_line_trial": (
+        0x70020024, 0xAC820270, 0x70000026, 0x70030024,
+        0xAC830274, 0xAC80027C, 0xAC800280, 0xAC800284,
+        0xAC800288, 0x8C880014, 0x8C890018, 0x8C8A001C,
+        0x8C8B0020, 0x8C8C0024, 0x8C8D0028, 0x8C8E0000,
+        0x8C8F0004, 0x24180001, 0x11D80005, 0x00000000,
+        0x11C00013, 0x00000000, 0x1000001F, 0x00000000,
+        0x24850070, 0x00003025, 0x00A63821, 0x8CF90000,
+        0x01063821, 0xACF90000, 0x24C60004, 0x2CC70040,
+        0x14E0FFF9, 0x00000000, 0x8C990238, 0xAD590000,
+        0x8C99023C, 0xAD990000, 0x1000000F, 0x00000000,
+        0x248500B0, 0x00003025, 0x01063821, 0x8CF90000,
+        0x00A63821, 0xACF90000, 0x24C60004, 0x2CC70040,
+        0x14E0FFF9, 0x00000000, 0x8D590000, 0xAC990240,
+        0x8D990000, 0xAC990244, 0x248500F0, 0x00003025,
+        0x01263821, 0x8CF90000, 0x00A63821, 0xACF90000,
+        0x24C60004, 0x2CC70040, 0x14E0FFF9, 0x00000000,
+        0x8D790000, 0xAC990248, 0x8DB90000, 0xAC99024C,
+        0x8C8B002C, 0xBD78003F, 0x0000000F, 0x24850130,
+        0x00003025, 0x01263821, 0x8CF90000, 0x00A63821,
+        0xACF90000, 0x24C60004, 0x2CC70040, 0x14E0FFF9,
+        0x00000000, 0x8C8B0020, 0x8D790000, 0xAC990250,
+        0x8DB90000, 0xAC990254, 0x11E00006, 0x00000000,
+        0x24180001, 0x11F80013, 0x00000000, 0x1000002E,
+        0x00000000, 0x24850170, 0x00003025, 0x01063821,
+        0x8CF90000, 0x00A63821, 0xACF90000, 0x24C60004,
+        0x2CC70040, 0x14E0FFF9, 0x00000000, 0x8D590000,
+        0xAC990258, 0x8D990000, 0xAC99025C, 0x1000001E,
+        0x00000000, 0x248501B0, 0x00003025, 0x00A63821,
+        0x8CF90000, 0x01263821, 0xACF90000, 0x24C60004,
+        0x2CC70040, 0x14E0FFF9, 0x00000000, 0x8C990260,
+        0xAD790000, 0x8C990264, 0xADB90000, 0x0000000F,
+        0x248501F0, 0x00003025, 0x01063821, 0x8CF90000,
+        0x00A63821, 0xACF90000, 0x24C60004, 0x2CC70040,
+        0x14E0FFF9, 0x00000000, 0x8D590000, 0xAC990268,
+        0x8D990000, 0xAC99026C, 0x8C820270, 0x70020026,
+        0x70030024, 0xAC830278, 0x03E00008, 0x00000000
     ),
     "allegrex_cache_hit_19_trial": (
         0x70020024, 0xACE20024, 0x70000026, 0x70030024,
@@ -128,7 +169,7 @@ def main():
     if args.header:
         args.header.write_text(
             "/* Generated; do not edit. */\n"
-            "#define PSPRECOMP_CACHE_PAYLOAD_VERSION_NUMBER 1\n"
+            f"#define PSPRECOMP_CACHE_PAYLOAD_VERSION_NUMBER {PAYLOAD_VERSION}\n"
             f'#define PSPRECOMP_CACHE_SOURCE_BUNDLE_SHA256 "{source}"\n'
             f'#define PSPRECOMP_CACHE_SEQUENCE_WORDS_SHA256 "{sequence}"\n'
             f'#define PSPRECOMP_CACHE_TRACE_PROFILE_SHA256 "{profile}"\n',
@@ -141,11 +182,18 @@ def main():
             "probe_id": PROBE_ID,
             "payload_version": PAYLOAD_VERSION,
             "scope": "PSP-1000 6.60 ME-1.6-profile Main-kernel Allegrex CACHE selector probe",
-            "reboot_selectors_under_test": ["0x01", "0x03", "0x14"],
+            "reboot_selectors_under_test": ["0x01", "0x03", "0x14", "0x18"],
             "hit_calibration_selectors": [f"0x{x:02x}" for x in HIT_SELECTORS],
+            "cache18_states": list(CACHE18_STATES),
+            "cache18_observation_modes": list(CACHE18_OBSERVATION_MODES),
+            "cache18_operand_aliases": list(CACHE18_OPERAND_ALIASES),
+            "cache18_line_trials": (len(CACHE18_STATES) *
+                                    len(CACHE18_OBSERVATION_MODES) *
+                                    len(CACHE18_OPERAND_ALIASES) *
+                                    len(DATA_OFFSETS) * 2),
             "span_bytes": [f"0x{x:04x}" for x in SPAN_BYTES],
             "dcache_way_trials": 240,
-            "record_size_bytes": 47872,
+            "record_size_bytes": 100592,
             "data_offsets": [f"0x{x:04x}" for x in DATA_OFFSETS],
             "icache_offsets": [f"0x{x:04x}" for x in ICACHE_OFFSETS],
             "prx_sha256": file_hash(args.prx),

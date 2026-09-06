@@ -100,14 +100,134 @@ def append_way_rows(parts):
     assert ordinal == NORMALIZE.EXPECTED_DCACHE_WAY_TRIALS
 
 
+def line_values(base, state, offset_index, repeat):
+    return tuple(NORMALIZE.make_data_value(
+        base | (word_index << 16), state, offset_index, repeat)
+        for word_index in range(16))
+
+
+def make_cache18_row(state, observation_mode, operand_alias, offset_index,
+                     byte_offset, repeat, ordinal):
+    line_cached = 0x88030000 + byte_offset
+    line_uncached = 0xA0000000 | (line_cached & 0x1FFFFFFF)
+    previous_cached = line_cached - 4
+    previous_uncached = 0xA0000000 | (previous_cached & 0x1FFFFFFF)
+    next_cached = line_cached + 64
+    next_uncached = 0xA0000000 | (next_cached & 0x1FFFFFFF)
+    cache_operand_base = line_uncached if operand_alias == 1 else line_cached
+    seed_line = line_values(0x90000000, state, offset_index, repeat)
+    dirty_line = line_values(0xA0000000, state, offset_index, repeat)
+    refill_line = line_values(0xB0000000, state, offset_index, repeat)
+    seed_previous = NORMALIZE.make_data_value(0xC0000000, state, offset_index, repeat)
+    seed_next = NORMALIZE.make_data_value(0xC1000000, state, offset_index, repeat)
+    dirty_previous = NORMALIZE.make_data_value(0xD0000000, state, offset_index, repeat)
+    dirty_next = NORMALIZE.make_data_value(0xD1000000, state, offset_index, repeat)
+    refill_previous = NORMALIZE.make_data_value(0xE0000000, state, offset_index, repeat)
+    refill_next = NORMALIZE.make_data_value(0xE1000000, state, offset_index, repeat)
+    zero_line = (0,) * 16
+
+    warm_line = seed_line if state == 0 else zero_line
+    warm_previous = seed_previous if state == 0 else 0
+    warm_next = seed_next if state == 0 else 0
+    before_line = seed_line
+    before_previous = seed_previous
+    before_next = seed_next
+    after_line = dirty_line if state == 1 else seed_line
+    after_previous = seed_previous
+    after_next = seed_next
+
+    if observation_mode == 0:
+        cached_after_cache_line = after_line
+        cached_after_cache_previous = dirty_previous if state == 1 else seed_previous
+        cached_after_cache_next = dirty_next if state == 1 else seed_next
+        cached_after_refill_line = zero_line
+        cached_after_refill_previous = 0
+        cached_after_refill_next = 0
+        sdk_cleanup_line = after_line
+        sdk_cleanup_previous = seed_previous
+        sdk_cleanup_next = seed_next
+    else:
+        cached_after_cache_line = zero_line
+        cached_after_cache_previous = 0
+        cached_after_cache_next = 0
+        cached_after_refill_line = refill_line
+        sdk_cleanup_line = refill_line
+        if state == 1:
+            cached_after_refill_previous = dirty_previous
+            cached_after_refill_next = dirty_next
+            sdk_cleanup_previous = dirty_previous
+            sdk_cleanup_next = dirty_next
+        elif state == 2:
+            cached_after_refill_previous = refill_previous
+            cached_after_refill_next = refill_next
+            sdk_cleanup_previous = refill_previous
+            sdk_cleanup_next = refill_next
+        else:
+            cached_after_refill_previous = seed_previous
+            cached_after_refill_next = seed_next
+            sdk_cleanup_previous = seed_previous
+            sdk_cleanup_next = seed_next
+
+    return NORMALIZE.CACHE18_LINE_TRIAL.pack(
+        state, observation_mode, byte_offset, repeat, ordinal,
+        line_cached, line_uncached, previous_cached, previous_uncached,
+        next_cached, next_uncached, cache_operand_base,
+        *seed_line, *dirty_line, *warm_line, *before_line, *after_line,
+        *cached_after_cache_line, *refill_line, *cached_after_refill_line,
+        seed_previous, seed_next, dirty_previous, dirty_next,
+        warm_previous, warm_next, before_previous, before_next,
+        after_previous, after_next, cached_after_cache_previous,
+        cached_after_cache_next, refill_previous, refill_next,
+        cached_after_refill_previous, cached_after_refill_next,
+        *control(None), *sdk_cleanup_line, sdk_cleanup_previous,
+        sdk_cleanup_next, (cache_operand_base + 63) & 0xFFFFFFFF,
+        operand_alias)
+
+
+def cache18_runtime_ordinals():
+    result = {}
+    ordinal = 0
+    for repeat in range(2):
+        phase = 1 if repeat == 0 else 2
+        for order in range(len(BUILD.DATA_OFFSETS)):
+            offset_index = phase + order
+            if offset_index >= len(BUILD.DATA_OFFSETS):
+                offset_index -= len(BUILD.DATA_OFFSETS)
+            for operand_alias in NORMALIZE.CACHE18_OPERAND_ALIASES:
+                for state in NORMALIZE.CACHE18_STATES:
+                    for observation_mode in NORMALIZE.CACHE18_OBSERVATION_MODES:
+                        result[(repeat, offset_index, operand_alias,
+                                state, observation_mode)] = ordinal
+                        ordinal += 1
+    assert ordinal == NORMALIZE.EXPECTED_CACHE18_LINE_TRIALS
+    return result
+
+
+def append_cache18_rows(parts):
+    runtime_ordinals = cache18_runtime_ordinals()
+    for repeat in range(2):
+        for offset_index, byte_offset in enumerate(BUILD.DATA_OFFSETS):
+            for operand_alias in NORMALIZE.CACHE18_OPERAND_ALIASES:
+                for state in NORMALIZE.CACHE18_STATES:
+                    for observation_mode in NORMALIZE.CACHE18_OBSERVATION_MODES:
+                        ordinal = runtime_ordinals[(repeat, offset_index,
+                                                    operand_alias, state,
+                                                    observation_mode)]
+                        parts.append(make_cache18_row(
+                            state, observation_mode, operand_alias,
+                            offset_index, byte_offset, repeat, ordinal))
+
 def make_record():
     parts = [NORMALIZE.HEADER.pack(
-        NORMALIZE.MAGIC, 1, 1, digest("a"), digest("b"), digest("c"),
+        NORMALIZE.MAGIC, 1, int(BUILD.PAYLOAD_VERSION), digest("a"), digest("b"), digest("c"),
         0x1234, len(BUILD.SPAN_BYTES), len(BUILD.DATA_OFFSETS), 2,
-        len(BUILD.HIT_SELECTORS), NORMALIZE.EXPECTED_ICACHE_TRIALS,
-        NORMALIZE.EXPECTED_DCACHE_TRIALS,
+        len(BUILD.HIT_SELECTORS), len(NORMALIZE.CACHE18_STATES),
+        len(NORMALIZE.CACHE18_OBSERVATION_MODES),
+        len(NORMALIZE.CACHE18_OPERAND_ALIASES),
+        NORMALIZE.EXPECTED_ICACHE_TRIALS, NORMALIZE.EXPECTED_DCACHE_TRIALS,
         NORMALIZE.EXPECTED_DCACHE_WAY_TRIALS,
-        NORMALIZE.EXPECTED_HIT_TRIALS, 0)]
+        NORMALIZE.EXPECTED_HIT_TRIALS,
+        NORMALIZE.EXPECTED_CACHE18_LINE_TRIALS, 0)]
     ordinal = 0
     for span_index, span in enumerate(BUILD.SPAN_BYTES):
         for offset_index, byte_offset in enumerate(BUILD.ICACHE_OFFSETS):
@@ -147,6 +267,7 @@ def make_record():
                     selector, byte_offset, repeat, ordinal, backing, written,
                     backing, written, written, *control(None)))
                 ordinal += 1
+    append_cache18_rows(parts)
     parts.append(NORMALIZE.TAIL.pack(NORMALIZE.EXPECTED_SIZE,
                                      NORMALIZE.END_MAGIC))
     data = b"".join(parts)
@@ -175,6 +296,7 @@ def test_normalizer_accepts_structural_fixture(tmp):
     assert len(result["dcache_reboot_14_whole_loop"]) == NORMALIZE.EXPECTED_DCACHE_TRIALS
     assert len(result["dcache_reboot_14_way_observations"]) == NORMALIZE.EXPECTED_DCACHE_WAY_TRIALS
     assert len(result["hit_calibration"]) == NORMALIZE.EXPECTED_HIT_TRIALS
+    assert len(result["cache_18_line_observations"]) == NORMALIZE.EXPECTED_CACHE18_LINE_TRIALS
     first_i = result["icache_reboot_0103"][0]
     first_way = result["dcache_reboot_14_way_observations"][0]
     assert first_i["stale_precondition"] is True
@@ -184,6 +306,32 @@ def test_normalizer_accepts_structural_fixture(tmp):
     assert first_way["selected_refill_observed_dirty"] is True
     assert first_way["selected_refill_observed_original_backing"] is False
     assert first_way["selected_refill_observed_new_backing"] is False
+    clean_direct = result["cache_18_line_observations"][0]
+    clean_refill = result["cache_18_line_observations"][1]
+    dirty_direct = result["cache_18_line_observations"][2]
+    cold_refill = result["cache_18_line_observations"][5]
+    uncached_alias = result["cache_18_line_observations"][6]
+    assert clean_direct["state"] == "clean"
+    assert clean_direct["offset"] == "0x0000"
+    assert clean_direct["execution_ordinal"] == 24
+    assert clean_direct["observation_mode"] == "direct-read"
+    assert clean_direct["operand_alias"] == "cached-k0"
+    assert clean_direct["clean_resident_precondition"] is True
+    assert clean_direct["target_cached_matches_seed_observation"] is True
+    assert clean_refill["target_cached_matches_refill_observation"] is True
+    assert clean_refill["sdk_cleanup_target_matches_refill"] is True
+    assert dirty_direct["state"] == "dirty"
+    assert dirty_direct["dirty_stale_precondition"] is True
+    assert dirty_direct["target_backing_matches_dirty_after_cache"] is True
+    assert dirty_direct["previous_backing_preserved_after_cache"] is True
+    assert dirty_direct["next_backing_preserved_after_cache"] is True
+    assert dirty_direct["sdk_cleanup_target_matches_dirty"] is True
+    assert cold_refill["state"] == "cold"
+    assert cold_refill["cold_intended_precondition"] is True
+    assert cold_refill["target_cached_matches_refill_observation"] is True
+    assert cold_refill["sdk_cleanup_target_matches_refill"] is True
+    assert uncached_alias["operand_alias"] == "uncached-k1"
+    assert uncached_alias["addresses"]["cache_operand_base"].startswith("0xA")
 
 
 def set_first_way_selected_refill(data, value):
@@ -246,15 +394,45 @@ def test_normalizer_rejects_seed_drift(tmp):
     expect_failure("seed drift", lambda: NORMALIZE.normalize(raw, manifest))
 
 
+def cache18_base_offset():
+    return (NORMALIZE.HEADER.size +
+            NORMALIZE.EXPECTED_ICACHE_TRIALS * NORMALIZE.ICACHE_TRIAL.size +
+            NORMALIZE.EXPECTED_DCACHE_TRIALS * NORMALIZE.DCACHE_TRIAL.size +
+            NORMALIZE.EXPECTED_DCACHE_WAY_TRIALS * NORMALIZE.DCACHE_WAY_TRIAL.size +
+            NORMALIZE.EXPECTED_HIT_TRIALS * NORMALIZE.HIT_TRIAL.size)
+
+
+def test_normalizer_rejects_cache18_double_offset_operand(tmp):
+    raw = tmp / "cache.bin"
+    manifest = tmp / "manifest.json"
+    data = bytearray(make_record())
+    operand_base_offset = cache18_base_offset() + 11 * 4
+    original_base = struct.unpack_from("<I", data, operand_base_offset)[0]
+    struct.pack_into("<I", data, operand_base_offset,
+                     (original_base + 63) & 0xFFFFFFFF)
+    effective_offset = cache18_base_offset() + 181 * 4
+    struct.pack_into("<I", data, effective_offset,
+                     (original_base + 126) & 0xFFFFFFFF)
+    raw.write_bytes(data)
+    make_manifest(manifest)
+    expect_failure("cache18 double-offset operand",
+                   lambda: NORMALIZE.normalize(raw, manifest))
+
+
 def test_sequence_contract_is_allegrex_specific():
     cache_words = [word for words in BUILD.SEQUENCE_WORDS.values()
                    for word in words if word >> 26 == 0x2F]
     assert set(cache_words) == {
         0xBD610000, 0xBD630000, 0xBCF40000, 0xBCB40000,
-        0xBC990000, 0xBC9A0000, 0xBC9B0000,
+        0xBD78003F, 0xBC990000, 0xBC9A0000, 0xBC9B0000,
     }
     standard_mips_old_probe_words = {0xBCA00000, 0xBCB90000, 0xBCB50000}
     assert not (set(cache_words) & standard_mips_old_probe_words)
+
+
+def test_inspector_accepts_all_declared_sequences():
+    for name, words in BUILD.SEQUENCE_WORDS.items():
+        INSPECT.validate_decoded_sequence_contract(name, words)
 
 
 def test_inspector_rejects_old_literal_failures():
@@ -276,14 +454,36 @@ def test_inspector_rejects_old_literal_failures():
     wrong_cache_base[38] = 0xBCD40000
     expect_failure("wrong D14 cache base", lambda: INSPECT.validate_decoded_sequence_contract(
         "allegrex_dcache_14_way_trial", tuple(wrong_cache_base)))
+    cache18 = list(BUILD.SEQUENCE_WORDS["allegrex_cache_18_line_trial"])
+    wrong_cache18_offset = cache18.copy()
+    wrong_cache18_offset[69] = 0xBD780000
+    expect_failure("wrong CACHE18 offset", lambda: INSPECT.validate_decoded_sequence_contract(
+        "allegrex_cache_18_line_trial", tuple(wrong_cache18_offset)))
+    wrong_cache18_target_store_base = cache18.copy()
+    wrong_cache18_target_store_base[29] = 0xAD190000
+    expect_failure("wrong CACHE18 target store base", lambda: INSPECT.validate_decoded_sequence_contract(
+        "allegrex_cache_18_line_trial", tuple(wrong_cache18_target_store_base)))
+    wrong_cache18_uncached_read_base = cache18.copy()
+    wrong_cache18_uncached_read_base[74] = 0x8D190000
+    expect_failure("wrong CACHE18 uncached observation load base", lambda: INSPECT.validate_decoded_sequence_contract(
+        "allegrex_cache_18_line_trial", tuple(wrong_cache18_uncached_read_base)))
+    wrong_cache18_loop_bound = cache18.copy()
+    wrong_cache18_loop_bound[31] = 0x2CC7003C
+    expect_failure("wrong CACHE18 line loop bound", lambda: INSPECT.validate_decoded_sequence_contract(
+        "allegrex_cache_18_line_trial", tuple(wrong_cache18_loop_bound)))
+    wrong_cache18_pointer_advance = cache18.copy()
+    wrong_cache18_pointer_advance[30] = 0x24C60008
+    expect_failure("wrong CACHE18 pointer advance", lambda: INSPECT.validate_decoded_sequence_contract(
+        "allegrex_cache_18_line_trial", tuple(wrong_cache18_pointer_advance)))
 
 
 def test_record_size_contract():
-    assert NORMALIZE.EXPECTED_SIZE == 47872
+    assert NORMALIZE.EXPECTED_SIZE == 100592
     assert NORMALIZE.ICACHE_TRIAL.size == 72
     assert NORMALIZE.DCACHE_TRIAL.size == 64
     assert NORMALIZE.DCACHE_WAY_TRIAL.size == 180
     assert NORMALIZE.HIT_TRIAL.size == 64
+    assert NORMALIZE.CACHE18_LINE_TRIAL.size == 732
 
 
 def main():
@@ -296,7 +496,10 @@ def main():
         test_normalizer_rejects_bad_magic(pathlib.Path(tmp_name))
     with tempfile.TemporaryDirectory() as tmp_name:
         test_normalizer_rejects_seed_drift(pathlib.Path(tmp_name))
+    with tempfile.TemporaryDirectory() as tmp_name:
+        test_normalizer_rejects_cache18_double_offset_operand(pathlib.Path(tmp_name))
     test_sequence_contract_is_allegrex_specific()
+    test_inspector_accepts_all_declared_sequences()
     test_inspector_rejects_old_literal_failures()
     test_record_size_contract()
     print("allegrex cache probe tests passed")

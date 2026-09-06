@@ -10,11 +10,12 @@ import generate_build_id as BUILD
 MAGIC = b"PSPACHE1"
 END_MAGIC = 0x31484341
 CONTROL = struct.Struct("<IIIIIII")
-HEADER = struct.Struct("<8sII64s64s64siIIIIIIIII")
+HEADER = struct.Struct("<8sII64s64s64si" + "I" * 13)
 ICACHE_TRIAL = struct.Struct("<IIIIIIIIIII" + "I" * 7)
 DCACHE_TRIAL = struct.Struct("<IIIIIIIII" + "I" * 7)
 DCACHE_WAY_TRIAL = struct.Struct("<" + "I" * 38 + "I" * 7)
 HIT_TRIAL = struct.Struct("<IIIIIIIII" + "I" * 7)
+CACHE18_LINE_TRIAL = struct.Struct("<" + "I" * 183)
 TAIL = struct.Struct("<II")
 PAIR_REFILLS = (0, 1, 3)
 TRIPLE_REFILLS = (0, 1, 2, 3)
@@ -25,10 +26,19 @@ EXPECTED_DCACHE_WAY_TRIALS = (
     len(BUILD.SPAN_BYTES) * len(BUILD.DATA_OFFSETS) * 2 * len(TRIPLE_REFILLS)
 )
 EXPECTED_HIT_TRIALS = len(BUILD.HIT_SELECTORS) * len(BUILD.DATA_OFFSETS) * 2
+CACHE18_STATES = (0, 1, 2)
+CACHE18_OBSERVATION_MODES = (0, 1)
+CACHE18_OPERAND_ALIASES = (0, 1)
+EXPECTED_CACHE18_LINE_TRIALS = (len(CACHE18_STATES) *
+                                len(CACHE18_OBSERVATION_MODES) *
+                                len(CACHE18_OPERAND_ALIASES) *
+                                len(BUILD.DATA_OFFSETS) * 2)
 EXPECTED_SIZE = (HEADER.size + EXPECTED_ICACHE_TRIALS * ICACHE_TRIAL.size +
                  EXPECTED_DCACHE_TRIALS * DCACHE_TRIAL.size +
                  EXPECTED_DCACHE_WAY_TRIALS * DCACHE_WAY_TRIAL.size +
-                 EXPECTED_HIT_TRIALS * HIT_TRIAL.size + TAIL.size)
+                 EXPECTED_HIT_TRIALS * HIT_TRIAL.size +
+                 EXPECTED_CACHE18_LINE_TRIALS * CACHE18_LINE_TRIAL.size +
+                 TAIL.size)
 
 
 def ascii_digest(raw, label):
@@ -87,6 +97,22 @@ def way_target_name(refill_target):
     return {0: "A", 1: "B", 2: "C", 3: "X"}.get(refill_target, f"unknown-{refill_target}")
 
 
+def cache18_state_name(state):
+    return {0: "clean", 1: "dirty", 2: "cold"}.get(state, f"unknown-{state}")
+
+
+def cache18_observation_mode_name(mode):
+    return {0: "direct-read", 1: "refill-probe"}.get(mode, f"unknown-{mode}")
+
+
+def cache18_operand_alias_name(alias):
+    return {0: "cached-k0", 1: "uncached-k1"}.get(alias, f"unknown-{alias}")
+
+
+def hex_words(values):
+    return [hex32(value) for value in values]
+
+
 def normalize(raw_path, manifest_path):
     data = raw_path.read_bytes()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -101,7 +127,7 @@ def normalize(raw_path, manifest_path):
         raise ValueError(f"record size mismatch: {len(data)} != {EXPECTED_SIZE}")
     fields = HEADER.unpack_from(data, 0)
     magic, schema, payload = fields[:3]
-    if (magic, schema, payload) != (MAGIC, 1, 1):
+    if (magic, schema, payload) != (MAGIC, 1, int(BUILD.PAYLOAD_VERSION)):
         raise ValueError("record identity mismatch")
     source = ascii_digest(fields[3], "source hash")
     sequence = ascii_digest(fields[4], "sequence hash")
@@ -111,16 +137,22 @@ def normalize(raw_path, manifest_path):
             profile != manifest["trace_profile_sha256"]):
         raise ValueError("embedded identity differs from manifest")
     module_uid = fields[6]
-    span_count, offset_count, repeat_count, hit_selector_count = fields[7:11]
-    completed_i, completed_d, completed_way, completed_hit, fatal_stage = fields[11:16]
+    (span_count, offset_count, repeat_count, hit_selector_count,
+     cache18_state_count, cache18_observation_mode_count,
+     cache18_operand_alias_count) = fields[7:14]
+    completed_i, completed_d, completed_way, completed_hit, completed_cache18, fatal_stage = fields[14:20]
     if (span_count != len(BUILD.SPAN_BYTES) or
             offset_count != len(BUILD.DATA_OFFSETS) or
             repeat_count != 2 or
-            hit_selector_count != len(BUILD.HIT_SELECTORS)):
+            hit_selector_count != len(BUILD.HIT_SELECTORS) or
+            cache18_state_count != len(CACHE18_STATES) or
+            cache18_observation_mode_count != len(CACHE18_OBSERVATION_MODES) or
+            cache18_operand_alias_count != len(CACHE18_OPERAND_ALIASES)):
         raise ValueError("record dimensions mismatch")
-    if (completed_i, completed_d, completed_way, completed_hit, fatal_stage) != (
+    if (completed_i, completed_d, completed_way, completed_hit, completed_cache18, fatal_stage) != (
             EXPECTED_ICACHE_TRIALS, EXPECTED_DCACHE_TRIALS,
-            EXPECTED_DCACHE_WAY_TRIALS, EXPECTED_HIT_TRIALS, 0):
+            EXPECTED_DCACHE_WAY_TRIALS, EXPECTED_HIT_TRIALS,
+            EXPECTED_CACHE18_LINE_TRIALS, 0):
         raise ValueError("capture completion gate failed")
 
     anomalies = []
@@ -385,6 +417,189 @@ def normalize(raw_path, manifest_path):
     if len(hit_ordinals) != EXPECTED_HIT_TRIALS:
         raise ValueError("hit ordinals are incomplete")
 
+    cache18 = []
+    cache18_ordinals = set()
+    for repeat in range(2):
+        for offset_index, byte_offset in enumerate(BUILD.DATA_OFFSETS):
+            for operand_alias in CACHE18_OPERAND_ALIASES:
+                for state in CACHE18_STATES:
+                    for observation_mode in CACHE18_OBSERVATION_MODES:
+                        values = CACHE18_LINE_TRIAL.unpack_from(data, offset)
+                        offset += CACHE18_LINE_TRIAL.size
+                        (trial_state, trial_observation_mode, trial_offset,
+                         trial_repeat, ordinal, line_cached, line_uncached,
+                         previous_cached, previous_uncached, next_cached,
+                         next_uncached, cache_operand_base) = values[:12]
+                        seed_line = values[12:28]
+                        dirty_line = values[28:44]
+                        warm_line = values[44:60]
+                        before_uncached_line = values[60:76]
+                        after_uncached_line = values[76:92]
+                        cached_after_cache_line = values[92:108]
+                        refill_line = values[108:124]
+                        cached_after_refill_line = values[124:140]
+                        (seed_previous, seed_next, dirty_previous, dirty_next,
+                         warm_previous, warm_next, before_previous, before_next,
+                         after_previous, after_next, cached_after_cache_previous,
+                         cached_after_cache_next, refill_previous, refill_next,
+                         cached_after_refill_previous,
+                         cached_after_refill_next) = values[140:156]
+                        control = values[156:163]
+                        sdk_cleanup_uncached_line = values[163:179]
+                        sdk_cleanup_previous, sdk_cleanup_next = values[179:181]
+                        cache_effective_address, trial_operand_alias = values[181:183]
+                        label = (f"cache18 alias={cache18_operand_alias_name(operand_alias)} "
+                                 f"state={cache18_state_name(state)} "
+                                 f"mode={cache18_observation_mode_name(observation_mode)} "
+                                 f"offset={byte_offset:#x} repeat={repeat}")
+                        if (trial_state, trial_observation_mode, trial_offset,
+                                trial_repeat, trial_operand_alias) != (
+                                    state, observation_mode, byte_offset,
+                                    repeat, operand_alias):
+                            raise ValueError(f"{label}: coordinate mismatch")
+                        if ordinal in cache18_ordinals or ordinal >= EXPECTED_CACHE18_LINE_TRIALS:
+                            raise ValueError("cache18 execution ordinals are not a permutation")
+                        cache18_ordinals.add(ordinal)
+                        validate_alias_pair(line_cached, line_uncached, f"{label} line")
+                        validate_alias_pair(previous_cached, previous_uncached, f"{label} previous")
+                        validate_alias_pair(next_cached, next_uncached, f"{label} next")
+                        if (line_cached & 0x3F) != 0:
+                            raise ValueError(f"{label}: line address is not 64-byte aligned")
+                        if (previous_cached & 0x1FFFFFFF) != (line_cached & 0x1FFFFFFF) - 4:
+                            raise ValueError(f"{label}: previous-line address mismatch")
+                        if (next_cached & 0x1FFFFFFF) != (line_cached & 0x1FFFFFFF) + 64:
+                            raise ValueError(f"{label}: next-line address mismatch")
+                        expected_base = line_uncached if operand_alias == 1 else line_cached
+                        if cache_operand_base != expected_base:
+                            raise ValueError(f"{label}: CACHE operand base mismatch")
+                        if cache_effective_address != ((cache_operand_base + 63) & 0xFFFFFFFF):
+                            raise ValueError(f"{label}: CACHE effective address mismatch")
+                        if (cache_effective_address & 0x1FFFFFFF) != ((line_cached + 63) & 0x1FFFFFFF):
+                            raise ValueError(f"{label}: CACHE effective physical address mismatch")
+
+                        expected_seed_line = tuple(make_data_value(
+                            0x90000000 | (word_index << 16), state,
+                            offset_index, repeat) for word_index in range(16))
+                        expected_dirty_line = tuple(make_data_value(
+                            0xA0000000 | (word_index << 16), state,
+                            offset_index, repeat) for word_index in range(16))
+                        expected_refill_line = tuple(make_data_value(
+                            0xB0000000 | (word_index << 16), state,
+                            offset_index, repeat) for word_index in range(16))
+                        if seed_line != expected_seed_line:
+                            raise ValueError(f"{label}: line seed mismatch")
+                        if dirty_line != expected_dirty_line:
+                            raise ValueError(f"{label}: line dirty mismatch")
+                        if refill_line != expected_refill_line:
+                            raise ValueError(f"{label}: line refill mismatch")
+                        expected_seed_previous = make_data_value(0xC0000000, state, offset_index, repeat)
+                        expected_seed_next = make_data_value(0xC1000000, state, offset_index, repeat)
+                        expected_dirty_previous = make_data_value(0xD0000000, state, offset_index, repeat)
+                        expected_dirty_next = make_data_value(0xD1000000, state, offset_index, repeat)
+                        expected_refill_previous = make_data_value(0xE0000000, state, offset_index, repeat)
+                        expected_refill_next = make_data_value(0xE1000000, state, offset_index, repeat)
+                        if (seed_previous, seed_next) != (expected_seed_previous, expected_seed_next):
+                            raise ValueError(f"{label}: sentinel seed mismatch")
+                        if (dirty_previous, dirty_next) != (expected_dirty_previous, expected_dirty_next):
+                            raise ValueError(f"{label}: sentinel dirty mismatch")
+                        if (refill_previous, refill_next) != (expected_refill_previous, expected_refill_next):
+                            raise ValueError(f"{label}: sentinel refill mismatch")
+                        check_control(control, None, anomalies, label)
+                        clean_warm = (warm_line == seed_line and
+                                      warm_previous == seed_previous and
+                                      warm_next == seed_next)
+                        dirty_stale = (before_uncached_line == seed_line and
+                                       before_previous == seed_previous and
+                                       before_next == seed_next)
+                        if state == 0 and not clean_warm:
+                            anomalies.append(f"{label}: clean resident warm precondition failed")
+                        if state == 1 and not dirty_stale:
+                            anomalies.append(f"{label}: dirty-line stale precondition failed")
+                        if observation_mode == 0:
+                            cached_observation = cached_after_cache_line
+                            cached_previous = cached_after_cache_previous
+                            cached_next = cached_after_cache_next
+                        else:
+                            cached_observation = cached_after_refill_line
+                            cached_previous = cached_after_refill_previous
+                            cached_next = cached_after_refill_next
+                        cache18.append({
+                            "operand_alias": cache18_operand_alias_name(operand_alias),
+                            "state": cache18_state_name(state),
+                            "observation_mode": cache18_observation_mode_name(observation_mode),
+                            "offset": f"0x{byte_offset:04X}",
+                            "repeat_index": repeat,
+                            "execution_ordinal": ordinal,
+                            "addresses": {
+                                "line_cached": hex32(line_cached),
+                                "line_uncached": hex32(line_uncached),
+                                "previous_cached": hex32(previous_cached),
+                                "previous_uncached": hex32(previous_uncached),
+                                "next_cached": hex32(next_cached),
+                                "next_uncached": hex32(next_uncached),
+                                "cache_operand_base": hex32(cache_operand_base),
+                                "cache_encoded_immediate": 63,
+                                "cache_effective_address": hex32(cache_effective_address),
+                            },
+                            "seed_line": hex_words(seed_line),
+                            "dirty_line": hex_words(dirty_line),
+                            "warm_line": hex_words(warm_line),
+                            "before_uncached_line": hex_words(before_uncached_line),
+                            "after_uncached_line": hex_words(after_uncached_line),
+                            "cached_after_cache_line": hex_words(cached_after_cache_line),
+                            "refill_line": hex_words(refill_line),
+                            "cached_after_refill_line": hex_words(cached_after_refill_line),
+                            "sdk_cleanup_uncached_line": hex_words(sdk_cleanup_uncached_line),
+                            "sentinels": {
+                                "seed_previous": hex32(seed_previous),
+                                "seed_next": hex32(seed_next),
+                                "dirty_previous": hex32(dirty_previous),
+                                "dirty_next": hex32(dirty_next),
+                                "warm_previous": hex32(warm_previous),
+                                "warm_next": hex32(warm_next),
+                                "before_previous": hex32(before_previous),
+                                "before_next": hex32(before_next),
+                                "after_previous": hex32(after_previous),
+                                "after_next": hex32(after_next),
+                                "cached_after_cache_previous": hex32(cached_after_cache_previous),
+                                "cached_after_cache_next": hex32(cached_after_cache_next),
+                                "refill_previous": hex32(refill_previous),
+                                "refill_next": hex32(refill_next),
+                                "cached_after_refill_previous": hex32(cached_after_refill_previous),
+                                "cached_after_refill_next": hex32(cached_after_refill_next),
+                                "sdk_cleanup_previous": hex32(sdk_cleanup_previous),
+                                "sdk_cleanup_next": hex32(sdk_cleanup_next),
+                            },
+                            "clean_resident_precondition": clean_warm if state == 0 else None,
+                            "dirty_stale_precondition": dirty_stale if state == 1 else None,
+                            "cold_intended_precondition": state == 2,
+                            "target_backing_matches_seed_after_cache": after_uncached_line == seed_line,
+                            "target_backing_matches_dirty_after_cache": after_uncached_line == dirty_line,
+                            "previous_backing_preserved_after_cache": after_previous == seed_previous,
+                            "next_backing_preserved_after_cache": after_next == seed_next,
+                            "target_cached_matches_seed_observation": cached_observation == seed_line,
+                            "target_cached_matches_dirty_observation": cached_observation == dirty_line,
+                            "target_cached_matches_refill_observation": cached_observation == refill_line,
+                            "previous_cached_matches_seed_observation": cached_previous == seed_previous,
+                            "previous_cached_matches_dirty_observation": cached_previous == dirty_previous,
+                            "previous_cached_matches_refill_observation": cached_previous == refill_previous,
+                            "next_cached_matches_seed_observation": cached_next == seed_next,
+                            "next_cached_matches_dirty_observation": cached_next == dirty_next,
+                            "next_cached_matches_refill_observation": cached_next == refill_next,
+                            "sdk_cleanup_target_matches_seed": sdk_cleanup_uncached_line == seed_line,
+                            "sdk_cleanup_target_matches_dirty": sdk_cleanup_uncached_line == dirty_line,
+                            "sdk_cleanup_target_matches_refill": sdk_cleanup_uncached_line == refill_line,
+                            "sdk_cleanup_previous_preserved_seed": sdk_cleanup_previous == seed_previous,
+                            "sdk_cleanup_next_preserved_seed": sdk_cleanup_next == seed_next,
+                            "sdk_cleanup_previous_matches_dirty": sdk_cleanup_previous == dirty_previous,
+                            "sdk_cleanup_next_matches_dirty": sdk_cleanup_next == dirty_next,
+                            "sdk_cleanup_previous_matches_refill": sdk_cleanup_previous == refill_previous,
+                            "sdk_cleanup_next_matches_refill": sdk_cleanup_next == refill_next,
+                            "control": control_dict(control),
+                        })
+    if len(cache18_ordinals) != EXPECTED_CACHE18_LINE_TRIALS:
+        raise ValueError("cache18 ordinals are incomplete")
+
     record_size, end_magic = TAIL.unpack_from(data, offset)
     if offset + TAIL.size != EXPECTED_SIZE:
         raise ValueError("parser size accounting mismatch")
@@ -406,12 +621,18 @@ def normalize(raw_path, manifest_path):
             "pair_refill_targets": [way_target_name(x) for x in PAIR_REFILLS],
             "triple_refill_targets": [way_target_name(x) for x in TRIPLE_REFILLS],
             "hit_selectors": [f"0x{x:02X}" for x in BUILD.HIT_SELECTORS],
+            "cache18_states": [cache18_state_name(x) for x in CACHE18_STATES],
+            "cache18_observation_modes": [cache18_observation_mode_name(x)
+                                          for x in CACHE18_OBSERVATION_MODES],
+            "cache18_operand_aliases": [cache18_operand_alias_name(x)
+                                        for x in CACHE18_OPERAND_ALIASES],
         },
         "anomalies": anomalies,
         "icache_reboot_0103": icache,
         "dcache_reboot_14_whole_loop": dcache,
         "dcache_reboot_14_way_observations": dcache_way,
         "hit_calibration": hit,
+        "cache_18_line_observations": cache18,
     }
 
 

@@ -1,0 +1,50 @@
+{
+  "status": "independent_clean_build_identical_not_executed_on_hardware",
+  "artifacts": {
+    "psprecomp_allegrex_cache.prx": {
+      "size": 9046,
+      "sha256": "bdd8a91616475416a9ea56b996f4d83276f4d6796e4e8bef99499cf82ac77c37"
+    },
+    "psprecomp_allegrex_cache.elf": {
+      "size": 11824,
+      "sha256": "3ed6be81ee5774ccc48185f119aa2999050c34fcbf5e64256ca86730bf0fb648"
+    },
+    "psprecomp_allegrex_cache.manifest.json": {
+      "size": 1242,
+      "sha256": "aff775bcc4808e7f8c2bf8af47bb09cb78c71faba0dbd124514a61d4da6a9f19"
+    },
+    "static-inspection.json": {
+      "size": 2320,
+      "sha256": "405670754882c8506aa1a313d381776e7d65d1ce1a0bb9b3475f56dfc1363dab"
+    },
+    "build_id.h": {
+      "size": 416,
+      "sha256": "fb24dfeec9e93fd78e0670527d037d944b1f813936fa0f7a0784011330a46f02"
+    }
+  },
+  "positive_contracts": 7,
+  "mutation_tests": "original four and five CACHE18 decoded failures plus normalizer double-offset rejection passed",
+  "record_size_bytes": 100592,
+  "source_bundle_sha256": "1d8c560591ad47ec7db93559eeb7be2c7f902d5485760917b7176d169e11a7a5",
+  "schema": "psprecomp.allegrex-cache-root-review.v2",
+  "reviewer": "Astra root; GPT-5.5 high implementation and additional independent source review",
+  "accepted_scope": "Exact identified v2 payload accepted for one bounded PSPLink capture after device readiness. No hardware execution or runtime CACHE semantics accepted.",
+  "reviewed_contracts": [
+    "C record offsets and physical array order versus execution ordinals",
+    "CACHE18 operand base plus encoded immediate 63; full 64-byte observations and adjacent sentinels",
+    "critical assembly interrupt save/disable/restore and no calls",
+    "linked ELF/PRX exact sequence words, instruction surface, imports and owned object bounds",
+    "independent clean WSL build and source comparison with worker build",
+    "original rejection probes and additive CACHE18 mutation probes"
+  ],
+  "unresolved": [
+    "No physical CACHE results captured",
+    "Cold-intended rows do not establish private cache tag state",
+    "SDK cleanup readback is separate from raw CACHE behavior",
+    "CACHE18 test effective address is target +63; isolated KL4E effective address was next-line +4",
+    "Canonical boot remains at CACHE14 after 4128 steps; no framebuffer"
+  ],
+  "served_directory": "F:\\Projects\\psprecomp\\psp-probe-host\\allegrex-cache-20260906-02\\served",
+  "expected_output": "psprecomp_allegrex_cache_v2.bin",
+  "historical_v1_preserved": true
+}
