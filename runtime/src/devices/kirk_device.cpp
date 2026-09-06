@@ -1,5 +1,6 @@
 #include "kirk_device.hpp"
 
+#include "kirk_sha1.hpp"
 #include "sha256.hpp"
 
 #include <algorithm>
@@ -18,13 +19,16 @@ constexpr std::uint32_t kRegisterCommandEnd = 0x28U;
 constexpr std::uint32_t kRegisterSource = 0x2cU;
 constexpr std::uint32_t kRegisterDestination = 0x30U;
 constexpr std::uint32_t kCommand8 = 8U;
+constexpr std::uint32_t kCommand11 = 11U;
 constexpr std::uint32_t kStartPhase1 = 1U;
 constexpr std::uint32_t kPhase1Finished = 1U;
 constexpr std::uint32_t kOperationSuccess = 0U;
 constexpr std::uint32_t kCommand8InputSize = 0xe4U;
 constexpr std::uint32_t kCommand8OutputSize = 0xd0U;
+constexpr std::uint32_t kCommand11HeaderSize = 4U;
+constexpr std::uint32_t kCommand11OutputSize = 0x14U;
 constexpr std::uint32_t kMainRamSize01g = 32U * 1024U * 1024U;
-constexpr std::uint64_t kKirkCheckpointVersion = 1U;
+constexpr std::uint64_t kKirkCheckpointVersion = 2U;
 
 void append_u8(std::vector<std::uint8_t>& output, const std::uint8_t value) {
   output.push_back(value);
@@ -53,6 +57,13 @@ void append_bytes(std::vector<std::uint8_t>& output,
                   const std::vector<std::uint8_t>& bytes) {
   append_u64(output, bytes.size());
   output.insert(output.end(), bytes.begin(), bytes.end());
+}
+
+std::uint32_t read_le32(const std::vector<std::uint8_t>& bytes) noexcept {
+  return static_cast<std::uint32_t>(bytes[0]) |
+         (static_cast<std::uint32_t>(bytes[1]) << 8U) |
+         (static_cast<std::uint32_t>(bytes[2]) << 16U) |
+         (static_cast<std::uint32_t>(bytes[3]) << 24U);
 }
 
 std::string digest_mesh(const crypto::AesBlock& mesh1,
@@ -91,6 +102,19 @@ KirkDevice::KirkDevice(KirkDeviceConfig config,
     throw std::invalid_argument(
         "KIRK command 8 requires an explicit initialized CPU-interface profile");
   }
+  if (config_.command11_latency_cycles.has_value() &&
+      config_.command11_latency_cycles.value() == 0U) {
+    throw std::invalid_argument("KIRK command 11 latency must be positive");
+  }
+  if (config_.command11_latency_cycles.has_value() &&
+      config_.command11_timing_evidence.empty()) {
+    throw std::invalid_argument("KIRK command 11 latency requires evidence text");
+  }
+  if (!config_.command11_latency_cycles.has_value() &&
+      !config_.command11_timing_evidence.empty()) {
+    throw std::invalid_argument(
+        "KIRK command 11 timing evidence requires an explicit latency");
+  }
 }
 
 void KirkDevice::bind_memory(memory::MachineMemory& memory) {
@@ -118,15 +142,33 @@ KirkDeviceDiagnosticState KirkDevice::diagnostic_state() const noexcept {
   if (pending_.has_value()) {
     state.pending_transaction_id = pending_->transaction_id;
     state.pending_deadline = pending_->deadline;
+    state.pending_command = pending_->command;
     state.pending_source = pending_->source;
     state.pending_destination = pending_->destination;
   }
   return state;
 }
 
+std::optional<KirkTransactionReport>
+KirkDevice::last_completed_transaction() const {
+  return last_completed_;
+}
+
 std::optional<KirkCommand8TransactionReport>
 KirkDevice::last_completed_command8() const {
-  return last_completed_;
+  if (!last_completed_.has_value() || last_completed_->command != kCommand8) {
+    return std::nullopt;
+  }
+  return KirkCommand8TransactionReport{last_completed_->transaction_id,
+                                       last_completed_->deadline,
+                                       last_completed_->source,
+                                       last_completed_->destination,
+                                       last_completed_->input_size,
+                                       last_completed_->output_size,
+                                       last_completed_->input_sha256,
+                                       last_completed_->output_sha256,
+                                       last_completed_->mesh_identity,
+                                       last_completed_->mesh_digest};
 }
 
 bool KirkDevice::reject(const std::uint32_t physical_address,
@@ -139,12 +181,12 @@ bool KirkDevice::reject(const std::uint32_t physical_address,
 bool KirkDevice::can_accept_programming_write(
     const std::uint32_t physical_address, cpu::MemoryFault& fault) const noexcept {
   if (fatal_model_error_) {
-    return reject(physical_address, "KIRK command 8 is latched in a fatal host-model error",
+    return reject(physical_address, "KIRK is latched in a fatal host-model error",
                   fault);
   }
   if (pending_.has_value() || status_pattern_ != 0U) {
     return reject(physical_address,
-                  "KIRK command 8 register write while command is pending or unacked",
+                  "KIRK register write while command is pending or unacked",
                   fault);
   }
   return true;
@@ -160,6 +202,11 @@ bool KirkDevice::main_ram_range(const std::uint32_t physical_address,
          end > begin;
 }
 
+bool KirkDevice::main_ram_address(
+    const std::uint32_t physical_address) const noexcept {
+  return main_ram_range(physical_address, 1U);
+}
+
 bool KirkDevice::read_physical_bytes(const std::uint32_t physical_address,
                                      const std::uint32_t size,
                                      std::vector<std::uint8_t>& bytes,
@@ -168,7 +215,7 @@ bool KirkDevice::read_physical_bytes(const std::uint32_t physical_address,
     return reject(physical_address, "KIRK device is not bound to MachineMemory", fault);
   }
   if (!main_ram_range(physical_address, size)) {
-    return reject(physical_address, "KIRK command 8 DMA range is outside 01g Main RAM", fault);
+    return reject(physical_address, "KIRK DMA range is outside 01g Main RAM", fault);
   }
   std::vector<std::uint8_t> local(size);
   for (std::uint32_t offset = 0U; offset < size; ++offset) {
@@ -187,11 +234,10 @@ bool KirkDevice::read(const cpu::CpuState&, const std::uint32_t physical_address
                       cpu::MemoryFault& fault) {
   if (fatal_model_error_) {
     return reject(physical_address,
-                  "KIRK command 8 is latched in a fatal host-model error",
-                  fault);
+                  "KIRK is latched in a fatal host-model error", fault);
   }
   if (size != 4U) {
-    return reject(physical_address, "KIRK command 8 MMIO accepts only 32-bit reads", fault);
+    return reject(physical_address, "KIRK MMIO accepts only 32-bit reads", fault);
   }
   if (physical_address < kKirkMmioPhysicalBase) {
     return reject(physical_address, "unsupported KIRK MMIO register", fault);
@@ -220,11 +266,10 @@ bool KirkDevice::write(const cpu::CpuState& state,
                        cpu::MemoryFault& fault) {
   if (fatal_model_error_) {
     return reject(physical_address,
-                  "KIRK command 8 is latched in a fatal host-model error",
-                  fault);
+                  "KIRK is latched in a fatal host-model error", fault);
   }
   if (size != 4U) {
-    return reject(physical_address, "KIRK command 8 MMIO accepts only 32-bit writes", fault);
+    return reject(physical_address, "KIRK MMIO accepts only 32-bit writes", fault);
   }
   if (physical_address < kKirkMmioPhysicalBase) {
     return reject(physical_address, "unsupported KIRK MMIO register", fault);
@@ -232,7 +277,7 @@ bool KirkDevice::write(const cpu::CpuState& state,
   switch (offset_from_base(physical_address)) {
     case kRegisterCommand:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (value != kCommand8) {
+      if (value != kCommand8 && value != kCommand11) {
         return reject(physical_address, "unsupported KIRK command register value", fault);
       }
       command_ = value;
@@ -240,20 +285,18 @@ bool KirkDevice::write(const cpu::CpuState& state,
       return true;
     case kRegisterSource:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (!main_ram_range(value, kCommand8InputSize)) {
+      if (!main_ram_address(value)) {
         return reject(physical_address,
-                      "KIRK command 8 source range is outside 01g Main RAM",
-                      fault);
+                      "KIRK source address is outside 01g Main RAM", fault);
       }
       source_ = value;
       source_valid_ = true;
       return true;
     case kRegisterDestination:
       if (!can_accept_programming_write(physical_address, fault)) return false;
-      if (!main_ram_range(value, kCommand8OutputSize)) {
+      if (!main_ram_address(value)) {
         return reject(physical_address,
-                      "KIRK command 8 destination range is outside 01g Main RAM",
-                      fault);
+                      "KIRK destination address is outside 01g Main RAM", fault);
       }
       destination_ = value;
       destination_valid_ = true;
@@ -263,13 +306,14 @@ bool KirkDevice::write(const cpu::CpuState& state,
       if (value != kStartPhase1) {
         return reject(physical_address, "unsupported KIRK start phase", fault);
       }
-      return start_command8(state, fault);
+      return start_command(state, fault);
     case kRegisterCommandEnd:
       if (pending_.has_value()) {
-        return reject(physical_address, "KIRK command 8 ack while command is pending", fault);
+        return reject(physical_address, "KIRK ack while command is pending", fault);
       }
       if (status_pattern_ != kPhase1Finished || value != status_pattern_) {
-        return reject(physical_address, "KIRK command 8 ack requires the completed phase pattern", fault);
+        return reject(physical_address,
+                      "KIRK ack requires the completed phase pattern", fault);
       }
       status_pattern_ = 0U;
       result_valid_ = false;
@@ -279,24 +323,62 @@ bool KirkDevice::write(const cpu::CpuState& state,
   }
 }
 
-bool KirkDevice::start_command8(const cpu::CpuState& state,
-                                cpu::MemoryFault& fault) {
+bool KirkDevice::start_command(const cpu::CpuState& state,
+                               cpu::MemoryFault& fault) {
   if (!command_valid_ || !source_valid_ || !destination_valid_) {
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "KIRK command 8 start requires command, source, and destination registers",
+                  "KIRK start requires command, source, and destination registers",
                   fault);
   }
-  if (command_ != kCommand8) {
+  if (command_ == kCommand8) return start_command8(state, fault);
+  if (command_ == kCommand11) return start_command11(state, fault);
+  return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                "unsupported KIRK command at start", fault);
+}
+
+bool KirkDevice::prepare_pending_command(
+    const cpu::CpuState& state, const std::uint32_t command,
+    const std::uint32_t result, const std::uint64_t latency,
+    std::vector<std::uint8_t> input, std::vector<std::uint8_t> output,
+    cpu::MemoryFault& fault) {
+  if (state.retired_cycles > std::numeric_limits<std::uint64_t>::max() -
+                                latency) {
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "unsupported KIRK command at start", fault);
+                  "KIRK completion deadline overflows guest time", fault);
   }
+  if (next_transaction_id_ == std::numeric_limits<std::uint64_t>::max()) {
+    return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                  "KIRK transaction identity exhausted", fault);
+  }
+
+  PendingCommand pending;
+  pending.transaction_id = next_transaction_id_;
+  pending.deadline = state.retired_cycles + latency;
+  pending.command = command;
+  pending.result = result;
+  pending.source = source_;
+  pending.destination = destination_;
+  pending.input = std::move(input);
+  pending.output = std::move(output);
+  scheduler_.schedule(pending.deadline, cpu::CoreId::Main,
+                      kKirkCompleteEventKind, pending.transaction_id);
+  ++next_transaction_id_;
+  pending_ = std::move(pending);
+  result_valid_ = false;
+  status_pattern_ = 0U;
+  return true;
+}
+
+bool KirkDevice::start_command8(const cpu::CpuState& state,
+                                cpu::MemoryFault& fault) {
   std::vector<std::uint8_t> input;
   if (!read_physical_bytes(source_, kCommand8InputSize, input, fault)) {
     return false;
   }
-  std::vector<std::uint8_t> destination_probe;
-  if (!read_physical_bytes(destination_, kCommand8OutputSize, destination_probe, fault)) {
-    return false;
+  if (!main_ram_range(destination_, kCommand8OutputSize)) {
+    return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                  "KIRK command 8 destination DMA range is outside 01g Main RAM",
+                  fault);
   }
   const auto result = crypto::decrypt_kirk_command8_personalized(
       input, config_.mesh1, config_.mesh2);
@@ -304,30 +386,67 @@ bool KirkDevice::start_command8(const cpu::CpuState& state,
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
                   "unsupported KIRK command 8 input header or size", fault);
   }
-  if (state.retired_cycles > std::numeric_limits<std::uint64_t>::max() -
-                                config_.command8_latency_cycles) {
+  return prepare_pending_command(state, kCommand8, kOperationSuccess,
+                                 config_.command8_latency_cycles,
+                                 std::move(input), result.output, fault);
+}
+
+bool KirkDevice::start_command11(const cpu::CpuState& state,
+                                 cpu::MemoryFault& fault) {
+  if (!config_.command11_latency_cycles.has_value() ||
+      config_.command11_timing_evidence.empty()) {
     return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "KIRK command 8 completion deadline overflows guest time", fault);
-  }
-  if (next_transaction_id_ == std::numeric_limits<std::uint64_t>::max()) {
-    return reject(kKirkMmioPhysicalBase + kRegisterStart,
-                  "KIRK command 8 transaction identity exhausted", fault);
+                  "KIRK command 11 requires explicit latency and timing evidence",
+                  fault);
   }
 
-  PendingCommand8 pending;
-  pending.transaction_id = next_transaction_id_;
-  pending.deadline = state.retired_cycles + config_.command8_latency_cycles;
-  pending.source = source_;
-  pending.destination = destination_;
-  pending.input = std::move(input);
-  pending.output = std::move(result.output);
-  scheduler_.schedule(pending.deadline, cpu::CoreId::Main,
-                      kKirkCommand8CompleteEventKind, pending.transaction_id);
-  ++next_transaction_id_;
-  pending_ = std::move(pending);
-  result_valid_ = false;
-  status_pattern_ = 0U;
-  return true;
+  std::vector<std::uint8_t> header;
+  if (!read_physical_bytes(source_, kCommand11HeaderSize, header, fault)) {
+    return false;
+  }
+  const auto body_size = read_le32(header);
+  std::uint32_t input_size = kCommand11HeaderSize;
+  if (body_size != 0U) {
+    if (body_size > std::numeric_limits<std::uint32_t>::max() -
+                        kCommand11HeaderSize) {
+      return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                    "KIRK command 11 source size exceeds 32-bit DMA range",
+                    fault);
+    }
+    input_size += body_size;
+    if (!main_ram_range(source_, input_size)) {
+      return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                    "KIRK command 11 source DMA range is outside 01g Main RAM",
+                    fault);
+    }
+    if (!main_ram_range(destination_, kCommand11OutputSize)) {
+      return reject(
+          kKirkMmioPhysicalBase + kRegisterStart,
+          "KIRK command 11 destination DMA range is outside 01g Main RAM",
+          fault);
+    }
+  }
+
+  std::vector<std::uint8_t> input;
+  if (!read_physical_bytes(source_, input_size, input, fault)) {
+    return false;
+  }
+  const auto result = crypto::kirk_command11_sha1(input);
+  if (result.status == crypto::KirkCommand11Status::DataSizeZero) {
+    return prepare_pending_command(state, kCommand11, crypto::kKirkDataSizeZero,
+                                   *config_.command11_latency_cycles,
+                                   std::move(input), {}, fault);
+  }
+  if (result.status != crypto::KirkCommand11Status::Success) {
+    return reject(kKirkMmioPhysicalBase + kRegisterStart,
+                  "unsupported KIRK command 11 source header or size", fault);
+  }
+
+  std::vector<std::uint8_t> output(result.digest.bytes.begin(),
+                                   result.digest.bytes.end());
+  return prepare_pending_command(state, kCommand11, crypto::kKirkOperationSuccess,
+                                 *config_.command11_latency_cycles,
+                                 std::move(input), std::move(output), fault);
 }
 
 bool KirkDevice::before_barrier(const cpu::BarrierReason reason,
@@ -340,7 +459,7 @@ bool KirkDevice::before_barrier(const cpu::BarrierReason reason,
 
 bool KirkDevice::before_event_delivery(const cpu::ScheduledEvent& event) noexcept {
   return !fatal_model_error_ && memory_ != nullptr && pending_.has_value() &&
-         event.kind == kKirkCommand8CompleteEventKind &&
+         event.kind == kKirkCompleteEventKind &&
          event.target == cpu::CoreId::Main &&
          event.payload == pending_->transaction_id &&
          event.deadline == pending_->deadline;
@@ -349,27 +468,37 @@ bool KirkDevice::before_event_delivery(const cpu::ScheduledEvent& event) noexcep
 void KirkDevice::deliver_event(const cpu::ScheduledEvent& event, cpu::CpuState&,
                                cpu::CpuState&) noexcept {
   if (!before_event_delivery(event)) return;
-  complete_command8();
+  complete_pending_command();
 }
 
-void KirkDevice::complete_command8() noexcept {
+void KirkDevice::complete_pending_command() noexcept {
   if (!pending_.has_value() || memory_ == nullptr) return;
   cpu::MemoryFault fault;
-  const auto write_ok = memory_->device_write_bytes(
-      pending_->destination, pending_->output, fault);
+  bool write_ok = true;
+  if (!pending_->output.empty()) {
+    write_ok = memory_->device_write_bytes(pending_->destination,
+                                           pending_->output, fault);
+  }
   if (write_ok) {
-    last_completed_ = KirkCommand8TransactionReport{
-        pending_->transaction_id,
-        pending_->deadline,
-        pending_->source,
-        pending_->destination,
-        kCommand8InputSize,
-        kCommand8OutputSize,
-        digest_bytes(pending_->input),
-        digest_bytes(pending_->output),
-        config_.mesh_identity,
-        mesh_digest_};
-    result_ = kOperationSuccess;
+    last_completed_ = KirkTransactionReport{pending_->transaction_id,
+                                            pending_->deadline,
+                                            pending_->command,
+                                            pending_->result,
+                                            pending_->source,
+                                            pending_->destination,
+                                            static_cast<std::uint32_t>(
+                                                pending_->input.size()),
+                                            static_cast<std::uint32_t>(
+                                                pending_->output.size()),
+                                            digest_bytes(pending_->input),
+                                            digest_bytes(pending_->output),
+                                            pending_->command == kCommand8
+                                                ? config_.mesh_identity
+                                                : std::string{},
+                                            pending_->command == kCommand8
+                                                ? mesh_digest_
+                                                : std::string{}};
+    result_ = pending_->result;
     result_valid_ = true;
     status_pattern_ = kPhase1Finished;
     pending_.reset();
@@ -381,14 +510,17 @@ void KirkDevice::complete_command8() noexcept {
 
 std::vector<std::uint8_t> KirkDevice::checkpoint() const {
   std::vector<std::uint8_t> output;
-  output.reserve(256U + (pending_.has_value() ? pending_->output.size() : 0U));
-  output.insert(output.end(), {'K', 'I', 'R', 'K', 'C', 'M', 'D', '8'});
+  output.reserve(320U + (pending_.has_value() ? pending_->output.size() : 0U));
+  output.insert(output.end(), {'K', 'I', 'R', 'K', 'D', 'E', 'V', '2'});
   append_u64(output, kKirkCheckpointVersion);
   append_string(output, config_.mesh_identity);
   append_string(output, config_.timing_evidence);
   append_u8(output, config_.cpu_interface_initialized ? 1U : 0U);
   append_string(output, config_.initialization_evidence);
   append_u64(output, config_.command8_latency_cycles);
+  append_u8(output, config_.command11_latency_cycles.has_value() ? 1U : 0U);
+  append_u64(output, config_.command11_latency_cycles.value_or(0U));
+  append_string(output, config_.command11_timing_evidence);
   append_string(output, mesh_digest_);
   append_u8(output, memory_ != nullptr ? 1U : 0U);
   append_u8(output, command_valid_ ? 1U : 0U);
@@ -407,6 +539,8 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
   if (pending_.has_value()) {
     append_u64(output, pending_->transaction_id);
     append_u64(output, pending_->deadline);
+    append_u32(output, pending_->command);
+    append_u32(output, pending_->result);
     append_u32(output, pending_->source);
     append_u32(output, pending_->destination);
     append_bytes(output, pending_->input);
@@ -416,6 +550,8 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
   if (last_completed_.has_value()) {
     append_u64(output, last_completed_->transaction_id);
     append_u64(output, last_completed_->deadline);
+    append_u32(output, last_completed_->command);
+    append_u32(output, last_completed_->result);
     append_u32(output, last_completed_->source);
     append_u32(output, last_completed_->destination);
     append_u32(output, last_completed_->input_size);

@@ -15,7 +15,8 @@
 namespace psprecomp::devices {
 
 constexpr std::uint32_t kKirkMmioPhysicalBase = 0x1de00000U;
-constexpr std::uint32_t kKirkCommand8CompleteEventKind = 0x4b433038U;
+constexpr std::uint32_t kKirkCompleteEventKind = 0x4b433038U;
+constexpr std::uint32_t kKirkCommand8CompleteEventKind = kKirkCompleteEventKind;
 
 struct KirkDeviceConfig final {
   crypto::AesBlock mesh1{};
@@ -25,6 +26,23 @@ struct KirkDeviceConfig final {
   std::string timing_evidence;
   bool cpu_interface_initialized{};
   std::string initialization_evidence;
+  std::optional<std::uint64_t> command11_latency_cycles;
+  std::string command11_timing_evidence;
+};
+
+struct KirkTransactionReport final {
+  std::uint64_t transaction_id{};
+  std::uint64_t deadline{};
+  std::uint32_t command{};
+  std::uint32_t result{};
+  std::uint32_t source{};
+  std::uint32_t destination{};
+  std::uint32_t input_size{};
+  std::uint32_t output_size{};
+  std::string input_sha256;
+  std::string output_sha256;
+  std::string mesh_identity;
+  std::string mesh_digest;
 };
 
 struct KirkCommand8TransactionReport final {
@@ -50,26 +68,30 @@ struct KirkDeviceDiagnosticState final {
   bool pending{};
   std::uint64_t pending_transaction_id{};
   std::uint64_t pending_deadline{};
+  std::uint32_t pending_command{};
   std::uint32_t pending_source{};
   std::uint32_t pending_destination{};
 };
 
-// Narrow physical model of the reached 6.61 reboot KIRK command-8 MMIO
-// transaction only. uOFW maps CPU-visible registers as start 0x0c, command
-// 0x10, result 0x14, status/phase pattern 0x1c, ack 0x28, source 0x2c, and
-// destination 0x30. Reboot writes command 8, source, destination, then start=1;
-// on the normal path it waits for status bit 0, reads result, and acknowledges
-// by writing the observed status to 0x28. The positive latency is an explicit
-// functional scheduling assumption, not a measured hardware timing claim.
+// Narrow physical model of the reached 6.61 reboot KIRK command-8 and
+// command-11 MMIO transactions. uOFW maps CPU-visible registers as start 0x0c,
+// command 0x10, result 0x14, status/phase pattern 0x1c, ack 0x28, source 0x2c,
+// and destination 0x30. Reboot writes command, source, destination, then
+// start=1; on the normal path it waits for status bit 0, reads result, and
+// acknowledges by writing the observed status to 0x28. Latencies are explicit
+// functional scheduling assumptions, not measured hardware timing claims.
 class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
  public:
-  explicit KirkDevice(KirkDeviceConfig config, cpu::CooperativeScheduler& scheduler);
+  explicit KirkDevice(KirkDeviceConfig config,
+                      cpu::CooperativeScheduler& scheduler);
 
   void bind_memory(memory::MachineMemory& memory) override;
 
   [[nodiscard]] const KirkDeviceConfig& config() const noexcept;
   [[nodiscard]] const std::string& mesh_digest() const noexcept;
   [[nodiscard]] KirkDeviceDiagnosticState diagnostic_state() const noexcept;
+  [[nodiscard]] std::optional<KirkTransactionReport>
+  last_completed_transaction() const;
   [[nodiscard]] std::optional<KirkCommand8TransactionReport>
   last_completed_command8() const;
 
@@ -90,9 +112,11 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                      cpu::CpuState& media_engine) noexcept override;
 
  private:
-  struct PendingCommand8 final {
+  struct PendingCommand final {
     std::uint64_t transaction_id{};
     std::uint64_t deadline{};
+    std::uint32_t command{};
+    std::uint32_t result{};
     std::uint32_t source{};
     std::uint32_t destination{};
     std::vector<std::uint8_t> input;
@@ -110,9 +134,19 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                                          cpu::MemoryFault& fault) const;
   [[nodiscard]] bool main_ram_range(std::uint32_t physical_address,
                                     std::uint32_t size) const noexcept;
+  [[nodiscard]] bool main_ram_address(std::uint32_t physical_address) const noexcept;
+  [[nodiscard]] bool start_command(const cpu::CpuState& state,
+                                   cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command8(const cpu::CpuState& state,
                                     cpu::MemoryFault& fault);
-  void complete_command8() noexcept;
+  [[nodiscard]] bool start_command11(const cpu::CpuState& state,
+                                     cpu::MemoryFault& fault);
+  [[nodiscard]] bool prepare_pending_command(
+      const cpu::CpuState& state, std::uint32_t command,
+      std::uint32_t result, std::uint64_t latency,
+      std::vector<std::uint8_t> input, std::vector<std::uint8_t> output,
+      cpu::MemoryFault& fault);
+  void complete_pending_command() noexcept;
 
   KirkDeviceConfig config_;
   cpu::CooperativeScheduler& scheduler_;
@@ -130,8 +164,8 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
   bool fatal_model_error_{};
   std::uint32_t fatal_model_error_code_{};
   std::uint64_t next_transaction_id_{1U};
-  std::optional<PendingCommand8> pending_;
-  std::optional<KirkCommand8TransactionReport> last_completed_;
+  std::optional<PendingCommand> pending_;
+  std::optional<KirkTransactionReport> last_completed_;
 };
 
 }  // namespace psprecomp::devices

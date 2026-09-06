@@ -9,6 +9,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -100,14 +101,48 @@ std::vector<std::uint8_t> command8_input() {
   return input;
 }
 
-pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U) {
-  return {block("00112233445566778899aabbccddeeff"),
-          block("0f0e0d0c0b0a09080706050403020100"),
-          "synthetic-kirk-mesh-test-v1",
-          latency,
-          "test positive guest-time latency; hardware cycle timing unqualified",
-          true,
-          "test profile starts from an explicitly initialized idle CPU KIRK interface"};
+std::vector<std::uint8_t> command11_body(const std::size_t size) {
+  std::vector<std::uint8_t> result(size);
+  for (std::size_t i = 0U; i < result.size(); ++i) {
+    result[i] = static_cast<std::uint8_t>(((i * 29U + 0x41U) ^ (i >> 3U)) &
+                                         0xffU);
+  }
+  return result;
+}
+
+std::vector<std::uint8_t> command11_input(const std::size_t size) {
+  auto body = command11_body(size);
+  std::vector<std::uint8_t> input(4U);
+  input[0] = static_cast<std::uint8_t>(size);
+  input[1] = static_cast<std::uint8_t>(size >> 8U);
+  input[2] = static_cast<std::uint8_t>(size >> 16U);
+  input[3] = static_cast<std::uint8_t>(size >> 24U);
+  input.insert(input.end(), body.begin(), body.end());
+  return input;
+}
+
+std::vector<std::uint8_t> command11_digest_14c() {
+  return bytes("a6e561c018360acb6cb970d50227cb72fb72555d");
+}
+
+pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
+                                const bool command11 = false) {
+  pdev::KirkDeviceConfig result{
+      block("00112233445566778899aabbccddeeff"),
+      block("0f0e0d0c0b0a09080706050403020100"),
+      "synthetic-kirk-mesh-test-v1",
+      latency,
+      "test positive guest-time latency; hardware cycle timing unqualified",
+      true,
+      "test profile starts from an explicitly initialized idle CPU KIRK interface",
+      std::nullopt,
+      std::string{}};
+  if (command11) {
+    result.command11_latency_cycles = latency;
+    result.command11_timing_evidence =
+        "test positive command 11 guest-time latency; hardware cycle timing unqualified";
+  }
+  return result;
 }
 
 struct Fixture final {
@@ -117,8 +152,10 @@ struct Fixture final {
   pcpu::CpuState main{pcpu::CoreId::Main, kCode};
   pcpu::CpuState media{pcpu::CoreId::MediaEngine};
 
-  explicit Fixture(const std::uint64_t latency = 4U) {
-    auto device = std::make_unique<pdev::KirkDevice>(config(latency), scheduler);
+  explicit Fixture(const std::uint64_t latency = 4U,
+                   const bool command11 = false) {
+    auto device =
+        std::make_unique<pdev::KirkDevice>(config(latency, command11), scheduler);
     kirk = device.get();
     memory = std::make_unique<pmem::MachineMemory>(
         psprecomp::machine::MachineProfile::locked_01g_661(0U), pmem::CacheProfile{},
@@ -213,16 +250,30 @@ void start_command8_at(Fixture& fixture, const std::uint32_t source,
   write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
 }
 
+void program_command11(Fixture& fixture, const std::uint32_t source = kSource,
+                       const std::uint32_t destination = kDestination) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 11U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+  write_reg(*fixture.memory, fixture.main, 0x30U, destination);
+}
+
+void start_command11_at(Fixture& fixture, const std::uint32_t source,
+                        const std::uint32_t destination) {
+  program_command11(fixture, source, destination);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+}
+
 void require_pending_diagnostic(const Fixture& fixture,
                                 const std::uint32_t source,
-                                const std::uint32_t destination) {
+                                const std::uint32_t destination,
+                                const std::uint32_t command = 8U) {
   const auto state = fixture.kirk->diagnostic_state();
   require(state.bound, "KIRK diagnostic did not expose bound state");
   require(!state.fatal_model_error && state.fatal_model_error_code == 0U,
           "KIRK diagnostic exposed unexpected fatal state");
   require(state.pending && state.pending_transaction_id != 0U &&
-              state.pending_deadline != 0U && state.pending_source == source &&
-              state.pending_destination == destination,
+              state.pending_deadline != 0U && state.pending_command == command &&
+              state.pending_source == source && state.pending_destination == destination,
           "KIRK diagnostic did not expose pending transaction fields");
   require(state.status_pattern == 0U && !state.result_valid && state.result == 0U,
           "KIRK diagnostic exposed premature result/phase");
@@ -329,6 +380,15 @@ void completion_is_scheduled_and_atomic() {
               report->mesh_identity == config().mesh_identity &&
               report->mesh_digest == fixture.kirk->mesh_digest(),
           "completed command report missing identity or DMA fields");
+  const auto generic_report = fixture.kirk->last_completed_transaction();
+  require(generic_report.has_value() && generic_report->command == 8U &&
+              generic_report->result == 0U && generic_report->source == kSource &&
+              generic_report->destination == kDestination &&
+              generic_report->input_size == 0xe4U &&
+              generic_report->output_size == 0xd0U &&
+              generic_report->mesh_identity == config().mesh_identity &&
+              generic_report->mesh_digest == fixture.kirk->mesh_digest(),
+          "generic command 8 report missing fields");
   ack_completed(fixture);
 }
 
@@ -375,11 +435,192 @@ void invalid_dma_register_writes_reject_without_mutation() {
   require(before_source == fixture.memory->cosim_checkpoint(),
           "rejected source register write mutated checkpoint");
   write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
-  const auto before_destination = fixture.memory->cosim_checkpoint();
-  require(!try_write_reg(*fixture.memory, fixture.main, 0x30U, 0x09ffff80U),
-          "overflowing destination register write accepted");
-  require(before_destination == fixture.memory->cosim_checkpoint(),
-          "rejected destination register write mutated checkpoint");
+  write_reg(*fixture.memory, fixture.main, 0x30U, 0x09ffff80U);
+  const auto before_destination_start = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "overflowing command 8 destination range accepted at start");
+  require(before_destination_start == fixture.memory->cosim_checkpoint(),
+          "rejected command 8 destination start mutated checkpoint");
+}
+
+void command11_config_is_optional_but_strict_when_present() {
+  pcpu::CooperativeScheduler scheduler;
+  pdev::KirkDevice default_device(config(), scheduler);
+  static_cast<void>(default_device);
+
+  auto zero_latency = config();
+  zero_latency.command11_latency_cycles = 0U;
+  zero_latency.command11_timing_evidence = "zero latency fixture";
+  bool rejected = false;
+  try {
+    pdev::KirkDevice device(zero_latency, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "zero command 11 latency accepted");
+
+  auto missing_evidence = config();
+  missing_evidence.command11_latency_cycles = 1U;
+  rejected = false;
+  try {
+    pdev::KirkDevice device(missing_evidence, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing command 11 timing evidence accepted");
+
+  auto evidence_without_latency = config();
+  evidence_without_latency.command11_timing_evidence = "orphan evidence";
+  rejected = false;
+  try {
+    pdev::KirkDevice device(evidence_without_latency, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "command 11 evidence without latency accepted");
+}
+
+void command11_requires_explicit_runtime_profile() {
+  Fixture fixture;
+  install_bytes(*fixture.memory, kSource, command11_input(0x14cU));
+  install_bytes(*fixture.memory, kDestination, std::vector<std::uint8_t>(20U, 0xeeU));
+  program_command11(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U),
+          "command 11 start without explicit latency/evidence accepted");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "command 11 missing-profile rejection mutated checkpoint");
+  require(read_bytes(*fixture.memory, kDestination, 20U) ==
+              std::vector<std::uint8_t>(20U, 0xeeU),
+          "command 11 missing-profile rejection wrote output");
+}
+
+void command11_hashes_physical_body_and_reports_transaction() {
+  Fixture fixture(6U, true);
+  const auto input = command11_input(0x14cU);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, std::vector<std::uint8_t>(20U, 0xccU));
+  start_command11_at(fixture, kSource, kDestination);
+  require_pending_diagnostic(fixture, kSource, kDestination, 11U);
+  require(read_bytes(*fixture.memory, kDestination, 20U) ==
+              std::vector<std::uint8_t>(20U, 0xccU),
+          "command 11 wrote output before deadline");
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "command 11 completion phase not published");
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "command 11 success result not published");
+  require(read_bytes(*fixture.memory, kDestination, 20U) == command11_digest_14c(),
+          "command 11 SHA-1 digest mismatch");
+  require(read_bytes(*fixture.memory, kSource, static_cast<std::uint32_t>(input.size())) ==
+              input,
+          "command 11 mutated source input");
+  require(!fixture.kirk->last_completed_command8().has_value(),
+          "command 11 appeared through command 8 compatibility report");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 11U && report->result == 0U &&
+              report->source == kSource && report->destination == kDestination &&
+              report->input_size == input.size() && report->output_size == 20U &&
+              report->output_sha256 ==
+                  "8665be319a22cb9042fafa2c2d382ff1b8a6f4b058e896780181364e7234b48f",
+          "command 11 generic report missing fields");
+  ack_completed(fixture);
+}
+
+void zero_size_command11_completes_with_result_and_no_output_write() {
+  Fixture fixture(7U, true);
+  const std::vector<std::uint8_t> input{0U, 0U, 0U, 0U};
+  const std::vector<std::uint8_t> seed(20U, 0xabU);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, seed);
+  start_command11_at(fixture, kSource, kDestination);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "zero-size command 11 completion phase not published");
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0x10U,
+          "zero-size command 11 did not publish KIRK_DATA_SIZE_ZERO");
+  require(read_bytes(*fixture.memory, kDestination, 20U) == seed,
+          "zero-size command 11 wrote output bytes");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 11U &&
+              report->result == 0x10U && report->input_size == 4U &&
+              report->output_size == 0U &&
+              report->output_sha256 ==
+                  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "zero-size command 11 generic report missing fields");
+  ack_completed(fixture);
+}
+
+void command11_bounds_reject_without_event_or_output_mutation() {
+  Fixture source_overflow(5U, true);
+  write_reg(*source_overflow.memory, source_overflow.main, 0x10U, 11U);
+  write_reg(*source_overflow.memory, source_overflow.main, 0x2cU, 0x09fffffdU);
+  write_reg(*source_overflow.memory, source_overflow.main, 0x30U, kDestination);
+  const auto before_source = source_overflow.memory->cosim_checkpoint();
+  require(!try_write_reg(*source_overflow.memory, source_overflow.main, 0x0cU, 1U),
+          "command 11 accepted source header crossing RAM end");
+  require(before_source == source_overflow.memory->cosim_checkpoint(),
+          "command 11 source-bound rejection mutated checkpoint");
+
+  Fixture destination_overflow(5U, true);
+  install_bytes(*destination_overflow.memory, kSource, command11_input(1U));
+  write_reg(*destination_overflow.memory, destination_overflow.main, 0x10U, 11U);
+  write_reg(*destination_overflow.memory, destination_overflow.main, 0x2cU, kSource);
+  write_reg(*destination_overflow.memory, destination_overflow.main, 0x30U,
+            0x09fffff0U);
+  const auto before_destination = destination_overflow.memory->cosim_checkpoint();
+  require(!try_write_reg(*destination_overflow.memory, destination_overflow.main,
+                         0x0cU, 1U),
+          "command 11 accepted destination digest crossing RAM end");
+  require(before_destination == destination_overflow.memory->cosim_checkpoint(),
+          "command 11 destination-bound rejection mutated checkpoint");
+}
+
+void in_place_command11_uses_start_snapshot() {
+  constexpr std::uint32_t kInPlace = 0x08016000U;
+  Fixture fixture(5U, true);
+  const auto input = command11_input(0x14cU);
+  install_bytes(*fixture.memory, kInPlace, input);
+  start_command11_at(fixture, kInPlace, kInPlace);
+  require_pending_diagnostic(fixture, kInPlace, kInPlace, 11U);
+  require(read_bytes(*fixture.memory, kInPlace, static_cast<std::uint32_t>(input.size())) ==
+              input,
+          "in-place command 11 mutated source before deadline");
+
+  auto mutated = input;
+  mutated[4U] ^= 0xffU;
+  install_bytes(*fixture.memory, kInPlace, mutated);
+  run_until_event(fixture);
+  const auto final_bytes = read_bytes(*fixture.memory, kInPlace,
+                                      static_cast<std::uint32_t>(input.size()));
+  const auto expected_digest = command11_digest_14c();
+  require(std::equal(final_bytes.begin(), final_bytes.begin() + 20,
+                     expected_digest.begin(), expected_digest.end()),
+          "in-place command 11 did not write digest from start snapshot");
+  require(std::equal(final_bytes.begin() + 20, final_bytes.end(),
+                     mutated.begin() + 20, mutated.end()),
+          "in-place command 11 overwrote bytes beyond digest output");
+}
+
+void command11_dma_uses_physical_backing_without_cache_flush() {
+  Fixture fixture(5U, true);
+  install_bytes(*fixture.memory, kSource, command11_input(0x14cU));
+  install_bytes(*fixture.memory, kDestination, std::vector<std::uint8_t>(20U, 0x11U));
+  pcpu::MemoryFault fault;
+  require(fixture.memory->store(fixture.main, kSource + 4U, 0xffffffffU, 4U, fault),
+          "cached dirty command 11 source store rejected");
+  std::uint32_t stale_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U, stale_destination, fault) &&
+              stale_destination == 0x11111111U,
+          "failed to populate stale command 11 destination cache line");
+  start_command11_at(fixture, kSource, kDestination);
+  run_until_event(fixture);
+  require(device_word(*fixture.memory, kDestination) == 0xc061e5a6U,
+          "command 11 did not read original physical source backing");
+  std::uint32_t cached_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U, cached_destination, fault) &&
+              cached_destination == 0x11111111U,
+          "command 11 completion implicitly invalidated cached destination line");
 }
 
 void binding_is_one_time() {
@@ -673,6 +914,13 @@ int main() {
     malformed_start_has_no_device_or_output_mutation();
     busy_and_unknown_transactions_reject_without_mutation();
     invalid_dma_register_writes_reject_without_mutation();
+    command11_config_is_optional_but_strict_when_present();
+    command11_requires_explicit_runtime_profile();
+    command11_hashes_physical_body_and_reports_transaction();
+    zero_size_command11_completes_with_result_and_no_output_write();
+    command11_bounds_reject_without_event_or_output_mutation();
+    in_place_command11_uses_start_snapshot();
+    command11_dma_uses_physical_backing_without_cache_flush();
     binding_is_one_time();
     unbound_event_validation_rejects();
     wrong_event_rejected_before_removal();
@@ -683,10 +931,10 @@ int main() {
     in_place_command8_uses_start_snapshot_and_preserves_remainder();
     real_guest_poll_loop_completes_command8();
     pending_checkpoint_is_repeatable();
-    std::cout << "KIRK command 8 device tests passed\n";
+    std::cout << "KIRK command 8/11 device tests passed\n";
     return 0;
   } catch (const std::exception& error) {
-    std::cerr << "KIRK command 8 device tests failed: " << error.what() << '\n';
+    std::cerr << "KIRK command 8/11 device tests failed: " << error.what() << '\n';
     return 1;
   }
 }

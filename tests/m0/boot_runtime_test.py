@@ -533,12 +533,61 @@ class BootRuntimeTests(unittest.TestCase):
                     ('overflow-latency', [seed, runtime.replace('runtime 7', 'runtime 18446744073709551616')]),
                     ('duplicate-device', [seed, runtime, runtime]),
                     ('missing-init-evidence', [seed, 'kirk_runtime 7 "timing" ""']),
+                    ('sha1-without-device', [seed, 'kirk_sha1_runtime 5 "timing"']),
+                    ('zero-sha1-latency', [seed, runtime, 'kirk_sha1_runtime 0 "timing"']),
+                    ('missing-sha1-evidence', [seed, runtime, 'kirk_sha1_runtime 5 ""']),
                     ('uncomposed-ram-device', [seed, runtime, 'ram_configuration 1 "test"'])):
                 with self.subTest(name=name):
                     failed, _ = self.invoke(root, self.manifest(images, extra=extra), 1000)
                     self.assertEqual(failed.returncode, 1, failed.stderr)
             self.assertEqual((root / 'code.bin').read_bytes(), code)
             self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
+
+        # Continue from the completed/acked command 8 with command 11 on the
+        # same physical buffer. The guest replaces only its length word and
+        # hashes bytes produced by the preceding DMA transaction.
+        for body_size in (64, 0):
+            with self.subTest(sha1_body_size=body_size), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                continued_words = words + [
+                    0x240A0000 | body_size, 0xAD2A0000, 0x240F000B, 0xADCF0010,
+                    0x240F0001, 0xADCF000C,
+                    0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
+                    0x8DD20014, 0xADD00028, 0x8D350000, 0x8D360010,
+                ]
+                continued_code = guest_words(*continued_words) + bytes(0x200 - 4 * len(continued_words))
+                code_hash, code_size = self.write_image(root, 'code.bin', continued_code)
+                raw_hash, raw_size = self.write_image(root, 'wrapped.bin', bytes(raw))
+                images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                          self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, 'wrapped.bin')
+                          .replace('image ', 'personalized_image ', 1)]
+                seed = (f'personalization 00112233445566778899aabbccddeeff '
+                        f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                        '"synthetic CLI fixture"')
+                boundary = f'stop_before 0x{RAM_BASE + 4 * len(continued_words):08x} "guest consumed SHA-1 result"'
+                manifest = self.manifest(images, extra=[seed, runtime,
+                    'kirk_sha1_runtime 5 "explicit functional SHA-1 latency"', boundary])
+                completed, output = self.invoke(root, manifest, 1000)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+                self.assertEqual(report['stop_reason'], 'stop_before')
+                kirk = report['kirk_runtime']
+                self.assertEqual(kirk['delivered_events'], 2)
+                self.assertIsNone(kirk['last_completed_command8'])
+                txn = kirk['last_completed_transaction']
+                self.assertEqual((txn['transaction_id'], txn['command']), (2, 11))
+                self.assertEqual(txn['input_size'], 4 + body_size)
+                expected_output = hashlib.sha1(expected[4:4 + body_size]).digest() if body_size else b''
+                self.assertEqual(txn['output_size'], len(expected_output))
+                self.assertEqual(txn['output_sha256'], hashlib.sha256(expected_output).hexdigest())
+                self.assertEqual(txn['result'], 0 if body_size else 16)
+                self.assertEqual(report['main']['gpr'][18], '0x00000000' if body_size else '0x00000010')
+                first = expected_output[:4] if body_size else bytes(4)
+                last = expected_output[16:20] if body_size else expected[16:20]
+                self.assertEqual(report['main']['gpr'][21], f'0x{int.from_bytes(first, "little"):08x}')
+                self.assertEqual(report['main']['gpr'][22], f'0x{int.from_bytes(last, "little"):08x}')
+                self.assertEqual((root / 'code.bin').read_bytes(), continued_code)
+                self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
 
     def test_reboot_producer_recipe_replays_current_firmware_frontier(self) -> None:
         required = [

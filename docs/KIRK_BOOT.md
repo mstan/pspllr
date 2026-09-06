@@ -60,8 +60,11 @@ the actual KIRK result 16 with no output write, following uOFW's
 `kirk_cmd11_hash`; invalid host spans are separate model rejections. Root
 independently matched 141 inputs against Python hashlib, including incremental
 updates, repeated finalization, padding boundaries and in-place command-11
-output. Registered known-answer tests also pass. Command-11 MMIO integration
-is subsequent work; this primitive adds no firmware execution progress.
+output. Registered known-answer tests also pass. The scheduled command-11
+device is explicitly enabled by `kirk_sha1_runtime`; the public personalized
+launcher supplies the same declared functional latency for commands 8 and 11.
+The native guest CLI test chains both commands and checks success and zero-size
+error behavior. Real firmware execution remains at the cache boundary.
 
 ## Next integration
 

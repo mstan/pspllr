@@ -65,14 +65,14 @@ The optional callback `0x8860178c` does not issue KIRK. It scans the 16 bytes at
 
 ## Normal PRX decrypt sequence at `0x88600d3c`
 
-The normal decrypt callback validates pointer arguments, size `>= 0x160`, 64-byte alignment, and address admissibility, then compares wrapper tag bytes against the firmware constant at `0x886020b0`. For SysMem the tag matches, so the callback follows the type-2 path.
+The normal decrypt callback validates pointer arguments, size `>= 0x160`, 64-byte alignment, and address admissibility, then compares wrapper tag bytes against the firmware constant at `0x886120b0`. For SysMem the tag matches, so the callback follows the type-2 path.
 
 The subsequent KIRK command sequence is fixed by raw instructions:
 
 | Step | Reboot call site | KIRK command | Buffer shape and purpose |
 | ---: | --- | ---: | --- |
 | 1 | `0x88600f54` | `11` | Store `input_size - 4` at wrapper offset `0`, zero wrapper `0x104..0x12b`, and compute SHA1 over wrapper bytes starting at `+4`. The 20-byte result is saved on the stack. |
-| 2 | `0x88601034` | `17` | Verify an ECDSA signature using public key material copied from firmware address `0x88602078`, the SHA1 from step 1, and the original signature bytes saved from wrapper `0x104..0x12b`. |
+| 2 | `0x88601034` | `17` | Verify an ECDSA signature using public key material copied from firmware address `0x88612078`, the SHA1 from step 1, and the original signature bytes saved from wrapper `0x104..0x12b`. |
 | 3 | `0x88601068` | `7` | Expand the 16-byte tag seed from global `0x88612b7c` by constructing nine 16-byte blocks, setting each block's first byte to its block index, and decrypting `0x90` bytes with static keyseed `0x43`. |
 | 4 | `0x886011f4` | `7` | Decrypt the type-2 `id + sha1 + kirkHeader-prefix` region, `0x60` bytes, with static keyseed `0x43`. This matches pspdecrypt's `PRXType2::decrypt` range. |
 | 5 | `0x88601314` | `11` | Compute SHA1 over the constructed `0x150`-byte type-2 digest material after storing length `0x14c`; compare the result with the decrypted type-2 SHA1 field. |

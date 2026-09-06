@@ -371,6 +371,9 @@ def main() -> int:
             kirk_lines = [line for line in manifest if line.startswith("kirk_runtime ")]
             if len(kirk_lines) != 1 or not kirk_lines[0].startswith("kirk_runtime 7 "):
                 raise RuntimeError(f"personalized run did not emit the explicit KIRK runtime seed: {kirk_lines!r}")
+            sha1_lines = [line for line in manifest if line.startswith("kirk_sha1_runtime ")]
+            if len(sha1_lines) != 1 or not sha1_lines[0].startswith("kirk_sha1_runtime 7 "):
+                raise RuntimeError("personalized run did not declare its command 11 timing assumption")
             mesh1 = hashlib.sha256(b"psprecomp.synthetic.kirk.mesh1.v1").digest()[:16].hex()
             mesh2 = hashlib.sha256(b"psprecomp.synthetic.kirk.mesh2.v1").digest()[:16].hex()
             personalization = evidence["personalization"]
@@ -385,6 +388,8 @@ def main() -> int:
                 raise RuntimeError(f"personalized evidence did not record public mode/count: {evidence!r}")
             if evidence["kirk_runtime"]["latency_cycles"] != 7:
                 raise RuntimeError(f"KIRK latency evidence missing: {evidence['kirk_runtime']!r}")
+            if evidence["kirk_runtime"]["command11_latency_cycles"] != 7:
+                raise RuntimeError("KIRK command 11 timing evidence missing")
             if evidence["module_input_contract"]["module_input_kind"] != "encrypted":
                 raise RuntimeError("personalized mode must reuse the encrypted predecrypt inventory contract")
 

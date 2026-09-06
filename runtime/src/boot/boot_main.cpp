@@ -164,6 +164,8 @@ struct Handoff final {
   std::vector<SeedWord> seed_words;
   std::optional<Personalization> personalization;
   std::optional<KirkRuntime> kirk_runtime;
+  std::optional<std::uint64_t> kirk_sha1_latency;
+  std::string kirk_sha1_timing_evidence;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -268,6 +270,13 @@ void read_handoff(const fs::path& path, Handoff& result) {
         throw std::runtime_error("unaligned seed or missing seed evidence");
       }
       result.seed_words.push_back(std::move(seed));
+    } else if (key == "kirk_sha1_runtime" && !result.kirk_sha1_latency.has_value()) {
+      std::string latency;
+      fields >> latency >> std::quoted(result.kirk_sha1_timing_evidence);
+      result.kirk_sha1_latency = number(latency, UINT64_MAX);
+      if (*result.kirk_sha1_latency == 0U || result.kirk_sha1_timing_evidence.empty()) {
+        throw std::runtime_error("KIRK SHA-1 runtime requires positive latency and explicit timing evidence");
+      }
     } else if (key == "kirk_runtime" && !result.kirk_runtime.has_value()) {
       KirkRuntime config;
       std::string latency;
@@ -502,6 +511,9 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.kirk_runtime.has_value() && !handoff.personalization.has_value()) {
     throw std::runtime_error("KIRK runtime requires the explicit wrapper personalization identity");
   }
+  if (handoff.kirk_sha1_latency.has_value() && !handoff.kirk_runtime.has_value()) {
+    throw std::runtime_error("KIRK SHA-1 runtime requires an initialized KIRK runtime profile");
+  }
   if (handoff.kirk_runtime.has_value() && handoff.ram_configuration.has_value()) {
     throw std::runtime_error("combined KIRK and RAM-controller boot configuration is not yet supported");
   }
@@ -582,6 +594,8 @@ int run(Handoff handoff, const fs::path& output,
     config.timing_evidence = runtime.timing_evidence;
     config.cpu_interface_initialized = true;
     config.initialization_evidence = runtime.initialization_evidence;
+    config.command11_latency_cycles = handoff.kirk_sha1_latency;
+    config.command11_timing_evidence = handoff.kirk_sha1_timing_evidence;
     auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
     kirk = device.get();
     peripherals = std::move(device);
@@ -827,6 +841,9 @@ int run(Handoff handoff, const fs::path& output,
     const auto& config = kirk->config();
     report << "{\"command8_latency_cycles\":" << config.command8_latency_cycles
            << ",\"timing_evidence\":" << json_string(config.timing_evidence)
+           << ",\"command11_latency_cycles\":"
+           << (config.command11_latency_cycles.has_value() ? std::to_string(*config.command11_latency_cycles) : "null")
+           << ",\"command11_timing_evidence\":" << json_string(config.command11_timing_evidence)
            << ",\"initialization_evidence\":" << json_string(config.initialization_evidence)
            << ",\"mesh_identity\":" << json_string(config.mesh_identity)
            << ",\"mesh_sha256\":" << json_string(kirk->mesh_digest())
@@ -843,6 +860,7 @@ int run(Handoff handoff, const fs::path& output,
     if (state.pending) {
       report << "{\"transaction_id\":" << state.pending_transaction_id
              << ",\"deadline\":" << state.pending_deadline
+             << ",\"command\":" << state.pending_command
              << ",\"source\":" << hex32(state.pending_source)
              << ",\"destination\":" << hex32(state.pending_destination) << '}';
     } else {
@@ -859,6 +877,22 @@ int run(Handoff handoff, const fs::path& output,
              << ",\"output_size\":" << transaction->output_size
              << ",\"input_sha256\":" << json_string(transaction->input_sha256)
              << ",\"output_sha256\":" << json_string(transaction->output_sha256) << '}';
+    } else {
+      report << "null";
+    }
+    report << ",\"last_completed_transaction\":";
+    const auto completed = kirk->last_completed_transaction();
+    if (completed.has_value()) {
+      report << "{\"transaction_id\":" << completed->transaction_id
+             << ",\"deadline\":" << completed->deadline
+             << ",\"command\":" << completed->command
+             << ",\"result\":" << completed->result
+             << ",\"source\":" << hex32(completed->source)
+             << ",\"destination\":" << hex32(completed->destination)
+             << ",\"input_size\":" << completed->input_size
+             << ",\"output_size\":" << completed->output_size
+             << ",\"input_sha256\":" << json_string(completed->input_sha256)
+             << ",\"output_sha256\":" << json_string(completed->output_sha256) << '}';
     } else {
       report << "null";
     }

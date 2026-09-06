@@ -171,6 +171,12 @@ and timing/initialization assumptions. Combining it with `ram_configuration`
 currently rejects explicitly; a composed bus remains necessary when canonical
 boot reaches both devices.
 
+`kirk_sha1_runtime LATENCY "timing evidence"` additionally enables command 11
+on that initialized device. Its latency has no implicit default. The public
+personalized launcher explicitly supplies the same user-selected functional
+latency to both commands. Reports distinguish command/result and pending state;
+zero-size command 11 completes with result 16 and no output write.
+
 Root's `build-recovery/boot-personalized-config-root` diagnostic independently
 matches OpenSSL for all 61 installed wrappers, reverses them to the original
 bytes, and reproduces two identical reports at the same 4,128-step CACHE
