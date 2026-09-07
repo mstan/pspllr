@@ -426,6 +426,23 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertNotIn("cp0_register24_seed", report)
             self.assertNotIn("register24", report["main"]["cop0"])
 
+    def test_zero_tag_writes_preserve_unsupported_cache_boundary(self) -> None:
+        # The real zero writes establish state; indexed CACHE1 still requires
+        # its separately qualified device policy.
+        payload = guest_words(0x4080E000, 0x4080E800, 0xBC010000)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            completed, output = self.invoke(root, self.manifest([image]), 4)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["retired_instructions"], 2)
+            self.assertEqual(report["first_failure"]["word"], "0xbc010000")
+            for name in ("tag_lo", "tag_hi"):
+                self.assertEqual(report["main"]["cop0"][name], "0x00000000")
+                self.assertTrue(report["main"]["cop0"][name + "_valid"])
+
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection
         # register. Firmware may reassert mode 1; other controller work is open.

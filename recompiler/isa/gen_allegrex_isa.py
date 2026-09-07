@@ -53,6 +53,8 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mfc0_error_epc": "cop0_transfer_v1",
     "mfc0_cpuid": "cop0_transfer_v1",
     "mtc0_status": "cop0_transfer_v1",
+    "mtc0_tag_lo": "cop0_transfer_v1",
+    "mtc0_tag_hi": "cop0_transfer_v1",
     "mtc0_epc": "cop0_transfer_v1",
     "mtc0_error_epc": "cop0_transfer_v1",
     "cfc0": "cop0_transfer_v1",

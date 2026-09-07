@@ -552,6 +552,14 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
     out << ",\"register24\":" << hex32(state.cop0.register24)
         << ",\"register24_valid\":true";
   }
+  if (state.cop0.tag_lo_valid) {
+    out << ",\"tag_lo\":" << hex32(state.cop0.tag_lo)
+        << ",\"tag_lo_valid\":true";
+  }
+  if (state.cop0.tag_hi_valid) {
+    out << ",\"tag_hi\":" << hex32(state.cop0.tag_hi)
+        << ",\"tag_hi_valid\":true";
+  }
   out << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
       << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
       << ",\"interrupt_control_enabled\":" << (state.interrupt_control_enabled ? "true" : "false")

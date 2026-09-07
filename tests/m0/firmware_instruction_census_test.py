@@ -167,10 +167,10 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 7000887,
+            "executable": 7000901,
             "metadata_only": 0,
             "recognized_unimplemented": 116269,
-            "unknown": 1158620,
+            "unknown": 1158606,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
@@ -183,6 +183,9 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["mnemonics"]["mfc0_config"], 53)
         # Exact no-select register-24 words; runtime still requires a seed.
         self.assertEqual(report["mnemonics"]["mfc0_register24"], 41)
+        # Exact Main-only zero TagLo/TagHi writes; reads remain unadmitted.
+        self.assertEqual(report["mnemonics"]["mtc0_tag_lo"], 7)
+        self.assertEqual(report["mnemonics"]["mtc0_tag_hi"], 7)
         self.assertEqual(
             {name: report["mnemonics"][name]
             for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},

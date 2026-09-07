@@ -63,6 +63,7 @@ int main() {
       {0x40047000u, "mfc0_epc"}, {0x4008C800u, "mfc0_ebase"},
       {0x4009F000u, "mfc0_error_epc"},
       {0x408A7000u, "mtc0_epc"}, {0x408BF000u, "mtc0_error_epc"},
+      {0x4080E000u, "mtc0_tag_lo"}, {0x4080E800u, "mtc0_tag_hi"},
       {0x42000018u, "eret"}, {0x4089C800u, "mtc0_ebase"},
       {0x4042F800u, "cfc0"}, {0x40C40000u, "ctc0"},
       {0x44086000u, "mfc1"}, {0x4489F800u, "mtc1"},
@@ -261,7 +262,8 @@ int main() {
         rd == 12U || rd == 13U || rd == 14U || rd == 16U || rd == 22U ||
         rd == 24U || rd == 25U || rd == 30U;
     const bool blocked_read = rd == 9U;
-    const bool executable_write = rd == 12U || rd == 14U || rd == 30U;
+    const bool executable_write =
+        rd == 12U || rd == 14U || rd == 28U || rd == 29U || rd == 30U;
     const bool blocked_write =
         rd == 9U || rd == 13U || rd == 25U;
     check(mfc.status == (executable_read || blocked_read
@@ -286,10 +288,13 @@ int main() {
     const auto me_read_status =
         (rd == 16U || rd == 24U) ? DecodeStatus::kProfileViolation
                                  : mfc.status;
+    const auto me_write_status =
+        (rd == 28U || rd == 29U) ? DecodeStatus::kProfileViolation
+                                 : mtc.status;
     check(decode_media_engine(0x40020000u | (rd << 11U)).status ==
                   me_read_status &&
               decode_media_engine(0x40820000u | (rd << 11U)).status ==
-                  mtc.status,
+                  me_write_status,
           "shared CP0 register classification diverged on the ME");
   }
   check(decode_main(0x42000019u).status == DecodeStatus::kUnknown &&
@@ -551,6 +556,35 @@ int main() {
               execution_gate(status_write, gate_diagnostic),
           "MTC0 Status lost its bounded executable cop0_transfer_v1 "
           "contract");
+    const auto tag_lo_write = decode_main(0x4080E000u);  // mtc0 zero,TagLo
+    const auto tag_hi_write = decode_main(0x4081E800u);  // mtc0 at,TagHi
+    check(tag_lo_write.status == DecodeStatus::kDecoded &&
+              tag_lo_write.instruction != nullptr &&
+              tag_lo_write.instruction->mnemonic == "mtc0_tag_lo" &&
+              tag_lo_write.instruction->mask == 0xFFE0FFFFu &&
+              tag_lo_write.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              tag_lo_write.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(tag_lo_write) == 0x4080E000u &&
+              execution_gate(tag_lo_write, gate_diagnostic),
+          "MTC0 TagLo row lost its Main executable cop0_transfer_v1 contract");
+    check(tag_hi_write.status == DecodeStatus::kDecoded &&
+              tag_hi_write.instruction != nullptr &&
+              tag_hi_write.instruction->mnemonic == "mtc0_tag_hi" &&
+              tag_hi_write.instruction->mask == 0xFFE0FFFFu &&
+              tag_hi_write.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              tag_hi_write.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(tag_hi_write) == 0x4081E800u &&
+              execution_gate(tag_hi_write, gate_diagnostic),
+          "MTC0 TagHi row lost its Main executable cop0_transfer_v1 contract");
+    check(decode_media_engine(0x4080E000u).status ==
+                  DecodeStatus::kProfileViolation &&
+              decode_media_engine(0x4081E800u).status ==
+                  DecodeStatus::kProfileViolation,
+          "MTC0 TagLo/TagHi rows became advertised on ME without evidence");
   }
   for (const std::uint32_t word :
        {0x46010804u, 0x4601080Du, 0x46810820u,

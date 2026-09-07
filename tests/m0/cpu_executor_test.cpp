@@ -69,6 +69,12 @@ void test_exact_cpu_state_equality() {
           "cop0.register24_valid");
   differs([](auto& state) { state.cop0.epc = 1U; }, "cop0.epc");
   differs([](auto& state) { state.cop0.error_epc = 1U; }, "cop0.error_epc");
+  differs([](auto& state) { state.cop0.tag_lo = 1U; }, "cop0.tag_lo");
+  differs([](auto& state) { state.cop0.tag_lo_valid = true; },
+          "cop0.tag_lo_valid");
+  differs([](auto& state) { state.cop0.tag_hi = 1U; }, "cop0.tag_hi");
+  differs([](auto& state) { state.cop0.tag_hi_valid = true; },
+          "cop0.tag_hi_valid");
   differs([](auto& state) { state.cop0.bad_virtual_address = 1U; },
           "cop0.bad_virtual_address");
   differs([](auto& state) { state.cop0.exception_base = 1U; },
@@ -1181,7 +1187,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 163U &&
+  check(executable == 165U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
             interpreter.supports(
@@ -1190,6 +1196,10 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMtc0Status) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kMtc0TagLo) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kMtc0TagHi) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAbss) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kNegs) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kAdds) &&
@@ -1543,6 +1553,79 @@ void test_cp0_state_and_exception_return() {
             media_register24.fault.kind == pcpu::FaultKind::ProfileViolation,
         "Media Engine MFC0 CP0 register 24 bypassed the Main-only ISA "
         "profile gate");
+
+  constexpr std::uint32_t tag_pc = transfer + 0x70U;
+  memory.put_word(tag_pc, cop0_move(true, 6U, 28U));
+  memory.put_word(tag_pc + 4U, cop0_move(true, 7U, 29U));
+  memory.put_word(tag_pc + 8U, cop0_move(false, 8U, 28U));
+  pcpu::CpuState tag_zero(pcpu::CoreId::Main, tag_pc);
+  tag_zero.cop0.tag_lo = 0x11111111U;
+  tag_zero.cop0.tag_hi = 0x22222222U;
+  tag_zero.write_gpr(6U, 0U);
+  tag_zero.write_gpr(7U, 0U);
+  check(interpreter.step(tag_zero, memory).status ==
+                pcpu::StepStatus::Retired &&
+            tag_zero.cop0.tag_lo == 0U && tag_zero.cop0.tag_lo_valid &&
+            tag_zero.cop0.tag_hi == 0x22222222U &&
+            !tag_zero.cop0.tag_hi_valid && tag_zero.pc == tag_pc + 4U,
+        "zero MTC0 TagLo did not set only the TagLo latch valid");
+  check(interpreter.step(tag_zero, memory).status ==
+                pcpu::StepStatus::Retired &&
+            tag_zero.cop0.tag_lo == 0U && tag_zero.cop0.tag_lo_valid &&
+            tag_zero.cop0.tag_hi == 0U && tag_zero.cop0.tag_hi_valid &&
+            tag_zero.pc == tag_pc + 8U,
+        "zero MTC0 TagHi did not set only the TagHi latch valid");
+  check(interpreter.step(tag_zero, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            tag_zero.fault.kind == pcpu::FaultKind::UnknownInstruction &&
+            tag_zero.fault.raw_word == cop0_move(false, 8U, 28U),
+        "MFC0 TagLo read was accidentally admitted or given a read row");
+
+  pcpu::CpuState tag_nonzero(pcpu::CoreId::Main, tag_pc);
+  tag_nonzero.cop0.tag_lo = 0xaaaaaaaaU;
+  tag_nonzero.cop0.tag_lo_valid = true;
+  tag_nonzero.write_gpr(6U, 1U);
+  check(interpreter.step(tag_nonzero, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            tag_nonzero.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            tag_nonzero.fault.message.find("source GPR value zero") !=
+                std::string::npos &&
+            tag_nonzero.cop0.tag_lo == 0xaaaaaaaaU &&
+            tag_nonzero.cop0.tag_lo_valid,
+        "nonzero MTC0 TagLo did not fail closed before state effects");
+
+  pcpu::CpuState user_tag_cu0(pcpu::CoreId::Main, tag_pc);
+  user_tag_cu0.cop0.status = cu0;
+  user_tag_cu0.set_base_privilege(pcpu::PrivilegeMode::User);
+  user_tag_cu0.write_gpr(6U, 0U);
+  check(interpreter.step(user_tag_cu0, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            user_tag_cu0.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            user_tag_cu0.fault.message.find("effective kernel privilege") !=
+                std::string::npos &&
+            !user_tag_cu0.cop0.tag_lo_valid,
+        "User+CU0 MTC0 TagLo bypassed the Main/kernel zero-write guard");
+
+  pcpu::CpuState user_tag_unusable(pcpu::CoreId::Main, tag_pc);
+  user_tag_unusable.set_base_privilege(pcpu::PrivilegeMode::User);
+  user_tag_unusable.write_gpr(6U, 0U);
+  user_tag_unusable.cop0.cause = 3U << 28U;
+  check(interpreter.step(user_tag_unusable, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            ((user_tag_unusable.cop0.cause >> 2U) & 0x1fU) == 11U &&
+            ((user_tag_unusable.cop0.cause >> 28U) & 3U) == 0U &&
+            !user_tag_unusable.cop0.tag_lo_valid,
+        "User MTC0 TagLo did not take CE=0 CpU before zero-write effects");
+
+  pcpu::CpuState media_tag(pcpu::CoreId::MediaEngine, tag_pc);
+  media_tag.write_gpr(6U, 0U);
+  check(interpreter.step(media_tag, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            media_tag.fault.kind == pcpu::FaultKind::ProfileViolation &&
+            !media_tag.cop0.tag_lo_valid,
+        "Media Engine MTC0 TagLo bypassed the Main-only ISA profile gate");
 
   constexpr std::uint32_t status_pc = transfer + 0x10U;
   constexpr std::uint32_t mtc0_status = 0x40826000U;  // mtc0 v0,Status

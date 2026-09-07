@@ -80,3 +80,19 @@ write semantics, or the meaning of other bits. Writes stay unsupported.
 The existing paired CACHE1/CACHE3 physical loop demonstrates its combined
 instruction-cache effect, but does not distinguish index tag/data effects or
 the individual selector's way selection. Those remain separate work.
+
+## Zero TagLo/TagHi writes
+
+The next two reached transfers are exact `0x4080e000` and `0x4080e800` at
+`0x886008a8` and `0x886008ac`. The locked firmware, local uOFW
+`src/reboot/hw.c` and `src/kd/sysmem/start.S`, and the accepted
+`HW-CACHE-001-20260906` paired physical loop all use zero writes before the
+indexed instruction-cache sequence.
+
+The interpreter records these Main/kernel writes in separate `tag_lo` and
+`tag_hi` latches, each with explicit validity. Any source register whose value
+is zero is accepted; nonzero writes, reads, and ME remain unsupported. CPU
+equality, cosim and execution reports retain the latch values and validity.
+Neither latch is implicitly seeded at handoff. This state operation does not
+itself change cache contents or grant execution of CACHE1/CACHE3. Their
+individual effects require the separate focused physical capture.

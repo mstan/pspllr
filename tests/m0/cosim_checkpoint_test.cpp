@@ -303,6 +303,74 @@ void known_equal_and_register_injection_gate() {
               register24_value_difference.field == "main.cop0.register24",
           "CP0 register 24 value mismatch was absent from checkpoint "
           "reports");
+
+  pcosim::Protocol tag_protocol;
+  pcpu::CpuState tag_left(pcpu::CoreId::Main);
+  pcpu::CpuState tag_right(tag_left);
+  pcpu::CpuState tag_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState tag_right_me(tag_left_me);
+  tag_right.cop0.tag_lo_valid = true;
+  static_cast<void>(tag_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, tag_left, tag_left_me,
+                              latch_left_memory)));
+  const auto tag_difference = tag_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, tag_right, tag_right_me,
+                              latch_right_memory));
+  require(tag_difference.kind == pcosim::DifferenceKind::CpuField &&
+              tag_difference.field == "main.cop0.tag_lo_valid",
+          "TagLo validity mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol tag_value_protocol;
+  tag_left.cop0.tag_lo = 0x12345678U;
+  tag_left.cop0.tag_lo_valid = true;
+  tag_right.cop0.tag_lo = 0x12345679U;
+  tag_right.cop0.tag_lo_valid = true;
+  static_cast<void>(tag_value_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, tag_left, tag_left_me,
+                              latch_left_memory)));
+  const auto tag_value_difference = tag_value_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, tag_right, tag_right_me,
+                              latch_right_memory));
+  require(tag_value_difference.kind == pcosim::DifferenceKind::CpuField &&
+              tag_value_difference.field == "main.cop0.tag_lo",
+          "TagLo value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol tag_hi_protocol;
+  pcpu::CpuState tag_hi_left(pcpu::CoreId::Main);
+  pcpu::CpuState tag_hi_right(tag_hi_left);
+  tag_hi_right.cop0.tag_hi_valid = true;
+  static_cast<void>(tag_hi_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, tag_hi_left, tag_left_me,
+                              latch_left_memory)));
+  const auto tag_hi_difference = tag_hi_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, tag_hi_right, tag_right_me,
+                              latch_right_memory));
+  require(tag_hi_difference.kind == pcosim::DifferenceKind::CpuField &&
+              tag_hi_difference.field == "main.cop0.tag_hi_valid",
+          "TagHi validity mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol tag_hi_value_protocol;
+  tag_hi_left.cop0.tag_hi = 0x23456789U;
+  tag_hi_left.cop0.tag_hi_valid = true;
+  tag_hi_right.cop0.tag_hi = 0x2345678aU;
+  tag_hi_right.cop0.tag_hi_valid = true;
+  static_cast<void>(tag_hi_value_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, tag_hi_left, tag_left_me,
+                              latch_left_memory)));
+  const auto tag_hi_value_difference = tag_hi_value_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, tag_hi_right, tag_right_me,
+                              latch_right_memory));
+  require(tag_hi_value_difference.kind == pcosim::DifferenceKind::CpuField &&
+              tag_hi_value_difference.field == "main.cop0.tag_hi",
+          "TagHi value mismatch was absent from checkpoint reports");
 }
 
 void memory_injection_and_profile_gate() {

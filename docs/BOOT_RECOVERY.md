@@ -27,12 +27,14 @@ scheduler, locked 01g/6.61 profile and functional `MachineMemory`. It does not
 link the DEV_ORACLE VSH/import-service harness. The recompiler tools remain
 absent; runtime-only builds do not advertise them as complete.
 
-The most advanced canonical producer now executes **8,767,577 instructions**.
+The most advanced canonical producer now executes **8,767,581 instructions**.
 It completes the KL4E path and reaches the firmware cache-maintenance routine,
-then stops on `MTC0 zero,TagLo` (word `0x4080e000`) at **`0x886008a8`**. The
+then stops on `CACHE1` (word `0xbd01ffc0`) at **`0x886008b8`**, operand zero. The
 preceding register-24 read now consumes an explicit Main/kernel seed from the
-[live PSPLink read](CP0_CONFIG.md), with no cold/reset-value claim. TagLo/TagHi
-and indexed CACHE1/CACHE3 are the next bounded CPU/cache work.
+[live PSPLink read](CP0_CONFIG.md), with no cold/reset-value claim. The firmware's
+two zero writes establish explicit TagLo/TagHi state. Indexed CACHE1/CACHE3
+are the next bounded cache work; the new 96-trial physical capture remains
+under review and has not yet granted a runtime policy.
 
 Eight real KIRK transactions complete. Final CMD1 returns zero and produces
 42,242 bytes with SHA-256
@@ -45,18 +47,22 @@ change: the full run passed 72 and exposed one stale instruction-census total;
 root independently counted the 41 newly recognized encodings, corrected the
 pin and reproduced that test. Logs are `build-recovery/register24-root-fullsuite.log`
 and `build-recovery/register24-root-census-rerun.log`.
+The subsequent zero-tag-write change passed 12 focused tests after an independent
+normal build, including native boot/report checks and all original firmware
+rejection frontiers (`tag-zero-root-tests.log` and
+`tag-zero-root-negative-frontiers.log` in the same build directory).
 
 With the existing explicit [BFC input](KIRK_BOOT_SEED_RESEARCH.md) and static-key
 bundle generated below, reproduce this checkpoint from the repository root:
 
 ```powershell
-.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-register24-root
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-tag-zero-root
 ```
 
 The repeated `last_run_report.json` is byte-identical, SHA-256
-`ce1927fbcc9c83335f6f31308d0fc43c1112e025fd1a7b1a926f028c3f9c80aa`.
+`84e200a26e0cc62e0aadc8f236dee706e785d5d444158072a0008f3a63b97f5b`.
 The verified native binary SHA-256 is
-`be3cf6898e74ca92771d9398028a9e3995446c8cec21b5d5438a873f6655b64f`.
+`fe78df134ba36fe8cdcd81e2249e50920a5f5af9a8e41bca55c0392af020500a`.
 The report and run identity explicitly bind both hardware-cache profiles and
 their assumptions. The one-million-instruction default budget stops during
 KL4E; the ten-million budget is required to reproduce this later frontier.

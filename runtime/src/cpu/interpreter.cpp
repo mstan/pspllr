@@ -221,6 +221,8 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kCfc0:
     case allegrex::InstructionId::kCtc0:
     case allegrex::InstructionId::kMtc0Status:
+    case allegrex::InstructionId::kMtc0TagLo:
+    case allegrex::InstructionId::kMtc0TagHi:
     case allegrex::InstructionId::kMtc0Epc:
     case allegrex::InstructionId::kMtc0ErrorEpc:
     case allegrex::InstructionId::kEret:
@@ -551,6 +553,8 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
     case allegrex::InstructionId::kMtc0Status:
+    case allegrex::InstructionId::kMtc0TagLo:
+    case allegrex::InstructionId::kMtc0TagHi:
     case allegrex::InstructionId::kMtc0Epc:
     case allegrex::InstructionId::kMtc0ErrorEpc: {
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
@@ -687,6 +691,38 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
             (requested & (kExceptionLevel | kErrorLevel)) != 0U;
         state.cp0_status_readback_hazard =
             state.cp0_status_readback_hazard || requested != old_status;
+      } else if (id == allegrex::InstructionId::kMtc0TagLo ||
+                 id == allegrex::InstructionId::kMtc0TagHi) {
+        const auto requested = state.read_gpr(gpr);
+        if (state.core != CoreId::Main) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 TagLo/TagHi zero writes are currently qualified "
+                       "only for the Main core L1 I-cache zero-tag path",
+                       decoded.diagnostic);
+        }
+        if (state.effective_privilege() != PrivilegeMode::Kernel) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 TagLo/TagHi zero writes require effective "
+                       "kernel privilege for the L1 I-cache zero-tag path",
+                       decoded.diagnostic);
+        }
+        if (requested != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 TagLo/TagHi currently admits only source GPR "
+                       "value zero before the paired indexed CACHE1/CACHE3 "
+                       "path",
+                       decoded.diagnostic);
+        }
+        if (id == allegrex::InstructionId::kMtc0TagLo) {
+          state.cop0.tag_lo = 0U;
+          state.cop0.tag_lo_valid = true;
+        } else {
+          state.cop0.tag_hi = 0U;
+          state.cop0.tag_hi_valid = true;
+        }
       } else if (id == allegrex::InstructionId::kMtc0Epc) {
         state.cop0.epc = state.read_gpr(gpr);
       } else if (id == allegrex::InstructionId::kMtc0ErrorEpc) {

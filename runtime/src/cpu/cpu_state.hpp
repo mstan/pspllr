@@ -49,6 +49,10 @@ struct Cop0State final {
   bool register24_valid{};
   std::uint32_t epc{};
   std::uint32_t error_epc{};
+  std::uint32_t tag_lo{};
+  bool tag_lo_valid{};
+  std::uint32_t tag_hi{};
+  bool tag_hi_valid{};
   std::uint32_t bad_virtual_address{};
   std::uint32_t exception_base{};
   std::uint32_t sccode{};

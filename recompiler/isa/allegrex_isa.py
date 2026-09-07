@@ -297,6 +297,14 @@ ROWS = [
         readiness="recognized_unimplemented", vectors=v(0x40004800)),
     Row("mtc0_count", 0x40804800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40804800)),
+    # Reboot and uOFW L1 I-cache invalidation paths zero TagLo/TagHi before
+    # the paired indexed CACHE1/CACHE3 loop. The interpreter admits only the
+    # Main/kernel zero-write state latch; reads, nonzero writes, and cache
+    # effects remain separate hardware work.
+    Row("mtc0_tag_lo", 0x4080E000, (RT,), ("main",),
+        vectors=v(0x4080E000), **COP0_TRANSFER_EXEC),
+    Row("mtc0_tag_hi", 0x4080E800, (RT,), ("main",),
+        vectors=v(0x4080E800), **COP0_TRANSFER_EXEC),
     # Executable only as a guarded runtime tranche: the interpreter accepts
     # Main-core reboot handoff writes exactly of the form
     # Status := old & 0xffbffff9, with no pending IP bits, no delay slot, no
