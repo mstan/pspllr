@@ -219,6 +219,18 @@ if(COMMAND psprecomp_register_target)
 endif()
 add_test(NAME psprecomp-boot-peripherals COMMAND psprecomp-boot-peripherals-test)
 
+add_executable(psprecomp-boot-memory-controller-test
+  boot_memory_controller_test.cpp)
+target_link_libraries(psprecomp-boot-memory-controller-test PRIVATE
+  psprecomp::machine-memory)
+target_compile_features(psprecomp-boot-memory-controller-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-boot-memory-controller-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-boot-memory-controller-test ROLE DEV_ORACLE)
+endif()
+add_test(NAME psprecomp-boot-memory-controller
+  COMMAND psprecomp-boot-memory-controller-test)
+
 add_executable(psprecomp-kirk-device-test kirk_device_test.cpp)
 target_link_libraries(psprecomp-kirk-device-test PRIVATE
   psprecomp::kirk-device

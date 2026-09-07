@@ -501,6 +501,42 @@ class BootRuntimeTests(unittest.TestCase):
                 else:
                     self.assertEqual(completed.returncode, 1, completed.stderr)
 
+    def test_protection_profile_guest_table_programming_and_boundary(self) -> None:
+        profile = 'memory_protection_profile "stage3-01g-661-main-kernel-cf-v1" "entered stage3 producer fixture; not reset"'
+        ram = 'ram_configuration 0x30000001 "explicit current-state fixture"'
+        # Program C,C,F,F, read each word, then stop at the still-unknown 0x48.
+        payload = guest_words(0x3c08bc00, 0x3c09cccc, 0x3529cccc,
+                              0xad090000, 0xad090004, 0x240affff,
+                              0xad0a0008, 0xad0a000c, 0x8d100000,
+                              0x8d110004, 0x8d120008, 0x8d13000c,
+                              0x240b0001, 0xad0b0048)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            for enabled in (False, True):
+                completed, output = self.invoke(root, self.manifest(
+                    [image], extra=[ram, profile] if enabled else [ram]), 20)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text())
+                if enabled:
+                    self.assertEqual(report['memory_protection_initial_words'], ['0xcccccccc'] * 4)
+                    expected = ['0xcccccccc'] * 2 + ['0xffffffff'] * 2
+                    self.assertEqual(report['memory_protection_words'], expected)
+                    self.assertEqual(report['main']['gpr'][16:20], expected)
+                    self.assertEqual(report['first_failure']['pc'], '0x08000034')
+                else:
+                    self.assertNotIn('memory_protection_profile', report)
+                    self.assertEqual(report['first_failure']['pc'], '0x0800000c')
+            for records in ([profile], [ram, profile, profile],
+                            [ram, profile + ' trailing'],
+                            [ram, 'memory_protection_profile "unknown" "evidence"'],
+                            [ram, 'memory_protection_profile "stage3-01g-661-main-kernel-cf-v1" ""']):
+                completed, output = self.invoke(root, self.manifest([image], extra=records), 20)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+                report = json.loads((output / 'last_run_report.json').read_text())
+                self.assertEqual(report['stop_reason'], 'input_rejected')
+
     def test_interrupt_control_seed_is_explicit_and_bounded(self) -> None:
         payload = guest_words(0x70020024, 0)
         with tempfile.TemporaryDirectory() as directory:
@@ -542,6 +578,13 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertEqual(report["main"]["gpr"][10], "0x00000000")
             self.assertEqual(report["initial_seed_words"][0]["previous"], "0x00000000")
             self.assertEqual((root / "image.bin").read_bytes(), payload)
+            protection = ['ram_configuration 0x30000001 "explicit current-state fixture"',
+                          'memory_protection_profile "stage3-01g-661-main-kernel-cf-v1" "entered stage3 fixture"']
+            completed, output = self.invoke(root, self.manifest([image], extra=extra + protection), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text())
+            self.assertEqual(report["main"]["gpr"][9], "0x12345678")
+            self.assertEqual(report["main"]["gpr"][10], "0x00000000")
             for seed_lines in [
                 ['seed32 0x88000000 0 "must not erase original code"'],
                 ['seed32 0xbc800100 1 "not a data seed"'],
@@ -550,6 +593,9 @@ class BootRuntimeTests(unittest.TestCase):
                 ['seed32 0x88001000 0 ""'],
             ]:
                 completed, _ = self.invoke(root, self.manifest([image], extra=seed_lines), 10)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+                self.assertEqual((root / "image.bin").read_bytes(), payload)
+                completed, _ = self.invoke(root, self.manifest([image], extra=seed_lines + protection), 10)
                 self.assertEqual(completed.returncode, 1, completed.stderr)
                 self.assertEqual((root / "image.bin").read_bytes(), payload)
 
@@ -732,6 +778,16 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertEqual(combined_report['kirk_runtime']['last_completed_command8']['output_sha256'],
                              hashlib.sha256(expected).hexdigest())
             self.assertEqual(combined_report['kirk_runtime']['state'], kirk['state'])
+            protected_manifest = combined_manifest + (
+                'memory_protection_profile "stage3-01g-661-main-kernel-cf-v1" '
+                '"entered stage3 fixture; KIRK C/F access is source-compatible inference"\n')
+            protected_run, protected_output = self.invoke(root, protected_manifest, 1000)
+            self.assertEqual(protected_run.returncode, 2, protected_run.stderr)
+            protected_report = json.loads((protected_output / 'last_run_report.json').read_bytes())
+            self.assertEqual(protected_report['stop_reason'], 'stop_before')
+            self.assertEqual(protected_report['kirk_runtime'], combined_report['kirk_runtime'])
+            self.assertEqual(protected_report['main']['gpr'], combined_report['main']['gpr'])
+            self.assertEqual(protected_report['memory_protection_words'], ['0xcccccccc'] * 4)
             for name, extra in (
                     ('missing-mesh', [runtime]),
                     ('zero-latency', [seed, runtime.replace('runtime 7', 'runtime 0')]),

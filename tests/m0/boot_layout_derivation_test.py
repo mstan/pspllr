@@ -17,6 +17,9 @@ PSPBTCNF = FIRMWARE_ROOT / "F0/kd/pspbtcnf.bin"
 REBOOT = FIRMWARE_ROOT / "PSARDUMPER/reboot_01g.bin"
 EXTRACT_ONLY_F0 = ROOT.parent / "dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0"
 PREDECRYPT_PROFILE = ROOT / "profiles/01g-661-predecrypt.json"
+STAGE3_NANDIPL = FIRMWARE_ROOT / "PSARDUMPER/stage3_nandipl_01g.bin"
+STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e356d56dae"
+MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -402,6 +405,67 @@ def main() -> int:
                 raise RuntimeError("KIRK command 11 timing evidence missing")
             if evidence["module_input_contract"]["module_input_kind"] != "encrypted":
                 raise RuntimeError("personalized mode must reuse the encrypted predecrypt inventory contract")
+            if any(line.startswith("memory_protection_profile ") for line in manifest):
+                raise RuntimeError("memory protection profile must remain opt-in")
+            if "memory_protection_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained memory protection state")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-memory-protection-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--cp0-register24-seed", "0xec400000",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--memory-protection-profile", MEMORY_PROTECTION_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            protection_lines = [line for line in manifest if line.startswith("memory_protection_profile ")]
+            if len(protection_lines) != 1 or MEMORY_PROTECTION_PROFILE not in protection_lines[0]:
+                raise RuntimeError(f"launcher did not emit memory protection profile: {protection_lines!r}")
+            required_evidence = (
+                STAGE3_NANDIPL_SHA256, "0xBC000000/4/8/C",
+                "0x27C8/0x27D8/0x27E8/0x27F8", "previous-stage transfer not proven",
+                "not reset/live table")
+            if not all(text in protection_lines[0] for text in required_evidence):
+                raise RuntimeError(f"memory protection manifest evidence is incomplete: {protection_lines[0]!r}")
+            ram_lines = [line for line in manifest if line.startswith("ram_configuration ")]
+            if len(ram_lines) != 1 or manifest.index(ram_lines[0]) > manifest.index(protection_lines[0]):
+                raise RuntimeError("memory protection profile must follow an explicit RAM configuration seed")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence["memory_protection_profile"] != MEMORY_PROTECTION_PROFILE:
+                raise RuntimeError("memory protection profile evidence identity changed")
+            if evidence["memory_protection_stage3"]["sha256"] != STAGE3_NANDIPL_SHA256:
+                raise RuntimeError("stage3 protection seed evidence lost SHA binding")
+            if evidence["memory_protection_stage3"]["store_values"] != ["0xcccccccc"] * 4:
+                raise RuntimeError("stage3 protection seed evidence lost C-table binding")
+            if STAGE3_NANDIPL.is_file() and not evidence["memory_protection_stage3"].get("available"):
+                raise RuntimeError("launcher did not validate the available stage3 artifact")
+            if STAGE3_NANDIPL.is_file() and hashlib.sha256(STAGE3_NANDIPL.read_bytes()).hexdigest() != STAGE3_NANDIPL_SHA256:
+                raise RuntimeError("test fixture stage3 NAND IPL identity changed")
+
+            missing_ram = run_boot_prepare(
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--memory-protection-profile", MEMORY_PROTECTION_PROFILE,
+            )
+            if missing_ram.returncode == 0 or "requires --ram-configuration-seed" not in missing_ram.stderr:
+                raise RuntimeError("memory protection profile admitted without RAM configuration")
+            bad_profile = run_boot_prepare(
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--memory-protection-profile", "unmeasured",
+            )
+            if bad_profile.returncode == 0:
+                raise RuntimeError("launcher admitted unknown memory protection profile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-static-profile-launcher-") as directory:
             root = Path(directory)

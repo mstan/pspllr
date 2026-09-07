@@ -194,6 +194,8 @@ struct Handoff final {
   std::string cache14_profile;
   std::string cache18_profile;
   std::string icache_index_profile;
+  std::string memory_protection_profile;
+  std::string memory_protection_evidence;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -292,6 +294,13 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.icache_index_profile);
       if (result.icache_index_profile != "psp-1000-hw-icache-index-20260906") {
         throw std::runtime_error("unsupported I-cache index hardware profile");
+      }
+    } else if (key == "memory_protection_profile" && result.memory_protection_profile.empty()) {
+      fields >> std::quoted(result.memory_protection_profile)
+             >> std::quoted(result.memory_protection_evidence);
+      if (result.memory_protection_profile != "stage3-01g-661-main-kernel-cf-v1" ||
+          result.memory_protection_evidence.empty()) {
+        throw std::runtime_error("unsupported or unidentified memory protection profile");
       }
     } else if (key == "interrupt_control" && !result.interrupt_control.has_value()) {
       std::string value;
@@ -645,6 +654,9 @@ int run(Handoff handoff, const fs::path& output,
     throw std::runtime_error("KIRK static runtime requires the initialized KIRK runtime");
   }
   cpu::CooperativeScheduler scheduler;
+  if (!handoff.memory_protection_profile.empty() && !handoff.ram_configuration.has_value()) {
+    throw std::runtime_error("memory protection profile requires explicit RAM configuration");
+  }
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
@@ -714,6 +726,7 @@ int run(Handoff handoff, const fs::path& output,
   }
   std::unique_ptr<mem::MmioDevice> peripherals;
   psprecomp::devices::KirkDevice* kirk = nullptr;
+  mem::BootMemoryController* ram_controller = nullptr;
   if (handoff.kirk_runtime.has_value()) {
     const auto& seed = *handoff.personalization;
     const auto& runtime = *handoff.kirk_runtime;
@@ -751,10 +764,16 @@ int run(Handoff handoff, const fs::path& output,
     peripherals = std::move(device);
   }
   if (handoff.ram_configuration.has_value()) {
-    auto controller = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+    auto controller = std::make_unique<mem::BootMemoryController>(
+        *handoff.ram_configuration,
+        handoff.memory_protection_profile.empty()
+            ? mem::BootMemoryProtectionProfile::Unsupported
+            : mem::BootMemoryProtectionProfile::MainKernelCf01g);
+    ram_controller = controller.get();
     if (peripherals) {
       peripherals = std::make_unique<mem::BootPeripherals>(
-          std::move(peripherals), std::move(controller));
+          std::move(peripherals), std::move(controller),
+          !handoff.memory_protection_profile.empty());
     } else {
       peripherals = std::move(controller);
     }
@@ -871,8 +890,19 @@ int run(Handoff handoff, const fs::path& output,
   for (const auto& seed : handoff.seed_words) {
     cpu::MemoryFault fault;
     std::uint32_t physical{}, previous{};
-    if (!memory.resolve_install_range(owner, seed.address, 4U, physical, fault) ||
-        !memory.device_read(physical, 4U, previous, fault)) {
+    if (!memory.resolve_install_range(owner, seed.address, 4U, physical, fault)) {
+      throw std::runtime_error("seed mapping rejected: " + fault.message);
+    }
+    if (!handoff.memory_protection_profile.empty()) {
+      // This is inspection under the still-open host installation authority,
+      // not a guest DMA transaction. resolve_install_range proved RAM bounds.
+      const auto& backing = memory.physical_ram();
+      const auto offset = static_cast<std::size_t>(physical - mem::kMainRamPhysicalBase);
+      for (std::size_t i = 0; i < 4U; ++i) {
+        previous |= static_cast<std::uint32_t>(backing[offset + i]) << (i * 8U);
+      }
+    } else if (!memory.device_read(physical, 4U, previous, fault)) {
+      // Preserve the legacy unprofiled handoff's checkpoint identity.
       throw std::runtime_error("seed mapping rejected: " + fault.message);
     }
     if (std::find(seed_physical.begin(), seed_physical.end(), physical) != seed_physical.end()) {
@@ -977,6 +1007,23 @@ int run(Handoff handoff, const fs::path& output,
               "zero-tag bare index: selector1 invalidates both resident I-cache ways; "
               "selector3 has no observed fetch-visible effect; off-index state preserved; "
               "unmeasured invalid-line/tag/lock operations remain unsupported\"";
+  }
+  if (!handoff.memory_protection_profile.empty()) {
+    report << ",\"memory_protection_profile\":" << json_string(handoff.memory_protection_profile)
+           << ",\"memory_protection_evidence\":" << json_string(handoff.memory_protection_evidence)
+           << ",\"memory_protection_access_evidence\":\"Main kernel C/F permissions from SysMem source; "
+              "KIRK DMA through C/F slots is a source-compatible inference from reboot's "
+              "protected scratch-buffer use after the explicit stage3 seed; "
+              "User, ME and other device DMA in the covered 8 MiB remain unqualified\""
+           << ",\"memory_protection_initial_words\":[\"0xcccccccc\",\"0xcccccccc\",\"0xcccccccc\",\"0xcccccccc\"]"
+           << ",\"memory_protection_words\":[";
+    for (std::size_t index = 0; index < 4U; ++index) {
+      if (index != 0U) report << ',';
+      report << (ram_controller->protection_validity()[index]
+                     ? hex32(ram_controller->current_protection_words()[index])
+                     : "null");
+    }
+    report << ']';
   }
   report << ",\"initial_gprs\":[";
   for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {

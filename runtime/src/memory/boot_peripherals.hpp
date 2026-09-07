@@ -3,6 +3,7 @@
 #include "mmio_device.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -17,8 +18,11 @@ namespace psprecomp::memory {
 class BootPeripherals final : public MmioDevice {
  public:
   BootPeripherals(std::unique_ptr<MmioDevice> kirk,
-                  std::unique_ptr<MmioDevice> ram_controller)
-      : kirk_(std::move(kirk)), ram_controller_(std::move(ram_controller)) {
+                  std::unique_ptr<MmioDevice> ram_controller,
+                  const bool route_ram_protection_registers = false)
+      : kirk_(std::move(kirk)),
+        ram_controller_(std::move(ram_controller)),
+        route_ram_protection_registers_(route_ram_protection_registers) {
     if (kirk_ == nullptr || ram_controller_ == nullptr) {
       throw std::invalid_argument("boot peripherals require KIRK and RAM controller endpoints");
     }
@@ -32,7 +36,7 @@ class BootPeripherals final : public MmioDevice {
   bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
             const std::uint32_t size, std::uint32_t& value,
             cpu::MemoryFault& fault) override {
-    if (is_ram_configuration_register(physical_address)) {
+    if (is_ram_controller_register(physical_address)) {
       return ram_controller_->read(state, physical_address, size, value, fault);
     }
     if (is_kirk_aperture(physical_address, size)) {
@@ -44,13 +48,28 @@ class BootPeripherals final : public MmioDevice {
   bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
              const std::uint32_t size, const std::uint32_t value,
              cpu::MemoryFault& fault) override {
-    if (is_ram_configuration_register(physical_address)) {
+    if (is_ram_controller_register(physical_address)) {
       return ram_controller_->write(state, physical_address, size, value, fault);
     }
     if (is_kirk_aperture(physical_address, size)) {
       return kirk_->write(state, physical_address, size, value, fault);
     }
     return reject(physical_address, "unsupported boot peripheral register", fault);
+  }
+
+  [[nodiscard]] bool qualify_main_ram_cpu_access(
+      const cpu::CpuState& state, const std::uint32_t physical_address,
+      const std::uint32_t size, const MainRamAccessKind kind,
+      cpu::MemoryFault& fault) const override {
+    return ram_controller_->qualify_main_ram_cpu_access(
+        state, physical_address, size, kind, fault);
+  }
+
+  [[nodiscard]] bool qualify_main_ram_device_access(
+      const std::uint32_t physical_address, const std::uint32_t size,
+      const DeviceBusMaster master, cpu::MemoryFault& fault) const override {
+    return ram_controller_->qualify_main_ram_device_access(
+        physical_address, size, master, fault);
   }
 
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
@@ -65,17 +84,25 @@ class BootPeripherals final : public MmioDevice {
     append_u32(output, 1U);
     append_child(output, 'K', kirk);
     append_child(output, 'R', ram);
+    if (route_ram_protection_registers_) {
+      output.insert(output.end(), {'P', 'R', 'O', 'T', 'R', 'O', 'U', 'T'});
+      output.push_back(1U);
+    }
     return output;
   }
 
  private:
   static constexpr std::uint32_t kRamConfigurationPhysicalAddress = 0x1c100040U;
+  static constexpr std::uint32_t kRamProtectionPhysicalBase = 0x1c000000U;
   static constexpr std::uint32_t kKirkPhysicalBase = 0x1de00000U;
   static constexpr std::uint32_t kKirkApertureSize = 0x40U;
 
-  static bool is_ram_configuration_register(
-      const std::uint32_t physical_address) noexcept {
-    return physical_address == kRamConfigurationPhysicalAddress;
+  bool is_ram_controller_register(
+      const std::uint32_t physical_address) const noexcept {
+    if (physical_address == kRamConfigurationPhysicalAddress) return true;
+    return route_ram_protection_registers_ &&
+           physical_address >= kRamProtectionPhysicalBase &&
+           physical_address < kRamProtectionPhysicalBase + 16U;
   }
 
   static bool is_kirk_aperture(const std::uint32_t physical_address,
@@ -112,6 +139,7 @@ class BootPeripherals final : public MmioDevice {
 
   std::unique_ptr<MmioDevice> kirk_;
   std::unique_ptr<MmioDevice> ram_controller_;
+  bool route_ram_protection_registers_{};
 };
 
 }  // namespace psprecomp::memory

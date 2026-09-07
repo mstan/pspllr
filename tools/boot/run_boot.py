@@ -36,6 +36,13 @@ PERSONALIZATION_MESH2_LABEL = b"psprecomp.synthetic.kirk.mesh2.v1"
 PERSONALIZATION_XOR0_OFFSET = 0x12058
 PERSONALIZATION_XOR1_OFFSET = 0x12068
 PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
+MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
+STAGE3_NANDIPL_SIZE = 66016
+STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e356d56dae"
+STAGE3_NANDIPL_PATH = ROOT.parent / "dumps" / "firmware661" / "out" / "PSARDUMPER" / "stage3_nandipl_01g.bin"
+STAGE3_PROTECTION_STORES = (0x27C8, 0x27D8, 0x27E8, 0x27F8)
+STAGE3_PROTECTION_STORE_WORDS = (0xAC2B0000, 0xAC2B0004, 0xAC2B0008, 0xAC2B000C)
+
 
 
 def wire_string(value: str) -> str:
@@ -68,6 +75,44 @@ def check_u32(value: int, name: str) -> int:
     if not 0 <= value <= 0xFFFFFFFF:
         raise ValueError(f"{name} must be a 32-bit value")
     return value
+
+
+def validate_stage3_memory_protection_profile() -> dict[str, Any]:
+    if not STAGE3_NANDIPL_PATH.is_file():
+        return {
+            "path": STAGE3_NANDIPL_PATH.as_posix(),
+            "available": False,
+            "sha256": STAGE3_NANDIPL_SHA256,
+            "size": STAGE3_NANDIPL_SIZE,
+            "store_offsets": [hex32(offset) for offset in STAGE3_PROTECTION_STORES],
+            "store_values": ["0xcccccccc"] * 4,
+            "boundary": (
+                "stage3 artifact not present locally during launcher preparation; "
+                "profile identity still pins the reviewed producer-compatible seed evidence"
+            ),
+        }
+    data = STAGE3_NANDIPL_PATH.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if len(data) != STAGE3_NANDIPL_SIZE or digest != STAGE3_NANDIPL_SHA256:
+        raise ValueError("stage3 NAND IPL memory-protection seed artifact changed")
+    for offset, expected in zip(STAGE3_PROTECTION_STORES, STAGE3_PROTECTION_STORE_WORDS):
+        if offset + 4 > len(data) or struct.unpack_from("<I", data, offset)[0] != expected:
+            raise ValueError("stage3 NAND IPL protection store map changed")
+    return {
+        "path": STAGE3_NANDIPL_PATH.as_posix(),
+        "available": True,
+        "sha256": STAGE3_NANDIPL_SHA256,
+        "size": STAGE3_NANDIPL_SIZE,
+        "store_offsets": [hex32(offset) for offset in STAGE3_PROTECTION_STORES],
+        "store_words": [hex32(word) for word in STAGE3_PROTECTION_STORE_WORDS],
+        "store_addresses": ["0xbc000000", "0xbc000004", "0xbc000008", "0xbc00000c"],
+        "store_values": ["0xcccccccc"] * 4,
+        "boundary": (
+            "static decode of 01g 6.61 stage3 NAND IPL bytes; producer-compatible "
+            "seed evidence for entered stage3 routine, not a complete previous-stage "
+            "transfer, reset, or live-table claim"
+        ),
+    }
 
 
 def read_reboot_image(flash0: Path) -> tuple[Path, bytes]:
@@ -601,6 +646,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     icache_index_profile = getattr(args, "icache_index_profile", None)
     if icache_index_profile not in (None, "psp-1000-hw-icache-index-20260906"):
         raise ValueError("unsupported I-cache index hardware profile")
+    memory_protection_profile = getattr(args, "memory_protection_profile", None)
+    if memory_protection_profile not in (None, MEMORY_PROTECTION_PROFILE):
+        raise ValueError("unsupported memory protection profile")
+    if memory_protection_profile is not None and ram_configuration is None:
+        raise ValueError("--memory-protection-profile requires --ram-configuration-seed")
+    memory_protection = None
+    if memory_protection_profile is not None:
+        memory_protection = validate_stage3_memory_protection_profile()
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
     elif args.recipe == "reboot-producer":
@@ -678,6 +731,22 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(ram_configuration_seed=hex32(ram_configuration), ram_configuration_evidence=evidence)
         write_json(evidence_path, record)
+    if memory_protection is not None:
+        evidence = (
+            "stage3 NAND IPL 01g/6.61 producer-compatible seed: "
+            f"SHA256 {STAGE3_NANDIPL_SHA256}; four 0xCCCCCCCC writes to "
+            "0xBC000000/4/8/C at offsets 0x27C8/0x27D8/0x27E8/0x27F8; "
+            "entered stage3 routine evidence only, previous-stage transfer not proven, "
+            "not reset/live table"
+        )
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"memory_protection_profile {wire_string(memory_protection_profile)} {wire_string(evidence)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(memory_protection_profile=memory_protection_profile,
+                      memory_protection_evidence=evidence,
+                      memory_protection_stage3=memory_protection)
+        write_json(evidence_path, record)
     if static is not None:
         line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
                 f"{static['command1_latency_cycles']} 32 {static['sha256']} "
@@ -723,6 +792,8 @@ def main() -> int:
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--ram-configuration-seed", type=parse_int,
                         help="Explicit 01g RAM mode-1 word; 0x30000001 matches current PSP snapshots, not reset state")
+    parser.add_argument("--memory-protection-profile", choices=[MEMORY_PROTECTION_PROFILE],
+                        help="Admit the stage3-derived Main/kernel C/F memory-protection table profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -792,6 +863,10 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "ram_configuration_seed" in evidence:
             for key in ("ram_configuration_seed", "ram_configuration_evidence"):
+                run_identity[key] = evidence[key]
+        if "memory_protection_profile" in evidence:
+            for key in ("memory_protection_profile", "memory_protection_evidence",
+                        "memory_protection_stage3"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

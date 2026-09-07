@@ -20,7 +20,40 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Current executable checkpoint
+## Latest protection-controller checkpoint (2026-09-07)
+
+The command below extends the earlier checkpoint with
+`-MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1` and uses output
+`build-recovery/boot-ddr-protection-root`. The real firmware executes
+**8,769,396 steps**, programs protection words C,C,F,F, and stops at
+`0x8800a4b4 / 0xac310048`: SysMem attempts `SW 1` to `0xbc000048`.
+The source register is `s1`; the legacy trace value for a rejected store is
+zero and must not be mistaken for the attempted value. Eight KIRK transactions
+still complete with the same independent CMD1 oracle below. No frame exists.
+
+The optional profile seeds four C words from the
+[entered stage3 routine](MEMORY_CONTROLLER_STAGE3_RESEARCH.md). It checks Main
+kernel C/F accesses and identifies KIRK DMA separately. KIRK permission is a
+source-compatible inference, pending the owned-buffer physical experiment.
+User, ME and generic DMA in the covered 8 MiB remain unqualified. The report
+records initial/current words, source identities and this limitation.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-ddr-protection-root
+```
+
+Root independently reviewed the GPT-5.5/high changes, repaired span validation
+and the host-installation/DMA distinction, and added cache-visibility, stale
+lease, rejected-state and native device-integration checks. The normal build
+and all **76 active tests** passed (`build-recovery/ddr-root-fullsuite.log`,
+101.92 seconds; manual matrix disabled). Report SHA-256 is
+`82f02cefd2d0d0454576c9c1cded509a2d3301854ae38d732f79afdc77d3f673`;
+native executable SHA-256 is
+`914e4e5a41e035fc07ad64468000865f3127a4d6dc340aa98d6ccdddc42cc0a0`.
+The report repeats byte for byte. Omitting the new profile reproduces the
+previous report and SHA-256 below exactly.
+
+## Earlier RAM-configuration checkpoint
 
 The SHIPPING `psp-runtime` executable composes the shared interpreter,
 scheduler, locked 01g/6.61 profile and functional `MachineMemory`. It does not

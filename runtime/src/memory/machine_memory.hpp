@@ -405,17 +405,21 @@ class MachineMemory final : public cpu::Memory {
   [[nodiscard]] bool admission_receipts_available() const noexcept;
 
   bool device_read(std::uint32_t physical_address, std::uint32_t size,
-                   std::uint32_t& value, cpu::MemoryFault& fault) const;
+                   std::uint32_t& value, cpu::MemoryFault& fault,
+                   DeviceBusMaster master = DeviceBusMaster::Generic) const;
   bool device_write(std::uint32_t physical_address, std::uint32_t value,
-                    std::uint32_t size, cpu::MemoryFault& fault);
+                    std::uint32_t size, cpu::MemoryFault& fault,
+                    DeviceBusMaster master = DeviceBusMaster::Generic);
   bool device_write_bytes(std::uint32_t physical_address,
                           const std::vector<std::uint8_t>& bytes,
-                          cpu::MemoryFault& fault);
-  // Non-mutating preflight for the qualified KIRK DMA domains: Main RAM and
+                          cpu::MemoryFault& fault,
+                          DeviceBusMaster master = DeviceBusMaster::Generic);
+  // Non-mutating preflight for the qualified device DMA domains: Main RAM and
   // explicit post-IPL data. VRAM, MMIO and CPU aliases are outside this scope.
-  [[nodiscard]] bool device_dma_span_supported(std::uint32_t physical_address,
-                                              std::uint32_t size,
-                                              cpu::MemoryFault& fault) const;
+  [[nodiscard]] bool device_dma_span_supported(
+      std::uint32_t physical_address, std::uint32_t size,
+      cpu::MemoryFault& fault,
+      DeviceBusMaster master = DeviceBusMaster::Generic) const;
 
   [[nodiscard]] const std::vector<std::uint8_t>& physical_ram() const noexcept;
   [[nodiscard]] const std::vector<std::uint8_t>& physical_vram() const noexcept;

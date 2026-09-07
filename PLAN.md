@@ -23,6 +23,18 @@ writes with real memory-access effects and explicit initial-state assumptions.
 Unresolved assumptions stay explicit in the
 [physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
 
+**2026-09-07: the opt-in protection profile now advances the real producer to
+8,769,396 steps. SysMem programs C,C,F,F through the actual controller, then
+stops at SW1 to `0xbc000048`, PC `0x8800a4b4`. All eight KIRK events and the
+independent payload oracle remain unchanged. Root passed all 76 active tests
+and reproduced both the new report and the prior unprofiled report byte for
+byte.** The stage3 four-C seed is producer-compatible evidence, not a proven
+previous-stage transfer. KIRK C/F access is explicitly a source-compatible
+inference; an owned-buffer physical probe is being prepared. The next bounded
+work is the no-extended-partition startup write and adjacent controller
+reassertions. XMB remains incomplete. See
+[stage3 evidence and limits](docs/MEMORY_CONTROLLER_STAGE3_RESEARCH.md).
+
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.
 Broad XMB feature completion and native-speed audiovisual polish do not block

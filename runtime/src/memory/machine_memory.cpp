@@ -609,6 +609,31 @@ struct MachineMemory::Impl final {
     return true;
   }
 
+  bool qualify_main_ram_cpu_access(const cpu::CpuState& state,
+                                   const std::uint32_t physical_address,
+                                   const std::uint32_t size,
+                                   const MainRamAccessKind kind,
+                                   cpu::MemoryFault& fault) const {
+    if (mmio == nullptr) {
+      fault = {};
+      return true;
+    }
+    return mmio->qualify_main_ram_cpu_access(state, physical_address, size,
+                                             kind, fault);
+  }
+
+  bool qualify_main_ram_device_access(const std::uint32_t physical_address,
+                                      const std::uint32_t size,
+                                      const DeviceBusMaster master,
+                                      cpu::MemoryFault& fault) const {
+    if (mmio == nullptr) {
+      fault = {};
+      return true;
+    }
+    return mmio->qualify_main_ram_device_access(physical_address, size, master,
+                                                fault);
+  }
+
   std::vector<std::uint8_t>& backing(
       const std::uint32_t canonical_address) noexcept {
     return canonical_address >= kMainRamPhysicalBase ? ram : vram;
@@ -1016,7 +1041,15 @@ std::optional<std::uint32_t> MachineMemory::cached_main_ram_span_offset(
   const auto mode = *privilege == cpu::PrivilegeMode::Kernel
                         ? machine::PrivilegeMode::Kernel
                         : machine::PrivilegeMode::User;
-  return impl_->map.cached_main_ram_span_offset(address, size, mode);
+  const auto offset = impl_->map.cached_main_ram_span_offset(address, size, mode);
+  if (!offset.has_value()) return std::nullopt;
+  cpu::MemoryFault fault;
+  if (!impl_->qualify_main_ram_cpu_access(
+          state, kMainRamPhysicalBase + *offset, size,
+          MainRamAccessKind::CpuDataRead, fault)) {
+    return std::nullopt;
+  }
+  return offset;
 }
 
 cpu::MemoryCapabilityStatus MachineMemory::begin_dispatch(
@@ -1161,6 +1194,15 @@ cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_store_lease(
       final.physical_address != first.physical_address + size - 1U) {
     impl_->revoke_lease();
     return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  {
+    cpu::MemoryFault fault;
+    if (!impl_->qualify_main_ram_cpu_access(
+            state, first.physical_address, size, MainRamAccessKind::CpuDataWrite,
+            fault)) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
   }
 
   auto& cache = impl_->caches(state.core).data;
@@ -1331,6 +1373,16 @@ cpu::MemoryCapabilityStatus MachineMemory::commit_cached_store_lease(
       cache.set_generations[set_index] != encoded[13]) {
     return reject();
   }
+  {
+    cpu::CpuState dispatch_state(impl_->dispatch_core);
+    dispatch_state.set_base_privilege(impl_->dispatch_privilege);
+    cpu::MemoryFault fault;
+    if (!impl_->qualify_main_ram_cpu_access(
+            dispatch_state, canonical, size, MainRamAccessKind::CpuDataWrite,
+            fault)) {
+      return reject();
+    }
+  }
   auto& line = cache.sets[set_index][way_index];
   const auto offset = static_cast<std::size_t>(canonical) %
                       cache.geometry.line_size;
@@ -1412,6 +1464,15 @@ cpu::MemoryCapabilityStatus MachineMemory::acquire_cached_load_lease(
       final.physical_address != first.physical_address + size - 1U) {
     impl_->revoke_lease();
     return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  {
+    cpu::MemoryFault fault;
+    if (!impl_->qualify_main_ram_cpu_access(
+            state, first.physical_address, size, MainRamAccessKind::CpuDataRead,
+            fault)) {
+      impl_->revoke_lease();
+      return cpu::MemoryCapabilityStatus::Unsupported;
+    }
   }
 
   auto& cache = impl_->caches(state.core).data;
@@ -1555,6 +1616,16 @@ cpu::MemoryCapabilityStatus MachineMemory::read_cached_load_lease(
       cache.set_generations[set_index] == 0U ||
       cache.set_generations[set_index] != encoded[13]) {
     return reject();
+  }
+  {
+    cpu::CpuState dispatch_state(impl_->dispatch_core);
+    dispatch_state.set_base_privilege(impl_->dispatch_privilege);
+    cpu::MemoryFault fault;
+    if (!impl_->qualify_main_ram_cpu_access(
+            dispatch_state, canonical, size, MainRamAccessKind::CpuDataRead,
+            fault)) {
+      return reject();
+    }
   }
   auto& line = cache.sets[set_index][way_index];
   const auto offset = static_cast<std::size_t>(canonical) %
@@ -1986,6 +2057,11 @@ bool MachineMemory::preflight_local_llsc(
              "local LL/SC is qualified only for cached Main RAM"};
     return false;
   }
+  if (!impl_->qualify_main_ram_cpu_access(
+          state, Impl::canonical_address(first), 4U,
+          MainRamAccessKind::CpuDataWrite, fault)) {
+    return false;
+  }
   return true;
 }
 
@@ -2029,6 +2105,12 @@ bool MachineMemory::load_u32x4(
   if (!impl_->translate_span(state, address, 16U, translation, fault)) {
     return false;
   }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, 16U,
+          MainRamAccessKind::CpuDataRead, fault)) {
+    return false;
+  }
   std::array<std::uint32_t, 4> loaded{};
   if (translation.cache_policy == machine::CachePolicy::Uncached) {
     for (std::uint32_t index = 0U; index < 4U; ++index) {
@@ -2062,6 +2144,12 @@ bool MachineMemory::store_u32x4(
   if (boot_status != Impl::PostIplWindowRangeStatus::Outside) return false;
   machine::AddressTranslation translation{};
   if (!impl_->translate_span(state, address, 16U, translation, fault)) {
+    return false;
+  }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, 16U,
+          MainRamAccessKind::CpuDataWrite, fault)) {
     return false;
   }
   if (translation.cache_policy == machine::CachePolicy::Uncached) {
@@ -2117,6 +2205,12 @@ bool MachineMemory::load_u32x4_masked(
   machine::AddressTranslation translation{};
   if (!impl_->translate_span(
           state, first_address, span_size, translation, fault)) {
+    return false;
+  }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, span_size,
+          MainRamAccessKind::CpuDataRead, fault)) {
     return false;
   }
   auto loaded = values;
@@ -2178,6 +2272,12 @@ bool MachineMemory::store_u32x4_masked(
           state, first_address, span_size, translation, fault)) {
     return false;
   }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, span_size,
+          MainRamAccessKind::CpuDataWrite, fault)) {
+    return false;
+  }
   if (translation.cache_policy == machine::CachePolicy::Uncached) {
     for (std::uint32_t index = first; index <= last; ++index) {
       if ((word_mask & (1U << index)) == 0U) continue;
@@ -2222,6 +2322,15 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
   }
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
+    return false;
+  }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, size,
+          kind == CpuReadKind::Instruction
+              ? MainRamAccessKind::CpuInstructionFetch
+              : MainRamAccessKind::CpuDataRead,
+          fault)) {
     return false;
   }
   if (translation.region == machine::PhysicalRegion::Mmio) {
@@ -2272,6 +2381,12 @@ bool MachineMemory::cpu_write(const cpu::CpuState& state,
   }
   machine::AddressTranslation translation{};
   if (!impl_->translate(state, virtual_address, size, translation, fault)) {
+    return false;
+  }
+  if (translation.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, translation.physical_address, size,
+          MainRamAccessKind::CpuDataWrite, fault)) {
     return false;
   }
   if (translation.region == machine::PhysicalRegion::Mmio) {
@@ -2353,6 +2468,12 @@ bool MachineMemory::cache_operation(const cpu::CpuState& state,
     return false;
   }
   first.physical_address = Impl::canonical_address(first);
+  if (first.region == machine::PhysicalRegion::MainRam &&
+      !impl_->qualify_main_ram_cpu_access(
+          state, first.physical_address, size,
+          MainRamAccessKind::CpuCacheOperation, fault)) {
+    return false;
+  }
   auto& caches = impl_->caches(state.core);
   auto& cache = operation == CacheOperation::InstructionInvalidate
                     ? caches.instruction
@@ -2378,6 +2499,11 @@ bool MachineMemory::cache_all(const cpu::CpuState& state,
       operation != CacheOperation::InstructionInvalidate) {
     fault = {cpu::MemoryFaultKind::BusError, kMainRamPhysicalBase,
              "cache operation selector is unsupported"};
+    return false;
+  }
+  if (!impl_->qualify_main_ram_cpu_access(
+          state, kMainRamPhysicalBase, 0x00800000U,
+          MainRamAccessKind::CpuCacheOperation, fault)) {
     return false;
   }
   auto& caches = impl_->caches(state.core);
@@ -2736,7 +2862,8 @@ bool MachineMemory::admission_receipts_available() const noexcept {
 bool MachineMemory::device_read(const std::uint32_t physical_address,
                                 const std::uint32_t size,
                                 std::uint32_t& value,
-                                cpu::MemoryFault& fault) const {
+                                cpu::MemoryFault& fault,
+                                const DeviceBusMaster master) const {
   impl_->revoke_captured_fetch();
   fault = {};
   std::uint32_t boot_offset = 0U;
@@ -2762,6 +2889,11 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
     }
     return false;
   }
+  if (canonical >= kMainRamPhysicalBase &&
+      !impl_->qualify_main_ram_device_access(
+          canonical, size, master, fault)) {
+    return false;
+  }
   impl_->revoke_dispatch();
   value = impl_->bus_read(canonical, size);
   return true;
@@ -2770,7 +2902,8 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
 bool MachineMemory::device_write(const std::uint32_t physical_address,
                                  const std::uint32_t value,
                                  const std::uint32_t size,
-                                 cpu::MemoryFault& fault) {
+                                 cpu::MemoryFault& fault,
+                                 const DeviceBusMaster master) {
   impl_->revoke_captured_fetch();
   fault = {};
   std::uint32_t boot_offset = 0U;
@@ -2796,6 +2929,11 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
     }
     return false;
   }
+  if (canonical >= kMainRamPhysicalBase &&
+      !impl_->qualify_main_ram_device_access(
+          canonical, size, master, fault)) {
+    return false;
+  }
   impl_->revoke_dispatch();
   impl_->bus_write(canonical, value, size);
   return true;
@@ -2803,7 +2941,8 @@ bool MachineMemory::device_write(const std::uint32_t physical_address,
 
 bool MachineMemory::device_write_bytes(
     const std::uint32_t physical_address,
-    const std::vector<std::uint8_t>& bytes, cpu::MemoryFault& fault) {
+    const std::vector<std::uint8_t>& bytes, cpu::MemoryFault& fault,
+    const DeviceBusMaster master) {
   impl_->revoke_captured_fetch();
   fault = {};
   if (bytes.empty()) return true;
@@ -2830,6 +2969,12 @@ bool MachineMemory::device_write_bytes(
                              fault)) {
     return false;
   }
+  if (canonical >= kMainRamPhysicalBase &&
+      !impl_->qualify_main_ram_device_access(
+          canonical, static_cast<std::uint32_t>(bytes.size()),
+          master, fault)) {
+    return false;
+  }
   impl_->revoke_dispatch();
   auto& backing = impl_->backing(canonical);
   const auto offset = Impl::backing_offset(canonical);
@@ -2839,7 +2984,7 @@ bool MachineMemory::device_write_bytes(
 
 bool MachineMemory::device_dma_span_supported(
     const std::uint32_t physical_address, const std::uint32_t size,
-    cpu::MemoryFault& fault) const {
+    cpu::MemoryFault& fault, const DeviceBusMaster master) const {
   fault = {};
   const auto begin = static_cast<std::uint64_t>(physical_address);
   const auto end = begin + static_cast<std::uint64_t>(size);
@@ -2859,7 +3004,10 @@ bool MachineMemory::device_dma_span_supported(
 
   const auto main_begin = static_cast<std::uint64_t>(kMainRamPhysicalBase);
   const auto main_end = main_begin + impl_->ram.size();
-  if (begin >= main_begin && end <= main_end) return true;
+  if (begin >= main_begin && end <= main_end) {
+    return impl_->qualify_main_ram_device_access(
+        physical_address, size, master, fault);
+  }
   if (begin < main_end && end > main_begin) {
     fault = {cpu::MemoryFaultKind::BusError, physical_address,
              "device DMA span crosses the Main RAM extent"};

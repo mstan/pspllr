@@ -273,7 +273,7 @@ bool KirkDevice::dma_range(const std::uint32_t physical_address,
   if (memory_ == nullptr) {
     return reject(physical_address, "KIRK device is not bound to MachineMemory", fault);
   }
-  return memory_->device_dma_span_supported(physical_address, size, fault);
+  return memory_->device_dma_span_supported(physical_address, size, fault, memory::DeviceBusMaster::Kirk);
 }
 
 bool KirkDevice::read_physical_bytes(const std::uint32_t physical_address,
@@ -286,7 +286,7 @@ bool KirkDevice::read_physical_bytes(const std::uint32_t physical_address,
   std::vector<std::uint8_t> local(size);
   for (std::uint32_t offset = 0U; offset < size; ++offset) {
     std::uint32_t value = 0U;
-    if (!memory_->device_read(physical_address + offset, 1U, value, fault)) {
+    if (!memory_->device_read(physical_address + offset, 1U, value, fault, memory::DeviceBusMaster::Kirk)) {
       return false;
     }
     local[offset] = static_cast<std::uint8_t>(value);
@@ -720,7 +720,8 @@ void KirkDevice::complete_pending_command() noexcept {
   bool write_ok = true;
   if (!pending_->output.empty()) {
     write_ok = memory_->device_write_bytes(pending_->destination,
-                                           pending_->output, fault);
+                                           pending_->output, fault,
+                                           memory::DeviceBusMaster::Kirk);
   }
   if (write_ok) {
     last_completed_ = KirkTransactionReport{pending_->transaction_id,
