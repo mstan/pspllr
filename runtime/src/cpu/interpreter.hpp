@@ -180,6 +180,14 @@ class Memory {
       MemoryBarrierReason) noexcept {
     return MemoryCapabilityStatus::Unsupported;
   }
+  // Optional instruction-facing CACHE operation. The default is deliberately
+  // unavailable: the interpreter still performs the pre-effect ordering
+  // barrier, then preserves the historical fail-closed diagnostic for
+  // Unsupported until a memory implementation admits one exact selector.
+  [[nodiscard]] virtual MemoryCapabilityStatus execute_cache_instruction(
+      const CpuState&, std::uint32_t, std::uint32_t, MemoryFault&) {
+    return MemoryCapabilityStatus::Unsupported;
+  }
   // Local LL/SC is only qualified for memory domains that can preserve the
   // existing same-agent reservation contract. The default admits legacy test
   // memories; authoritative memories override it to reject unsupported

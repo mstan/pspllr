@@ -472,20 +472,37 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
       }
       linear_advance(state, old_next_pc);
       break;
-    case allegrex::InstructionId::kCache:
-      // CACHE is an ordering boundary even though selector, geometry, and
-      // cross-agent effects remain unimplemented. Surrender runtime authority
-      // before the fail-closed guest result so no compiled or scheduler effect
+    case allegrex::InstructionId::kCache: {
+      // CACHE is an ordering boundary before any selector-specific effect.
+      // Surrender runtime authority first so no compiled or scheduler effect
       // can observe a post-CACHE state that was never semantically admitted.
+      const std::uint32_t selector = decoded.operands[1].raw;
+      const std::uint32_t address =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw)) +
+          static_cast<std::uint32_t>(decoded.operands[2].signed_value);
       if (memory.dispatch_barrier(MemoryBarrierReason::CacheOperation) !=
           MemoryCapabilityStatus::Success) {
         return fault(state, FaultKind::MemoryBarrierRejected, word, state.pc,
                      "CACHE ordering barrier was rejected", decoded.diagnostic);
       }
+      const auto cache_status = memory.execute_cache_instruction(
+          state, selector, address, memory_fault);
+      if (cache_status == MemoryCapabilityStatus::Success) {
+        linear_advance(state, old_next_pc);
+        break;
+      }
+      if (cache_status == MemoryCapabilityStatus::Rejected) {
+        const auto message = memory_fault.message.empty()
+                                 ? "CACHE operation was rejected by memory"
+                                 : memory_fault.message;
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     message, decoded.diagnostic);
+      }
       return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
                    "CACHE selector/geometry/cross-agent behavior is pending "
                    "HW-CACHE-001/HW-CACHE-002",
                    decoded.diagnostic);
+    }
     case allegrex::InstructionId::kMfic:
     case allegrex::InstructionId::kMtic: {
       if (state.core != CoreId::Main) {

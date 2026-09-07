@@ -314,10 +314,35 @@ class SparseMemory final : public pcpu::Memory {
     return barrier_result;
   }
 
+  pcpu::MemoryCapabilityStatus execute_cache_instruction(
+      const pcpu::CpuState&, const std::uint32_t selector,
+      const std::uint32_t address, pcpu::MemoryFault& fault) override {
+    ++cache_instruction_calls;
+    last_cache_selector = selector;
+    last_cache_address = address;
+    cache_instruction_saw_preceding_barrier =
+        !barrier_reasons.empty() &&
+        barrier_reasons.back() == pcpu::MemoryBarrierReason::CacheOperation;
+    if (cache_instruction_result == pcpu::MemoryCapabilityStatus::Rejected) {
+      fault = {pcpu::MemoryFaultKind::BusError, address,
+               cache_instruction_rejection_message};
+    } else {
+      fault = {};
+    }
+    return cache_instruction_result;
+  }
+
   pcpu::MemoryCapabilityStatus barrier_result{
       pcpu::MemoryCapabilityStatus::Success};
   std::size_t barrier_count{};
   std::vector<pcpu::MemoryBarrierReason> barrier_reasons;
+  pcpu::MemoryCapabilityStatus cache_instruction_result{
+      pcpu::MemoryCapabilityStatus::Unsupported};
+  std::size_t cache_instruction_calls{};
+  std::uint32_t last_cache_selector{};
+  std::uint32_t last_cache_address{};
+  bool cache_instruction_saw_preceding_barrier{};
+  std::string cache_instruction_rejection_message{"synthetic cache rejection"};
   std::size_t masked_load_calls{};
   std::size_t masked_store_calls{};
   std::uint32_t last_masked_address{};
@@ -676,13 +701,16 @@ void test_fail_closed_decode_and_delay_control() {
         "unknown instruction was not a pre-effect structured fault");
 
   // LL/SC were promoted to executable (HW-CPU-002-LLSC-001/-002). CACHE has
-  // only an executable fail-closed ordering binding: selector, cache-state,
-  // and cross-agent behavior remain HW-gated and it cannot retire.
+  // only an executable ordering binding here: selector, cache-state, and
+  // cross-agent behavior remain HW-gated unless a memory backend explicitly
+  // admits one exact operation.
   memory.put_word(0x3004U, i_word(0x2FU, 0U, 8U, 0U));
   pcpu::CpuState metadata(pcpu::CoreId::Main, 0x3004U);
   check(interpreter.step(metadata, memory).status == pcpu::StepStatus::Faulted &&
-            metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
-        "fail-closed CACHE instruction passed the execution gate");
+            metadata.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+            metadata.fault.message.find("HW-CACHE-001/HW-CACHE-002") !=
+                std::string::npos,
+        "unsupported CACHE instruction lost its historical diagnostic");
 
   memory.put_word(0x3014U, 0x460208C0U);  // add.s f3,f1,f2: gated.
   pcpu::CpuState blocked_cop1(pcpu::CoreId::Main, 0x3014U);
@@ -834,8 +862,56 @@ void test_cache_fail_closed_ordering() {
                   std::string::npos &&
               memory.barrier_reasons ==
                   std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier &&
+              memory.last_cache_selector == 0x1fU &&
+              memory.last_cache_address == 0x08803ffcU &&
               pcpu::same_cpu_state(architectural_after, before),
           "CACHE did not invoke exactly one pre-effect fail-closed barrier");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 8U);
+    memory.put_word(base, i_word(0x2fU, 8U, 0x14U, -16));
+    memory.cache_instruction_result = pcpu::MemoryCapabilityStatus::Success;
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, 8U);
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              state.pc == base + 4U && state.next_pc == base + 8U &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier &&
+              memory.last_cache_selector == 0x14U &&
+              memory.last_cache_address == 0xfffffff8U,
+          "successful CACHE capability did not retire with raw selector or wrapped EA");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 8U);
+    memory.put_word(base, cache);
+    memory.cache_instruction_result = pcpu::MemoryCapabilityStatus::Rejected;
+    memory.cache_instruction_rejection_message = "synthetic cache rejection with details";
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.write_gpr(8U, 0x08804000U);
+    const auto before = state;
+    const auto result = interpreter.step(state, memory);
+    auto architectural_after = state;
+    architectural_after.fault = before.fault;
+    architectural_after.runnable = before.runnable;
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find("synthetic cache rejection with details") !=
+                  std::string::npos &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier &&
+              pcpu::same_cpu_state(architectural_after, before),
+          "rejected CACHE capability did not preserve frontier and diagnostic");
   }
 
   {
@@ -856,10 +932,33 @@ void test_cache_fail_closed_ordering() {
               state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
               memory.barrier_reasons ==
                   std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier &&
               state.pc == base + 4U && state.next_pc == base + 12U &&
               state.in_delay_slot && state.delay_slot_owner_pc == base &&
               pcpu::same_cpu_state(architectural_after, before),
-          "delay-slot CACHE retired or damaged its coherent delay frontier");
+          "delay-slot CACHE unsupported path damaged its coherent frontier");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 0x20U);
+    memory.put_word(base, beq(0U, 0U, 2));
+    memory.put_word(base + 4U, cache);
+    memory.cache_instruction_result = pcpu::MemoryCapabilityStatus::Success;
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.in_delay_slot && state.delay_slot_owner_pc == base,
+          "successful CACHE delay-slot setup did not enter the delay frontier");
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Retired &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier &&
+              state.pc == base + 12U && state.next_pc == base + 16U &&
+              !state.in_delay_slot && state.delay_slot_owner_pc == 0U,
+          "successful delay-slot CACHE did not retire through the branch frontier");
   }
 
   {
@@ -877,8 +976,9 @@ void test_cache_fail_closed_ordering() {
               state.fault.kind == pcpu::FaultKind::MemoryBarrierRejected &&
               memory.barrier_reasons ==
                   std::vector{pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 0U &&
               pcpu::same_cpu_state(architectural_after, before),
-          "rejected CACHE barrier changed guest state before retry");
+          "rejected CACHE barrier changed guest state or called the operation");
     memory.barrier_result = pcpu::MemoryCapabilityStatus::Success;
     state.runnable = true;
     state.fault = {};
@@ -888,6 +988,29 @@ void test_cache_fail_closed_ordering() {
                   std::vector{pcpu::MemoryBarrierReason::CacheOperation,
                               pcpu::MemoryBarrierReason::CacheOperation},
           "CACHE barrier rejection was not retryable at the same instruction");
+  }
+
+  {
+    SparseMemory memory;
+    memory.map_zero(base, 4U);
+    memory.put_word(base, cache);
+    memory.barrier_result = pcpu::MemoryCapabilityStatus::Rejected;
+    auto main = psp_process_main(base);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 90U);
+    BoundaryHooks hooks;
+    pcpu::InstructionTiming timing;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, &hooks);
+    check(result.reason == pcpu::StopReason::BarrierRejected &&
+              result.events == 0U && result.instructions == 0U &&
+              main.pc == base && main.retired_cycles == 0U &&
+              memory.barrier_reasons ==
+                  std::vector{pcpu::MemoryBarrierReason::ScheduledEvent} &&
+              memory.cache_instruction_calls == 0U,
+          "rejected due-event barrier reached the CACHE operation");
   }
 
   {
@@ -908,7 +1031,9 @@ void test_cache_fail_closed_ordering() {
               main.retired_cycles == 0U &&
               memory.barrier_reasons ==
                   std::vector{pcpu::MemoryBarrierReason::ScheduledEvent,
-                              pcpu::MemoryBarrierReason::CacheOperation},
+                              pcpu::MemoryBarrierReason::CacheOperation} &&
+              memory.cache_instruction_calls == 1U &&
+              memory.cache_instruction_saw_preceding_barrier,
           "due event did not preempt CACHE before its ordering barrier");
   }
 
@@ -934,7 +1059,8 @@ void test_cache_fail_closed_ordering() {
               main.cop0.epc == base && main.pc == handler + 4U &&
               main.read_gpr(2U) == 7U &&
               memory.barrier_reasons ==
-                  std::vector{pcpu::MemoryBarrierReason::InterruptAdmission},
+                  std::vector{pcpu::MemoryBarrierReason::InterruptAdmission} &&
+              memory.cache_instruction_calls == 0U,
           "eligible interrupt did not preempt CACHE before its barrier");
   }
 }
