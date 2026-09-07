@@ -256,6 +256,7 @@ struct MachineMemory::Impl final {
             cache_profile.media_engine_geometry_pinned),
         main_index_writeback_invalidate_policy(
             cache_profile.main_index_writeback_invalidate_policy),
+        main_create_dirty_policy(cache_profile.main_create_dirty_policy),
         mmio(std::move(devices)),
         post_ipl_boot_data_window(
             boot_data_window_config.has_value()
@@ -304,6 +305,8 @@ struct MachineMemory::Impl final {
   bool media_engine_geometry_pinned{};
   CacheIndexWritebackInvalidatePolicy main_index_writeback_invalidate_policy{
       CacheIndexWritebackInvalidatePolicy::Unsupported};
+  CacheCreateDirtyPolicy main_create_dirty_policy{
+      CacheCreateDirtyPolicy::Unsupported};
   std::unique_ptr<MmioDevice> mmio;
   std::optional<PostIplBootDataWindowState> post_ipl_boot_data_window;
   struct InstalledRange final {
@@ -876,6 +879,42 @@ struct MachineMemory::Impl final {
     selected->dirty = false;
     bump_set_generation(main.data, set_index);
     return true;
+  }
+
+  void execute_retain_selected_line_create_dirty(
+      const std::uint32_t physical_line_base) {
+    auto& cache = main.data;
+    const auto line_number =
+        static_cast<std::size_t>(physical_line_base) / cache.geometry.line_size;
+    const auto set_index = line_number % cache.geometry.set_count;
+    const auto tag = static_cast<std::uint32_t>(
+        line_number / cache.geometry.set_count);
+    auto& set = cache.sets[set_index];
+    for (auto& line : set) {
+      if (line.valid && line.tag == tag) {
+        line.dirty = true;
+        line.age = next_age(cache);
+        bump_set_generation(cache, set_index);
+        return;
+      }
+    }
+    auto selected = std::find_if(set.begin(), set.end(),
+                                 [](const CacheLine& line) {
+                                   return !line.valid;
+                                 });
+    if (selected == set.end()) {
+      selected = std::min_element(
+          set.begin(), set.end(),
+          [](const CacheLine& left, const CacheLine& right) {
+            return left.age < right.age;
+          });
+      writeback(cache, *selected, set_index);
+    }
+    selected->tag = tag;
+    selected->valid = true;
+    selected->dirty = true;
+    selected->age = next_age(cache);
+    bump_set_generation(cache, set_index);
   }
 };
 
@@ -1666,6 +1705,77 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
 cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     const cpu::CpuState& state, const std::uint32_t selector,
     const std::uint32_t effective_address, cpu::MemoryFault& fault) {
+  if (selector == 0x18U && impl_->main_create_dirty_policy !=
+                               CacheCreateDirtyPolicy::Unsupported) {
+    fault = {};
+    if (impl_->main_create_dirty_policy !=
+        CacheCreateDirtyPolicy::RetainSelectedLine01g) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE create-dirty policy is unsupported"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.core != cpu::CoreId::Main) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE create-dirty is qualified only for the Main core"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE create-dirty requires Main kernel privilege"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.ll_valid) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE interaction with a live LL reservation is unqualified"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto& geometry = impl_->main.data.geometry;
+    if (geometry.line_size != 64U || geometry.set_count != 128U ||
+        geometry.way_count != 2U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE create-dirty requires the pinned 01g 64-byte/128-set/2-way geometry"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto line_virtual_base =
+        effective_address &
+        ~static_cast<std::uint32_t>(geometry.line_size - 1U);
+    machine::AddressTranslation first{};
+    machine::AddressTranslation last{};
+    try {
+      first = impl_->map.translate(line_virtual_base,
+                                   machine::PrivilegeMode::Kernel);
+      last = impl_->map.translate(
+          line_virtual_base +
+              static_cast<std::uint32_t>(geometry.line_size - 1U),
+          machine::PrivilegeMode::Kernel);
+    } catch (const machine::AddressError& error) {
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(),
+               error.what()};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (first.segment != machine::VirtualSegment::K0 ||
+        last.segment != machine::VirtualSegment::K0 ||
+        first.cache_policy != machine::CachePolicy::Cached ||
+        last.cache_policy != machine::CachePolicy::Cached ||
+        first.region != machine::PhysicalRegion::MainRam ||
+        last.region != machine::PhysicalRegion::MainRam ||
+        last.physical_address != first.physical_address +
+                                     static_cast<std::uint32_t>(
+                                         geometry.line_size - 1U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE create-dirty admits only K0 Main RAM operands"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+
+    if (!impl_->begin_runtime_access(effective_address, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    impl_->revoke_dispatch();
+    impl_->execute_retain_selected_line_create_dirty(
+        Impl::canonical_address(first));
+    return cpu::MemoryCapabilityStatus::Success;
+  }
+
   if (impl_->main_index_writeback_invalidate_policy ==
       CacheIndexWritebackInvalidatePolicy::Unsupported) {
     return cpu::MemoryCapabilityStatus::Unsupported;
@@ -2718,6 +2828,14 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
     append_u32(result.control_state,
                static_cast<std::uint32_t>(
                    impl_->main_index_writeback_invalidate_policy));
+  }
+  if (impl_->main_create_dirty_policy !=
+      CacheCreateDirtyPolicy::Unsupported) {
+    append_u32(result.control_state, 0x43434450U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(
+                   impl_->main_create_dirty_policy));
   }
   if (impl_->post_ipl_boot_data_window.has_value()) {
     const auto& window = *impl_->post_ipl_boot_data_window;

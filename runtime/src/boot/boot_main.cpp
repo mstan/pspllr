@@ -189,6 +189,7 @@ struct Handoff final {
   std::optional<BootDataWindowInput> boot_data_window;
   std::optional<KirkStaticRuntime> kirk_static_runtime;
   std::string cache14_profile;
+  std::string cache18_profile;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -270,6 +271,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache14_profile);
       if (result.cache14_profile != "psp-1000-hw-cache14-20260906") {
         throw std::runtime_error("unsupported CACHE14 hardware profile");
+      }
+    } else if (key == "cache18_profile" && result.cache18_profile.empty()) {
+      fields >> std::quoted(result.cache18_profile);
+      if (result.cache18_profile != "psp-1000-hw-cache18-20260906") {
+        throw std::runtime_error("unsupported CACHE18 hardware profile");
       }
     } else if (key == "interrupt_control" && !result.interrupt_control.has_value()) {
       std::string value;
@@ -722,6 +728,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_index_writeback_invalidate_policy =
         mem::CacheIndexWritebackInvalidatePolicy::OldestValidResident01g;
   }
+  if (!handoff.cache18_profile.empty()) {
+    cache_profile.main_create_dirty_policy =
+        mem::CacheCreateDirtyPolicy::RetainSelectedLine01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -907,6 +917,14 @@ int run(Handoff handoff, const fs::path& output,
               "056f4186f9cc09980b6a6e6623cd043a9ec8e87732b95ce49525b92f440e5e4a; "
               "oldest valid resident; empty-set and selected-clean behavior are "
               "documented generalizations, not direct focused-probe observations\"";
+  }
+  if (!handoff.cache18_profile.empty()) {
+    report << ",\"cache18_profile\":" << json_string(handoff.cache18_profile)
+           << ",\"cache18_evidence\":\"HW-CACHE-018-20260906; raw SHA256 "
+              "91d5d164c056add149dd2a81d861ce7c0e124fbf4ab9327302750490abc65002; "
+              "retain selected line without fill; hit marks dirty; first invalid way "
+              "else oldest valid with dirty victim writeback; other byte offsets "
+              "and untouched reset-line bytes are documented generalizations\"";
   }
   report << ",\"initial_gprs\":[";
   for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {

@@ -134,12 +134,19 @@ enum class CacheIndexWritebackInvalidatePolicy : std::uint8_t {
   OldestValidResident01g,
 };
 
+enum class CacheCreateDirtyPolicy : std::uint8_t {
+  Unsupported,
+  RetainSelectedLine01g,
+};
+
 struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
   bool media_engine_geometry_pinned{};
   CacheIndexWritebackInvalidatePolicy main_index_writeback_invalidate_policy{
       CacheIndexWritebackInvalidatePolicy::Unsupported};
+  CacheCreateDirtyPolicy main_create_dirty_policy{
+      CacheCreateDirtyPolicy::Unsupported};
 };
 
 struct PostSealModuleSegment final {

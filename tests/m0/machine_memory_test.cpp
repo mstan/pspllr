@@ -65,6 +65,17 @@ pmem::CacheProfile cache_index_policy_profile() {
   return profile;
 }
 
+pmem::CacheProfile cache_create_dirty_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_create_dirty_policy =
+      pmem::CacheCreateDirtyPolicy::RetainSelectedLine01g;
+  return profile;
+}
+
+std::uint32_t k0_alias(const std::uint32_t physical_address) {
+  return physical_address | 0x80000000U;
+}
+
 void write_device(pmem::MachineMemory& memory, const std::uint32_t address,
                   const std::uint32_t value) {
   pcpu::MemoryFault fault;
@@ -1991,6 +2002,236 @@ void test_cache_index_writeback_invalidate_policy() {
         "unsupported CACHE14 form reached a dirty writeback effect");
 }
 
+void test_cache_create_dirty_policy_observed_row_classes() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  constexpr std::uint32_t t = pmem::kMainRamPhysicalBase + 0x10000U;
+  constexpr std::uint32_t a = t + 0x2000U;
+  constexpr std::uint32_t b = t + 0x4000U;
+  constexpr std::uint32_t x = t + 64U;
+  constexpr std::uint32_t seed_t = 0x11111111U;
+  constexpr std::uint32_t dirty_t = 0x22222222U;
+  constexpr std::uint32_t probe_t = 0x33333333U;
+  constexpr std::uint32_t seed_a = 0x44444444U;
+  constexpr std::uint32_t dirty_a = 0x55555555U;
+  constexpr std::uint32_t seed_b = 0x66666666U;
+  constexpr std::uint32_t dirty_b = 0x77777777U;
+  constexpr std::uint32_t seed_x = 0x88888888U;
+  constexpr std::uint32_t dirty_x = 0x99999999U;
+
+  const auto seed_backing = [](pmem::MachineMemory& memory) {
+    write_device(memory, t, seed_t);
+    write_device(memory, a, seed_a);
+    write_device(memory, b, seed_b);
+    write_device(memory, x, seed_x);
+  };
+  const auto execute18 = [&](pmem::MachineMemory& memory) {
+    check(memory.execute_cache_instruction(main, 0x18U, k0_alias(t) + 4U,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+  };
+  const auto writeback_target = [&](pmem::MachineMemory& memory) {
+    check(memory.cache_operation(main,
+                                 pmem::CacheOperation::DataWritebackInvalidate,
+                                 k0_alias(t), 4U, fault),
+          fault.message);
+  };
+
+  {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(read_data(memory, main, k0_alias(t)) == seed_t,
+          "CACHE18 hit-clean setup did not fill target clean");
+    execute18(memory);
+    check(read_data(memory, main, k0_alias(t)) == seed_t &&
+              read_device(memory, t) == seed_t,
+          "CACHE18 hit-clean did not retain the target bytes");
+    write_device(memory, t, probe_t);
+    writeback_target(memory);
+    check(read_device(memory, t) == seed_t,
+          "CACHE18 hit-clean did not mark the retained line dirty");
+  }
+
+  {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(memory.cpu_write(main, k0_alias(t), dirty_t, 4U, fault),
+          fault.message);
+    execute18(memory);
+    check(read_device(memory, t) == seed_t &&
+              read_data(memory, main, k0_alias(t)) == dirty_t,
+          "CACHE18 hit-dirty did not retain the dirty target line");
+    writeback_target(memory);
+    check(read_device(memory, t) == dirty_t,
+          "CACHE18 hit-dirty target was not dirty after cleanup");
+  }
+
+  {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(memory.cpu_write(main, k0_alias(a), dirty_a, 4U, fault) &&
+              memory.cpu_write(main, k0_alias(b), dirty_b, 4U, fault),
+          fault.message);
+    cache_op(memory, main, pmem::CacheOperation::DataWritebackInvalidate,
+             k0_alias(a));
+    cache_op(memory, main, pmem::CacheOperation::DataWritebackInvalidate,
+             k0_alias(b));
+    execute18(memory);
+    check(read_data(memory, main, k0_alias(t)) == dirty_a,
+          "CACHE18 did not select first logical invalid-way bytes");
+    write_device(memory, t, probe_t);
+    writeback_target(memory);
+    check(read_device(memory, t) == dirty_a,
+          "CACHE18 invalid-way retained bytes were not marked dirty");
+  }
+
+  for (const bool touch_a : {false, true}) {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(memory.cpu_write(main, k0_alias(a), dirty_a, 4U, fault) &&
+              memory.cpu_write(main, k0_alias(b), dirty_b, 4U, fault),
+          fault.message);
+    cache_op(memory, main, pmem::CacheOperation::DataWritebackInvalidate,
+             k0_alias(touch_a ? b : a));
+    if (touch_a) {
+      check(read_data(memory, main, k0_alias(a)) == dirty_a,
+            "CACHE18 one-invalid touch setup did not make A recent");
+    }
+    execute18(memory);
+    check(read_data(memory, main, k0_alias(t)) ==
+              (touch_a ? dirty_b : dirty_a),
+          "CACHE18 one-invalid case did not retain the observed selected bytes");
+  }
+
+  for (const bool touch_a_after_b : {false, true}) {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(read_data(memory, main, k0_alias(a)) == seed_a &&
+              read_data(memory, main, k0_alias(b)) == seed_b,
+          "CACHE18 full-clean setup failed");
+    if (touch_a_after_b) {
+      check(read_data(memory, main, k0_alias(a)) == seed_a,
+            "CACHE18 full-clean touch setup failed");
+    }
+    execute18(memory);
+    check(read_data(memory, main, k0_alias(t)) ==
+              (touch_a_after_b ? seed_b : seed_a),
+          "CACHE18 full-clean case did not retain oldest clean bytes");
+    write_device(memory, t, probe_t);
+    writeback_target(memory);
+    check(read_device(memory, t) == (touch_a_after_b ? seed_b : seed_a),
+          "CACHE18 full-clean retained line was not marked dirty");
+  }
+
+  for (const bool touch_a_after_b : {false, true}) {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(memory.cpu_write(main, k0_alias(a), dirty_a, 4U, fault) &&
+              memory.cpu_write(main, k0_alias(b), dirty_b, 4U, fault),
+          fault.message);
+    if (touch_a_after_b) {
+      check(read_data(memory, main, k0_alias(a)) == dirty_a,
+            "CACHE18 full-dirty touch setup failed");
+    }
+    execute18(memory);
+    const std::uint32_t selected_address = touch_a_after_b ? b : a;
+    const std::uint32_t selected_value = touch_a_after_b ? dirty_b : dirty_a;
+    check(read_device(memory, selected_address) == selected_value &&
+              read_data(memory, main, k0_alias(t)) == selected_value,
+          "CACHE18 full-dirty did not write back and retain oldest dirty bytes");
+    writeback_target(memory);
+    check(read_device(memory, t) == selected_value,
+          "CACHE18 full-dirty retained line did not write back under T tag");
+  }
+
+  {
+    pmem::MachineMemory memory(machine, cache_create_dirty_profile());
+    seed_backing(memory);
+    check(memory.cpu_write(main, k0_alias(x), dirty_x, 4U, fault),
+          fault.message);
+    execute18(memory);
+    check(read_device(memory, x) == seed_x,
+          "CACHE18 touched the off-index dirty control line");
+    cache_op(memory, main, pmem::CacheOperation::DataWritebackInvalidate,
+             k0_alias(x));
+    check(read_device(memory, x) == dirty_x,
+          "off-index dirty control setup was not actually resident and dirty");
+  }
+}
+
+void test_cache_create_dirty_policy_rejections_and_checkpoint_identity() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault{pcpu::MemoryFaultKind::BusError, 0x12345678U,
+                          "sentinel"};
+  constexpr std::uint32_t target = pmem::kMainRamPhysicalBase + 0x18000U;
+  const auto k0_target = k0_alias(target);
+
+  pmem::MachineMemory unsupported(machine, pinned_test_cache_profile());
+  check(unsupported.execute_cache_instruction(main, 0x18U, k0_target + 4U,
+                                              fault) ==
+            pcpu::MemoryCapabilityStatus::Unsupported &&
+            fault.address == 0x12345678U,
+        "default CACHE18 policy changed fault state or became active");
+
+  pmem::MachineMemory rejected(machine, cache_create_dirty_profile());
+  write_device(rejected, target, 0x01020304U);
+  check(rejected.cpu_write(main, k0_target, 0xaabbccddU, 4U, fault),
+        fault.message);
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState live_ll(pcpu::CoreId::Main);
+  live_ll.ll_valid = true;
+  live_ll.ll_address = target;
+  pmem::CacheProfile bad_geometry = cache_create_dirty_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry);
+  check(rejected.execute_cache_instruction(main, 0x03U, k0_target, fault) ==
+            pcpu::MemoryCapabilityStatus::Unsupported &&
+            rejected.execute_cache_instruction(main, 0x18U, target + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x18U,
+                                               (target | 0xA0000000U) + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(user, 0x18U, k0_target + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(me, 0x18U, k0_target + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(live_ll, 0x18U, k0_target + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            wrong_geometry.execute_cache_instruction(main, 0x18U,
+                                                     k0_target + 4U,
+                                                     fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            read_device(rejected, target) == 0x01020304U,
+        "unsupported CACHE18 form reached a dirty writeback effect");
+
+  pmem::MachineMemory default_policy(machine, pinned_test_cache_profile());
+  pmem::MachineMemory same_default(machine, pinned_test_cache_profile());
+  pmem::MachineMemory cache14_policy(machine, cache_index_policy_profile());
+  pmem::MachineMemory cache18_policy(machine, cache_create_dirty_profile());
+  pmem::MachineMemory same_cache18(machine, cache_create_dirty_profile());
+  check(default_policy.cosim_checkpoint() == same_default.cosim_checkpoint() &&
+            cache18_policy.cosim_checkpoint() ==
+                same_cache18.cosim_checkpoint() &&
+            default_policy.cosim_checkpoint() !=
+                cache18_policy.cosim_checkpoint() &&
+            cache14_policy.cosim_checkpoint() !=
+                cache18_policy.cosim_checkpoint(),
+        "CACHE18 policy identity is missing or aliases CACHE14 identity");
+}
+
+
 void test_cache_index_writeback_invalidate_checkpoint_identity() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -2029,6 +2270,8 @@ int main() {
     test_invalid_ksu_rejects_before_memory_effects();
     test_unknown_core_rejects_before_memory_effects();
     test_cache_index_writeback_invalidate_policy();
+    test_cache_create_dirty_policy_observed_row_classes();
+    test_cache_create_dirty_policy_rejections_and_checkpoint_identity();
     test_cache_index_writeback_invalidate_checkpoint_identity();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";

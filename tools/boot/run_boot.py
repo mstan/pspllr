@@ -589,6 +589,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache14_profile = getattr(args, "cache14_profile", None)
     if cache14_profile not in (None, "psp-1000-hw-cache14-20260906"):
         raise ValueError("unsupported CACHE14 hardware profile")
+    cache18_profile = getattr(args, "cache18_profile", None)
+    if cache18_profile not in (None, "psp-1000-hw-cache18-20260906"):
+        raise ValueError("unsupported CACHE18 hardware profile")
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
     elif args.recipe == "reboot-producer":
@@ -605,6 +608,18 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record["cache14_evidence"] = (
             "PSP-1000 Main hardware: oldest valid resident; empty-set and selected-clean "
             "behavior are documented generalizations, not direct focused-probe observations")
+        write_json(evidence_path, record)
+    if cache18_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache18_profile {wire_string(cache18_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache18_profile"] = cache18_profile
+        record["cache18_raw_sha256"] = "91d5d164c056add149dd2a81d861ce7c0e124fbf4ab9327302750490abc65002"
+        record["cache18_evidence"] = (
+            "PSP-1000 Main K0 hardware: retain selected bytes without fill; mark dirty; "
+            "first invalid way else oldest valid with dirty victim writeback; other byte "
+            "offsets and untouched reset-line bytes are documented generalizations")
         write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
@@ -657,6 +672,8 @@ def main() -> int:
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
+    parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
+                        help="Admit Main K0 CACHE18 using the reviewed physical retention profile")
     parser.add_argument("--kirk-latency-cycles", type=parse_int,
                         help="Required positive explicit synthetic KIRK latency for --module-input personalized")
     parser.add_argument("--kirk-static-keys", type=Path,
@@ -710,6 +727,9 @@ def main() -> int:
         }
         if "cache14_profile" in evidence:
             for key in ("cache14_profile", "cache14_raw_sha256", "cache14_evidence"):
+                run_identity[key] = evidence[key]
+        if "cache18_profile" in evidence:
+            for key in ("cache18_profile", "cache18_raw_sha256", "cache18_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

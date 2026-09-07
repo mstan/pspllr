@@ -205,6 +205,13 @@ class BootRuntimeTests(unittest.TestCase):
                 "unknown-record": self.manifest([image], extra=['nonsense "rejected"']),
                 "unknown-cache-profile": self.manifest([image], extra=['cache14_profile "unmeasured"']),
                 "empty-cache-profile": self.manifest([image], extra=['cache14_profile ""']),
+                "unknown-cache18-profile": self.manifest([image], extra=['cache18_profile "unmeasured"']),
+                "empty-cache18-profile": self.manifest([image], extra=['cache18_profile ""']),
+                "trailing-cache18-profile": self.manifest([image], extra=[
+                    'cache18_profile "psp-1000-hw-cache18-20260906" trailing']),
+                "duplicate-cache18-profile": self.manifest([image], extra=[
+                    'cache18_profile "psp-1000-hw-cache18-20260906"',
+                    'cache18_profile "psp-1000-hw-cache18-20260906"']),
                 "duplicate-cache-profile": self.manifest([image], extra=[
                     'cache14_profile "psp-1000-hw-cache14-20260906"',
                     'cache14_profile "psp-1000-hw-cache14-20260906"']),
@@ -329,6 +336,45 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["retired_instructions"], 7)
                     self.assertEqual(report["main"]["pc"], "0x0800001c")
                     self.assertNotIn("cache14_profile", report)
+
+    def test_cache18_profile_marks_retained_clean_line_dirty(self) -> None:
+        # Clean T hit; exact canonical CACHE18 displacement; mutate backing;
+        # cached T remains, and indexed writeback must overwrite the mutation.
+        payload = guest_words(
+            0x3C088800, 0x35081000, 0x3C0AA800, 0x354A1000,
+            0x8D090000, 0x250BFFC5, 0xBD78003F, 0xAD400000,
+            0x8D0C0000, 0xBD140000, 0x8D4D0000, 0,
+        )
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest, size = self.write_image(root, "image.bin", payload)
+                data_digest, data_size = self.write_image(
+                    root, "data.bin", guest_words(*([0x1234] * 16)))
+                extra = ['stop_before 0x0800002c "after CACHE18 dirty retention checks"',
+                         'cache14_profile "psp-1000-hw-cache14-20260906"']
+                if enabled:
+                    extra.append('cache18_profile "psp-1000-hw-cache18-20260906"')
+                manifest = self.manifest([
+                    self.image_record(RAM_BASE, size, digest),
+                    self.image_record(RAM_BASE + 0x1000, data_size, data_digest, "data.bin"),
+                ], extra=extra)
+                completed, output = self.invoke(root, manifest, 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["main"]["gpr"][9], "0x00001234")
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 11)
+                    self.assertEqual(report["main"]["gpr"][12:14], ["0x00001234"] * 2)
+                    self.assertEqual(report["cache18_profile"], "psp-1000-hw-cache18-20260906")
+                    cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                    self.assertEqual([a["value"] for a in cache], ["0x00000018", "0x00000014"])
+                    self.assertTrue(all(a["accepted"] for a in cache))
+                else:
+                    self.assertEqual(report["retired_instructions"], 6)
+                    self.assertEqual(report["main"]["pc"], "0x08000018")
+                    self.assertNotIn("cache18_profile", report)
 
     def test_config_read_requires_explicit_seed(self) -> None:
         payload = guest_words(0x40088000, 0)

@@ -13,6 +13,8 @@ param(
     [string]$ConfigSeed = "",
     [ValidateSet("", "psp-1000-hw-cache14-20260906")]
     [string]$Cache14Profile = "",
+    [ValidateSet("", "psp-1000-hw-cache18-20260906")]
+    [string]$Cache18Profile = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -96,6 +98,9 @@ if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache14Profile)) {
     $argsList += @("--cache14-profile", $Cache14Profile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Cache18Profile)) {
+    $argsList += @("--cache18-profile", $Cache18Profile)
 }
 if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
     $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))
