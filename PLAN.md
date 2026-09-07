@@ -15,6 +15,12 @@ All 71 active runtime tests pass after this integration (97.30 seconds);
 the added canonical CACHE14 frontier regression also reproduces two identical runs.
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
+The focused canonical K0 CACHE18 probe (`190908c`) now has 48 valid physical
+rows, independently reviewed with no anomalies. It demonstrates retained-line
+allocation without a fill, dirty marking and dirty-victim writeback. Runtime
+integration and replay against every captured word are the immediate next step;
+the demonstrated firmware frontier above remains unchanged until that run passes.
+
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.
 Broad XMB feature completion and native-speed audiovisual polish do not block

@@ -109,3 +109,60 @@ new canonical frontier regression. The real firmware now completes eight
 KIRK transactions and stops at CACHE18 after 32,359 steps, with actual K0 base
 `0x88000005`, EA `0x88000044`. That cached operand supersedes the earlier
 isolated K1 diagnostic as the critical-path target. No XMB image exists yet.
+
+## Focused canonical K0 CACHE18 capture, 2026-09-06
+
+Probe `190908c` executed once on the connected PSP-1000, producing all 48
+rows with no control anomalies. Root independently clean-built byte-identical
+ELF/PRX/manifest/inspection artifacts, executed the exact ELF leaf across all
+48 setup cases in a host plumbing audit, then independently unpacked every
+captured observation. A second GPT-5.5 high review agreed on the data effects.
+
+| Setup at T's index | Cached T after CACHE18 | Immediate backing effect |
+|---|---|---|
+| Clean T hit | Original T seed | None; later eviction proves T became dirty |
+| Dirty T hit | Original dirty T | None |
+| Two invalid ways, previously filled A then B | Retained dirty A, either touch order | None |
+| One invalid way | Retained bytes of that invalid line | None |
+| Two clean victims | Retained seed of oldest resident | None |
+| Two dirty victims | Retained dirty bytes of oldest resident | Selected victim written back |
+
+The tested instruction is exactly `0xbd78003f`, with base `anchor+5` and
+effective address `T+4`, where `T=anchor+64`. A/B share T's cache index at
+`T+0x2000` and `T+0x4000`. Touching A after A/B setup changes the selected
+valid victim from A to B. With both invalid, A is retained in both cases;
+logical first-invalid selection reproduces this, without assigning physical
+hardware way numbers.
+
+After immediate backing and cached-T observations, the leaf deliberately
+changes all 64 backing bytes of T through K1. CACHE14 cleanup subsequently
+overwrites that mutation with the retained cached bytes, demonstrating dirty
+state independently of the immediate victim writeback. Off-index X remains
+stale through CACHE18 and both indexed cleanup operations; separate SDK
+cleanup writes its dirty value back. All 48 IRQ latches are 1/0/1. The linked
+caller has one post-flush cached load, `lw a0,16(sp)`; the recorded address
+`0x882f9688` conflicts with neither observed index.
+
+Admission is bounded to Main kernel K0 Main RAM and the 64-byte, 128-set,
+two-way profile. Other offsets within the addressed line and recency update
+on a target hit are routine generalizations. Untouched initial invalid-line
+bytes retain the runtime's existing storage initialization; their hardware
+reset contents have not been measured. K1, user mode, Media Engine, live LL
+reservations and other geometries remain outside this admission.
+
+Raw 78,008-byte SHA-256:
+`91d5d164c056add149dd2a81d861ce7c0e124fbf4ab9327302750490abc65002`.
+The [lossless raw export](hardware-results/HW-CACHE-018-20260906.raw.json)
+and [root review](hardware-results/HW-CACHE-018-20260906.review.json) preserve
+the evidence. Normalized SHA-256:
+`e2796aa35928df7864503f7af0e8d99731fe4dcff583e31b62be92866fa5d38d`.
+
+Package: `F:/Projects/psprecomp/psp-probe-host/cache-create-dirty-20260906-01`.
+Its `build_root.sh` reproduces the independent build; `source` and
+`root-source` preserve exact source and artifacts. The accepted 5,614-byte PRX
+SHA-256 is `2ca3dd778c9aeb35204e9cdb5337e1cf60282f965af42df8bf60b82c30a24758`.
+`capture-01` retains load/unload, before/after module and memory logs, binary
+capture and normalized output. UID `0x04064a5d` stopped and unloaded; module
+and memory reports are byte-identical before and after, and PSPLink responds.
+The existing USBHostFS served root was retained; old served files were
+preserved in `allegrex-cache-20260906-03/served-history-order`.
