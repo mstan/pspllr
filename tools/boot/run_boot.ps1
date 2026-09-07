@@ -15,6 +15,8 @@ param(
     [string]$RamConfigurationSeed = "",
     [ValidateSet("", "stage3-01g-661-main-kernel-cf-v1")]
     [string]$MemoryProtectionProfile = "",
+    [ValidateSet("", "sysmem-01g-no-extended-partitions-v1")]
+    [string]$MemoryStartupProfile = "",
     [ValidateSet("", "psp-1000-hw-cache14-20260906")]
     [string]$Cache14Profile = "",
     [ValidateSet("", "psp-1000-hw-cache18-20260906")]
@@ -110,6 +112,9 @@ if (-not [string]::IsNullOrWhiteSpace($RamConfigurationSeed)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($MemoryProtectionProfile)) {
     $argsList += @("--memory-protection-profile", $MemoryProtectionProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($MemoryStartupProfile)) {
+    $argsList += @("--memory-startup-profile", $MemoryStartupProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache14Profile)) {
     $argsList += @("--cache14-profile", $Cache14Profile)

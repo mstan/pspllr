@@ -3,37 +3,29 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-06: the real firmware producer now enters SysMem and executes
-8,769,366 instructions. It reads and reasserts the measured RAM-configuration
-word 0x30000001, then stops at SysMem's first protection-table write:
-PC 0x8800a33c / word 0xaca40000 / address 0xbc000000, source 0xcccccccc. The preceding I-cache
-sequence now uses an explicit hardware profile, independently replayed against
-all 96 applicable rows of the 192-trial capture. CACHE14 and CACHE18 retain
-their earlier physical qualification. All eight KIRK events complete, and the
-final CMD1 payload still matches the independent OpenSSL oracle. Root's normal
-build, ten focused CPU/memory/device/cosim/boot tests, and all 74 active tests
-passed, including all original rejection frontiers. The documented ten-million instruction command
-repeats its report byte for byte. Full kernel boot and XMB remain incomplete;
-no framebuffer exists.**
+**2026-09-07: real firmware now executes into LoadCore and reaches
+12,786,760 instructions.** SysMem programs its C,C,F,F protection table and
+completes the bounded startup-register sequence. Reboot then performs another
+eight KIRK transactions and prepares LoadCore. The next unsupported operation
+is LoadCore's `CACHE 4` at `0x8801e4ac`, word `0xbc640000`, bare index zero.
+This is its instruction-cache clear routine; the physical behavior still needs
+qualification. No XMB frame exists.
 
-The RAM controller is now composed with KIRK. A six-register read-only PSP
-capture supplies an explicitly labeled current-state RAM input; it does not
-establish reset permissions. Next work models the reached protection-table
-writes with real memory-access effects and explicit initial-state assumptions.
-Unresolved assumptions stay explicit in the
-[physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
+The new startup profile is opt-in. It uses source-compatible no-extended-
+partition initialization, five stage3 zero seeds, and the measured current
+`0xbc000044` word. Initial `0xbc000048` remains unknown until firmware writes
+one; wider controller effects remain unqualified. Main/kernel C/F protection
+and KIRK DMA retain their explicit evidence limits. KIRK's C/F access is still
+a source-compatible inference pending the owned-buffer hardware probe.
 
-**2026-09-07: the opt-in protection profile now advances the real producer to
-8,769,396 steps. SysMem programs C,C,F,F through the actual controller, then
-stops at SW1 to `0xbc000048`, PC `0x8800a4b4`. All eight KIRK events and the
-independent payload oracle remain unchanged. Root passed all 76 active tests
-and reproduced both the new report and the prior unprofiled report byte for
-byte.** The stage3 four-C seed is producer-compatible evidence, not a proven
-previous-stage transfer. KIRK C/F access is explicitly a source-compatible
-inference; an owned-buffer physical probe is being prepared. The next bounded
-work is the no-extended-partition startup write and adjacent controller
-reassertions. XMB remains incomplete. See
-[stage3 evidence and limits](docs/MEMORY_CONTROLLER_STAGE3_RESEARCH.md).
+Root independently reviewed GPT-5.5/high changes, reproduced five focused
+startup/controller/launcher tests and five original rejection-frontier tests.
+The preceding C/F tranche passed all 76 active tests. The new 30-million-budget
+run repeats its report byte for byte; the 10-million budget now expires while
+LoadCore is being decompressed. The canonical command and hashes are in
+[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md). Central `beads-4hnv` and the CPU/cache
+issues track the remaining work. Kernel ownership remains in guest firmware;
+compilation coverage and optimization remain off this critical path.
 
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.

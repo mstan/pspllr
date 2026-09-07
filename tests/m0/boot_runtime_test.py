@@ -537,6 +537,38 @@ class BootRuntimeTests(unittest.TestCase):
                 report = json.loads((output / 'last_run_report.json').read_text())
                 self.assertEqual(report['stop_reason'], 'input_rejected')
 
+    def test_memory_startup_profile_defines_only_reached_controller_state(self) -> None:
+        protection = ['ram_configuration 0x30000001 "explicit mode1"',
+                      'memory_protection_profile "stage3-01g-661-main-kernel-cf-v1" "entered stage3 fixture"']
+        startup = 'memory_startup_profile "sysmem-01g-no-extended-partitions-v1" "source-compatible noextended startup; live44 seed not reset"'
+        payload = guest_words(0x3c08bc00, 0x24090001, 0xad090048, 0x8d100048,
+                              0xad000030, 0xad000034, 0xad000038, 0xad00003c,
+                              0xad000040, 0x8d110044, 0xad110044, 0xad000044)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, 'image.bin', payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            completed, output = self.invoke(root, self.manifest([image], extra=protection + [startup]), 20)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_bytes())
+            self.assertEqual(report['first_failure']['pc'], '0x0800002c')
+            self.assertEqual(report['memory_startup_initial_words'], ['0x00000000'] * 5 + ['0x01ff009f', None])
+            self.assertEqual(report['memory_startup_words'], ['0x00000000'] * 5 + ['0x01ff009f', '0x00000001'])
+            self.assertEqual(report['main']['gpr'][16:18], ['0x00000001', '0x01ff009f'])
+            for records in ([startup], protection + [startup, startup],
+                            protection + [startup + ' trailing'],
+                            protection + ['memory_startup_profile "unknown" "evidence"'],
+                            protection + ['memory_startup_profile "sysmem-01g-no-extended-partitions-v1" ""']):
+                completed, output = self.invoke(root, self.manifest([image], extra=records), 20)
+                self.assertEqual(completed.returncode, 1, completed.stderr)
+            digest, size = self.write_image(root, 'image.bin', guest_words(0x3c08bc00, 0x8d100048))
+            completed, output = self.invoke(root, self.manifest(
+                [self.image_record(RAM_BASE, size, digest)], extra=protection + [startup]), 10)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_bytes())
+            self.assertEqual(report['first_failure']['pc'], '0x08000004')
+            self.assertIsNone(report['memory_startup_words'][-1])
+
     def test_interrupt_control_seed_is_explicit_and_bounded(self) -> None:
         payload = guest_words(0x70020024, 0)
         with tempfile.TemporaryDirectory() as directory:

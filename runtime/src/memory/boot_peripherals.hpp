@@ -19,10 +19,12 @@ class BootPeripherals final : public MmioDevice {
  public:
   BootPeripherals(std::unique_ptr<MmioDevice> kirk,
                   std::unique_ptr<MmioDevice> ram_controller,
-                  const bool route_ram_protection_registers = false)
+                  const bool route_ram_protection_registers = false,
+                  const bool route_ram_startup_registers = false)
       : kirk_(std::move(kirk)),
         ram_controller_(std::move(ram_controller)),
-        route_ram_protection_registers_(route_ram_protection_registers) {
+        route_ram_protection_registers_(route_ram_protection_registers),
+        route_ram_startup_registers_(route_ram_startup_registers) {
     if (kirk_ == nullptr || ram_controller_ == nullptr) {
       throw std::invalid_argument("boot peripherals require KIRK and RAM controller endpoints");
     }
@@ -88,21 +90,31 @@ class BootPeripherals final : public MmioDevice {
       output.insert(output.end(), {'P', 'R', 'O', 'T', 'R', 'O', 'U', 'T'});
       output.push_back(1U);
     }
+    if (route_ram_startup_registers_) {
+      output.insert(output.end(), {'S', 'T', 'A', 'R', 'T', 'R', 'O', 'U', 'T'});
+      output.push_back(1U);
+    }
     return output;
   }
 
  private:
   static constexpr std::uint32_t kRamConfigurationPhysicalAddress = 0x1c100040U;
   static constexpr std::uint32_t kRamProtectionPhysicalBase = 0x1c000000U;
+  static constexpr std::uint32_t kRamStartupPhysicalBase = 0x1c000030U;
   static constexpr std::uint32_t kKirkPhysicalBase = 0x1de00000U;
   static constexpr std::uint32_t kKirkApertureSize = 0x40U;
 
   bool is_ram_controller_register(
       const std::uint32_t physical_address) const noexcept {
     if (physical_address == kRamConfigurationPhysicalAddress) return true;
-    return route_ram_protection_registers_ &&
-           physical_address >= kRamProtectionPhysicalBase &&
-           physical_address < kRamProtectionPhysicalBase + 16U;
+    if (route_ram_protection_registers_ &&
+        physical_address >= kRamProtectionPhysicalBase &&
+        physical_address < kRamProtectionPhysicalBase + 16U) {
+      return true;
+    }
+    return route_ram_startup_registers_ &&
+           physical_address >= kRamStartupPhysicalBase &&
+           physical_address <= kRamStartupPhysicalBase + 0x18U;
   }
 
   static bool is_kirk_aperture(const std::uint32_t physical_address,
@@ -140,6 +152,7 @@ class BootPeripherals final : public MmioDevice {
   std::unique_ptr<MmioDevice> kirk_;
   std::unique_ptr<MmioDevice> ram_controller_;
   bool route_ram_protection_registers_{};
+  bool route_ram_startup_registers_{};
 };
 
 }  // namespace psprecomp::memory

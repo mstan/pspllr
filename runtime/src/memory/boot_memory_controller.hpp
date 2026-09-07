@@ -17,6 +17,11 @@ enum class BootMemoryProtectionProfile : std::uint8_t {
   MainKernelCf01g,
 };
 
+enum class BootMemoryStartupProfile : std::uint8_t {
+  Unsupported,
+  NoExtendedPartitions01g,
+};
+
 // Bounded initial 01g RAM configuration. SysMem MemoryProtectInit reads this
 // register and preserves its upper bits while selecting mode 1 for model 0.
 // Changing modes requires a corresponding bus-map implementation; it must not
@@ -26,9 +31,12 @@ class BootMemoryController final : public MmioDevice {
   explicit BootMemoryController(
       std::uint32_t initial_configuration,
       BootMemoryProtectionProfile protection_profile =
-          BootMemoryProtectionProfile::Unsupported)
+          BootMemoryProtectionProfile::Unsupported,
+      BootMemoryStartupProfile startup_profile =
+          BootMemoryStartupProfile::Unsupported)
       : configuration_(initial_configuration),
-        protection_profile_(protection_profile) {
+        protection_profile_(protection_profile),
+        startup_profile_(startup_profile) {
     if ((configuration_ & 3U) != 1U) {
       throw std::invalid_argument("boot RAM controller requires explicit 01g mode 1");
     }
@@ -38,6 +46,16 @@ class BootMemoryController final : public MmioDevice {
     } else if (protection_profile_ !=
                BootMemoryProtectionProfile::Unsupported) {
       throw std::invalid_argument("unsupported boot RAM protection profile");
+    }
+    if (startup_profile_ ==
+        BootMemoryStartupProfile::NoExtendedPartitions01g) {
+      if (protection_profile_ != BootMemoryProtectionProfile::MainKernelCf01g) {
+        throw std::invalid_argument("boot startup profile requires the 01g C/F protection profile");
+      }
+      startup_words_ = kStartupInitialWords;
+      startup_valid_ = {true, true, true, true, true, true, false};
+    } else if (startup_profile_ != BootMemoryStartupProfile::Unsupported) {
+      throw std::invalid_argument("unsupported boot RAM startup profile");
     }
   }
 
@@ -68,6 +86,23 @@ class BootMemoryController final : public MmioDevice {
       fault = {};
       return true;
     }
+    std::size_t startup_index = 0U;
+    if (startup_register_index(address, size, startup_index)) {
+      if (startup_profile_ !=
+          BootMemoryStartupProfile::NoExtendedPartitions01g) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "unimplemented boot peripheral register or width"};
+        return false;
+      }
+      if (!main_kernel_state(state) || !startup_valid_[startup_index]) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "startup memory-controller register read is qualified only for valid Main kernel state"};
+        return false;
+      }
+      value = startup_words_[startup_index];
+      fault = {};
+      return true;
+    }
     fault = {cpu::MemoryFaultKind::BusError, address,
              "unimplemented boot peripheral register or width"};
     return false;
@@ -87,36 +122,64 @@ class BootMemoryController final : public MmioDevice {
       return true;
     }
     std::size_t protection_index = 0U;
-    if (!protection_register_index(address, size, protection_index)) {
-      fault = {cpu::MemoryFaultKind::BusError, address,
-               "unimplemented boot peripheral register or width"};
-      return false;
+    if (protection_register_index(address, size, protection_index)) {
+      if (protection_profile_ != BootMemoryProtectionProfile::MainKernelCf01g) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "unimplemented boot peripheral register or width"};
+        return false;
+      }
+      if (!main_kernel_state(state)) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "DDR protection programming is qualified only for Main kernel code"};
+        return false;
+      }
+      if (state.ll_valid) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "DDR protection programming with a live LL reservation is unqualified"};
+        return false;
+      }
+      if (!all_nibbles_kernel_read_write(value)) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "DDR protection programming admits only C/F kernel-RW nibbles"};
+        return false;
+      }
+      protection_words_[protection_index] = value;
+      protection_valid_[protection_index] = true;
+      fault = {};
+      return true;
     }
-    if (protection_profile_ != BootMemoryProtectionProfile::MainKernelCf01g) {
-      fault = {cpu::MemoryFaultKind::BusError, address,
-               "unimplemented boot peripheral register or width"};
-      return false;
+    std::size_t startup_index = 0U;
+    if (startup_register_index(address, size, startup_index)) {
+      if (startup_profile_ !=
+          BootMemoryStartupProfile::NoExtendedPartitions01g) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "unimplemented boot peripheral register or width"};
+        return false;
+      }
+      if (!main_kernel_state(state)) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "startup memory-controller programming is qualified only for Main kernel code"};
+        return false;
+      }
+      if (state.ll_valid) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "startup memory-controller programming with a live LL reservation is unqualified"};
+        return false;
+      }
+      const auto expected_value = startup_expected_value(startup_index);
+      if (value != expected_value) {
+        fault = {cpu::MemoryFaultKind::BusError, address,
+                 "startup memory-controller profile admits only its qualified initialization or reassertion"};
+        return false;
+      }
+      startup_words_[startup_index] = value;
+      startup_valid_[startup_index] = true;
+      fault = {};
+      return true;
     }
-    if (state.core != cpu::CoreId::Main ||
-        state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
-      fault = {cpu::MemoryFaultKind::BusError, address,
-               "DDR protection programming is qualified only for Main kernel code"};
-      return false;
-    }
-    if (state.ll_valid) {
-      fault = {cpu::MemoryFaultKind::BusError, address,
-               "DDR protection programming with a live LL reservation is unqualified"};
-      return false;
-    }
-    if (!all_nibbles_kernel_read_write(value)) {
-      fault = {cpu::MemoryFaultKind::BusError, address,
-               "DDR protection programming admits only C/F kernel-RW nibbles"};
-      return false;
-    }
-    protection_words_[protection_index] = value;
-    protection_valid_[protection_index] = true;
-    fault = {};
-    return true;
+    fault = {cpu::MemoryFaultKind::BusError, address,
+             "unimplemented boot peripheral register or width"};
+    return false;
   }
 
   [[nodiscard]] bool qualify_main_ram_cpu_access(
@@ -190,23 +253,49 @@ class BootMemoryController final : public MmioDevice {
     return protection_valid_;
   }
 
+  [[nodiscard]] BootMemoryStartupProfile startup_profile() const noexcept {
+    return startup_profile_;
+  }
+
+  [[nodiscard]] const std::array<std::uint32_t, 7>&
+  current_startup_words() const noexcept {
+    return startup_words_;
+  }
+
+  [[nodiscard]] const std::array<bool, 7>& startup_validity() const noexcept {
+    return startup_valid_;
+  }
+
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
     std::vector<std::uint8_t> bytes{'P', 'S', 'P', 'R', 'A', 'M', 1U};
     append_u32(bytes, configuration_);
-    if (protection_profile_ == BootMemoryProtectionProfile::Unsupported) {
-      return bytes;
+    if (protection_profile_ != BootMemoryProtectionProfile::Unsupported) {
+      bytes.insert(bytes.end(), {'P', 'R', 'O', 'T'});
+      bytes.push_back(1U);
+      bytes.push_back(static_cast<std::uint8_t>(protection_profile_));
+      for (const auto word : protection_words_) append_u32(bytes, word);
+      for (const auto valid : protection_valid_) {
+        bytes.push_back(valid ? 1U : 0U);
+      }
     }
-    bytes.insert(bytes.end(), {'P', 'R', 'O', 'T'});
-    bytes.push_back(1U);
-    bytes.push_back(static_cast<std::uint8_t>(protection_profile_));
-    for (const auto word : protection_words_) append_u32(bytes, word);
-    for (const auto valid : protection_valid_) bytes.push_back(valid ? 1U : 0U);
+    if (startup_profile_ != BootMemoryStartupProfile::Unsupported) {
+      bytes.insert(bytes.end(), {'S', 'T', 'A', 'R', 'T'});
+      bytes.push_back(1U);
+      bytes.push_back(static_cast<std::uint8_t>(startup_profile_));
+      for (const auto word : startup_words_) append_u32(bytes, word);
+      for (const auto valid : startup_valid_) {
+        bytes.push_back(valid ? 1U : 0U);
+      }
+    }
     return bytes;
   }
 
  private:
   static constexpr std::uint32_t kConfigurationAddress = 0x1c100040U;
   static constexpr std::uint32_t kProtectionAddress = 0x1c000000U;
+  static constexpr std::uint32_t kStartupAddress = 0x1c000030U;
+  static constexpr std::size_t kStartupRegisterCount = 7U;
+  static constexpr std::size_t kStartupExtendedPartitionIndex = 6U;
   static constexpr std::uint32_t kProtectedRamBegin = 0x08000000U;
   static constexpr std::uint32_t kProtectedRamSize = 0x00800000U;
   static constexpr std::uint32_t kProtectedRamEnd =
@@ -227,6 +316,29 @@ class BootMemoryController final : public MmioDevice {
     }
     index = static_cast<std::size_t>((address - kProtectionAddress) / 4U);
     return true;
+  }
+
+  static bool startup_register_index(
+      const std::uint32_t address, const std::uint32_t size,
+      std::size_t& index) noexcept {
+    if (size != 4U || address < kStartupAddress ||
+        address > kStartupAddress + 0x18U ||
+        ((address - kStartupAddress) & 3U) != 0U) {
+      return false;
+    }
+    index = static_cast<std::size_t>((address - kStartupAddress) / 4U);
+    return index < kStartupRegisterCount;
+  }
+
+  static bool main_kernel_state(const cpu::CpuState& state) noexcept {
+    return state.core == cpu::CoreId::Main &&
+           state.effective_privilege() == cpu::PrivilegeMode::Kernel;
+  }
+
+  static std::uint32_t startup_expected_value(
+      const std::size_t index) noexcept {
+    return index == kStartupExtendedPartitionIndex ? 1U
+                                                   : kStartupInitialWords[index];
   }
 
   static bool register_access(std::uint32_t address, std::uint32_t size,
@@ -316,10 +428,16 @@ class BootMemoryController final : public MmioDevice {
     }
   }
 
+  static constexpr std::array<std::uint32_t, kStartupRegisterCount>
+      kStartupInitialWords{0U, 0U, 0U, 0U, 0U, 0x01ff009fU, 0U};
+
   std::uint32_t configuration_;
   BootMemoryProtectionProfile protection_profile_;
+  BootMemoryStartupProfile startup_profile_;
   std::array<std::uint32_t, 4> protection_words_{};
   std::array<bool, 4> protection_valid_{};
+  std::array<std::uint32_t, kStartupRegisterCount> startup_words_{};
+  std::array<bool, kStartupRegisterCount> startup_valid_{};
 };
 
 }  // namespace psprecomp::memory

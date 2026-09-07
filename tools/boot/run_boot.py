@@ -37,6 +37,15 @@ PERSONALIZATION_XOR0_OFFSET = 0x12058
 PERSONALIZATION_XOR1_OFFSET = 0x12068
 PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
+MEMORY_STARTUP_PROFILE = "sysmem-01g-no-extended-partitions-v1"
+MEMORY_STARTUP_EVIDENCE = (
+    "source-compatible SysMem extSize==0 startup write BC000048=1; initial48 unknown; "
+    "no extended partitions under locked 01g/32MiB profile; wider effects unqualified; "
+    "BC000030/34/38/3c/40 zero seeds from entered stage3 routine; "
+    "BC000044 seed01ff009f from live PSP snapshot HW-MEMCTL-002-20260907 "
+    "SHA256 80a851f3f1f41abbc8b85b4ca07832e93e9b15884e99fc1478fe1acc42306d53; "
+    "only same-value adjacent-register writes admitted; not reset state"
+)
 STAGE3_NANDIPL_SIZE = 66016
 STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e356d56dae"
 STAGE3_NANDIPL_PATH = ROOT.parent / "dumps" / "firmware661" / "out" / "PSARDUMPER" / "stage3_nandipl_01g.bin"
@@ -654,6 +663,11 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     memory_protection = None
     if memory_protection_profile is not None:
         memory_protection = validate_stage3_memory_protection_profile()
+    memory_startup_profile = getattr(args, "memory_startup_profile", None)
+    if memory_startup_profile not in (None, MEMORY_STARTUP_PROFILE):
+        raise ValueError("unsupported memory startup profile")
+    if memory_startup_profile is not None and memory_protection_profile is None:
+        raise ValueError("--memory-startup-profile requires --memory-protection-profile")
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
     elif args.recipe == "reboot-producer":
@@ -747,6 +761,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
                       memory_protection_evidence=evidence,
                       memory_protection_stage3=memory_protection)
         write_json(evidence_path, record)
+    if memory_startup_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"memory_startup_profile {wire_string(memory_startup_profile)} {wire_string(MEMORY_STARTUP_EVIDENCE)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(memory_startup_profile=memory_startup_profile,
+                      memory_startup_evidence=MEMORY_STARTUP_EVIDENCE)
+        write_json(evidence_path, record)
     if static is not None:
         line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
                 f"{static['command1_latency_cycles']} 32 {static['sha256']} "
@@ -794,6 +816,8 @@ def main() -> int:
                         help="Explicit 01g RAM mode-1 word; 0x30000001 matches current PSP snapshots, not reset state")
     parser.add_argument("--memory-protection-profile", choices=[MEMORY_PROTECTION_PROFILE],
                         help="Admit the stage3-derived Main/kernel C/F memory-protection table profile")
+    parser.add_argument("--memory-startup-profile", choices=[MEMORY_STARTUP_PROFILE],
+                        help="Admit the explicit no-extended-partition controller startup profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -867,6 +891,9 @@ def main() -> int:
         if "memory_protection_profile" in evidence:
             for key in ("memory_protection_profile", "memory_protection_evidence",
                         "memory_protection_stage3"):
+                run_identity[key] = evidence[key]
+        if "memory_startup_profile" in evidence:
+            for key in ("memory_startup_profile", "memory_startup_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

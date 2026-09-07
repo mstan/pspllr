@@ -467,6 +467,27 @@ def main() -> int:
             if bad_profile.returncode == 0:
                 raise RuntimeError("launcher admitted unknown memory protection profile")
 
+            startup_profile = "sysmem-01g-no-extended-partitions-v1"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir), "--recipe", "reboot-producer",
+                "--module-input", "personalized", "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--memory-protection-profile", MEMORY_PROTECTION_PROFILE,
+                "--memory-startup-profile", startup_profile)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_bytes())
+            if evidence["memory_startup_profile"] != startup_profile:
+                raise RuntimeError("startup profile identity missing")
+            for required in ("initial48 unknown", "seed01ff009f", "not reset state",
+                             "80a851f3f1f41abbc8b85b4ca07832e93e9b15884e99fc1478fe1acc42306d53"):
+                if required not in evidence["memory_startup_evidence"] or required not in manifest:
+                    raise RuntimeError("startup evidence lost explicit seed/uncertainty binding")
+            rejected = run_boot_prepare("--memory-startup-profile", startup_profile)
+            if rejected.returncode == 0 or "requires --memory-protection-profile" not in rejected.stderr:
+                raise RuntimeError("startup profile admitted without protection profile")
+
         with tempfile.TemporaryDirectory(prefix="psprecomp-static-profile-launcher-") as directory:
             root = Path(directory)
             key_path = root / "keys.bin"

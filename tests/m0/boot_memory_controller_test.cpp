@@ -17,6 +17,9 @@ namespace pmem = psprecomp::memory;
 
 constexpr std::uint32_t kCfg = 0xbc100040U;
 constexpr std::uint32_t kProt0 = 0xbc000000U;
+constexpr std::uint32_t kStartup30 = 0xbc000030U;
+constexpr std::uint32_t kStartup44 = 0xbc000044U;
+constexpr std::uint32_t kStartup48 = 0xbc000048U;
 constexpr std::uint32_t kProtected = 0x08001000U;
 constexpr std::uint32_t kProtectedK0 = 0x88001000U;
 constexpr std::uint32_t kProtectedK1 = 0xa8001000U;
@@ -76,6 +79,15 @@ std::unique_ptr<pmem::MachineMemory> memory_with_profile() {
       pinned_cache_profile(),
       std::make_unique<pmem::BootMemoryController>(
           0x101U, pmem::BootMemoryProtectionProfile::MainKernelCf01g));
+}
+
+std::unique_ptr<pmem::MachineMemory> memory_with_startup_profile() {
+  return std::make_unique<pmem::MachineMemory>(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U),
+      pinned_cache_profile(),
+      std::make_unique<pmem::BootMemoryController>(
+          0x101U, pmem::BootMemoryProtectionProfile::MainKernelCf01g,
+          pmem::BootMemoryStartupProfile::NoExtendedPartitions01g));
 }
 
 void install_word(pmem::MachineMemory& memory, const std::uint32_t address,
@@ -174,6 +186,98 @@ void protection_words_program_only_main_kernel_cf_values() {
         "narrow protection write rejected");
 }
 
+void startup_profile_requires_protection_profile() {
+  bool threw = false;
+  try {
+    pmem::BootMemoryController controller(
+        0x101U, pmem::BootMemoryProtectionProfile::Unsupported,
+        pmem::BootMemoryStartupProfile::NoExtendedPartitions01g);
+    static_cast<void>(controller);
+  } catch (const std::invalid_argument&) {
+    threw = true;
+  }
+  check(threw, "startup profile requires protection profile");
+}
+
+void startup_registers_admit_only_reached_source_values() {
+  pmem::BootMemoryController controller(
+      0x101U, pmem::BootMemoryProtectionProfile::MainKernelCf01g,
+      pmem::BootMemoryStartupProfile::NoExtendedPartitions01g);
+  const std::array<std::uint32_t, 7> expected_words{
+      0U, 0U, 0U, 0U, 0U, 0x01ff009fU, 0U};
+  const std::array<bool, 7> expected_valid{
+      true, true, true, true, true, true, false};
+  check(controller.startup_profile() ==
+            pmem::BootMemoryStartupProfile::NoExtendedPartitions01g,
+        "startup profile getter");
+  check(controller.current_startup_words() == expected_words,
+        "startup profile initial word ordering");
+  check(controller.startup_validity() == expected_valid,
+        "startup profile initial validity ordering");
+  check(controller.checkpoint().size() > 11U,
+        "startup profile extends checkpoint");
+
+  auto kernel = main_kernel();
+  auto user = main_user();
+  auto media = media_kernel();
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xfeedfaceU;
+  const auto before_unknown48 = controller.checkpoint();
+  check(!controller.read(kernel, 0x1c000048U, 4U, value, fault) &&
+            value == 0xfeedfaceU,
+        "startup 0x48 read before source write rejected");
+  check(controller.checkpoint() == before_unknown48,
+        "rejected 0x48 read does not mutate validity");
+  check(!controller.write(kernel, 0x1c000048U, 4U, 0U, fault),
+        "startup 0x48 zero transition rejected");
+  check(controller.checkpoint() == before_unknown48,
+        "rejected 0x48 zero write leaves state unchanged");
+
+  check(controller.read(kernel, 0x1c000044U, 4U, value, fault) &&
+            value == 0x01ff009fU,
+        "startup 0x44 initial source-compatible value");
+  const auto before44 = controller.checkpoint();
+  check(!controller.write(kernel, 0x1c000044U, 4U, 0x01ff00dfU, fault),
+        "startup 0x44 changed value rejected");
+  check(controller.checkpoint() == before44,
+        "rejected 0x44 write leaves state unchanged");
+  check(controller.write(kernel, 0x1c000044U, 4U, 0x01ff009fU, fault),
+        fault.message);
+
+  check(controller.read(kernel, 0x1c000030U, 4U, value, fault) && value == 0U,
+        "startup 0x30 reads stage3 zero seed");
+  check(controller.write(kernel, 0x1c000030U, 4U, 0U, fault),
+        fault.message);
+  check(!controller.write(kernel, 0x1c000030U, 4U, 1U, fault),
+        "startup 0x30 nonzero write rejected");
+
+  check(!controller.write(user, 0x1c000048U, 4U, 1U, fault),
+        "startup user write rejected");
+  check(!controller.write(media, 0x1c000048U, 4U, 1U, fault),
+        "startup ME write rejected");
+  kernel.ll_valid = true;
+  check(!controller.write(kernel, 0x1c000048U, 4U, 1U, fault),
+        "startup LL write rejected");
+  kernel.ll_valid = false;
+
+  check(controller.write(kernel, 0x1c000048U, 4U, 1U, fault),
+        fault.message);
+  check(controller.read(kernel, 0x1c000048U, 4U, value, fault) && value == 1U,
+        "startup 0x48 readback after source write");
+  check(controller.write(kernel, 0x1c000048U, 4U, 1U, fault),
+        "startup 0x48 reassertion allowed");
+  check(!controller.write(kernel, 0x1c000048U, 4U, 0U, fault),
+        "startup 0x48 cannot transition back to zero");
+  check(!controller.read(user, 0x1c000048U, 4U, value, fault),
+        "startup user read rejected");
+  check(!controller.read(kernel, 0x1c000048U, 2U, value, fault),
+        "startup narrow read rejected");
+  check(!controller.write(kernel, 0x1c000048U, 2U, 1U, fault),
+        "startup narrow write rejected");
+  check(!controller.read(kernel, 0x1c00004cU, 4U, value, fault),
+        "startup neighbor remains unsupported");
+}
+
 void boot_peripherals_forward_protection_registers() {
   auto default_router = pmem::BootPeripherals(
       std::make_unique<RejectingMmio>(),
@@ -186,6 +290,9 @@ void boot_peripherals_forward_protection_registers() {
             value == 0xabcdef01U &&
             fault.message == "unsupported boot peripheral register",
         "default router preserves old protection-register rejection");
+  check(!default_router.read(kernel, 0x1c000030U, 4U, value, fault) &&
+            fault.message == "unsupported boot peripheral register",
+        "default router preserves old startup-register rejection");
 
   auto router = pmem::BootPeripherals(
       std::make_unique<RejectingMmio>(),
@@ -203,6 +310,21 @@ void boot_peripherals_forward_protection_registers() {
         "router forwards protection register writes");
   check(!router.read(kernel, 0x1c000010U, 4U, value, fault),
         "router still rejects unmapped RAM-controller neighbors");
+
+  auto startup_router = pmem::BootPeripherals(
+      std::make_unique<RejectingMmio>(),
+      std::make_unique<pmem::BootMemoryController>(
+          0x101U, pmem::BootMemoryProtectionProfile::MainKernelCf01g,
+          pmem::BootMemoryStartupProfile::NoExtendedPartitions01g),
+      true, true);
+  check(startup_router.read(kernel, 0x1c000030U, 4U, value, fault) &&
+            value == 0U,
+        "router forwards startup register reads only when opted in");
+  check(startup_router.write(kernel, 0x1c000048U, 4U, 1U, fault),
+        fault.message);
+  check(startup_router.read(kernel, 0x1c000048U, 4U, value, fault) &&
+            value == 1U,
+        "router forwards startup register writes only when opted in");
 }
 
 void main_kernel_cpu_accesses_survive_c_and_f_slots() {
@@ -483,6 +605,39 @@ void protection_transition_preserves_cache_visibility_and_revokes_leases() {
             instruction == 0x24020020U, "maintenance exposes new instruction");
 }
 
+void startup_writes_preserve_cache_and_backing_visibility() {
+  auto memory = memory_with_startup_profile();
+  install_word(*memory, kProtected, 0x24020010U);
+  auto kernel = main_kernel();
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0U;
+
+  check(memory->fetch_u32(kernel, kProtectedK0, value, fault) &&
+            value == 0x24020010U,
+        "warm startup I-cache preservation input");
+  check(memory->store(kernel, kProtectedK0, 0x24020020U, 4U, fault),
+        fault.message);
+  check(!memory->load(kernel, 0x8a000000U, 4U, value, fault),
+        "locked 32 MiB profile has no extended RAM before startup write");
+  check(memory->store(kernel, kStartup30, 0U, 4U, fault), fault.message);
+  check(memory->store(kernel, kStartup44, 0x01ff009fU, 4U, fault),
+        fault.message);
+  check(memory->store(kernel, kStartup48, 1U, 4U, fault), fault.message);
+  check(!memory->load(kernel, 0x8a000000U, 4U, value, fault),
+        "startup write does not expose extended RAM");
+  check(!memory->device_read(0x0a000000U, 4U, value, fault,
+                             pmem::DeviceBusMaster::Kirk),
+        "startup write does not expose extended KIRK aperture");
+
+  check(load_word(*memory, kernel, kProtectedK1) == 0x24020010U,
+        "startup register writes do not write back dirty D-cache");
+  check(load_word(*memory, kernel, kProtectedK0) == 0x24020020U,
+        "startup register writes preserve dirty D-cache line");
+  check(memory->fetch_u32(kernel, kProtectedK0, value, fault) &&
+            value == 0x24020010U,
+        "startup register writes preserve stale I-cache line");
+}
+
 void controller_span_bounds_and_rejection_state() {
   pmem::BootMemoryController controller(
       0x30000001U, pmem::BootMemoryProtectionProfile::MainKernelCf01g);
@@ -515,6 +670,8 @@ int main() {
   try {
     controller_default_identity_is_preserved();
     protection_words_program_only_main_kernel_cf_values();
+    startup_profile_requires_protection_profile();
+    startup_registers_admit_only_reached_source_values();
     boot_peripherals_forward_protection_registers();
     main_kernel_cpu_accesses_survive_c_and_f_slots();
     covered_user_me_and_dma_reject_before_mutation();
@@ -525,6 +682,7 @@ int main() {
     vector_cache_llsc_and_compiled_paths_are_guarded();
     cached_lease_acquisition_rejects_unqualified_perspectives();
     protection_transition_preserves_cache_visibility_and_revokes_leases();
+    startup_writes_preserve_cache_and_backing_visibility();
     controller_span_bounds_and_rejection_state();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';

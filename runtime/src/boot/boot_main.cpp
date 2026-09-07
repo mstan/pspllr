@@ -196,6 +196,8 @@ struct Handoff final {
   std::string icache_index_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
+  std::string memory_startup_profile;
+  std::string memory_startup_evidence;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -294,6 +296,13 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.icache_index_profile);
       if (result.icache_index_profile != "psp-1000-hw-icache-index-20260906") {
         throw std::runtime_error("unsupported I-cache index hardware profile");
+      }
+    } else if (key == "memory_startup_profile" && result.memory_startup_profile.empty()) {
+      fields >> std::quoted(result.memory_startup_profile)
+             >> std::quoted(result.memory_startup_evidence);
+      if (result.memory_startup_profile != "sysmem-01g-no-extended-partitions-v1" ||
+          result.memory_startup_evidence.empty()) {
+        throw std::runtime_error("unsupported memory startup profile or missing evidence");
       }
     } else if (key == "memory_protection_profile" && result.memory_protection_profile.empty()) {
       fields >> std::quoted(result.memory_protection_profile)
@@ -657,6 +666,9 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.memory_protection_profile.empty() && !handoff.ram_configuration.has_value()) {
     throw std::runtime_error("memory protection profile requires explicit RAM configuration");
   }
+  if (!handoff.memory_startup_profile.empty() && handoff.memory_protection_profile.empty()) {
+    throw std::runtime_error("memory startup profile requires an explicit protection profile");
+  }
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
@@ -768,12 +780,16 @@ int run(Handoff handoff, const fs::path& output,
         *handoff.ram_configuration,
         handoff.memory_protection_profile.empty()
             ? mem::BootMemoryProtectionProfile::Unsupported
-            : mem::BootMemoryProtectionProfile::MainKernelCf01g);
+            : mem::BootMemoryProtectionProfile::MainKernelCf01g,
+        handoff.memory_startup_profile.empty()
+            ? mem::BootMemoryStartupProfile::Unsupported
+            : mem::BootMemoryStartupProfile::NoExtendedPartitions01g);
     ram_controller = controller.get();
     if (peripherals) {
       peripherals = std::make_unique<mem::BootPeripherals>(
           std::move(peripherals), std::move(controller),
-          !handoff.memory_protection_profile.empty());
+          !handoff.memory_protection_profile.empty(),
+          !handoff.memory_startup_profile.empty());
     } else {
       peripherals = std::move(controller);
     }
@@ -1021,6 +1037,20 @@ int run(Handoff handoff, const fs::path& output,
       if (index != 0U) report << ',';
       report << (ram_controller->protection_validity()[index]
                      ? hex32(ram_controller->current_protection_words()[index])
+                     : "null");
+    }
+    report << ']';
+  }
+  if (!handoff.memory_startup_profile.empty()) {
+    report << ",\"memory_startup_profile\":" << json_string(handoff.memory_startup_profile)
+           << ",\"memory_startup_evidence\":" << json_string(handoff.memory_startup_evidence)
+           << ",\"memory_startup_addresses\":[\"0xbc000030\",\"0xbc000034\",\"0xbc000038\",\"0xbc00003c\",\"0xbc000040\",\"0xbc000044\",\"0xbc000048\"]"
+           << ",\"memory_startup_initial_words\":[\"0x00000000\",\"0x00000000\",\"0x00000000\",\"0x00000000\",\"0x00000000\",\"0x01ff009f\",null]"
+           << ",\"memory_startup_words\":[";
+    for (std::size_t index = 0; index < 7U; ++index) {
+      if (index != 0U) report << ',';
+      report << (ram_controller->startup_validity()[index]
+                     ? hex32(ram_controller->current_startup_words()[index])
                      : "null");
     }
     report << ']';

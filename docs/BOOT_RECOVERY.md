@@ -20,7 +20,47 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest protection-controller checkpoint (2026-09-07)
+## Latest checkpoint: guest LoadCore execution (2026-09-07)
+
+The actual firmware reaches **12,786,760 steps** and executes LoadCore's
+instruction-cache clear routine. It stops at `CACHE 4`, word `0xbc640000`,
+PC `0x8801e4ac`, effective address zero. The source routine issues selector4
+twice per index; it is not the already-qualified selector14 data-cache routine.
+See [uOFW's cache source](https://raw.githubusercontent.com/uofw/uofw/master/src/kd/loadcore/cache.S).
+No XMB frame exists yet.
+
+The additional `sysmem-01g-no-extended-partitions-v1` profile admits the reached
+SysMem startup sequence. Register48 starts unknown, becomes one only after a
+guest write, and accepts subsequent read/reassertion. This is source-compatible
+partial modeling of the `extSize == 0` path, not a measured reset or a complete
+hardware interpretation. Registers30/34/38/3c/40 use the entered-stage3 zero
+seeds; register44 uses the live `0x01ff009f` snapshot as an explicit seed. Their
+writes admit only same-value reassertions. Unknown neighbors and other values
+still reject. The locked 32 MiB map exposes no extended RAM; cache contents and
+physical backing are preserved by controller writes.
+
+Reboot completes 16 KIRK transactions. The last is LoadCore CMD1, physical
+source `0x0880a6c0`, destination `0x0880a680`, output 18,915 bytes, SHA-256
+`5c1bfef6a74e7343e61a8d0bdaa053d7de1aff046e56310048741e1d54c2123b`.
+This identifies the compressed output, not a byte-identity proof for the entire
+loaded/decompressed module. Its separate oracle review is in progress.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-memory-startup-root
+```
+
+The repeated report SHA-256 is
+`54dacc3db78538ee9e6b5a2f9d1f535e12cc0766967917a62e04bdc79914ec1d`;
+native executable SHA-256 is
+`2f0b8b04b4a98329830aa9e0f1229e1291af7662049be1e3c633695622e5a54e`.
+Root independently rebuilt and passed five focused startup/controller/launcher
+checks (`build-recovery/memory-startup-root-tests.log`) and five original
+rejection-frontier checks (`memory-startup-root-negative-frontiers.log`).
+The new protection regression also pins the real delay-slot exception's EPC
+and Cause.BD, verifies all four successful table stores, and repeats twice.
+The earlier full 76-test validation remains recorded below.
+
+## Earlier protection-controller checkpoint (2026-09-07)
 
 The command below extends the earlier checkpoint with
 `-MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1` and uses output
