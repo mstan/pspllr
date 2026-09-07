@@ -1,0 +1,40 @@
+{
+  "schema": "psprecomp.hardware-root-review.v1",
+  "probe": "HW-MEMCTL-001-20260906",
+  "raw_sha256": "d7c63c4d7ec7f68ced47e850e51de7a3e319473eef05864675f3e7373850bdc8",
+  "normalized_sha256": "f4d63d710b47509ee6a96a15abb3c920e7c74cb0f194d0cc8659973580c7c941",
+  "artifacts": {
+    "psprecomp_memory_controller_snapshot.elf": "b640a3d54e1c4bde5226261a7922cb57526e8ef4f1dad193cf00df2cb3b55916",
+    "psprecomp_memory_controller_snapshot.prx": "ff6938d847782d796e3ee4a944dbd9ef9c5c9992c1ec851105a32a8e4df41c1d",
+    "psprecomp_memory_controller_snapshot.manifest.json": "6a7ffac4226d2a68544eb64fe10f45c7d3c01a78ae2dc11fefd1a0dcae223d0a",
+    "static-inspection.json": "4e7d5eec4b31de69a1afb270550787052bd3b3ffedc66d4eb753b0427c062e24"
+  },
+  "source_bundle_sha256": "64ca6b6939eb069643369cfa09ea10d20fd9b71c91afbc27f57a6d438f17ef50",
+  "module_uid": "0x04064a2d",
+  "unload_status": 0,
+  "pre_post_module_memory_logs_identical": true,
+  "psplink_version_after": "3.2.1",
+  "root_rebuilt": true,
+  "host_tests_passed": 12,
+  "linked_review": {
+    "record_address": "0x5d8",
+    "record_size": 480,
+    "read_leaf_address": "0x1cc",
+    "read_leaf_size": 112,
+    "calls": [
+      "0x120 with a0=0x748, a1=0",
+      "0x134 with a0=0x77c, a1=1"
+    ],
+    "read_surface": "Six exact MMIO LW operations, no MMIO stores; both calls write only their 52-byte owned row.",
+    "caller_surface": "Five 64-byte hash copies, owned record/stack stores, module UID query, EXCL host0 open, 480-byte write, close, return zero. No allocator/thread/flash/MS operations."
+  },
+  "values": {
+    "0xbc100040": "0x30000001",
+    "0xbc000000": "0xcccccccc",
+    "0xbc000004": "0xcccccccc",
+    "0xbc000008": "0x00000000",
+    "0xbc00000c": "0x00000000",
+    "0xbc000044": "0x01ff009f"
+  },
+  "boundary": "Two identical snapshots of current PSP-1000/6.60ME PSPLink state; not reset values, register-write behavior, or protection-enforcement evidence."
+}
