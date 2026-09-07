@@ -55,4 +55,9 @@ if(BUILD_TESTING)
       "${PROJECT_SOURCE_DIR}/tests/m0/boot_sysmem_frontier_test.py"
       "$<TARGET_FILE:psp-runtime>")
   set_tests_properties(psprecomp-boot-sysmem-frontier PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(NAME psprecomp-boot-protection-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+      "${PROJECT_SOURCE_DIR}/tests/m0/boot_sysmem_frontier_test.py"
+      "$<TARGET_FILE:psp-runtime>" --protection)
+  set_tests_properties(psprecomp-boot-protection-frontier PROPERTIES SKIP_RETURN_CODE 77)
 endif()

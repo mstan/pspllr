@@ -1,4 +1,4 @@
-"""Pin real reboot-to-SysMem execution with protection programming unqualified."""
+"""Pin real reboot-to-SysMem execution with and without C/F protection."""
 
 import hashlib
 import json
@@ -15,6 +15,7 @@ from boot_firmware_test import (
 
 def main() -> int:
     runtime = Path(sys.argv[1]).resolve(strict=True)
+    protection_enabled = len(sys.argv) == 3 and sys.argv[2] == "--protection"
     if not personalized_required_inputs_available("SysMem"):
         return 77
     with tempfile.TemporaryDirectory(prefix="psprecomp-firmware-sysmem-") as temporary:
@@ -26,6 +27,8 @@ def main() -> int:
                     "--icache-index-profile", "psp-1000-hw-icache-index-20260906",
                     "--cp0-register24-seed", "0xec400000",
                     "--ram-configuration-seed", "0x30000001"]
+        if protection_enabled:
+            command += ["--memory-protection-profile", "stage3-01g-661-main-kernel-cf-v1"]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -36,12 +39,27 @@ def main() -> int:
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            assert report["retired_instructions"] == 8769366
+            assert report["retired_instructions"] == (8769396 if protection_enabled else 8769366)
             assert report["stop_reason"] == "memory_access_rejected" and not report["boot_complete"]
-            assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
-                "0x8800a33c", "0xaca40000", "store", "0xbc000000")
-            assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
-            assert report["main"]["cop0"]["epc"] == failure["pc"]
+            if protection_enabled:
+                assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
+                    "0x8800a4b4", "0xac310048", "store", "0xbc000048")
+                assert report["trace"][-1]["before"]["gpr"][17] == "0x00000001"
+                assert report["main"]["cop0"]["epc"] == "0x8800a4b0"
+                assert report["main"]["cop0"]["cause"] == "0x8000001c"
+                assert report["memory_protection_initial_words"] == ["0xcccccccc"] * 4
+                assert report["memory_protection_words"] == ["0xcccccccc"] * 2 + ["0xffffffff"] * 2
+                stores = [a for t in report["trace"] for a in t["accesses"]
+                          if a["kind"] == "store" and a["address"] in
+                          ("0xbc000000", "0xbc000004", "0xbc000008", "0xbc00000c")]
+                assert [(a["address"], a["value"], a["accepted"]) for a in stores] == [
+                    ("0xbc000000", "0xcccccccc", True), ("0xbc000004", "0xcccccccc", True),
+                    ("0xbc000008", "0xffffffff", True), ("0xbc00000c", "0xffffffff", True)]
+            else:
+                assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
+                    "0x8800a33c", "0xaca40000", "store", "0xbc000000")
+                assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
+                assert report["main"]["cop0"]["epc"] == failure["pc"]
             assert report["main"]["pending_exception"]
             for record in (report, identity):
                 assert record["ram_configuration_seed"] == "0x30000001"
@@ -62,7 +80,7 @@ def main() -> int:
             if previous is not None:
                 assert current == previous, "SysMem report/run identity did not repeat byte for byte"
             previous = current
-        print("Real SysMem protection-write frontier reproduced twice; boot NOT COMPLETE; report " +
+        print("Real SysMem controller frontier reproduced twice; boot NOT COMPLETE; report " +
               hashlib.sha256(report_bytes).hexdigest())
     return 0
 
