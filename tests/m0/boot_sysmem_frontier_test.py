@@ -68,6 +68,11 @@ EXCEPTIONMAN_FILE_PC_BIAS = 0x88021340
 EXCEPTION_CONTROL_CACHE26_FILE_OFFSET = 0xa48
 EXCEPTION_CONTROL_CACHE26_PC = "0x88021d88"
 EXCEPTION_CONTROL_CACHE26_WORD = "0xbcfa0000"
+CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
+CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
+EXCEPTION_CONTROL_CACHE1A_FILE_OFFSET = 0x24c
+EXCEPTION_CONTROL_CACHE1A_PC = "0x8802158c"
+EXCEPTION_CONTROL_CACHE1A_WORD = "0xac430004"
 
 
 def main() -> int:
@@ -76,11 +81,12 @@ def main() -> int:
     protection_enabled = mode == "--protection"
     count_off_enabled = mode == "--count"
     count_on_enabled = mode == "--count-on"
-    exception_control_enabled = mode == "--exception-control"
+    exception_control_enabled = mode in ("--exception-control", "--exception-control-cache1a")
+    cache1a_enabled = mode == "--exception-control-cache1a"
     count_enabled = count_off_enabled or count_on_enabled or exception_control_enabled
-    loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on", "--exception-control")
+    loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on", "--exception-control", "--exception-control-cache1a")
     if len(sys.argv) not in (2, 3) or (mode and not (protection_enabled or loadcore_enabled)):
-        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control]")
+        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control|--exception-control-cache1a]")
     if not personalized_required_inputs_available("SysMem"):
         return 77
     if loadcore_enabled:
@@ -103,9 +109,17 @@ def main() -> int:
             actual_offset = EXCEPTION_CONTROL_CACHE26_FILE_OFFSET
             actual_word = int.from_bytes(actual_bytes[actual_offset:actual_offset + 4], "little")
             actual_pc = EXCEPTIONMAN_FILE_PC_BIAS + actual_offset
-            if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
-                    EXCEPTION_CONTROL_CACHE26_PC, EXCEPTION_CONTROL_CACHE26_WORD):
-                raise RuntimeError("actual ExceptionMan CACHE26 frontier word changed")
+            if cache1a_enabled:
+                actual_offset = EXCEPTION_CONTROL_CACHE1A_FILE_OFFSET
+                actual_word = int.from_bytes(actual_bytes[actual_offset:actual_offset + 4], "little")
+                actual_pc = EXCEPTIONMAN_FILE_PC_BIAS + actual_offset
+                if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
+                        EXCEPTION_CONTROL_CACHE1A_PC, EXCEPTION_CONTROL_CACHE1A_WORD):
+                    raise RuntimeError("actual ExceptionMan CACHE1A NMI-store frontier word changed")
+            else:
+                if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
+                        EXCEPTION_CONTROL_CACHE26_PC, EXCEPTION_CONTROL_CACHE26_WORD):
+                    raise RuntimeError("actual ExceptionMan CACHE26 frontier word changed")
     with tempfile.TemporaryDirectory(prefix="psprecomp-firmware-sysmem-") as temporary:
         root = Path(temporary)
         seed, keys, _ = derive_personalized_inputs(root)
@@ -128,11 +142,15 @@ def main() -> int:
                         "--count-seed-evidence", COUNT_ON_SEED_EVIDENCE]
         if exception_control_enabled:
             command += ["--exception-control-profile", EXCEPTION_CONTROL_PROFILE]
+        if cache1a_enabled:
+            command += ["--cache1a-profile", CACHE1A_PROFILE]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             if result.returncode != 2:
-                if exception_control_enabled:
+                if cache1a_enabled:
+                    expected = "unresolved NMI store"
+                elif exception_control_enabled:
                     expected = "unresolved CACHE26"
                 elif count_on_enabled:
                     expected = "unresolved CTC0 Count"
@@ -148,15 +166,22 @@ def main() -> int:
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            expected_retired = (13046131 if exception_control_enabled else
-                                (13045718 if count_on_enabled else
+            expected_retired = (13046480 if cache1a_enabled else
+                                (13046131 if exception_control_enabled else
+                                 (13045718 if count_on_enabled else
                                  (12794644 if count_off_enabled else
                                   (12786760 if loadcore_enabled else
-                                   (8769396 if protection_enabled else 8769366)))))
+                                   (8769396 if protection_enabled else 8769366))))))
             assert report["retired_instructions"] == expected_retired
             expected_stop = "cpu_fault" if (count_on_enabled or count_off_enabled) else "memory_access_rejected"
             assert report["stop_reason"] == expected_stop and not report["boot_complete"]
-            if exception_control_enabled:
+            if cache1a_enabled:
+                assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
+                    EXCEPTION_CONTROL_CACHE1A_PC, EXCEPTION_CONTROL_CACHE1A_WORD, "store", "0xbc100004")
+                assert failure["cycle"] == 13318409
+                assert failure.get("detail") == "unsupported boot peripheral register"
+                assert report["detail"] == "first unsupported memory access; guest exception state preserved"
+            elif exception_control_enabled:
                 assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
                     EXCEPTION_CONTROL_CACHE26_PC, EXCEPTION_CONTROL_CACHE26_WORD, "cache", "0x88021468")
                 assert failure["cycle"] == 13318015
@@ -188,7 +213,14 @@ def main() -> int:
                     "0x8800a33c", "0xaca40000", "store", "0xbc000000")
                 assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
                 assert report["main"]["cop0"]["epc"] == failure["pc"]
-            if exception_control_enabled:
+            if cache1a_enabled:
+                assert report["main"]["pending_exception"]
+                assert report["main"]["pc"] == "0x88021440"
+                assert report["main"]["cop0"]["status"] == "0x00000002"
+                assert report["main"]["cop0"]["cause"] == "0x0000001c"
+                assert report["main"]["cop0"]["epc"] == EXCEPTION_CONTROL_CACHE1A_PC
+                assert report["trace"][-1]["before"]["gpr"][3] == "0xffffffff"
+            elif exception_control_enabled:
                 assert not report["main"]["pending_exception"]
                 assert report["main"]["pc"] == EXCEPTION_CONTROL_CACHE26_PC
                 assert report["main"]["fault"]["kind"] == 7
@@ -240,7 +272,8 @@ def main() -> int:
                         assert "Config I-cache span 0x4000" in record["cache4_evidence"]
                         assert "disabled IRQ latch" in record["cache4_evidence"]
                         if count_on_enabled or exception_control_enabled:
-                            expected_active_cycles = 13318015 if exception_control_enabled else 13317556
+                            expected_active_cycles = (13318410 if cache1a_enabled else
+                                                      (13318015 if exception_control_enabled else 13317556))
                             assert record["count_clock_profile"] == COUNT_CLOCK_PROFILE
                             assert record["count_seed"] == COUNT_ON_SEED
                             assert record["count_seed_evidence"] == COUNT_ON_SEED_EVIDENCE
@@ -265,8 +298,18 @@ def main() -> int:
                                     EXCEPTION_CONTROL_REPORT_EVIDENCE if record_name == "report"
                                     else EXCEPTION_CONTROL_IDENTITY_EVIDENCE)
                                 assert record["exception_control_evidence"] == expected_exception_evidence
+                                if cache1a_enabled:
+                                    assert record["cache1a_profile"] == CACHE1A_PROFILE
+                                    if "cache1a_raw_sha256" in record:
+                                        assert record["cache1a_raw_sha256"] == CACHE1A_RAW_SHA256
+                                    else:
+                                        assert CACHE1A_RAW_SHA256 in record["cache1a_evidence"]
+                                    assert "Config D-cache span 0x4000" in record["cache1a_evidence"]
+                                else:
+                                    assert not record.get("cache1a_profile")
                             else:
                                 assert not record.get("exception_control_profile")
+                                assert not record.get("cache1a_profile")
                         else:
                             assert not record.get("count_clock_profile")
                             assert not record.get("exception_control_profile")
@@ -291,14 +334,18 @@ def main() -> int:
             kirk = report["kirk_runtime"]
             txn = kirk["last_completed_transaction"]
             if exception_control_enabled:
-                assert report["cycle"] == 13318015
+                expected_cycle = 13318410 if cache1a_enabled else 13318015
+                assert report["cycle"] == expected_cycle
                 assert report["main"]["count_active_cycles_valid"]
-                assert report["main"]["count_active_cycles"] == 13318015
+                assert report["main"]["count_active_cycles"] == expected_cycle
                 cop0 = report["main"]["cop0"]
                 assert cop0["exception_control_profile"] == EXCEPTION_CONTROL_PROFILE
                 assert cop0["ebase"] == "0x88021440" and cop0["exception_base_valid"]
                 assert cop0["control9"] == "0x880214f8" and cop0["control9_valid"]
-                assert cop0["control18"] == "0x00000000" and not cop0["control18_valid"]
+                if cache1a_enabled:
+                    assert cop0["control18"] == "0x00000000" and cop0["control18_valid"]
+                else:
+                    assert cop0["control18"] == "0x00000000" and not cop0["control18_valid"]
                 assert cop0["control25"] == "0x00000000" and cop0["control25_valid"]
                 assert kirk["delivered_events"] == 24
                 assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
@@ -336,7 +383,8 @@ def main() -> int:
             if previous is not None:
                 assert current == previous, "SysMem report/run identity did not repeat byte for byte"
             previous = current
-        label = ("ExceptionMan control CACHE26" if exception_control_enabled else
+        label = (("ExceptionMan control CACHE1A NMI-store" if cache1a_enabled else
+                  "ExceptionMan control CACHE26") if exception_control_enabled else
                  ("ExceptionMan Count-on control25" if count_on_enabled else
                   ("LoadCore MFC0 Count" if count_off_enabled else
                    ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"))))
