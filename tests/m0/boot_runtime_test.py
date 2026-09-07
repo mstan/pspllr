@@ -215,6 +215,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-icache-profile": self.manifest([image], extra=['icache_index_profile ""']),
                 "unknown-cache4-profile": self.manifest([image], extra=['cache4_profile "unmeasured"']),
                 "empty-cache4-profile": self.manifest([image], extra=['cache4_profile ""']),
+                "unknown-cache1a-profile": self.manifest([image], extra=['cache1a_profile "unmeasured"']),
+                "empty-cache1a-profile": self.manifest([image], extra=['cache1a_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"',
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"']),
@@ -224,9 +226,14 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache18_profile "psp-1000-hw-cache18-20260906" trailing']),
                 "trailing-cache4-profile": self.manifest([image], extra=[
                     'cache4_profile "psp-1000-hw-cache4-20260907" trailing']),
+                "trailing-cache1a-profile": self.manifest([image], extra=[
+                    'cache1a_profile "psp-1000-hw-cache1a-20260907" trailing']),
                 "duplicate-cache4-profile": self.manifest([image], extra=[
                     'cache4_profile "psp-1000-hw-cache4-20260907"',
                     'cache4_profile "psp-1000-hw-cache4-20260907"']),
+                "duplicate-cache1a-profile": self.manifest([image], extra=[
+                    'cache1a_profile "psp-1000-hw-cache1a-20260907"',
+                    'cache1a_profile "psp-1000-hw-cache1a-20260907"']),
                 "duplicate-cache18-profile": self.manifest([image], extra=[
                     'cache18_profile "psp-1000-hw-cache18-20260906"',
                     'cache18_profile "psp-1000-hw-cache18-20260906"']),
@@ -627,6 +634,59 @@ class BootRuntimeTests(unittest.TestCase):
                 else:
                     self.assertNotIn("cache4_profile", report)
                     self.assertEqual(report["first_failure"]["word"], "0xbc040000")
+
+    def test_cache1a_profile_writes_back_dirty_k0_ram_line(self) -> None:
+        # Dirty a cached K0 RAM line, observe the old backing value through K1,
+        # then execute the actual CACHE1A word from the hardware probe surface.
+        # The post-CACHE K1 read proves the native profile reaches the memory
+        # policy rather than only accepting the manifest identity.
+        payload = guest_words(
+            0x4080E000, 0x4080E800, 0x3C0C8800, 0x358C1000,
+            0x3C0AA800, 0x354A1000, 0x3C09A1A2, 0x3529A3A4,
+            0xAD890000, 0x8D4B0000, 0xBD9A0000, 0x8D4D0000,
+            0x00000000,
+        )
+        profile = "psp-1000-hw-cache1a-20260907"
+        raw_sha256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
+        backing_seed = 0x01020304
+        dirty_value = 0xA1A2A3A4
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            data_digest, data_size = self.write_image(
+                root, "data.bin", guest_words(backing_seed, *([0] * 15)))
+            image = self.image_record(RAM_BASE, size, digest)
+            data = self.image_record(RAM_BASE + 0x1000, data_size, data_digest, "data.bin")
+            for enabled in (False, True):
+                extra = ['config 0x480 "explicit observed Main Config"',
+                         'interrupt_control 0 "explicit disabled IRQ latch"',
+                         'stop_before 0x08000030 "after exact K0 CACHE1A writeback"']
+                if enabled:
+                    extra.append(f'cache1a_profile "{profile}"')
+                completed, output = self.invoke(root, self.manifest([image, data], extra=extra), 32)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["main"]["gpr"][11], f"0x{backing_seed:08x}")
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 12)
+                    self.assertEqual(report["main"]["gpr"][13], f"0x{dirty_value:08x}")
+                    self.assertEqual(report["cache1a_profile"], profile)
+                    self.assertIn(raw_sha256, report["cache1a_evidence"])
+                    self.assertIn("Config D-cache span 0x4000", report["cache1a_evidence"])
+                    cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                    self.assertEqual(len(cache), 1)
+                    self.assertTrue(cache[0]["accepted"])
+                    self.assertEqual(cache[0]["value"], "0x0000001a")
+                    loads = [a for t in report["trace"] for a in t["accesses"]
+                             if a["kind"] == "load" and a["address"] == "0xa8001000"]
+                    self.assertEqual([load["value"] for load in loads],
+                                     [f"0x{backing_seed:08x}", f"0x{dirty_value:08x}"])
+                else:
+                    self.assertEqual(report["retired_instructions"], 10)
+                    self.assertEqual(report["first_failure"]["word"], "0xbd9a0000")
+                    self.assertNotIn("cache1a_profile", report)
+                    self.assertNotIn("cache1a_evidence", report)
 
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection

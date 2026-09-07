@@ -22,6 +22,8 @@ STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
+CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
+CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
 EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
 EXCEPTION_CONTROL_EVIDENCE = (
     "actual 6.61 ExceptionMan PRX SHA256 "
@@ -428,6 +430,58 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained Count clock state")
             if "exception_control_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Exception control state")
+            if "cache1a_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained CACHE1A state")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-cache1a-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--cache1a-profile", CACHE1A_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            cache1a_lines = [line for line in manifest if line.startswith("cache1a_profile ")]
+            expected_line = f'cache1a_profile "{CACHE1A_PROFILE}"'
+            if cache1a_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected CACHE1A manifest line: {cache1a_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("cache1a_profile") != CACHE1A_PROFILE:
+                raise RuntimeError(f"launcher lost CACHE1A profile identity: {evidence!r}")
+            if evidence.get("cache1a_raw_sha256") != CACHE1A_RAW_SHA256:
+                raise RuntimeError(f"launcher lost CACHE1A raw evidence digest: {evidence!r}")
+            if not evidence.get("cache1a_evidence", "").strip():
+                raise RuntimeError("launcher CACHE1A evidence is empty")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--cache1a-profile", "unmeasured"], "invalid choice"),
+                (["--cache1a-profile", ""], "invalid choice"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid CACHE1A profile tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("CACHE1A rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-cache1a-20260907")]' not in ps1 or
+                    '[string]$Cache1aProfile' not in ps1 or
+                    '"--cache1a-profile", $Cache1aProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -Cache1aProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
             output_dir = Path(directory) / "boot"

@@ -703,6 +703,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache4_profile = getattr(args, "cache4_profile", None)
     if cache4_profile not in (None, "psp-1000-hw-cache4-20260907"):
         raise ValueError("unsupported CACHE4 hardware profile")
+    cache1a_profile = getattr(args, "cache1a_profile", None)
+    if cache1a_profile not in (None, "psp-1000-hw-cache1a-20260907"):
+        raise ValueError("unsupported CACHE1A hardware profile")
     memory_protection_profile = getattr(args, "memory_protection_profile", None)
     if memory_protection_profile not in (None, MEMORY_PROTECTION_PROFILE):
         raise ValueError("unsupported memory protection profile")
@@ -770,6 +773,20 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "selector4 invalidates the least-recently-used valid resident I-cache line; "
             "repeated selector4 drains both resident ways; off-index state preserved; "
             "unmeasured tag/data/lock operations and K0/K1 operands remain unsupported")
+        write_json(evidence_path, record)
+    if cache1a_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache1a_profile {wire_string(cache1a_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache1a_profile"] = cache1a_profile
+        record["cache1a_raw_sha256"] = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
+        record["cache1a_evidence"] = (
+            "HW-CACHE-01A-20260907; Main kernel K0 containing-line writeback with "
+            "disabled IRQ latch, Config D-cache span 0x4000 and zero TagLo/TagHi: dirty hit writes back, retains "
+            "bytes and clears dirty; clean hit retains; miss does not fill; same-index "
+            "and off-index controls unchanged; preserving replacement age and extending "
+            "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions")
         write_json(evidence_path, record)
     if count_seed is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -897,6 +914,8 @@ def main() -> int:
                         help="opt in to the measured zero-tag bare-index I-cache policy")
     parser.add_argument("--cache4-profile", choices=["psp-1000-hw-cache4-20260907"],
                         help="opt in to the measured zero-tag bare-index CACHE4 I-cache policy")
+    parser.add_argument("--cache1a-profile", choices=["psp-1000-hw-cache1a-20260907"],
+                        help="opt in to measured Main K0 CACHE1A containing-line writeback")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--ram-configuration-seed", type=parse_int,
@@ -979,6 +998,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cache4_profile" in evidence:
             for key in ("cache4_profile", "cache4_raw_sha256", "cache4_evidence"):
+                run_identity[key] = evidence[key]
+        if "cache1a_profile" in evidence:
+            for key in ("cache1a_profile", "cache1a_raw_sha256", "cache1a_evidence"):
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):

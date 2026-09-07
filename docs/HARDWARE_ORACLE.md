@@ -1,6 +1,16 @@
 # Real PSP hardware oracle queue
 
-## Current production-path dependency (2026-09-05)
+## Current production-path dependency (2026-09-07)
+
+The connected PSP remains responsive after the CACHE1A capture. All 18 physical
+rows independently qualify dirty-hit writeback with retention/dirty clearance,
+clean-hit retention and no fill on miss. Probe/source/evidence is committed in
+`5359856`; [results](CACHE1A_RESULTS.md) records scope and limitations. The
+runtime replay matches all 3,168 observed words. Canonical firmware now reaches
+the NMI initialization store to `0xbc100004`; source interpretation is under
+review, and no additional device action has been requested. No XMB frame exists.
+
+## Historical production-path dependency (2026-09-05)
 
 The interpreter-first `psp-runtime` now executes 634,299 original reboot
 instructions from `0x88600000` to the declared first boot-descriptor read at

@@ -257,6 +257,7 @@ struct MachineMemory::Impl final {
         main_index_writeback_invalidate_policy(
             cache_profile.main_index_writeback_invalidate_policy),
         main_create_dirty_policy(cache_profile.main_create_dirty_policy),
+        main_data_writeback(cache_profile.main_data_writeback),
         main_instruction_index_policy(
             cache_profile.main_instruction_index_policy),
         main_instruction_lru_invalidate_policy(
@@ -311,6 +312,8 @@ struct MachineMemory::Impl final {
       CacheIndexWritebackInvalidatePolicy::Unsupported};
   CacheCreateDirtyPolicy main_create_dirty_policy{
       CacheCreateDirtyPolicy::Unsupported};
+  CacheDataWritebackPolicy main_data_writeback{
+      CacheDataWritebackPolicy::Unsupported};
   CacheInstructionIndexPolicy main_instruction_index_policy{
       CacheInstructionIndexPolicy::Unsupported};
   CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{
@@ -912,6 +915,25 @@ struct MachineMemory::Impl final {
     selected->dirty = false;
     bump_set_generation(main.data, set_index);
     return true;
+  }
+
+  bool execute_containing_data_writeback(
+      const std::uint32_t physical_line_base) {
+    auto& cache = main.data;
+    const auto line_number =
+        static_cast<std::size_t>(physical_line_base) / cache.geometry.line_size;
+    const auto set_index = line_number % cache.geometry.set_count;
+    const auto tag = static_cast<std::uint32_t>(
+        line_number / cache.geometry.set_count);
+    auto& set = cache.sets[set_index];
+    for (auto& line : set) {
+      if (!line.valid || line.tag != tag) continue;
+      if (!line.dirty) return false;
+      writeback(cache, line, set_index);
+      bump_set_generation(cache, set_index);
+      return true;
+    }
+    return false;
   }
 
   void execute_zero_tag_instruction_index(const std::uint32_t selector,
@@ -1815,6 +1837,107 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
 cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     const cpu::CpuState& state, const std::uint32_t selector,
     const std::uint32_t effective_address, cpu::MemoryFault& fault) {
+  if (selector == 0x1aU &&
+      impl_->main_data_writeback != CacheDataWritebackPolicy::Unsupported) {
+    fault = {};
+    if (impl_->main_data_writeback !=
+        CacheDataWritebackPolicy::ContainingLine01g) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback policy is unsupported"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.core != cpu::CoreId::Main) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback is qualified only for the Main core"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE data writeback requires Main kernel privilege"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.ll_valid) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE interaction with a live LL reservation is unqualified"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback requires an explicit disabled interrupt-control latch"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.config_valid ||
+        (0x1000U << ((state.cop0.config >> 6U) & 7U)) != 0x4000U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback requires explicit Config D-cache span 0x4000"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.tag_lo_valid || !state.cop0.tag_hi_valid ||
+        state.cop0.tag_lo != 0U || state.cop0.tag_hi != 0U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback requires explicit zero TagLo and TagHi"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto& geometry = impl_->main.data.geometry;
+    if (geometry.line_size != 64U || geometry.set_count != 128U ||
+        geometry.way_count != 2U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback requires the pinned 01g 64-byte/128-set/2-way D-cache geometry"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+
+    const auto line_virtual_base =
+        effective_address &
+        ~static_cast<std::uint32_t>(geometry.line_size - 1U);
+    const auto line_virtual_end = static_cast<std::uint64_t>(line_virtual_base) +
+                                  geometry.line_size - 1U;
+    if (line_virtual_end > std::numeric_limits<std::uint32_t>::max()) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE data writeback containing line wraps the virtual address space"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    machine::AddressTranslation first{};
+    machine::AddressTranslation last{};
+    try {
+      first = impl_->map.translate(line_virtual_base,
+                                   machine::PrivilegeMode::Kernel);
+      last = impl_->map.translate(static_cast<std::uint32_t>(line_virtual_end),
+                                  machine::PrivilegeMode::Kernel);
+    } catch (const machine::AddressError& error) {
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(),
+               error.what()};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (first.segment != machine::VirtualSegment::K0 ||
+        last.segment != machine::VirtualSegment::K0 ||
+        first.cache_policy != machine::CachePolicy::Cached ||
+        last.cache_policy != machine::CachePolicy::Cached ||
+        first.region != machine::PhysicalRegion::MainRam ||
+        last.region != machine::PhysicalRegion::MainRam ||
+        last.physical_address != first.physical_address +
+                                     static_cast<std::uint32_t>(
+                                         geometry.line_size - 1U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE data writeback admits only K0 Main RAM containing lines"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto physical_line_base = Impl::canonical_address(first);
+    if (!impl_->qualify_main_ram_cpu_access(
+            state, physical_line_base,
+            static_cast<std::uint32_t>(geometry.line_size),
+            MainRamAccessKind::CpuCacheOperation, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+
+    if (!impl_->begin_runtime_access(effective_address, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    impl_->revoke_dispatch();
+    static_cast<void>(
+        impl_->execute_containing_data_writeback(physical_line_base));
+    return cpu::MemoryCapabilityStatus::Success;
+  }
+
   if (selector == 0x18U && impl_->main_create_dirty_policy !=
                                CacheCreateDirtyPolicy::Unsupported) {
     fault = {};
@@ -3168,6 +3291,12 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
     append_u32(result.control_state,
                static_cast<std::uint32_t>(
                    impl_->main_create_dirty_policy));
+  }
+  if (impl_->main_data_writeback != CacheDataWritebackPolicy::Unsupported) {
+    append_u32(result.control_state, 0x43445750U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(impl_->main_data_writeback));
   }
   if (impl_->main_instruction_index_policy !=
       CacheInstructionIndexPolicy::Unsupported) {

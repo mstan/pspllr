@@ -3,21 +3,28 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches ExceptionManager handler
-cache maintenance after 13,046,131 instructions / 13,318,015 cycles.** Guest
-writes have installed control9/data25/control25 under an explicit source-backed
-profile. The current stop is CACHE26 at `0x88021d88`, word `0xbcfa0000`, operand
-`0x88021468`. NMI initialization has not run; control18 remains invalid. No XMB
-frame exists. Root passed all 82 active CTests in 137.88 seconds (one manual
-hardware test disabled), following focused validation, and repeated the public
-command with byte-identical report/identity. The profile-off Count
-report remains unchanged. `beads-tud.9.3` records this bounded CPU integration;
-the next blocker is CACHE1A runtime integration. A focused physical probe
-now qualifies dirty-hit writeback with retained bytes and cleared dirty state,
-clean-hit retention, and no fill on miss. Root independently decoded all 18
-rows and restored the PSP module/free-memory state; bounded implementation
-and hardware replay are in progress. See [CACHE1A evidence](docs/CACHE1A_RESULTS.md)
-and [CP0 evidence](docs/EXCEPTION_CONTROL_RESULTS.md).
+**2026-09-07: real firmware reaches NMI initialization after 13,046,480
+instructions / 13,318,410 cycles.** The current failure is the guest store
+`0xffffffff` to `0xbc100004` at PC `0x8802158c`, word `0xac430004`. Firmware has
+installed control9/data25/control25 and explicitly cleared control18. The bus
+rejection enters the installed exception vector before the observer stops.
+No XMB frame exists.
+
+The CACHE1A hardware probe and evidence are committed in `5359856`. Root
+independently rebuilt and reviewed the probe, decoded all 18 physical rows,
+and verified that the PSP returned to its original module/free-memory state.
+The bounded runtime policy matches all 3,168 observed words in independent
+replay. Eight focused CTests pass in 29.42 seconds; two public runs produced
+identical reports and execution identities, and the CACHE1A-off report remains
+unchanged. Earlier `530223e` passed all 82 active CTests in 137.88 seconds.
+See [current command](docs/BOOT_RECOVERY.md) and [CACHE1A evidence](docs/CACHE1A_RESULTS.md).
+
+`beads-igge.1.1` records CACHE1A integration. The next task, `beads-k72a`, is to
+qualify and implement the reached NMI initialization command with meaningful
+device state, while preserving firmware ownership of NMI handler installation.
+Reset/pending/readback and delivery behavior remain unresolved; accepting the
+write merely as a logged no-op is insufficient. Replacement-age effects of
+CACHE1A remain an explicit unmeasured assumption.
 
 The [physical Count/activity captures](docs/CP0_COUNT_RESULTS.md) distinguish
 Main CPU activity from elapsed idle time. The caller sleeps while a second

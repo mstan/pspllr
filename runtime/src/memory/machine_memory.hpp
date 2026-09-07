@@ -139,6 +139,11 @@ enum class CacheCreateDirtyPolicy : std::uint8_t {
   RetainSelectedLine01g,
 };
 
+enum class CacheDataWritebackPolicy : std::uint8_t {
+  Unsupported,
+  ContainingLine01g,
+};
+
 enum class CacheInstructionIndexPolicy : std::uint8_t {
   Unsupported,
   ZeroTagIndex01g,
@@ -157,6 +162,8 @@ struct CacheProfile final {
       CacheIndexWritebackInvalidatePolicy::Unsupported};
   CacheCreateDirtyPolicy main_create_dirty_policy{
       CacheCreateDirtyPolicy::Unsupported};
+  CacheDataWritebackPolicy main_data_writeback{
+      CacheDataWritebackPolicy::Unsupported};
   CacheInstructionIndexPolicy main_instruction_index_policy{
       CacheInstructionIndexPolicy::Unsupported};
   CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{

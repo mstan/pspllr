@@ -211,6 +211,7 @@ struct Handoff final {
   std::string cache18_profile;
   std::string icache_index_profile;
   std::string cache4_profile;
+  std::string cache1a_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
   std::string memory_startup_profile;
@@ -334,6 +335,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache4_profile);
       if (result.cache4_profile != "psp-1000-hw-cache4-20260907") {
         throw std::runtime_error("unsupported CACHE4 hardware profile");
+      }
+    } else if (key == "cache1a_profile" && result.cache1a_profile.empty()) {
+      fields >> std::quoted(result.cache1a_profile);
+      if (result.cache1a_profile != "psp-1000-hw-cache1a-20260907") {
+        throw std::runtime_error("unsupported CACHE1A hardware profile");
       }
     } else if (key == "memory_startup_profile" && result.memory_startup_profile.empty()) {
       fields >> std::quoted(result.memory_startup_profile)
@@ -867,6 +873,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_instruction_lru_invalidate_policy =
         mem::CacheInstructionLruInvalidatePolicy::OldestValidResident01g;
   }
+  if (!handoff.cache1a_profile.empty()) {
+    cache_profile.main_data_writeback =
+        mem::CacheDataWritebackPolicy::ContainingLine01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -1132,6 +1142,15 @@ int run(Handoff handoff, const fs::path& output,
               "selector4 invalidates the least-recently-used valid resident I-cache line; repeated "
               "selector4 drains both resident ways; off-index state preserved; unmeasured tag/data/lock "
               "operations and K0/K1 operands remain unsupported\"";
+  }
+  if (!handoff.cache1a_profile.empty()) {
+    report << ",\"cache1a_profile\":" << json_string(handoff.cache1a_profile)
+           << ",\"cache1a_evidence\":\"HW-CACHE-01A-20260907; raw SHA256 "
+              "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5; "
+              "Main kernel K0 containing-line writeback with disabled IRQ latch, Config D-cache span 0x4000 and zero TagLo/TagHi: "
+              "dirty hit writes back, retains bytes and clears dirty; clean hit retains; miss does not fill; "
+              "same-index and off-index controls unchanged; preserving replacement age and extending "
+              "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions\"";
   }
   if (!handoff.memory_protection_profile.empty()) {
     report << ",\"memory_protection_profile\":" << json_string(handoff.memory_protection_profile)

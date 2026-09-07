@@ -20,7 +20,51 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: ExceptionManager handler cache maintenance (2026-09-07)
+## Latest checkpoint: ExceptionManager NMI initialization (2026-09-07)
+
+The measured `psp-1000-hw-cache1a-20260907` policy advances firmware to
+**13,046,480 instructions / 13,318,410 Main active and elapsed cycles**.
+The current first failure is `SW v1,4(v0)` at `0x8802158c`, word `0xac430004`,
+writing `0xffffffff` to `0xbc100004` during `nmiInit`. The requested value is
+verified from the pre-instruction GPRs; the rejected-access observer's value
+field is zero and is not the requested store value. The rejected bus access
+enters the real installed exception vector at `0x88021440` (Status `2`, Cause
+`0x1c`, EPC `0x8802158c`). The observer stops execution there. Control18 has now
+been explicitly cleared by firmware and is valid. All 24 KIRK transactions
+still complete. No XMB frame exists.
+
+Root reviewed the bounded memory implementation, normal-built the runtime,
+and passed eight focused CTests in 29.42 seconds, including the original
+CACHE1A-off frontier. Independent runtime replay matched all 3,168 observed
+words in the 18 physical rows / 36 CACHE1A operations. The synthetic native
+boot test executes real guest stores, CACHE1A and an uncached load to verify
+writeback through the public manifest binding. Probe/source/evidence is
+committed in `5359856`; see [physical results](CACHE1A_RESULTS.md).
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache1a-root -Cache1aProfile psp-1000-hw-cache1a-20260907
+```
+
+Two runs produced identical reports and execution identities under
+`build-recovery/boot-cache1a-root`:
+
+- Report SHA-256: `a4987c3feccf5195878bd8ebdedf9cdb491df495bc2e967d2c2031598fac34f8`.
+- Native executable SHA-256: `6fccd1d0be27a68a4201ed9f911d7ab5c781b77b1140fd7f2b7344f2b8b13b47`.
+- Execution identity SHA-256: `c92f243070a410d2a0ea40d6ddb078af6fb6ee9c439e399621ae39a93d97415b`.
+- Recorded source revision: `5359856919ecf5db4c5026bb2ed1bdee4a1cc2a0`, dirty during the reviewed integration.
+
+Removing only `-Cache1aProfile` and using the preceding output directory
+reproduces report `d985ef8e...` below byte for byte. The policy defaults off,
+requires Main/kernel K0 RAM, no live LL reservation, disabled IRQ, explicit
+Config D-cache span `0x4000`, zero TagLo/TagHi and the pinned cache geometry.
+It qualifies the full containing line through RAM protection before effects.
+Preserving replacement age and extending offsets `0/0x28/0x3c` to other
+within-line offsets remain explicit unmeasured assumptions. Kernel services
+remain guest firmware operations. `beads-igge.1.1` records runtime integration;
+`beads-k72a` owns the newly reached system-control write. Its acknowledgement
+semantics need review before implementation; a register echo is not evidence.
+
+## Preserved CACHE1A-off checkpoint: ExceptionManager handler cache maintenance (2026-09-07)
 
 The opt-in `exceptionman-main-cop0-init-v1` profile advances real firmware to
 **13,046,131 instructions / 13,318,015 Main active and elapsed cycles**. Firmware
