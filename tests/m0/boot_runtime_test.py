@@ -711,6 +711,27 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertIsNone(pending_kirk['last_completed_command8'])
             self.assertEqual(pending_kirk['state']['pending']['source'], '0x08002000')
             self.assertGreater(pending_kirk['state']['pending']['deadline'], pending_report['cycle'])
+            # The composed bus must deliver scheduled DMA and then preserve
+            # the full measured RAM word through a guest load/reassertion.
+            combined_words = words + [0x3C15BC10, 0x8EB60040, 0xAEB60040]
+            combined_code = guest_words(*combined_words) + bytes(0x200 - 4 * len(combined_words))
+            combined_hash, combined_size = self.write_image(root, 'combined.bin', combined_code)
+            combined_images = [self.image_record(RAM_BASE, combined_size, combined_hash, 'combined.bin'),
+                               images[1]]
+            combined_boundary = f'stop_before 0x{RAM_BASE + 4 * len(combined_words):08x} "DMA and RAM reassertion complete"'
+            combined_manifest = self.manifest(combined_images, extra=[
+                seed.replace(code_hash, combined_hash), runtime, combined_boundary,
+                'ram_configuration 0x30000001 "explicit current-state fixture; not reset"'])
+            combined_run, combined_output = self.invoke(root, combined_manifest, 1000)
+            self.assertEqual(combined_run.returncode, 2, combined_run.stderr)
+            combined_report = json.loads((combined_output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertEqual(combined_report['stop_reason'], 'stop_before')
+            self.assertEqual(combined_report['main']['gpr'][22], '0x30000001')
+            self.assertEqual(combined_report['ram_configuration_seed'], '0x30000001')
+            self.assertEqual(combined_report['kirk_runtime']['delivered_events'], 1)
+            self.assertEqual(combined_report['kirk_runtime']['last_completed_command8']['output_sha256'],
+                             hashlib.sha256(expected).hexdigest())
+            self.assertEqual(combined_report['kirk_runtime']['state'], kirk['state'])
             for name, extra in (
                     ('missing-mesh', [runtime]),
                     ('zero-latency', [seed, runtime.replace('runtime 7', 'runtime 0')]),
@@ -719,8 +740,7 @@ class BootRuntimeTests(unittest.TestCase):
                     ('missing-init-evidence', [seed, 'kirk_runtime 7 "timing" ""']),
                     ('sha1-without-device', [seed, 'kirk_sha1_runtime 5 "timing"']),
                     ('zero-sha1-latency', [seed, runtime, 'kirk_sha1_runtime 0 "timing"']),
-                    ('missing-sha1-evidence', [seed, runtime, 'kirk_sha1_runtime 5 ""']),
-                    ('uncomposed-ram-device', [seed, runtime, 'ram_configuration 1 "test"'])):
+                    ('missing-sha1-evidence', [seed, runtime, 'kirk_sha1_runtime 5 ""'])):
                 with self.subTest(name=name):
                     failed, _ = self.invoke(root, self.manifest(images, extra=extra), 1000)
                     self.assertEqual(failed.returncode, 1, failed.stderr)

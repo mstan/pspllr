@@ -27,9 +27,11 @@ scheduler, locked 01g/6.61 profile and functional `MachineMemory`. It does not
 link the DEV_ORACLE VSH/import-service harness. The recompiler tools remain
 absent; runtime-only builds do not advertise them as complete.
 
-The most advanced canonical producer now executes **8,769,345 instructions**
-and enters the real SysMem module. Its first failed access is `LW`
-(word `0x8c630040`) at **`0x8800a4dc`**, reading **`0xbc100040`**. Exception entry
+The most advanced canonical producer now executes **8,769,366 instructions**
+and enters the real SysMem module. It reads and reasserts `0x30000001` at
+`0xbc100040`, preserving the full word from the [live hardware snapshot](MEMORY_CONTROLLER_RESULTS.md)
+as an explicit experimental input. Its first failed access is `SW`
+(word `0xaca40000`) at **`0x8800a33c`**, writing **`0xcccccccc` to `0xbc000000`**. Exception entry
 then leaves the reported current PC at zero; `first_failure` identifies the
 original access. The preceding register-24 read consumes an explicit Main/kernel
 seed from the [live PSPLink read](CP0_CONFIG.md), with no cold/reset-value claim.
@@ -56,21 +58,30 @@ rejection frontiers (`tag-zero-root-tests.log` and
 The I-cache integration passed an independent normal build and eight focused
 CPU/memory/cosim/boot tests, including those original rejection frontiers
 (`icache-root-build.log`, `icache-root-tests.log`).
+The subsequent KIRK/RAM bus composition passed ten focused tests, including
+a native guest that completes scheduled CMD8 DMA and then reads/reasserts
+the full RAM word (`boot-peripherals-root-build.log`,
+`boot-peripherals-root-tests.log`). Original standalone configurations preserve
+their behavior and checkpoint identities.
+Root then passed all **74 active tests** in 103.54 seconds; the manual hardware
+matrix is disabled (`boot-peripherals-root-fullsuite.log`). The final native
+build still reproduces the canonical report byte for byte.
 
 With the existing explicit [BFC input](KIRK_BOOT_SEED_RESEARCH.md) and static-key
 bundle generated below, reproduce this checkpoint from the repository root:
 
 ```powershell
-.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-icache-root
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-ram-controller-root
 ```
 
 The repeated `last_run_report.json` is byte-identical, SHA-256
-`ca96b0a2a0a999fec33ade2373e1bea2490c6900c86ac674a108e2d92408b124`.
+`7abdb02ce940b5cc1618d4fd24107371fdc0116548fe4ba5974d641c15de29c9`.
 The verified native binary SHA-256 is
-`dc724c19250a9ce04b83d3c6dde595577e89303b2c65a701efa07b631f3a7c64`.
+`90ae7220d22971b58977b98a67214b6eb8a254114a321ccca0aeb2995320e253`.
 The report and run identity explicitly bind all three hardware-cache profiles and
 their assumptions. The one-million-instruction default budget stops during
 KL4E; the ten-million budget is required to reproduce this later frontier.
+Omitting the RAM input retains the 8,769,345-instruction `0xbc100040` boundary.
 Default cache policy remains unsupported. Omitting the I-cache profile retains
 the 8,767,581-instruction CACHE1 boundary. Omitting the register-24 seed stops
 at `0x88600880` after 8,767,567 instructions with an explicit unseeded-register
@@ -78,8 +89,8 @@ fault; the CACHE18 regression pins this boundary. Omitting CACHE18 retains the e
 32,359-instruction CACHE14-only regression; other negative commands below
 retain their stops. No firmware instruction is patched or bypassed.
 SysMem execution has begun; LoadCore and full kernel initialization have not
-completed. No XMB frame exists yet. Next work composes the RAM controller with
-KIRK and follows the [reached memory-protection path](SYSMEM_MEMORY_PROTECTION_RESEARCH.md).
+completed. No XMB frame exists yet. Next work implements the
+[reached memory-protection path](SYSMEM_MEMORY_PROTECTION_RESEARCH.md).
 
 ### Earlier checkpoints and rejection regressions
 

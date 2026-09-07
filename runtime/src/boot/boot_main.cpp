@@ -1,4 +1,5 @@
 #include "boot_memory_controller.hpp"
+#include "boot_peripherals.hpp"
 #include "cpu_state.hpp"
 #include "interpreter.hpp"
 #include "kirk_device.hpp"
@@ -643,9 +644,6 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.kirk_static_runtime.has_value() && !handoff.kirk_runtime.has_value()) {
     throw std::runtime_error("KIRK static runtime requires the initialized KIRK runtime");
   }
-  if (handoff.kirk_runtime.has_value() && handoff.ram_configuration.has_value()) {
-    throw std::runtime_error("combined KIRK and RAM-controller boot configuration is not yet supported");
-  }
   cpu::CooperativeScheduler scheduler;
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
@@ -751,8 +749,15 @@ int run(Handoff handoff, const fs::path& output,
     auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
     kirk = device.get();
     peripherals = std::move(device);
-  } else if (handoff.ram_configuration.has_value()) {
-    peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+  }
+  if (handoff.ram_configuration.has_value()) {
+    auto controller = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
+    if (peripherals) {
+      peripherals = std::make_unique<mem::BootPeripherals>(
+          std::move(peripherals), std::move(controller));
+    } else {
+      peripherals = std::move(controller);
+    }
   }
   mem::CacheProfile cache_profile;
   if (!handoff.cache14_profile.empty()) {

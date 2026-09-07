@@ -4,21 +4,23 @@ Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
 **2026-09-06: the real firmware producer now enters SysMem and executes
-8,769,345 instructions. It stops at SysMem's RAM-configuration read:
-PC 0x8800a4dc / word 0x8c630040 / address 0xbc100040. The preceding I-cache
+8,769,366 instructions. It reads and reasserts the measured RAM-configuration
+word 0x30000001, then stops at SysMem's first protection-table write:
+PC 0x8800a33c / word 0xaca40000 / address 0xbc000000, source 0xcccccccc. The preceding I-cache
 sequence now uses an explicit hardware profile, independently replayed against
 all 96 applicable rows of the 192-trial capture. CACHE14 and CACHE18 retain
 their earlier physical qualification. All eight KIRK events complete, and the
 final CMD1 payload still matches the independent OpenSSL oracle. Root's normal
-build and eight focused CPU/memory/cosim/boot tests, including all original
-rejection frontiers, passed. The documented ten-million instruction command
+build, ten focused CPU/memory/device/cosim/boot tests, and all 74 active tests
+passed, including all original rejection frontiers. The documented ten-million instruction command
 repeats its report byte for byte. Full kernel boot and XMB remain incomplete;
 no framebuffer exists.**
 
-The immediate next work is the reached SysMem memory-controller path: compose
-the existing RAM controller with KIRK, capture six current register values on
-the connected PSP, then admit only the required source/evidence-backed device
-behavior. Unresolved assumptions stay explicit in the
+The RAM controller is now composed with KIRK. A six-register read-only PSP
+capture supplies an explicitly labeled current-state RAM input; it does not
+establish reset permissions. Next work models the reached protection-table
+writes with real memory-access effects and explicit initial-state assumptions.
+Unresolved assumptions stay explicit in the
 [physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
 
 The approved priority is interpreter-first real firmware integration, followed

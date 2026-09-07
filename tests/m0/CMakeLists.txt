@@ -208,6 +208,16 @@ target_link_libraries(psprecomp-mmio-memory-test PRIVATE
 target_compile_features(psprecomp-mmio-memory-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-mmio-memory-test)
 add_test(NAME psprecomp-mmio-memory COMMAND psprecomp-mmio-memory-test)
+add_executable(psprecomp-boot-peripherals-test boot_peripherals_test.cpp)
+target_link_libraries(psprecomp-boot-peripherals-test PRIVATE
+  psprecomp::machine-memory
+  psprecomp::kirk-device)
+target_compile_features(psprecomp-boot-peripherals-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-boot-peripherals-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-boot-peripherals-test ROLE DEV_ORACLE)
+endif()
+add_test(NAME psprecomp-boot-peripherals COMMAND psprecomp-boot-peripherals-test)
 
 add_executable(psprecomp-kirk-device-test kirk_device_test.cpp)
 target_link_libraries(psprecomp-kirk-device-test PRIVATE

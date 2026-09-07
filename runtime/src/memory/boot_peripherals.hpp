@@ -1,0 +1,117 @@
+#pragma once
+
+#include "mmio_device.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace psprecomp::memory {
+
+// Narrow boot-time peripheral router used only when both the KIRK device and
+// the explicit 01g RAM-configuration controller are configured. Endpoint
+// semantics stay in the child devices; this class only owns lifetime,
+// bind_memory forwarding, deterministic identity, and non-fallback routing.
+class BootPeripherals final : public MmioDevice {
+ public:
+  BootPeripherals(std::unique_ptr<MmioDevice> kirk,
+                  std::unique_ptr<MmioDevice> ram_controller)
+      : kirk_(std::move(kirk)), ram_controller_(std::move(ram_controller)) {
+    if (kirk_ == nullptr || ram_controller_ == nullptr) {
+      throw std::invalid_argument("boot peripherals require KIRK and RAM controller endpoints");
+    }
+  }
+
+  void bind_memory(MachineMemory& memory) override {
+    kirk_->bind_memory(memory);
+    ram_controller_->bind_memory(memory);
+  }
+
+  bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
+            const std::uint32_t size, std::uint32_t& value,
+            cpu::MemoryFault& fault) override {
+    if (is_ram_configuration_register(physical_address)) {
+      return ram_controller_->read(state, physical_address, size, value, fault);
+    }
+    if (is_kirk_aperture(physical_address, size)) {
+      return kirk_->read(state, physical_address, size, value, fault);
+    }
+    return reject(physical_address, "unsupported boot peripheral register", fault);
+  }
+
+  bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
+             const std::uint32_t size, const std::uint32_t value,
+             cpu::MemoryFault& fault) override {
+    if (is_ram_configuration_register(physical_address)) {
+      return ram_controller_->write(state, physical_address, size, value, fault);
+    }
+    if (is_kirk_aperture(physical_address, size)) {
+      return kirk_->write(state, physical_address, size, value, fault);
+    }
+    return reject(physical_address, "unsupported boot peripheral register", fault);
+  }
+
+  [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
+    const auto kirk = kirk_->checkpoint();
+    const auto ram = ram_controller_->checkpoint();
+    if (kirk.empty() || ram.empty()) {
+      throw std::logic_error("boot peripheral child checkpoint is empty");
+    }
+    std::vector<std::uint8_t> output;
+    output.reserve(32U + kirk.size() + ram.size());
+    output.insert(output.end(), {'B', 'O', 'O', 'T', 'P', 'E', 'R', 'I'});
+    append_u32(output, 1U);
+    append_child(output, 'K', kirk);
+    append_child(output, 'R', ram);
+    return output;
+  }
+
+ private:
+  static constexpr std::uint32_t kRamConfigurationPhysicalAddress = 0x1c100040U;
+  static constexpr std::uint32_t kKirkPhysicalBase = 0x1de00000U;
+  static constexpr std::uint32_t kKirkApertureSize = 0x40U;
+
+  static bool is_ram_configuration_register(
+      const std::uint32_t physical_address) noexcept {
+    return physical_address == kRamConfigurationPhysicalAddress;
+  }
+
+  static bool is_kirk_aperture(const std::uint32_t physical_address,
+                               const std::uint32_t size) noexcept {
+    if (size == 0U || physical_address < kKirkPhysicalBase) return false;
+    const auto offset = physical_address - kKirkPhysicalBase;
+    return offset < kKirkApertureSize && size <= kKirkApertureSize - offset;
+  }
+
+  static bool reject(const std::uint32_t physical_address, const char* message,
+                     cpu::MemoryFault& fault) noexcept {
+    fault = {cpu::MemoryFaultKind::BusError, physical_address, message};
+    return false;
+  }
+
+  static void append_u32(std::vector<std::uint8_t>& output,
+                         std::uint32_t value) {
+    for (unsigned int byte = 0U; byte < 4U; ++byte) {
+      output.push_back(static_cast<std::uint8_t>(value));
+      value >>= 8U;
+    }
+  }
+
+  static void append_child(std::vector<std::uint8_t>& output,
+                           const std::uint8_t tag,
+                           const std::vector<std::uint8_t>& child) {
+    if (child.size() > std::numeric_limits<std::uint32_t>::max()) {
+      throw std::logic_error("boot peripheral child checkpoint is too large");
+    }
+    output.push_back(tag);
+    append_u32(output, static_cast<std::uint32_t>(child.size()));
+    output.insert(output.end(), child.begin(), child.end());
+  }
+
+  std::unique_ptr<MmioDevice> kirk_;
+  std::unique_ptr<MmioDevice> ram_controller_;
+};
+
+}  // namespace psprecomp::memory

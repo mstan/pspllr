@@ -12,6 +12,7 @@ param(
     [string]$StatusSeed = "0",
     [string]$ConfigSeed = "",
     [string]$Cp0Register24Seed = "",
+    [string]$RamConfigurationSeed = "",
     [ValidateSet("", "psp-1000-hw-cache14-20260906")]
     [string]$Cache14Profile = "",
     [ValidateSet("", "psp-1000-hw-cache18-20260906")]
@@ -101,6 +102,9 @@ if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cp0Register24Seed)) {
     $argsList += @("--cp0-register24-seed", $Cp0Register24Seed)
+}
+if (-not [string]::IsNullOrWhiteSpace($RamConfigurationSeed)) {
+    $argsList += @("--ram-configuration-seed", $RamConfigurationSeed)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache14Profile)) {
     $argsList += @("--cache14-profile", $Cache14Profile)

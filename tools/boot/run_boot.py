@@ -588,6 +588,10 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     config = None if args.config_seed is None else check_u32(args.config_seed, "config-seed")
     register24_arg = getattr(args, "cp0_register24_seed", None)
     register24 = None if register24_arg is None else check_u32(register24_arg, "cp0-register24-seed")
+    ram_arg = getattr(args, "ram_configuration_seed", None)
+    ram_configuration = None if ram_arg is None else check_u32(ram_arg, "ram-configuration-seed")
+    if ram_configuration is not None and ram_configuration & 3 != 1:
+        raise ValueError("RAM configuration requires explicit 01g mode 1")
     cache14_profile = getattr(args, "cache14_profile", None)
     if cache14_profile not in (None, "psp-1000-hw-cache14-20260906"):
         raise ValueError("unsupported CACHE14 hardware profile")
@@ -661,6 +665,19 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(cp0_register24_seed=hex32(register24), cp0_register24_evidence=evidence)
         write_json(evidence_path, record)
+    if ram_configuration is not None:
+        evidence = "explicit 01g RAM-configuration input; not measured cold/reset state"
+        if ram_configuration == 0x30000001:
+            evidence += (
+                "; matches both live PSP-1000/6.60ME snapshots on 2026-09-06; "
+                "HW-MEMCTL-001-20260906 raw SHA256 "
+                "d7c63c4d7ec7f68ced47e850e51de7a3e319473eef05864675f3e7373850bdc8")
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"ram_configuration {hex32(ram_configuration)} {wire_string(evidence)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(ram_configuration_seed=hex32(ram_configuration), ram_configuration_evidence=evidence)
+        write_json(evidence_path, record)
     if static is not None:
         line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
                 f"{static['command1_latency_cycles']} 32 {static['sha256']} "
@@ -704,6 +721,8 @@ def main() -> int:
                         help="opt in to the measured zero-tag bare-index I-cache policy")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
+    parser.add_argument("--ram-configuration-seed", type=parse_int,
+                        help="Explicit 01g RAM mode-1 word; 0x30000001 matches current PSP snapshots, not reset state")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -770,6 +789,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):
+                run_identity[key] = evidence[key]
+        if "ram_configuration_seed" in evidence:
+            for key in ("ram_configuration_seed", "ram_configuration_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)
