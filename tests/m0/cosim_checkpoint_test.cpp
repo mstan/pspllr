@@ -264,6 +264,45 @@ void known_equal_and_register_injection_gate() {
   require(config_difference.kind == pcosim::DifferenceKind::CpuField &&
               config_difference.field == "main.cop0.config_valid",
           "Config seed validity mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol register24_protocol;
+  pcpu::CpuState register24_left(pcpu::CoreId::Main);
+  pcpu::CpuState register24_right(register24_left);
+  pcpu::CpuState register24_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState register24_right_me(register24_left_me);
+  register24_right.cop0.register24_valid = true;
+  static_cast<void>(register24_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, register24_left,
+                              register24_left_me, latch_left_memory)));
+  const auto register24_difference = register24_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, register24_right,
+                              register24_right_me, latch_right_memory));
+  require(register24_difference.kind == pcosim::DifferenceKind::CpuField &&
+              register24_difference.field ==
+                  "main.cop0.register24_valid",
+          "CP0 register 24 seed validity mismatch was absent from "
+          "checkpoint reports");
+
+  pcosim::Protocol register24_value_protocol;
+  register24_left.cop0.register24 = 0xec400000U;
+  register24_left.cop0.register24_valid = true;
+  register24_right.cop0.register24 = 0xec400001U;
+  register24_right.cop0.register24_valid = true;
+  static_cast<void>(register24_value_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, register24_left,
+                              register24_left_me, latch_left_memory)));
+  const auto register24_value_difference = register24_value_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, register24_right,
+                              register24_right_me, latch_right_memory));
+  require(register24_value_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              register24_value_difference.field == "main.cop0.register24",
+          "CP0 register 24 value mismatch was absent from checkpoint "
+          "reports");
 }
 
 void memory_injection_and_profile_gate() {

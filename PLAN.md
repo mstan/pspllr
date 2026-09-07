@@ -3,18 +3,20 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-06: the real firmware producer now executes 8,767,567 instructions,
-past KL4E into firmware cache maintenance, then stops at MFC0 t8,$24,
-PC 0x88600880 / word 0x4018c000. Hardware-qualified CACHE18 is integrated in
+**2026-09-06: the real firmware producer now executes 8,767,577 instructions,
+past KL4E into firmware cache maintenance, then stops at MTC0 zero,TagLo,
+PC 0x886008a8 / word 0x4080e000. The preceding register-24 read consumes an
+explicit seed backed by a fresh PSPLink read. Hardware-qualified CACHE18 is integrated in
 03718ce after independent replay of every word and phase from 48 physical
 trials. CACHE14 remains qualified by 216 earlier trials. All eight KIRK events
 complete, and the final CMD1 payload matches the independent OpenSSL oracle.
-All 72 active runtime tests passed (92.57 seconds); the documented ten-million
+All 73 active runtime tests passed after correcting the independently verified
+register-24 census pin; the documented ten-million
 instruction command repeats its report byte for byte. Firmware boot and XMB
 remain incomplete; no framebuffer exists.**
 
-The immediate next work is the reached CP0 register 24 read and following
-TagLo/TagHi plus indexed CACHE1/CACHE3 firmware sequence. Hardware evidence is
+The immediate next work is the reached TagLo/TagHi writes and indexed
+CACHE1/CACHE3 firmware sequence. Hardware evidence is
 available from the connected PSP; unresolved assumptions stay explicit in the
 [physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
 

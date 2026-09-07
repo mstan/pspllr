@@ -167,10 +167,10 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 7000846,
+            "executable": 7000887,
             "metadata_only": 0,
             "recognized_unimplemented": 116269,
-            "unknown": 1158661,
+            "unknown": 1158620,
         })
         self.assertEqual(
             {name: report["mnemonics"][name]
@@ -181,6 +181,8 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         # support. This metadata count does not qualify every dynamic context.
         self.assertEqual(report["mnemonics"]["mtc0_status"], 157)
         self.assertEqual(report["mnemonics"]["mfc0_config"], 53)
+        # Exact no-select register-24 words; runtime still requires a seed.
+        self.assertEqual(report["mnemonics"]["mfc0_register24"], 41)
         self.assertEqual(
             {name: report["mnemonics"][name]
             for name in ("cfc0", "ctc0", "mfic", "mtic", "eret")},

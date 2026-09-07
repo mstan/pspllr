@@ -203,6 +203,10 @@ class BootRuntimeTests(unittest.TestCase):
                 "unaligned-entry": self.manifest([image], entry=RAM_BASE + 2),
                 "unsupported-entry-alias": self.manifest([image], entry=0xE8000000),
                 "unknown-record": self.manifest([image], extra=['nonsense "rejected"']),
+                "register24-no-evidence": self.manifest([image], extra=['cp0_register24 0xec400000 ""']),
+                "register24-overflow": self.manifest([image], extra=['cp0_register24 0x100000000 "test"']),
+                "register24-duplicate": self.manifest([image], extra=[
+                    'cp0_register24 0xec400000 "one"', 'cp0_register24 0xec400000 "two"']),
                 "unknown-cache-profile": self.manifest([image], extra=['cache14_profile "unmeasured"']),
                 "empty-cache-profile": self.manifest([image], extra=['cache14_profile ""']),
                 "unknown-cache18-profile": self.manifest([image], extra=['cache18_profile "unmeasured"']),
@@ -395,6 +399,32 @@ class BootRuntimeTests(unittest.TestCase):
             report = json.loads((output / "last_run_report.json").read_text(encoding='utf-8'))
             self.assertEqual(report["retired_instructions"], 0)
             self.assertIsNone(report["config_seed"])
+
+    def test_register24_read_requires_explicit_seed(self) -> None:
+        payload = guest_words(0x4018C000, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            for seed in (0xEC400000, 0x12345678):
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    f'cp0_register24 0x{seed:08x} "explicit diagnostic input; not reset"',
+                    'stop_before 0x08000004 "after actual register 24 read"']), 2)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["retired_instructions"], 1)
+                self.assertEqual(report["main"]["gpr"][24], f"0x{seed:08x}")
+                self.assertEqual(report["main"]["cop0"]["register24"], f"0x{seed:08x}")
+                self.assertTrue(report["main"]["cop0"]["register24_valid"])
+                self.assertEqual(report["cp0_register24_seed"], f"0x{seed:08x}")
+            completed, output = self.invoke(root, self.manifest([image]), 2)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["retired_instructions"], 0)
+            self.assertEqual(report["main"]["gpr"][24], "0x00000000")
+            self.assertEqual(report["main"]["fault"]["kind"], 7)
+            self.assertNotIn("cp0_register24_seed", report)
+            self.assertNotIn("register24", report["main"]["cop0"])
 
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection

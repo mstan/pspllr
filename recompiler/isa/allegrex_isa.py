@@ -252,6 +252,12 @@ ROWS = [
     # state, kernel semantics, and cache geometry remain outside that scope.
     Row("mfc0_config", 0x40008000, (RT,), ("main",),
         vectors=v(0x40008000), **COP0_TRANSFER_EXEC),
+    # Main CP0 state register 24 is admitted only as an explicit reviewed
+    # runtime seed. The pspsh COP0 read log for a PSP-1000 records
+    # MXC0 $24 = 0xec400000 at runtime; cold/reset value, CXC0 bank state,
+    # writes, and ME behavior remain outside this tranche.
+    Row("mfc0_register24", 0x4000C000, (RT,), ("main",),
+        vectors=v(0x4018C000), **COP0_TRANSFER_EXEC),
     Row("mfc0_epc", 0x40007000, (RT,), vectors=v(0x40007000),
         **COP0_TRANSFER_EXEC),
     Row("mfc0_ebase", 0x4000C800, (RT,), vectors=v(0x4000C800),

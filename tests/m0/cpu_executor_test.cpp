@@ -63,6 +63,10 @@ void test_exact_cpu_state_equality() {
   differs([](auto& state) { state.cop0.config = 1U; }, "cop0.config");
   differs([](auto& state) { state.cop0.config_valid = true; },
           "cop0.config_valid");
+  differs([](auto& state) { state.cop0.register24 = 1U; },
+          "cop0.register24");
+  differs([](auto& state) { state.cop0.register24_valid = true; },
+          "cop0.register24_valid");
   differs([](auto& state) { state.cop0.epc = 1U; }, "cop0.epc");
   differs([](auto& state) { state.cop0.error_epc = 1U; }, "cop0.error_epc");
   differs([](auto& state) { state.cop0.bad_virtual_address = 1U; },
@@ -1177,9 +1181,11 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 162U &&
+  check(executable == 163U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
+            interpreter.supports(
+                psprecomp::allegrex::InstructionId::kMfc0Register24) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCfc0) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
             interpreter.supports(
@@ -1489,6 +1495,54 @@ void test_cp0_state_and_exception_return() {
                 pcpu::StepStatus::Faulted &&
             media_config.fault.kind == pcpu::FaultKind::ProfileViolation,
         "Media Engine MFC0 Config bypassed the Main-only ISA profile gate");
+
+  constexpr std::uint32_t register24_pc = transfer + 0x60U;
+  constexpr std::uint32_t mfc0_register24 =
+      0x4018C000U;  // mfc0 t8, CP0 register 24
+  memory.put_word(register24_pc, mfc0_register24);
+  pcpu::CpuState seeded_register24(pcpu::CoreId::Main, register24_pc);
+  seeded_register24.cop0.register24 = 0xec400000U;
+  seeded_register24.cop0.register24_valid = true;
+  check(interpreter.step(seeded_register24, memory).status ==
+                pcpu::StepStatus::Retired &&
+            seeded_register24.read_gpr(24U) == 0xec400000U &&
+            seeded_register24.pc == register24_pc + 4U &&
+            seeded_register24.next_pc == register24_pc + 8U,
+        "seeded Main/kernel MFC0 CP0 register 24 did not expose the "
+        "reviewed profile value");
+  pcpu::CpuState unseeded_register24(pcpu::CoreId::Main, register24_pc);
+  unseeded_register24.write_gpr(24U, 0xaaaaaaaaU);
+  check(interpreter.step(unseeded_register24, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            unseeded_register24.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            unseeded_register24.fault.message.find(
+                "explicit valid profile seed") != std::string::npos &&
+            unseeded_register24.read_gpr(24U) == 0xaaaaaaaaU,
+        "unseeded MFC0 CP0 register 24 did not fail closed before GPR "
+        "effects");
+  pcpu::CpuState user_register24(pcpu::CoreId::Main, register24_pc);
+  user_register24.cop0.register24 = 0xec400000U;
+  user_register24.cop0.register24_valid = true;
+  user_register24.cop0.status = cu0;
+  user_register24.set_base_privilege(pcpu::PrivilegeMode::User);
+  check(interpreter.step(user_register24, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            user_register24.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            user_register24.fault.message.find(
+                "effective kernel privilege") != std::string::npos,
+        "User+CU0 MFC0 CP0 register 24 bypassed the Main/kernel seed "
+        "guard");
+  pcpu::CpuState media_register24(pcpu::CoreId::MediaEngine,
+                                  register24_pc);
+  media_register24.cop0.register24 = 0xec400000U;
+  media_register24.cop0.register24_valid = true;
+  check(interpreter.step(media_register24, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            media_register24.fault.kind == pcpu::FaultKind::ProfileViolation,
+        "Media Engine MFC0 CP0 register 24 bypassed the Main-only ISA "
+        "profile gate");
 
   constexpr std::uint32_t status_pc = transfer + 0x10U;
   constexpr std::uint32_t mtc0_status = 0x40826000U;  // mtc0 v0,Status

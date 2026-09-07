@@ -47,6 +47,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mfc0_status": "cop0_transfer_v1",
     "mfc0_cause": "cop0_transfer_v1",
     "mfc0_config": "cop0_transfer_v1",
+    "mfc0_register24": "cop0_transfer_v1",
     "mfc0_epc": "cop0_transfer_v1",
     "mfc0_ebase": "cop0_transfer_v1",
     "mfc0_error_epc": "cop0_transfer_v1",

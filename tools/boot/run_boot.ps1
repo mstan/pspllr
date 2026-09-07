@@ -11,6 +11,7 @@ param(
     [string]$PredecryptProfile = "",
     [string]$StatusSeed = "0",
     [string]$ConfigSeed = "",
+    [string]$Cp0Register24Seed = "",
     [ValidateSet("", "psp-1000-hw-cache14-20260906")]
     [string]$Cache14Profile = "",
     [ValidateSet("", "psp-1000-hw-cache18-20260906")]
@@ -95,6 +96,9 @@ if ($BootDataWindow -or $BootDataProfile -or $BootDataEvidence) {
 }
 if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
     $argsList += @("--config-seed", $ConfigSeed)
+}
+if (-not [string]::IsNullOrWhiteSpace($Cp0Register24Seed)) {
+    $argsList += @("--cp0-register24-seed", $Cp0Register24Seed)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache14Profile)) {
     $argsList += @("--cache14-profile", $Cache14Profile)

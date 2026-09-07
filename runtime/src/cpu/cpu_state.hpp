@@ -45,6 +45,8 @@ struct Cop0State final {
   std::uint32_t cause{};
   std::uint32_t config{};
   bool config_valid{};
+  std::uint32_t register24{};
+  bool register24_valid{};
   std::uint32_t epc{};
   std::uint32_t error_epc{};
   std::uint32_t bad_virtual_address{};

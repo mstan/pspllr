@@ -168,6 +168,8 @@ struct Handoff final {
   std::string status_evidence;
   std::optional<std::uint32_t> config;
   std::string config_evidence;
+  std::optional<std::uint32_t> cp0_register24;
+  std::string cp0_register24_evidence;
   std::optional<std::uint32_t> ram_configuration;
   std::string ram_configuration_evidence;
   std::optional<bool> interrupt_control;
@@ -267,6 +269,13 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> value >> std::quoted(result.config_evidence);
       result.config = word(value);
       if (result.config_evidence.empty()) throw std::runtime_error("missing Config seed evidence");
+    } else if (key == "cp0_register24" && !result.cp0_register24.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.cp0_register24_evidence);
+      result.cp0_register24 = word(value);
+      if (result.cp0_register24_evidence.empty()) {
+        throw std::runtime_error("missing CP0 register 24 seed evidence");
+      }
     } else if (key == "cache14_profile" && result.cache14_profile.empty()) {
       fields >> std::quoted(result.cache14_profile);
       if (result.cache14_profile != "psp-1000-hw-cache14-20260906") {
@@ -538,8 +547,12 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
       << ",\"error_epc\":" << hex32(state.cop0.error_epc)
       << ",\"ebase\":" << hex32(state.cop0.exception_base)
       << ",\"badvaddr\":" << hex32(state.cop0.bad_virtual_address)
-      << ",\"interrupt_context\":" << hex32(state.cop0.interrupt_context)
-      << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
+      << ",\"interrupt_context\":" << hex32(state.cop0.interrupt_context);
+  if (state.cop0.register24_valid) {
+    out << ",\"register24\":" << hex32(state.cop0.register24)
+        << ",\"register24_valid\":true";
+  }
+  out << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
       << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
       << ",\"interrupt_control_enabled\":" << (state.interrupt_control_enabled ? "true" : "false")
       << ",\"runnable\":" << (state.runnable ? "true" : "false")
@@ -627,6 +640,10 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.config.has_value()) {
     main.cop0.config = *handoff.config;
     main.cop0.config_valid = true;
+  }
+  if (handoff.cp0_register24.has_value()) {
+    main.cop0.register24 = *handoff.cp0_register24;
+    main.cop0.register24_valid = true;
   }
   if (handoff.interrupt_control.has_value()) {
     main.interrupt_control_valid = true;
@@ -911,6 +928,10 @@ int run(Handoff handoff, const fs::path& output,
          << ",\"ram_configuration_evidence\":" << json_string(handoff.ram_configuration_evidence)
          << ",\"config_seed\":" << (handoff.config.has_value() ? hex32(*handoff.config) : "null")
          << ",\"config_evidence\":" << json_string(handoff.config_evidence);
+  if (handoff.cp0_register24.has_value()) {
+    report << ",\"cp0_register24_seed\":" << hex32(*handoff.cp0_register24)
+           << ",\"cp0_register24_evidence\":" << json_string(handoff.cp0_register24_evidence);
+  }
   if (!handoff.cache14_profile.empty()) {
     report << ",\"cache14_profile\":" << json_string(handoff.cache14_profile)
            << ",\"cache14_evidence\":\"HW-CACHE-001-ORDER-20260906; raw SHA256 "

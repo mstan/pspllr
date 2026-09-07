@@ -213,6 +213,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Config:
+    case allegrex::InstructionId::kMfc0Register24:
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
@@ -545,6 +546,7 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
     case allegrex::InstructionId::kMfc0Status:
     case allegrex::InstructionId::kMfc0Cause:
     case allegrex::InstructionId::kMfc0Config:
+    case allegrex::InstructionId::kMfc0Register24:
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
@@ -589,6 +591,37 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
                        decoded.diagnostic);
         }
         state.write_gpr(gpr, state.cop0.config);
+        linear_advance(state, old_next_pc);
+        break;
+      }
+      if (id == allegrex::InstructionId::kMfc0Register24) {
+        const auto privilege = state.effective_privilege();
+        if (state.core != CoreId::Main) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 CP0 register 24 is currently qualified only "
+                       "for the Main core reviewed-profile seed; ME bank "
+                       "state remains open under HW-CP0-RD24-20260906",
+                       decoded.diagnostic);
+        }
+        if (privilege != PrivilegeMode::Kernel) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 CP0 register 24 requires effective kernel "
+                       "privilege for the reviewed-profile seed tranche; "
+                       "broader CP0 privilege behavior remains open under "
+                       "HW-CP0-RD24-20260906",
+                       decoded.diagnostic);
+        }
+        if (!state.cop0.register24_valid) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MFC0 CP0 register 24 requires an explicit valid "
+                       "profile seed; cold/reset register 24 is not claimed "
+                       "by HW-CP0-RD24-20260906",
+                       decoded.diagnostic);
+        }
+        state.write_gpr(gpr, state.cop0.register24);
         linear_advance(state, old_next_pc);
         break;
       }

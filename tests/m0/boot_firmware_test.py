@@ -68,7 +68,7 @@ def validate_cache18_report(report: dict, misses: dict) -> None:
             report["first_failure"]["pc"] != "0x88600880" or
             report["first_failure"]["word"] != "0x4018c000" or
             report["main"]["pc"] != "0x88600880" or
-            report["main"]["fault"]["kind"] != 4 or
+            report["main"]["fault"]["kind"] != 7 or
             report["main"]["fault"]["word"] != "0x4018c000" or
             report["main"]["fault"]["address"] != "0x88600880" or
             report["main"]["cop0"]["config"] != "0x00000480" or
@@ -76,8 +76,10 @@ def validate_cache18_report(report: dict, misses: dict) -> None:
             report["cache18_profile"] != "psp-1000-hw-cache18-20260906" or
             report["boot_complete"] or misses["compiled_dispatch_active"]):
         raise RuntimeError("cache18 personalized producer frontier changed")
-    if "unknown Allegrex instruction word 0x4018c000" not in report["main"]["fault"].get("message", ""):
-        raise RuntimeError("cache18 frontier no longer stops on CP0 register 24 read")
+    # Register 24 is now decoded, but this older recipe deliberately supplies
+    # no seed: retain the same PC/count and require its explicit-input guard.
+    if "MFC0 CP0 register 24 requires an explicit valid profile seed" not in report["main"]["fault"].get("message", ""):
+        raise RuntimeError("cache18 frontier no longer stops on the unseeded CP0 register 24 read")
     kirk = report.get("kirk_runtime", {})
     if (kirk.get("delivered_events") != 8 or
             kirk.get("command8_latency_cycles") != 7 or

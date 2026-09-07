@@ -59,6 +59,7 @@ int main() {
       {0x02AF378Cu, "syscall"}, {0x02AF378Du, "break"},
       {0x40026000u, "mfc0_status"}, {0x40036800u, "mfc0_cause"},
       {0x40028000u, "mfc0_config"},
+      {0x4018C000u, "mfc0_register24"},
       {0x40047000u, "mfc0_epc"}, {0x4008C800u, "mfc0_ebase"},
       {0x4009F000u, "mfc0_error_epc"},
       {0x408A7000u, "mtc0_epc"}, {0x408BF000u, "mtc0_error_epc"},
@@ -258,7 +259,7 @@ int main() {
     const auto mtc = decode_main(0x40820000u | (rd << 11U));
     const bool executable_read =
         rd == 12U || rd == 13U || rd == 14U || rd == 16U || rd == 22U ||
-        rd == 25U || rd == 30U;
+        rd == 24U || rd == 25U || rd == 30U;
     const bool blocked_read = rd == 9U;
     const bool executable_write = rd == 12U || rd == 14U || rd == 30U;
     const bool blocked_write =
@@ -282,8 +283,9 @@ int main() {
                 !execution_gate(mtc, gate_diagnostic),
             "blocked MTC0 register passed the execution gate");
     }
-    const auto me_read_status = rd == 16U ? DecodeStatus::kProfileViolation
-                                          : mfc.status;
+    const auto me_read_status =
+        (rd == 16U || rd == 24U) ? DecodeStatus::kProfileViolation
+                                 : mfc.status;
     check(decode_media_engine(0x40020000u | (rd << 11U)).status ==
                   me_read_status &&
               decode_media_engine(0x40820000u | (rd << 11U)).status ==
@@ -466,7 +468,8 @@ int main() {
   // firmware-pinned executed index: CFC0/CTC0 execute only control 13
   // (uOFW's COP0_CTRL_IS_INTERRUPT) and fail closed elsewhere at run time,
   // so the readiness contract here covers the whole row while the
-  // interpreter/guarded-operation tests pin the index gate. Main-only, and
+  // interpreter/guarded-operation tests pin the index gate. Main-only, with
+  // MFC0 state register 24 separately Main-only behind an explicit seed, while
   // MFC0 from state register 22 (CPU ID) is the shared read-only row.
   {
     const auto cfc0 = decode_main(0x40426800u);  // cfc0 $5,$13
@@ -518,6 +521,23 @@ int main() {
     const auto me_config = decode_media_engine(0x40038000u);
     check(me_config.status == DecodeStatus::kProfileViolation,
           "MFC0 Config row became advertised on ME without evidence");
+    const auto register24 = decode_main(0x4018C000u);  // mfc0 t8,$24
+    check(register24.status == DecodeStatus::kDecoded &&
+              register24.instruction != nullptr &&
+              register24.instruction->mnemonic == "mfc0_register24" &&
+              register24.instruction->mask == 0xFFE0FFFFu &&
+              register24.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              register24.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              canonical_encoding(register24) == 0x4018C000u &&
+              execution_gate(register24, gate_diagnostic),
+          "MFC0 CP0 register 24 row lost its Main executable "
+          "cop0_transfer_v1 contract");
+    const auto me_register24 = decode_media_engine(0x4018C000u);
+    check(me_register24.status == DecodeStatus::kProfileViolation,
+          "MFC0 CP0 register 24 row became advertised on ME without "
+          "evidence");
     const auto status_write = decode_main(0x409A6000u);  // mtc0 k0,Status
     check(status_write.status == DecodeStatus::kDecoded &&
               status_write.instruction != nullptr &&

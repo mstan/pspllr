@@ -54,3 +54,29 @@ Nominal contracts from those PSP sources are enough to plan a bounded
 whole-cache-maintenance tranche, but not enough to execute arbitrary CACHE rows.
 The remaining hardware work is to confirm Main-core effects for the exact
 reboot selectors and the way/tag interaction after TagLo/TagHi zero writes.
+
+## Reached register 24 input, 2026-09-06
+
+After CACHE18 admission (`03718ce`), canonical firmware reaches `0x88600880`
+after 8,767,567 instructions. Root disassembled the locked image and confirmed
+`0x4018c000` is the no-select Main state-bank read of register 24. Its value is
+masked with 1 to select an additional cache-controller path; a clear bit falls
+through to Config, TagLo/TagHi zero writes and the CACHE1/CACHE3 loop.
+
+Root repeated `pspsh -e cop0` on the connected PSP. The
+[preserved log](hardware-results/HW-CP0-RD24-20260906.txt) again reports
+**MXC0 `$24=0xec400000`**, matching the earlier July capture. Its CXC0 `$24=0`
+belongs to a different bank and is not this instruction's input. The UTF-8
+log SHA-256 is
+`0350b34e501fcc2541947cdd76a3aed49a1b2882b589b0d539f23ba122c526c4`;
+the original PowerShell log remains in
+`build-recovery/psplink-cop0-20260906-root.log`, SHA-256
+`9d3d43ab5b3481db0cdaf70b1985c8e1272012077a51236c041905616962b742`.
+
+This supports an explicit Main/kernel register-24 seed, following the Config
+contract. The neutral name `register24` avoids assigning a standard MIPS
+debug-register meaning. It does not establish a cold/reset value, ME value,
+write semantics, or the meaning of other bits. Writes stay unsupported.
+The existing paired CACHE1/CACHE3 physical loop demonstrates its combined
+instruction-cache effect, but does not distinguish index tag/data effects or
+the individual selector's way selection. Those remain separate work.

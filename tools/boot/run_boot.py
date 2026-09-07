@@ -586,6 +586,8 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             not (args.recipe == "reboot-producer" and args.module_input == "personalized")):
         raise ValueError("--kirk-latency-cycles is only valid with --recipe reboot-producer --module-input personalized")
     config = None if args.config_seed is None else check_u32(args.config_seed, "config-seed")
+    register24_arg = getattr(args, "cp0_register24_seed", None)
+    register24 = None if register24_arg is None else check_u32(register24_arg, "cp0-register24-seed")
     cache14_profile = getattr(args, "cache14_profile", None)
     if cache14_profile not in (None, "psp-1000-hw-cache14-20260906"):
         raise ValueError("unsupported CACHE14 hardware profile")
@@ -631,6 +633,19 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(config_seed=config, config_evidence=evidence)
         write_json(evidence_path, record)
+    if register24 is not None:
+        evidence = "explicit Main CP0 register 24 input; not cold/reset state or a standard MIPS register-name claim"
+        if register24 == 0xEC400000:
+            evidence += (
+                "; matches live PSP-1000/6.60ME PSPLink MXC0 read on 2026-09-06; "
+                "HW-CP0-RD24-20260906.txt SHA256 "
+                "0350b34e501fcc2541947cdd76a3aed49a1b2882b589b0d539f23ba122c526c4")
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cp0_register24 {hex32(register24)} {wire_string(evidence)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(cp0_register24_seed=hex32(register24), cp0_register24_evidence=evidence)
+        write_json(evidence_path, record)
     if static is not None:
         line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
                 f"{static['command1_latency_cycles']} 32 {static['sha256']} "
@@ -670,6 +685,8 @@ def main() -> int:
     parser.add_argument("--status-seed", type=parse_int, default=0)
     parser.add_argument("--config-seed", type=parse_int,
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
+    parser.add_argument("--cp0-register24-seed", type=parse_int,
+                        help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -730,6 +747,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cache18_profile" in evidence:
             for key in ("cache18_profile", "cache18_raw_sha256", "cache18_evidence"):
+                run_identity[key] = evidence[key]
+        if "cp0_register24_seed" in evidence:
+            for key in ("cp0_register24_seed", "cp0_register24_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)
