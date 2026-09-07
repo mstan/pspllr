@@ -14,7 +14,7 @@ PSP_MODULE_INFO("psprecomp_iczero", PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD |
                                       PSP_MODULE_SINGLE_START, 1, 0);
 
 #define SELECTOR_MODE_COUNT 3u
-#define OPERAND_COUNT 2u
+#define OPERAND_COUNT 4u
 #define FILL_ORDER_COUNT 2u
 #define TOUCH_COUNT 2u
 #define TARGET_OFFSET_COUNT 2u
@@ -38,6 +38,8 @@ PSP_MODULE_INFO("psprecomp_iczero", PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD |
 #define SELECTOR_1_THEN_3 2u
 #define OPERAND_LOW_INDEX 0u
 #define OPERAND_HIGH_INDEX 1u
+#define OPERAND_K0_A 2u
+#define OPERAND_K1_A 3u
 #define FILL_A_THEN_B 0u
 #define FILL_B_THEN_A 1u
 #define TOUCH_NONE 0u
@@ -55,12 +57,15 @@ PSP_MODULE_INFO("psprecomp_iczero", PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD |
 #define GUARD_LEAF_CLEAR 0x00000020u
 #define GUARD_RETURNS_CLEAR 0x00000040u
 #define GUARD_BOUNDS 0x00000080u
+#define GUARD_C_CONTROL 0x00000100u
 
 #define PRECONDITION_WARM_A_OLD 0x00000001u
 #define PRECONDITION_WARM_B_OLD 0x00000002u
 #define PRECONDITION_STALE_A_OLD 0x00000004u
 #define PRECONDITION_STALE_B_OLD 0x00000008u
 #define PRECONDITION_TOUCH_A_OLD 0x00000010u
+#define PRECONDITION_WARM_C_OLD 0x00000020u
+#define PRECONDITION_STALE_C_OLD 0x00000040u
 
 #define RUNTIME_SELECTOR1_EXECUTED 0x00000001u
 #define RUNTIME_SELECTOR3_EXECUTED 0x00000002u
@@ -81,8 +86,11 @@ typedef struct IcacheIndexZeroRow {
     uint32_t a_uncached;
     uint32_t b_cached;
     uint32_t b_uncached;
+    uint32_t c_cached;
+    uint32_t c_uncached;
     uint32_t a_return_cached;
     uint32_t b_return_cached;
+    uint32_t c_return_cached;
     uint32_t operand_low_index;
     uint32_t operand_high_index;
     uint32_t executed_operand;
@@ -90,11 +98,14 @@ typedef struct IcacheIndexZeroRow {
     uint32_t new_instruction;
     uint32_t expected_old_sum;
     uint32_t expected_new_sum;
+    uint32_t warm_c_result;
     uint32_t warm_first_result;
     uint32_t warm_second_result;
+    uint32_t stale_c_result;
     uint32_t stale_a_result;
     uint32_t stale_b_result;
     uint32_t touch_result;
+    uint32_t after_c_result;
     uint32_t after_a_result;
     uint32_t after_b_result;
     uint32_t entry_interrupt;
@@ -137,7 +148,8 @@ typedef struct IcacheIndexZeroRecord {
 
 extern void psprecomp_icache_index_zero_trial(IcacheIndexZeroRow *row,
                                               void *a_function,
-                                              void *b_function);
+                                              void *b_function,
+                                              void *c_function);
 extern unsigned char psprecomp_icache_index_zero_trial_start[];
 extern unsigned char psprecomp_icache_index_zero_trial_end[];
 
@@ -215,7 +227,8 @@ static int line_range_conflicts(uintptr_t start, uintptr_t end,
 }
 
 static uint32_t validate_row_layout(void *a_cached, void *b_cached,
-                                    void *a_return, void *b_return,
+                                    void *c_cached, void *a_return,
+                                    void *b_return, void *c_return,
                                     uint32_t operand_low,
                                     uint32_t operand_high)
 {
@@ -224,6 +237,7 @@ static uint32_t validate_row_layout(void *a_cached, void *b_cached,
     uintptr_t window_raw = (uintptr_t)aligned_code_window();
     uintptr_t a_raw = (uintptr_t)a_cached;
     uintptr_t b_raw = (uintptr_t)b_cached;
+    uintptr_t c_raw = (uintptr_t)c_cached;
     uint32_t guard = 0;
     if ((window_raw & 0x1FFFu) == 0u) guard |= GUARD_BUFFER_ALIGNED;
     {
@@ -231,11 +245,22 @@ static uint32_t validate_row_layout(void *a_cached, void *b_cached,
         uintptr_t end_phys = storage_end_raw & CACHE_PHYS_MASK;
         uintptr_t a_phys = a_raw & CACHE_PHYS_MASK;
         uintptr_t b_phys = b_raw & CACHE_PHYS_MASK;
+        uintptr_t c_phys = c_raw & CACHE_PHYS_MASK;
         if (a_phys >= base_phys && b_phys >= base_phys &&
             a_phys + 2u * CACHE_LINE_BYTES <= end_phys &&
             b_phys + 2u * CACHE_LINE_BYTES <= end_phys &&
             a_phys + CACHE_WAY_DELTA == b_phys) {
             guard |= GUARD_BOUNDS;
+        }
+        if (c_phys >= base_phys &&
+            c_phys + 2u * CACHE_LINE_BYTES <= end_phys &&
+            c_phys == a_phys + 2u * CACHE_LINE_BYTES &&
+            cache_index_way(c_cached) != operand_low &&
+            cache_index_way(c_cached) != operand_high &&
+            cache_index_way(c_return) != operand_low &&
+            cache_index_way(c_return) != operand_high &&
+            cache_low_index(c_return) != cache_low_index(c_cached)) {
+            guard |= GUARD_C_CONTROL;
         }
     }
     if (!line_range_conflicts((uintptr_t)psprecomp_icache_index_zero_trial_start,
@@ -247,8 +272,11 @@ static uint32_t validate_row_layout(void *a_cached, void *b_cached,
         cache_index_way(a_return) != operand_high &&
         cache_index_way(b_return) != operand_low &&
         cache_index_way(b_return) != operand_high &&
+        cache_index_way(c_return) != operand_low &&
+        cache_index_way(c_return) != operand_high &&
         cache_low_index(a_return) != cache_low_index(a_cached) &&
-        cache_low_index(b_return) != cache_low_index(b_cached)) {
+        cache_low_index(b_return) != cache_low_index(b_cached) &&
+        cache_low_index(c_return) != cache_low_index(c_cached)) {
         guard |= GUARD_RETURNS_CLEAR;
     }
     return guard;
@@ -263,12 +291,16 @@ static void run_row(uint32_t selector_mode, uint32_t operand_kind,
     volatile uint32_t *base_uncached = (volatile uint32_t *)uncached_pointer((void *)base_cached);
     volatile uint32_t *a_code = base_cached + target_offset / sizeof(uint32_t);
     volatile uint32_t *b_code = base_cached + (target_offset + CACHE_WAY_DELTA) / sizeof(uint32_t);
+    volatile uint32_t *c_code = a_code + 2u * CACHE_LINE_BYTES / sizeof(uint32_t);
     volatile uint32_t *a_return = a_code + CACHE_LINE_BYTES / sizeof(uint32_t);
     volatile uint32_t *b_return = b_code + CACHE_LINE_BYTES / sizeof(uint32_t);
+    volatile uint32_t *c_return = c_code + CACHE_LINE_BYTES / sizeof(uint32_t);
     volatile uint32_t *a_uncached = base_uncached + target_offset / sizeof(uint32_t);
     volatile uint32_t *b_uncached = base_uncached + (target_offset + CACHE_WAY_DELTA) / sizeof(uint32_t);
+    volatile uint32_t *c_uncached = a_uncached + 2u * CACHE_LINE_BYTES / sizeof(uint32_t);
     volatile uint32_t *a_return_uncached = a_uncached + CACHE_LINE_BYTES / sizeof(uint32_t);
     volatile uint32_t *b_return_uncached = b_uncached + CACHE_LINE_BYTES / sizeof(uint32_t);
+    volatile uint32_t *c_return_uncached = c_uncached + CACHE_LINE_BYTES / sizeof(uint32_t);
     uint32_t operand_low = cache_low_index((void *)a_code);
     uint32_t operand_high = operand_low + CACHE_WAY_DELTA;
     IcacheIndexZeroRow *row = &record.rows[ordinal];
@@ -278,6 +310,7 @@ static void run_row(uint32_t selector_mode, uint32_t operand_kind,
     sceKernelDcacheWBinvAll();
     emit_generated_function(a_uncached, a_return_uncached);
     emit_generated_function(b_uncached, b_return_uncached);
+    emit_generated_function(c_uncached, c_return_uncached);
     sceKernelDcacheWBinvAll();
     sceKernelIcacheClearAll();
 
@@ -292,20 +325,34 @@ static void run_row(uint32_t selector_mode, uint32_t operand_kind,
     row_uncached->a_uncached = (uint32_t)(uintptr_t)a_uncached;
     row_uncached->b_cached = (uint32_t)(uintptr_t)b_code;
     row_uncached->b_uncached = (uint32_t)(uintptr_t)b_uncached;
+    row_uncached->c_cached = (uint32_t)(uintptr_t)c_code;
+    row_uncached->c_uncached = (uint32_t)(uintptr_t)c_uncached;
     row_uncached->a_return_cached = (uint32_t)(uintptr_t)a_return;
     row_uncached->b_return_cached = (uint32_t)(uintptr_t)b_return;
+    row_uncached->c_return_cached = (uint32_t)(uintptr_t)c_return;
     row_uncached->operand_low_index = operand_low;
     row_uncached->operand_high_index = operand_high;
-    row_uncached->executed_operand = operand_kind == OPERAND_HIGH_INDEX ? operand_high : operand_low;
+    if (operand_kind == OPERAND_HIGH_INDEX) {
+        row_uncached->executed_operand = operand_high;
+    } else if (operand_kind == OPERAND_K0_A) {
+        row_uncached->executed_operand = (uint32_t)(uintptr_t)a_code;
+    } else if (operand_kind == OPERAND_K1_A) {
+        row_uncached->executed_operand = (uint32_t)(uintptr_t)a_uncached;
+    } else {
+        row_uncached->executed_operand = operand_low;
+    }
     row_uncached->old_instruction = OLD_ADDIU;
     row_uncached->new_instruction = NEW_ADDIU;
     row_uncached->expected_old_sum = EXPECTED_OLD_SUM;
     row_uncached->expected_new_sum = EXPECTED_NEW_SUM;
+    row_uncached->warm_c_result = 0u;
     row_uncached->warm_first_result = 0u;
     row_uncached->warm_second_result = 0u;
+    row_uncached->stale_c_result = 0u;
     row_uncached->stale_a_result = 0u;
     row_uncached->stale_b_result = 0u;
     row_uncached->touch_result = 0u;
+    row_uncached->after_c_result = 0u;
     row_uncached->after_a_result = 0u;
     row_uncached->after_b_result = 0u;
     row_uncached->entry_interrupt = 0u;
@@ -318,19 +365,21 @@ static void run_row(uint32_t selector_mode, uint32_t operand_kind,
     row_uncached->fatal_stage = 0u;
 
     guard = validate_row_layout((void *)a_code, (void *)b_code,
-                                (void *)a_return, (void *)b_return,
+                                (void *)c_code, (void *)a_return,
+                                (void *)b_return, (void *)c_return,
                                 operand_low, operand_high);
     row_uncached->runtime_guard_flags = guard;
     if ((guard & (GUARD_BUFFER_ALIGNED | GUARD_LEAF_CLEAR |
-                  GUARD_RETURNS_CLEAR | GUARD_BOUNDS)) !=
+                  GUARD_RETURNS_CLEAR | GUARD_BOUNDS | GUARD_C_CONTROL)) !=
         (GUARD_BUFFER_ALIGNED | GUARD_LEAF_CLEAR |
-         GUARD_RETURNS_CLEAR | GUARD_BOUNDS)) {
+         GUARD_RETURNS_CLEAR | GUARD_BOUNDS | GUARD_C_CONTROL)) {
         row_uncached->fatal_stage = FATAL_LEAF_INDEX_CONFLICT;
         record.fatal_stage = FATAL_LEAF_INDEX_CONFLICT;
         return;
     }
 
-    psprecomp_icache_index_zero_trial(row_uncached, (void *)a_code, (void *)b_code);
+    psprecomp_icache_index_zero_trial(row_uncached, (void *)a_code,
+                                      (void *)b_code, (void *)c_code);
     ++record.completed_rows;
 
     sceKernelIcacheClearAll();
@@ -397,7 +446,7 @@ int module_start(SceSize args, void *argp)
     record.end_magic = RECORD_END_MAGIC;
     sceKernelDcacheWBinvAll();
 
-    descriptor = sceIoOpen("host0:/psprecomp_icache_index_zero_v1.bin",
+    descriptor = sceIoOpen("host0:/psprecomp_icache_index_zero_v2.bin",
                            PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0644);
     if (descriptor < 0) {
         record.fatal_stage = FATAL_WRITE_OPEN;

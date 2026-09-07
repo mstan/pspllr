@@ -6,25 +6,29 @@
     .equ ROW_OPERAND_KIND, 4
     .equ ROW_FILL_ORDER, 8
     .equ ROW_TOUCH_KIND, 12
-    .equ ROW_EXECUTED_OPERAND, 60
-    .equ ROW_NEW_INSTRUCTION, 68
-    .equ ROW_WARM_FIRST_RESULT, 80
-    .equ ROW_WARM_SECOND_RESULT, 84
-    .equ ROW_STALE_A_RESULT, 88
-    .equ ROW_STALE_B_RESULT, 92
-    .equ ROW_TOUCH_RESULT, 96
-    .equ ROW_AFTER_A_RESULT, 100
-    .equ ROW_AFTER_B_RESULT, 104
-    .equ ROW_ENTRY_INTERRUPT, 108
-    .equ ROW_DISABLED_INTERRUPT, 112
-    .equ ROW_RESTORED_INTERRUPT, 116
-    .equ ROW_TAGLO_BEFORE, 120
-    .equ ROW_TAGHI_BEFORE, 124
-    .equ ROW_PRECONDITION_FLAGS, 128
-    .equ ROW_RUNTIME_GUARD_FLAGS, 132
-    .equ ROW_FATAL_STAGE, 136
+    .equ ROW_EXECUTED_OPERAND, 72
+    .equ ROW_NEW_INSTRUCTION, 80
+    .equ ROW_WARM_C_RESULT, 92
+    .equ ROW_WARM_FIRST_RESULT, 96
+    .equ ROW_WARM_SECOND_RESULT, 100
+    .equ ROW_STALE_C_RESULT, 104
+    .equ ROW_STALE_A_RESULT, 108
+    .equ ROW_STALE_B_RESULT, 112
+    .equ ROW_TOUCH_RESULT, 116
+    .equ ROW_AFTER_C_RESULT, 120
+    .equ ROW_AFTER_A_RESULT, 124
+    .equ ROW_AFTER_B_RESULT, 128
+    .equ ROW_ENTRY_INTERRUPT, 132
+    .equ ROW_DISABLED_INTERRUPT, 136
+    .equ ROW_RESTORED_INTERRUPT, 140
+    .equ ROW_TAGLO_BEFORE, 144
+    .equ ROW_TAGHI_BEFORE, 148
+    .equ ROW_PRECONDITION_FLAGS, 152
+    .equ ROW_RUNTIME_GUARD_FLAGS, 156
+    .equ ROW_FATAL_STAGE, 160
     .equ ROW_A_UNCACHED, 32
     .equ ROW_B_UNCACHED, 40
+    .equ ROW_C_UNCACHED, 48
 
     .globl psprecomp_icache_index_zero_trial_start
     .globl psprecomp_icache_index_zero_trial_end
@@ -36,6 +40,7 @@ psprecomp_icache_index_zero_trial:
     or      $t0, $a0, $zero
     or      $t1, $a1, $zero
     or      $t2, $a2, $zero
+    or      $t8, $a3, $zero
 
     .word   0x70020024        /* mfic $v0,$0 */
     sw      $v0, ROW_ENTRY_INTERRUPT($t0)
@@ -48,6 +53,11 @@ psprecomp_icache_index_zero_trial:
     sw      $t1, ROW_TAGHI_BEFORE($a0)
     or      $t0, $a0, $zero
     or      $t1, $a1, $zero
+
+    or      $v0, $zero, $zero
+    jalr    $ra, $t8
+    nop
+    sw      $v0, ROW_WARM_C_RESULT($t0)
 
     lw      $t3, ROW_FILL_ORDER($t0)
     bnez    $t3, 1f
@@ -106,8 +116,29 @@ psprecomp_icache_index_zero_trial:
     sw      $t4, 52($t5)
     sw      $t4, 56($t5)
     sw      $t4, 60($t5)
+    lw      $t5, ROW_C_UNCACHED($t0)
+    sw      $t4, 0($t5)
+    sw      $t4, 4($t5)
+    sw      $t4, 8($t5)
+    sw      $t4, 12($t5)
+    sw      $t4, 16($t5)
+    sw      $t4, 20($t5)
+    sw      $t4, 24($t5)
+    sw      $t4, 28($t5)
+    sw      $t4, 32($t5)
+    sw      $t4, 36($t5)
+    sw      $t4, 40($t5)
+    sw      $t4, 44($t5)
+    sw      $t4, 48($t5)
+    sw      $t4, 52($t5)
+    sw      $t4, 56($t5)
+    sw      $t4, 60($t5)
     sync
 
+    or      $v0, $zero, $zero
+    jalr    $ra, $t8
+    nop
+    sw      $v0, ROW_STALE_C_RESULT($t0)
     or      $v0, $zero, $zero
     jalr    $ra, $t1
     nop
@@ -129,7 +160,7 @@ psprecomp_icache_index_zero_trial:
     sw      $zero, ROW_TOUCH_RESULT($t0)
 4:
     lw      $t4, ROW_PRECONDITION_FLAGS($t0)
-    ori     $t4, $t4, 0x000f
+    ori     $t4, $t4, 0x006f
     lw      $t3, ROW_TOUCH_KIND($t0)
     beqz    $t3, 5f
     nop
@@ -167,6 +198,10 @@ psprecomp_icache_index_zero_trial:
     ori     $t5, $t5, 0x0002
     sw      $t5, ROW_RUNTIME_GUARD_FLAGS($t0)
 8:
+    or      $v0, $zero, $zero
+    jalr    $ra, $t8
+    nop
+    sw      $v0, ROW_AFTER_C_RESULT($t0)
     or      $v0, $zero, $zero
     jalr    $ra, $t1
     nop

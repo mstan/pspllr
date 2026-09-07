@@ -24,10 +24,10 @@ BUILD = load_build()
 MAGIC = b"PSPICZ01"
 END_MAGIC = 0x3143495A
 HEADER = struct.Struct("<8sII64s64s64si" + "I" * 15)
-ROW = struct.Struct("<" + "I" * 35)
+ROW = struct.Struct("<" + "I" * 41)
 TAIL = struct.Struct("<II")
 EXPECTED_SIZE = HEADER.size + BUILD.ROW_COUNT * ROW.size + TAIL.size
-EXPECTED_GUARD = 0x000000F0
+EXPECTED_GUARD = 0x000001F0
 EXPECTED_RESTORE = 0x00000008
 EXPECTED_OLD_SUM = 16
 EXPECTED_NEW_SUM = 32
@@ -128,12 +128,14 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
                             names = (
                                 "selector_mode", "operand_kind", "fill_order", "touch_kind",
                                 "target_offset", "repeat_index", "execution_ordinal", "a_cached",
-                                "a_uncached", "b_cached", "b_uncached", "a_return_cached",
-                                "b_return_cached", "operand_low_index", "operand_high_index",
+                                "a_uncached", "b_cached", "b_uncached", "c_cached",
+                                "c_uncached", "a_return_cached", "b_return_cached",
+                                "c_return_cached", "operand_low_index", "operand_high_index",
                                 "executed_operand", "old_instruction", "new_instruction",
-                                "expected_old_sum", "expected_new_sum", "warm_first_result",
-                                "warm_second_result", "stale_a_result", "stale_b_result",
-                                "touch_result", "after_a_result", "after_b_result",
+                                "expected_old_sum", "expected_new_sum", "warm_c_result",
+                                "warm_first_result", "warm_second_result", "stale_c_result",
+                                "stale_a_result", "stale_b_result", "touch_result",
+                                "after_c_result", "after_a_result", "after_b_result",
                                 "entry_interrupt", "disabled_interrupt", "restored_interrupt",
                                 "taglo_before", "taghi_before", "precondition_flags",
                                 "runtime_guard_flags", "fatal_stage")
@@ -160,31 +162,43 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
                             b = row["b_cached"]
                             au = row["a_uncached"]
                             bu = row["b_uncached"]
+                            c = row["c_cached"]
+                            cu = row["c_uncached"]
                             ar = row["a_return_cached"]
                             br = row["b_return_cached"]
+                            cr = row["c_return_cached"]
                             expected_a = code_buffer_cached + target_offset
                             expected_b = expected_a + CACHE_WAY_DELTA
+                            expected_c = expected_a + 2 * CACHE_LINE_BYTES
                             if a != expected_a or b != expected_b:
                                 raise NormalizeError(f"row {ordinal} target addresses drifted from chosen aligned window")
-                            if au != (0xA0000000 | (expected_a & CACHE_PHYS_MASK)) or bu != (0xA0000000 | (expected_b & CACHE_PHYS_MASK)):
+                            if c != expected_c:
+                                raise NormalizeError(f"row {ordinal} C address drifted from chosen aligned window")
+                            if au != (0xA0000000 | (expected_a & CACHE_PHYS_MASK)) or bu != (0xA0000000 | (expected_b & CACHE_PHYS_MASK)) or cu != (0xA0000000 | (expected_c & CACHE_PHYS_MASK)):
                                 raise NormalizeError(f"row {ordinal} target uncached aliases drifted from chosen aligned window")
                             if not (code_buffer_storage_cached <= a and
                                     a + 2 * CACHE_LINE_BYTES <= code_buffer_storage_end_cached and
                                     code_buffer_storage_cached <= b and
-                                    b + 2 * CACHE_LINE_BYTES <= code_buffer_storage_end_cached):
+                                    b + 2 * CACHE_LINE_BYTES <= code_buffer_storage_end_cached and
+                                    code_buffer_storage_cached <= c and
+                                    c + 2 * CACHE_LINE_BYTES <= code_buffer_storage_end_cached):
                                 raise NormalizeError(f"row {ordinal} target functions exceed owned storage")
                             if ((a & 0xE0000000) != 0x80000000 or
                                     (b & 0xE0000000) != 0x80000000 or
+                                    (c & 0xE0000000) != 0x80000000 or
                                     (au & 0xE0000000) != 0xA0000000 or
-                                    (bu & 0xE0000000) != 0xA0000000):
+                                    (bu & 0xE0000000) != 0xA0000000 or
+                                    (cu & 0xE0000000) != 0xA0000000):
                                 raise NormalizeError(f"row {ordinal} target aliases are not K0/K1")
-                            if not same_physical(a, au) or not same_physical(b, bu):
+                            if not same_physical(a, au) or not same_physical(b, bu) or not same_physical(c, cu):
                                 raise NormalizeError(f"row {ordinal} target physical aliases disagree")
                             if (b & CACHE_PHYS_MASK) != (a & CACHE_PHYS_MASK) + CACHE_WAY_DELTA:
                                 raise NormalizeError(f"row {ordinal} A/B are not separated by 0x2000")
+                            if (c & CACHE_PHYS_MASK) != (a & CACHE_PHYS_MASK) + 2 * CACHE_LINE_BYTES:
+                                raise NormalizeError(f"row {ordinal} C is not A+128")
                             if (a & 0x1FFF) != target_offset or (b & 0x1FFF) != target_offset:
                                 raise NormalizeError(f"row {ordinal} target offset drifted")
-                            if ar != a + CACHE_LINE_BYTES or br != b + CACHE_LINE_BYTES:
+                            if ar != a + CACHE_LINE_BYTES or br != b + CACHE_LINE_BYTES or cr != c + CACHE_LINE_BYTES:
                                 raise NormalizeError(f"row {ordinal} return lines are not one line after targets")
                             low = a & CACHE_INDEX_MASK
                             high = low + CACHE_WAY_DELTA
@@ -192,10 +206,19 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
                                 raise NormalizeError(f"row {ordinal} operand indexes drifted")
                             if line_range_conflicts(critical_leaf_start, critical_leaf_end, low, high):
                                 raise NormalizeError(f"row {ordinal} critical leaf aliases target index")
-                            expected_operand = high if operand_kind else low
+                            if (c & CACHE_INDEX_WAY_MASK) in (low, high) or (cr & CACHE_INDEX_WAY_MASK) in (low, high) or (cr & CACHE_INDEX_WAY_MASK) == (c & CACHE_INDEX_WAY_MASK):
+                                raise NormalizeError(f"row {ordinal} C control aliases target index")
+                            if operand_kind == 0:
+                                expected_operand = low
+                            elif operand_kind == 1:
+                                expected_operand = high
+                            elif operand_kind == 2:
+                                expected_operand = a
+                            else:
+                                expected_operand = au
                             if row["executed_operand"] != expected_operand:
                                 raise NormalizeError(f"row {ordinal} executed operand mismatch")
-                            if (ar & CACHE_INDEX_WAY_MASK) in (low, high) or (br & CACHE_INDEX_WAY_MASK) in (low, high):
+                            if (ar & CACHE_INDEX_WAY_MASK) in (low, high) or (br & CACHE_INDEX_WAY_MASK) in (low, high) or (cr & CACHE_INDEX_WAY_MASK) in (low, high):
                                 raise NormalizeError(f"row {ordinal} return line aliases target index")
                             if (row["runtime_guard_flags"] & EXPECTED_GUARD) != EXPECTED_GUARD:
                                 raise NormalizeError(f"row {ordinal} runtime guard incomplete")
@@ -214,15 +237,16 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
                             else:
                                 warm_b = row["warm_first_result"]
                                 warm_a = row["warm_second_result"]
-                            if warm_a != EXPECTED_OLD_SUM or warm_b != EXPECTED_OLD_SUM:
+                            if warm_a != EXPECTED_OLD_SUM or warm_b != EXPECTED_OLD_SUM or row["warm_c_result"] != EXPECTED_OLD_SUM:
                                 raise NormalizeError(f"row {ordinal} warm fill did not execute old A/B code")
-                            if row["stale_a_result"] != EXPECTED_OLD_SUM or row["stale_b_result"] != EXPECTED_OLD_SUM:
+                            if row["stale_a_result"] != EXPECTED_OLD_SUM or row["stale_b_result"] != EXPECTED_OLD_SUM or row["stale_c_result"] != EXPECTED_OLD_SUM:
                                 raise NormalizeError(f"row {ordinal} stale precondition failed")
                             if touch_kind == 0 and row["touch_result"] != 0:
                                 raise NormalizeError(f"row {ordinal} no-touch result is nonzero")
                             if touch_kind == 1 and row["touch_result"] != EXPECTED_OLD_SUM:
                                 raise NormalizeError(f"row {ordinal} touch-A did not observe stale old code")
-                            if not (0 <= row["after_a_result"] <= EXPECTED_NEW_SUM and
+                            if not (0 <= row["after_c_result"] <= EXPECTED_NEW_SUM and
+                                    0 <= row["after_a_result"] <= EXPECTED_NEW_SUM and
                                     0 <= row["after_b_result"] <= EXPECTED_NEW_SUM):
                                 raise NormalizeError(f"row {ordinal} post-cache result is outside accumulator range")
                             summarized = {key: hex32(value) if key.endswith("cached") or key.endswith("uncached") or key.endswith("index") or key.endswith("operand") or key.startswith("tag") else value for key, value in row.items()}
@@ -230,10 +254,16 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
                                                             "selector3" if selector_mode == 1 else
                                                             "selector1_then_3")
                             summarized["operand_name"] = "bare_low_index" if operand_kind == 0 else "bare_index_plus_0x2000"
+                            if operand_kind == 2:
+                                summarized["operand_name"] = "k0_a_address"
+                            elif operand_kind == 3:
+                                summarized["operand_name"] = "k1_a_address"
                             summarized["fill_order_name"] = "A_then_B" if fill_order == 0 else "B_then_A"
                             summarized["touch_name"] = "none" if touch_kind == 0 else "A"
+                            summarized["c_observed_new"] = row["after_c_result"] == EXPECTED_NEW_SUM
                             summarized["a_observed_new"] = row["after_a_result"] == EXPECTED_NEW_SUM
                             summarized["b_observed_new"] = row["after_b_result"] == EXPECTED_NEW_SUM
+                            summarized["c_zero_or_partial"] = row["after_c_result"] < EXPECTED_OLD_SUM
                             summarized["a_zero_or_partial"] = row["after_a_result"] < EXPECTED_OLD_SUM
                             summarized["b_zero_or_partial"] = row["after_b_result"] < EXPECTED_OLD_SUM
                             rows.append(summarized)
@@ -261,11 +291,12 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
     by_mode = {}
     for row in rows:
         key = (row["selector_name"], row["operand_name"], row["fill_order_name"], row["touch_name"], hex32(row["target_offset"]))
-        entry = by_mode.setdefault("|".join(key), {"rows": 0, "a_observed_new": 0, "b_observed_new": 0, "partial_or_zero": 0})
+        entry = by_mode.setdefault("|".join(key), {"rows": 0, "c_observed_new": 0, "a_observed_new": 0, "b_observed_new": 0, "partial_or_zero": 0})
         entry["rows"] += 1
+        entry["c_observed_new"] += 1 if row["c_observed_new"] else 0
         entry["a_observed_new"] += 1 if row["a_observed_new"] else 0
         entry["b_observed_new"] += 1 if row["b_observed_new"] else 0
-        entry["partial_or_zero"] += 1 if row["a_zero_or_partial"] or row["b_zero_or_partial"] else 0
+        entry["partial_or_zero"] += 1 if row["c_zero_or_partial"] or row["a_zero_or_partial"] or row["b_zero_or_partial"] else 0
     return {
         "schema": "psprecomp.icache-index-zero.normalized.v1",
         "probe_id": BUILD.PROBE_ID,
@@ -283,7 +314,7 @@ def parse_record(data: bytes, manifest: dict | None = None) -> dict:
         "critical_leaf_end": hex32(critical_leaf_end),
         "dimensions": {
             "selector_modes": ["selector1", "selector3", "selector1_then_3"],
-            "operands": ["bare_low_index", "bare_index_plus_0x2000"],
+            "operands": ["bare_low_index", "bare_index_plus_0x2000", "k0_a_address", "k1_a_address"],
             "fill_orders": ["A_then_B", "B_then_A"],
             "touches": ["none", "A"],
             "target_offsets": [hex32(value) for value in BUILD.TARGET_OFFSETS],

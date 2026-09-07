@@ -5,11 +5,11 @@ import json
 import pathlib
 
 SCHEMA = "psprecomp.icache-index-zero.manifest.v1"
-PROBE_ID = "psprecomp-icache-index-zero-v1"
-PAYLOAD_VERSION = "1"
-PAYLOAD_VERSION_NUMBER = 1
+PROBE_ID = "psprecomp-icache-index-zero-v2"
+PAYLOAD_VERSION = "2"
+PAYLOAD_VERSION_NUMBER = 2
 SELECTOR_MODES = (0, 1, 2)
-OPERANDS = (0, 1)
+OPERANDS = (0, 1, 2, 3)
 FILL_ORDERS = (0, 1)
 TOUCHES = (0, 1)
 TARGET_OFFSETS = (0x1400, 0x1800)
@@ -17,7 +17,7 @@ REPEATS = 2
 ROW_COUNT = (len(SELECTOR_MODES) * len(OPERANDS) * len(FILL_ORDERS) *
              len(TOUCHES) * len(TARGET_OFFSETS) * REPEATS)
 HEADER_SIZE_BYTES = 272
-ROW_SIZE_BYTES = 140
+ROW_SIZE_BYTES = 164
 RECORD_SIZE_BYTES = HEADER_SIZE_BYTES + ROW_COUNT * ROW_SIZE_BYTES + 8
 SEQUENCE_WORDS = {
     "critical_leaf_required": (

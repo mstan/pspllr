@@ -34,7 +34,7 @@ EXPECTED_IMPORT_FLAGS = {
     "LoadCoreForKernel": 0x0001,
     "ModuleMgrForUser": 0x4001,
 }
-OUTPUT_PATH = b"host0:/psprecomp_icache_index_zero_v1.bin\0"
+OUTPUT_PATH = b"host0:/psprecomp_icache_index_zero_v2.bin\0"
 FORBIDDEN_STORAGE = (b"ms0:", b"ef0:", b"flash0:", b"flash1:")
 EXPECTED_OBJECTS = {
     "record": BUILD.RECORD_SIZE_BYTES,

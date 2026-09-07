@@ -43,26 +43,34 @@ def row_values(selector_mode, operand_kind, fill_order, touch_kind,
                target_offset, repeat, ordinal):
     a_cached = 0x88200000 + target_offset
     b_cached = a_cached + 0x2000
+    c_cached = a_cached + 128
     a_uncached = 0xA0000000 | (a_cached & 0x1FFFFFFF)
     b_uncached = 0xA0000000 | (b_cached & 0x1FFFFFFF)
+    c_uncached = 0xA0000000 | (c_cached & 0x1FFFFFFF)
     low = a_cached & 0x1FC0
     high = low + 0x2000
-    executed = high if operand_kind else low
+    executed = (low if operand_kind == 0 else
+                high if operand_kind == 1 else
+                a_cached if operand_kind == 2 else
+                a_uncached)
     warm_first = 16
     warm_second = 16
+    warm_c = 16
+    stale_c = 16
     stale_a = 16
     stale_b = 16
     touch = 16 if touch_kind else 0
+    after_c = 16
     after_a = 32 if selector_mode in (0, 2) and operand_kind == 0 else 16
     after_b = 32 if selector_mode in (1, 2) and operand_kind == 1 else 16
     selector_flags = 1 if selector_mode == 0 else 2 if selector_mode == 1 else 3
     return (
         selector_mode, operand_kind, fill_order, touch_kind, target_offset,
         repeat, ordinal, a_cached, a_uncached, b_cached, b_uncached,
-        a_cached + 64, b_cached + 64, low, high, executed, 0x24420001,
-        0x24420002, 16, 32, warm_first, warm_second, stale_a, stale_b,
-        touch, after_a, after_b, 1, 0, 1, 0, 0, 0x0F, 0xFC | selector_flags,
-        0)
+        c_cached, c_uncached, a_cached + 64, b_cached + 64, c_cached + 64,
+        low, high, executed, 0x24420001, 0x24420002, 16, 32, warm_c,
+        warm_first, warm_second, stale_c, stale_a, stale_b, touch, after_c,
+        after_a, after_b, 1, 0, 1, 0, 0, 0x6F, 0x1FC | selector_flags, 0)
 
 
 def make_record(mutator=None):
@@ -121,14 +129,14 @@ def test_valid_record():
 
 def test_normalizer_rejections():
     expect_normalize_failure("coordinate", make_record(lambda i, r: r.__setitem__(0, 99) if i == 0 else None), "coordinate selector_mode")
-    expect_normalize_failure("stale", make_record(lambda i, r: r.__setitem__(22, 32) if i == 0 else None), "stale precondition")
+    expect_normalize_failure("stale", make_record(lambda i, r: r.__setitem__(27, 32) if i == 0 else None), "stale precondition")
     expect_normalize_failure("alias", make_record(lambda i, r: r.__setitem__(8, 0x88201400) if i == 0 else None), "uncached aliases")
-    expect_normalize_failure("guard", make_record(lambda i, r: r.__setitem__(33, 0x0C) if i == 0 else None), "runtime guard")
+    expect_normalize_failure("guard", make_record(lambda i, r: r.__setitem__(39, 0x0C) if i == 0 else None), "runtime guard")
     def shifted_targets(i, r):
         if i == 0:
-            for field in (7, 9, 11, 12):
+            for field in (7, 9, 11, 13, 14, 15):
                 r[field] += 0x4000
-            for field in (8, 10):
+            for field in (8, 10, 12):
                 r[field] += 0x4000
     expect_normalize_failure("shifted-targets", make_record(shifted_targets), "chosen aligned window")
     leaf_collision = patch_header_word(make_record(), 13, 0x88201400)
