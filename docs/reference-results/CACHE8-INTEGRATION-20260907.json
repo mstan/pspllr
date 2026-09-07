@@ -1,0 +1,107 @@
+{
+  "schema": "psprecomp.cache8.integration.v1",
+  "issue": "beads-tud.20",
+  "date": "2026-09-07",
+  "base_commit": "47b5043",
+  "branch": "recovery/interpreter-firmware-boot",
+  "scope": "Measured CACHE8 K0 containing-line offsets 0/0x28/0x3c; aligned profile unchanged. No Status extension or XMB claim.",
+  "hardware_raw_sha256": "00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56",
+  "hardware_replay": {
+    "physical_rows": 48,
+    "observation_slots": 2832,
+    "initialized_no_touch_slots": 24,
+    "old_profile": "Aligned rows match; first offset0x28 row16 rejects."
+  },
+  "validation": {
+    "normal_build": "passed",
+    "focused_ctests": 6,
+    "focused_seconds": 58.87,
+    "canonical_frontier_ctests": 2,
+    "frontier_result": {
+      "exit": 0,
+      "seconds": 73.75,
+      "source_sha256": {
+        "tests/m0/boot_sysmem_frontier_test.py": "f6985bd999decb5487d1f51a38a9f8fa12de62a6fe2e277f8813fd7454341709",
+        "tests/m0/CMakeLists.txt": "45c9f9412d24cf32ba492d4e4c781fedc86a0231c697416c8a2d033439337135"
+      },
+      "command": [
+        "C:/msys64/mingw64/bin/ctest.exe",
+        "--test-dir",
+        "build-recovery",
+        "--output-on-failure",
+        "--no-tests=error",
+        "-R",
+        "^psprecomp-boot-exceptionman-control-cache1a-nmi-cache8(-unaligned)?-cache1b-control14-intc(-status)?-frontier$",
+        "--output-log",
+        "build-recovery/cache8-final-frontiers-root.log"
+      ]
+    },
+    "public_runs": {
+      "runs": [
+        {
+          "case": "on-1",
+          "exit": 0
+        },
+        {
+          "case": "on-2",
+          "exit": 0
+        },
+        {
+          "case": "off",
+          "exit": 0
+        }
+      ],
+      "seconds": 48.45
+    },
+    "previous_full_suite": "88 active CTests passed on the same runtime implementation before the additive frontier regression; retained log build-recovery/cache8-offset-root-full-build.log, 649.65s CTest / 686.34s whole command. Not rerun as a new broad suite.",
+    "review": "Astra independently reviewed runtime, launcher and GPT-5.5 high regression changes; required direct unchanged CP0 Status/Cause/LL assertions and mandatory new-profile raw-evidence fields, then reproduced tests."
+  },
+  "artifacts": {
+    "boot-cache8-final-root": {
+      "retired": 13780365,
+      "cycles": 14084733,
+      "first_failure": {
+        "pc": "0x88023ef4",
+        "cycle": 14084733,
+        "word": "0x40876000"
+      },
+      "sha256": {
+        "last_run_report.json": "377dabdeb41dbeb078dc3a7ba70f52d50fdd3d9ef5316df4ac6a6b894ce4c33a",
+        "run-identity.json": "6505897b8ba9209815e601ac81be994aeeaae42f7319dcae8edc45dd2d05c071",
+        "handoff.txt": "9a02a0b99b983c164d1e6c16720d23f1ec2c66f507c55e549c43d7f59e43a05e",
+        "handoff-evidence.json": "6c928053c28899d9d492d3d11f402af2a5b043d308cbd2916bfe67004d504762"
+      }
+    },
+    "boot-cache8-final-off-root": {
+      "retired": 13777735,
+      "cycles": 14081917,
+      "first_failure": {
+        "pc": "0x88024948",
+        "cycle": 14081917,
+        "word": "0xbc880000",
+        "access": "cache",
+        "address": "0x88023168",
+        "detail": "CACHE instruction hit-invalidate effective address must be line aligned"
+      },
+      "sha256": {
+        "last_run_report.json": "f308f382fb555ee7c72cca850cb9d40d5023aef4477c85fe34a18b526c5e999e",
+        "run-identity.json": "1d1607f733ae6f4ed5ca7f9b3b63a1ba227644c03c0b35a68ae62206988ef40a",
+        "handoff.txt": "8cdb4aa992e76e2245a7bc26cd9087117bb3ab747764aea3f0ed61f3433dc409",
+        "handoff-evidence.json": "2c10e8d2b2dcc3c41b3e0d43c89f396121edd6723786408890adf4fe43b791e8"
+      }
+    }
+  },
+  "runtime_sha256": "dfd2783ddcf0a49a9aa4e86733e8ea8261feb7378731d8d16559ab1d351001f3",
+  "source_sha256": {
+    "runtime/src/boot/boot_main.cpp": "2f695c2d5d11fa70dd8a42f044d7736151fca08a76d1ae42573a6f64fa0ff753",
+    "runtime/src/memory/machine_memory.cpp": "b97ce2e0f886e99ae7f2c24bb712cfbe8418891da71d9cd08c76716db1580fb5",
+    "runtime/src/memory/machine_memory.hpp": "ab0de962646cf95349e9ee02a35f6f360c0ee1f251a129f66d35d41126a3ef3a",
+    "tools/boot/run_boot.py": "becb8ef02f2ea398d1243fc8dc15a2c4ff336154b8dfb3e1b2f19ce5be3fb4bb",
+    "tools/boot/run_boot.ps1": "f9ffcb187ea18d710eedfeb34d2104fc4abcb99d12f14c1e2a71d27af470bb95",
+    "tests/m0/machine_memory_test.cpp": "bc583d7fbc94a9863a9d88c0ddb85b23a617bfc72b636ca07ea5e5e260bbdead",
+    "tests/m0/boot_runtime_test.py": "b98c209363e6943ca56aab717b2414be730539a217afc0f381c12db42de77c34",
+    "tests/m0/boot_layout_derivation_test.py": "28408f581a46e2edc1ceebe03e53cd8bab1a91c9c1b1cff5531c157c62e46e40",
+    "tests/m0/boot_sysmem_frontier_test.py": "f6985bd999decb5487d1f51a38a9f8fa12de62a6fe2e277f8813fd7454341709",
+    "tests/m0/CMakeLists.txt": "45c9f9412d24cf32ba492d4e4c781fedc86a0231c697416c8a2d033439337135"
+  }
+}

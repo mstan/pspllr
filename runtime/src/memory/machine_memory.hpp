@@ -162,6 +162,7 @@ enum class CacheInstructionLruInvalidatePolicy : std::uint8_t {
 enum class CacheInstructionHitInvalidatePolicy : std::uint8_t {
   Unsupported,
   ContainingLine01g,
+  MeasuredContainingOffsets01g,
 };
 
 struct CacheProfile final {

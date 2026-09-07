@@ -25,7 +25,7 @@ param(
     [string]$IcacheIndexProfile = "",
     [ValidateSet("", "psp-1000-hw-cache4-20260907")]
     [string]$Cache4Profile = "",
-    [ValidateSet("", "psp-1000-hw-cache8-20260907")]
+    [ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907")]
     [string]$Cache8Profile = "",
     [ValidateSet("", "psp-1000-hw-cache1a-20260907")]
     [string]$Cache1aProfile = "",

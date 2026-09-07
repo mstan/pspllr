@@ -1,6 +1,6 @@
 # CACHE8 unaligned containing-line capture, 2026-09-07
 
-Status: accepted physical capture after independent root review and rebuild. The accepted probe source is commit `f544344` (`Add reviewed owned-buffer CACHE8 containing-line PSP probe`). No runtime admission is claimed here; the follow-up runtime interpretation is tracked separately under beads-tud.20. The older aligned CACHE8 evidence remains immutable and is not rewritten by this capture.
+Status: accepted physical capture after independent root review and rebuild. The accepted probe source is commit `f544344` (`Add reviewed owned-buffer CACHE8 containing-line PSP probe`). The separately qualified runtime integration is accepted under `beads-tud.20`; its evidence is recorded below. The older aligned CACHE8 evidence remains immutable and is not rewritten by this capture.
 
 Probe `psprecomp-cache8-icache-unaligned-v1` ran on the connected PSP-1000 under the recorded PSPLink profile. It executes exactly `CACHE 0x08,0(a0)` with instruction word `0xbc880000`, using K0 containing-line operands at offsets `0x00`, `0x28`, and `0x3c`. Offset `0x28` is the actual InterruptMan operand class at PC `0x88024948`, EA `0x88023168`; offset `0x3c` is a last-word stress case only and is not claimed as an observed firmware operand.
 
@@ -72,4 +72,45 @@ The temporary host capture checker copied a CACHE1B header leaf offset of 252. T
 
 This capture extends CACHE8 operand coverage to measured offsets `0x00`, `0x28`, and `0x3c` for the exact `0xbc880000` shape. It does not alter the accepted aligned CACHE8 result or its artifact identities.
 
-The scope is the authored kernel probe on PSP-1000 hardware running 6.60 ME-1.6 with the recorded PSPLink profile. Firmware 6.61 supplies the separately pinned boot instruction and operand evidence; it is not the probe image. It does not qualify user mode, Media Engine, K1 or bare operands, nonzero tags, live LL state, alternate cache geometry, replacement age, invalid-line byte/tag retention, lock state, DMA interaction, timing, or interrupt delivery. No runtime profile or boot behavior is claimed by this capture.
+The scope is the authored kernel probe on PSP-1000 hardware running 6.60 ME-1.6 with the recorded PSPLink profile. Firmware 6.61 supplies the separately pinned boot instruction and operand evidence; it is not the probe image. It does not qualify user mode, Media Engine, K1 or bare operands, nonzero tags, live LL state, alternate cache geometry, replacement age, invalid-line byte/tag retention, lock state, DMA interaction, timing, or interrupt delivery. The capture alone makes no runtime or boot claim; the separate integration below supplies that validation.
+
+## Accepted runtime integration
+
+The separate opt-in `psp-1000-hw-cache8-unaligned-20260907` policy admits only
+the measured offsets `0/0x28/0x3c`. The old aligned policy and its rejection
+diagnostic remain unchanged. Full containing-line translation/protection
+precedes effects; existing core, privilege, IRQ, LL, Config, tag and geometry
+guards remain. No replacement-age, invalid-line tag/data, lock or timing
+behavior is inferred from the result.
+
+Root's independent runtime replay matches all 2,832 recorded observation
+slots (including 24 initialized no-touch slots); 1,536 declared pattern words
+were separately checked against the source pattern. The old policy matches
+aligned rows and rejects the first offset-`0x28` row. Three focused CTests pass
+in 44.54 seconds, including native offset/delay-slot execution, public identity,
+unchanged rejection checkpoints and a final-RAM-line containing-address test.
+
+Two fresh public canonical runs reach `MTC0 a3,Status` at `0x88023ef4`
+requesting `0x400`, after 13,780,365 instructions / 14,084,733 cycles. Reports
+and execution identities repeat byte for byte; selecting the aligned-only
+profile reproduces the original `f308f382...` failure report exactly.
+
+Astra independently reviewed GPT-5.5 high's additive canonical regression,
+required direct unchanged Status/Cause/LL checks and mandatory raw-evidence
+fields, then reproduced both registered new/old frontier CTests. Each derives
+fresh firmware inputs and repeats its report and execution identity. The
+normal build and six focused memory/runtime/launcher/dispatch/checkpoint tests
+pass. The earlier full 88-active-test pass remains valid for this unchanged
+runtime implementation; this pass adds and verifies the new frontier test.
+
+[Integration identities and validation record](reference-results/CACHE8-INTEGRATION-20260907.json)
+record exact source/artifact hashes and the validation boundary. Reproduce the
+two frontier regressions after a RuntimeOnly build with:
+
+```powershell
+& 'C:/msys64/mingw64/bin/ctest.exe' --test-dir build-recovery --output-on-failure --no-tests=error -R '^psprecomp-boot-exceptionman-control-cache1a-nmi-cache8(-unaligned)?-cache1b-control14-intc(-status)?-frontier$'
+```
+
+The canonical public command is in [BOOT_RECOVERY.md](BOOT_RECOVERY.md).
+`beads-tud.21` owns the next Status boundary. Closing this CACHE8 integration
+does not pass the remaining Status/CPU gates or change step 6's 3/5 (60%) count.

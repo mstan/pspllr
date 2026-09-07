@@ -47,6 +47,9 @@ NMI_INIT_EVIDENCE = (
     "clear-all inference: unknown initial NMI latch becomes known zero after guest acknowledgement; "
     "not measured reset state; BC100000/004 readback, other masks, asynchronous sources and NMI delivery remain unqualified"
 )
+CACHE8_OFFSETS_PROFILE = 'psp-1000-hw-cache8-unaligned-20260907'
+CACHE8_OFFSETS_RAW_SHA256 = '00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56'
+CACHE8_OFFSETS_EVIDENCE = 'HW-CACHE8-UNALIGNED-20260907; Main kernel K0 measured offsets0/0x28/0x3c containing-line hit invalidate; docs/CACHE8_UNALIGNED_RESULTS.md; explicit disabled IRQ latch, exact Config0x480 I-cache span0x4000 and zero TagLo/TagHi: resident A changes stale16 to new32; cold M miss does not fill; same-index B, off-index C and dirty D/backing controls unchanged; other offsets, non-K0 operands, replacement-age changes, invalid-line tag/data, lock state and timing remain unqualified'
 CACHE8_PROFILE = "psp-1000-hw-cache8-20260907"
 CACHE8_RAW_SHA256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
 CACHE8_EVIDENCE = (
@@ -751,7 +754,7 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     if cache4_profile not in (None, "psp-1000-hw-cache4-20260907"):
         raise ValueError("unsupported CACHE4 hardware profile")
     cache8_profile = getattr(args, "cache8_profile", None)
-    if cache8_profile not in (None, CACHE8_PROFILE):
+    if cache8_profile not in (None, CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE):
         raise ValueError("unsupported CACHE8 hardware profile")
     cache1a_profile = getattr(args, "cache1a_profile", None)
     if cache1a_profile not in (None, "psp-1000-hw-cache1a-20260907"):
@@ -844,8 +847,12 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         evidence_path = output / "handoff-evidence.json"
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record["cache8_profile"] = cache8_profile
-        record["cache8_raw_sha256"] = CACHE8_RAW_SHA256
-        record["cache8_evidence"] = CACHE8_EVIDENCE
+        record["cache8_raw_sha256"] = (CACHE8_OFFSETS_RAW_SHA256
+                                         if cache8_profile == CACHE8_OFFSETS_PROFILE
+                                         else CACHE8_RAW_SHA256)
+        record["cache8_evidence"] = (CACHE8_OFFSETS_EVIDENCE
+                                    if cache8_profile == CACHE8_OFFSETS_PROFILE
+                                    else CACHE8_EVIDENCE)
         write_json(evidence_path, record)
     if cache1a_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1018,7 +1025,7 @@ def main() -> int:
                         help="opt in to the measured zero-tag bare-index I-cache policy")
     parser.add_argument("--cache4-profile", choices=["psp-1000-hw-cache4-20260907"],
                         help="opt in to the measured zero-tag bare-index CACHE4 I-cache policy")
-    parser.add_argument("--cache8-profile", choices=[CACHE8_PROFILE],
+    parser.add_argument("--cache8-profile", choices=[CACHE8_PROFILE, CACHE8_OFFSETS_PROFILE],
                         help="opt in to measured Main K0 CACHE8 containing-line I-cache hit invalidation")
     parser.add_argument("--cache1a-profile", choices=["psp-1000-hw-cache1a-20260907"],
                         help="opt in to measured Main K0 CACHE1A containing-line writeback")

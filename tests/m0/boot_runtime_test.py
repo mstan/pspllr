@@ -915,6 +915,80 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertNotIn("cache8_profile", report)
                     self.assertNotIn("cache8_evidence", report)
 
+    def test_cache8_measured_offsets_profile_invalidates_hit_k0_instruction_line(self) -> None:
+        target = 0x88001000
+        old_addiu = 0x24420001
+        new_addiu = 0x24420002
+        measured_profile = "psp-1000-hw-cache8-unaligned-20260907"
+        aligned_profile = "psp-1000-hw-cache8-20260907"
+        raw_sha256 = "00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56"
+
+        def payload_for(cache_offset: int) -> bytes:
+            payload_words = [
+                0x3C088800, 0x35081000, 0x3C09A800, 0x35291000,
+                0x00001025, 0x0100F809, 0x00000000, 0x00408025,
+                0x3C0A2442, 0x354A0002,
+            ]
+            payload_words.extend(0xAD2A0000 + offset for offset in range(0, 64, 4))
+            payload_words.extend([
+                0x0000000F, 0x00001025, 0x0100F809, 0x00000000,
+                0x00408825, 0x4080E000, 0x4080E800, 0x25040040 + cache_offset,
+                0x24850000, 0x14850001, 0xBC88FFC0, 0x00001025,
+                0x0100F809, 0x00000000, 0x00409025, 0x00000000,
+            ])
+            target_words = [old_addiu] * 16 + [0x03E00008, 0x00000000]
+            payload = bytearray(0x1000 + len(target_words) * 4)
+            payload[:len(payload_words) * 4] = guest_words(*payload_words)
+            payload[0x1000:0x1000 + len(target_words) * 4] = guest_words(*target_words)
+            return bytes(payload)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for offset in (0, 0x28, 0x3c):
+                digest, size = self.write_image(root, f"image-{offset:x}.bin", payload_for(offset))
+                image = self.image_record(RAM_BASE, size, digest, f"image-{offset:x}.bin")
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    'config 0x480 "explicit observed Main Config"',
+                    'interrupt_control 0 "explicit disabled IRQ latch"',
+                    f'cache8_profile "{measured_profile}"',
+                    'stop_before 0x080000a4 "after measured-offset CACHE8 invalidation check"',
+                ]), 120)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["stop_reason"], "stop_before")
+                self.assertEqual(report["retired_instructions"], 95)
+                self.assertEqual(report["main"]["gpr"][16], "0x00000010")
+                self.assertEqual(report["main"]["gpr"][17], "0x00000010")
+                self.assertEqual(report["main"]["gpr"][18], "0x00000020")
+                self.assertEqual(report["cache8_profile"], measured_profile)
+                self.assertEqual(report["cache8_raw_sha256"], raw_sha256)
+                self.assertIn(raw_sha256, report["cache8_evidence"])
+                self.assertIn("HW-CACHE8-UNALIGNED-20260907", report["cache8_evidence"])
+                self.assertIn("measured offsets0/0x28/0x3c", report["cache8_evidence"])
+                self.assertIn("non-K0 operands", report["cache8_evidence"])
+                cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                self.assertEqual(len(cache), 1)
+                self.assertTrue(cache[0]["accepted"])
+                self.assertEqual(cache[0]["value"], "0x00000008")
+                self.assertEqual(cache[0]["address"], f"0x{target + offset:08x}")
+
+            for profile, offset, detail in (
+                    (aligned_profile, 0x28, "effective address must be line aligned"),
+                    (measured_profile, 0x20, "offset is outside the measured 01g set")):
+                digest, size = self.write_image(root, f"reject-{profile}-{offset:x}.bin", payload_for(offset))
+                image = self.image_record(RAM_BASE, size, digest, f"reject-{profile}-{offset:x}.bin")
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    'config 0x480 "explicit observed Main Config"',
+                    'interrupt_control 0 "explicit disabled IRQ latch"',
+                    f'cache8_profile "{profile}"',
+                ]), 120)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["first_failure"]["pc"], "0x08000090")
+                self.assertEqual(report["first_failure"]["word"], "0xbc88ffc0")
+                self.assertEqual(report["first_failure"]["access"], "cache")
+                self.assertIn(detail, report["first_failure"].get("detail", ""))
+
     def test_intc_init_profile_records_interruptman_enable_bank_initialization(self) -> None:
         # Exact reached InterruptMan sub_1030 straight-line writes:
         #   lui at,0xbc30; lui v0,0x2000; ori v0,0x000f;

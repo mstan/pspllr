@@ -151,6 +151,13 @@ pmem::CacheProfile instruction_hit_invalidate_policy_profile() {
   return profile;
 }
 
+pmem::CacheProfile instruction_hit_invalidate_measured_offsets_policy_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_instruction_hit_invalidate_policy =
+      pmem::CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g;
+  return profile;
+}
+
 pmem::CacheProfile combined_cache_instruction_profile() {
   auto profile = cache_index_policy_profile();
   profile.main_instruction_index_policy =
@@ -3460,6 +3467,316 @@ void test_cache_instruction_hit_invalidate_policy_observed_rows() {
   }
 }
 
+void test_cache_instruction_hit_invalidate_measured_offsets_policy_observed_rows() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t a = pmem::kMainRamPhysicalBase + 0xb000U;
+  constexpr std::uint32_t b = a + 0x2000U;
+  constexpr std::uint32_t c = a + 64U;
+  constexpr std::uint32_t m = a + 0x4000U;
+  constexpr std::uint32_t d = a + 128U;
+  constexpr std::uint32_t old_a = 0x24420001U;
+  constexpr std::uint32_t old_b = 0x24420011U;
+  constexpr std::uint32_t old_c = 0x24420021U;
+  constexpr std::uint32_t old_m = 0x24420031U;
+  constexpr std::uint32_t new_a = 0x24420002U;
+  constexpr std::uint32_t new_b = 0x24420012U;
+  constexpr std::uint32_t new_c = 0x24420022U;
+  constexpr std::uint32_t new_m = 0x24420033U;
+  constexpr std::uint32_t seed_d = 0xc8c8c8c8U;
+  constexpr std::uint32_t dirty_d = 0xd8d8d8d8U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+
+  const auto seed_fill_and_mutate = [&](pmem::MachineMemory& memory) {
+    write_device(memory, a, old_a);
+    write_device(memory, b, old_b);
+    write_device(memory, c, old_c);
+    write_device(memory, m, old_m);
+    write_device(memory, d, seed_d);
+    check(fetch(memory, main, k0_alias(c)) == old_c &&
+              fetch(memory, main, k0_alias(a)) == old_a &&
+              fetch(memory, main, k0_alias(b)) == old_b,
+          "CACHE8 measured-offset setup did not fill stale C/A/B instruction lines");
+    write_device(memory, a, new_a);
+    write_device(memory, b, new_b);
+    write_device(memory, c, new_c);
+    check(memory.cpu_write(main, k0_alias(d), dirty_d, 4U, fault),
+          "CACHE8 measured-offset setup did not dirty the D-cache sentinel");
+    check(fetch(memory, main, k0_alias(c)) == old_c &&
+              fetch(memory, main, k0_alias(a)) == old_a &&
+              fetch(memory, main, k0_alias(b)) == old_b,
+          "CACHE8 measured-offset stale observation setup changed instruction visibility");
+  };
+
+  for (const auto offset : {0U, 0x28U, 0x3cU}) {
+    pmem::MachineMemory memory(
+        machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+    seed_fill_and_mutate(memory);
+    const auto data_before = memory.cosim_checkpoint().main_data_cache;
+    check(memory.execute_cache_instruction(main, 0x08U, k0_alias(a) + offset,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    const auto after = memory.cosim_checkpoint();
+    check(after.main_data_cache == data_before,
+          "CACHE8 measured-offset hit changed D-cache state");
+    write_device(memory, m, new_m);
+    check(fetch(memory, main, k0_alias(c)) == old_c &&
+              fetch(memory, main, k0_alias(b)) == old_b &&
+              fetch(memory, main, k0_alias(a)) == new_a &&
+              fetch(memory, main, k0_alias(m)) == new_m &&
+              read_device(memory, a) == new_a &&
+              read_device(memory, b) == new_b &&
+              read_device(memory, c) == new_c &&
+              read_device(memory, m) == new_m &&
+              read_device(memory, d) == seed_d &&
+              read_data(memory, main, k0_alias(d)) == dirty_d,
+          "CACHE8 measured-offset hit did not invalidate the containing instruction line or preserve controls");
+  }
+
+  {
+    pmem::MachineMemory memory(
+        machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+    seed_fill_and_mutate(memory);
+    const auto instruction_before =
+        memory.cosim_checkpoint().main_instruction_cache;
+    check(memory.execute_cache_instruction(main, 0x08U, k0_alias(m) + 0x3cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    check(memory.cosim_checkpoint().main_instruction_cache ==
+              instruction_before,
+          "CACHE8 measured-offset miss filled or changed I-cache set generation");
+    write_device(memory, m, new_m);
+    check(fetch(memory, main, k0_alias(c)) == old_c &&
+              fetch(memory, main, k0_alias(b)) == old_b &&
+              fetch(memory, main, k0_alias(a)) == old_a &&
+              fetch(memory, main, k0_alias(m)) == new_m &&
+              read_data(memory, main, k0_alias(d)) == dirty_d,
+          "CACHE8 measured-offset miss changed resident instruction lines, filled M, or disturbed D-cache state");
+  }
+
+  {
+    pmem::MachineMemory memory(
+        machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+    seed_fill_and_mutate(memory);
+    check(memory.execute_cache_instruction(main, 0x08U, k0_alias(b) + 0x28U,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    write_device(memory, m, new_m);
+    check(fetch(memory, main, k0_alias(c)) == old_c &&
+              fetch(memory, main, k0_alias(a)) == old_a &&
+              fetch(memory, main, k0_alias(b)) == new_b &&
+              fetch(memory, main, k0_alias(m)) == new_m,
+          "CACHE8 measured-offset did not use the containing physical line for the selected tag");
+  }
+}
+
+void test_cache_instruction_hit_invalidate_measured_offsets_policy_rejections_and_identity() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t code = pmem::kMainRamPhysicalBase + 0xd000U;
+  constexpr std::uint32_t same_index = code + 0x2000U;
+  constexpr std::uint32_t off_index = code + 64U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault{pcpu::MemoryFaultKind::BusError, 0x12345678U,
+                          "sentinel"};
+
+  // A valid containing line at the RAM boundary must not be checked as EA+63:
+  // offset 0x3c still operates entirely on the final mapped 64-byte line.
+  pmem::MachineMemory last_line_memory(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+  constexpr std::uint32_t last_line = 0x09ffffc0U;
+  write_device(last_line_memory, last_line, 0x24420001U);
+  check(fetch(last_line_memory, main, k0_alias(last_line)) == 0x24420001U,
+        "CACHE8 final RAM line setup failed");
+  write_device(last_line_memory, last_line, 0x24420002U);
+  check(last_line_memory.execute_cache_instruction(
+            main, 0x08U, k0_alias(last_line) + 0x3cU, fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            fetch(last_line_memory, main, k0_alias(last_line)) == 0x24420002U,
+        "CACHE8 containing-line validation crossed the valid RAM boundary");
+
+  pmem::MachineMemory aligned_policy(machine,
+                                     instruction_hit_invalidate_policy_profile());
+  write_device(aligned_policy, code, 0x11111111U);
+  check(fetch(aligned_policy, main, k0_alias(code)) == 0x11111111U,
+        "CACHE8 aligned-policy regression setup did not fill I-cache");
+  write_device(aligned_policy, code, 0x22222222U);
+  const auto aligned_before = aligned_policy.cosim_checkpoint();
+  check(aligned_policy.execute_cache_instruction(main, 0x08U,
+                                                 k0_alias(code) + 0x28U,
+                                                 fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected &&
+            fault.message ==
+                "CACHE instruction hit-invalidate effective address must be line aligned" &&
+            aligned_policy.cosim_checkpoint() == aligned_before,
+        "existing aligned CACHE8 policy did not preserve its offset rejection");
+
+  pmem::MachineMemory rejected(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+  write_device(rejected, code, 0x11111111U);
+  write_device(rejected, same_index, 0x22222222U);
+  write_device(rejected, off_index, 0x33333333U);
+  check(fetch(rejected, main, k0_alias(code)) == 0x11111111U &&
+            fetch(rejected, main, k0_alias(same_index)) == 0x22222222U &&
+            fetch(rejected, main, k0_alias(off_index)) == 0x33333333U,
+        "CACHE8 measured-offset rejection setup did not fill I-cache lines");
+  write_device(rejected, code, 0xaaaaaaaaU);
+  write_device(rejected, same_index, 0xbbbbbbbbU);
+  write_device(rejected, off_index, 0xccccccccU);
+  const auto before_rejections = rejected.cosim_checkpoint();
+
+  pcpu::CpuState user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me = main;
+  me.core = pcpu::CoreId::MediaEngine;
+  pcpu::CpuState live_ll = main;
+  live_ll.ll_valid = true;
+  live_ll.ll_address = code;
+  pcpu::CpuState no_interrupt_seed = main;
+  no_interrupt_seed.interrupt_control_valid = false;
+  pcpu::CpuState interrupts_enabled = main;
+  interrupts_enabled.interrupt_control_enabled = true;
+  pcpu::CpuState no_config = main;
+  no_config.cop0.config_valid = false;
+  pcpu::CpuState wrong_config = main;
+  wrong_config.cop0.config = 0x00000680U;
+  pcpu::CpuState no_tag = main;
+  no_tag.cop0.tag_lo_valid = false;
+  pcpu::CpuState no_tag_hi = main;
+  no_tag_hi.cop0.tag_hi_valid = false;
+  pcpu::CpuState nonzero_tag = main;
+  nonzero_tag.cop0.tag_hi = 1U;
+  pmem::CacheProfile bad_geometry =
+      instruction_hit_invalidate_measured_offsets_policy_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry);
+  pmem::CacheProfile invalid_policy_profile =
+      instruction_hit_invalidate_measured_offsets_policy_profile();
+  invalid_policy_profile.main_instruction_hit_invalidate_policy =
+      static_cast<pmem::CacheInstructionHitInvalidatePolicy>(0xffU);
+  pmem::MachineMemory invalid_policy(machine, invalid_policy_profile);
+  pmem::MachineMemory protected_memory(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile(),
+      std::make_unique<RejectingCacheOperationDevice>());
+  write_device(protected_memory, code, 0x44444444U);
+  write_device(protected_memory, off_index, 0x55555555U);
+  check(fetch(protected_memory, main, k0_alias(code)) == 0x44444444U,
+        "CACHE8 measured-offset protected setup did not fill I-cache");
+  check(protected_memory.cpu_write(main, k0_alias(off_index), 0xd0d0d0d0U,
+                                   4U, fault),
+        "CACHE8 measured-offset protected setup did not dirty D-cache");
+  write_device(protected_memory, code, 0xaaaaaaaaU);
+  const auto before_protected_rejection = protected_memory.cosim_checkpoint();
+
+  const auto check_reject_preserves = [&](pmem::MachineMemory& memory,
+                                          const pcpu::CpuState& state,
+                                          const std::uint32_t selector,
+                                          const std::uint32_t address) {
+    return memory.execute_cache_instruction(state, selector, address, fault) ==
+           pcpu::MemoryCapabilityStatus::Rejected;
+  };
+
+  check(check_reject_preserves(rejected, main, 0x08U, k0_alias(code) + 4U) &&
+            check_reject_preserves(rejected, main, 0x08U,
+                                   code | 0xA0000000U) &&
+            check_reject_preserves(rejected, main, 0x08U,
+                                   pmem::kVramPhysicalBase | 0x80000000U) &&
+            check_reject_preserves(rejected, main, 0x08U, 0x9c000028U) &&
+            check_reject_preserves(rejected, main, 0x08U, 0x8a000028U) &&
+            check_reject_preserves(rejected, main, 0x08U, 0x28U) &&
+            check_reject_preserves(rejected, user, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, me, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, live_ll, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, no_interrupt_seed, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, interrupts_enabled, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, no_config, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, wrong_config, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, no_tag, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, no_tag_hi, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(rejected, nonzero_tag, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(wrong_geometry, main, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(invalid_policy, main, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            check_reject_preserves(protected_memory, main, 0x08U,
+                                   k0_alias(code) + 0x28U) &&
+            protected_memory.cosim_checkpoint() == before_protected_rejection &&
+            rejected.cosim_checkpoint() == before_rejections,
+        "unsupported measured-offset CACHE8 form mutated state before rejection");
+
+  pmem::MachineMemory revoke(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+  write_device(revoke, code, 0x24020010U);
+  check(fetch(revoke, main, k0_alias(code)) == 0x24020010U,
+        "CACHE8 measured-offset revocation setup did not fill I-cache");
+  const int owner = 39;
+  pcpu::CpuState fetch_state = main;
+  fetch_state.pc = k0_alias(code);
+  pcpu::MemoryDispatchToken token;
+  pcpu::CapturedFetchTicket ticket;
+  bool fetched_word_valid = false;
+  std::uint32_t fetched_word = 0U;
+  pcpu::CapturedFetchOutcome outcome{};
+  check(revoke.begin_dispatch(&owner, 8U, fetch_state, token) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            revoke.capture_compiled_fetch(&owner, token, fetch_state,
+                                          fetch_state.pc, ticket,
+                                          fetched_word_valid, fetched_word,
+                                          fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            fetched_word_valid && fetched_word == 0x24020010U &&
+            revoke.execute_cache_instruction(main, 0x08U,
+                                             k0_alias(code) + 0x28U,
+                                             fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !revoke.dispatch_active(&owner, token, fetch_state) &&
+            revoke.accept_captured_fetch(&owner, token, ticket, fetch_state,
+                                         fetch_state.pc, outcome) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "CACHE8 measured-offset did not revoke dispatch and captured fetch authority");
+
+  pmem::MachineMemory default_policy(machine, pinned_test_cache_profile());
+  pmem::MachineMemory same_default(machine, pinned_test_cache_profile());
+  pmem::MachineMemory aligned_policy_identity(
+      machine, instruction_hit_invalidate_policy_profile());
+  pmem::MachineMemory same_aligned_policy(
+      machine, instruction_hit_invalidate_policy_profile());
+  pmem::MachineMemory measured_policy(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+  pmem::MachineMemory same_measured_policy(
+      machine, instruction_hit_invalidate_measured_offsets_policy_profile());
+  pmem::MachineMemory lru_policy(
+      machine, instruction_lru_invalidate_policy_profile());
+  check(default_policy.cosim_checkpoint() == same_default.cosim_checkpoint() &&
+            aligned_policy_identity.cosim_checkpoint() ==
+                same_aligned_policy.cosim_checkpoint() &&
+            measured_policy.cosim_checkpoint() ==
+                same_measured_policy.cosim_checkpoint() &&
+            default_policy.cosim_checkpoint() !=
+                aligned_policy_identity.cosim_checkpoint() &&
+            default_policy.cosim_checkpoint() !=
+                measured_policy.cosim_checkpoint() &&
+            aligned_policy_identity.cosim_checkpoint() !=
+                measured_policy.cosim_checkpoint() &&
+            lru_policy.cosim_checkpoint() !=
+                measured_policy.cosim_checkpoint(),
+        "CACHE8 measured-offset policy identity is missing or aliases another cache policy");
+}
+
 void test_cache_instruction_hit_invalidate_policy_rejections_and_revocation() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -4023,6 +4340,8 @@ int main() {
     test_cache_instruction_lru_invalidate_policy_observed_rows();
     test_cache_instruction_lru_invalidate_policy_rejections_and_revocation();
     test_cache_instruction_hit_invalidate_policy_observed_rows();
+    test_cache_instruction_hit_invalidate_measured_offsets_policy_observed_rows();
+    test_cache_instruction_hit_invalidate_measured_offsets_policy_rejections_and_identity();
     test_cache_instruction_hit_invalidate_policy_rejections_and_revocation();
     test_cache_index_writeback_invalidate_checkpoint_identity();
     test_boot_interrupt_controller_profile_and_routing();

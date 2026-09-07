@@ -24,6 +24,8 @@ COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 CACHE8_PROFILE = "psp-1000-hw-cache8-20260907"
 CACHE8_RAW_SHA256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
+CACHE8_OFFSETS_PROFILE = "psp-1000-hw-cache8-unaligned-20260907"
+CACHE8_OFFSETS_RAW_SHA256 = "00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56"
 CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
 CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
 CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
@@ -571,8 +573,35 @@ def main() -> int:
                         (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
                     raise RuntimeError("CACHE8 rejection modified previous launcher output")
 
+            offset_output = Path(directory) / "boot-offsets"
+            prepared = run_boot_prepare(
+                "--output-dir", str(offset_output),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--cache8-profile", CACHE8_OFFSETS_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (offset_output / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            cache8_lines = [line for line in manifest if line.startswith("cache8_profile ")]
+            expected_line = f'cache8_profile "{CACHE8_OFFSETS_PROFILE}"'
+            if cache8_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected offset CACHE8 manifest line: {cache8_lines!r}")
+            evidence = json.loads((offset_output / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("cache8_profile") != CACHE8_OFFSETS_PROFILE:
+                raise RuntimeError(f"launcher lost offset CACHE8 profile identity: {evidence!r}")
+            if evidence.get("cache8_raw_sha256") != CACHE8_OFFSETS_RAW_SHA256:
+                raise RuntimeError(f"launcher lost offset CACHE8 raw evidence digest: {evidence!r}")
+            evidence_text = evidence.get("cache8_evidence", "")
+            for required in ("HW-CACHE8-UNALIGNED-20260907", "docs/CACHE8_UNALIGNED_RESULTS.md",
+                             "offsets0/0x28/0x3c", "other offsets", "non-K0 operands"):
+                if required not in evidence_text:
+                    raise RuntimeError("launcher offset CACHE8 evidence lost qualification boundary")
+
             ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
-            if ('[ValidateSet("", "psp-1000-hw-cache8-20260907")]' not in ps1 or
+            if ('[ValidateSet("", "psp-1000-hw-cache8-20260907", "psp-1000-hw-cache8-unaligned-20260907")]' not in ps1 or
                     '[string]$Cache8Profile' not in ps1 or
                     '"--cache8-profile", $Cache8Profile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -Cache8Profile")

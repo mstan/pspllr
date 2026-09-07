@@ -2167,8 +2167,12 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
       impl_->main_instruction_hit_invalidate_policy !=
           CacheInstructionHitInvalidatePolicy::Unsupported) {
     fault = {};
-    if (impl_->main_instruction_hit_invalidate_policy !=
-        CacheInstructionHitInvalidatePolicy::ContainingLine01g) {
+    const auto hit_invalidate_policy =
+        impl_->main_instruction_hit_invalidate_policy;
+    if (hit_invalidate_policy !=
+            CacheInstructionHitInvalidatePolicy::ContainingLine01g &&
+        hit_invalidate_policy !=
+            CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE instruction hit-invalidate policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2211,13 +2215,26 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE instruction hit-invalidate requires the pinned 01g 64-byte/128-set/2-way I-cache geometry"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if ((effective_address &
-         static_cast<std::uint32_t>(geometry.line_size - 1U)) != 0U) {
+    const auto line_offset = effective_address &
+                             static_cast<std::uint32_t>(geometry.line_size - 1U);
+    if (hit_invalidate_policy ==
+            CacheInstructionHitInvalidatePolicy::ContainingLine01g &&
+        line_offset != 0U) {
       fault = {cpu::MemoryFaultKind::AddressError, effective_address,
                "CACHE instruction hit-invalidate effective address must be line aligned"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    const auto line_virtual_end = static_cast<std::uint64_t>(effective_address) +
+    if (hit_invalidate_policy ==
+            CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g &&
+        line_offset != 0U && line_offset != 0x28U && line_offset != 0x3cU) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction hit-invalidate effective address offset is outside the measured 01g set"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto line_virtual_base = effective_address &
+                                   ~static_cast<std::uint32_t>(
+                                       geometry.line_size - 1U);
+    const auto line_virtual_end = static_cast<std::uint64_t>(line_virtual_base) +
                                   geometry.line_size - 1U;
     if (line_virtual_end > std::numeric_limits<std::uint32_t>::max()) {
       fault = {cpu::MemoryFaultKind::AddressError, effective_address,
@@ -2227,7 +2244,7 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     machine::AddressTranslation first{};
     machine::AddressTranslation last{};
     try {
-      first = impl_->map.translate(effective_address,
+      first = impl_->map.translate(line_virtual_base,
                                    machine::PrivilegeMode::Kernel);
       last = impl_->map.translate(static_cast<std::uint32_t>(line_virtual_end),
                                   machine::PrivilegeMode::Kernel);

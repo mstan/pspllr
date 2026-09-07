@@ -363,7 +363,8 @@ void read_handoff(const fs::path& path, Handoff& result) {
       }
     } else if (key == "cache8_profile" && result.cache8_profile.empty()) {
       fields >> std::quoted(result.cache8_profile);
-      if (result.cache8_profile != "psp-1000-hw-cache8-20260907") {
+      if (result.cache8_profile != "psp-1000-hw-cache8-20260907" &&
+          result.cache8_profile != "psp-1000-hw-cache8-unaligned-20260907") {
         throw std::runtime_error("unsupported CACHE8 hardware profile");
       }
     } else if (key == "cache1a_profile" && result.cache1a_profile.empty()) {
@@ -952,7 +953,9 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.cache8_profile.empty()) {
     cache_profile.main_instruction_hit_invalidate_policy =
-        mem::CacheInstructionHitInvalidatePolicy::ContainingLine01g;
+        handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907"
+            ? mem::CacheInstructionHitInvalidatePolicy::MeasuredContainingOffsets01g
+            : mem::CacheInstructionHitInvalidatePolicy::ContainingLine01g;
   }
   if (!handoff.cache1a_profile.empty()) {
     cache_profile.main_data_writeback =
@@ -1234,7 +1237,12 @@ int run(Handoff handoff, const fs::path& output,
               "selector4 drains both resident ways; off-index state preserved; unmeasured tag/data/lock "
               "operations and K0/K1 operands remain unsupported\"";
   }
-  if (!handoff.cache8_profile.empty()) {
+  if (handoff.cache8_profile == "psp-1000-hw-cache8-unaligned-20260907") {
+    report << ",\"cache8_profile\":" << json_string(handoff.cache8_profile)
+           << ",\"cache8_raw_sha256\":" << json_string("00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56")
+           << ",\"cache8_evidence\":"
+           << json_string("raw SHA256 00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56; HW-CACHE8-UNALIGNED-20260907; Main kernel K0 measured offsets0/0x28/0x3c containing-line hit invalidate; docs/CACHE8_UNALIGNED_RESULTS.md; explicit disabled IRQ latch, exact Config0x480 I-cache span0x4000 and zero TagLo/TagHi: resident A changes stale16 to new32; cold M miss does not fill; same-index B, off-index C and dirty D/backing controls unchanged; other offsets, non-K0 operands, replacement-age changes, invalid-line tag/data, lock state and timing remain unqualified");
+  } else if (!handoff.cache8_profile.empty()) {
     report << ",\"cache8_profile\":" << json_string(handoff.cache8_profile)
            << ",\"cache8_evidence\":\"HW-CACHE-008-20260907; raw SHA256 "
               "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73; "
