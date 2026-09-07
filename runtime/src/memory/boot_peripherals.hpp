@@ -20,9 +20,11 @@ class BootPeripherals final : public MmioDevice {
   BootPeripherals(std::unique_ptr<MmioDevice> kirk,
                   std::unique_ptr<MmioDevice> ram_controller,
                   const bool route_ram_protection_registers = false,
-                  const bool route_ram_startup_registers = false)
+                  const bool route_ram_startup_registers = false,
+                  std::unique_ptr<MmioDevice> system_control = nullptr)
       : kirk_(std::move(kirk)),
         ram_controller_(std::move(ram_controller)),
+        system_control_(std::move(system_control)),
         route_ram_protection_registers_(route_ram_protection_registers),
         route_ram_startup_registers_(route_ram_startup_registers) {
     if (kirk_ == nullptr || ram_controller_ == nullptr) {
@@ -33,6 +35,7 @@ class BootPeripherals final : public MmioDevice {
   void bind_memory(MachineMemory& memory) override {
     kirk_->bind_memory(memory);
     ram_controller_->bind_memory(memory);
+    if (system_control_ != nullptr) system_control_->bind_memory(memory);
   }
 
   bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
@@ -40,6 +43,9 @@ class BootPeripherals final : public MmioDevice {
             cpu::MemoryFault& fault) override {
     if (is_ram_controller_register(physical_address)) {
       return ram_controller_->read(state, physical_address, size, value, fault);
+    }
+    if (is_system_control_nmi_ack_register(physical_address)) {
+      return system_control_->read(state, physical_address, size, value, fault);
     }
     if (is_kirk_aperture(physical_address, size)) {
       return kirk_->read(state, physical_address, size, value, fault);
@@ -52,6 +58,9 @@ class BootPeripherals final : public MmioDevice {
              cpu::MemoryFault& fault) override {
     if (is_ram_controller_register(physical_address)) {
       return ram_controller_->write(state, physical_address, size, value, fault);
+    }
+    if (is_system_control_nmi_ack_register(physical_address)) {
+      return system_control_->write(state, physical_address, size, value, fault);
     }
     if (is_kirk_aperture(physical_address, size)) {
       return kirk_->write(state, physical_address, size, value, fault);
@@ -77,21 +86,30 @@ class BootPeripherals final : public MmioDevice {
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
     const auto kirk = kirk_->checkpoint();
     const auto ram = ram_controller_->checkpoint();
-    if (kirk.empty() || ram.empty()) {
+    const auto system_control = system_control_ == nullptr
+                                    ? std::vector<std::uint8_t>{}
+                                    : system_control_->checkpoint();
+    if (kirk.empty() || ram.empty() ||
+        (system_control_ != nullptr && system_control.empty())) {
       throw std::logic_error("boot peripheral child checkpoint is empty");
     }
     std::vector<std::uint8_t> output;
-    output.reserve(32U + kirk.size() + ram.size());
+    output.reserve(48U + kirk.size() + ram.size() + system_control.size());
     output.insert(output.end(), {'B', 'O', 'O', 'T', 'P', 'E', 'R', 'I'});
     append_u32(output, 1U);
     append_child(output, 'K', kirk);
     append_child(output, 'R', ram);
+    if (system_control_ != nullptr) append_child(output, 'S', system_control);
     if (route_ram_protection_registers_) {
       output.insert(output.end(), {'P', 'R', 'O', 'T', 'R', 'O', 'U', 'T'});
       output.push_back(1U);
     }
     if (route_ram_startup_registers_) {
       output.insert(output.end(), {'S', 'T', 'A', 'R', 'T', 'R', 'O', 'U', 'T'});
+      output.push_back(1U);
+    }
+    if (system_control_ != nullptr) {
+      output.insert(output.end(), {'N', 'M', 'I', 'A', 'C', 'K', 'R', 'T'});
       output.push_back(1U);
     }
     return output;
@@ -103,6 +121,8 @@ class BootPeripherals final : public MmioDevice {
   static constexpr std::uint32_t kRamStartupPhysicalBase = 0x1c000030U;
   static constexpr std::uint32_t kKirkPhysicalBase = 0x1de00000U;
   static constexpr std::uint32_t kKirkApertureSize = 0x40U;
+  static constexpr std::uint32_t kSystemControlNmiAckPhysicalAddress =
+      0x1c100004U;
 
   bool is_ram_controller_register(
       const std::uint32_t physical_address) const noexcept {
@@ -115,6 +135,12 @@ class BootPeripherals final : public MmioDevice {
     return route_ram_startup_registers_ &&
            physical_address >= kRamStartupPhysicalBase &&
            physical_address <= kRamStartupPhysicalBase + 0x18U;
+  }
+
+  bool is_system_control_nmi_ack_register(
+      const std::uint32_t physical_address) const noexcept {
+    return system_control_ != nullptr &&
+           physical_address == kSystemControlNmiAckPhysicalAddress;
   }
 
   static bool is_kirk_aperture(const std::uint32_t physical_address,
@@ -151,6 +177,7 @@ class BootPeripherals final : public MmioDevice {
 
   std::unique_ptr<MmioDevice> kirk_;
   std::unique_ptr<MmioDevice> ram_controller_;
+  std::unique_ptr<MmioDevice> system_control_;
   bool route_ram_protection_registers_{};
   bool route_ram_startup_registers_{};
 };

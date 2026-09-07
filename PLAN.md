@@ -3,28 +3,32 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches NMI initialization after 13,046,480
-instructions / 13,318,410 cycles.** The current failure is the guest store
-`0xffffffff` to `0xbc100004` at PC `0x8802158c`, word `0xac430004`. Firmware has
-installed control9/data25/control25 and explicitly cleared control18. The bus
-rejection enters the installed exception vector before the observer stops.
-No XMB frame exists.
+**2026-09-07: real firmware reaches kernel CACHE8 maintenance after 13,747,168
+instructions / 14,049,874 cycles.** NMI initialization now acknowledges all
+pending causes through a bounded source-compatible clear-all endpoint. Firmware
+installs the NMI handler table itself; the endpoint starts with unknown pending
+state and becomes known zero after the guest write. No reset value or NMI
+readback/delivery behavior is invented. No XMB frame exists.
 
-The CACHE1A hardware probe and evidence are committed in `5359856`. Root
-independently rebuilt and reviewed the probe, decoded all 18 physical rows,
-and verified that the PSP returned to its original module/free-memory state.
-The bounded runtime policy matches all 3,168 observed words in independent
-replay. Eight focused CTests pass in 29.42 seconds; two public runs produced
-identical reports and execution identities, and the CACHE1A-off report remains
-unchanged. Earlier `530223e` passed all 82 active CTests in 137.88 seconds.
-See [current command](docs/BOOT_RECOVERY.md) and [CACHE1A evidence](docs/CACHE1A_RESULTS.md).
+The current first failure is `CACHE 8,-64(a0)` at PC `0x88000f60`, word
+`0xbc88ffc0`, effective address `0x8801e700`, in a branch delay slot. All 32 KIRK
+transactions complete. The next task is to qualify this reached cache behavior
+from owned firmware and physical evidence, then continue the canonical boot.
+Compilation coverage and performance remain off the critical path.
 
-`beads-igge.1.1` records CACHE1A integration. The next task, `beads-k72a`, is to
-qualify and implement the reached NMI initialization command with meaningful
-device state, while preserving firmware ownership of NMI handler installation.
-Reset/pending/readback and delivery behavior remain unresolved; accepting the
-write merely as a logged no-op is insufficient. Replacement-age effects of
-CACHE1A remain an explicit unmeasured assumption.
+The CACHE1A probe/evidence and runtime are committed in `5359856` and `8a7f12c`;
+its original NMI-store frontier regression is `5e99e0a`. Independent runtime
+replay matched all 3,168 observed hardware words. NMI integration (`beads-k72a`)
+passes `build.ps1 -BuildDirectory build-recovery -RuntimeOnly` and all 84 active
+CTests in 512.03 seconds, including the new repeated CACHE8 frontier regression.
+The earlier eight focused CTests passed in 36.35 seconds.
+Two public NMI-on runs have identical reports and execution identities, and
+the NMI-off report remains byte-identical. See the [current command and hashes](docs/BOOT_RECOVERY.md),
+[NMI evidence](docs/NMI_INIT_RESULTS.md), and [CACHE1A evidence](docs/CACHE1A_RESULTS.md).
+
+Reset/pending generation/readback and NMI delivery remain unresolved.
+CACHE1A replacement-age effects and extension to unmeasured offsets remain
+explicit assumptions. Earlier `530223e` passed all 82 active CTests in 137.88 seconds.
 
 The [physical Count/activity captures](docs/CP0_COUNT_RESULTS.md) distinguish
 Main CPU activity from elapsed idle time. The caller sleeps while a second

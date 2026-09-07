@@ -217,6 +217,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache4-profile": self.manifest([image], extra=['cache4_profile ""']),
                 "unknown-cache1a-profile": self.manifest([image], extra=['cache1a_profile "unmeasured"']),
                 "empty-cache1a-profile": self.manifest([image], extra=['cache1a_profile ""']),
+                "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
+                "empty-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"',
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"']),
@@ -228,12 +230,17 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache4_profile "psp-1000-hw-cache4-20260907" trailing']),
                 "trailing-cache1a-profile": self.manifest([image], extra=[
                     'cache1a_profile "psp-1000-hw-cache1a-20260907" trailing']),
+                "trailing-nmi-init-profile": self.manifest([image], extra=[
+                    'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1" trailing']),
                 "duplicate-cache4-profile": self.manifest([image], extra=[
                     'cache4_profile "psp-1000-hw-cache4-20260907"',
                     'cache4_profile "psp-1000-hw-cache4-20260907"']),
                 "duplicate-cache1a-profile": self.manifest([image], extra=[
                     'cache1a_profile "psp-1000-hw-cache1a-20260907"',
                     'cache1a_profile "psp-1000-hw-cache1a-20260907"']),
+                "duplicate-nmi-init-profile": self.manifest([image], extra=[
+                    'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"',
+                    'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"']),
                 "duplicate-cache18-profile": self.manifest([image], extra=[
                     'cache18_profile "psp-1000-hw-cache18-20260906"',
                     'cache18_profile "psp-1000-hw-cache18-20260906"']),
@@ -687,6 +694,117 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["first_failure"]["word"], "0xbd9a0000")
                     self.assertNotIn("cache1a_profile", report)
                     self.assertNotIn("cache1a_evidence", report)
+
+    def test_nmi_init_profile_acknowledges_only_composed_all_ones_store(self) -> None:
+        # ExceptionMan nmiInit writes 0xffffffff to BC100004. The profile is
+        # write-only and requires the native composed KIRK + RAM controller, so
+        # reads, missing composition, and other masks must fail before effects.
+        profile = "exceptionman-01g-nmi-init-ack-v1"
+        profile_line = f'nmi_init_profile "{profile}"'
+        mesh_a = "00112233445566778899aabbccddeeff"
+        mesh_b = "0f0e0d0c0b0a09080706050403020100"
+        kirk = 'kirk_runtime 7 "explicit functional timing" "initialized test interface"'
+        ram = 'ram_configuration 0x30000001 "explicit current-state fixture; not reset"'
+        raw = bytearray((11 + 13 * i) & 255 for i in range(384))
+        raw[:4] = b'~PSP'
+        evidence_markers = (
+            "FFFFFFFF", "BC100004", "not measured reset state",
+            "readback", "NMI delivery remain unqualified")
+
+        def write_composed_fixture(root: Path, stem: str, words: list[int]):
+            code = guest_words(*words)
+            code += bytes(0x200 - len(code))
+            code_hash, code_size = self.write_image(root, f"{stem}.bin", code)
+            raw_hash, raw_size = self.write_image(root, f"{stem}-wrapped.bin", bytes(raw))
+            images = [
+                self.image_record(RAM_BASE, code_size, code_hash, f"{stem}.bin"),
+                self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, f"{stem}-wrapped.bin")
+                .replace('image ', 'personalized_image ', 1),
+            ]
+            seed = (f'personalization {mesh_a} {mesh_b} {code_hash} 0x100 0x110 '
+                    '"synthetic CLI fixture; zero XORs from verified code image"')
+            return images, [seed, kirk, ram, profile_line]
+
+        write_words = [
+            0x3C08BC10, 0x3C09FFFF, 0x3529FFFF, 0xAD090004,
+            0x00000000,
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, composed = write_composed_fixture(root, "nmi-write", write_words)
+
+            initial, initial_output = self.invoke(root, self.manifest(images, extra=composed + [
+                'stop_before 0x0800000c "before NMI init ack store"']), 16)
+            self.assertEqual(initial.returncode, 2, initial.stderr)
+            initial_report = json.loads((initial_output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(initial_report["stop_reason"], "stop_before")
+            self.assertEqual(initial_report["retired_instructions"], 3)
+            self.assertEqual(initial_report["nmi_init_profile"], profile)
+            for marker in evidence_markers:
+                self.assertIn(marker, initial_report["nmi_init_evidence"])
+            self.assertFalse(initial_report["nmi_pending_valid"])
+            self.assertIsNone(initial_report["nmi_pending_mask"])
+            self.assertEqual(initial_report["nmi_ack_count"], 0)
+
+            completed, output = self.invoke(root, self.manifest(images, extra=composed + [
+                'stop_before 0x08000010 "after NMI init ack store"']), 16)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["stop_reason"], "stop_before")
+            self.assertEqual(report["retired_instructions"], 4)
+            self.assertEqual(report["nmi_init_profile"], profile)
+            for marker in evidence_markers:
+                self.assertIn(marker, report["nmi_init_evidence"])
+            self.assertTrue(report["nmi_pending_valid"])
+            self.assertEqual(report["nmi_pending_mask"], "0x00000000")
+            self.assertEqual(report["nmi_ack_count"], 1)
+            stores = [a for t in report["trace"] for a in t["accesses"]
+                      if a["kind"] == "store" and a["address"] == "0xbc100004"]
+            self.assertEqual([(store["value"], store["accepted"]) for store in stores],
+                             [("0xffffffff", True)])
+
+            default_run, default_output = self.invoke(root, self.manifest(images, extra=composed[:-1] + [
+                'stop_before 0x08000010 "default NMI profile remains off"']), 16)
+            self.assertEqual(default_run.returncode, 2, default_run.stderr)
+            default_report = json.loads((default_output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(default_report["stop_reason"], "memory_access_rejected")
+            self.assertEqual(default_report["first_failure"]["word"], "0xad090004")
+            for key in ("nmi_init_profile", "nmi_init_evidence", "nmi_pending_valid",
+                        "nmi_pending_mask", "nmi_ack_count"):
+                self.assertNotIn(key, default_report)
+
+            plain_digest, plain_size = self.write_image(root, "nmi-plain.bin", guest_words(*write_words))
+            plain_image = self.image_record(RAM_BASE, plain_size, plain_digest, "nmi-plain.bin")
+            for name, image_lines, extra in (
+                    ("missing-kirk", [plain_image], [ram, profile_line]),
+                    ("missing-ram", images, [composed[0], kirk, profile_line]),
+                    ("missing-kirk-and-ram", [plain_image], [profile_line])):
+                with self.subTest(name=name):
+                    failed, failed_output = self.invoke(root, self.manifest(image_lines, extra=extra), 1)
+                    self.assertEqual(failed.returncode, 1, failed.stderr)
+                    failed_report = json.loads((failed_output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(failed_report["stop_reason"], "input_rejected")
+
+            rejection_cases = {
+                "read-ack": [0x3C08BC10, 0x8D090004, 0x00000000],
+                "read-enable-mask": [0x3C08BC10, 0x8D090000, 0x00000000],
+                "wrong-mask": [0x3C08BC10, 0x3C09FFFF, 0x3529FFFE, 0xAD090004, 0x00000000],
+            }
+            for name, words in rejection_cases.items():
+                with self.subTest(name=name):
+                    case_images, case_composed = write_composed_fixture(root, name, words)
+                    failed, failed_output = self.invoke(root, self.manifest(case_images, extra=case_composed), 16)
+                    self.assertEqual(failed.returncode, 2, failed.stderr)
+                    failed_report = json.loads((failed_output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(failed_report["stop_reason"], "memory_access_rejected")
+                    self.assertEqual(failed_report["nmi_init_profile"], profile)
+                    self.assertFalse(failed_report["nmi_pending_valid"])
+                    self.assertIsNone(failed_report["nmi_pending_mask"])
+                    self.assertEqual(failed_report["nmi_ack_count"], 0)
+                    if name == "read-enable-mask":
+                        self.assertEqual(failed_report["first_failure"]["address"], "0xbc100000")
+                    else:
+                        self.assertEqual(failed_report["first_failure"]["address"], "0xbc100004")
 
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection

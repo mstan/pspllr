@@ -27,6 +27,8 @@ param(
     [string]$Cache4Profile = "",
     [ValidateSet("", "psp-1000-hw-cache1a-20260907")]
     [string]$Cache1aProfile = "",
+    [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
+    [string]$NmiInitProfile = "",
     [ValidateSet("", "psp-1000-main-active-count-functional-v1")]
     [string]$CountClockProfile = "",
     [string]$CountSeed = "",
@@ -137,6 +139,9 @@ if (-not [string]::IsNullOrWhiteSpace($Cache4Profile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache1aProfile)) {
     $argsList += @("--cache1a-profile", $Cache1aProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($NmiInitProfile)) {
+    $argsList += @("--nmi-init-profile", $NmiInitProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache18Profile)) {
     $argsList += @("--cache18-profile", $Cache18Profile)

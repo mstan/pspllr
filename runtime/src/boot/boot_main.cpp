@@ -1,5 +1,6 @@
 #include "boot_memory_controller.hpp"
 #include "boot_peripherals.hpp"
+#include "boot_system_control.hpp"
 #include "cpu_state.hpp"
 #include "guest_clock.hpp"
 #include "interpreter.hpp"
@@ -212,6 +213,7 @@ struct Handoff final {
   std::string icache_index_profile;
   std::string cache4_profile;
   std::string cache1a_profile;
+  std::string nmi_init_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
   std::string memory_startup_profile;
@@ -340,6 +342,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1a_profile);
       if (result.cache1a_profile != "psp-1000-hw-cache1a-20260907") {
         throw std::runtime_error("unsupported CACHE1A hardware profile");
+      }
+    } else if (key == "nmi_init_profile" && result.nmi_init_profile.empty()) {
+      fields >> std::quoted(result.nmi_init_profile);
+      if (result.nmi_init_profile != "exceptionman-01g-nmi-init-ack-v1") {
+        throw std::runtime_error("unsupported NMI initialization profile");
       }
     } else if (key == "memory_startup_profile" && result.memory_startup_profile.empty()) {
       fields >> std::quoted(result.memory_startup_profile)
@@ -801,6 +808,17 @@ int run(Handoff handoff, const fs::path& output,
   std::unique_ptr<mem::MmioDevice> peripherals;
   psprecomp::devices::KirkDevice* kirk = nullptr;
   mem::BootMemoryController* ram_controller = nullptr;
+  mem::BootSystemControl* system_control = nullptr;
+  std::unique_ptr<mem::BootSystemControl> system_control_owner;
+  if (!handoff.nmi_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() ||
+        !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("NMI initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    system_control_owner = std::make_unique<mem::BootSystemControl>(
+        mem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
+    system_control = system_control_owner.get();
+  }
   if (handoff.kirk_runtime.has_value()) {
     const auto& seed = *handoff.personalization;
     const auto& runtime = *handoff.kirk_runtime;
@@ -851,7 +869,7 @@ int run(Handoff handoff, const fs::path& output,
       peripherals = std::make_unique<mem::BootPeripherals>(
           std::move(peripherals), std::move(controller),
           !handoff.memory_protection_profile.empty(),
-          !handoff.memory_startup_profile.empty());
+          !handoff.memory_startup_profile.empty(), std::move(system_control_owner));
     } else {
       peripherals = std::move(controller);
     }
@@ -1151,6 +1169,19 @@ int run(Handoff handoff, const fs::path& output,
               "dirty hit writes back, retains bytes and clears dirty; clean hit retains; miss does not fill; "
               "same-index and off-index controls unchanged; preserving replacement age and extending "
               "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions\"";
+  }
+  if (system_control != nullptr) {
+    report << ",\"nmi_init_profile\":" << json_string(handoff.nmi_init_profile)
+           << ",\"nmi_init_evidence\":\"Actual 6.61 ExceptionMan PRX SHA256 "
+              "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83; "
+              "nmiInit writes FFFFFFFF to BC100004; uOFW handler acknowledges observed causes; "
+              "Primary register documentation and compatibility evidence in docs/NMI_INIT_RESULTS.md support a source-compatible "
+              "clear-all inference: unknown initial NMI latch becomes known zero after guest acknowledgement; "
+              "not measured reset state; BC100000/004 readback, other masks, asynchronous sources and NMI delivery remain unqualified\""
+           << ",\"nmi_pending_valid\":" << (system_control->pending_valid() ? "true" : "false")
+           << ",\"nmi_pending_mask\":"
+           << (system_control->pending_valid() ? hex32(system_control->pending_mask()) : "null")
+           << ",\"nmi_ack_count\":" << system_control->nmi_ack_count();
   }
   if (!handoff.memory_protection_profile.empty()) {
     report << ",\"memory_protection_profile\":" << json_string(handoff.memory_protection_profile)

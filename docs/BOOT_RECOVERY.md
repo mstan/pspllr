@@ -20,7 +20,52 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: ExceptionManager NMI initialization (2026-09-07)
+## Latest checkpoint: kernel CACHE8 maintenance after NMI initialization (2026-09-07)
+
+The explicit `exceptionman-01g-nmi-init-ack-v1` profile advances real firmware
+through NMI initialization to **13,747,168 instructions / 14,049,874 Main active
+and elapsed cycles**. The guest's all-ones acknowledgement makes the modeled
+NMI latch known zero; it begins unknown. Firmware installs control18
+`0x88022c48` itself. This is a source-compatible inference documented in
+[NMI_INIT_RESULTS.md](NMI_INIT_RESULTS.md), not a new hardware measurement.
+Readback, other masks, asynchronous NMI sources, delivery and reset state
+remain unqualified.
+
+The new first failure is `CACHE 8,-64(a0)` at PC `0x88000f60`, word
+`0xbc88ffc0`, effective address `0x8801e700`. It is the delay slot of the branch
+at `0x88000f5c`, with `a0 = 0x8801e740`. Main remains kernel, IRQ-disabled,
+Config `0x480`, zero TagLo/TagHi, and no live LL reservation. This unsupported
+cache operation stops before architectural exception entry. All **32 KIRK
+transactions** complete; the final CMD1 emits 9,041 bytes with SHA-256
+`9668ed70b408a98fe22d1961567a419782643757f1eb8d089b9ed8ff99082662`.
+There is still no XMB frame.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-nmi-init-root -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1
+```
+
+Two independent public-command runs produced byte-identical reports and
+execution identities under `build-recovery/boot-nmi-init-root`:
+
+- Report SHA-256: `d44bef5bb4660296f7c83af498d541418f70555eefa89f97127fd339319806a0`.
+- Native executable SHA-256: `cf3f99d81be126bc4b78915fa560cb746fa8885e8b3d823780c438ca9f386cb1`.
+- Execution identity SHA-256: `da689661574133bf771e5f1be482f88bdb4afdfe49825d274b49fa99fc1b2e8b`.
+- Recorded source revision: `5e99e0a757eed29a32714eb932f0ab73ed86545e`, dirty during reviewed integration.
+
+Root independently reviewed endpoint, router, native/public profile binding
+and tests. `build.ps1 -BuildDirectory build-recovery -RuntimeOnly` passes all
+84 active CTests in 512.03 seconds (the manual evidence matrix stays disabled),
+including the new internally repeated CACHE8 frontier regression. The earlier
+eight focused CTests passed in 36.35 seconds. Full build/test log:
+`build-recovery/nmi-root-full-build.log`.
+The tests exercise unknown-to-cleared latch state, rejected masks/readback/
+contexts, absent-endpoint checkpoint preservation, and the original NMI-store
+frontier. Omitting only `-NmiInitProfile` and using `boot-cache1a-root` reproduces
+the original report `a4987c3f...` below byte for byte. `beads-k72a` owns NMI
+integration. `beads-tud.15` tracks qualification of the reached CACHE8 operation using
+actual firmware and physical evidence before runtime admission.
+
+## Preserved NMI-profile-off checkpoint: ExceptionManager NMI initialization (2026-09-07)
 
 The measured `psp-1000-hw-cache1a-20260907` policy advances firmware to
 **13,046,480 instructions / 13,318,410 Main active and elapsed cycles**.
@@ -61,8 +106,8 @@ It qualifies the full containing line through RAM protection before effects.
 Preserving replacement age and extending offsets `0/0x28/0x3c` to other
 within-line offsets remain explicit unmeasured assumptions. Kernel services
 remain guest firmware operations. `beads-igge.1.1` records runtime integration;
-`beads-k72a` owns the newly reached system-control write. Its acknowledgement
-semantics need review before implementation; a register echo is not evidence.
+`beads-k72a` owns the system-control acknowledgement now qualified above.
+This preserved command keeps that profile off.
 
 ## Preserved CACHE1A-off checkpoint: ExceptionManager handler cache maintenance (2026-09-07)
 

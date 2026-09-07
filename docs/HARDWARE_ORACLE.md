@@ -3,12 +3,19 @@
 ## Current production-path dependency (2026-09-07)
 
 The connected PSP remains responsive after the CACHE1A capture. All 18 physical
-rows independently qualify dirty-hit writeback with retention/dirty clearance,
-clean-hit retention and no fill on miss. Probe/source/evidence is committed in
-`5359856`; [results](CACHE1A_RESULTS.md) records scope and limitations. The
-runtime replay matches all 3,168 observed words. Canonical firmware now reaches
-the NMI initialization store to `0xbc100004`; source interpretation is under
-review, and no additional device action has been requested. No XMB frame exists.
+rows qualify dirty-hit writeback with retention/dirty clearance, clean-hit
+retention and no fill on miss. Probe/evidence and runtime are committed in
+`5359856` / `8a7f12c`; independent runtime replay matches all 3,168 observed words.
+
+The source-compatible NMI initialization profile now advances real firmware to
+SysMem `sceKernelL1IcacheInvalidateRange`: `CACHE 8,-64(a0)`, PC `0x88000f60`,
+word `0xbc88ffc0`, effective address `0x8801e700`. This is the current
+`HW-CACHE-001` subquestion, tracked by `beads-tud.15`: establish containing-line
+I-cache hit/miss effects and absence of unintended same-index, off-index and
+D-cache/backing changes. The reached state is Main/kernel, IRQ disabled,
+Config `0x480`, zero TagLo/TagHi and no live LL reservation. Existing evidence
+is under review; a focused owned-buffer probe is being prepared if required.
+No additional user device action has been requested. No XMB frame exists.
 
 ## Historical production-path dependency (2026-09-05)
 

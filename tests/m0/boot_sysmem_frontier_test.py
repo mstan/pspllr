@@ -65,6 +65,8 @@ EXCEPTION_CONTROL_REPORT_EVIDENCE = (
 )
 EXCEPTIONMAN_SHA256 = "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83"
 EXCEPTIONMAN_FILE_PC_BIAS = 0x88021340
+SYSMEM_SHA256 = "8e91e1968d2608da5f752e47be72b92d54fac5274bb1dae2b54979340dde8af9"
+SYSMEM_FILE_PC_BIAS = 0x87ffff40
 EXCEPTION_CONTROL_CACHE26_FILE_OFFSET = 0xa48
 EXCEPTION_CONTROL_CACHE26_PC = "0x88021d88"
 EXCEPTION_CONTROL_CACHE26_WORD = "0xbcfa0000"
@@ -73,6 +75,18 @@ CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72
 EXCEPTION_CONTROL_CACHE1A_FILE_OFFSET = 0x24c
 EXCEPTION_CONTROL_CACHE1A_PC = "0x8802158c"
 EXCEPTION_CONTROL_CACHE1A_WORD = "0xac430004"
+NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
+NMI_INIT_EVIDENCE_MARKERS = (
+    "FFFFFFFF", "BC100004", "not measured reset state",
+    "readback", "NMI delivery remain unqualified")
+NMI_INIT_CACHE8_FILE_OFFSET = 0x1020
+NMI_INIT_CACHE8_PC = "0x88000f60"
+NMI_INIT_CACHE8_WORD = "0xbc88ffc0"
+NMI_INIT_CACHE8_ADDRESS = "0x8801e700"
+NMI_INIT_CACHE8_BASE_GPR4 = "0x8801e740"
+NMI_INIT_CACHE8_BRANCH_FILE_OFFSET = 0x101c
+NMI_INIT_CACHE8_BRANCH_PC = "0x88000f5c"
+NMI_INIT_CACHE8_BRANCH_WORD = "0x1485fffe"
 
 
 def main() -> int:
@@ -81,12 +95,13 @@ def main() -> int:
     protection_enabled = mode == "--protection"
     count_off_enabled = mode == "--count"
     count_on_enabled = mode == "--count-on"
-    exception_control_enabled = mode in ("--exception-control", "--exception-control-cache1a")
-    cache1a_enabled = mode == "--exception-control-cache1a"
+    nmi_init_enabled = mode == "--exception-control-cache1a-nmi"
+    exception_control_enabled = mode in ("--exception-control", "--exception-control-cache1a", "--exception-control-cache1a-nmi")
+    cache1a_enabled = mode in ("--exception-control-cache1a", "--exception-control-cache1a-nmi")
     count_enabled = count_off_enabled or count_on_enabled or exception_control_enabled
-    loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on", "--exception-control", "--exception-control-cache1a")
+    loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on", "--exception-control", "--exception-control-cache1a", "--exception-control-cache1a-nmi")
     if len(sys.argv) not in (2, 3) or (mode and not (protection_enabled or loadcore_enabled)):
-        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control|--exception-control-cache1a]")
+        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control|--exception-control-cache1a|--exception-control-cache1a-nmi]")
     if not personalized_required_inputs_available("SysMem"):
         return 77
     if loadcore_enabled:
@@ -120,6 +135,23 @@ def main() -> int:
                 if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
                         EXCEPTION_CONTROL_CACHE26_PC, EXCEPTION_CONTROL_CACHE26_WORD):
                     raise RuntimeError("actual ExceptionMan CACHE26 frontier word changed")
+            if nmi_init_enabled:
+                actual_sysmem = ROOT.parent / "dumps/firmware661/out/F0/kd/sysmem.prx"
+                if not actual_sysmem.is_file():
+                    print("actual SysMem unavailable; NMI CACHE8 frontier NOT VALIDATED")
+                    return 77
+                sysmem_bytes = actual_sysmem.read_bytes()
+                if hashlib.sha256(sysmem_bytes).hexdigest() != SYSMEM_SHA256:
+                    raise RuntimeError("actual SysMem identity changed")
+                for offset, expected_pc, expected_word, label in (
+                        (NMI_INIT_CACHE8_BRANCH_FILE_OFFSET, NMI_INIT_CACHE8_BRANCH_PC,
+                         NMI_INIT_CACHE8_BRANCH_WORD, "branch"),
+                        (NMI_INIT_CACHE8_FILE_OFFSET, NMI_INIT_CACHE8_PC,
+                         NMI_INIT_CACHE8_WORD, "CACHE8")):
+                    actual_word = int.from_bytes(sysmem_bytes[offset:offset + 4], "little")
+                    actual_pc = SYSMEM_FILE_PC_BIAS + offset
+                    if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (expected_pc, expected_word):
+                        raise RuntimeError(f"actual SysMem NMI {label} frontier word changed")
     with tempfile.TemporaryDirectory(prefix="psprecomp-firmware-sysmem-") as temporary:
         root = Path(temporary)
         seed, keys, _ = derive_personalized_inputs(root)
@@ -144,11 +176,15 @@ def main() -> int:
             command += ["--exception-control-profile", EXCEPTION_CONTROL_PROFILE]
         if cache1a_enabled:
             command += ["--cache1a-profile", CACHE1A_PROFILE]
+        if nmi_init_enabled:
+            command += ["--nmi-init-profile", NMI_INIT_PROFILE]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             if result.returncode != 2:
-                if cache1a_enabled:
+                if nmi_init_enabled:
+                    expected = "unresolved CACHE8"
+                elif cache1a_enabled:
                     expected = "unresolved NMI store"
                 elif exception_control_enabled:
                     expected = "unresolved CACHE26"
@@ -166,16 +202,22 @@ def main() -> int:
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            expected_retired = (13046480 if cache1a_enabled else
+            expected_retired = (13747168 if nmi_init_enabled else
+                                (13046480 if cache1a_enabled else
                                 (13046131 if exception_control_enabled else
                                  (13045718 if count_on_enabled else
                                  (12794644 if count_off_enabled else
                                   (12786760 if loadcore_enabled else
-                                   (8769396 if protection_enabled else 8769366))))))
+                                   (8769396 if protection_enabled else 8769366)))))))
             assert report["retired_instructions"] == expected_retired
             expected_stop = "cpu_fault" if (count_on_enabled or count_off_enabled) else "memory_access_rejected"
             assert report["stop_reason"] == expected_stop and not report["boot_complete"]
-            if cache1a_enabled:
+            if nmi_init_enabled:
+                assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
+                    NMI_INIT_CACHE8_PC, NMI_INIT_CACHE8_WORD, "cache", NMI_INIT_CACHE8_ADDRESS)
+                assert failure["cycle"] == 14049874
+                assert "CACHE selector" in failure.get("detail", "")
+            elif cache1a_enabled:
                 assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
                     EXCEPTION_CONTROL_CACHE1A_PC, EXCEPTION_CONTROL_CACHE1A_WORD, "store", "0xbc100004")
                 assert failure["cycle"] == 13318409
@@ -213,7 +255,22 @@ def main() -> int:
                     "0x8800a33c", "0xaca40000", "store", "0xbc000000")
                 assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
                 assert report["main"]["cop0"]["epc"] == failure["pc"]
-            if cache1a_enabled:
+            if nmi_init_enabled:
+                assert not report["main"]["pending_exception"]
+                assert report["main"]["pc"] == NMI_INIT_CACHE8_PC
+                assert report["main"]["fault"]["kind"] == 7
+                assert report["main"]["fault"]["pc"] == NMI_INIT_CACHE8_PC
+                assert report["main"]["fault"]["word"] == NMI_INIT_CACHE8_WORD
+                assert report["main"]["fault"]["address"] == NMI_INIT_CACHE8_PC
+                assert "CACHE selector" in report["main"]["fault"].get("message", "")
+                assert report["trace"][-1]["before"]["pc"] == NMI_INIT_CACHE8_PC
+                assert report["trace"][-1]["before"]["delay"]
+                assert report["trace"][-1]["before"]["delay_owner"] == NMI_INIT_CACHE8_BRANCH_PC
+                assert report["trace"][-2]["before"]["pc"] == NMI_INIT_CACHE8_BRANCH_PC
+                assert report["trace"][-2]["accesses"][0]["value"] == NMI_INIT_CACHE8_BRANCH_WORD
+                assert report["trace"][-1]["before"]["gpr"][4] == NMI_INIT_CACHE8_BASE_GPR4
+                assert report["trace"][-1]["before"]["gpr"][5] == NMI_INIT_CACHE8_BASE_GPR4
+            elif cache1a_enabled:
                 assert report["main"]["pending_exception"]
                 assert report["main"]["pc"] == "0x88021440"
                 assert report["main"]["cop0"]["status"] == "0x00000002"
@@ -272,8 +329,9 @@ def main() -> int:
                         assert "Config I-cache span 0x4000" in record["cache4_evidence"]
                         assert "disabled IRQ latch" in record["cache4_evidence"]
                         if count_on_enabled or exception_control_enabled:
-                            expected_active_cycles = (13318410 if cache1a_enabled else
-                                                      (13318015 if exception_control_enabled else 13317556))
+                            expected_active_cycles = (14049874 if nmi_init_enabled else
+                                                      (13318410 if cache1a_enabled else
+                                                      (13318015 if exception_control_enabled else 13317556)))
                             assert record["count_clock_profile"] == COUNT_CLOCK_PROFILE
                             assert record["count_seed"] == COUNT_ON_SEED
                             assert record["count_seed_evidence"] == COUNT_ON_SEED_EVIDENCE
@@ -307,6 +365,12 @@ def main() -> int:
                                     assert "Config D-cache span 0x4000" in record["cache1a_evidence"]
                                 else:
                                     assert not record.get("cache1a_profile")
+                                if nmi_init_enabled:
+                                    assert record["nmi_init_profile"] == NMI_INIT_PROFILE
+                                    for marker in NMI_INIT_EVIDENCE_MARKERS:
+                                        assert marker in record["nmi_init_evidence"]
+                                else:
+                                    assert not record.get("nmi_init_profile")
                             else:
                                 assert not record.get("exception_control_profile")
                                 assert not record.get("cache1a_profile")
@@ -334,7 +398,8 @@ def main() -> int:
             kirk = report["kirk_runtime"]
             txn = kirk["last_completed_transaction"]
             if exception_control_enabled:
-                expected_cycle = 13318410 if cache1a_enabled else 13318015
+                expected_cycle = (14049874 if nmi_init_enabled else
+                                  (13318410 if cache1a_enabled else 13318015))
                 assert report["cycle"] == expected_cycle
                 assert report["main"]["count_active_cycles_valid"]
                 assert report["main"]["count_active_cycles"] == expected_cycle
@@ -342,18 +407,38 @@ def main() -> int:
                 assert cop0["exception_control_profile"] == EXCEPTION_CONTROL_PROFILE
                 assert cop0["ebase"] == "0x88021440" and cop0["exception_base_valid"]
                 assert cop0["control9"] == "0x880214f8" and cop0["control9_valid"]
-                if cache1a_enabled:
+                if nmi_init_enabled:
+                    assert cop0["control18"] == "0x88022c48" and cop0["control18_valid"]
+                elif cache1a_enabled:
                     assert cop0["control18"] == "0x00000000" and cop0["control18_valid"]
                 else:
                     assert cop0["control18"] == "0x00000000" and not cop0["control18_valid"]
                 assert cop0["control25"] == "0x00000000" and cop0["control25_valid"]
-                assert kirk["delivered_events"] == 24
-                assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
-                    1, 0, 2656, 2379)
-                assert txn["source"] == "0x0880f200"
-                assert txn["destination"] == "0x0880f1c0"
-                assert txn["input_sha256"] == "0c5d1f48d5d85b3c932c2c0d57c8246bceec8ddb713a8ec8dbf692956ec68d6f"
-                assert txn["output_sha256"] == "72b39eff176cc0093fcba4b9c11e381eec54a8c36e70a517b0db2edc505a4169"
+                if nmi_init_enabled:
+                    assert kirk["delivered_events"] == 32
+                    assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
+                        1, 0, 9328, 9041)
+                    assert txn["source"] == "0x0880fcc0"
+                    assert txn["destination"] == "0x0880fc80"
+                    assert txn["input_sha256"] == "79a026349c2575354ecb6d6b158ae78f92a517dbfbe6bdbda9df65ffd67299df"
+                    assert txn["output_sha256"] == "9668ed70b408a98fe22d1961567a419782643757f1eb8d089b9ed8ff99082662"
+                    assert report["nmi_init_profile"] == NMI_INIT_PROFILE
+                    for marker in NMI_INIT_EVIDENCE_MARKERS:
+                        assert marker in report["nmi_init_evidence"]
+                    assert report["nmi_pending_valid"]
+                    assert report["nmi_pending_mask"] == "0x00000000"
+                    assert report["nmi_ack_count"] == 1
+                else:
+                    assert kirk["delivered_events"] == 24
+                    assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
+                        1, 0, 2656, 2379)
+                    assert txn["source"] == "0x0880f200"
+                    assert txn["destination"] == "0x0880f1c0"
+                    assert txn["input_sha256"] == "0c5d1f48d5d85b3c932c2c0d57c8246bceec8ddb713a8ec8dbf692956ec68d6f"
+                    assert txn["output_sha256"] == "72b39eff176cc0093fcba4b9c11e381eec54a8c36e70a517b0db2edc505a4169"
+                    for key in ("nmi_init_profile", "nmi_init_evidence", "nmi_pending_valid",
+                                "nmi_pending_mask", "nmi_ack_count"):
+                        assert key not in report
             elif count_on_enabled:
                 assert report["cycle"] == 13317556
                 assert report["main"]["count_active_cycles_valid"]
@@ -383,8 +468,9 @@ def main() -> int:
             if previous is not None:
                 assert current == previous, "SysMem report/run identity did not repeat byte for byte"
             previous = current
-        label = (("ExceptionMan control CACHE1A NMI-store" if cache1a_enabled else
-                  "ExceptionMan control CACHE26") if exception_control_enabled else
+        label = (("ExceptionMan control CACHE1A NMI CACHE8" if nmi_init_enabled else
+                  ("ExceptionMan control CACHE1A NMI-store" if cache1a_enabled else
+                   "ExceptionMan control CACHE26")) if exception_control_enabled else
                  ("ExceptionMan Count-on control25" if count_on_enabled else
                   ("LoadCore MFC0 Count" if count_off_enabled else
                    ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"))))

@@ -38,6 +38,15 @@ PERSONALIZATION_XOR1_OFFSET = 0x12068
 PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 MEMORY_STARTUP_PROFILE = "sysmem-01g-no-extended-partitions-v1"
+NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
+NMI_INIT_EVIDENCE = (
+    "Actual 6.61 ExceptionMan PRX SHA256 "
+    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83; "
+    "nmiInit writes FFFFFFFF to BC100004; uOFW handler acknowledges observed causes; "
+    "Primary register documentation and compatibility evidence in docs/NMI_INIT_RESULTS.md support a source-compatible "
+    "clear-all inference: unknown initial NMI latch becomes known zero after guest acknowledgement; "
+    "not measured reset state; BC100000/004 readback, other masks, asynchronous sources and NMI delivery remain unqualified"
+)
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 COUNT_CLOCK_PROFILE_EVIDENCE = (
@@ -706,6 +715,13 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache1a_profile = getattr(args, "cache1a_profile", None)
     if cache1a_profile not in (None, "psp-1000-hw-cache1a-20260907"):
         raise ValueError("unsupported CACHE1A hardware profile")
+    nmi_init_profile = getattr(args, "nmi_init_profile", None)
+    if nmi_init_profile not in (None, NMI_INIT_PROFILE):
+        raise ValueError("unsupported NMI initialization profile")
+    if nmi_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None):
+        raise ValueError("--nmi-init-profile requires personalized reboot-producer and --ram-configuration-seed")
     memory_protection_profile = getattr(args, "memory_protection_profile", None)
     if memory_protection_profile not in (None, MEMORY_PROTECTION_PROFILE):
         raise ValueError("unsupported memory protection profile")
@@ -787,6 +803,13 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "bytes and clears dirty; clean hit retains; miss does not fill; same-index "
             "and off-index controls unchanged; preserving replacement age and extending "
             "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions")
+        write_json(evidence_path, record)
+    if nmi_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"nmi_init_profile {wire_string(nmi_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(nmi_init_profile=nmi_init_profile, nmi_init_evidence=NMI_INIT_EVIDENCE)
         write_json(evidence_path, record)
     if count_seed is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -916,6 +939,8 @@ def main() -> int:
                         help="opt in to the measured zero-tag bare-index CACHE4 I-cache policy")
     parser.add_argument("--cache1a-profile", choices=["psp-1000-hw-cache1a-20260907"],
                         help="opt in to measured Main K0 CACHE1A containing-line writeback")
+    parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
+                        help="opt in to source-compatible ExceptionMan NMI clear-all initialization")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--ram-configuration-seed", type=parse_int,
@@ -1001,6 +1026,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cache1a_profile" in evidence:
             for key in ("cache1a_profile", "cache1a_raw_sha256", "cache1a_evidence"):
+                run_identity[key] = evidence[key]
+        if "nmi_init_profile" in evidence:
+            for key in ("nmi_init_profile", "nmi_init_evidence"):
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):

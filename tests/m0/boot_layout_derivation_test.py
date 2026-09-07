@@ -24,6 +24,7 @@ COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
 CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
+NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
 EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
 EXCEPTION_CONTROL_EVIDENCE = (
     "actual 6.61 ExceptionMan PRX SHA256 "
@@ -432,6 +433,66 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained Exception control state")
             if "cache1a_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE1A state")
+            if "nmi_init_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained NMI init state")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-nmi-init-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--nmi-init-profile", NMI_INIT_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            nmi_lines = [line for line in manifest if line.startswith("nmi_init_profile ")]
+            expected_line = f'nmi_init_profile "{NMI_INIT_PROFILE}"'
+            if nmi_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected NMI init manifest line: {nmi_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("nmi_init_profile") != NMI_INIT_PROFILE:
+                raise RuntimeError(f"launcher lost NMI init profile identity: {evidence!r}")
+            if not evidence.get("nmi_init_evidence", "").strip():
+                raise RuntimeError("launcher NMI init evidence is empty")
+            for required in ("FFFFFFFF", "BC100004", "not measured reset state",
+                             "readback", "NMI delivery remain unqualified"):
+                if required not in evidence["nmi_init_evidence"]:
+                    raise RuntimeError("launcher NMI init evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--nmi-init-profile", "unmeasured", "--ram-configuration-seed", "0x30000001"], "invalid choice"),
+                (["--nmi-init-profile", "", "--ram-configuration-seed", "0x30000001"], "invalid choice"),
+                (["--nmi-init-profile", NMI_INIT_PROFILE], "requires personalized reboot-producer and --ram-configuration-seed"),
+                (["--recipe", "reboot-prefix", "--nmi-init-profile", NMI_INIT_PROFILE,
+                  "--ram-configuration-seed", "0x30000001"], "--module-input personalized requires --recipe reboot-producer"),
+                (["--module-input", "encrypted", "--nmi-init-profile", NMI_INIT_PROFILE,
+                  "--ram-configuration-seed", "0x30000001"], "--kirk-latency-cycles is only valid with --recipe reboot-producer --module-input personalized"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid NMI init profile tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("NMI init rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]' not in ps1 or
+                    '[string]$NmiInitProfile' not in ps1 or
+                    '"--nmi-init-profile", $NmiInitProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -NmiInitProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-cache1a-launcher-") as directory:
             output_dir = Path(directory) / "boot"
