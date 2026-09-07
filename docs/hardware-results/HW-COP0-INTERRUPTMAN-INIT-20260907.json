@@ -1,0 +1,27 @@
+{
+  "schema": "psprecomp.readonly-cop0-module-evidence.v1",
+  "identity": "HW-COP0-INTERRUPTMAN-INIT-20260907",
+  "physical_system": "PSP-1000 / 6.60 ME-1.6",
+  "guest_firmware": "6.61",
+  "scope": "read-only live consistency; not reset, write-mask or hazard evidence",
+  "logs": [
+    {
+      "name": "version.log",
+      "size": 16,
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "raw_ascii": "PSPLink v3.2.1\r\n"
+    },
+    {
+      "name": "cop0.log",
+      "size": 1210,
+      "sha256": "2045e1d33338e636b474750216846284e9fb47e5a268ae7e523b1d7c4b6653af",
+      "raw_ascii": "MXC0 Regs:\r\n$00: 0x00000000  -  $01: 0x00000000\r\n$02: 0x00000000  -  $03: 0x00000000\r\n$04: 0x00000000  -  $05: 0x00000000\r\n$06: 0x00000000  -  $07: 0x00000000\r\n$08: 0x00000000  -  $09: 0x299F7FD8\r\n$10: 0x00000000  -  $11: 0x80000000\r\n$12: 0x00088601  -  $13: 0x10000000\r\n$14: 0x8821E29C  -  $15: 0x31040125\r\n$16: 0x00000480  -  $17: 0x00000000\r\n$18: 0x00000000  -  $19: 0x00000000\r\n$20: 0x00000000  -  $21: 0x00008A60\r\n$22: 0x00000000  -  $23: 0x00000000\r\n$24: 0xEC400000  -  $25: 0x88021440\r\n$26: 0x00000000  -  $27: 0x00000000\r\n$28: 0x00000000  -  $29: 0x00000000\r\n$30: 0x00000000  -  $31: 0x00000000\r\n\r\nCXC0 Regs:\r\n$00: 0x8821E29C  -  $01: 0x00000000\r\n$02: 0x00088603  -  $03: 0x10000200\r\n$04: 0x00000000  -  $05: 0x00000000\r\n$06: 0x00000000  -  $07: 0x00000000\r\n$08: 0x00000000  -  $09: 0x880214F8\r\n$10: 0x8820D500  -  $11: 0x00000000\r\n$12: 0x8802A720  -  $13: 0x00000000\r\n$14: 0x8809AE00  -  $15: 0x00000000\r\n$16: 0x88203B9C  -  $17: 0x20040420\r\n$18: 0x88022C48  -  $19: 0x1E2858B2\r\n$20: 0x8C3D0B9A  -  $21: 0x4A42B3AC\r\n$22: 0x953700C4  -  $23: 0x00000000\r\n$24: 0x00000000  -  $25: 0x00000000\r\n$26: 0x88220000  -  $27: 0x00000002\r\n$28: 0x9D808D13  -  $29: 0xB6F8BF18\r\n$30: 0x00000000  -  $31: 0x00000000\r\n"
+    },
+    {
+      "name": "interruptman-module.log",
+      "size": 274,
+      "sha256": "9f0fec2c2231eaf401fd0cdae0e2abdea033b7f0d9d01dc5d1cfda249657d87b",
+      "raw_ascii": "UID: 0x002AD15B Attr: 0007 - Name: sceInterruptManager\r\nEntry: 0x88023DE8 - GP: 0x8802E510 - TextAddr: 0x88022D00\r\nTextSize: 0x000036D0 - DataSize: 0x00000118 BssSize: 0x000031E8\r\nSegment 0: Addr 0x88022D00 - Size 0x000036D0\r\nSegment 1: Addr 0x88026400 - Size 0x00003300\r\n\r\n"
+    }
+  ]
+}

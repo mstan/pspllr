@@ -7,8 +7,8 @@ The connected PSP remains responsive after the accepted CACHE1B capture
 writeback/invalidation, clean-hit invalidation, and miss/no-fill at offsets
 `0/0x2c/0x3c`. Root independently checked all 3,744 observed words, including
 final cached same-index/off-index dirty controls. The probe is unloaded and
-version/module/free-memory logs match baseline. The measured behavior is being
-integrated under `beads-tud.16`; see [CACHE1B results](CACHE1B_RESULTS.md).
+version/module/free-memory logs match baseline. The measured behavior passes root runtime review and
+validation under `beads-tud.16`; see [CACHE1B results](CACHE1B_RESULTS.md).
 No additional device action is currently needed.
 
 The earlier accepted CACHE8 capture
@@ -19,14 +19,16 @@ Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
 values; runtime integration is committed as `53a366a`. Replacement age, invalid-line data/tag state, lock effects and other
 operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
-The canonical command now reaches SysMem `CACHE 0x1B,-64(a0)` at PC
-`0x88000960`, word `0xbc9bffc0`, effective address `0x8801e72c`, after
-13,747,188 instructions / 14,049,894 cycles. This is the next `HW-CACHE-001`
-subquestion, tracked by `beads-tud.16`. The focused owned-buffer probe closes
-the older capture's invalidate/no-fill/full-line/control evidence gaps;
-runtime replay and boot advancement remain pending. Main remains kernel, IRQ disabled, Config
-`0x480`, zero Tags, no live LL. No additional device action is needed yet.
-No XMB frame exists.
+The canonical command now reaches `CTC0 v1,14` at PC `0x88023e0c`, word
+`0x40c37000`, value `0x88028400`, after 13,759,502 instructions / 14,063,684
+cycles. Two public runs are byte-identical; CACHE1B-off preserves the earlier
+rejection report. `beads-tud.17` owns the next control-register initialization
+question. Main remains kernel, IRQ disabled, Config `0x480`, zero Tags, no live
+LL. Root's CACHE1B runtime replay matches all 3,744 physical words. The full suite plus final
+frontier checks cover all 86 current active runtime tests. The next
+[InterruptMan control14/15 question](INTERRUPT_CONTROL_RESULTS.md) has actual
+firmware/source mapping and a fresh read-only COP0/module snapshot; its
+source-compatible initialization model is under review. No XMB frame exists.
 
 ## Historical production-path dependency (2026-09-05)
 

@@ -3,13 +3,21 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches SysMem CACHE1B after 13,747,188
-instructions / 14,049,894 cycles.** Measured CACHE8 instruction-line invalidation
-advances the previous boot boundary by 20 guest instructions. The current first
-failure is `CACHE 0x1B,-64(a0)` at PC `0x88000960`, word `0xbc9bffc0`, effective
-address `0x8801e72c`, in a branch delay slot. All 32 KIRK transactions complete.
-No XMB frame exists. `beads-tud.16` owns the next CACHE1B evidence and runtime work.
-Compilation coverage and performance remain off the critical path.
+**2026-09-07: real firmware reaches control14 initialization after 13,759,502
+instructions / 14,063,684 cycles.** Measured CACHE1B data writeback/invalidation
+advances the previous boot boundary by 12,314 guest instructions. The current
+first failure is `CTC0 v1,14` at PC `0x88023e0c`, word `0x40c37000`, with
+`v1=0x88028400`; it is not in a delay slot. All 32 KIRK transactions complete.
+No XMB frame exists. `beads-tud.17` owns the next control14 evidence and runtime
+work. Compilation coverage and performance remain off the critical path.
+
+CACHE1B evidence is committed in `f98b0b9`. Root independently reproduced
+all 3,744 physical observation words against the runtime, three focused CTests
+(38.03 seconds), and two byte-identical public boots. Disabling only CACHE1B
+preserves the earlier report byte for byte. The full RuntimeOnly suite passes 85 active CTests in 550.86 seconds. After
+correcting the registration to retain the old frontier, both final frontier
+CTests pass in 57.40 seconds: all 86 currently active tests are covered. The
+manual evidence matrix remains disabled. Runtime integration is ready to commit.
 
 The [CACHE8 probe/evidence](docs/CACHE8_RESULTS.md) is committed in `ca0b583`.
 All 16 physical rows support selective instruction-line hit invalidation and
@@ -34,9 +42,8 @@ same-index/off-index controls at offsets `0/0x2c/0x3c`. Root rejected an inherit
 parser footer and insufficient control observations before hardware execution,
 then reproduced the corrected build, artifact rejection tests, and 162 linked
 leaf executions across nine hypotheses. The PSP is unloaded and restored to its
-baseline module/free-memory state. `beads-tud.16` now owns runtime integration
-and physical-observation replay; canonical boot still stops at CACHE1B until
-that work passes review. No XMB frame exists.
+baseline module/free-memory state. `beads-tud.16` records completed regression validation and integration of the
+reviewed runtime behavior; canonical boot now advances to control14. No XMB frame exists.
 
 NMI initialization acknowledges all pending causes through a bounded
 source-compatible clear-all endpoint. Firmware installs its handler table

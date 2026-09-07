@@ -56,6 +56,16 @@ CACHE8_EVIDENCE = (
     "cold M miss remains non-filled until later fetch; off-index I and D controls unchanged; "
     "unmeasured tag/data/lock state and non-K0 operand forms remain unsupported"
 )
+CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
+CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2"
+CACHE1B_EVIDENCE = (
+    "HW-CACHE-01B-20260907; Main kernel K0 containing-line writeback-invalidate; "
+    "docs/CACHE1B_RESULTS.md; explicit disabled IRQ latch, no live LL, exact Config0x480 D-cache span0x4000, "
+    "zero TagLo/TagHi and pinned 01g 64-byte/128-set/2-way D-cache geometry: dirty hit writes back and invalidates "
+    "so a later K0 read refills K1-poisoned backing; clean hit invalidates while preserving backing; miss does not fill; "
+    "same-index and off-index cached final controls remain retained dirty; measured offsets 0/0x2c/0x3c, with containing-line "
+    "behavior for other byte offsets as the explicit runtime generalization; replacement age, tag/data/lock state and non-K0 operand forms remain unsupported"
+)
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 COUNT_CLOCK_PROFILE_EVIDENCE = (
@@ -727,6 +737,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache1a_profile = getattr(args, "cache1a_profile", None)
     if cache1a_profile not in (None, "psp-1000-hw-cache1a-20260907"):
         raise ValueError("unsupported CACHE1A hardware profile")
+    cache1b_profile = getattr(args, "cache1b_profile", None)
+    if cache1b_profile not in (None, CACHE1B_PROFILE):
+        raise ValueError("unsupported CACHE1B hardware profile")
     nmi_init_profile = getattr(args, "nmi_init_profile", None)
     if nmi_init_profile not in (None, NMI_INIT_PROFILE):
         raise ValueError("unsupported NMI initialization profile")
@@ -824,6 +837,15 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "bytes and clears dirty; clean hit retains; miss does not fill; same-index "
             "and off-index controls unchanged; preserving replacement age and extending "
             "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions")
+        write_json(evidence_path, record)
+    if cache1b_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache1b_profile {wire_string(cache1b_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache1b_profile"] = cache1b_profile
+        record["cache1b_raw_sha256"] = CACHE1B_RAW_SHA256
+        record["cache1b_evidence"] = CACHE1B_EVIDENCE
         write_json(evidence_path, record)
     if nmi_init_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -962,6 +984,8 @@ def main() -> int:
                         help="opt in to measured Main K0 CACHE8 containing-line I-cache hit invalidation")
     parser.add_argument("--cache1a-profile", choices=["psp-1000-hw-cache1a-20260907"],
                         help="opt in to measured Main K0 CACHE1A containing-line writeback")
+    parser.add_argument("--cache1b-profile", choices=[CACHE1B_PROFILE],
+                        help="opt in to measured Main K0 CACHE1B containing-line writeback-invalidate")
     parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
                         help="opt in to source-compatible ExceptionMan NMI clear-all initialization")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
@@ -1052,6 +1076,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cache1a_profile" in evidence:
             for key in ("cache1a_profile", "cache1a_raw_sha256", "cache1a_evidence"):
+                run_identity[key] = evidence[key]
+        if "cache1b_profile" in evidence:
+            for key in ("cache1b_profile", "cache1b_raw_sha256", "cache1b_evidence"):
                 run_identity[key] = evidence[key]
         if "nmi_init_profile" in evidence:
             for key in ("nmi_init_profile", "nmi_init_evidence"):

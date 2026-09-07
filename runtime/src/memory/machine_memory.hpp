@@ -144,6 +144,11 @@ enum class CacheDataWritebackPolicy : std::uint8_t {
   ContainingLine01g,
 };
 
+enum class CacheDataWritebackInvalidatePolicy : std::uint8_t {
+  Unsupported,
+  ContainingLine01g,
+};
+
 enum class CacheInstructionIndexPolicy : std::uint8_t {
   Unsupported,
   ZeroTagIndex01g,
@@ -169,6 +174,8 @@ struct CacheProfile final {
       CacheCreateDirtyPolicy::Unsupported};
   CacheDataWritebackPolicy main_data_writeback{
       CacheDataWritebackPolicy::Unsupported};
+  CacheDataWritebackInvalidatePolicy main_data_writeback_invalidate{
+      CacheDataWritebackInvalidatePolicy::Unsupported};
   CacheInstructionIndexPolicy main_instruction_index_policy{
       CacheInstructionIndexPolicy::Unsupported};
   CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{

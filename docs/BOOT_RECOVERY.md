@@ -20,7 +20,52 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: SysMem CACHE1B after measured CACHE8 (2026-09-07)
+## Latest checkpoint: control14 initialization after measured CACHE1B (2026-09-07)
+
+The measured `psp-1000-hw-cache1b-20260907` profile advances real firmware by
+12,314 instructions to `CTC0 v1,14` at PC `0x88023e0c`, word `0x40c37000`,
+with `v1=0x88028400`. Both public runs stop identically after **13,759,502
+instructions / 14,063,684 Main active cycles**. The instruction is outside a
+delay slot. Main remains kernel, IRQ latch valid and disabled, no live LL,
+no pending architectural exception, Config `0x480`, and zero valid Tags.
+All 32 KIRK transactions still complete. `beads-tud.17` owns the next control14
+evidence and runtime work. No XMB frame exists.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache1b-root -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1 -Cache8Profile psp-1000-hw-cache8-20260907 -Cache1bProfile psp-1000-hw-cache1b-20260907
+```
+
+Root reproduced two identical reports and execution identities under
+`build-recovery/boot-cache1b-root`:
+
+| Artifact | SHA-256 |
+|---|---|
+| Report | `db2b067f3594082ca0daad5c9a606c6ee24fa63a22174a3c7ac4771a08bd4f51` |
+| Execution identity | `2f46a4104bd3f91f51fce3c1bf15b8ceaf657de2612e2ebae8d3eaf733033e8f` |
+| Runtime | `3783e479768d34655c4cee7e2fb281a0876be47d953ee728b36f679f680aa848` |
+| Handoff | `956b60bcd6c3eff14d8ac09f11cdeabe8cd66fc99a52dc895ae8723cc3697334` |
+
+Recorded source revision: `f98b0b97c34a4d1ba73a90a8b8df52ef97641b3e`, dirty
+while runtime integration was under review. Probe/evidence commit `f98b0b9`
+preserves the [accepted CACHE1B capture](CACHE1B_RESULTS.md). Root's independent
+C++ replay matches all 18 rows, 36 CACHE1B operations, and 3,744 observed words.
+Focused native/runtime, memory, and public derivation CTests pass in 38.03 seconds.
+The full RuntimeOnly suite passes 85 active CTests in 550.86 seconds (566.36
+seconds including build). The frontier registration was corrected afterward
+to retain the old CACHE1B-off test and add a distinct control14 test; root ran
+both final registrations successfully in 57.40 seconds (28.65 / 28.74). All
+86 current active tests are covered across these runs; the manual evidence
+matrix stays disabled. Logs: `build-recovery/cache1b-root-full-build.log` and
+`build-recovery/cache1b-root-final-frontiers.log`. Validation manifest:
+`build-recovery/cache1b-root-validation.json`.
+
+Omitting only `-Cache1bProfile` and using `build-recovery/boot-cache1b-off-root`
+preserves the previous report `53193199...` byte for byte at PC `0x88000960`,
+13,747,188 retired / 14,049,894 cycles. The profile-off identity is
+`b77bedef5a61792a5d60308fd1fbda4964cf148c49754823c8bcd727aaa5c2d8`.
+The original CACHE1B rejection remains a separately registered regression.
+
+## Preserved CACHE1B-off checkpoint: SysMem after measured CACHE8 (2026-09-07)
 
 The measured `psp-1000-hw-cache8-20260907` profile advances real firmware to
 **13,747,188 instructions / 14,049,894 Main active and elapsed cycles**.

@@ -214,6 +214,7 @@ struct Handoff final {
   std::string cache4_profile;
   std::string cache8_profile;
   std::string cache1a_profile;
+  std::string cache1b_profile;
   std::string nmi_init_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
@@ -348,6 +349,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1a_profile);
       if (result.cache1a_profile != "psp-1000-hw-cache1a-20260907") {
         throw std::runtime_error("unsupported CACHE1A hardware profile");
+      }
+    } else if (key == "cache1b_profile" && result.cache1b_profile.empty()) {
+      fields >> std::quoted(result.cache1b_profile);
+      if (result.cache1b_profile != "psp-1000-hw-cache1b-20260907") {
+        throw std::runtime_error("unsupported CACHE1B hardware profile");
       }
     } else if (key == "nmi_init_profile" && result.nmi_init_profile.empty()) {
       fields >> std::quoted(result.nmi_init_profile);
@@ -905,6 +911,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_data_writeback =
         mem::CacheDataWritebackPolicy::ContainingLine01g;
   }
+  if (!handoff.cache1b_profile.empty()) {
+    cache_profile.main_data_writeback_invalidate =
+        mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -1188,6 +1198,16 @@ int run(Handoff handoff, const fs::path& output,
               "dirty hit writes back, retains bytes and clears dirty; clean hit retains; miss does not fill; "
               "same-index and off-index controls unchanged; preserving replacement age and extending "
               "measured offsets 0/0x28/0x3c to other within-line offsets are unmeasured assumptions\"";
+  }
+  if (!handoff.cache1b_profile.empty()) {
+    report << ",\"cache1b_profile\":" << json_string(handoff.cache1b_profile)
+           << ",\"cache1b_evidence\":\"HW-CACHE-01B-20260907; raw SHA256 "
+              "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2; "
+              "Main kernel K0 containing-line writeback-invalidate with disabled IRQ latch, no live LL, exact Config0x480 D-cache span0x4000, "
+              "zero TagLo/TagHi and pinned 01g 64-byte/128-set/2-way D-cache geometry: dirty hit writes back and invalidates so a later K0 read refills K1-poisoned backing; "
+              "clean hit invalidates while preserving backing; miss does not fill; same-index and off-index cached final controls remain retained dirty; "
+              "measured offsets 0/0x2c/0x3c, with containing-line behavior for other byte offsets as the explicit runtime generalization; replacement age, tag/data/lock state "
+              "and non-K0 operand forms remain unsupported; docs/CACHE1B_RESULTS.md\"";
   }
   if (system_control != nullptr) {
     report << ",\"nmi_init_profile\":" << json_string(handoff.nmi_init_profile)

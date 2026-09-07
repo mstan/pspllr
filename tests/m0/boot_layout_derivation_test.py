@@ -26,6 +26,8 @@ CACHE8_PROFILE = "psp-1000-hw-cache8-20260907"
 CACHE8_RAW_SHA256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
 CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
 CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
+CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
+CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2"
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
 EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
 EXCEPTION_CONTROL_EVIDENCE = (
@@ -437,6 +439,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained CACHE8 state")
             if "cache1a_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE1A state")
+            if "cache1b_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained CACHE1B state")
             if "nmi_init_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained NMI init state")
 
@@ -600,6 +604,61 @@ def main() -> int:
                     '[string]$Cache1aProfile' not in ps1 or
                     '"--cache1a-profile", $Cache1aProfile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -Cache1aProfile")
+
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-cache1b-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--cache1b-profile", CACHE1B_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            cache1b_lines = [line for line in manifest if line.startswith("cache1b_profile ")]
+            expected_line = f'cache1b_profile "{CACHE1B_PROFILE}"'
+            if cache1b_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected CACHE1B manifest line: {cache1b_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("cache1b_profile") != CACHE1B_PROFILE:
+                raise RuntimeError(f"launcher lost CACHE1B profile identity: {evidence!r}")
+            if evidence.get("cache1b_raw_sha256") != CACHE1B_RAW_SHA256:
+                raise RuntimeError(f"launcher lost CACHE1B raw evidence digest: {evidence!r}")
+            evidence_text = evidence.get("cache1b_evidence", "")
+            for required in ("HW-CACHE-01B-20260907", "docs/CACHE1B_RESULTS.md",
+                             "Config0x480", "offsets 0/0x2c/0x3c",
+                             "non-K0 operand forms remain unsupported"):
+                if required not in evidence_text:
+                    raise RuntimeError("launcher CACHE1B evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--cache1b-profile", "unmeasured"], "invalid choice"),
+                (["--cache1b-profile", ""], "invalid choice"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid CACHE1B profile tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("CACHE1B rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-cache1b-20260907")]' not in ps1 or
+                    '[string]$Cache1bProfile' not in ps1 or
+                    '"--cache1b-profile", $Cache1bProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -Cache1bProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
             output_dir = Path(directory) / "boot"

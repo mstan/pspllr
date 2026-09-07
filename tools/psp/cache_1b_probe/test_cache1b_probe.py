@@ -397,8 +397,8 @@ def test_leaf_tuple_unit_mutations():
         mutated[index] = replacement
         try:
             INSPECT.validate_leaf_words(tuple(mutated))
-        except INSPECT.InspectionError:
-            pass
+        except INSPECT.InspectionError as error:
+            assert "critical leaf exact word sequence mismatch" in str(error)
         else:
             raise AssertionError(f"tuple mutation at index {index} was accepted")
 

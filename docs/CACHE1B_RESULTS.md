@@ -1,12 +1,14 @@
 # CACHE 0x1B physical results, 2026-09-07
 
-Status: focused capture `HW-CACHE-01B-20260907` independently accepted by root under `beads-tud.16`. Runtime integration and canonical boot advancement are in progress; no XMB frame exists.
+Status: focused capture `HW-CACHE-01B-20260907` independently accepted by root under `beads-tud.16`. Runtime integration has passed root review and validation, advancing canonical boot to InterruptMan control14; no XMB frame exists.
 
 ## Accepted focused capture
 
 All 18 physical rows support containing-line data writeback/invalidate: a dirty hit writes all 64 bytes to backing and invalidates the matching line; a clean hit invalidates; a miss does not fill. After K1 poison of A, the next cached A read returns all 16 poison words. Same-index B and off-index C retain all 16 dirty cached words while their backing remains seeded. Each of three target states was tested at offsets `0`, `0x2c`, and `0x3c`, twice. Root independently checked all 3,744 observed words against literal raw fields and patterns, then ran the reviewed normalizer with zero anomalies.
 
 The accepted source/build is `../psp-probe-host/cache1b-hit-writeback-invalidate-20260907-01/root-reviewed-source/`; `source/` is the matching worker build. The earlier `root-final-source/`, `root-preliminary-source/`, and `rejected-before-final-bc-controls-source/` are preserved rejected or preliminary candidates and were never loaded. Root caught an inherited CACHE1A parser footer and a backing-only control gap before hardware execution. The corrected fixtures derive the footer/layout contract from the C writer; final cached B/C reads distinguish silent dirty-line invalidation/drop. The actual 298-word linked leaf distinguishes nine hypotheses across 162 bounded executions. This experiment audit checks plumbing, not hardware behavior.
+
+The accepted capture source is committed as `f98b0b9`. A subsequent host-test-only change replaces an empty exception handler with an assertion of the expected rejection message to satisfy the repository's stub policy. It does not change probe C/assembly, but it changes the source-bundle digest on future builds. Reproduce the recorded artifact identities from `f98b0b9` or the preserved accepted source directory, not from that later helper revision.
 
 | Artifact | SHA-256 |
 |---|---|
@@ -193,3 +195,28 @@ The active follow-up is a focused CACHE1B probe derived from the accepted CACHE1
 
 If implementation proceeds before that probe, use a distinct opt-in profile and evidence string. Do not fold selector 0x1B into the existing CACHE1A profile. The code shape should mirror the existing selector 0x1A containing-line guards but execute a `DataWritebackInvalidate` effect on the aligned 64-byte K0 Main RAM line. The report must state that invalidate/no-fill/line extent are source-compatible assumptions until the focused selector 0x1B capture exists.
 Root independently verified the referenced raw/normalized capture hashes, the primary source hash and routine, and both reached SysMem branch/CACHE instruction words. The new probe explicitly zeros TagLo/TagHi before its selector-14 setup operations as well as before selector 0x1B. Initial live tag state is saved and restored, not assumed.
+
+## Runtime validation
+
+Root independently replayed all 18 physical rows through the normal memory
+backend: 36 CACHE1B operations and 3,744 observed words matched. Main kernel,
+no LL, explicit disabled IRQ, exact Config `0x480`, valid zero Tags, pinned
+geometry, and the complete K0 Main RAM line are checked before any effect.
+Dirty hits write back then invalidate; clean hits invalidate; misses do not
+fill or alter cache state. Successful operations revoke dispatch authorities;
+rejections preserve state. Invalid-line bytes and replacement age are internal
+representation choices, not measured hardware properties.
+
+The native guest regression executes `0xbc9bffc0` at offset `0x2c` in a
+not-taken branch delay slot and distinguishes dirty writeback from subsequent
+invalidation/refill. Root's native, memory, and launcher CTests pass in 38.03
+seconds. The full RuntimeOnly suite passes 85 active CTests in 550.86 seconds;
+both final frontier registrations pass afterward in 57.40 seconds, covering
+all 86 current active tests. The manual evidence matrix stays disabled.
+
+Two public CACHE1B-on reports and execution identities are byte-identical.
+The firmware now stops at `0x88023e0c`, `CTC0 v1,14`, after 13,759,502 retired
+instructions / 14,063,684 active cycles. CACHE1B-off preserves the old report
+SHA `53193199d95f53832fa1f341bf1c377bbdd56e155ed6dd1cb7fdc7c2169e0097`.
+The [canonical command and full hashes](BOOT_RECOVERY.md) document this boundary;
+[InterruptMan evidence](INTERRUPT_CONTROL_RESULTS.md) owns the next question.

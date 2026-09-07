@@ -113,6 +113,13 @@ pmem::CacheProfile data_writeback_profile() {
   return profile;
 }
 
+pmem::CacheProfile data_writeback_invalidate_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_data_writeback_invalidate =
+      pmem::CacheDataWritebackInvalidatePolicy::ContainingLine01g;
+  return profile;
+}
+
 pmem::CacheProfile instruction_index_policy_profile() {
   auto profile = pinned_test_cache_profile();
   profile.main_instruction_index_policy =
@@ -2616,6 +2623,352 @@ void test_cache_data_writeback_policy_rejections_and_checkpoint_identity() {
         "CACHE1A policy identity is missing or aliases another cache identity");
 }
 
+void test_cache_data_writeback_invalidate_policy_observed_rows() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t a = pmem::kMainRamPhysicalBase + 0x1c000U;
+  constexpr std::uint32_t b = a + 0x2000U;
+  constexpr std::uint32_t c = a + 64U;
+  constexpr std::uint32_t code = a + 0x4000U;
+  constexpr std::uint32_t seed_base = 0x10100000U;
+  constexpr std::uint32_t dirty_a_base = 0xa1000000U;
+  constexpr std::uint32_t dirty_b_base = 0xb1000000U;
+  constexpr std::uint32_t dirty_c_base = 0xc1000000U;
+  constexpr std::uint32_t poison_a_base = 0x51000000U;
+  constexpr std::uint32_t poison_b_base = 0x61000000U;
+  constexpr std::uint32_t poison_c_base = 0x71000000U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+
+  const auto seed_line = [&](pmem::MachineMemory& memory,
+                             const std::uint32_t base,
+                             const std::uint32_t value_base) {
+    for (std::uint32_t i = 0U; i < 16U; ++i) {
+      write_device(memory, base + i * 4U, value_base + i);
+    }
+  };
+  const auto expect_device_line = [&](pmem::MachineMemory& memory,
+                                      const std::uint32_t base,
+                                      const std::uint32_t value_base,
+                                      const char* message) {
+    for (std::uint32_t i = 0U; i < 16U; ++i) {
+      check(read_device(memory, base + i * 4U) == value_base + i, message);
+    }
+  };
+  const auto expect_cached_line = [&](pmem::MachineMemory& memory,
+                                      const std::uint32_t base,
+                                      const std::uint32_t value_base,
+                                      const char* message) {
+    for (std::uint32_t i = 0U; i < 16U; ++i) {
+      check(read_data(memory, main, k0_alias(base + i * 4U)) == value_base + i,
+            message);
+    }
+  };
+  const auto dirty_line = [&](pmem::MachineMemory& memory,
+                              const std::uint32_t base,
+                              const std::uint32_t value_base) {
+    for (std::uint32_t i = 0U; i < 16U; ++i) {
+      check(memory.cpu_write(main, k0_alias(base + i * 4U), value_base + i,
+                             4U, fault),
+            fault.message);
+    }
+  };
+
+  {
+    pmem::MachineMemory memory(machine, data_writeback_invalidate_profile());
+    seed_line(memory, a, seed_base);
+    seed_line(memory, b, seed_base + 0x100U);
+    seed_line(memory, c, seed_base + 0x200U);
+    seed_line(memory, code, 0x24020010U);
+    dirty_line(memory, a, dirty_a_base);
+    dirty_line(memory, b, dirty_b_base);
+    dirty_line(memory, c, dirty_c_base);
+    check(fetch(memory, main, k0_alias(code)) == 0x24020010U,
+          "CACHE1B setup did not fill the instruction control line");
+    write_device(memory, code, 0x24020020U);
+    const auto instruction_before = memory.cosim_checkpoint().main_instruction_cache;
+    const auto before = memory.cosim_checkpoint();
+    check(memory.execute_cache_instruction(main, 0x1bU, k0_alias(a) + 0x2cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    const auto after_first = memory.cosim_checkpoint();
+    expect_device_line(memory, a, dirty_a_base,
+                       "CACHE1B dirty hit did not write back the full selected line");
+    expect_device_line(memory, b, seed_base + 0x100U,
+                       "CACHE1B dirty hit wrote back the same-index peer");
+    expect_device_line(memory, c, seed_base + 0x200U,
+                       "CACHE1B dirty hit wrote back the off-index peer");
+    check(after_first.main_instruction_cache == instruction_before &&
+              fetch(memory, main, k0_alias(code)) == 0x24020010U,
+          "CACHE1B data operation changed instruction-cache state");
+    seed_line(memory, a, poison_a_base);
+    seed_line(memory, b, poison_b_base);
+    seed_line(memory, c, poison_c_base);
+    expect_cached_line(memory, a, poison_a_base,
+                       "CACHE1B dirty hit did not invalidate the selected line");
+    expect_cached_line(memory, b, dirty_b_base,
+                       "CACHE1B dirty hit invalidated or lost the same-index peer");
+    expect_cached_line(memory, c, dirty_c_base,
+                       "CACHE1B dirty hit invalidated or lost the off-index peer");
+    check(after_first != before,
+          "CACHE1B dirty hit did not change data-cache identity");
+  }
+
+  {
+    pmem::MachineMemory memory(machine, data_writeback_invalidate_profile());
+    seed_line(memory, a, seed_base);
+    expect_cached_line(memory, a, seed_base,
+                       "CACHE1B clean-hit setup did not fill A cleanly");
+    const auto before_clean = memory.cosim_checkpoint();
+    check(memory.execute_cache_instruction(main, 0x1bU, k0_alias(a) + 0x3cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    const auto after_clean = memory.cosim_checkpoint();
+    seed_line(memory, a, poison_a_base);
+    expect_cached_line(memory, a, poison_a_base,
+                       "CACHE1B clean hit did not invalidate the selected line");
+    check(after_clean != before_clean,
+          "CACHE1B clean hit did not change data-cache identity");
+  }
+
+  {
+    pmem::MachineMemory memory(machine, data_writeback_invalidate_profile());
+    seed_line(memory, a, seed_base);
+    seed_line(memory, b, seed_base + 0x100U);
+    seed_line(memory, c, seed_base + 0x200U);
+    dirty_line(memory, b, dirty_b_base);
+    dirty_line(memory, c, dirty_c_base);
+    const auto before = memory.cosim_checkpoint();
+    check(memory.execute_cache_instruction(main, 0x1bU, k0_alias(a) + 0x3cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+    const auto after = memory.cosim_checkpoint();
+    check(after.main_data_cache == before.main_data_cache &&
+              after.physical_ram == before.physical_ram,
+          "CACHE1B miss changed data-cache or backing identity");
+    seed_line(memory, a, poison_a_base);
+    expect_cached_line(memory, a, poison_a_base,
+                       "CACHE1B miss filled or retained the target line");
+    expect_cached_line(memory, b, dirty_b_base,
+                       "CACHE1B miss changed the same-index peer");
+    expect_cached_line(memory, c, dirty_c_base,
+                       "CACHE1B miss changed the off-index peer");
+  }
+}
+
+void test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t target = pmem::kMainRamPhysicalBase + 0x28000U;
+  constexpr std::uint32_t peer = target + 0x2000U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault{pcpu::MemoryFaultKind::BusError, 0x12345678U,
+                          "sentinel"};
+
+  pmem::MachineMemory unsupported(machine, pinned_test_cache_profile());
+  check(unsupported.execute_cache_instruction(main, 0x1bU, k0_alias(target),
+                                              fault) ==
+            pcpu::MemoryCapabilityStatus::Unsupported &&
+            fault.address == 0x12345678U,
+        "default CACHE1B policy changed fault state or became active");
+
+  pmem::MachineMemory cache14_only(machine, cache_index_policy_profile());
+  check(cache14_only.execute_cache_instruction(main, 0x1bU, k0_alias(target),
+                                               fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected,
+        "CACHE14-only profile no longer preserves the historical selector diagnostic");
+
+  pmem::MachineMemory rejected(machine, data_writeback_invalidate_profile());
+  write_device(rejected, target, 0x01020304U);
+  write_device(rejected, peer, 0x11121314U);
+  check(rejected.cpu_write(main, k0_alias(target), 0xaabbccddU, 4U, fault),
+        fault.message);
+  check(rejected.cpu_write(main, k0_alias(peer), 0x55667788U, 4U, fault),
+        fault.message);
+  const auto before_rejections = rejected.cosim_checkpoint();
+
+  pcpu::CpuState user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me = main;
+  me.core = pcpu::CoreId::MediaEngine;
+  pcpu::CpuState live_ll = main;
+  live_ll.ll_valid = true;
+  live_ll.ll_address = target;
+  pcpu::CpuState no_interrupt_seed = main;
+  no_interrupt_seed.interrupt_control_valid = false;
+  pcpu::CpuState interrupts_enabled = main;
+  interrupts_enabled.interrupt_control_enabled = true;
+  pcpu::CpuState no_config = main;
+  no_config.cop0.config_valid = false;
+  pcpu::CpuState wrong_config_span = main;
+  wrong_config_span.cop0.config = 0U;
+  pcpu::CpuState wrong_config_value = main;
+  wrong_config_value.cop0.config = 0x00000680U;
+  pcpu::CpuState no_tag = main;
+  no_tag.cop0.tag_lo_valid = false;
+  pcpu::CpuState no_tag_hi = main;
+  no_tag_hi.cop0.tag_hi_valid = false;
+  pcpu::CpuState nonzero_tag = main;
+  nonzero_tag.cop0.tag_hi = 1U;
+  pmem::CacheProfile bad_geometry = data_writeback_invalidate_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry);
+  pmem::CacheProfile invalid_policy_profile = data_writeback_invalidate_profile();
+  invalid_policy_profile.main_data_writeback_invalidate =
+      static_cast<pmem::CacheDataWritebackInvalidatePolicy>(0xffU);
+  pmem::MachineMemory invalid_policy(machine, invalid_policy_profile);
+
+  check(rejected.execute_cache_instruction(main, 0x1aU, k0_alias(target),
+                                           fault) ==
+            pcpu::MemoryCapabilityStatus::Unsupported &&
+            rejected.execute_cache_instruction(main, 0x1bU,
+                                               target + 0x2cU, fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x1bU,
+                                               (target | 0xA0000000U) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x1bU,
+                                               pmem::kVramPhysicalBase |
+                                                   0x80000000U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x1bU, 0x9c000000U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x1bU, 0x8a000000U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(user, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(me, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(live_ll, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(no_interrupt_seed, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(interrupts_enabled, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(no_config, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(wrong_config_span, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(wrong_config_value, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(no_tag, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(no_tag_hi, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(nonzero_tag, 0x1bU,
+                                               k0_alias(target) + 0x2cU,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            wrong_geometry.execute_cache_instruction(main, 0x1bU,
+                                                     k0_alias(target) + 0x2cU,
+                                                     fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            invalid_policy.execute_cache_instruction(main, 0x1bU,
+                                                     k0_alias(target) + 0x2cU,
+                                                     fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.cosim_checkpoint() == before_rejections,
+        "unsupported CACHE1B form mutated memory/cache state before rejection");
+
+  pmem::MachineMemory protected_memory(
+      machine, data_writeback_invalidate_profile(),
+      std::make_unique<RejectingCacheOperationDevice>());
+  write_device(protected_memory, target, 0x01020304U);
+  check(protected_memory.cpu_write(main, k0_alias(target), 0xaabbccddU, 4U,
+                                   fault),
+        fault.message);
+  const auto protected_before = protected_memory.cosim_checkpoint();
+  check(protected_memory.execute_cache_instruction(
+            main, 0x1bU, k0_alias(target) + 0x2cU, fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected &&
+            protected_memory.cosim_checkpoint() == protected_before &&
+            read_device(protected_memory, target) == 0x01020304U,
+        "CACHE1B ignored the Main RAM protection guard before effects");
+
+  pmem::MachineMemory revoke(machine, data_writeback_invalidate_profile());
+  write_device(revoke, target, 0x01020304U);
+  check(revoke.cpu_write(main, k0_alias(target), 0xaabbccddU, 4U, fault),
+        fault.message);
+  const int owner = 37;
+  pcpu::MemoryDispatchToken token;
+  pcpu::CachedLoadLease load_lease;
+  std::uint32_t leased_value = 0U;
+  check(revoke.begin_dispatch(&owner, 4U, main, token) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            revoke.dispatch_active(&owner, token, main) &&
+            revoke.acquire_cached_load_lease(token, main, target, 4U,
+                                             load_lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            revoke.execute_cache_instruction(main, 0x1bU,
+                                             k0_alias(target) + 0x2cU,
+                                             fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !revoke.dispatch_active(&owner, token, main) &&
+            revoke.read_cached_load_lease(token, load_lease, leased_value) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "CACHE1B did not revoke dispatch authority and stale leases");
+
+  pmem::MachineMemory default_policy(machine, pinned_test_cache_profile());
+  pmem::MachineMemory same_default(machine, pinned_test_cache_profile());
+  pmem::MachineMemory cache14_policy(machine, cache_index_policy_profile());
+  pmem::MachineMemory cache18_policy(machine, cache_create_dirty_profile());
+  pmem::MachineMemory cache1a_policy(machine, data_writeback_profile());
+  pmem::MachineMemory cache1b_policy(machine, data_writeback_invalidate_profile());
+  pmem::MachineMemory same_cache1b(machine,
+                                   data_writeback_invalidate_profile());
+  pmem::MachineMemory instruction_policy(machine,
+                                          instruction_index_policy_profile());
+  pmem::MachineMemory lru_instruction_policy(
+      machine, instruction_lru_invalidate_policy_profile());
+  pmem::MachineMemory hit_instruction_policy(
+      machine, instruction_hit_invalidate_policy_profile());
+  check(default_policy.cosim_checkpoint() == same_default.cosim_checkpoint() &&
+            cache1b_policy.cosim_checkpoint() ==
+                same_cache1b.cosim_checkpoint() &&
+            default_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            cache14_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            cache18_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            cache1a_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            instruction_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            lru_instruction_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint() &&
+            hit_instruction_policy.cosim_checkpoint() !=
+                cache1b_policy.cosim_checkpoint(),
+        "CACHE1B policy identity is missing or aliases another cache identity");
+}
+
 void test_cache_instruction_index_policy_observed_rows() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -3482,6 +3835,8 @@ int main() {
     test_cache_create_dirty_policy_rejections_and_checkpoint_identity();
     test_cache_data_writeback_policy_observed_rows();
     test_cache_data_writeback_policy_rejections_and_checkpoint_identity();
+    test_cache_data_writeback_invalidate_policy_observed_rows();
+    test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity();
     test_cache_instruction_index_policy_observed_rows();
     test_cache_instruction_index_policy_rejections_and_revocation();
     test_cache_instruction_lru_invalidate_policy_observed_rows();
