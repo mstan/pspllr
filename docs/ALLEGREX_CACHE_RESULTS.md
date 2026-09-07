@@ -1,8 +1,8 @@
 # Physical Allegrex cache observations
 
 The PSP-1000 running the recorded 6.60 ME-1.6 / PSPLink 3.2.1 profile completed
-the reviewed v3 probe. The [raw record](hardware-results/HW-CACHE-001-20260906.bin)
-is 100,592 bytes, SHA-256
+the reviewed v3 probe. The [raw record](hardware-results/HW-CACHE-001-20260906.raw.json)
+preserves all 100,592 original bytes as hexadecimal chunks, SHA-256
 `154c2394ca8ac5b41eb613c0b969ff64b3c149389dfe91927e0abda8a233c851`.
 The [root integrity review](hardware-results/HW-CACHE-001-20260906.review.json)
 binds the payload, source, instruction sequence and profile identities.

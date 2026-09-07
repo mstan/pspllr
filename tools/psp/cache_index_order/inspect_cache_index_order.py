@@ -36,7 +36,7 @@ MAX_PT_LOAD_EXTENT_BYTES = 131072
 
 
 class InspectionError(ValueError):
-    pass
+    """A linked payload violates the reviewed instruction or storage contract."""
 
 
 def load_module(name, path):
