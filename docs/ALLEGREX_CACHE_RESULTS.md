@@ -174,3 +174,52 @@ The canonical producer advances to 8,767,567 instructions and stops at the
 unimplemented CP0 register 24 read at `0x88600880`; the repeated report is
 byte-identical. The [current command](BOOT_RECOVERY.md) binds both cache
 profiles. No XMB frame has been produced.
+
+## Isolated zero-tag I-cache selectors, 2026-09-06
+
+Probe `470e1c8` completed 96 physical trials. Each trial warms two same-index
+functions A/B, changes their backing instructions through K1, verifies both
+still execute old instructions, then issues CACHE1, CACHE3, or their pair.
+The matrix varies fill order, last touch, index `0x1400`/`0x1800`, operand
+bit `0x2000` and repeat. Zero TagLo/TagHi and interrupt latch 1/0/1 are recorded.
+
+| Sequence | A/B after the operation | Physical trials |
+|---|---|---|
+| CACHE1 | Both execute new instructions (32/32) | 32 |
+| CACHE3 | Both execute old instructions (16/16) | 32 |
+| CACHE1; CACHE3 | Both execute new instructions (32/32) | 32 |
+
+Root independently reproduced the ELF, PRX, manifest and inspection hashes,
+audited the actual linked caller and leaf, and checked every field of every
+raw row. The instruction-level plumbing audit ran 384 modeled trials; these
+models checked probe control flow and ownership, not PSP cache semantics.
+Two GPT-5.5 high read-only reviews agree on the observations and limitations.
+
+This capture does not distinguish indexed from global CACHE1 invalidation:
+it lacks an off-index I-cache control. CACHE3's unchanged fetch results do not
+prove a general no-op. An additive probe will observe an off-index stale
+function and add full K0/K1 operands. No I-cache policy is admitted from this
+record alone, and no firmware loop or PC is bypassed.
+
+The first attempt stopped safely at its runtime geometry guard, before the
+experimental leaf: the relocated leaf overlapped index `0x1000`. SDK setup
+had run; no experimental CACHE1/CACHE3 observation was made. That capture is
+preserved as a rejection. Moving the target to `0x1400` allowed the second
+capture while retaining every guard. Both attempts stopped/unloaded cleanly,
+and before/after module and memory reports were byte-identical.
+
+Accepted raw size 13,720, SHA-256
+`87cab9a6449ade8aa56111915acf8c75b40710d25cf366a29522d004635491fa`:
+[lossless owned raw export](hardware-results/HW-ICACHE-001-20260906.raw.json),
+[root review](hardware-results/HW-ICACHE-001-20260906.review.json).
+Normalized SHA-256:
+`68617394100564dd365ccbe551ebd630f80b718836c3d0cab7c61ed3ae792d41`.
+Package `../psp-probe-host/icache-index-zero-20260906-01` retains
+`source-capture02`, `root-source-capture02`, `build_root_capture02.sh`, and
+`capture-02` with UID `0x04064a05` and lifecycle logs. Its PRX SHA-256 is
+`53f0cbc715907ea34c0ffe8ee2af2f5eba5f2470fd83ce599083678170fc4777`.
+
+The CPU's explicit register-24 read (`3fe638b`) and zero tag writes (`f9c9396`)
+now reach CACHE1 at `0x886008b8` after 8,767,581 instructions. The
+[canonical command](BOOT_RECOVERY.md) repeats its report byte for byte.
+No kernel handoff or framebuffer exists yet.

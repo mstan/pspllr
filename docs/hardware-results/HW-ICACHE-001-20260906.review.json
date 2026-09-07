@@ -1,0 +1,26 @@
+{
+  "schema": "psprecomp.hardware-cache-root-review.v1",
+  "probe_commit": "470e1c8",
+  "raw_sha256": "87cab9a6449ade8aa56111915acf8c75b40710d25cf366a29522d004635491fa",
+  "normalized_sha256": "68617394100564dd365ccbe551ebd630f80b718836c3d0cab7c61ed3ae792d41",
+  "rows_reviewed": 96,
+  "independent_raw_all_observations_passed": true,
+  "independent_clean_build_matches_worker": true,
+  "independent_exact_elf_leaf_plumbing_trials": 384,
+  "module_uid": "0x04064a05",
+  "module_stopped_and_unloaded": true,
+  "module_and_memory_reports_unchanged": true,
+  "scope": "PSP-1000 Main kernel; zero TagLo/TagHi; bare index 0x1400/0x1800, with and without bit 0x2000",
+  "observations": {
+    "selector1_only": "32 rows: both A/B observed new instructions, accumulator 32/32",
+    "selector3_only": "32 rows: both A/B observed old instructions, accumulator 16/16",
+    "selector1_then_3": "32 rows: both A/B observed new instructions, accumulator 32/32",
+    "preconditions": "All warm and stale checks returned 16; interrupt latch 1/0/1; runtime geometry guards passed"
+  },
+  "runtime_admission": "Not yet admitted; an additive off-index and address-form probe is in progress",
+  "remaining_assumptions": [
+    "No off-index I-cache control was captured, so selector1 indexed versus global scope remains unmeasured.",
+    "Selector3's unchanged fetch results do not prove it is a general no-op or describe invalid-line/tag/data state.",
+    "K0/K1 CACHE operands, nonzero tag values, user, Media Engine and other cache geometries remain outside this capture."
+  ]
+}
