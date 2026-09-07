@@ -68,3 +68,35 @@ pre/post module and memory logs are byte-identical, and PSPLink responds.
 The same external package preserves `source-capture02`, `root-source-capture02`,
 `build_root_capture02.sh`, `root-build-capture02.log`, and `capture-02`.
 The original v1 source, parser, binaries and capture remain unchanged.
+
+## KIRK CMD11 over C-slot protected RAM
+
+The 2026-09-07 KIRK memory-protection probe runs KIRK CMD11 over owned kernel
+buffers while the captured protection table reports C nibbles for both spans.
+The input is cached address `0x88073080`, physical `0x08073080`; the output is
+cached address `0x88072fc0`, physical `0x08072fc0`. Both are in protection slot
+1 with nibble `0xc`. The service returns zero and writes the expected SHA-1
+`31f7f4a85e75914af63b6017906dbc674f039db6`; the output prefix/suffix guards
+and input guards are unchanged.
+
+This is bounded evidence for a firmware KIRK service operating on the measured
+C-nibble slot, and it supports the runtime's explicit KIRK bus-master
+distinction. It does not qualify generic DMA, F nibbles, user/ME/GE
+perspectives, cache-coherence side effects, reset state, or arbitrary
+memory-controller writes.
+
+Root independently rebuilt the frozen package byte-for-byte, reproduced the ten
+host tests, manually reviewed the linked ELF, and decoded all 1,420 raw bytes:
+six provenance hashes, both snapshots, command fields, guards, addresses and
+padding. UID `0x04064a55` unloaded with status zero; pre/post module and
+memory logs are byte-identical, and PSPLink responds.
+
+- Raw SHA-256: `02b14360cdfe46aafb10d05b339c6ce11756b31c611b9bf5a6312b67d0c84403`.
+- Normalized SHA-256: `8cd3466d2b7f1331e95fba546eaf51f0545db21216ac7e32bfb5993570de182e`.
+- PRX SHA-256: `061048e13356c5dcfd2fcdf44d9b1f7954bd6a0c192a2a569fdcbf00947d8988`.
+- [Lossless owned raw export](hardware-results/HW-KIRK-MEMPROT-001-20260907.raw.json).
+- [Independent root review](hardware-results/HW-KIRK-MEMPROT-001-20260907.review.json).
+
+The external package `../psp-probe-host/kirk-memory-protection-20260907-01`
+preserves `source`, `root-source`, `build_root.sh`, the exact references and
+`capture-01`.

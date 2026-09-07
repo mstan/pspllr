@@ -1,0 +1,147 @@
+{
+  "schema": "psprecomp.hardware-kirk-memory-protection-root-review.v1",
+  "probe": "HW-KIRK-MEMPROT-001-20260907",
+  "capture_package": "../psp-probe-host/kirk-memory-protection-20260907-01/capture-01",
+  "raw_sha256": "02b14360cdfe46aafb10d05b339c6ce11756b31c611b9bf5a6312b67d0c84403",
+  "normalized_sha256": "8cd3466d2b7f1331e95fba546eaf51f0545db21216ac7e32bfb5993570de182e",
+  "raw_size": 1420,
+  "normalized_schema": "psprecomp.kirk-memory-protection.normalized.v1",
+  "probe_id": "psprecomp-kirk-memory-protection-v1",
+  "payload_version": 1,
+  "artifacts": {
+    "psprecomp_kirk_memory_protection.elf": "8560d8df25d6392a7d2bd81192c0d3029217d15722dc50d1e6753f83ec3afc42",
+    "psprecomp_kirk_memory_protection.prx": "061048e13356c5dcfd2fcdf44d9b1f7954bd6a0c192a2a569fdcbf00947d8988",
+    "psprecomp_kirk_memory_protection.manifest.json": "3d43c8a4eb7aa59d1352c4bbe5002ce6c1682a2d1c253d72f1ba81d395c44c47",
+    "static-inspection.json": "5a2854a9688839e58c1fb45a32e3b954b71b3a70ed20e43d03b5dd2a2a9f0a5b"
+  },
+  "source_bundle_sha256": "ba95725c40e9ff12cb3907ccada4b2cd8d214528df155e8dcb88d60a80938c64",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+  "uofw_reference_hashes": {
+    "kirk-rom.c": "691a80892bdb3c2d1f7a6a68b786384d1289ee1717601825619aa58cfbe628b3",
+    "memlmd.c": "be538fad903c34b513929821fa083f8ee7502f7688438b4783ac7c6e190944cf",
+    "memoryop.c": "bf5cc8fc668f84faf4c4d229b2479e4e79200d981839f6392b8550a72c7392f1"
+  },
+  "root_rebuilt_source_byte_identical": true,
+  "host_tests_passed": 10,
+  "linked_elf_manually_reviewed": true,
+  "independent_raw_decode": {
+    "all_1420_bytes_decoded": true,
+    "sha1_checked": true,
+    "snapshots_checked": true,
+    "guards_and_padding_checked": true,
+    "six_provenance_hashes_checked": true
+  },
+  "module_uid": "0x04064A55",
+  "unload_status": 0,
+  "pre_post_module_logs_identical": true,
+  "pre_post_memory_logs_identical": true,
+  "psplink_version_before_after_identical": true,
+  "capture_log_hashes": {
+    "load.txt": "e2cde5a419696e5fc80a2b2d5655214c7aa0ecf7e1b877a210707e686f513759",
+    "meminfo-after.txt": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "meminfo-before.txt": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "modlist-after.txt": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "modlist-before.txt": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "unload.txt": "e834ece95cca426b61242a70c751468f82f96a5f79bd22900eec0a2b45650ef1",
+    "ver-after.txt": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "ver-before.txt": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+  },
+  "command": {
+    "service": "KIRK CMD11 SHA-1",
+    "issued_service_call": 1,
+    "service_result": 0,
+    "command_succeeded": true,
+    "expected_sha1": "31f7f4a85e75914af63b6017906dbc674f039db6",
+    "output_after": "31f7f4a85e75914af63b6017906dbc674f039db6",
+    "input_payload_sha256": "ba6cd1a2ce6f9e35b43c2b1df39404331d3c3bbececef613d02fcfacec8a0dee"
+  },
+  "protected_addresses": {
+    "input_cached_address": "0x88073080",
+    "input_physical_address": "0x08073080",
+    "input_protection_slot_index": 1,
+    "input_protection_nibble": "0x0000000C",
+    "output_cached_address": "0x88072FC0",
+    "output_physical_address": "0x08072FC0",
+    "output_protection_slot_index": 1,
+    "output_protection_nibble": "0x0000000C"
+  },
+  "guard_sha256": {
+    "input_prefix_guard_after": "cf1d521c77a2dc88d04d88c26e55a65024264542bdda783fa6718eb80bdf7e2c",
+    "input_prefix_guard_before": "cf1d521c77a2dc88d04d88c26e55a65024264542bdda783fa6718eb80bdf7e2c",
+    "input_suffix_guard_after": "9038c52f2b2275b4b14887bf9c51d428de3eb474df6279e7de5cd19234357ad3",
+    "input_suffix_guard_before": "9038c52f2b2275b4b14887bf9c51d428de3eb474df6279e7de5cd19234357ad3",
+    "output_prefix_guard_after": "eb7a4510b6fa72a62a063642fcf184b8b2e9c86b12bbe5252aa8a55e5e07605a",
+    "output_prefix_guard_before": "eb7a4510b6fa72a62a063642fcf184b8b2e9c86b12bbe5252aa8a55e5e07605a",
+    "output_suffix_guard_after": "39c1a164c604d1718476d3c3c56121adf95e46456cabdd26b9ddf2cfdb7b02c6",
+    "output_suffix_guard_before": "39c1a164c604d1718476d3c3c56121adf95e46456cabdd26b9ddf2cfdb7b02c6"
+  },
+  "snapshots": [
+    {
+      "entries": [
+        {
+          "address": "0xBC100040",
+          "value": "0x30000001"
+        },
+        {
+          "address": "0xBC000000",
+          "value": "0xCCCCCCCC"
+        },
+        {
+          "address": "0xBC000004",
+          "value": "0xCCCCCCCC"
+        },
+        {
+          "address": "0xBC000008",
+          "value": "0x00000000"
+        },
+        {
+          "address": "0xBC00000C",
+          "value": "0x00000000"
+        },
+        {
+          "address": "0xBC000044",
+          "value": "0x01FF009F"
+        },
+        {
+          "address": "0xBC000048",
+          "value": "0x00000000"
+        }
+      ],
+      "snapshot_index": 0
+    },
+    {
+      "entries": [
+        {
+          "address": "0xBC100040",
+          "value": "0x30000001"
+        },
+        {
+          "address": "0xBC000000",
+          "value": "0xCCCCCCCC"
+        },
+        {
+          "address": "0xBC000004",
+          "value": "0xCCCCCCCC"
+        },
+        {
+          "address": "0xBC000008",
+          "value": "0x00000000"
+        },
+        {
+          "address": "0xBC00000C",
+          "value": "0x00000000"
+        },
+        {
+          "address": "0xBC000044",
+          "value": "0x01FF009F"
+        },
+        {
+          "address": "0xBC000048",
+          "value": "0x00000000"
+        }
+      ],
+      "snapshot_index": 1
+    }
+  ],
+  "admission_boundary": "KIRK CMD11 firmware service reads 0x08073080 and writes 0x08072fc0 while both addresses are in slot 1 with C protection nibbles on the captured PSP-1000 state. This supports the runtime's explicit KIRK bus-master distinction only; it is not evidence for generic DMA, F nibbles, user/ME/GE perspectives, cache-coherence side effects, reset state, or arbitrary memory-controller writes."
+}

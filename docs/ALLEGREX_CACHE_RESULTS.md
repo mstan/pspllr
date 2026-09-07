@@ -278,3 +278,47 @@ root's normal build, including all original rejection frontiers. The canonical
 report repeats byte for byte; the command and hashes are in
 [BOOT_RECOVERY.md](BOOT_RECOVERY.md). This advances firmware execution, but does
 not establish reset-state inputs or complete kernel boot/XMB.
+
+## LoadCore CACHE4 capture, 2026-09-07
+
+Probe `psprecomp-cache4-index-v1` completed 64 physical trials for the reached
+LoadCore selector4 loop shape. Each row warms A/B at the same I-cache index and
+C at an off-index address with interrupts disabled, mutates backing code
+through K1, verifies stale execution, zeroes TagLo/TagHi, and executes either
+one or two literal `CACHE 4` instructions with bare aligned operands. The matrix covers
+fill order A/B and B/A, optional last touch of A, offsets `0x1400` and `0x1800`,
+the `+0x2000` index counterpart, and two repeats. Runtime implementation remains
+pending.
+
+| Sequence | Touch | A/B after operation | C after operation | Trials |
+|---|---|---|---|---|
+| single CACHE4 | none | New/old | Old | 16 |
+| single CACHE4 | A | Old/new | Old | 16 |
+| double CACHE4 | none | New/new | Old | 16 |
+| double CACHE4 | A | New/new | Old | 16 |
+
+The bounded observation is that a single selector4 operation invalidates one
+least-recent valid resident I-cache line in the selected set, while two
+selector4 operations invalidate both resident A/B lines. The off-index C line
+stays stale in all rows. This applies only to the captured Main/kernel,
+zero-TagLo/TagHi, interrupt-disabled, Config `0x480`, bare-index setup. It does
+not qualify nonzero tags, K0/K1 operands as a runtime admission, other cache
+geometries, user/ME behavior, reset state, or unrelated I-cache operations.
+
+Root independently forced a byte-identical rebuild, reviewed the linked leaf
+`0x6e4..0x978` and caller, reproduced host tests, and manually decoded the
+header, digests, all 64 rows, coordinates, aliases, layout, flags
+`0x1fd`/`0x1fe`, interrupt latch `1/0/1`, stale controls and tail. A second
+GPT-5.5 high review independently checked the frozen source. UID `0x04064a69`
+unloaded with status zero; pre/post module and memory logs are byte-identical,
+and PSPLink responds.
+
+Raw size 10,776, SHA-256
+`e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4`:
+[lossless owned raw export](hardware-results/HW-ICACHE-CACHE4-001-20260907.raw.json),
+[root review](hardware-results/HW-ICACHE-CACHE4-001-20260907.review.json).
+Normalized SHA-256:
+`33c916b98f6ac7f72e96ad40007648732abbc1feda12e8d3ab7647317f868044`.
+Package `../psp-probe-host/cache4-index-20260907-01` retains `source`,
+`root-source` and `capture-01`. Its PRX SHA-256 is
+`f291f8c6a137b2256bee651086fe20b8ae0aa104b1222b234a7f4de25aaff650`.

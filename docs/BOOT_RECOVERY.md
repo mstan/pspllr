@@ -26,7 +26,9 @@ The actual firmware reaches **12,786,760 steps** and executes LoadCore's
 instruction-cache clear routine. It stops at `CACHE 4`, word `0xbc640000`,
 PC `0x8801e4ac`, effective address zero. The source routine issues selector4
 twice per index; it is not the already-qualified selector14 data-cache routine.
-See [uOFW's cache source](https://raw.githubusercontent.com/uofw/uofw/master/src/kd/loadcore/cache.S).
+The bounded selector4 hardware capture is now recorded in
+[ALLEGREX_CACHE_RESULTS.md](ALLEGREX_CACHE_RESULTS.md); runtime admission remains
+pending. See [uOFW's cache source](https://raw.githubusercontent.com/uofw/uofw/master/src/kd/loadcore/cache.S).
 No XMB frame exists yet.
 
 The additional `sysmem-01g-no-extended-partitions-v1` profile admits the reached
@@ -43,7 +45,8 @@ Reboot completes 16 KIRK transactions. The last is LoadCore CMD1, physical
 source `0x0880a6c0`, destination `0x0880a680`, output 18,915 bytes, SHA-256
 `5c1bfef6a74e7343e61a8d0bdaa053d7de1aff046e56310048741e1d54c2123b`.
 This identifies the compressed output, not a byte-identity proof for the entire
-loaded/decompressed module. Its separate oracle review is in progress.
+loaded/decompressed module. The separate OpenSSL oracle review reproduced this
+compressed CMD1 input/output pair.
 
 ```powershell
 .\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-memory-startup-root
@@ -73,10 +76,13 @@ still complete with the same independent CMD1 oracle below. No frame exists.
 
 The optional profile seeds four C words from the
 [entered stage3 routine](MEMORY_CONTROLLER_STAGE3_RESEARCH.md). It checks Main
-kernel C/F accesses and identifies KIRK DMA separately. KIRK permission is a
-source-compatible inference, pending the owned-buffer physical experiment.
-User, ME and generic DMA in the covered 8 MiB remain unqualified. The report
-records initial/current words, source identities and this limitation.
+kernel C/F accesses and identifies KIRK DMA separately. The owned-buffer KIRK
+probe now validates a firmware KIRK CMD11 service operating on input
+`0x08073080` and output `0x08072fc0`, both in slot 1 with C nibbles, and
+supports the runtime's explicit KIRK bus-master distinction. User, ME, GE,
+generic DMA, F-nibble DMA and cache-coherence effects remain unqualified; the
+new capture evidence records those limitations separately from older boot
+reports.
 
 ```powershell
 .\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-ddr-protection-root

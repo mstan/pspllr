@@ -1,0 +1,125 @@
+{
+  "schema": "psprecomp.hardware-icache-cache4-root-review.v1",
+  "probe": "HW-ICACHE-CACHE4-001-20260907",
+  "capture_package": "../psp-probe-host/cache4-index-20260907-01/capture-01",
+  "raw_sha256": "e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4",
+  "normalized_sha256": "33c916b98f6ac7f72e96ad40007648732abbc1feda12e8d3ab7647317f868044",
+  "raw_size": 10776,
+  "normalized_schema": "psprecomp.cache4-index.normalized.v1",
+  "probe_id": "psprecomp-cache4-index-v1",
+  "module_uid": "0x04064A69",
+  "artifacts": {
+    "psprecomp_cache4_index.elf": "ccd617320dd4b1842d7c4cb81cba03e6b9d5ce0d6c0d9bcf86a174e072d2ee0b",
+    "psprecomp_cache4_index.prx": "f291f8c6a137b2256bee651086fe20b8ae0aa104b1222b234a7f4de25aaff650",
+    "psprecomp_cache4_index.manifest.json": "6ab3fa4d54cd603a710b19bbe8edb7ff0858ece607c45099905b9217bba7d8e0",
+    "static-inspection.json": "3ee3a60b58756f18f5e473befeed3a10a272af27230c03887131c291b687b126"
+  },
+  "source_bundle_sha256": "f44eec81ec608b8a87dfa0e0672738b0873a076b411047f6d0e505e5db23c1c5",
+  "sequence_words_sha256": "92aa640bd932a47a6f155952d94335f4cef406970c0ae027737e9e6a72adeb9a",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+  "root_forced_rebuild_byte_identical": true,
+  "peer_independent_review": true,
+  "host_tests_reproduced": true,
+  "linked_leaf_reviewed": "0x88230fe4..0x88231278 / ELF offsets 0x6e4..0x978",
+  "manual_raw_decode": {
+    "header_and_digests_checked": true,
+    "all_64_rows_checked": true,
+    "coordinates_aliases_layout_checked": true,
+    "flags_checked": [
+      "0x1fd single",
+      "0x1fe double"
+    ],
+    "irq_checked": "1/0/1",
+    "stale_controls_checked": true,
+    "tail_checked": true
+  },
+  "dimensions": {
+    "fill_orders": [
+      "A_then_B",
+      "B_then_A"
+    ],
+    "operands": [
+      "bare_low_index",
+      "bare_index_plus_0x2000"
+    ],
+    "repeats": 2,
+    "row_count": 64,
+    "selector_modes": [
+      "single4",
+      "double4"
+    ],
+    "target_offsets": [
+      "0x00001400",
+      "0x00001800"
+    ],
+    "touches": [
+      "none",
+      "A"
+    ]
+  },
+  "code_buffer_cached": "0x88234000",
+  "critical_leaf_start": "0x88230FE4",
+  "critical_leaf_end": "0x88231278",
+  "checks": {
+    "row_count": 64,
+    "all_anomalies_empty": true,
+    "all_c_stale_after": true,
+    "all_taglo_zero": true,
+    "all_taghi_zero": true,
+    "all_irq_1_0_1": true,
+    "all_stale_preconditions": true,
+    "single4_no_touch_a_new_b_old": true,
+    "single4_touch_a_a_old_b_new": true,
+    "double4_all_a_b_new": true
+  },
+  "row_summary": [
+    {
+      "selector": "double4",
+      "touch": "A",
+      "after_a_result": 32,
+      "after_b_result": 32,
+      "after_c_result": 16,
+      "rows": 16
+    },
+    {
+      "selector": "double4",
+      "touch": "none",
+      "after_a_result": 32,
+      "after_b_result": 32,
+      "after_c_result": 16,
+      "rows": 16
+    },
+    {
+      "selector": "single4",
+      "touch": "A",
+      "after_a_result": 16,
+      "after_b_result": 32,
+      "after_c_result": 16,
+      "rows": 16
+    },
+    {
+      "selector": "single4",
+      "touch": "none",
+      "after_a_result": 32,
+      "after_b_result": 16,
+      "after_c_result": 16,
+      "rows": 16
+    }
+  ],
+  "unload_status": 0,
+  "pre_post_module_logs_identical": true,
+  "pre_post_memory_logs_identical": true,
+  "psplink_version_before_after_identical": true,
+  "capture_log_hashes": {
+    "load.txt": "a7e8e8ec00a18fed2cd500f8478f8fa654ed90f3bedcda2746465cd60c4e7c25",
+    "meminfo-after.txt": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "meminfo-before.txt": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "modlist-after.txt": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "modlist-before.txt": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "unload.txt": "8a98b235f054a7ac1ed8eda1d59969a21b83ab4f19615349e0cc2308927347c0",
+    "ver-after.txt": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "ver-before.txt": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+  },
+  "bounded_observation": "With Main/kernel execution, zero TagLo/TagHi, IRQ disabled, Config 0x480 geometry, stale A then B before optional touch A, bare aligned operands 0x1400/0x1800 and +0x2000 counterpart: single CACHE4 makes one LRU valid resident line observe the new backing, double CACHE4 makes both resident A/B lines observe the new backing, and off-index C remains stale.",
+  "admission_boundary": "Supports a pending bounded runtime model for LoadCore's bare-index zero-tag CACHE4 loop only. No implementation is claimed here. Does not qualify K0/K1 operands beyond recorded metadata, nonzero tags, other geometries, user/ME behavior, reset state, or unrelated I-cache operations."
+}

@@ -8,15 +8,18 @@ operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_R
 completes the bounded startup-register sequence. Reboot then performs another
 eight KIRK transactions and prepares LoadCore. The next unsupported operation
 is LoadCore's `CACHE 4` at `0x8801e4ac`, word `0xbc640000`, bare index zero.
-This is its instruction-cache clear routine; the physical behavior still needs
-qualification. No XMB frame exists.
+This is its instruction-cache clear routine; the bounded physical behavior is
+now captured, and runtime admission remains pending. No XMB frame exists.
 
 The new startup profile is opt-in. It uses source-compatible no-extended-
 partition initialization, five stage3 zero seeds, and the measured current
 `0xbc000044` word. Initial `0xbc000048` remains unknown until firmware writes
 one; wider controller effects remain unqualified. Main/kernel C/F protection
-and KIRK DMA retain their explicit evidence limits. KIRK's C/F access is still
-a source-compatible inference pending the owned-buffer hardware probe.
+and KIRK DMA retain their explicit evidence limits. The owned-buffer KIRK
+probe now validates a firmware KIRK CMD11 service
+operating on a measured slot-1 C nibble and supports the runtime's explicit KIRK
+bus-master distinction; generic DMA, F nibbles, user/ME/GE perspectives,
+cache-coherence effects and reset state remain unqualified.
 
 Root independently reviewed GPT-5.5/high changes, reproduced five focused
 startup/controller/launcher tests and five original rejection-frontier tests.
