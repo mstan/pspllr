@@ -50,4 +50,9 @@ if(BUILD_TESTING)
       "${CMAKE_CURRENT_SOURCE_DIR}/../tests/m0/boot_firmware_test.py"
       "$<TARGET_FILE:psp-runtime>" --cache18)
   set_tests_properties(psprecomp-boot-cache18-frontier PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(NAME psprecomp-boot-sysmem-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+      "${PROJECT_SOURCE_DIR}/tests/m0/boot_sysmem_frontier_test.py"
+      "$<TARGET_FILE:psp-runtime>")
+  set_tests_properties(psprecomp-boot-sysmem-frontier PROPERTIES SKIP_RETURN_CODE 77)
 endif()

@@ -66,6 +66,11 @@ their behavior and checkpoint identities.
 Root then passed all **74 active tests** in 103.54 seconds; the manual hardware
 matrix is disabled (`boot-peripherals-root-fullsuite.log`). The final native
 build still reproduces the canonical report byte for byte.
+The additive `psprecomp-boot-sysmem-frontier` regression derives fresh inputs,
+checks the successful RAM read/reassertion and KIRK oracle, and reproduces the
+protection-write boundary twice with identical reports and run identities
+(`sysmem-frontier-root.log`). It supplies no protection profile, retaining this
+negative boundary as later opt-in controller work proceeds.
 
 With the existing explicit [BFC input](KIRK_BOOT_SEED_RESEARCH.md) and static-key
 bundle generated below, reproduce this checkpoint from the repository root:
