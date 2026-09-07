@@ -3,32 +3,33 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware now executes into LoadCore and reaches
-12,786,760 instructions.** SysMem programs its C,C,F,F protection table and
-completes the bounded startup-register sequence. Reboot then performs another
-eight KIRK transactions and prepares LoadCore. The next unsupported operation
-is LoadCore's `CACHE 4` at `0x8801e4ac`, word `0xbc640000`, bare index zero.
-This is its instruction-cache clear routine; the bounded physical behavior is
-now captured, and runtime admission remains pending. No XMB frame exists.
+**2026-09-07: real firmware passes LoadCore's instruction-cache clear and
+reaches 12,794,644 instructions.** The current stop is `MFC0 a0, Count` at
+`0x8801d8cc`, word `0x40044800`, inside `sceKernelCreateModule`. No XMB frame
+exists. SysMem has completed the bounded startup sequence and reboot has
+completed 16 KIRK transactions, including LoadCore's compressed payload.
 
-The new startup profile is opt-in. It uses source-compatible no-extended-
-partition initialization, five stage3 zero seeds, and the measured current
-`0xbc000044` word. Initial `0xbc000048` remains unknown until firmware writes
-one; wider controller effects remain unqualified. Main/kernel C/F protection
-and KIRK DMA retain their explicit evidence limits. The owned-buffer KIRK
-probe now validates a firmware KIRK CMD11 service
-operating on a measured slot-1 C nibble and supports the runtime's explicit KIRK
-bus-master distinction; generic DMA, F nibbles, user/ME/GE perspectives,
-cache-coherence effects and reset state remain unqualified.
+Commit `de049c9` admits CACHE4 through the opt-in
+`psp-1000-hw-cache4-20260907` profile. Root independently reviewed the
+GPT-5.5/high implementation, replayed all 64 physical trials against runtime
+memory, reproduced the original LoadCore rejection with the profile absent,
+and passed all 78 active CTests. The public PowerShell command repeats its
+report byte for byte. The command, input assumptions and hashes are in
+[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-Root independently reviewed GPT-5.5/high changes, reproduced five focused
-startup/controller/launcher tests and five original rejection-frontier tests.
-The preceding C/F tranche passed all 76 active tests. The new 30-million-budget
-run repeats its report byte for byte; the 10-million budget now expires while
-LoadCore is being decompressed. The canonical command and hashes are in
-[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md). Central `beads-4hnv` and the CPU/cache
-issues track the remaining work. Kernel ownership remains in guest firmware;
-compilation coverage and optimization remain off this critical path.
+Next: capture the reached CP0 Count read behavior on the connected PSP, then
+bind it to the shared guest clock with explicit epoch/rate evidence. Reset
+Count is unknown. Host time and a substituted retired-instruction counter
+must not choose guest Count values. Count writes, Compare and timer IRQs are
+subsequent work only when reached. Central `beads-tud.9.2` owns this boundary.
+
+The startup profile remains source-compatible partial modeling: initial
+register48 is unknown until firmware writes one, and wider controller effects
+remain unqualified. The owned-buffer KIRK CMD11 capture supports the explicit
+KIRK bus-master distinction for a measured slot-1 C nibble. Generic DMA,
+F-nibble DMA, user/ME/GE, cache-coherence effects and reset state remain
+unqualified. Kernel services remain guest firmware operations; compilation
+coverage and optimization remain off this critical path.
 
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.

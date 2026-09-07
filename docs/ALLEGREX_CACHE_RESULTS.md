@@ -287,8 +287,8 @@ C at an off-index address with interrupts disabled, mutates backing code
 through K1, verifies stale execution, zeroes TagLo/TagHi, and executes either
 one or two literal `CACHE 4` instructions with bare aligned operands. The matrix covers
 fill order A/B and B/A, optional last touch of A, offsets `0x1400` and `0x1800`,
-the `+0x2000` index counterpart, and two repeats. Runtime implementation remains
-pending.
+the `+0x2000` index counterpart, and two repeats. Runtime admission landed in
+`de049c9` as opt-in `psp-1000-hw-cache4-20260907`.
 
 | Sequence | Touch | A/B after operation | C after operation | Trials |
 |---|---|---|---|---|
@@ -322,3 +322,17 @@ Normalized SHA-256:
 Package `../psp-probe-host/cache4-index-20260907-01` retains `source`,
 `root-source` and `capture-01`. Its PRX SHA-256 is
 `f291f8c6a137b2256bee651086fe20b8ae0aa104b1222b234a7f4de25aaff650`.
+
+The runtime invalidates only the oldest valid resident, preserves tag/data/age
+and all D-cache/backing state, and revokes instruction dispatch authority.
+It requires Main/kernel, no LL reservation, interrupts explicitly disabled,
+valid zero TagLo/TagHi, Config I-span `0x4000`, 64-byte lines, 128 sets, two ways,
+and bare aligned operands `0x0000..0x3fc0`. Empty sets have no line effect.
+Other conditions remain rejected. Optional profile/checkpoint/report fields
+leave the profile-absent behavior intact.
+
+Root reproduced all 64 raw hardware rows against the runtime, including
+warm/stale/touch and off-index controls, reviewed the implementation and its
+rejection tests, then passed the full build and 78 active CTests. The real
+firmware now passes this loop and reaches CP0 Count at `0x8801d8cc` after
+12,794,644 instructions. See [the canonical command](BOOT_RECOVERY.md).

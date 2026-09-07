@@ -20,16 +20,22 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: guest LoadCore execution (2026-09-07)
+## Latest checkpoint: LoadCore reads CP0 Count (2026-09-07)
 
-The actual firmware reaches **12,786,760 steps** and executes LoadCore's
-instruction-cache clear routine. It stops at `CACHE 4`, word `0xbc640000`,
-PC `0x8801e4ac`, effective address zero. The source routine issues selector4
-twice per index; it is not the already-qualified selector14 data-cache routine.
-The bounded selector4 hardware capture is now recorded in
-[ALLEGREX_CACHE_RESULTS.md](ALLEGREX_CACHE_RESULTS.md); runtime admission remains
-pending. See [uOFW's cache source](https://raw.githubusercontent.com/uofw/uofw/master/src/kd/loadcore/cache.S).
-No XMB frame exists yet.
+The actual firmware reaches **12,794,644 steps** and stops at `MFC0 a0, Count`,
+word `0x40044800`, PC `0x8801d8cc`. This is `sceKernelCreateModule`: firmware has
+created a SysMem UID, initializes module fields, and reads Count for module
+metadata. The word matches file offset `0x698c` in the user's LoadCore ELF
+(SHA-256 `a5604fdbf3e744e6c8e01bb647d513a6c80ec021e58f788e353ea93c082a809f`).
+uOFW's `src/kd/loadcore/module.c` identifies the purpose; the actual instruction
+and runtime trace establish execution. No XMB frame exists yet.
+
+Commit `de049c9` adds opt-in `psp-1000-hw-cache4-20260907` behavior based on the
+[64 physical CACHE4 trials](ALLEGREX_CACHE_RESULTS.md#loadcore-cache4-capture-2026-09-07).
+One selector4 invalidates the oldest valid I-cache resident at the selected
+index; the second invalidates the remaining resident. Admission requires the
+measured Main/kernel, interrupts-disabled, zero-tag, Config I-span and bare
+aligned operand setup. It preserves D-cache and physical backing.
 
 The additional `sysmem-01g-no-extended-partitions-v1` profile admits the reached
 SysMem startup sequence. Register48 starts unknown, becomes one only after a
@@ -49,19 +55,39 @@ loaded/decompressed module. The separate OpenSSL oracle review reproduced this
 compressed CMD1 input/output pair.
 
 ```powershell
-.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-memory-startup-root
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache4-root
 ```
 
-The repeated report SHA-256 is
-`54dacc3db78538ee9e6b5a2f9d1f535e12cc0766967917a62e04bdc79914ec1d`;
-native executable SHA-256 is
-`2f0b8b04b4a98329830aa9e0f1229e1291af7662049be1e3c633695622e5a54e`.
-Root independently rebuilt and passed five focused startup/controller/launcher
-checks (`build-recovery/memory-startup-root-tests.log`) and five original
-rejection-frontier checks (`memory-startup-root-negative-frontiers.log`).
-The new protection regression also pins the real delay-slot exception's EPC
-and Cause.BD, verifies all four successful table stores, and repeats twice.
-The earlier full 76-test validation remains recorded below.
+Both runs produced report SHA-256
+`a53db9809d69f572981af2e24f93789e6ac0c7d24a2144fa5e32ef1fb97493cb`.
+The second run records commit `de049c9`; native executable SHA-256 is
+`359c36e7e82dcc91580e12f169dcdd1e40a0200962f72951514d6c15755a57a3`.
+The command returns a fault status at the documented boundary; it does not
+display a frame. Its output directory contains `last_run_report.json`,
+`run-identity.json`, and the handoff input/evidence records.
+
+Root independently inspected the implementation, replayed all 64 physical
+rows against runtime memory (`build-recovery/cache4-hardware-replay-root.cpp`),
+and passed the normal build and **78 active CTests** in 131.53 seconds
+(`build-recovery/cache4-root-fullsuite.log`; manual matrix disabled). These
+include all earlier boot rejection regressions and the original LoadCore
+CACHE4 rejection with this new profile absent.
+
+The next issue is `beads-tud.9.2`: measure the reached Count read behavior and
+connect it to the shared guest clock. No Count reset value, frequency relation,
+write semantics, Compare behavior or timer IRQ is inferred from this stop.
+The one-cycle instruction timing scaffold is not a measured PSP cycle model.
+
+### Preserved CACHE4-off checkpoint
+
+Omitting `-Cache4Profile` from the command above reproduces the previous
+12,786,760-instruction stop at `0x8801e4ac`, word `0xbc640000`, bare index zero.
+CTest `psprecomp-boot-loadcore-cache4-frontier` pins that rejection, its 16 KIRK
+transactions, and repeated report/identity. The historical report at
+`build-recovery/boot-memory-startup-root/last_run_report.json` has SHA-256
+`54dacc3db78538ee9e6b5a2f9d1f535e12cc0766967917a62e04bdc79914ec1d`.
+The new regression may have a different report hash because its manifest path
+and provenance differ; it checks the execution boundary and repeatability.
 
 ## Earlier protection-controller checkpoint (2026-09-07)
 
@@ -338,16 +364,12 @@ Original module files are intact.
 
 ## Execution order
 
-The validated boot/CPU/MMIO tranche is integrated in `f64c751`; `c8d8f14`
-adds independently verified wrapper personalization and `403e0bf` connects the
-scheduled command-8 device and public launcher. The physical cache captures
-and `a29833a` advance the canonical path through eight real KIRK transactions
-to CACHE18 in KL4E. The next probe targets its actual K0 effective address;
-the earlier isolated K1 diagnostic is not the canonical operand. The explicit
-[BFC seed/scratch input](KIRK_BOOT_SEED_RESEARCH.md) is also implemented,
-with its upstream writer still unresolved. Continue the canonical path after
-resolving the reached CACHE18 operation; retain the earlier isolated checks as regression evidence.
-No frame or completed kernel handoff exists.
+The current command executes real SysMem and enters LoadCore, with 16 KIRK
+transactions completed. The latest checkpoint above is the active boundary;
+earlier CACHE14/CACHE18 and controller stops remain regression evidence. The
+physical CACHE4 capture is implemented; CP0 Count is the next reached boundary.
+Explicit compatibility inputs, including the [BFC seed/scratch window](KIRK_BOOT_SEED_RESEARCH.md),
+retain their documented assumptions. No frame or completed kernel boot exists.
 
 1. Advance the same real boot command, resolving the first unsupported CPU,
    cache or device operation with independent evidence. Preserve strict cache
