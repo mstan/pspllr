@@ -1,0 +1,64 @@
+{
+  "status": "probe_load_failed_no_hardware_cache_record",
+  "device": "Sony PSP Type B VID_054C PID_01C9",
+  "psplink_version": "3.2.1",
+  "prx_sha256": "bdd8a91616475416a9ea56b996f4d83276f4d6796e4e8bef99499cf82ac77c37",
+  "load_error": "0x800200d9",
+  "sdk_error": "SCE_KERNEL_ERROR_MEMBLOCK_ALLOC_FAILED",
+  "modules_before_after_identical": true,
+  "responsive_after": true,
+  "kernel_max_free_bytes": 302080,
+  "kernel_total_free_bytes": 333824,
+  "user_max_free_bytes": 25149440,
+  "load_segments": [
+    {
+      "type": 1,
+      "offset": 256,
+      "vaddr": 0,
+      "paddr": 0,
+      "filesz": 6520,
+      "memsz": 6520,
+      "flags": 5,
+      "align": 128
+    },
+    {
+      "type": 1,
+      "offset": 6776,
+      "vaddr": 6776,
+      "paddr": 6776,
+      "filesz": 0,
+      "memsz": 0,
+      "flags": 6,
+      "align": 128
+    },
+    {
+      "type": 1,
+      "offset": 0,
+      "vaddr": 8192,
+      "paddr": 8192,
+      "filesz": 0,
+      "memsz": 370928,
+      "flags": 6,
+      "align": 4096
+    }
+  ],
+  "logs": {
+    "help-memory.log": "5ac2dd0758088d3181eaa957814547e442a512967e6981d07c10b6746e6b76ad",
+    "help.log": "9d2f2656079f4079a04de186851ae2ae439ed5dad562ab40cbf553e75d59bcd5",
+    "load.log": "533bb74ccd4d47af8343d738d9a5e3f3496ab0bebae0b4a12ba480afa6bad8d7",
+    "meminfo.log": "bc89a8fc9bab131221d603cb14b35fcdc37b07015d4609a07fd2c821d8d0e40c",
+    "post-failure-modlist.log": "8df177060ad3d9953389b79cc40685b34ac3fd19b07fba7ba8950ba5db6f2ef5",
+    "post-failure-ver.log": "f0a6ebf7ab72c98c45681ef56c29f92091b13cd515dd357c623501029abd87d7",
+    "pre-ls.log": "3a460e99c6e1ee1e5c1437465011941aed2dd97ce45cb9c37d6f42d08c2e067a",
+    "pre-modlist.log": "8df177060ad3d9953389b79cc40685b34ac3fd19b07fba7ba8950ba5db6f2ef5",
+    "pre-pwd.log": "608c5e742163f94ebaa8dcf7a27e9bfcf465571143212b0d6a8f4577d1dfb02c",
+    "pre-ver.log": "f0a6ebf7ab72c98c45681ef56c29f92091b13cd515dd357c623501029abd87d7",
+    "usbhostfs.stderr.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "usbhostfs.stdout.log": "0984583bbdc9ab582eefec561fd64343309782212f38d521e4df3a6c34a3542f"
+  },
+  "linked_image_extent_bytes": 379120,
+  "log_hashes_are_snapshot": true,
+  "evidence_directory": "F:\\Projects\\psprecomp\\psp-probe-host\\allegrex-cache-20260906-02\\capture-01",
+  "interpretation": "The linked image extent exceeds both total and largest free kernel memory. PSPLink load failed without adding a module; this is not a CACHE observation.",
+  "next_action": "Review a new payload that allocates the same data buffer from an owned user partition block, then independently rebuild and review before staging."
+}

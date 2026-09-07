@@ -285,3 +285,15 @@ The next isolated SysMem dependency is documented in [SYSMEM_MEMORY_PROTECTION_R
 The expanded CACHE14/CACHE18 payload is staged with a [capture runbook](ALLEGREX_CACHE18_CAPTURE.md). Root independently rebuilt it and obtained identical PRX, ELF, manifest and inspection bytes, reproduced all seven positive instruction contracts and the original plus additive rejection tests, and reviewed the C record layout and assembly. The PRX is 9,046 bytes, SHA-256 `bdd8a91616475416a9ea56b996f4d83276f4d6796e4e8bef99499cf82ac77c37`; its expected hardware record is 100,592 bytes. The historical v1 artifact and its archived normalizer remain available.
 
 No hardware capture has occurred. The smallest outstanding device action is connecting the PSP-1000 over USB and launching its existing PSPLink 3.2.1 clean session. Canonical boot still stops at CACHE14 after 4,128 steps, with no KIRK transaction and no framebuffer. The runtime regression result remains 71 active tests passed; the manual hardware matrix is disabled. Probe structural fixtures establish no runtime cache semantics.
+
+## PSP connected; v2 load footprint rejected
+
+The physical PSP Type B connection and PSPLink 3.2.1 responsiveness are verified.
+The v2 probe load failed with `0x800200d9`: its 379,120-byte linked image exceeds
+the measured 302,080-byte largest free kernel block. No module was added, the
+PSP remains responsive, and no CACHE record was produced.
+[Preserved evidence](hardware-results/ALLEGREX-CACHE18-20260906.load-failure.json)
+replaces the earlier disconnected-device blocker. A bounded revision will move
+the same 256 KiB data buffer to an owned, aligned user-partition allocation,
+keeping the cache sequences and observations intact. That revision requires
+independent build/review before another capture.

@@ -3,7 +3,9 @@
 The [independent root review](hardware-results/ALLEGREX-CACHE18-20260906.root-review.json)
 accepts this exact payload for one bounded capture. Root reproduced the worker's
 clean WSL build byte for byte and reran the positive and rejection tests.
-No hardware capture has occurred, and no runtime cache semantics are admitted.
+One physical load attempt failed with `0x800200d9` before producing a record.
+The PSP remains responsive. See the [load-failure evidence](hardware-results/ALLEGREX-CACHE18-20260906.load-failure.json).
+No hardware CACHE observations or runtime cache semantics are admitted.
 
 The smallest device action is to connect the PSP-1000 by USB and launch its
 existing PSPLink 3.2.1 in a clean session. The recorded device firmware is
@@ -57,3 +59,16 @@ scope explicitly when considering any runtime admission.
 
 This package prepares hardware evidence. The XMB goal remains incomplete:
 canonical boot stops at CACHE14 after 4,128 steps and has produced no image.
+
+## Physical load result
+
+The connected Sony PSP Type B responded through PSPLink 3.2.1. The exact v2
+payload failed to load with `SCE_KERNEL_ERROR_MEMBLOCK_ALLOC_FAILED`
+(`0x800200d9`). Its linked image extent is 379,120 bytes; read-only `meminfo`
+reported kernel total free 333,824 bytes and largest free block 302,080 bytes.
+User partition 2 had 25,149,440 bytes free. The before/after module lists are
+byte-identical and post-failure `ver` responds normally. No result file exists.
+
+The one-attempt capture is stopped. The next package must reduce kernel
+allocation requirements while preserving the actual trials, receive a fresh
+independent build/review, and use a separate package and capture directory.
