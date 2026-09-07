@@ -1,0 +1,46 @@
+{
+  "status": "root_review_passed_for_one_bounded_capture_not_executed",
+  "artifacts": {
+    "psprecomp_allegrex_cache.prx": {
+      "size": 9930,
+      "sha256": "a50b3dfc190ae61dd9b706d42b5453aa6b135feff91de405e4a0a471097b78a5"
+    },
+    "psprecomp_allegrex_cache.elf": {
+      "size": 13164,
+      "sha256": "c85c2ca770d134f6b4606091a44ff9f8e641d0be2cf83591a8b9bb32a95969e7"
+    },
+    "psprecomp_allegrex_cache.manifest.json": {
+      "size": 1242,
+      "sha256": "ea3dc39de6cf992a5dc94f07556ed2dc37e02af90784787ffc5fbb257821d893"
+    },
+    "static-inspection.json": {
+      "size": 2935,
+      "sha256": "7926b6f43140b22b697ba8475d1428d30cd3d3490ed81dc2aa6b5411c5811e82"
+    }
+  },
+  "image_extent_bytes": 116988,
+  "measured_kernel_max_free_bytes": 302080,
+  "data_allocation_bytes": 266239,
+  "usable_data_bytes": 262144,
+  "allocation_partition": 2,
+  "usable_alignment_bytes": 4096,
+  "expected_record_bytes": 100592,
+  "expected_output": "psprecomp_allegrex_cache_v3.bin",
+  "source_bundle_sha256": "d0054978c1ec21b80b52fce895c4da2cd51fc78e8ada4fb129d8f04726eb0c0c",
+  "sequence_words_sha256": "6191adc41593f56c2ad48b3d430b2bb0dfade58fd543a49f8ac0872e88950566",
+  "reviews": [
+    "GPT-5.5 high allocation implementation; Astra independent C lifecycle harness",
+    "exact seven assembly sequences unchanged from reviewed v2",
+    "original and new instruction/record/import/ELF rejection checks passed",
+    "exact linked SysMemForKernel SDK imports verified against primary SDK source; native 6.60 export NIDs differ",
+    "module_stop exact tail jump to owned cleanup; wrong target and return-zero mutations rejected",
+    "v2 image memory footprint rejected by new program-header guard",
+    "clean WSL build, linked inspection and host tests passed"
+  ],
+  "limits": [
+    "No CACHE observations yet",
+    "SDK import compatibility will be verified by actual module loading",
+    "v1/v2 packages and failed load evidence preserved",
+    "Canonical boot remains blocked at CACHE14; no framebuffer"
+  ]
+}

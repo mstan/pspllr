@@ -1,4 +1,4 @@
-# PSPrecomp — Plan of Record
+# PSPrecomp â€” Plan of Record
 
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
@@ -10,8 +10,9 @@ wrappers matches independent OpenSSL results; real boot still stops before
 KIRK. The PSP is connected and PSPLink responds. The independently reviewed
 CACHE14/CACHE18 v2 probe failed to load because its linked image exceeds
 available kernel memory; [capture evidence](docs/ALLEGREX_CACHE18_CAPTURE.md)
-records the failure. An allocation correction is underway before another
-capture. The runtime suite passes all 71 active tests.
+records the failure. The allocation correction is independently built/reviewed as
+[v3](docs/ALLEGREX_CACHE18_V3_CAPTURE.md), awaiting a fresh USB connection
+before capture. The runtime suite passes all 71 active tests.
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
 The approved priority is interpreter-first real firmware integration, followed
@@ -39,16 +40,16 @@ BOOT_RECOVERY documents the canonical command and evidence contract.
   writeback/invalidate. A line-accurate D-cache model (per CPU) is the
   authoritative value model; epochs/ranges are only an acceleration layer.
   This is the plan's single riskiest performance assumption and is de-risked
-  by a dedicated prototype (P0, §5) before the load/store ABI is designed.
+  by a dedicated prototype (P0, Â§5) before the load/store ABI is designed.
 - **PRX module loading is the overlay problem**, solved with the family's
   shipped machinery (psxrecomp overlay system, gcnrecomp `DYNAMIC-CODE.md`):
   content-keyed multi-candidate dispatch, per-block byte-range dependencies,
   relocation-neutral module templates specialized per loaded instance,
-  `static → gcc → tcc → interpreter` tiering with an isolated compiler worker.
+  `static â†’ gcc â†’ tcc â†’ interpreter` tiering with an isolated compiler worker.
 - **Decoders seed coverage; the interpreter floor grows it.** One Allegrex
   decoder (two CPU profiles: main, ME) shared by recompiler, validator, and
   interpreter. Coverage seeds from module export/import metadata, NID
-  databases, uOFW, and SDK signatures — routed through one classifier with a
+  databases, uOFW, and SDK signatures â€” routed through one classifier with a
   three-tier authority model. Dispatch misses run on the interpreter floor,
   which harvests validated basic blocks and edges into next-regen seeds under
   a PROMOTE / AUTHORIZE / INVESTIGATE triage.
@@ -63,12 +64,12 @@ BOOT_RECOVERY documents the canonical command and evidence contract.
 
 ---
 
-## 1. Lineage — what we inherit, and from where
+## 1. Lineage â€” what we inherit, and from where
 
 | Source | What PSPrecomp takes |
 |---|---|
-| `psxrecomp` (core reference, `F:\Projects\psxrecomp\psxrecomp`) | Repo topology (shared core framework + thin per-game repos); recompiler/runtime split; PC→block execution model; `_full.c`/`_dispatch.c` output shape; seed-driven BFS discovery with StrictTranslator hard-fail; `switch`-on-live-register jump tables with `call_by_address` default; dirty-RAM interpreter scope; overlay capture/compile/dispatch; codegen-hash cache invalidation; TCP debug server + ring doctrine; faithful-timing plan; CLAUDE.md constitution (no stubs, never edit generated code, no printf, two independent oracle processes, three sources of truth) |
-| `recomp-template` | PRINCIPLES.md constitution; DISCOVERY-ALIASING.md (MIPS boundary evidence, interior-entry → overlapping alias, one classifier, orphans stay interpreted); DIFFERENTIAL-COSIMULATION.md (five requirements, four validation gates, minimal protocol); DIVERGENCE-INSTRUMENTS.md (three-ring stack); ENHANCEMENTS.md (opt-in, byte-identical off); platform-folder house style and naming conventions |
+| `psxrecomp` (core reference, `F:\Projects\psxrecomp\psxrecomp`) | Repo topology (shared core framework + thin per-game repos); recompiler/runtime split; PCâ†’block execution model; `_full.c`/`_dispatch.c` output shape; seed-driven BFS discovery with StrictTranslator hard-fail; `switch`-on-live-register jump tables with `call_by_address` default; dirty-RAM interpreter scope; overlay capture/compile/dispatch; codegen-hash cache invalidation; TCP debug server + ring doctrine; faithful-timing plan; CLAUDE.md constitution (no stubs, never edit generated code, no printf, two independent oracle processes, three sources of truth) |
+| `recomp-template` | PRINCIPLES.md constitution; DISCOVERY-ALIASING.md (MIPS boundary evidence, interior-entry â†’ overlapping alias, one classifier, orphans stay interpreted); DIFFERENTIAL-COSIMULATION.md (five requirements, four validation gates, minimal protocol); DIVERGENCE-INSTRUMENTS.md (three-ring stack); ENHANCEMENTS.md (opt-in, byte-identical off); platform-folder house style and naming conventions |
 | `ndsrecomp` | Dual-CPU scheduler rules: two cores, one scheduler, resync at every cross-CPU boundary, never sync by frame, never pause/step to compare; per-CPU call-return stacks; preempt at backward branches; firmware symbol-import pipeline from a reassembly/decomp |
 | `gcnrecomp` | `docs/DYNAMIC-CODE.md`: Layer A/B split; identity is content not address; capture from execution-time visible bytes; the CALL CONTRACT (never surface a call as bare `pc = target`); next-dispatch-only promotion; libtcc in-process backend concepts; "recompiled boot ROM runs the native system menu" milestone template |
 | `segagenesisrecomp` | Interpreter floor reuses the recompiler's own decoder (parity by construction); stack-neutral framed-capsule entry; miss-driven coverage harvesting; two-pairing cosim split (recompiler-vs-interpreter bit-exact; runner-vs-oracle visible-surface) with documented blind spots; dev-only oracle licensing separation enforced by build audit; per-game facts only through spec/layout tables |
@@ -77,41 +78,41 @@ BOOT_RECOVERY documents the canonical command and evidence contract.
 | `n64recomp` | `COVERAGE.md` as the MIPS decoder checklist (LL/SC, SYNC/CACHE, traps, FPU rounding/FCSR, alias-ID hazards); `FRAGMENT_TIERS.md` shadow-diff promotion gate; re-JIT-from-manifest (never blob-reload) persistence |
 | `cdirecomp` | Recompile-the-OS model: kernel state lives in guest RAM written by recompiled kernel code; syscalls dispatch into the recompiled kernel; module inventory with header parity as a boot gate |
 | `xboxrecomp` | The postmortem: HLE-first + game-first fails at the kernel interface; independent oracle before frame debugging; one-question-one-file doc discipline |
-| External (PSP ecosystem) | **uOFW** (6.60 kernel decompilation: names, structures, boot chain, loader semantics — annotation authority, not execution authority); **pspautotests** (hardware-derived expected outputs; first-class test input); **JPCSP LLE** (documented 6.61 firmware boot incl. optional pre-IPL — boot-sequence/MMIO-ordering oracle); **PPSSPP** (visible-surface oracle + VFPU hardware-test corpus); **PSPLink + real hardware** (the tie-breaking oracle); libkirk lineage (clean-room crypto) |
-| Retired approaches (do not re-tread) | sljit second-native-codegen (psxrecomp: retired for bundled tcc); in-process statically-linked emulator oracle (snesrecomp: retired for external frontend); whole-RAM frame diffs vs a timing-dissimilar oracle (snesrecomp: too confounded); seeding interior addresses as function entries (template: broke shipped games); interpreter-as-primary-engine (psxrecomp v1–v3); JPCSP-style no-op D-cache (insufficient for a recompiler whose code cache depends on instruction visibility) |
+| External (PSP ecosystem) | **uOFW** (6.60 kernel decompilation: names, structures, boot chain, loader semantics â€” annotation authority, not execution authority); **pspautotests** (hardware-derived expected outputs; first-class test input); **JPCSP LLE** (documented 6.61 firmware boot incl. optional pre-IPL â€” boot-sequence/MMIO-ordering oracle); **PPSSPP** (visible-surface oracle + VFPU hardware-test corpus); **PSPLink + real hardware** (the tie-breaking oracle); libkirk lineage (clean-room crypto) |
+| Retired approaches (do not re-tread) | sljit second-native-codegen (psxrecomp: retired for bundled tcc); in-process statically-linked emulator oracle (snesrecomp: retired for external frontend); whole-RAM frame diffs vs a timing-dissimilar oracle (snesrecomp: too confounded); seeding interior addresses as function entries (template: broke shipped games); interpreter-as-primary-engine (psxrecomp v1â€“v3); JPCSP-style no-op D-cache (insufficient for a recompiler whose code cache depends on instruction visibility) |
 
 ---
 
-## 2. Platform brief — what PSP is, from a recompiler's seat
+## 2. Platform brief â€” what PSP is, from a recompiler's seat
 
-**CPU (main): Allegrex** — MIPS32r2-generation core, 32-bit little-endian,
-1–333 MHz software-set. Standard MIPS32 base + Allegrex extras (`ins`/`ext`,
+**CPU (main): Allegrex** â€” MIPS32r2-generation core, 32-bit little-endian,
+1â€“333 MHz software-set. Standard MIPS32 base + Allegrex extras (`ins`/`ext`,
 `seb`/`seh`, `wsbh`, `bitrev`, `clz`/`clo`, `min`/`max`, `madd`/`msub`,
-`rotr`/`rotrv`), branch-likely forms, **no TLB** (fixed segment translation —
+`rotr`/`rotrv`), branch-likely forms, **no TLB** (fixed segment translation â€”
 n64lle's TLB/ERET burden does not apply). COP0 exceptions/interrupts with
 EPC/Cause.BD/EXL/EBase semantics and a syscall-table control register;
 kernel/user privilege split. LL/SC reservation.
 
-**Caches — NOT optional modeling.** 16 KB I-cache + 16 KB D-cache per CPU
-(main and ME each have their own). Cached (0x8…), uncached (0xA…), and user
+**Caches â€” NOT optional modeling.** 16 KB I-cache + 16 KB D-cache per CPU
+(main and ME each have their own). Cached (0x8â€¦), uncached (0xAâ€¦), and user
 segment views alias the same physical memory but are **not coherent**: dirty
 D-cache lines are invisible to DMA/GE/KIRK/ME until written back; device
 writes are invisible through valid cached lines until invalidated; I-fetch
 does not see D-side writes until the I-cache maintenance runs. Firmware and
 games contain explicit `cache` maintenance loops and depend on these
-semantics — including the deterministic "stale read" behaviors. See D3.
+semantics â€” including the deterministic "stale read" behaviors. See D3.
 
-**FPU (COP1)** — single-precision, 32 FPRs, faithful FCSR rounding/flush
+**FPU (COP1)** â€” single-precision, 32 FPRs, faithful FCSR rounding/flush
 semantics required (games change rounding modes at runtime).
 
-**VFPU (COP2, main CPU only)** — 128 single-precision registers as 4×4
+**VFPU (COP2, main CPU only)** â€” 128 single-precision registers as 4Ã—4
 matrices; per-operand prefix modifiers (`vpfxs`/`vpfxt`/`vpfxd`) that are
 **architected state** (an interrupt can land between a prefix producer and
 its consumer); transcendentals with non-IEEE hardware-table results, still
 being reverse-engineered (PPSSPP hardware-test corpus is the best source and
 is explicitly incomplete). Per-thread lazy VFPU context save/restore.
 
-**Media Engine (ME)** — a second Allegrex-class core with a **distinct CPU
+**Media Engine (ME)** â€” a second Allegrex-class core with a **distinct CPU
 profile**: COP1 yes, VFPU no, three ME-specific instructions
 (`mtvme`/`mfvme` + debug), a VME register bank, its own interrupt/reset
 behavior, its own caches, 2 MB local eDRAM, attached media hardware. Firmware
@@ -120,7 +121,7 @@ infrastructure (decoder framework, emitter, interpreter, scheduler API) but
 needs its own decoder profile, context layout, exception vectors, memory
 view, and reset path.
 
-**GE (Graphics Engine)** — fixed-function display-list GPU: list fetch with
+**GE (Graphics Engine)** â€” fixed-function display-list GPU: list fetch with
 BASE/OFFSET, JUMP/CALL/RET, SIGNAL/FINISH/END, stall address, interrupts;
 reads command lists and textures from physical RAM/VRAM (not through CPU
 caches); renders into 2 MB VRAM eDRAM (0x04000000, with non-trivial mirror
@@ -128,28 +129,28 @@ mappings). Display controller scans out independently at ~59.94 Hz.
 
 **Memory map (physical):** 16 KB scratchpad @ 0x00010000; 2 MB VRAM @
 0x04000000; main RAM @ 0x08000000 (32 MB on 01g: kernel low 8 MB, user
-24 MB; later models 64 MB — out of scope, see D0); MMIO @ 0x1C000000+;
+24 MB; later models 64 MB â€” out of scope, see D0); MMIO @ 0x1C000000+;
 boot ROM @ 0x1FC00000.
 
-**Kernel & modules** — the OS is a set of **PRX modules** (relocatable ELF
+**Kernel & modules** â€” the OS is a set of **PRX modules** (relocatable ELF
 with `.rodata.sceModuleInfo`, `.lib.ent`/`.lib.stub` export/import tables,
 NID-hashed symbols). The loader supports nonstandard relocation sections
 **and the compressed `PT_PRX_RELOC2` format**; relocations reference an
 address segment and an offset/base segment (a segment-base *vector*, not one
-scalar), with HI16/LO16 carry/pairing semantics. User→kernel crossings are
+scalar), with HI16/LO16 carry/pairing semantics. Userâ†’kernel crossings are
 real `syscall` COP0 exceptions through the guest syscall table; the loader
-patches import stubs at link time. Boot: pre-IPL ROM → IPL → loadcore loads
+patches import stubs at link time. Boot: pre-IPL ROM â†’ IPL â†’ loadcore loads
 the early kernel chain through `init.prx`; Init then consumes the model's
 `pspbtcnf` boot profile and loads everything else. Firmware modules on
 flash0 are KIRK-encrypted; PRX decryption has multiple tag/format-dependent
 paths.
 
-**Crypto: KIRK** — hardware crypto engine (AES, SHA-1, ECDSA, key
+**Crypto: KIRK** â€” hardware crypto engine (AES, SHA-1, ECDSA, key
 derivation) with DMA and interrupts, used for module decryption, savedata,
 UMD auth. Clean-room implementations exist (libkirk lineage). A device in
 the runtime; decryption runs over the user's own dump bytes.
 
-**Other devices** — system timers, interrupt controller, DMACplus, audio
+**Other devices** â€” system timers, interrupt controller, DMACplus, audio
 output channels, UMD drive (ISO9660 via real fs drivers), Memory Stick
 (real fatms driver over a host-backed image), power/RTC/GPIO/display
 controller. Wi-Fi/USB-host: device-level "not present" states.
@@ -160,7 +161,7 @@ ground truth (uOFW decompilation, NID databases, pspautotests with
 hardware-derived expectations, JPCSP's documented LLE boot, PSPSDK, 20 years
 of homebrew RE); cheap real hardware with a debug channel (PSPLink).
 
-**What makes it hard:** cross-agent cache visibility (CPU↔DMA↔GE↔ME) — the
+**What makes it hard:** cross-agent cache visibility (CPUâ†”DMAâ†”GEâ†”ME) â€” the
 #1 diagnosability risk; firmware scale (uOFW's core-through-Init milestone
 alone is substantial and incomplete); loader/linker mutation (compressed
 relocations, patched stubs); the ME's sparse documentation; GE correctness
@@ -192,8 +193,8 @@ runtime KIRK device, over the user's bytes) and statically recompiled like
 any guest code. Kernel state lives in guest RAM written by recompiled kernel
 code (cdirecomp model). There is no per-NID HLE shim layer in the baseline.
 
-**Boot handoff — named honestly: an HLE bootstrap around an LLE kernel.**
-Default boot synthesizes the IPL→kernel handoff state via a clean-room
+**Boot handoff â€” named honestly: an HLE bootstrap around an LLE kernel.**
+Default boot synthesizes the IPLâ†’kernel handoff state via a clean-room
 transform over the user's own firmware files. Every seeded item is
 explicitly listed, provenanced, model/firmware-versioned, and forbidden from
 containing post-decryption kernel snapshots. The full pre-IPL/IPL/NAND boot
@@ -207,23 +208,23 @@ block the default path.
 
 A faithful HLE tier MAY later sit on top exactly as psxrecomp's
 `bios_hle.c` does (real guest structures, always-falls-through,
-oracle-checked, off-switch = byte-identical build) — only after the LLE
+oracle-checked, off-switch = byte-identical build) â€” only after the LLE
 baseline works, never to reach a milestone.
 
-### D2. Execution model: PC→block dispatch, three tiers
+### D2. Execution model: PCâ†’block dispatch, three tiers
 psxrecomp's model (MIPS is PC-keyed and JIT-friendly; snesrecomp's
 host-stack model explicitly rejected). Tier order at every dispatch:
 
-1. **Static (AOT)** — firmware boot set + observed-layout game modules.
-2. **Native shard** — runtime-materialized code compiled in the background
+1. **Static (AOT)** â€” firmware boot set + observed-layout game modules.
+2. **Native shard** â€” runtime-materialized code compiled in the background
    by gcc (dev) / bundled tcc (shipping, toolchain-free). **The compiler
    runs in an isolated worker process** (resource/time limits, read-only
    input, temp output, validation, atomic rename into cache, W^X mapping in
-   the runtime — guest-derived bytes drive a native compiler; that is a
+   the runtime â€” guest-derived bytes drive a native compiler; that is a
    security and determinism boundary). Promotion happens **only at
    deterministic dispatch boundaries**; background completion time must
    never change guest-visible timing.
-3. **Interpreter** — the correctness floor for runtime-materialized code not
+3. **Interpreter** â€” the correctness floor for runtime-materialized code not
    yet covered. Loud on anything unimplemented. Worst case slow, never wrong.
 
 **Artifact identity is BLAKE3** (or SHA-256) over: exact code bytes, entry
@@ -234,8 +235,8 @@ precedes every activation of persisted native code. Persistence is
 re-compile-from-manifest, never blob reload (n64recomp lesson).
 
 One C emitter, no second native codegen (sljit retirement lesson).
-`Compiled ≠ Registered, Emitted ≠ Callable`. The cross-engine **call
-contract** (gcnrecomp §6) carries the full state a crossing needs:
+`Compiled â‰  Registered, Emitted â‰  Callable`. The cross-engine **call
+contract** (gcnrecomp Â§6) carries the full state a crossing needs:
 pc / next_pc / delay-slot state; HI/LO; LL/SC reservation; COP0 incl. EPC,
 ErrorEPC, Cause, Status, EBase, syscall state; COP1 + FCSR; VFPU registers
 + control/prefix state; VME registers (ME); pending exception; retired
@@ -249,19 +250,19 @@ firmware behavior:
 
 ```
 Physical RAM
-├── Main CPU D-cache   (line data + tag + valid + dirty)
-├── Main CPU I-cache   (visibility state)
-├── ME   D-cache       (line data + tag + valid + dirty)
-├── ME   I-cache       (visibility state)
-├── Uncached aliases   → physical RAM directly
-└── DMA / GE / KIRK / bus masters → physical RAM directly
+â”œâ”€â”€ Main CPU D-cache   (line data + tag + valid + dirty)
+â”œâ”€â”€ Main CPU I-cache   (visibility state)
+â”œâ”€â”€ ME   D-cache       (line data + tag + valid + dirty)
+â”œâ”€â”€ ME   I-cache       (visibility state)
+â”œâ”€â”€ Uncached aliases   â†’ physical RAM directly
+â””â”€â”€ DMA / GE / KIRK / bus masters â†’ physical RAM directly
 ```
 
 Required semantics (cycle-accurate replacement timing NOT required):
 - Dirty D-lines invisible to devices until writeback (explicit op or
   eviction); invalidate without unintended writeback; writeback-invalidate
   ordering.
-- Device writes invisible through valid cached lines until invalidate —
+- Device writes invisible through valid cached lines until invalidate â€”
   including the deterministic "stale read after DMA without invalidate,"
   which is correct hardware behavior the model must NOT repair.
 - Executable writes invisible to I-fetch until I-cache maintenance;
@@ -274,8 +275,8 @@ Required semantics (cycle-accurate replacement timing NOT required):
 - Natural dirty eviction exists (geometry/replacement pinned by hardware
   microtests; an infinite sparse line map is a stopgap only).
 
-**Epochs/ranges are an acceleration layer only** — stale-shard discovery,
-dirty-page summaries, native-code invalidation, provenance — never the value
+**Epochs/ranges are an acceleration layer only** â€” stale-shard discovery,
+dirty-page summaries, native-code invalidation, provenance â€” never the value
 model for an individual cached load. JPCSP's no-op D-cache is explicitly
 NOT a precedent for us: our code cache depends on instruction visibility.
 
@@ -285,12 +286,12 @@ paths for scratchpad/VRAM/MMIO/uncached, cache-aware bulk helpers for
 memcpy/memset idioms, block-level slow-path exit on line-crossing access.
 An optional later "protocol-fast" mode may relax the model per-region but
 never replaces the strict model as correctness oracle. **Performance of
-this design is validated by prototype P0 (§5) before the load/store ABI is
+this design is validated by prototype P0 (Â§5) before the load/store ABI is
 frozen.**
 
 The store path also carries: line-dirty marking, physical-generation bumps
 at writeback/DMA, instruction-visibility epoch bumps at I-cache ops, watch
-rings — faithful and boring (PRINCIPLES: never hide control-flow bugs in
+rings â€” faithful and boring (PRINCIPLES: never hide control-flow bugs in
 accessors).
 
 ### D4. PRX modules: relocation-neutral templates, specialized instances
@@ -299,23 +300,23 @@ guest writes. The recompiler side is a two-stage design:
 
 ```
 Original PRX
-  → ModuleTemplate (relocation-neutral, durable):
+  â†’ ModuleTemplate (relocation-neutral, durable):
       decoded instructions, CFG + entries, symbolic relocation expressions,
       segment-relative per-block byte dependencies, import/export metadata,
       template hash
-  → ModuleInstance (created by the real loader at runtime):
+  â†’ ModuleInstance (created by the real loader at runtime):
       segment_base[N] + sizes, relocation result, import-binding epoch,
       text-visibility epoch, post-relocation bytes
-  → layout-specialized native artifact (validated against exact
+  â†’ layout-specialized native artifact (validated against exact
       post-relocation instruction bytes at activation)
 ```
 
 - **`PT_PRX_RELOC2` (compressed relocations) is first-class from day one**;
   HI16/LO16 resolution reproduces loader ordering and carry/pairing
-  semantics. One scalar load base is NOT sound — segments relocate as a
+  semantics. One scalar load base is NOT sound â€” segments relocate as a
   vector.
-- **Three mutation classes with separate epochs:** relocation →
-  import/export linking + syscall-stub patching → true self-modification.
+- **Three mutation classes with separate epochs:** relocation â†’
+  import/export linking + syscall-stub patching â†’ true self-modification.
   A module is never blacklisted for loader-patched stubs; only pages that
   keep changing after a stable linked epoch blacklist to the interpreter.
 - **Layer B (AOT) is a guarded specialization, primary for:** the
@@ -323,13 +324,13 @@ Original PRX
   (canonical addresses observed from the canonical boot trace), and the
   game's own EBOOT/PRXs at their observed layout. Activation requires exact
   match on machine profile, module identity, segment-base vector,
-  post-relocation bytes, binding epoch, CPU profile, codegen ABI. Mismatch →
+  post-relocation bytes, binding epoch, CPU profile, codegen ABI. Mismatch â†’
   re-specialize from the template or fall to the interpreter.
   **Firmware-wide AOT is a cache-prewarming step** over the canonical boot
   trace, not a correctness dependency on addresses.
 - **Layer A (runtime)**: capture the bytes **visible to that CPU's
   instruction fetch at first dispatch** (not DMA-landing bytes; relocation
-  happens after landing — gcnrecomp's documented bug), keyed by content;
+  happens after landing â€” gcnrecomp's documented bug), keyed by content;
   multi-candidate chains per PC; per-block byte-range + visibility-epoch
   dependencies (reachable-range CRC alone can miss late-discovered indirect
   paths); background shard compile; next-dispatch promotion. DMA that
@@ -338,9 +339,9 @@ Original PRX
 
 ### D5. Syscalls remain guest exceptions
 A `syscall` instruction is never lowered to `call_nid(...)`. The compiled
-tier enters the real COP0 exception path — syscall code, EPC, Cause.BD for
+tier enters the real COP0 exception path â€” syscall code, EPC, Cause.BD for
 delay slots, EXL/BEV/EBase, privilege and interrupt state, the guest syscall
-table, the real kernel dispatcher and wrappers — which eventually reaches
+table, the real kernel dispatcher and wrappers â€” which eventually reaches
 the recompiled kernel export. (JPCSP's LLE path models exactly this;
 transcribe the semantics.) Exceptions and interrupts are deliverable at
 instruction boundaries in every tier.
@@ -357,24 +358,24 @@ with authority tiers:
   jump-table elements. (Never walk roots; never registered without further
   evidence.)
 
-Module metadata is authoritative for exports/imports/metadata — NOT for all
+Module metadata is authoritative for exports/imports/metadata â€” NOT for all
 function boundaries (text segments also contain stubs, linking structures,
 embedded data). NID databases, uOFW names, and FLIRT signatures are
 annotation/inference sources, never execution authority. Interior entries
 become overlapping aliases (grouped shared-body emission) and are legal
-block roots — execution never depends on the function classifier. Jump
+block roots â€” execution never depends on the function classifier. Jump
 tables emit `switch` on the live register with `call_by_address` default.
 MIPS boundary evidence transfers verbatim from the template (`jr $ra` at
-A−8, `addiu sp,sp,-N` prologue not in a delay slot, region starts).
+Aâˆ’8, `addiu sp,sp,-N` prologue not in a delay slot, region starts).
 
-**Decoder gates (three levels):** (1) static inventory — every undecodable
+**Decoder gates (three levels):** (1) static inventory â€” every undecodable
 word in executable segments recorded, tolerated as possible embedded data
-when no authoritative edge reaches it; (2) authoritative-CFG — every
+when no authoritative edge reaches it; (2) authoritative-CFG â€” every
 instruction reachable from authoritative/high-confidence edges decodes with
-zero holes; (3) runtime — an unknown executed instruction is an immediate
+zero holes; (3) runtime â€” an unknown executed instruction is an immediate
 fatal diagnostic (PC, module+segment, raw word, edge provenance, CPU
 profile, post-relocation digest, last executable-memory writer, I-visibility
-epoch). Canonical round-trip: word → decoded → canonical re-encoding, with
+epoch). Canonical round-trip: word â†’ decoded â†’ canonical re-encoding, with
 alias normalization. A second decoder (PPSSPP/JPCSP) used for differential
 audit only.
 
@@ -383,7 +384,7 @@ The floor reuses the recompiler's decoder per CPU profile (parity by
 construction) and mirrors emitter semantics per-op. Stack-neutral
 framed-capsule entry. On a dispatch miss it executes the missed code and
 **harvests exact basic blocks and outgoing edges** (validated
-independently — NOT "balanced call subtrees": PSP callbacks, exceptions,
+independently â€” NOT "balanced call subtrees": PSP callbacks, exceptions,
 tail calls, scheduler switches, and nonlocal exits make subtree balance
 brittle). Clean, validated blocks feed PROMOTE; targets that already exist
 elsewhere need AUTHORIZE; bailed/unsafe executions go to INVESTIGATE and
@@ -400,22 +401,22 @@ branches. The ME is a **distinct CPU profile** (D2/D6 tables): shared
 decoder framework/emitter/interpreter/scheduler API; its own decode profile
 (`mtvme`/`mfvme`/debug ops, VME register bank, no VFPU), context layout,
 exception vectors, caches (D3), memory view, reset path. The ME firmware
-image is runtime-materialized code through the standard D4 pipeline — no
+image is runtime-materialized code through the standard D4 pipeline â€” no
 special recompilation path. ME bring-up may need a skeleton before M5 if
 the stock boot profile initializes ME hardware.
 
 ### D9. VFPU/FPU: architected prefix state; transcribe the hardware
-- Prefix state (`vpfxs/t/d`) is **architected state at all times** — the
+- Prefix state (`vpfxs/t/d`) is **architected state at all times** â€” the
   normal path reads/writes the VFPU control registers in the CPU context.
   Folding a prefix into its consumer is an optimization legal only when the
   translator proves producer and consumer share one compiled block with no
   intervening branch/exception/debug/cosim boundary (PPSSPP's JIT flushes
-  "uneaten prefixes" at block exits — same conclusion). Interrupts land
+  "uneaten prefixes" at block exits â€” same conclusion). Interrupts land
   between the pair; plan for it.
 - Per-thread lazy VFPU context ownership/save-restore modeled; initial
   matrix contents not assumed defined.
 - Transcendentals: hardware-test-derived helpers with **versioned** result
-  tables/algorithms — the PPSSPP corpus is the best source and explicitly
+  tables/algorithms â€” the PPSSPP corpus is the best source and explicitly
   incomplete; undefined bits masked only where hardware tests prove them
   undefined. New hardware test vectors via PSPLink when gaps surface.
 - Scalar COP1: bit-faithful helper layer, explicit FCSR rounding and
@@ -439,11 +440,11 @@ boundaries (D3).
 Firmware + game text is far too large for single-TU emission (the
 segagenesisrecomp scaling gap, fixed up front):
 - **Build-time:** one TU per module (large modules split at function
-  boundaries into ~1–2 MB TUs), unified dispatch TU, layout TU; parallel
+  boundaries into ~1â€“2 MB TUs), unified dispatch TU, layout TU; parallel
   compilation; `write_if_changed`; `-Wa,-mbig-obj` on MinGW.
 - **Runtime:** Layer A shards per captured region through the isolated
   compiler worker (D2), cache keyed
-  `cache/<game>/<compiler>/<arch-abi>/cg<N>_<hash>/…` with the machine
+  `cache/<game>/<compiler>/<arch-abi>/cg<N>_<hash>/â€¦` with the machine
   profile in the key; coverage manifests (portable, contributable) separate
   from derived binaries.
 - **Codegen-hash staleness guard everywhere:** emitter sources hashed into
@@ -456,8 +457,8 @@ segagenesisrecomp scaling gap, fixed up front):
   n64lle port-collision note heeded).
 - Always-on rings from boot: frame ring; **syscall + module-event ring**
   (every syscall dispatch and module load/relocate/link/unload with NID
-  resolution — the PSP analog of the BIOS-call ring); MMIO ring; IRQ-raise
-  choke-point ring (`raise_irq(source, detail)`); **ME↔main handoff ring**;
+  resolution â€” the PSP analog of the BIOS-call ring); MMIO ring; IRQ-raise
+  choke-point ring (`raise_irq(source, detail)`); **MEâ†”main handoff ring**;
   **cache-op/visibility-epoch ring**; dispatch-miss ring; last-writer
   provenance on watched words. Probes query windows; nothing arms at probe
   time; pause/step never used to sync observers.
@@ -474,9 +475,9 @@ segagenesisrecomp scaling gap, fixed up front):
 | PPSSPP via `pspref` frontend (dev-only, GPL-separated) | user-visible API behavior, GE streams, frames, audio | kernel RAM/layout/timing (HLE fiction) |
 | JPCSP LLE, after `docs/JPCSP_ORACLE.md` qualification | boot sequence, MMIO-ordering leads, module topology | final hardware truth, cache/timing, or unmarked HLE substitutions (mixed LLE/HLE, esp. ME codecs) |
 | uOFW | names, structures, control-flow hypotheses | completeness/exact behavior |
-| Real PSP over PSPLink | ISA, caches, VFPU, GE, kernel semantics, timing — the tie-breaker | easy whole-system introspection |
+| Real PSP over PSPLink | ISA, caches, VFPU, GE, kernel semantics, timing â€” the tie-breaker | easy whole-system introspection |
 
-- **Oracle posture — emulator-first, hardware-triggered.** Independence is
+- **Oracle posture â€” emulator-first, hardware-triggered.** Independence is
   satisfied from day one by two independently-authored emulators run as
   local processes (PPSSPP; JPCSP, Java present). Hardware-derived ground truth
   for represented cases is frozen into the corpora in hand (pspautotests
@@ -486,10 +487,10 @@ segagenesisrecomp scaling gap, fixed up front):
   `docs/HARDWARE_ORACLE.md` is the sole readiness, queue, blocking-scope, and
   ask-again status source. The independence
   trap still applies to cosim: interpreter-vs-compiled agreement proves the
-  two engines match, NOT that they are right — a qualified external oracle
+  two engines match, NOT that they are right â€” a qualified external oracle
   is what catches a shared error.
 - **pspautotests is a first-class input** (hardware-derived expected
-  outputs — 433 `.expected` files, payloads prebuilt as `.prx`); its
+  outputs â€” 433 `.expected` files, payloads prebuilt as `.prx`); its
   CPU-class payloads run in a bare-metal harness pre-kernel (see M0), then
   through compiled/cosim at M1.
 - **Jpcsp is fetched, not yet qualified.** Its built-in headless autotest path
@@ -504,7 +505,7 @@ segagenesisrecomp scaling gap, fixed up front):
   mask.
 - PPSSPP comparison is narrow: test-owned buffers, relocated module bytes,
   import/export resolution, GE command streams, explicit API outputs,
-  frame/audio streams — never arbitrary user RAM by write order.
+  frame/audio streams â€” never arbitrary user RAM by write order.
 - Cosim hard gate is **structured field comparison + strong incremental
   hash over dirty memory**; FNV only as a quick diagnostic checksum.
 - GE dump replay is a permanent test interface: one captured command stream
@@ -528,7 +529,7 @@ segagenesisrecomp scaling gap, fixed up front):
 ## 4. What we will NOT do
 
 - **No HLE-first.** No per-NID sceKernel shims as baseline; no
-  `call_nid()` syscall lowering. (xboxrecomp + psxrecomp v1–v3 postmortems.)
+  `call_nid()` syscall lowering. (xboxrecomp + psxrecomp v1â€“v3 postmortems.)
 - **No stubs, ever.** Stub-lint is a hard build gate from M0.
 - **No second native codegen** (sljit-class). One C emitter; tcc is the
   toolchain-free tier.
@@ -547,21 +548,21 @@ segagenesisrecomp scaling gap, fixed up front):
 
 ---
 
-## 5. P0 — the de-risk prototype (before any ABI freeze)
+## 5. P0 â€” the de-risk prototype (before any ABI freeze)
 
 **The single riskiest assumption:** that exact PSP cache visibility can be
 made cheap enough for every recompiled memory access (or safely compressed
 into choke points). It underlies relocation, code discovery, native-code
 invalidation, DMA/KIRK/GE visibility, ME handoff, self-modifying code,
-cosim comparison, and scheduler boundaries — and has no working precedent
+cosim comparison, and scheduler boundaries â€” and has no working precedent
 (JPCSP no-ops it).
 
-**P0: cache-coherency crucible** — a standalone harness with: main-CPU and
+**P0: cache-coherency crucible** â€” a standalone harness with: main-CPU and
 ME executors (cached/uncached), physical RAM, a strict line-accurate
 reference cache, a candidate optimized fast-path cache, synthetic DMA and
 GE-fetch agents, a cache-op executor, a randomized trace generator, and a
-per-observation differential checker. Trace coverage: cached write → device
-read before/after writeback; device write → cached read before/after
+per-observation differential checker. Trace coverage: cached write â†’ device
+read before/after writeback; device write â†’ cached read before/after
 invalidate; dirty-line vs device-write overlap; main+ME caching the same
 line; mixed cached/uncached same-address; partial-line multi-agent writes;
 conflict/capacity eviction; D-writeback with absent/delayed I-invalidate;
@@ -572,7 +573,7 @@ before a differing observation. Benchmarks on realistic kernel idioms
 (memcpy/memset, context save/restore, relocation loops, GE list building,
 audio rings, ME mailboxes). **The emitted load/store ABI is designed from
 P0's winner.** Runner-up risk (MMIO/bootstrap breadth for real Init) is
-tractable — JPCSP demonstrates firmware boot; P0 has no precedent.
+tractable â€” JPCSP demonstrates firmware boot; P0 has no precedent.
 
 ---
 
@@ -580,63 +581,63 @@ tractable — JPCSP demonstrates firmware boot; P0 has no precedent.
 
 No partial credit. Every gate is observable through the debug surface.
 
-- **P0 — Cache crucible** (§5; may overlap M0). *Gate: fast-path cache
+- **P0 â€” Cache crucible** (Â§5; may overlap M0). *Gate: fast-path cache
   model differentially proven against the strict model; load/store ABI
   chosen from measurements.*
-- **M0 — Machine profile + executable specification.** Locked 01g/6.61
+- **M0 â€” Machine profile + executable specification.** Locked 01g/6.61
   profile (D0); physical memory map; functional I/D caches + uncached
   aliases (D3); COP0 exceptions, delay slots, LL/SC; main and ME ISA
   profiles; strict decoder with the three-level gate (D6); bare-metal test
-  harness. *Gate: interpreter passes the CPU-class hardware corpus —
+  harness. *Gate: interpreter passes the CPU-class hardware corpus â€”
   pspautotests cpu_alu, lsu, fpu, raw vfpu, and hardware-valid dynamic-code
-  sequences — plus custom CP0/delay-slot/cache-visibility/LLSC suites. The
+  sequences â€” plus custom CP0/delay-slot/cache-visibility/LLSC suites. The
   pspautotests icache case is a separate emulator/JIT compatibility gate
   because its inventory says it does not work on a real PSP. All
   authoritative-CFG and executed firmware instructions decode holelessly;
   embedded data inventoried, not misclassified.*
-- **M1 — Recompiler parity.** The same corpus through the compiled tier;
+- **M1 â€” Recompiler parity.** The same corpus through the compiled tier;
   interpreter/compiled cycle-keyed lockstep (structured field diff +
   incremental dirty-memory hash); delay-slot exception tests; FCSR + VFPU
   prefix tests; cache-visibility tests; fault injection. No firmware boot
   dependency. *Gate: all four cosim validation gates pass; zero divergence
   over the corpus.*
-- **M1.5 — Bootstrap + KIRK.** KIRK command/DMA/interrupt tests; PRX
-  tag/layout/decompression corpus (multiple decryption paths — "KIRK works"
-  ≠ one AES command); dump manifest tooling; synthetic handoff checkpoint
+- **M1.5 â€” Bootstrap + KIRK.** KIRK command/DMA/interrupt tests; PRX
+  tag/layout/decompression corpus (multiple decryption paths â€” "KIRK works"
+  â‰  one AES command); dump manifest tooling; synthetic handoff checkpoint
   contract and, when optional inputs are present, full-boot differential (D1).
   *Gate: the synthetic path reaches the manifest-backed checkpoint; an
   enabled full-boot path also matches it field-for-field.*
-- **M2a — Core kernel.** The early chain (sysmem, loadcore, exceptionman,
+- **M2a â€” Core kernel.** The early chain (sysmem, loadcore, exceptionman,
   interruptman, threadman, dmacman, systimer, iofilemgr, memlmd,
-  modulemgr → init entry — the uOFW milestone chain; exact set derived from
+  modulemgr â†’ init entry â€” the uOFW milestone chain; exact set derived from
   the dump's pspbtcnf, never hardcoded). *Gate: idle thread scheduled;
   timer interrupt raised and serviced; real syscall exception round-trip;
   zero unexplained dispatch misses on the defined trace.* (pspautotests:
   intr/threads/sysmem/timers families.)
-- **M2b — Real Init profile.** Real Init parses the dump's boot
+- **M2b â€” Real Init profile.** Real Init parses the dump's boot
   configuration; every requested module loads or fails exactly as hardware
   (validated vs qualified, repeatable JPCSP-LLE boot traces + PSPLink; see
   `docs/JPCSP_ORACLE.md`). No VSH rendering
   requirement. *Gate: module load/fail sequence matches the oracle traces.*
-- **M3 — Real PRX lifecycle.** Homebrew PRX (plain ELF first) through the
+- **M3 â€” Real PRX lifecycle.** Homebrew PRX (plain ELF first) through the
   real loader: relocation (incl. PT_PRX_RELOC2) + stub linking validated;
   start/stop/unload/reload; same-address-different-content reuse; runtime
-  capture → isolated-worker shard compile → next-dispatch promotion;
+  capture â†’ isolated-worker shard compile â†’ next-dispatch promotion;
   mutation/quiescence tests. *Gate: loader/module pspautotests pass; floor
   coverage log empty on second run of the homebrew.*
-- **M4a — Display.** Display controller, scanout, vblank/hblank timing,
+- **M4a â€” Display.** Display controller, scanout, vblank/hblank timing,
   CPU-written framebuffer, swap. *Gate: framebuffer-blit homebrew renders;
   display pspautotests pass.*
-- **M4b — GE control plane.** List fetch, BASE/OFFSET, JUMP/CALL/RET,
+- **M4b â€” GE control plane.** List fetch, BASE/OFFSET, JUMP/CALL/RET,
   SIGNAL/FINISH/END, stall, interrupts, block/image transfer, clears.
   *Gate: GE list/callback/transfer tests pass; GE dump replay harness live.*
-- **M4c — Primitive conformance.** Untextured primitives, viewport/scissor,
+- **M4c â€” Primitive conformance.** Untextured primitives, viewport/scissor,
   clipping, depth/stencil. *Gate: exact framebuffer hashes vs hardware
   microtests.*
-- **M4d — Full software GE.** Textures/swizzle, CLUT, filtering,
+- **M4d â€” Full software GE.** Textures/swizzle, CLUT, filtering,
   blending/logic ops, fog/lighting, patches. *Gate: remaining gpu test
   categories; dump replay parity vs hardware buffers.*
-- **M4e — Core real VSH/XMB integration.** The locked profile's real VSH
+- **M4e â€” Core real VSH/XMB integration.** The locked profile's real VSH
   chain, resources/fonts, storage, controller and display/GE path execute on
   the interpreter-first LLE machine. *Gate: repeatable visible XMB boot,
   deterministic navigation, and homebrew launch/return through guest firmware.*
@@ -709,20 +710,20 @@ extending that completed homebrew transcript.
       `sceKernelCpuSuspendIntr` by returning a prior interrupt state. The next
       pinned no-frame frontier is PAF's `Kernel_Library` import index 0 / NID
       `0xa089eca4` (`sceKernelMemset`) after 30 more instructions.
-- **M5a — Commercial loader gate.** Encrypted commercial EBOOT accepted,
+- **M5a â€” Commercial loader gate.** Encrypted commercial EBOOT accepted,
   real decryption path, user entry reached, first syscall completes.
-- **M5b — First rendered commercial frame.** A title not requiring full ME
+- **M5b â€” First rendered commercial frame.** A title not requiring full ME
   media before rendering. *Gate: first in-game frame matches PPSSPP
   visible-surface + GE dump replay.* Thin per-game repos
   (`game.toml`, seeds, `psprecomp.pin`) begin here.
-- **M6a — ME foundation.** Reset/boot/halt/interrupts; ME firmware
-  execution through the standard pipeline; ME-specific opcodes; main↔ME
+- **M6a â€” ME foundation.** Reset/boot/halt/interrupts; ME firmware
+  execution through the standard pipeline; ME-specific opcodes; mainâ†”ME
   visibility + cache-maintenance tests; mailbox/event scheduling. (Skeleton
   earlier if the boot profile initializes ME hardware.)
-- **M6b — Audio + media.** Audio hardware, SAS, Atrac, MPEG, ME-assisted
+- **M6b â€” Audio + media.** Audio hardware, SAS, Atrac, MPEG, ME-assisted
   codec paths. *Gate: audio-stream hashes; in-game BGM + an FMV correct in
   a commercial title.*
-- **M7 — Optimization.** VFPU SSE lowering (cosim-gated), native GE
+- **M7 â€” Optimization.** VFPU SSE lowering (cosim-gated), native GE
   backend, larger scheduler quanta, cache fast paths, shipping runtime
   compilation. *Gate: sustained full-speed gameplay at native timing;
   dispatch misses zero across a full session.*
@@ -772,7 +773,7 @@ shapes.
 
 ## 8. Remaining risks & open questions
 
-### Parked 2026-08-01 — verified state, with 2026-08-09 burndown updates
+### Parked 2026-08-01 â€” verified state, with 2026-08-09 burndown updates
 
 Measured or read directly, not inferred. Recorded here because a later reader
 would otherwise have to rediscover each one.
@@ -787,7 +788,7 @@ would otherwise have to rediscover each one.
   and provisionally favours a block-lease design. The ABI in
   `compiled_runtime.h` today is the one-guarded-call-per-access baseline those
   benchmarks measure *against*. The admission tranches below added rows under
-  that ABI; they did not freeze it. §5's claim that the ABI "is designed from
+  that ABI; they did not freeze it. Â§5's claim that the ABI "is designed from
   P0's winner" describes intended sequencing that has not happened.
 - **One P0 trace class remains absent, and candidate ambiguity coverage is
   narrow.** The 2026-08-09 slice added transactional, pre-effect deoptimization
@@ -848,7 +849,7 @@ would otherwise have to rediscover each one.
   barrier: mutation testing shows removing it survives, because the
   attested-reason check already blocks every externally reachable path.
 - **Two decisions await a human.** `BREAK` in a branch delay slot is a
-  block-shape question, not missing machinery — the runtime already sets `EPC` to
+  block-shape question, not missing machinery â€” the runtime already sets `EPC` to
   the owning branch and `Cause.BD`. The 128-instruction block bound blocks one
   real, complete function whose terminal sits nine words past it; the window and
   the bound must move together.
@@ -860,8 +861,8 @@ would otherwise have to rediscover each one.
   rejection message, the prefix planner's growth cap and its `needs_more_words`
   arithmetic; `rooted_block_planner.cpp` in both the root and child window
   computations; and `tools/baremetal/block_topology_census.py` in Python, which
-  cannot share the C++ constant. It is **not** ABI-visible — neither
-  `PspCompiledBlockV1` nor `PspCompiledExitV1` carries an instruction count — so
+  cannot share the C++ constant. It is **not** ABI-visible â€” neither
+  `PspCompiledBlockV1` nor `PspCompiledExitV1` carries an instruction count â€” so
   this is a constant change, not a struct bump. Nothing in the emitter is sized
   per-instruction, so there is no overflow risk; generated functions simply get
   proportionally longer. Three tests pin it, including whole-corpus aggregate
@@ -871,33 +872,33 @@ would otherwise have to rediscover each one.
   Recorded so the decision is made against the real number rather than an
   intuition that it unlocks a class of functions.
 
-1. **P0 outcome unknown** — if no fast path survives the crucible, the
+1. **P0 outcome unknown** â€” if no fast path survives the crucible, the
    fallback is region-scoped strict modeling (scratchpad/kernel RAM strict,
    user RAM protocol-fast with deopt guards); that trade is decided by
    measurement, not assumption.
-2. **MMIO breadth before M2b** — the amount of device modeling real Init
+2. **MMIO breadth before M2b** â€” the amount of device modeling real Init
    demands is discovered, not known; JPCSP-LLE traces bound it. Mitigation:
    M2a is deliberately pre-Init.
-3. **VFPU spec gaps** — the corpus is incomplete; budget a PSPLink
+3. **VFPU spec gaps** â€” the corpus is incomplete; budget a PSPLink
    test-vector campaign when M1 prefix/denormal tests surface holes.
-4. **GE remains the long pole after M4b** — M4c/M4d are the elastic phases;
+4. **GE remains the long pole after M4b** â€” M4c/M4d are the elastic phases;
    scope-cut policy applies (test-subset rasterization first).
-5. **ME documentation sparsity** — real-hardware traces are the only
+5. **ME documentation sparsity** â€” real-hardware traces are the only
    trustworthy oracle for ME timing; keep ME work behind the standard
    pipeline so fidelity is incremental.
-6. **Savedata/DRM per-console material** — n64lle sanctioned exception
+6. **Savedata/DRM per-console material** â€” n64lle sanctioned exception
    (auto-pass computing honest values), each instance documented.
-7. **64 MB models / PSP Go / 6.60** — explicitly deferred (D0).
+7. **64 MB models / PSP Go / 6.60** â€” explicitly deferred (D0).
 
 ---
 
 ## 9. Reading list
 
-- Family: `psxrecomp/psxrecomp` — `docs/EXECUTION_MODEL.md`,
+- Family: `psxrecomp/psxrecomp` â€” `docs/EXECUTION_MODEL.md`,
   `docs/ARCHITECTURE.md`, `CLAUDE.md`, `docs/overlay-recompilation-design.md`,
   `docs/internal/COSIM_ORACLE.md`, `docs/internal/FAITHFUL_TIMING_PLAN.md`,
   `TCP_COMMANDS.md`; workspace `SLJIT.md` (retirement reasoning);
-  `recomp-template` — `PRINCIPLES.md`, `DISCOVERY-ALIASING.md`,
+  `recomp-template` â€” `PRINCIPLES.md`, `DISCOVERY-ALIASING.md`,
   `DIFFERENTIAL-COSIMULATION.md`, `DIVERGENCE-INSTRUMENTS.md`,
   `ENHANCEMENTS.md`, `NES/` (house style);
   `gcnrecomp/docs/DYNAMIC-CODE.md`; `n64recomp` `COVERAGE.md` +
@@ -915,7 +916,7 @@ would otherwise have to rediscover each one.
 
 ---
 
-## Appendix A — review provenance
+## Appendix A â€” review provenance
 
 External design review conducted 2026-07-13 in the ChatGPT "Recomp" project
 (two rounds, Extra High reasoning, web/GitHub-sourced). Round 1 identified
@@ -931,44 +932,44 @@ project's single riskiest, to be prototyped first.
 
 ---
 
-## Appendix B — Required inputs (Bill of Materials)
+## Appendix B â€” Required inputs (Bill of Materials)
 
 Everything the project consumes end-to-end, by source. Three classes:
-**[USER]** you must supply (physical/legal blocker — never committed);
+**[USER]** you must supply (physical/legal blocker â€” never committed);
 **[FETCH]** open-source, gathered into gitignored `refs/`;
 **[MAKE]** written or generated by us. Status as of 2026-07-13.
 
-### B.1 User-supplied blockers — the only things that gate progress
+### B.1 User-supplied blockers â€” the only things that gate progress
 
-- [x] **6.61 firmware — SATISFIED via the official Sony updater** (preferred
+- [x] **6.61 firmware â€” SATISFIED via the official Sony updater** (preferred
       over a console `flash0` dump: version-exact, model-agnostic, publicly
-      distributed). Source: `661.PBP` = "PSP™ Update ver 6.61" updater
+      distributed). Source: `661.PBP` = "PSPâ„¢ Update ver 6.61" updater
       (verified via PARAM.SFO). Extracted 2026-07-13 with `pspdecrypt` (see
       B.2) to `dumps/firmware661/out/` (gitignored, 456 files / 54 MB):
-  - [x] `F0/kd/*.prx` — 188 kernel modules. Boot-critical set all present
+  - [x] `F0/kd/*.prx` â€” 188 kernel modules. Boot-critical set all present
         (sysmem, loadcore, exceptionman, interruptman, threadman, dmacman,
         systimer, iofilemgr, `memlmd_01g`, modulemgr, init, `loadexec_01g`),
         plus `ge.prx`, `me_wrapper.prx`, UMD stack (isofs/umd9660/umdman/
         umdcache), media (mpeg*/sc_sascore/libatrac3plus).
-  - [x] `F0/kd/pspbtcnf.bin` — 01g boot config (+ per-model 02g–11g
+  - [x] `F0/kd/pspbtcnf.bin` â€” 01g boot config (+ per-model 02gâ€“11g
         variants). The M2 module list is derived from this, not hardcoded.
-  - [x] `PSARDUMPER/kkeys_nandipl_01g.bin` — per-model NAND IPL keys
+  - [x] `PSARDUMPER/kkeys_nandipl_01g.bin` â€” per-model NAND IPL keys
         (bonus; supports the opt-in full-boot path).
   - NOTE: the updater ships all models' per-model modules
-        (`display_01g`…`_11g`, `codec_01g`…, `memlmd_01g`…); we select the
+        (`display_01g`â€¦`_11g`, `codec_01g`â€¦, `memlmd_01g`â€¦); we select the
         `_01g` variants per D0. VSH/font/data dirs are present but empty in
         the updater (user-config; synthesized, not needed for LLE boot).
         Firmware bytes remain gitignored (D14).
-- [ ] **[USER, DEFERRED to M5] One commercial UMD dump (ISO/CSO)** — a
+- [ ] **[USER, DEFERRED to M5] One commercial UMD dump (ISO/CSO)** â€” a
       well-behaved title that renders before requiring full ME media
       playback (M5b gate). Provides the encrypted `EBOOT.BIN`, ISO9660 fs,
       `PARAM.SFO`. **Gated behind the full firmware stack** (its EBOOT is
-      KIRK-decrypted and loaded by the recompiled kernel loader — needs
+      KIRK-decrypted and loaded by the recompiled kernel loader â€” needs
       M2 kernel boot + M3 loader + M4 GE first), so it is NOT an early
-      dependency. The first headline milestones (P0→M4) use only firmware +
+      dependency. The first headline milestones (P0â†’M4) use only firmware +
       homebrew; the project is explicitly fine with no commercial game
       until M5. Place under `dumps/games/` (gitignored) when the time comes.
-- [ ] **[USER, AVAILABLE AFTER PREPARATION] Real PSP-1000 + PSPLink** — the
+- [ ] **[USER, AVAILABLE AFTER PREPARATION] Real PSP-1000 + PSPLink** â€” the
       physical device is confirmed and its XMB reports 6.60 ME-1.6. That CFW
       now connects through PSPLink 3.2.1 and `libusb0`; the transport record is
       captured, while a known-payload PRX round trip and exact profile digest
@@ -976,45 +977,45 @@ Everything the project consumes end-to-end, by source. Three classes:
       blocker. Existing corpora and independent emulators permit work on
       represented surfaces, but do not waive hardware gates for uncovered
       semantics. `docs/HARDWARE_ORACLE.md` remains authoritative.
-- [ ] **[USER, optional] Pre-IPL dump (~4 KB, 01g) + NAND/IPL** — only for
+- [ ] **[USER, optional] Pre-IPL dump (~4 KB, 01g) + NAND/IPL** â€” only for
       the opt-in full-boot validation path (M1.5). Default synthetic handoff
       does not require it.
 
-### B.2 Open-source references — fetched into `refs/` (gitignored)
+### B.2 Open-source references â€” fetched into `refs/` (gitignored)
 
-- [x] **[FETCH] uofw** — `refs/uofw` (11 MB). 6.60 kernel decompilation +
-      `src/{ipl,kd,kirk,preipl}` — boot chain, kernel modules, KIRK, and
+- [x] **[FETCH] uofw** â€” `refs/uofw` (11 MB). 6.60 kernel decompilation +
+      `src/{ipl,kd,kirk,preipl}` â€” boot chain, kernel modules, KIRK, and
       pre-IPL notes all present. Discovery/boot-chain annotation. (M0/M2)
-- [x] **[FETCH] pspautotests** — `refs/pspautotests` (153 MB). M0 CPU corpus
+- [x] **[FETCH] pspautotests** â€” `refs/pspautotests` (153 MB). M0 CPU corpus
       confirmed present: `tests/cpu/{cpu_alu,fpu,lsu,vfpu,icache,crash}`;
-      kernel/gpu trees for later. First-class gate input. (M0–M4)
-- [x] **[FETCH] pspsdk** — `refs/pspsdk` (7 MB). SDK headers, NID names,
+      kernel/gpu trees for later. First-class gate input. (M0â€“M4)
+- [x] **[FETCH] pspsdk** â€” `refs/pspsdk` (7 MB). SDK headers, NID names,
       homebrew samples (source for M3/M4 test binaries once a toolchain
       exists).
-- [x] **[FETCH] ppsspp** — `refs/ppsspp` (145 MB, no submodules).
+- [x] **[FETCH] ppsspp** â€” `refs/ppsspp` (145 MB, no submodules).
       Visible-surface oracle source, `Core/MIPS/MIPS*VFPU.*` +
       JIT prefix handling, SoftGPU as GE comparison. GPL, dev-only, never
       linked into a shipping build. (M1/M4/M5)
-- [x] **[FETCH] jpcsp** — `refs/jpcsp` (243 MB). LLE boot-trace oracle:
+- [x] **[FETCH] jpcsp** â€” `refs/jpcsp` (243 MB). LLE boot-trace oracle:
       documented 6.61 firmware boot, syscall-exception model, ME notes.
       GPL, dev-only. (M1.5/M2)
-- [x] **[FETCH] pspdecrypt** — `refs/pspdecrypt`, built to
+- [x] **[FETCH] pspdecrypt** â€” `refs/pspdecrypt`, built to
       `pspdecrypt.exe` (gcc/MinGW, `-lz -lcrypto`). Decrypts PRX/PSAR/PBP/IPL
       and extracts firmware updaters; used to produce the B.1 firmware tree.
-      **Bundles `libkirk`** (AES/SHA-1/ECDSA/bn/ec/kirk_engine + amctrl) —
+      **Bundles `libkirk`** (AES/SHA-1/ECDSA/bn/ec/kirk_engine + amctrl) â€”
       the clean-room KIRK reference the B.4 [MAKE] item builds on.
-- [ ] **[FETCH] NID → name database** — sourced from uofw/ppsspp/jpcsp/pspsdk
+- [ ] **[FETCH] NID â†’ name database** â€” sourced from uofw/ppsspp/jpcsp/pspsdk
       trees above (no single canonical repo; assembled at M0).
-- [ ] **[FETCH] PSP hardware documentation** — PSP developer wiki / PSP-SPX
+- [ ] **[FETCH] PSP hardware documentation** â€” PSP developer wiki / PSP-SPX
       equivalents (memory map, cache geometry, GE registers). Reference,
       not a build input.
 
-### B.3 Toolchains — installed on the dev machine
+### B.3 Toolchains â€” installed on the dev machine
 
-- [x] **host C/C++**: gcc (MinGW), cmake, ninja, make, git — present.
-- [ ] **tcc (TinyCC)** — the toolchain-free shard tier (D2/D11). Build or
-      vendor; bundled beside shipping binaries. Absent — to install.
-- [x] **pspdev / PSP toolchain (mips-allegrex gcc + PSPSDK)** — an exact
+- [x] **host C/C++**: gcc (MinGW), cmake, ninja, make, git â€” present.
+- [ ] **tcc (TinyCC)** â€” the toolchain-free shard tier (D2/D11). Build or
+      vendor; bundled beside shipping binaries. Absent â€” to install.
+- [x] **pspdev / PSP toolchain (mips-allegrex gcc + PSPSDK)** â€” an exact
       Linux/amd64 `pspdev/pspdev:v20260701` container manifest and its PSPDEV /
       PSPSDK source revisions are pinned in
       `tools/psp/m4a_fixtures/toolchain.lock.json`. The source-owned
@@ -1022,22 +1023,22 @@ Everything the project consumes end-to-end, by source. Three classes:
       that digest without installing a host toolchain. This provides build
       tooling; it does not provide display MMIO/timing, PSP service behavior,
       or a rendered frame.
-- [ ] **rabbitizer** (MIPS disassembler) — decoder-parity differential
-      audit (family uses it). Absent — vendor into `recompiler/lib/`.
-- [ ] **Ghidra + MIPS** — RE/annotation (template `GHIDRA.MD`). Absent —
+- [ ] **rabbitizer** (MIPS disassembler) â€” decoder-parity differential
+      audit (family uses it). Absent â€” vendor into `recompiler/lib/`.
+- [ ] **Ghidra + MIPS** â€” RE/annotation (template `GHIDRA.MD`). Absent â€”
       optional, install when hand-RE is needed.
 
-### B.4 Written / generated by us — no external dependency
+### B.4 Written / generated by us â€” no external dependency
 
-- [ ] **[MAKE] Clean-room KIRK implementation** — AES/SHA-1/ECDSA/key-derive
+- [ ] **[MAKE] Clean-room KIRK implementation** â€” AES/SHA-1/ECDSA/key-derive
       device. **Reference in hand:** `refs/pspdecrypt/libkirk` (draan
       lineage) already decrypts 6.61; the runtime KIRK device adapts it as a
       scheduled MMIO device (D3 cache-visible, interrupts, DMA). Public
       command keys baked in; no console-unique keys, no committed keys (D14).
       (M1.5)
-- [ ] **[MAKE] Bare-metal test harness** — extracts pspautotests CPU
+- [ ] **[MAKE] Bare-metal test harness** â€” extracts pspautotests CPU
       payloads to run pre-kernel (M0), then through compiled/cosim (M1).
-- [ ] **[MAKE] Homebrew test binaries** — hello-world PRX (M3),
+- [ ] **[MAKE] Homebrew test binaries** â€” hello-world PRX (M3),
       framebuffer-blit (M4a), GE cube (M4b): buildable with pspdev or
       downloadable prebuilt. No licensing issue. Source-owned no-import
       lifecycle and CPU-only framebuffer-write seeds now build reproducibly;
@@ -1046,25 +1047,25 @@ Everything the project consumes end-to-end, by source. Three classes:
       latched deterministic PPM over physical VRAM. It still neither performs
       nor claims a display-buffer swap. Import execution and the display/GE
       fixtures remain open.
-- [ ] **[MAKE] Memory Stick image** — a host directory / FAT image standing
+- [ ] **[MAKE] Memory Stick image** â€” a host directory / FAT image standing
       in for the stick (savedata). Generated, not obtained.
-- [ ] **[MAKE] The recompiler + runtime + P0 crucible** — this project.
+- [ ] **[MAKE] The recompiler + runtime + P0 crucible** â€” this project.
 
 ### B.5 Legal / sensitivity note (D14)
 
 Never committed to any repo: firmware bytes, decryption keys (incl. public
-KIRK keys — kept in code, not as data files), and game content. `.gitignore`
+KIRK keys â€” kept in code, not as data files), and game content. `.gitignore`
 excludes `dumps/`, `*.prx/*.bin/*.iso/*.cso/*.pbp`, `flash0*`, key/idstorage
 patterns, and `refs/`. The user supplies all dumps locally; the repo carries
 only transforms and code.
 
 **Net blockers on the critical path (updated 2026-07-16):**
-- ~~firmware~~ — **SATISFIED** (6.61 updater extracted; → M1.5 unblocked).
-- real PSP + PSPLink — **PHYSICALLY AVAILABLE; PREPARATION PENDING.** It is
+- ~~firmware~~ â€” **SATISFIED** (6.61 updater extracted; â†’ M1.5 unblocked).
+- real PSP + PSPLink â€” **PHYSICALLY AVAILABLE; PREPARATION PENDING.** It is
   not a global blocker. Exact rows or gates wait only at the thresholds in
   `docs/HARDWARE_ORACLE.md`; unrelated work continues.
-- ~~commercial UMD~~ — **DEFERRED to M5** (gated behind full firmware boot).
-- **No global external blocker prevents continued P0→M4 work.** Named
+- ~~commercial UMD~~ â€” **DEFERRED to M5** (gated behind full firmware boot).
+- **No global external blocker prevents continued P0â†’M4 work.** Named
   hardware-specific acceptance gates remain. All of B.2 is fetched;
   the pspautotests conformance payloads are prebuilt (no toolchain needed
   to *run* them). B.3/B.4 are install/build tasks; the pspdev toolchain is

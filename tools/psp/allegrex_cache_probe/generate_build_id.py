@@ -5,7 +5,7 @@ import json
 import pathlib
 
 PROBE_ID = "HW-CACHE-001"
-PAYLOAD_VERSION = "2"
+PAYLOAD_VERSION = "3"
 SCHEMA = "psprecomp.allegrex-cache-payload-manifest.v1"
 SPAN_BYTES = (0x1000, 0x2000, 0x4000, 0x8000)
 DATA_OFFSETS = (0, 64, 4096)

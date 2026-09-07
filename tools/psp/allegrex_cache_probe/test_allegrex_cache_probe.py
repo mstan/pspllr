@@ -486,6 +486,53 @@ def test_record_size_contract():
     assert NORMALIZE.CACHE18_LINE_TRIAL.size == 732
 
 
+def test_v3_load_footprint_limits():
+    data = bytearray(84)
+    data[:6] = b"\x7fELF\x01\x01"
+    struct.pack_into("<I", data, 28, 52)
+    struct.pack_into("<HH", data, 42, 32, 1)
+    struct.pack_into("<8I", data, 52, 1, 0, 0, 0, 0, 116988, 6, 4096)
+    assert INSPECT.validate_load_footprint(data) == 116988
+    struct.pack_into("<I", data, 72, 379120)
+    expect_failure("original v2 kernel footprint", lambda: INSPECT.validate_load_footprint(data))
+    struct.pack_into("<I", data, 72, 116988)
+    struct.pack_into("<I", data, 60, 0xffff0000)
+    expect_failure("wrapped load span", lambda: INSPECT.validate_load_footprint(data))
+    expect_failure("truncated load header", lambda: INSPECT.validate_load_footprint(data[:70]))
+
+
+def test_v3_import_versions():
+    INSPECT.init_modules()
+    class Section:
+        def __init__(self, data): self.data = data
+    class Image:
+        def __init__(self):
+            self.names = {}; self.memory = {}; table = bytearray()
+            for index, (library, nids) in enumerate(INSPECT.EXPECTED_IMPORTS.items()):
+                name = 0x1000 + index * 0x100
+                nid = name + 0x40; stub = name + 0x80
+                self.names[name] = library
+                self.memory[nid] = struct.pack(f"<{len(nids)}I", *nids)
+                self.memory[stub] = bytes(len(nids) * 8)
+                table += struct.pack("<IHHBBHII", name,
+                    0x11 if library == "SysMemForKernel" else 0,
+                    INSPECT.EXPECTED_IMPORT_FLAGS[library], 5, 0, len(nids), nid, stub)
+            self.sections = {".lib.stub": Section(table)}
+        def read_c_string(self, address): return self.names[address]
+        def read_virtual(self, address, size):
+            data = self.memory[address]; assert len(data) == size; return data
+    image = Image()
+    assert len(INSPECT.inspect_imports(image)) == 4
+    for index, library in enumerate(INSPECT.EXPECTED_IMPORTS):
+        mutated = Image()
+        struct.pack_into("<H", mutated.sections[".lib.stub"].data, index * 20 + 4,
+                         0 if library == "SysMemForKernel" else 0x11)
+        expect_failure("wrong library-specific import version", lambda: INSPECT.inspect_imports(mutated))
+    duplicated = Image()
+    duplicated.sections[".lib.stub"].data += duplicated.sections[".lib.stub"].data[:20]
+    expect_failure("duplicate import", lambda: INSPECT.inspect_imports(duplicated))
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp_name:
         tmp = pathlib.Path(tmp_name)
@@ -502,6 +549,8 @@ def main():
     test_inspector_accepts_all_declared_sequences()
     test_inspector_rejects_old_literal_failures()
     test_record_size_contract()
+    test_v3_load_footprint_limits()
+    test_v3_import_versions()
     print("allegrex cache probe tests passed")
     return 0
 

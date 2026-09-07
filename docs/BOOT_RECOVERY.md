@@ -297,3 +297,11 @@ replaces the earlier disconnected-device blocker. A bounded revision will move
 the same 256 KiB data buffer to an owned, aligned user-partition allocation,
 keeping the cache sequences and observations intact. That revision requires
 independent build/review before another capture.
+
+The allocation correction is now built and independently reviewed as
+[v3](ALLEGREX_CACHE18_V3_CAPTURE.md). Two clean builds produced identical
+artifacts. Kernel image extent is 116,988 bytes; the same data-buffer capacity,
+cache instruction sequences and raw record layout are preserved. The host
+transport has been restarted with the separate v3 served directory. Its
+read-only PSPLink version check is pending a USB reconnect; no v3 payload has
+been sent.

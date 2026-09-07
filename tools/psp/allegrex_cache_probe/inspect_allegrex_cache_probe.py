@@ -17,18 +17,25 @@ EXPECTED_IMPORTS = {
     "IoFileMgrForKernel": (0x810C4BC3, 0x109F50BC, 0x42EC03AC),
     "LoadCoreForKernel": (0x2952F5AC, 0xD8779AC6),
     "ModuleMgrForUser": (0xD8B73127,),
+    "SysMemForKernel": (0x237DBD4F, 0xB6D61D02, 0x9D9A5BA1),
 }
 EXPECTED_IMPORT_FLAGS = {
     "IoFileMgrForKernel": 0x0001,
     "LoadCoreForKernel": 0x0001,
     "ModuleMgrForUser": 0x4001,
+    "SysMemForKernel": 0x0001,
 }
 EXPECTED_OBJECTS = {
     "record": 100592,
-    "data_buffer": 262144,
+    "data_buffer_block_id": 4,
+    "data_buffer_allocation_base": 4,
+    "data_buffer_allocation_end": 4,
+    "data_buffer": 4,
     "executable_buffer": 8192,
 }
-OUTPUT_PATH = b"host0:/psprecomp_allegrex_cache_v2.bin\0"
+MAX_BSS_BYTES = 131072
+MAX_LOAD_MEMSZ_BYTES = 131072
+OUTPUT_PATH = b"host0:/psprecomp_allegrex_cache_v3.bin\0"
 FORBIDDEN_STORAGE = (b"ms0:", b"ef0:", b"flash0:", b"flash1:")
 ALLOWED_CACHE_WORDS = {0xBD610000, 0xBD630000, 0xBCF40000, 0xBCB40000,
                        0xBD78003F, 0xBC990000, 0xBC9A0000, 0xBC9B0000}
@@ -325,20 +332,80 @@ def sha256_file(path):
 
 
 def inspect_imports(image):
-    old_imports = BASE.EXPECTED_IMPORTS
-    old_flags = BASE.EXPECTED_IMPORT_FLAGS
-    try:
-        BASE.EXPECTED_IMPORTS = EXPECTED_IMPORTS
-        BASE.EXPECTED_IMPORT_FLAGS = EXPECTED_IMPORT_FLAGS
-        imports = BASE.inspect_imports(image)
-        BASE.validate_imports(imports)
-        return imports
-    finally:
-        BASE.EXPECTED_IMPORTS = old_imports
-        BASE.EXPECTED_IMPORT_FLAGS = old_flags
+    # SysMemForKernel's SDK stub declares version 0x11. Keep every other
+    # library at its original version and retain an exact import surface.
+    table = image.sections.get(".lib.stub")
+    if table is None or not table.data or len(table.data) % 20:
+        raise InspectionError("malformed .lib.stub")
+    imports = []
+    seen = set()
+    for offset in range(0, len(table.data), 20):
+        name, version, flags, words, variables, count, nid, stub = struct.unpack_from(
+            "<IHHBBHII", table.data, offset)
+        library = image.read_c_string(name)
+        if library not in EXPECTED_IMPORTS or library in seen:
+            raise InspectionError("unknown or duplicate import library")
+        expected_version = 0x11 if library == "SysMemForKernel" else 0
+        if (version, flags, words, variables, count) != (
+                expected_version, EXPECTED_IMPORT_FLAGS[library], 5, 0,
+                len(EXPECTED_IMPORTS[library])):
+            raise InspectionError(f"unexpected import descriptor for {library}")
+        nids = struct.unpack(f"<{count}I", image.read_virtual(nid, count * 4))
+        if nids != EXPECTED_IMPORTS[library]:
+            raise InspectionError(f"unexpected import NIDs for {library}")
+        image.read_virtual(stub, count * 8)
+        imports.append(BASE.Import(library, nids,
+                                   tuple(stub + j * 8 for j in range(count))))
+        seen.add(library)
+    if seen != set(EXPECTED_IMPORTS):
+        raise InspectionError("missing import library")
+    return tuple(imports)
 
 
-def validate_module(image):
+def inspect_lifecycle_exports(image, symbols):
+    table = image.sections[".lib.ent"].data
+    if len(table) != 16:
+        raise InspectionError("bare payload must have one 16-byte export table")
+    (name_address, version, flags, entry_words, variable_count,
+     function_count, resident_address) = struct.unpack("<IHHBBHI", table)
+    if (name_address, version, flags, entry_words, variable_count,
+            function_count) != (0, 0, 0x8000, 4, 1, 2):
+        raise InspectionError("unexpected bare syslib export descriptor")
+    count = variable_count + function_count
+    resident = image.read_virtual(resident_address, count * 8)
+    nids = struct.unpack_from(f"<{count}I", resident)
+    addresses = struct.unpack_from(f"<{count}I", resident, count * 4)
+    if nids != BASE.EXPECTED_EXPORT_NIDS:
+        raise InspectionError(
+            f"lifecycle export NID mismatch: {tuple(hex(nid) for nid in nids)}"
+        )
+    if addresses[0] != image.entry:
+        raise InspectionError("module_start export is not the ELF entry")
+    text = image.sections[".text"]
+    if not text.address <= addresses[1] <= text.address + len(text.data) - 8:
+        raise InspectionError("module_stop export is outside payload text")
+    if symbols.get("module_stop") != (addresses[1], 8):
+        raise InspectionError("module_stop symbol does not match export")
+    release, release_size = symbols.get("release_data_buffer", (0, 0))
+    if not release_size or not text.address <= release < release + release_size <= text.address + len(text.data):
+        raise InspectionError("cleanup function is outside payload text")
+    expected_jump = 0x08000000 | ((release & 0x0fffffff) >> 2)
+    if image.read_virtual(addresses[1], 8) != struct.pack("<II", expected_jump, 0):
+        raise InspectionError("module_stop must tail-call the reviewed cleanup")
+    expected_module_info = image.sections[".rodata.sceModuleInfo"].address
+    if addresses[2] != expected_module_info:
+        raise InspectionError(
+            "module_info export address mismatch: "
+            f"expected {expected_module_info}, got {addresses[2]}"
+        )
+    return {
+        "module_start": addresses[0],
+        "module_stop": addresses[1],
+        "module_info": addresses[2],
+    }
+
+
+def validate_module(image, symbols):
     text = image.sections.get(".text")
     if text is None or not text.data:
         raise InspectionError("missing module text")
@@ -348,7 +415,7 @@ def validate_module(image):
         section = image.sections.get(forbidden)
         if section is not None and section.data:
             raise InspectionError(f"unexpected lifecycle section {forbidden}")
-    BASE.inspect_lifecycle_exports(image)
+    inspect_lifecycle_exports(image, symbols)
     info = image.sections.get(".rodata.sceModuleInfo")
     if info is None or len(info.data) < 32:
         raise InspectionError("missing module info")
@@ -369,10 +436,54 @@ def validate_objects(elf_path):
         if size != expected_size:
             raise InspectionError(
                 f"{name} size mismatch: expected {expected_size}, got {size}")
-        if name in ("data_buffer", "executable_buffer") and address % 4096:
+        if name == "executable_buffer" and address % 4096:
             raise InspectionError(f"{name} is not 4096-byte aligned")
         observed[name] = {"address": f"0x{address:08X}", "size": size}
     return observed
+
+
+def section_sizes(path):
+    _data, headers, names = globals()["UTIL"].section_headers(path)
+    return {name: header[5] for header, name in zip(headers, names) if name}
+
+
+def validate_load_footprint(data):
+    if len(data) < 52 or data[:6] != b"\x7fELF\x01\x01":
+        raise InspectionError("expected ELF32 little-endian program headers")
+    offset = struct.unpack_from("<I", data, 28)[0]
+    stride, count = struct.unpack_from("<HH", data, 42)
+    if stride != 32 or not count or offset + stride * count > len(data):
+        raise InspectionError("invalid program header table")
+    spans = []
+    for index in range(count):
+        kind, file_offset, address, _physical, file_size, memory_size, _flags, align = struct.unpack_from(
+            "<8I", data, offset + index * stride)
+        if kind != 1 or memory_size == 0:
+            continue
+        if (file_size > memory_size or file_offset + file_size > len(data) or
+                address + memory_size > 0x100000000 or
+                align == 0 or align & (align - 1) or align > 4096):
+            raise InspectionError("invalid load segment geometry")
+        spans.append((address, address + memory_size))
+    spans.sort()
+    if not spans or spans[0][0] != 0:
+        raise InspectionError("expected a zero-based relocatable image")
+    if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
+        raise InspectionError("overlapping load segments")
+    extent = spans[-1][1]
+    if extent > MAX_LOAD_MEMSZ_BYTES:
+        raise InspectionError(f"kernel image extent {extent} exceeds {MAX_LOAD_MEMSZ_BYTES}")
+    return extent
+
+
+def validate_module_footprint(path):
+    bss_size = section_sizes(path).get(".bss", 0)
+    if bss_size > MAX_BSS_BYTES:
+        raise InspectionError("BSS exceeds kernel memory budget")
+    extent = validate_load_footprint(path.read_bytes())
+    return {"bss_bytes": bss_size, "linked_image_extent_bytes": extent,
+            "max_bss_bytes": MAX_BSS_BYTES,
+            "max_linked_image_extent_bytes": MAX_LOAD_MEMSZ_BYTES}
 
 
 def validate_sequences(symbol_path, image):
@@ -475,11 +586,14 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
             raise InspectionError(f"manifest {key} mismatch")
     elf = BASE.parse_elf(elf_path)
     prx = BASE.parse_elf(prx_path)
-    validate_module(elf)
-    validate_module(prx)
+    symbols = globals()["UTIL"].function_symbols(elf_path)
+    validate_module(elf, symbols)
+    validate_module(prx, symbols)
     if inspect_imports(elf) != inspect_imports(prx):
         raise InspectionError("ELF/PRX imports differ")
     objects = validate_objects(elf_path)
+    elf_footprint = validate_module_footprint(elf_path)
+    prx_footprint = validate_module_footprint(prx_path)
     elf_ranges, addresses = validate_sequences(elf_path, elf)
     prx_ranges, prx_addresses = validate_sequences(elf_path, prx)
     if addresses != prx_addresses or elf_ranges != prx_ranges:
@@ -497,6 +611,7 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
             "output": "exclusive host0 binary record",
         },
         "objects": objects,
+        "footprint": {"elf": elf_footprint, "prx": prx_footprint},
         "instruction_policy": {
             "reboot_selectors_under_test": ["0x01", "0x03", "0x14", "0x18"],
             "hit_calibration_selectors": ["0x19", "0x1a", "0x1b"],

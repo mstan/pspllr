@@ -4,6 +4,7 @@
 #include <pspiofilemgr.h>
 #include <psploadcore.h>
 #include <pspmoduleinfo.h>
+#include <pspsysmem.h>
 #include <pspmodulemgr.h>
 
 #include "build_id.h"
@@ -39,8 +40,12 @@ PSP_MODULE_INFO("psprecomp_allegrex_cache",
 #define CACHE18_WORDS_PER_LINE 16u
 #define CACHE18_BASE_OFFSET 0x30000u
 #define DATA_BUFFER_BYTES 262144u
+#define DATA_BUFFER_ALIGNMENT 4096u
+#define DATA_BUFFER_ALLOCATION_BYTES (DATA_BUFFER_BYTES + DATA_BUFFER_ALIGNMENT - 1u)
 #define EXECUTABLE_BUFFER_BYTES 8192u
 #define CACHE_PHYS_MASK 0x1FFFFFFFu
+#define CACHE_USER_RAM_BASE 0x08800000u
+#define CACHE_USER_RAM_END 0x0A000000u
 #define CACHE_RECORD_END_MAGIC 0x31484341u
 
 /*
@@ -249,10 +254,116 @@ extern void allegrex_cache_hit_1b_trial(volatile uint32_t *target,
 extern void allegrex_cache_18_line_trial(Cache18LineTrial *trial);
 
 static CacheProbeRecord record;
-static uint32_t data_buffer[DATA_BUFFER_BYTES / sizeof(uint32_t)]
-    __attribute__((aligned(4096)));
+static SceUID data_buffer_block_id = -1;
+static uintptr_t data_buffer_allocation_base = 0;
+static uintptr_t data_buffer_allocation_end = 0;
+static uint32_t *data_buffer = 0;
 static uint32_t executable_buffer[EXECUTABLE_BUFFER_BYTES / sizeof(uint32_t)]
     __attribute__((aligned(4096)));
+
+
+static int range_inside(uintptr_t base, uint32_t size,
+                        uintptr_t container_base, uint32_t container_size)
+{
+    uintptr_t end = base + size;
+    uintptr_t container_end = container_base + container_size;
+    return end >= base && container_end >= container_base &&
+        base >= container_base && end <= container_end;
+}
+
+static int direct_user_ram_range_is_valid(uintptr_t base, uint32_t size)
+{
+    uintptr_t end = base + size;
+    return end >= base && base >= CACHE_USER_RAM_BASE &&
+        end <= CACHE_USER_RAM_END;
+}
+
+static void zero_words(volatile uint32_t *destination, uint32_t words)
+{
+    uint32_t index;
+    for (index = 0; index < words; ++index) {
+        destination[index] = 0;
+    }
+}
+
+static int release_data_buffer(void)
+{
+    int status;
+    if (data_buffer_block_id < 0) {
+        data_buffer = 0;
+        data_buffer_allocation_base = 0;
+        data_buffer_allocation_end = 0;
+        return 0;
+    }
+    if (data_buffer != 0) {
+        sceKernelDcacheWBinvAll();
+    }
+    status = sceKernelFreePartitionMemory(data_buffer_block_id);
+    if (status < 0) {
+        return status;
+    }
+    data_buffer_block_id = -1;
+    data_buffer = 0;
+    data_buffer_allocation_base = 0;
+    data_buffer_allocation_end = 0;
+    return 0;
+}
+
+static int finish_with_cleanup(int result)
+{
+    int cleanup = release_data_buffer();
+    if (result < 0) {
+        return result;
+    }
+    return cleanup < 0 ? cleanup : result;
+}
+
+static int allocate_data_buffer(void)
+{
+    uintptr_t raw;
+    uintptr_t aligned;
+    void *head;
+    int cleanup;
+
+    if (data_buffer_block_id >= 0 || data_buffer != 0 ||
+            data_buffer_allocation_base != 0 ||
+            data_buffer_allocation_end != 0) {
+        return -1;
+    }
+    data_buffer_block_id = sceKernelAllocPartitionMemory(
+        PSP_MEMORY_PARTITION_USER, "psprecomp_cache_data", PSP_SMEM_Low,
+        DATA_BUFFER_ALLOCATION_BYTES, 0);
+    if (data_buffer_block_id < 0) {
+        return data_buffer_block_id;
+    }
+    head = sceKernelGetBlockHeadAddr(data_buffer_block_id);
+    if (head == 0) {
+        cleanup = release_data_buffer();
+        return cleanup < 0 ? cleanup : -1;
+    }
+    raw = (uintptr_t)head;
+    aligned = (raw + DATA_BUFFER_ALIGNMENT - 1u) & ~(uintptr_t)(DATA_BUFFER_ALIGNMENT - 1u);
+    if (!direct_user_ram_range_is_valid(raw, DATA_BUFFER_ALLOCATION_BYTES) ||
+            !range_inside(aligned, DATA_BUFFER_BYTES, raw,
+                          DATA_BUFFER_ALLOCATION_BYTES) ||
+            !direct_user_ram_range_is_valid(aligned, DATA_BUFFER_BYTES)) {
+        cleanup = release_data_buffer();
+        return cleanup < 0 ? cleanup : -1;
+    }
+    data_buffer_allocation_base = raw;
+    data_buffer_allocation_end = raw + DATA_BUFFER_ALLOCATION_BYTES;
+    data_buffer = (uint32_t *)aligned;
+    if (!range_inside((uintptr_t)data_buffer, DATA_BUFFER_BYTES,
+                      data_buffer_allocation_base,
+                      DATA_BUFFER_ALLOCATION_BYTES)) {
+        cleanup = release_data_buffer();
+        return cleanup < 0 ? cleanup : -1;
+    }
+    zero_words((volatile uint32_t *)data_buffer,
+               DATA_BUFFER_BYTES / sizeof(uint32_t));
+    sceKernelDcacheWBinvAll();
+    return 0;
+}
 
 static void copy_bytes(unsigned char *destination, const unsigned char *source,
                        uint32_t size)
@@ -600,6 +711,7 @@ int module_start(SceSize args, void *argp)
     int descriptor;
     int written;
     int closed;
+    int status;
 
     (void)args;
     (void)argp;
@@ -611,6 +723,8 @@ int module_start(SceSize args, void *argp)
     copy_bytes(record.trace_profile_sha256, profile_hash, 64);
     record.module_uid = sceKernelGetModuleIdByAddress((const void *)module_start);
     if (record.module_uid < 0) return record.module_uid;
+    status = allocate_data_buffer();
+    if (status < 0) return status;
     record.span_count = CACHE_SPAN_COUNT;
     record.offset_count = CACHE_OFFSET_COUNT;
     record.repeat_count = CACHE_REPEAT_COUNT;
@@ -762,20 +876,22 @@ int module_start(SceSize args, void *argp)
     record.record_size = sizeof(record);
     record.end_magic = CACHE_RECORD_END_MAGIC;
 
-    descriptor = sceIoOpen("host0:/psprecomp_allegrex_cache_v2.bin",
+    descriptor = sceIoOpen("host0:/psprecomp_allegrex_cache_v3.bin",
                            PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0644);
-    if (descriptor < 0) return descriptor;
+    if (descriptor < 0) return finish_with_cleanup(descriptor);
     written = sceIoWrite(descriptor, &record, sizeof(record));
     closed = sceIoClose(descriptor);
     if (written != (int)sizeof(record)) {
-        return written < 0 ? written : -1;
+        return finish_with_cleanup(written < 0 ? written : -1);
     }
-    return closed < 0 ? closed : 0;
+    return finish_with_cleanup(closed < 0 ? closed : 0);
 }
 
 int module_stop(SceSize args, void *argp)
 {
+    int cleanup;
     (void)args;
     (void)argp;
-    return 0;
+    cleanup = release_data_buffer();
+    return cleanup < 0 ? cleanup : 0;
 }

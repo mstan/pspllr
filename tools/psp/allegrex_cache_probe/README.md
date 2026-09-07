@@ -1,7 +1,6 @@
 # Allegrex Main CACHE selector probe
 
-Status: v2 source-ready and built/inspected in an isolated WSL source copy;
-not executed on PSP hardware. The existing checked-in 7078-byte PRX/manifest/static-inspection artifacts are preserved historical v1 review artifacts. Build any v2 package in a copied source tree or clean worktree so those artifacts are not overwritten. Do not execute a v2 PRX on PSP hardware until root accepts the exact PRX, manifest, static-inspection JSON, and runbook staging. This replacement supersedes `tools/psp/cache_line/`, whose selector contract was based on standard MIPS names and is marked not-ready in that package's `status.json`.
+Status: v3 source-ready pending isolated WSL build/inspection; not executed on PSP hardware. The existing checked-in 7078-byte PRX/manifest/static-inspection artifacts are preserved historical v1 review artifacts, and the rejected v2 hardware-load package remains preserved outside this source tree. Build any v3 package in a copied source tree or clean worktree so historical artifacts are not overwritten. Do not execute a v3 PRX on PSP hardware until root accepts the exact PRX, manifest, static-inspection JSON, and runbook staging. This replacement supersedes `tools/psp/cache_line/`, whose selector contract was based on standard MIPS names and is marked not-ready in that package's `status.json`.
 
 ## Evidence boundary
 
@@ -42,18 +41,18 @@ of hit selectors `0x19`, `0x1a`, and `0x1b`.
 - Whether hit selectors `0x19`, `0x1a`, and `0x1b` match the PSP developer ME
   observations on the Main CPU. These cells are calibration only.
 - Whether reached selector `0x18` operates on the encoded effective address,
-  its containing line, or an implementation-specific alias view. The v2 rows
+  its containing line, or an implementation-specific alias view. The v3 rows
   record both KSEG0 and KSEG1 operands with the same physical target but do not
   assign semantics.
 
 ## Payload contract
 
-`psprecomp_allegrex_cache.prx` is a bare `PSP_MODULE_KERNEL` payload. The v2
-source writes one file, `host0:/psprecomp_allegrex_cache_v2.bin`, only after all
+`psprecomp_allegrex_cache.prx` is a bare `PSP_MODULE_KERNEL` payload. The v3
+source writes one file, `host0:/psprecomp_allegrex_cache_v3.bin`, only after all
 trials complete. It never opens `ms0:`, `ef0:`, `flash0:`, or `flash1:` and
 never writes flash, idstorage, NAND, game content, or MMIO.
 
-The v2 record has fixed size 100,592 bytes:
+The v3 payload moves the 256 KiB data buffer to an explicit owned user-partition allocation with 4096-byte alignment. The record and executable buffers remain static in the kernel module, and the critical assembly leaves all SysMem calls outside the measured windows. The v3 record still has fixed size 100,592 bytes:
 
 - header: magic `PSPACHE1`, schema/payload version, source/sequence/profile
   SHA-256 digests, module UID, dimensions, completion counters, and fatal stage;
@@ -121,7 +120,7 @@ independent rows, so a cached refill of A does not evict B/C before their
 qualifying observations.
 
 
-The CACHE18 line-observation rows are additive v2 trials for the reached raw
+The CACHE18 line-observation rows are additive v3 trials for the reached raw
 word `0xBD78003F`. Each row seeds a complete 64-byte target line plus previous
 and next-line sentinels through the uncached alias, then executes the literal
 `cache 0x18,63($t3)`. Offset 44 in the row is the base operand loaded into
@@ -157,8 +156,7 @@ python test_allegrex_cache_probe.py
 ```
 
 `make inspect` runs `inspect_allegrex_cache_probe.py` against the linked ELF,
-PRX, manifest, and source list. It checks module identity, imports, owned BSS
-object sizes/alignment, exact sequence words, forbidden instruction classes,
+PRX, manifest, and source list. It checks module identity, imports, owned static object sizes/alignment, reduced static image footprint, exact sequence words, forbidden instruction classes,
 exclusive `host0:` output, and forbidden storage strings. It does not execute
 the PRX.
 
@@ -168,7 +166,7 @@ Normalize a raw result with:
 
 ```sh
 python normalize_allegrex_cache_probe.py \
-  psprecomp_allegrex_cache_v2.bin \
+  psprecomp_allegrex_cache_v3.bin \
   --manifest psprecomp_allegrex_cache.manifest.json \
   --output normalized-allegrex-cache.json
 ```
@@ -188,7 +186,7 @@ preservation-first PSPLink discipline as the reviewed IRQ/LLSC probes:
 
 1. Start from a clean PSPLink session and record read-only `ver`, `pwd`, `ls`,
    and module-list preflight output.
-2. Confirm `host0:/psprecomp_allegrex_cache_v2.bin` is absent.
+2. Confirm `host0:/psprecomp_allegrex_cache_v3.bin` is absent.
 3. Load the PRX exactly once. Do not reset, reboot, relaunch PSPLink, or run a
    recovery payload if the module faults or fails to return; preserve evidence
    and stop.
