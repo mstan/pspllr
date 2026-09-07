@@ -223,3 +223,42 @@ The CPU's explicit register-24 read (`3fe638b`) and zero tag writes (`f9c9396`)
 now reach CACHE1 at `0x886008b8` after 8,767,581 instructions. The
 [canonical command](BOOT_RECOVERY.md) repeats its report byte for byte.
 No kernel handoff or framebuffer exists yet.
+
+## Off-index control and operand forms
+
+The additive payload v2 completed 192 physical trials. It adds C at A+128,
+warms and mutates it with A/B, verifies it is stale, and observes it first
+after each experimental operation. C stays stale in every trial. This
+distinguishes indexed CACHE1 effects from global I-cache invalidation in the
+tested setup.
+
+| Sequence and operand | C | A/B | Trials |
+|---|---|---|---|
+| CACHE1 or pair; bare low/high index or K0 A | Old | New/New | 96 |
+| CACHE1 or pair; K1 A | Old | Old/Old | 32 |
+| CACHE3 alone; all four operand forms | Old | Old/Old | 64 |
+
+The CACHE3 result includes a full K0 target address: it does not support
+naming this selector a hit-invalidate operation. Its exact zero-tag,
+bare-index execution can retain the observed I-cache state under an explicit
+profile. Nonzero tag writes, invalid-line inspection, tag/lock operations and
+broader selector semantics remain unsupported. CACHE1 can invalidate both
+valid ways at the selected index while preserving other indices and D-cache
+state. The first runtime implementation is restricted to the reached aligned
+bare operands; measured K0/K1 results are retained as evidence for later work.
+
+Root reproduced the clean build and every artifact hash, independently
+checked the actual linked caller and critical leaf, executed 768 modeled
+plumbing trials, and unpacked all 41 words of each physical row. A second
+GPT-5.5 high raw/source review agreed. The module unloaded successfully, and
+pre/post module and memory logs are byte-identical; PSPLink remains responsive.
+
+Raw size 31,768, SHA-256
+`7b37fc73b985f958b0e02fc93f72115d030be8ff120ac1211291812a91e5af25`:
+[lossless owned raw export](hardware-results/HW-ICACHE-002-20260906.raw.json),
+[root review](hardware-results/HW-ICACHE-002-20260906.review.json).
+Normalized SHA-256:
+`a3d3797e2d52c47a0f8a2b5299b2cb0328b5a1048449f64722f95d251f567df7`.
+The same package preserves `source-capture03`, `root-source-capture03`,
+`build_root_capture03.sh`, and `capture-03` (UID `0x04064a19`). Its PRX SHA-256
+is `fa78d3e7a59176329d964f33cad86e28066e14837aa5b5b8b441919bb529a891`.
