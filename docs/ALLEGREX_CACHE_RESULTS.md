@@ -102,5 +102,10 @@ stop used base `0xa8100005`, effective address `0xa8100044`. That exact operand
 shape, cold allocation and victim behavior remain unresolved. No CACHE18
 implementation is accepted from this record alone.
 
-The capture advances the hardware evidence. Canonical firmware execution still
-stops at CACHE14 after 4,128 steps; no XMB image has been produced.
+The focused CACHE14 evidence is admitted in `a29833a`. Root replayed all 216
+rows against the runtime: 432 CACHE14 operations match the hardware backing
+and touch observations. All 71 active regression tests passed, followed by the
+new canonical frontier regression. The real firmware now completes eight
+KIRK transactions and stops at CACHE18 after 32,359 steps, with actual K0 base
+`0x88000005`, EA `0x88000044`. That cached operand supersedes the earlier
+isolated K1 diagnostic as the critical-path target. No XMB image exists yet.
