@@ -73,10 +73,20 @@ and passed the normal build and **78 active CTests** in 131.53 seconds
 include all earlier boot rejection regressions and the original LoadCore
 CACHE4 rejection with this new profile absent.
 
-The next issue is `beads-tud.9.2`: measure the reached Count read behavior and
-connect it to the shared guest clock. No Count reset value, frequency relation,
-write semantics, Compare behavior or timer IRQ is inferred from this stop.
-The one-cycle instruction timing scaffold is not a measured PSP cycle model.
+The next issue is `beads-tud.9.2`. The
+[physical Count capture](CP0_COUNT_RESULTS.md) now rejects the initial
+always-advancing elapsed-clock design: busy loops produce `5*N+1` Count ticks,
+while 1/10 ms thread delays produce far fewer ticks than elapsed 222 MHz time.
+Adjacent Count/NOP samples support the measured read-spacing subset. Exact
+idle gating, complete instruction costs, boot Count seed, writes, Compare and
+timer IRQs are still unqualified.
+
+Commit `c50b2c8` adds unbound arithmetic over an explicitly supplied clock
+domain and CTest `psprecomp-boot-loadcore-count-frontier`. Root independently
+reproduced both new registered tests (25.48 seconds) and compared the arithmetic
+with 20,324 Python big-integer oracle cases. The runtime still rejects Count;
+no value is substituted to move the firmware forward. Active CPU clock
+integration and a bounded across-thread activity capture are the next work.
 
 ### Preserved CACHE4-off checkpoint
 

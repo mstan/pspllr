@@ -1,0 +1,1333 @@
+{
+  "admission_boundary": "The capture rejects an always-on elapsed-time Count model during the observed thread delays. Clock-domain integration remains unqualified pending separation of active CPU work from elapsed scheduling time and explicit timing/seed assumptions. Count reset, writes, Compare, timer IRQs, user/ME and clock changes remain unqualified.",
+  "artifacts": {
+    "psprecomp_cp0_count.elf": "637fe0efba6ad4b48d8bdd02dbb87de487ae0ca412df8fbfc8fa20afa74a3b2c",
+    "psprecomp_cp0_count.manifest.json": "c6f48d1e27f267004873add54a3db564948f3e1a008efadabd7e32694329d8ab",
+    "psprecomp_cp0_count.prx": "28a8ac1031c08626decda5e361b9c4d63df60a7406499c1b2e9720420036caab",
+    "static-inspection.json": "7d85b1ac5188c94a2399b80ac91db20af609e0ac5cc90b93da276523f937b413"
+  },
+  "bounded_observation": "At the current captured CFW clock setting, frequency queries reported 222 MHz CPU and 111 MHz bus throughout. Back-to-back raw Count reads increased by 1; one explicit NOP increased by 2; four explicit NOPs increased by 5; sixteen explicit NOPs settled at 17 after the first row. Busy loops of 1000 and 10000 decrement/branch iterations produced Count deltas 5001 and 50001. DelayThread intervals advanced SystemTime by about the requested microseconds but Count by much less than 222 cycles per microsecond.",
+  "capture_log_hashes": {
+    "after-meminfo.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "after-modlist.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "after-ver.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "before-meminfo.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "before-modlist.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "before-ver.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "load.log": "83050868945b153866c1d93f62ec0adc9c13191bae86ab4c625def319d0b0067",
+    "unload.log": "cbe12b54e4a333edc41487aa2595c57a319e5396d9ed4472dcb900646209b493"
+  },
+  "capture_package": "../psp-probe-host/cp0-count-20260907-01/capture-01",
+  "entrypoints": {
+    "busy_loop_address": "0x88230F40",
+    "read_count32_address": "0x88230DCC",
+    "spacing0_address": "0x88230DD8",
+    "spacing16_address": "0x88230E90",
+    "spacing1_address": "0x88230E08",
+    "spacing4_address": "0x88230E40"
+  },
+  "frequencies": {
+    "all_row_frequency_readings_stable": true,
+    "bus_end_mhz": 111,
+    "bus_start_mhz": 111,
+    "cpu_end_mhz": 222,
+    "cpu_start_mhz": 222
+  },
+  "independent_raw_decode": {
+    "all_3104_bytes_decoded": true,
+    "deltas_recomputed": true,
+    "header_checked": true,
+    "normalized_anomalies": [],
+    "reserved_words_zero": true,
+    "row_coordinates_checked": true,
+    "tail_checked": true
+  },
+  "interval_rows": [
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 0,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B1E9309",
+      "raw_before": "0x4B1E7F80",
+      "raw_delta": 5001,
+      "repeat_index": 0,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179148339,
+      "system_time_before": 22179148315,
+      "system_time_delta": 24
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 1,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B1F5831",
+      "raw_before": "0x4B1E94E0",
+      "raw_delta": 50001,
+      "repeat_index": 0,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179148568,
+      "system_time_before": 22179148340,
+      "system_time_delta": 228
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 2,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B1F872E",
+      "raw_before": "0x4B1F59B6",
+      "raw_delta": 11640,
+      "repeat_index": 0,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179149601,
+      "system_time_before": 22179148569,
+      "system_time_delta": 1032
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 3,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B20AFF4",
+      "raw_before": "0x4B1F88C9",
+      "raw_delta": 75563,
+      "repeat_index": 0,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179159762,
+      "system_time_before": 22179149602,
+      "system_time_delta": 10160
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 4,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B20C77E",
+      "raw_before": "0x4B20B3F5",
+      "raw_delta": 5001,
+      "repeat_index": 1,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179159787,
+      "system_time_before": 22179159763,
+      "system_time_delta": 24
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 5,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B218C5E",
+      "raw_before": "0x4B20C90D",
+      "raw_delta": 50001,
+      "repeat_index": 1,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179160015,
+      "system_time_before": 22179159788,
+      "system_time_delta": 227
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 6,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B21ABEA",
+      "raw_before": "0x4B218DE1",
+      "raw_delta": 7689,
+      "repeat_index": 1,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179161041,
+      "system_time_before": 22179160016,
+      "system_time_delta": 1025
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 7,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B21E8C8",
+      "raw_before": "0x4B21AD83",
+      "raw_delta": 15173,
+      "repeat_index": 1,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179171066,
+      "system_time_before": 22179161042,
+      "system_time_delta": 10024
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 8,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B21FDFC",
+      "raw_before": "0x4B21EA73",
+      "raw_delta": 5001,
+      "repeat_index": 2,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179171091,
+      "system_time_before": 22179171067,
+      "system_time_delta": 24
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 9,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B22C2E0",
+      "raw_before": "0x4B21FF8F",
+      "raw_delta": 50001,
+      "repeat_index": 2,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179171319,
+      "system_time_before": 22179171092,
+      "system_time_delta": 227
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 10,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B233DEE",
+      "raw_before": "0x4B22C465",
+      "raw_delta": 31113,
+      "repeat_index": 2,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179172349,
+      "system_time_before": 22179171320,
+      "system_time_delta": 1029
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 11,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B237E45",
+      "raw_before": "0x4B234031",
+      "raw_delta": 15892,
+      "repeat_index": 2,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179182374,
+      "system_time_before": 22179172350,
+      "system_time_delta": 10024
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 12,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B2393B7",
+      "raw_before": "0x4B23802E",
+      "raw_delta": 5001,
+      "repeat_index": 3,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179182399,
+      "system_time_before": 22179182375,
+      "system_time_delta": 24
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 13,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B24589D",
+      "raw_before": "0x4B23954C",
+      "raw_delta": 50001,
+      "repeat_index": 3,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179182627,
+      "system_time_before": 22179182400,
+      "system_time_delta": 227
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 14,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "parameter": 1000,
+      "raw_after": "0x4B247675",
+      "raw_before": "0x4B245A60",
+      "raw_delta": 7189,
+      "repeat_index": 3,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179183651,
+      "system_time_before": 22179182628,
+      "system_time_delta": 1023
+    },
+    {
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "execution_ordinal": 15,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "parameter": 10000,
+      "raw_after": "0x4B2512F2",
+      "raw_before": "0x4B247810",
+      "raw_delta": 39650,
+      "repeat_index": 3,
+      "reserved": 0,
+      "status": 0,
+      "system_time_after": 22179193683,
+      "system_time_before": 22179183652,
+      "system_time_delta": 10031
+    }
+  ],
+  "interval_summary": [
+    {
+      "count_deltas": [
+        5001,
+        5001,
+        5001,
+        5001
+      ],
+      "kind_name": "busy_1000",
+      "parameters": [
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        24,
+        24,
+        24,
+        24
+      ]
+    },
+    {
+      "count_deltas": [
+        50001,
+        50001,
+        50001,
+        50001
+      ],
+      "kind_name": "busy_10000",
+      "parameters": [
+        10000,
+        10000,
+        10000,
+        10000
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        228,
+        227,
+        227,
+        227
+      ]
+    },
+    {
+      "count_deltas": [
+        11640,
+        7689,
+        31113,
+        7189
+      ],
+      "kind_name": "delay_thread_1000",
+      "parameters": [
+        1000,
+        1000,
+        1000,
+        1000
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        1032,
+        1025,
+        1029,
+        1023
+      ]
+    },
+    {
+      "count_deltas": [
+        75563,
+        15173,
+        15892,
+        39650
+      ],
+      "kind_name": "delay_thread_10000",
+      "parameters": [
+        10000,
+        10000,
+        10000,
+        10000
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        10160,
+        10024,
+        10024,
+        10031
+      ]
+    }
+  ],
+  "manifest": {
+    "interval_rows": 16,
+    "payload_version": "1",
+    "probe_id": "psprecomp-cp0-count-v1",
+    "prx_sha256": "28a8ac1031c08626decda5e361b9c4d63df60a7406499c1b2e9720420036caab",
+    "record_size_bytes": 3104,
+    "sandwich_rows": 12,
+    "schema": "psprecomp.cp0-count.manifest.v1",
+    "sequence_words_sha256": "1bfb7488bb36d98a8f0246164f0ef4bc34b7fbdcd9e1d5c0da43760cffbc48b5",
+    "source_bundle_sha256": "bb6ca0e471ee387f50b81595c4b170a6e17420ee1b9b20185cd195c8abb2d280",
+    "spacing_rows": 32,
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "module_uid": "0x04064A7D",
+  "normalized_schema": "psprecomp.cp0-count.normalized.v1",
+  "normalized_sha256": "856b05cf2ad0f41dd46ca6dc32950245e7e5d6e05725aa21904fbf076a53776b",
+  "payload_version": 1,
+  "pre_post_memory_logs_identical": true,
+  "pre_post_module_logs_identical": true,
+  "probe": "HW-CP0-COUNT-001-20260907",
+  "probe_id": "psprecomp-cp0-count-v1",
+  "psplink_version_before_after_identical": true,
+  "raw_sha256": "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8",
+  "raw_size": 3104,
+  "root_acceptance": {
+    "all_raw_header_rows_and_tail_independently_decoded": true,
+    "caller_offset_range": "0x24..0x4c4",
+    "independent_decode_path": "../psp-probe-host/cp0-count-20260907-01/capture-01/root-independent-review.json",
+    "leaf_offset_range": "0x4cc..0x668",
+    "linked_caller_and_leaf_reviewed": true,
+    "linked_elf_mutations_rejected": [
+      "Count to MTC0",
+      "busy-loop branch target",
+      "spacing destination register"
+    ],
+    "load_base": "0x88230900",
+    "record_range": "0x88231378..0x88231f98",
+    "reproduced_host_fixtures": true,
+    "runtime_admitted": false,
+    "separate_forced_rebuild_byte_identical": true
+  },
+  "row_counts": {
+    "interval": 16,
+    "sandwich": 12,
+    "spacing": 32
+  },
+  "sandwich_rows": [
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 0,
+      "kind": 0,
+      "kind_name": "kernel_count32",
+      "raw_after": "0x4B1E689B",
+      "raw_before": "0x4B1E67FE",
+      "raw_delta": 157,
+      "repeat_index": 0,
+      "status": 0,
+      "system_time_after": 22179148290,
+      "system_time_before": 22179148288,
+      "system_time_delta": 2,
+      "value_high": "0x00000000",
+      "value_low": "0x4B1E6890",
+      "value_u64": 1260284048
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 1,
+      "kind": 1,
+      "kind_name": "kernel_count64_sdk_wrapper",
+      "raw_after": "0x4B1E6B76",
+      "raw_before": "0x4B1E6A5D",
+      "raw_delta": 281,
+      "repeat_index": 0,
+      "status": 0,
+      "system_time_after": 22179148293,
+      "system_time_before": 22179148291,
+      "system_time_delta": 2,
+      "value_high": "0x0000000D",
+      "value_low": "0x4B1E6AC3",
+      "value_u64": 57094859459
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 2,
+      "kind": 2,
+      "kind_name": "system_time_wide",
+      "raw_after": "0x4B1E6D82",
+      "raw_before": "0x4B1E6CF1",
+      "raw_delta": 145,
+      "repeat_index": 0,
+      "status": 0,
+      "system_time_after": 22179148295,
+      "system_time_before": 22179148294,
+      "system_time_delta": 1,
+      "value_high": "0x00000005",
+      "value_low": "0x29FAF207",
+      "value_u64": 22179148295
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 3,
+      "kind": 0,
+      "kind_name": "kernel_count32",
+      "raw_after": "0x4B1E6F0A",
+      "raw_before": "0x4B1E6EF3",
+      "raw_delta": 23,
+      "repeat_index": 1,
+      "status": 0,
+      "system_time_after": 22179148297,
+      "system_time_before": 22179148297,
+      "system_time_delta": 0,
+      "value_high": "0x00000000",
+      "value_low": "0x4B1E6EFF",
+      "value_u64": 1260285695
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 4,
+      "kind": 1,
+      "kind_name": "kernel_count64_sdk_wrapper",
+      "raw_after": "0x4B1E70CD",
+      "raw_before": "0x4B1E7077",
+      "raw_delta": 86,
+      "repeat_index": 1,
+      "status": 0,
+      "system_time_after": 22179148299,
+      "system_time_before": 22179148298,
+      "system_time_delta": 1,
+      "value_high": "0x0000000D",
+      "value_low": "0x4B1E70A1",
+      "value_u64": 57094860961
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 5,
+      "kind": 2,
+      "kind_name": "system_time_wide",
+      "raw_after": "0x4B1E729C",
+      "raw_before": "0x4B1E7209",
+      "raw_delta": 147,
+      "repeat_index": 1,
+      "status": 0,
+      "system_time_after": 22179148301,
+      "system_time_before": 22179148300,
+      "system_time_delta": 1,
+      "value_high": "0x00000005",
+      "value_low": "0x29FAF20D",
+      "value_u64": 22179148301
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 6,
+      "kind": 0,
+      "kind_name": "kernel_count32",
+      "raw_after": "0x4B1E7430",
+      "raw_before": "0x4B1E7419",
+      "raw_delta": 23,
+      "repeat_index": 2,
+      "status": 0,
+      "system_time_after": 22179148303,
+      "system_time_before": 22179148302,
+      "system_time_delta": 1,
+      "value_high": "0x00000000",
+      "value_low": "0x4B1E7425",
+      "value_u64": 1260287013
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 7,
+      "kind": 1,
+      "kind_name": "kernel_count64_sdk_wrapper",
+      "raw_after": "0x4B1E75F1",
+      "raw_before": "0x4B1E759B",
+      "raw_delta": 86,
+      "repeat_index": 2,
+      "status": 0,
+      "system_time_after": 22179148305,
+      "system_time_before": 22179148304,
+      "system_time_delta": 1,
+      "value_high": "0x0000000D",
+      "value_low": "0x4B1E75C5",
+      "value_u64": 57094862277
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 8,
+      "kind": 2,
+      "kind_name": "system_time_wide",
+      "raw_after": "0x4B1E77F8",
+      "raw_before": "0x4B1E7765",
+      "raw_delta": 147,
+      "repeat_index": 2,
+      "status": 0,
+      "system_time_after": 22179148308,
+      "system_time_before": 22179148306,
+      "system_time_delta": 2,
+      "value_high": "0x00000005",
+      "value_low": "0x29FAF213",
+      "value_u64": 22179148307
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 9,
+      "kind": 0,
+      "kind_name": "kernel_count32",
+      "raw_after": "0x4B1E7986",
+      "raw_before": "0x4B1E796F",
+      "raw_delta": 23,
+      "repeat_index": 3,
+      "status": 0,
+      "system_time_after": 22179148309,
+      "system_time_before": 22179148309,
+      "system_time_delta": 0,
+      "value_high": "0x00000000",
+      "value_low": "0x4B1E797B",
+      "value_u64": 1260288379
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 10,
+      "kind": 1,
+      "kind_name": "kernel_count64_sdk_wrapper",
+      "raw_after": "0x4B1E7B41",
+      "raw_before": "0x4B1E7AEB",
+      "raw_delta": 86,
+      "repeat_index": 3,
+      "status": 0,
+      "system_time_after": 22179148311,
+      "system_time_before": 22179148310,
+      "system_time_delta": 1,
+      "value_high": "0x0000000D",
+      "value_low": "0x4B1E7B15",
+      "value_u64": 57094863637
+    },
+    {
+      "bus_freq_mhz": 111,
+      "cpu_freq_mhz": 222,
+      "execution_ordinal": 11,
+      "kind": 2,
+      "kind_name": "system_time_wide",
+      "raw_after": "0x4B1E7D6A",
+      "raw_before": "0x4B1E7CD5",
+      "raw_delta": 149,
+      "repeat_index": 3,
+      "status": 0,
+      "system_time_after": 22179148314,
+      "system_time_before": 22179148313,
+      "system_time_delta": 1,
+      "value_high": "0x00000005",
+      "value_low": "0x29FAF219",
+      "value_u64": 22179148313
+    }
+  ],
+  "sandwich_summary": [
+    {
+      "kind_name": "kernel_count32",
+      "raw_deltas": [
+        157,
+        23,
+        23,
+        23
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        2,
+        0,
+        1,
+        0
+      ],
+      "values": [
+        {
+          "high": "0x00000000",
+          "low": "0x4B1E6890",
+          "u64": 1260284048
+        },
+        {
+          "high": "0x00000000",
+          "low": "0x4B1E6EFF",
+          "u64": 1260285695
+        },
+        {
+          "high": "0x00000000",
+          "low": "0x4B1E7425",
+          "u64": 1260287013
+        },
+        {
+          "high": "0x00000000",
+          "low": "0x4B1E797B",
+          "u64": 1260288379
+        }
+      ]
+    },
+    {
+      "kind_name": "kernel_count64_sdk_wrapper",
+      "raw_deltas": [
+        281,
+        86,
+        86,
+        86
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        2,
+        1,
+        1,
+        1
+      ],
+      "values": [
+        {
+          "high": "0x0000000D",
+          "low": "0x4B1E6AC3",
+          "u64": 57094859459
+        },
+        {
+          "high": "0x0000000D",
+          "low": "0x4B1E70A1",
+          "u64": 57094860961
+        },
+        {
+          "high": "0x0000000D",
+          "low": "0x4B1E75C5",
+          "u64": 57094862277
+        },
+        {
+          "high": "0x0000000D",
+          "low": "0x4B1E7B15",
+          "u64": 57094863637
+        }
+      ]
+    },
+    {
+      "kind_name": "system_time_wide",
+      "raw_deltas": [
+        145,
+        147,
+        147,
+        149
+      ],
+      "rows": 4,
+      "system_time_deltas_us": [
+        1,
+        1,
+        2,
+        1
+      ],
+      "values": [
+        {
+          "high": "0x00000005",
+          "low": "0x29FAF207",
+          "u64": 22179148295
+        },
+        {
+          "high": "0x00000005",
+          "low": "0x29FAF20D",
+          "u64": 22179148301
+        },
+        {
+          "high": "0x00000005",
+          "low": "0x29FAF213",
+          "u64": 22179148307
+        },
+        {
+          "high": "0x00000005",
+          "low": "0x29FAF219",
+          "u64": 22179148313
+        }
+      ]
+    }
+  ],
+  "schema": "psprecomp.hardware-cp0-count-review.v1",
+  "sequence_words_sha256": "1bfb7488bb36d98a8f0246164f0ef4bc34b7fbdcd9e1d5c0da43760cffbc48b5",
+  "source_bundle_sha256": "bb6ca0e471ee387f50b81595c4b170a6e17420ee1b9b20185cd195c8abb2d280",
+  "spacing_rows": [
+    {
+      "count0": "0x4B1E58F0",
+      "count1": "0x4B1E58F1",
+      "count2": "0x4B1E58F2",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 0,
+      "repeat_index": 0,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E59D3",
+      "count1": "0x4B1E59D5",
+      "count2": "0x4B1E59D7",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 1,
+      "repeat_index": 0,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E5A6C",
+      "count1": "0x4B1E5A71",
+      "count2": "0x4B1E5A76",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 2,
+      "repeat_index": 0,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E5BBF",
+      "count1": "0x4B1E5C03",
+      "count2": "0x4B1E5C48",
+      "delta01": 68,
+      "delta12": 69,
+      "execution_ordinal": 3,
+      "repeat_index": 0,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E5C75",
+      "count1": "0x4B1E5C76",
+      "count2": "0x4B1E5C77",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 4,
+      "repeat_index": 1,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E5CE2",
+      "count1": "0x4B1E5CE4",
+      "count2": "0x4B1E5CE6",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 5,
+      "repeat_index": 1,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E5D14",
+      "count1": "0x4B1E5D19",
+      "count2": "0x4B1E5D1E",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 6,
+      "repeat_index": 1,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E5D80",
+      "count1": "0x4B1E5D91",
+      "count2": "0x4B1E5DA2",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 7,
+      "repeat_index": 1,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E5DCF",
+      "count1": "0x4B1E5DD0",
+      "count2": "0x4B1E5DD1",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 8,
+      "repeat_index": 2,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E5E46",
+      "count1": "0x4B1E5E48",
+      "count2": "0x4B1E5E4A",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 9,
+      "repeat_index": 2,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E5E78",
+      "count1": "0x4B1E5E7D",
+      "count2": "0x4B1E5E82",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 10,
+      "repeat_index": 2,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E5EE4",
+      "count1": "0x4B1E5EF5",
+      "count2": "0x4B1E5F06",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 11,
+      "repeat_index": 2,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E5F33",
+      "count1": "0x4B1E5F34",
+      "count2": "0x4B1E5F35",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 12,
+      "repeat_index": 3,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E5F90",
+      "count1": "0x4B1E5F92",
+      "count2": "0x4B1E5F94",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 13,
+      "repeat_index": 3,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E5FC2",
+      "count1": "0x4B1E5FC7",
+      "count2": "0x4B1E5FCC",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 14,
+      "repeat_index": 3,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E602E",
+      "count1": "0x4B1E603F",
+      "count2": "0x4B1E6050",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 15,
+      "repeat_index": 3,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E607D",
+      "count1": "0x4B1E607E",
+      "count2": "0x4B1E607F",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 16,
+      "repeat_index": 4,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E60DA",
+      "count1": "0x4B1E60DC",
+      "count2": "0x4B1E60DE",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 17,
+      "repeat_index": 4,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E610C",
+      "count1": "0x4B1E6111",
+      "count2": "0x4B1E6116",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 18,
+      "repeat_index": 4,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E6178",
+      "count1": "0x4B1E6189",
+      "count2": "0x4B1E619A",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 19,
+      "repeat_index": 4,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E61C7",
+      "count1": "0x4B1E61C8",
+      "count2": "0x4B1E61C9",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 20,
+      "repeat_index": 5,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E6224",
+      "count1": "0x4B1E6226",
+      "count2": "0x4B1E6228",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 21,
+      "repeat_index": 5,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E6256",
+      "count1": "0x4B1E625B",
+      "count2": "0x4B1E6260",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 22,
+      "repeat_index": 5,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E62C2",
+      "count1": "0x4B1E62D3",
+      "count2": "0x4B1E62E4",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 23,
+      "repeat_index": 5,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E6311",
+      "count1": "0x4B1E6312",
+      "count2": "0x4B1E6313",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 24,
+      "repeat_index": 6,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E637E",
+      "count1": "0x4B1E6380",
+      "count2": "0x4B1E6382",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 25,
+      "repeat_index": 6,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E63B0",
+      "count1": "0x4B1E63B5",
+      "count2": "0x4B1E63BA",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 26,
+      "repeat_index": 6,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E6452",
+      "count1": "0x4B1E6463",
+      "count2": "0x4B1E6474",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 27,
+      "repeat_index": 6,
+      "spacing_nops": 16
+    },
+    {
+      "count0": "0x4B1E64A1",
+      "count1": "0x4B1E64A2",
+      "count2": "0x4B1E64A3",
+      "delta01": 1,
+      "delta12": 1,
+      "execution_ordinal": 28,
+      "repeat_index": 7,
+      "spacing_nops": 0
+    },
+    {
+      "count0": "0x4B1E64FE",
+      "count1": "0x4B1E6500",
+      "count2": "0x4B1E6502",
+      "delta01": 2,
+      "delta12": 2,
+      "execution_ordinal": 29,
+      "repeat_index": 7,
+      "spacing_nops": 1
+    },
+    {
+      "count0": "0x4B1E6530",
+      "count1": "0x4B1E6535",
+      "count2": "0x4B1E653A",
+      "delta01": 5,
+      "delta12": 5,
+      "execution_ordinal": 30,
+      "repeat_index": 7,
+      "spacing_nops": 4
+    },
+    {
+      "count0": "0x4B1E659C",
+      "count1": "0x4B1E65AD",
+      "count2": "0x4B1E65BE",
+      "delta01": 17,
+      "delta12": 17,
+      "execution_ordinal": 31,
+      "repeat_index": 7,
+      "spacing_nops": 16
+    }
+  ],
+  "spacing_summary": [
+    {
+      "delta01_values": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "delta12_values": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "rows": 8,
+      "spacing_nops": 0,
+      "steady_delta_after_first": [
+        1
+      ]
+    },
+    {
+      "delta01_values": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "delta12_values": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ],
+      "rows": 8,
+      "spacing_nops": 1,
+      "steady_delta_after_first": [
+        2
+      ]
+    },
+    {
+      "delta01_values": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "delta12_values": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "rows": 8,
+      "spacing_nops": 4,
+      "steady_delta_after_first": [
+        5
+      ]
+    },
+    {
+      "delta01_values": [
+        68,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "delta12_values": [
+        69,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "rows": 8,
+      "spacing_nops": 16,
+      "steady_delta_after_first": [
+        17
+      ]
+    }
+  ],
+  "static_inspection": {
+    "cache_words": 0,
+    "imports": [
+      {
+        "flags": "0x0001",
+        "name": "IoFileMgrForKernel",
+        "nids": [
+          "0x810C4BC3",
+          "0x109F50BC",
+          "0x42EC03AC"
+        ],
+        "stub_addresses": [
+          "0x00000668",
+          "0x00000670",
+          "0x00000678"
+        ],
+        "version": "0x0000"
+      },
+      {
+        "flags": "0x0001",
+        "name": "InterruptManagerForKernel",
+        "nids": [
+          "0x30C08374",
+          "0x35634A64"
+        ],
+        "stub_addresses": [
+          "0x00000680",
+          "0x00000688"
+        ],
+        "version": "0x0000"
+      },
+      {
+        "flags": "0x0001",
+        "name": "ThreadManForKernel",
+        "nids": [
+          "0xCEADEB47",
+          "0x82BC5777"
+        ],
+        "stub_addresses": [
+          "0x00000690",
+          "0x00000698"
+        ],
+        "version": "0x0000"
+      },
+      {
+        "flags": "0x0001",
+        "name": "scePower_driver",
+        "nids": [
+          "0xFDB5BFE9",
+          "0xBD681969"
+        ],
+        "stub_addresses": [
+          "0x000006A0",
+          "0x000006A8"
+        ],
+        "version": "0x0000"
+      },
+      {
+        "flags": "0x4001",
+        "name": "ModuleMgrForUser",
+        "nids": [
+          "0xD8B73127"
+        ],
+        "stub_addresses": [
+          "0x000006B0"
+        ],
+        "version": "0x0000"
+      }
+    ],
+    "ll_sc_words": 0,
+    "mfc0_count_words": 15,
+    "mtc0_count_words": 0,
+    "pt_load_extent_bytes": 5784,
+    "schema": "psprecomp.cp0-count.static-inspection.v1"
+  },
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+  "unload_status": 0
+}

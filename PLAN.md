@@ -17,11 +17,19 @@ and passed all 78 active CTests. The public PowerShell command repeats its
 report byte for byte. The command, input assumptions and hashes are in
 [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-Next: capture the reached CP0 Count read behavior on the connected PSP, then
-bind it to the shared guest clock with explicit epoch/rate evidence. Reset
-Count is unknown. Host time and a substituted retired-instruction counter
-must not choose guest Count values. Count writes, Compare and timer IRQs are
-subsequent work only when reached. Central `beads-tud.9.2` owns this boundary.
+The [physical Count capture](docs/CP0_COUNT_RESULTS.md) is complete. At the
+queried 222/111 MHz CPU/bus setting, adjacent reads advance by one, and the
+bounded busy loop advances by `5*N+1`. Thread delays advance Count far less
+than an always-running 222 MHz elapsed clock. The initial elapsed-clock design
+is rejected. Next: distinguish Main active CPU clock progress from elapsed
+scheduler time, validate the across-thread activity case, and preserve the
+measured timing versus uncalibrated instruction-cost boundary explicitly.
+
+Commit `c50b2c8` prepares pure, unbound clock arithmetic and a regression for
+the current Count stop. Root reproduced the unit and registered firmware
+regression, and checked arithmetic against 20,324 independent big-integer
+cases. This does not admit Count into boot. Reset Count, writes, Compare and
+timer IRQs remain unresolved; `beads-tud.9.2` owns the reached boundary.
 
 The startup profile remains source-compatible partial modeling: initial
 register48 is unknown until firmware writes one, and wider controller effects
