@@ -212,6 +212,7 @@ struct Handoff final {
   std::string cache18_profile;
   std::string icache_index_profile;
   std::string cache4_profile;
+  std::string cache8_profile;
   std::string cache1a_profile;
   std::string nmi_init_profile;
   std::string memory_protection_profile;
@@ -337,6 +338,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache4_profile);
       if (result.cache4_profile != "psp-1000-hw-cache4-20260907") {
         throw std::runtime_error("unsupported CACHE4 hardware profile");
+      }
+    } else if (key == "cache8_profile" && result.cache8_profile.empty()) {
+      fields >> std::quoted(result.cache8_profile);
+      if (result.cache8_profile != "psp-1000-hw-cache8-20260907") {
+        throw std::runtime_error("unsupported CACHE8 hardware profile");
       }
     } else if (key == "cache1a_profile" && result.cache1a_profile.empty()) {
       fields >> std::quoted(result.cache1a_profile);
@@ -891,6 +897,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_instruction_lru_invalidate_policy =
         mem::CacheInstructionLruInvalidatePolicy::OldestValidResident01g;
   }
+  if (!handoff.cache8_profile.empty()) {
+    cache_profile.main_instruction_hit_invalidate_policy =
+        mem::CacheInstructionHitInvalidatePolicy::ContainingLine01g;
+  }
   if (!handoff.cache1a_profile.empty()) {
     cache_profile.main_data_writeback =
         mem::CacheDataWritebackPolicy::ContainingLine01g;
@@ -1160,6 +1170,15 @@ int run(Handoff handoff, const fs::path& output,
               "selector4 invalidates the least-recently-used valid resident I-cache line; repeated "
               "selector4 drains both resident ways; off-index state preserved; unmeasured tag/data/lock "
               "operations and K0/K1 operands remain unsupported\"";
+  }
+  if (!handoff.cache8_profile.empty()) {
+    report << ",\"cache8_profile\":" << json_string(handoff.cache8_profile)
+           << ",\"cache8_evidence\":\"HW-CACHE-008-20260907; raw SHA256 "
+              "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73; "
+              "Main kernel aligned K0 containing-line hit invalidate; docs/CACHE8_RESULTS.md; "
+              "explicit disabled IRQ latch, exact Config0x480 I-cache span0x4000 and zero TagLo/TagHi: hit A observes stale16 before CACHE8 "
+              "and new32 after CACHE8; cold M miss remains non-filled until later fetch; off-index I and D "
+              "controls unchanged; unmeasured tag/data/lock state and non-K0 operand forms remain unsupported\"";
   }
   if (!handoff.cache1a_profile.empty()) {
     report << ",\"cache1a_profile\":" << json_string(handoff.cache1a_profile)

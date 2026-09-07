@@ -2,27 +2,22 @@
 
 ## Current production-path dependency (2026-09-07)
 
-The connected PSP remains responsive after the CACHE1A capture. All 18 physical
-rows qualify dirty-hit writeback with retention/dirty clearance, clean-hit
-retention and no fill on miss. Probe/evidence and runtime are committed in
-`5359856` / `8a7f12c`; independent runtime replay matches all 3,168 observed words.
+The connected PSP remains responsive after the accepted CACHE8 capture
+`HW-CACHE-008-20260907`. All 16 physical rows qualify selective aligned K0
+I-cache hit invalidation with no fill on a miss and preserved I/D controls.
+The probe is unloaded; module/free-memory/version logs match the baseline.
+Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
+values. Replacement age, invalid-line data/tag state, lock effects and other
+operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
-The source-compatible NMI initialization profile now advances real firmware to
-SysMem `sceKernelL1IcacheInvalidateRange`: `CACHE 8,-64(a0)`, PC `0x88000f60`,
-word `0xbc88ffc0`, effective address `0x8801e700`. This is the current
-`HW-CACHE-001` subquestion, tracked by `beads-tud.15`: establish containing-line
-I-cache hit/miss effects and absence of unintended same-index, off-index and
-D-cache/backing changes. The reached state is Main/kernel, IRQ disabled,
-Config `0x480`, zero TagLo/TagHi and no live LL reservation. The focused
-`HW-CACHE-008-20260907` capture now confirms selective hit invalidation and
-no fill on a miss in all 16 rows, with instruction/data controls preserved.
-Raw SHA-256: `a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73`.
-Root reproduced the probe build and decoded every row independently; the PSP
-was restored to identical module/free-memory state after unloading the probe.
-The bounded opt-in runtime policy is being implemented; canonical boot has
-not yet advanced beyond the boundary above. Replacement age, tag/lock effects
-and operand offsets other than the measured aligned form remain unqualified.
-No additional user device action has been requested. No XMB frame exists.
+The canonical command now reaches SysMem `CACHE 0x1B,-64(a0)` at PC
+`0x88000960`, word `0xbc9bffc0`, effective address `0x8801e72c`, after
+13,747,188 instructions / 14,049,894 cycles. This is the next `HW-CACHE-001`
+subquestion, tracked by `beads-tud.16`. Existing selector-1B captures and
+primary firmware bytes are being assessed before deciding whether another
+owned-buffer probe is needed. Main remains kernel, IRQ disabled, Config
+`0x480`, zero Tags, no live LL. No additional device action is needed yet.
+No XMB frame exists.
 
 ## Historical production-path dependency (2026-09-05)
 

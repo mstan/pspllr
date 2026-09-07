@@ -154,6 +154,11 @@ enum class CacheInstructionLruInvalidatePolicy : std::uint8_t {
   OldestValidResident01g,
 };
 
+enum class CacheInstructionHitInvalidatePolicy : std::uint8_t {
+  Unsupported,
+  ContainingLine01g,
+};
+
 struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
@@ -168,6 +173,8 @@ struct CacheProfile final {
       CacheInstructionIndexPolicy::Unsupported};
   CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{
       CacheInstructionLruInvalidatePolicy::Unsupported};
+  CacheInstructionHitInvalidatePolicy main_instruction_hit_invalidate_policy{
+      CacheInstructionHitInvalidatePolicy::Unsupported};
 };
 
 struct PostSealModuleSegment final {

@@ -25,6 +25,8 @@ param(
     [string]$IcacheIndexProfile = "",
     [ValidateSet("", "psp-1000-hw-cache4-20260907")]
     [string]$Cache4Profile = "",
+    [ValidateSet("", "psp-1000-hw-cache8-20260907")]
+    [string]$Cache8Profile = "",
     [ValidateSet("", "psp-1000-hw-cache1a-20260907")]
     [string]$Cache1aProfile = "",
     [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
@@ -136,6 +138,9 @@ if (-not [string]::IsNullOrWhiteSpace($IcacheIndexProfile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache4Profile)) {
     $argsList += @("--cache4-profile", $Cache4Profile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Cache8Profile)) {
+    $argsList += @("--cache8-profile", $Cache8Profile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache1aProfile)) {
     $argsList += @("--cache1a-profile", $Cache1aProfile)

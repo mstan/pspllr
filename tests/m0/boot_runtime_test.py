@@ -215,6 +215,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-icache-profile": self.manifest([image], extra=['icache_index_profile ""']),
                 "unknown-cache4-profile": self.manifest([image], extra=['cache4_profile "unmeasured"']),
                 "empty-cache4-profile": self.manifest([image], extra=['cache4_profile ""']),
+                "unknown-cache8-profile": self.manifest([image], extra=['cache8_profile "unmeasured"']),
+                "empty-cache8-profile": self.manifest([image], extra=['cache8_profile ""']),
                 "unknown-cache1a-profile": self.manifest([image], extra=['cache1a_profile "unmeasured"']),
                 "empty-cache1a-profile": self.manifest([image], extra=['cache1a_profile ""']),
                 "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
@@ -228,6 +230,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache18_profile "psp-1000-hw-cache18-20260906" trailing']),
                 "trailing-cache4-profile": self.manifest([image], extra=[
                     'cache4_profile "psp-1000-hw-cache4-20260907" trailing']),
+                "trailing-cache8-profile": self.manifest([image], extra=[
+                    'cache8_profile "psp-1000-hw-cache8-20260907" trailing']),
                 "trailing-cache1a-profile": self.manifest([image], extra=[
                     'cache1a_profile "psp-1000-hw-cache1a-20260907" trailing']),
                 "trailing-nmi-init-profile": self.manifest([image], extra=[
@@ -235,6 +239,9 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-cache4-profile": self.manifest([image], extra=[
                     'cache4_profile "psp-1000-hw-cache4-20260907"',
                     'cache4_profile "psp-1000-hw-cache4-20260907"']),
+                "duplicate-cache8-profile": self.manifest([image], extra=[
+                    'cache8_profile "psp-1000-hw-cache8-20260907"',
+                    'cache8_profile "psp-1000-hw-cache8-20260907"']),
                 "duplicate-cache1a-profile": self.manifest([image], extra=[
                     'cache1a_profile "psp-1000-hw-cache1a-20260907"',
                     'cache1a_profile "psp-1000-hw-cache1a-20260907"']),
@@ -694,6 +701,64 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["first_failure"]["word"], "0xbd9a0000")
                     self.assertNotIn("cache1a_profile", report)
                     self.assertNotIn("cache1a_evidence", report)
+
+    def test_cache8_profile_invalidates_hit_k0_instruction_line(self) -> None:
+        target = 0x88001000
+        old_addiu = 0x24420001
+        new_addiu = 0x24420002
+        payload_words = [
+            0x3C088800, 0x35081000, 0x3C09A800, 0x35291000,
+            0x00001025, 0x0100F809, 0x00000000, 0x00408025,
+            0x3C0A2442, 0x354A0002,
+        ]
+        payload_words.extend(0xAD2A0000 + offset for offset in range(0, 64, 4))
+        payload_words.extend([
+            0x0000000F, 0x00001025, 0x0100F809, 0x00000000,
+            0x00408825, 0x4080E000, 0x4080E800, 0x25040040,
+            0x24850000, 0x14850001, 0xBC88FFC0, 0x00001025,
+            0x0100F809, 0x00000000, 0x00409025, 0x00000000,
+        ])
+        target_words = [old_addiu] * 16 + [0x03E00008, 0x00000000]
+        payload = bytearray(0x1000 + len(target_words) * 4)
+        payload[:len(payload_words) * 4] = guest_words(*payload_words)
+        payload[0x1000:0x1000 + len(target_words) * 4] = guest_words(*target_words)
+        profile = "psp-1000-hw-cache8-20260907"
+        raw_sha256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", bytes(payload))
+            image = self.image_record(RAM_BASE, size, digest)
+            for enabled in (False, True):
+                extra = ['config 0x480 "explicit observed Main Config"',
+                         'interrupt_control 0 "explicit disabled IRQ latch"',
+                         'stop_before 0x080000a4 "after CACHE8 invalidation check"']
+                if enabled:
+                    extra.append(f'cache8_profile "{profile}"')
+                completed, output = self.invoke(root, self.manifest([image], extra=extra), 120)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["main"]["gpr"][16], "0x00000010")
+                self.assertEqual(report["main"]["gpr"][17], "0x00000010")
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 95)
+                    self.assertEqual(report["main"]["gpr"][18], "0x00000020")
+                    self.assertEqual(report["cache8_profile"], profile)
+                    self.assertIn(raw_sha256, report["cache8_evidence"])
+                    self.assertIn("Config0x480 I-cache span0x4000", report["cache8_evidence"])
+                    self.assertIn("aligned K0 containing-line hit invalidate", report["cache8_evidence"])
+                    cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                    self.assertEqual(len(cache), 1)
+                    self.assertTrue(cache[0]["accepted"])
+                    self.assertEqual(cache[0]["value"], "0x00000008")
+                    stores = [a for t in report["trace"] for a in t["accesses"]
+                              if a["kind"] == "store" and a["address"] == "0xa8001000"]
+                    self.assertEqual(stores[-1]["value"], f"0x{new_addiu:08x}")
+                else:
+                    self.assertEqual(report["first_failure"]["pc"], "0x08000090")
+                    self.assertEqual(report["first_failure"]["word"], "0xbc88ffc0")
+                    self.assertNotIn("cache8_profile", report)
+                    self.assertNotIn("cache8_evidence", report)
 
     def test_nmi_init_profile_acknowledges_only_composed_all_ones_store(self) -> None:
         # ExceptionMan nmiInit writes 0xffffffff to BC100004. The profile is

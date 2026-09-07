@@ -20,7 +20,50 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: kernel CACHE8 maintenance after NMI initialization (2026-09-07)
+## Latest checkpoint: SysMem CACHE1B after measured CACHE8 (2026-09-07)
+
+The measured `psp-1000-hw-cache8-20260907` profile advances real firmware to
+**13,747,188 instructions / 14,049,894 Main active and elapsed cycles**.
+The next first failure is `CACHE 0x1B,-64(a0)` at PC `0x88000960`, word
+`0xbc9bffc0`, effective address `0x8801e72c`, in the delay slot owned by
+`0x8800095c`. At that boundary `a0 == a2 == 0x8801e76c`. Main remains kernel,
+IRQ-disabled, Config `0x480`, zero TagLo/TagHi, and no live LL reservation.
+There is no pending architectural exception. All 32 KIRK transactions finish.
+No XMB frame exists. `beads-tud.16` owns the next CACHE1B evidence and runtime work.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache8-root -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1 -Cache8Profile psp-1000-hw-cache8-20260907
+```
+
+Two public runs have byte-identical reports and execution identities under
+`build-recovery/boot-cache8-root`:
+
+- Report SHA-256: `53193199d95f53832fa1f341bf1c377bbdd56e155ed6dd1cb7fdc7c2169e0097`.
+- Native executable SHA-256: `232232e4688cd62fa17432e7e25582fd2db05a56b9463f737bac78e4a8b876aa`.
+- Execution identity SHA-256: `b6286e6e12a79cfc2ba56ef9e550b880f2d5e5452b9435d3960789a598910178`.
+- Recorded source revision: `ca0b583f1f8a89dfad54dc0f8d7d74b185dc2442`, dirty during reviewed runtime integration.
+- Dispatch report: interpreter, compiled dispatch inactive, no dispatch misses.
+
+Probe/evidence commit `ca0b583` records the [16 physical CACHE8 rows](CACHE8_RESULTS.md).
+Root rebuilt the runtime normally, reproduced the memory test (10.38 seconds)
+and four focused native/public/CPU/cosim checks (27.17 seconds), and independently
+replayed all 936 observed hardware values through the runtime. The native test
+executes the reached CACHE8 word in a not-taken branch delay slot and observes
+stale code become visible only with the policy enabled.
+`build.ps1 -BuildDirectory build-recovery -RuntimeOnly` passes all 85 active
+CTests in 548.82 seconds, including the preserved CACHE8 failure (28.80 seconds)
+and new internally repeated CACHE1B frontier (28.75 seconds). The manual evidence
+matrix remains disabled. Full log: `build-recovery/cache8-root-full-build.log`.
+
+Omitting only `-Cache8Profile` and using `build-recovery/boot-cache8-off-root`
+preserves the earlier CACHE8 failure report `d44bef5b...` below byte for byte.
+The policy admits only aligned K0 Main RAM under the measured predicate and
+qualifies the full line through RAM protection before effects. A physical-tag
+hit invalidates only its resident I-cache line; miss does not fill. Retained
+invalid-line bytes and replacement age are representation choices, not hardware
+measurements. Default-off checkpoint/report bytes remain unchanged.
+
+## Preserved CACHE8-off checkpoint: kernel maintenance after NMI initialization (2026-09-07)
 
 The explicit `exceptionman-01g-nmi-init-ack-v1` profile advances real firmware
 through NMI initialization to **13,747,168 instructions / 14,049,874 Main active

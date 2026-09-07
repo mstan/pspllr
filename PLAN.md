@@ -3,28 +3,34 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches kernel CACHE8 maintenance after 13,747,168
-instructions / 14,049,874 cycles.** NMI initialization now acknowledges all
-pending causes through a bounded source-compatible clear-all endpoint. Firmware
-installs the NMI handler table itself; the endpoint starts with unknown pending
-state and becomes known zero after the guest write. No reset value or NMI
-readback/delivery behavior is invented. No XMB frame exists.
-
-The current first failure is `CACHE 8,-64(a0)` at PC `0x88000f60`, word
-`0xbc88ffc0`, effective address `0x8801e700`, in a branch delay slot. All 32 KIRK
-transactions complete. The next task is to integrate the measured CACHE8
-behavior below, then continue the canonical boot.
+**2026-09-07: real firmware reaches SysMem CACHE1B after 13,747,188
+instructions / 14,049,894 cycles.** Measured CACHE8 instruction-line invalidation
+advances the previous boot boundary by 20 guest instructions. The current first
+failure is `CACHE 0x1B,-64(a0)` at PC `0x88000960`, word `0xbc9bffc0`, effective
+address `0x8801e72c`, in a branch delay slot. All 32 KIRK transactions complete.
+No XMB frame exists. `beads-tud.16` owns the next CACHE1B evidence and runtime work.
 Compilation coverage and performance remain off the critical path.
 
-The focused CACHE8 hardware capture now qualifies selective instruction-line
-hit invalidation and no fill on a miss for aligned K0 Main-kernel operands.
-All 16 rows preserve same-index/off-index instruction controls and the dirty
-data-cache control. Root reproduced two byte-identical probe builds, actual
-linked-instruction auditing, artifact rejection tests, and independently decoded
-the physical record (SHA-256 `a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73`).
-The probe is unloaded and PSP module/free-memory state matches the baseline.
-The opt-in runtime policy is being implemented under `beads-tud.15`; the
-canonical boot has not yet advanced beyond the CACHE8 boundary above.
+The [CACHE8 probe/evidence](docs/CACHE8_RESULTS.md) is committed in `ca0b583`.
+All 16 physical rows support selective instruction-line hit invalidation and
+no fill on a miss for aligned K0 Main-kernel operands, with same-index/off-index
+instruction and dirty-data controls preserved. Two independent builds matched
+byte for byte; root reproduced actual linked-instruction auditing and artifact
+rejection tests, then independently decoded every physical row. The probe is
+unloaded; PSP module/free-memory state matches the baseline.
+
+The opt-in runtime integration (`beads-tud.15`) matches all 936 observed hardware
+values in root's independent replay. Normal build, memory test, and four focused
+native/public/CPU/cosim checks pass. Two public boots have identical report and
+execution identities; disabling CACHE8 preserves the earlier report byte for
+byte. The full RuntimeOnly build passes all 85 active CTests in 548.82 seconds,
+including the new internally repeated CACHE1B frontier and original CACHE8-off
+regression. See the [current command and hashes](docs/BOOT_RECOVERY.md).
+
+NMI initialization acknowledges all pending causes through a bounded
+source-compatible clear-all endpoint. Firmware installs its handler table
+itself; pending state starts unknown and becomes known zero after the guest
+write. No reset value or NMI readback/delivery behavior is invented.
 
 The CACHE1A probe/evidence and runtime are committed in `5359856` and `8a7f12c`;
 its original NMI-store frontier regression is `5e99e0a`. Independent runtime

@@ -262,6 +262,8 @@ struct MachineMemory::Impl final {
             cache_profile.main_instruction_index_policy),
         main_instruction_lru_invalidate_policy(
             cache_profile.main_instruction_lru_invalidate_policy),
+        main_instruction_hit_invalidate_policy(
+            cache_profile.main_instruction_hit_invalidate_policy),
         mmio(std::move(devices)),
         post_ipl_boot_data_window(
             boot_data_window_config.has_value()
@@ -318,6 +320,8 @@ struct MachineMemory::Impl final {
       CacheInstructionIndexPolicy::Unsupported};
   CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{
       CacheInstructionLruInvalidatePolicy::Unsupported};
+  CacheInstructionHitInvalidatePolicy main_instruction_hit_invalidate_policy{
+      CacheInstructionHitInvalidatePolicy::Unsupported};
   std::unique_ptr<MmioDevice> mmio;
   std::optional<PostIplBootDataWindowState> post_ipl_boot_data_window;
   struct InstalledRange final {
@@ -965,6 +969,28 @@ struct MachineMemory::Impl final {
     selected->dirty = false;
     bump_set_generation(main.instruction, set_index);
     return true;
+  }
+
+  bool execute_containing_instruction_hit_invalidate(
+      const std::uint32_t physical_line_base) {
+    auto& cache = main.instruction;
+    const auto line_number =
+        static_cast<std::size_t>(physical_line_base) / cache.geometry.line_size;
+    const auto set_index = line_number % cache.geometry.set_count;
+    const auto tag = static_cast<std::uint32_t>(
+        line_number / cache.geometry.set_count);
+    auto& set = cache.sets[set_index];
+    for (auto& line : set) {
+      if (!line.valid || line.tag != tag) continue;
+      // The physical CACHE8 rows qualify only fetch-visible invalidation. The
+      // retained invalid-line bytes and replacement age are an internal,
+      // checkpoint-visible representation choice, not hardware evidence.
+      line.valid = false;
+      line.dirty = false;
+      bump_set_generation(cache, set_index);
+      return true;
+    }
+    return false;
   }
 
   void execute_retain_selected_line_create_dirty(
@@ -2006,6 +2032,111 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     impl_->revoke_dispatch();
     impl_->execute_retain_selected_line_create_dirty(
         Impl::canonical_address(first));
+    return cpu::MemoryCapabilityStatus::Success;
+  }
+
+
+  if (selector == 0x08U &&
+      impl_->main_instruction_hit_invalidate_policy !=
+          CacheInstructionHitInvalidatePolicy::Unsupported) {
+    fault = {};
+    if (impl_->main_instruction_hit_invalidate_policy !=
+        CacheInstructionHitInvalidatePolicy::ContainingLine01g) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate policy is unsupported"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.core != cpu::CoreId::Main) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate is qualified only for the Main core"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction hit-invalidate requires Main kernel privilege"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.ll_valid) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE interaction with a live LL reservation is unqualified"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate requires an explicit disabled interrupt-control latch"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.config_valid || state.cop0.config != 0x00000480U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate requires exact Config 0x480"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.tag_lo_valid || !state.cop0.tag_hi_valid ||
+        state.cop0.tag_lo != 0U || state.cop0.tag_hi != 0U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate requires explicit zero TagLo and TagHi"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto& geometry = impl_->main.instruction.geometry;
+    if (geometry.line_size != 64U || geometry.set_count != 128U ||
+        geometry.way_count != 2U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate requires the pinned 01g 64-byte/128-set/2-way I-cache geometry"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if ((effective_address &
+         static_cast<std::uint32_t>(geometry.line_size - 1U)) != 0U) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction hit-invalidate effective address must be line aligned"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto line_virtual_end = static_cast<std::uint64_t>(effective_address) +
+                                  geometry.line_size - 1U;
+    if (line_virtual_end > std::numeric_limits<std::uint32_t>::max()) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction hit-invalidate line wraps the virtual address space"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    machine::AddressTranslation first{};
+    machine::AddressTranslation last{};
+    try {
+      first = impl_->map.translate(effective_address,
+                                   machine::PrivilegeMode::Kernel);
+      last = impl_->map.translate(static_cast<std::uint32_t>(line_virtual_end),
+                                  machine::PrivilegeMode::Kernel);
+    } catch (const machine::AddressError& error) {
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(),
+               error.what()};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (first.segment != machine::VirtualSegment::K0 ||
+        last.segment != machine::VirtualSegment::K0 ||
+        first.cache_policy != machine::CachePolicy::Cached ||
+        last.cache_policy != machine::CachePolicy::Cached ||
+        first.region != machine::PhysicalRegion::MainRam ||
+        last.region != machine::PhysicalRegion::MainRam ||
+        last.physical_address != first.physical_address +
+                                     static_cast<std::uint32_t>(
+                                         geometry.line_size - 1U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction hit-invalidate admits only aligned K0 Main RAM lines"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto physical_line_base = Impl::canonical_address(first);
+    if (!impl_->qualify_main_ram_cpu_access(
+            state, physical_line_base,
+            static_cast<std::uint32_t>(geometry.line_size),
+            MainRamAccessKind::CpuCacheOperation, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+
+    if (!impl_->begin_runtime_access(effective_address, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    impl_->revoke_dispatch();
+    static_cast<void>(
+        impl_->execute_containing_instruction_hit_invalidate(
+            physical_line_base));
     return cpu::MemoryCapabilityStatus::Success;
   }
 
@@ -3313,6 +3444,14 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
     append_u32(result.control_state,
                static_cast<std::uint32_t>(
                    impl_->main_instruction_lru_invalidate_policy));
+  }
+  if (impl_->main_instruction_hit_invalidate_policy !=
+      CacheInstructionHitInvalidatePolicy::Unsupported) {
+    append_u32(result.control_state, 0x43494849U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(
+                   impl_->main_instruction_hit_invalidate_policy));
   }
   if (impl_->post_ipl_boot_data_window.has_value()) {
     const auto& window = *impl_->post_ipl_boot_data_window;
