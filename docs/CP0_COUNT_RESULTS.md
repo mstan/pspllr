@@ -43,3 +43,24 @@ The delay rows contradict an always-on elapsed-time model such as `222 Count tic
 Root independently forced a byte-identical build, reviewed the linked caller and every sampling leaf, reproduced host fixtures and three linked-ELF mutation rejections, and decoded every raw header/row/tail field. All owned raw-export bytes and artifact/transport hashes match the external capture.
 
 Count remains unbound in the firmware runtime. Integration must distinguish CPU clock progress from elapsed scheduler time; the current one-cycle instruction-cost scaffold also fails the measured busy-loop timing. A complete timing model is not established by this capture. It does not qualify Count reset state, `MTC0 Count`, `Compare`, timer IRQs, user/ME perspectives, or writes to power/clock controls.
+
+## Activity during another runnable thread
+
+`HW-CP0-COUNT-ACTIVITY-001-20260907` extends the first Count capture with a scheduler activity comparison. The lossless raw export is [HW-CP0-COUNT-ACTIVITY-001-20260907.raw.json](hardware-results/HW-CP0-COUNT-ACTIVITY-001-20260907.raw.json), and the decoded review is [HW-CP0-COUNT-ACTIVITY-001-20260907.review.json](hardware-results/HW-CP0-COUNT-ACTIVITY-001-20260907.review.json).
+
+The captured binary record is `../psp-probe-host/cp0-count-activity-20260907-01/capture-01/psprecomp_cp0_count_activity_v1.bin`, size `1024`, SHA-256 `5329208d05e10245e8530bfa35fee36fac8c07473d8d404c3839fe21d0f92888`. The probe module loaded as UID `0x04064A11`. Static inspection pinned a `4088` byte PT_LOAD extent, one literal `mfc0 Count`, no `mtc0`, no `CACHE`, and no LL/SC instructions. The linked PRX SHA-256 was `13b07b2e0501b0b3972db81ae55fcb7a78b63ec3a06daaf4d21766590fe0d454`.
+
+The transport has one correction worth preserving. The initial `modunld` command returned `0x80020138` because the module had not been stopped. The corrected `modstun` stop-and-unload command returned `0`; the final clean module list, memory info, and PSPLink version snapshots match the original pre-load snapshots byte-for-byte. The intermediate `after-*` snapshots belong to the pre-corrected unload state and are not used as the clean postcondition.
+
+The power-frequency queries again reported `222 MHz` CPU and `111 MHz` bus. The caller priority was `32`; the owned worker was created as UID `0x0405CD1B` at priority `33`, one numeric level lower than the caller. Cleanup used the normal wait/delete path: wait status `0`, delete status `0`, no terminate call, stop flag `1`, worker exit reason `0`, and the `0x01000000` iteration budget was not exhausted.
+
+DelayThread activity comparison:
+
+| Mode | Count deltas over four 10 ms delays | SystemTimeWide deltas | Worker iteration deltas |
+| --- | --- | --- | --- |
+| No owned worker | `19709, 45646, 15924, 38899` | `10034, 10030, 10025, 10031 us` | `0, 0, 0, 0` |
+| Owned lower-priority worker runnable | `2215548, 2213641, 2214523, 2213617` | `10030, 10021, 10025, 10020 us` | `144629, 147085, 145769, 147100` |
+
+The active-worker Count ratios are `220.89..220.92` ticks per outer microsecond, near the queried `222 MHz` CPU clock. The no-worker DelayThread rows remain much lower and variable. This supports a global Main CPU activity model for Count over a current-thread-only model: Count advances while another Main thread runs during the caller's sleep.
+
+This result does not establish exact halt or idle gating, a complete instruction timing table, reset value, `MTC0 Count`, Compare, timer IRQs, rollover, user/ME behavior, clock changes, or other clock frequencies. Interrupts remain enabled and kernel services bracket the intervals, so this is scheduler activity evidence rather than a no-interrupt cycle calibration.
