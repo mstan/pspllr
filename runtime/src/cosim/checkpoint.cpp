@@ -113,6 +113,17 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.control25";
   } else if (left.cop0.control25_valid != right.cop0.control25_valid) {
     result.field = prefix + ".cop0.control25_valid";
+  } else if (left.cop0.interrupt_control_profile !=
+             right.cop0.interrupt_control_profile) {
+    result.field = prefix + ".cop0.interrupt_control_profile";
+  } else if (left.cop0.control14 != right.cop0.control14) {
+    result.field = prefix + ".cop0.control14";
+  } else if (left.cop0.control14_valid != right.cop0.control14_valid) {
+    result.field = prefix + ".cop0.control14_valid";
+  } else if (left.cop0.control15 != right.cop0.control15) {
+    result.field = prefix + ".cop0.control15";
+  } else if (left.cop0.control15_valid != right.cop0.control15_valid) {
+    result.field = prefix + ".cop0.control15_valid";
   } else if (left.cop0.interrupt_context != right.cop0.interrupt_context) {
     result.field = prefix + ".cop0.interrupt_context";
   } else if (left.cop1.fcr31 != right.cop1.fcr31) {

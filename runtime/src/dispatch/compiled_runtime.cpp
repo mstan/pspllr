@@ -763,6 +763,8 @@ extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
         impl.state.count_active_cycles_valid ||
         impl.state.cop0.exception_control_profile !=
             pcpu::Cop0ExceptionControlProfile::Unsupported ||
+        impl.state.cop0.interrupt_control_profile !=
+            pcpu::Cop0InterruptControlProfile::Unsupported ||
         impl.next_invocation_generation == 0U ||
         impl.next_invocation_generation ==
             std::numeric_limits<std::uint64_t>::max()) {

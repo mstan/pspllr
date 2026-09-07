@@ -42,6 +42,16 @@ EXCEPTION_CONTROL_EVIDENCE = (
     "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
     "consistency only, not reset or write-hazard measurement; no NMI behavior claim"
 )
+INTERRUPT_CONTROL_PROFILE = "interruptman-main-cop0-init-v1"
+INTERRUPT_CONTROL_EVIDENCE = (
+    "actual 6.61 InterruptMan PRX SHA256 "
+    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; "
+    "docs/INTERRUPT_CONTROL_RESULTS.md; source-compatible Main COP0 control14 SP_KERNEL "
+    "and control15 zero user-stack storage; qualified for Main kernel execution, no live LL, "
+    "valid disabled interrupt-control latch at instruction time, and no pending exception or EXL/ERL; live "
+    "CP0 read consistency is evidence only, not reset state; no write-hazard, write-mask, "
+    "readback, interrupt delivery or full interrupt-controller claim"
+)
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -435,6 +445,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained Count clock state")
             if "exception_control_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Exception control state")
+            if "interrupt_control_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained Interrupt control profile state")
             if "cache8_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE8 state")
             if "cache1a_profile" in evidence:
@@ -707,6 +719,61 @@ def main() -> int:
             if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
                     (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
                 raise RuntimeError("Exception control rejection modified previous launcher output")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-interrupt-control-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            interrupt_lines = [line for line in manifest if line.startswith("interrupt_control_profile ")]
+            expected_line = f'interrupt_control_profile "{INTERRUPT_CONTROL_PROFILE}"'
+            if interrupt_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected Interrupt control manifest line: {interrupt_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if (evidence["interrupt_control_profile"], evidence["interrupt_control_profile_evidence"]) != (
+                    INTERRUPT_CONTROL_PROFILE, INTERRUPT_CONTROL_EVIDENCE):
+                raise RuntimeError(f"launcher lost Interrupt control evidence: {evidence!r}")
+            for required in (
+                    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f",
+                    "docs/INTERRUPT_CONTROL_RESULTS.md", "control14 SP_KERNEL",
+                    "control15 zero", "disabled interrupt-control latch", "no pending exception or EXL/ERL",
+                    "not reset state", "no write-hazard", "write-mask", "readback",
+                    "interrupt delivery"):
+                if required not in evidence["interrupt_control_profile_evidence"]:
+                    raise RuntimeError("launcher Interrupt control evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--interrupt-control-profile", "unmeasured"], "invalid choice"),
+                (["--interrupt-control-profile", ""], "invalid choice"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid Interrupt control tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("Interrupt control rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "interruptman-main-cop0-init-v1")]' not in ps1 or
+                    '[string]$InterruptControlProfile' not in ps1 or
+                    '"--interrupt-control-profile", $InterruptControlProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -InterruptControlProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-count-clock-launcher-") as directory:
             output_dir = Path(directory) / "boot"

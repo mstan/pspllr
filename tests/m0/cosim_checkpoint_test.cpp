@@ -404,6 +404,66 @@ void known_equal_and_register_injection_gate() {
               control25_difference.field == "main.cop0.control25_valid",
           "ExceptionMan control25 validity mismatch was absent from checkpoint reports");
 
+  pcosim::Protocol interrupt_profile_protocol;
+  pcpu::CpuState interrupt_profile_left(pcpu::CoreId::Main);
+  pcpu::CpuState interrupt_profile_right(interrupt_profile_left);
+  pcpu::CpuState interrupt_profile_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState interrupt_profile_right_me(interrupt_profile_left_me);
+  interrupt_profile_right.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  static_cast<void>(interrupt_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, interrupt_profile_left,
+                              interrupt_profile_left_me, latch_left_memory)));
+  const auto interrupt_profile_difference = interrupt_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, interrupt_profile_right,
+                              interrupt_profile_right_me, latch_right_memory));
+  require(interrupt_profile_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              interrupt_profile_difference.field ==
+                  "main.cop0.interrupt_control_profile",
+          "InterruptMan control profile mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control14_protocol;
+  pcpu::CpuState control14_left(pcpu::CoreId::Main);
+  pcpu::CpuState control14_right(control14_left);
+  pcpu::CpuState control14_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control14_right_me(control14_left_me);
+  control14_left.cop0.control14 = 0x88028400U;
+  control14_left.cop0.control14_valid = true;
+  control14_right.cop0.control14 = 0x88028404U;
+  control14_right.cop0.control14_valid = true;
+  static_cast<void>(control14_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control14_left, control14_left_me,
+                              latch_left_memory)));
+  const auto control14_difference = control14_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control14_right, control14_right_me,
+                              latch_right_memory));
+  require(control14_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control14_difference.field == "main.cop0.control14",
+          "InterruptMan control14 value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control15_protocol;
+  pcpu::CpuState control15_left(pcpu::CoreId::Main);
+  pcpu::CpuState control15_right(control15_left);
+  pcpu::CpuState control15_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control15_right_me(control15_left_me);
+  control15_right.cop0.control15_valid = true;
+  static_cast<void>(control15_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control15_left, control15_left_me,
+                              latch_left_memory)));
+  const auto control15_difference = control15_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control15_right, control15_right_me,
+                              latch_right_memory));
+  require(control15_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control15_difference.field == "main.cop0.control15_valid",
+          "InterruptMan control15 validity mismatch was absent from checkpoint reports");
+
   pcosim::Protocol tag_protocol;
   pcosim::Protocol active_count_valid_protocol;
   pcpu::CpuState active_count_left(pcpu::CoreId::Main);

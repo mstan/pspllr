@@ -1,8 +1,10 @@
 # InterruptMan control-register initialization, 2026-09-07
 
-Status: source-compatible initialization model under review in `beads-tud.17`.
-The CACHE1B-enabled canonical firmware reaches the actual InterruptMan
-initialization write. No new control-register behavior is integrated yet.
+Status: source-compatible initialization implemented and under final validation
+in `beads-tud.17`. Two root public runs execute both guest writes and advance
+18,200 instructions to [INTC initialization](INTC_INIT_RESULTS.md). The five
+focused checks pass; full-suite and final-frontier checks cover all 87 current
+active tests. No XMB exists.
 
 ## Actual firmware boundary
 
@@ -102,3 +104,24 @@ context switching remain unqualified. A writable hardware experiment is not
 needed for these first guest-owned initialization writes; any later behavior
 that depends on unknown readback or delivery semantics requires another
 evidence pass. The first-XMB goal remains open.
+
+## Runtime validation checkpoint
+
+Root corrected execution-handler placement and restored the unchanged
+ExceptionMan guard before accepting the CPU draft. Main and ME compiled
+dispatch preflight rejects the new profile. Equality/checkpoint comparison
+includes the profile, both values and their validity. Native trace/report
+fields are conditional, preserving the default-off bytes.
+
+The exact firmware CTC0 words execute in the native synthetic test. Both CFC0
+reads still reject, including after writes. Guard tests cover privilege, IRQ
+validity/state, LL, pending exception, EXL/ERL and invalid values; ME rejects
+at the earlier decoder profile gate. Delay-slot retirement and data-bank EPC
+separation pass. The focused native/public/CPU/dispatcher/checkpoint suite
+passes five CTests in 30.65 seconds. Root's two canonical report and identity
+files are byte-identical; disabling only this profile preserves the prior
+control14 rejection report. Current command and hashes are in
+[BOOT_RECOVERY.md](BOOT_RECOVERY.md). The full RuntimeOnly suite passes 86
+active tests in 580.58 seconds, followed by the newly registered INTC-frontier
+check in 27.86 seconds. All 87 current active tests are covered. The runtime
+binary remains byte-identical to the one used in the public runs.

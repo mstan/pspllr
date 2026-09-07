@@ -138,6 +138,12 @@ StepResult fault(CpuState& state, const FaultKind kind,
          Cop0ExceptionControlProfile::ExceptionManInit;
 }
 
+[[nodiscard]] bool interrupt_control_profile_enabled(
+    const CpuState& state) noexcept {
+  return state.cop0.interrupt_control_profile ==
+         Cop0InterruptControlProfile::InterruptManInit;
+}
+
 [[nodiscard]] bool aligned_word_pointer(const std::uint32_t value) noexcept {
   return value != 0U && (value & 3U) == 0U;
 }
@@ -180,6 +186,46 @@ StepResult fault_exception_control_profile(
     return fault_exception_control_profile(
         state, raw_word, diagnostic,
         "ExceptionMan COP0 init writes are not qualified while an exception is pending or EXL/ERL is set");
+  }
+  return {StepStatus::Retired, raw_word, nullptr};
+}
+
+[[nodiscard]] StepResult reject_interruptman_control_guard(
+    CpuState& state, const std::uint32_t raw_word,
+    const allegrex::Diagnostic& diagnostic, const bool writing) {
+  if (!interrupt_control_profile_enabled(state)) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        writing ? "InterruptMan COP0 init writes require the explicit profile"
+                : "InterruptMan COP0 init reads require the explicit profile");
+  }
+  if (state.core != CoreId::Main) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "InterruptMan COP0 init profile is qualified only for the Main core");
+  }
+  if (state.effective_privilege() != PrivilegeMode::Kernel) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "InterruptMan COP0 init profile requires effective kernel privilege");
+  }
+  if (state.ll_valid) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "InterruptMan COP0 init profile is not qualified with a live LL reservation");
+  }
+  constexpr std::uint32_t kExceptionOrErrorLevel = (1U << 1U) | (1U << 2U);
+  if (writing &&
+      (state.pending_exception ||
+       (state.cop0.status & kExceptionOrErrorLevel) != 0U)) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "InterruptMan COP0 init writes are not qualified while an exception is pending or EXL/ERL is set");
+  }
+  if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "InterruptMan COP0 init profile requires an explicit disabled interrupt latch");
   }
   return {StepStatus::Retired, raw_word, nullptr};
 }
@@ -917,11 +963,46 @@ StepResult Interpreter::execute_fetched(
       // Control index 13 remains the firmware-owned interrupt-context latch.
       // The opt-in ExceptionMan COP0 init profile additionally admits only
       // the bounded startup writes to control indices 9, 18, and zero control
-      // index 25, plus CFC0 25 after the zero latch is valid. Reset values,
-      // NMI/profiler behavior, hazards, and other control indices fail closed.
+      // index 25, plus CFC0 25 after the zero latch is valid. The separate
+      // InterruptMan COP0 init profile admits only value-form startup writes
+      // to control14/control15. Reset values, write masks, readback, interrupt
+      // stack switching, hazards, and other control indices fail closed.
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
       const auto control_index =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if ((control_index == 14U || control_index == 15U) &&
+          interrupt_control_profile_enabled(state)) {
+        const auto guard = reject_interruptman_control_guard(
+            state, word, decoded.diagnostic,
+            id == allegrex::InstructionId::kCtc0);
+        if (guard.status == StepStatus::Faulted) return guard;
+        const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+        if (id == allegrex::InstructionId::kCfc0) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "CFC0 control 14/15 reads are not qualified by the InterruptMan init profile");
+        }
+        const auto requested = state.read_gpr(gpr);
+        if (control_index == 14U) {
+          if (!aligned_word_pointer(requested)) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 14 admits only nonzero word-aligned InterruptMan kernel stack pointers");
+          }
+          state.cop0.control14 = requested;
+          state.cop0.control14_valid = true;
+        } else {
+          if (requested != 0U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 15 admits only the InterruptMan zero user-stack write");
+          }
+          state.cop0.control15 = 0U;
+          state.cop0.control15_valid = true;
+        }
+        linear_advance(state, old_next_pc);
+        break;
+      }
       if (control_index != 13U && exception_control_profile_enabled(state)) {
         const auto guard = reject_exception_control_guard(
             state, word, decoded.diagnostic,

@@ -3,12 +3,15 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches control14 initialization after 13,759,502
-instructions / 14,063,684 cycles.** Measured CACHE1B data writeback/invalidation
-advances the previous boot boundary by 12,314 guest instructions. The current
-first failure is `CTC0 v1,14` at PC `0x88023e0c`, word `0x40c37000`, with
-`v1=0x88028400`; it is not in a delay slot. All 32 KIRK transactions complete.
-No XMB frame exists. `beads-tud.17` owns the next control14 evidence and runtime
+**2026-09-07: real firmware reaches InterruptMan INTC initialization after
+13,777,702 instructions / 14,081,884 cycles.** Guest-owned control14/control15
+initialization advances the previous boundary by 18,200 instructions. Two
+public runs have identical reports and execution identities; disabling only
+the new profile preserves the prior report. The first rejected access is
+`SW v0,8(at)` at `0x88023d3c`, word `0xac220008`, attempting
+`0xbc300008=0x2000000f`. Architectural bus-exception entry leaves final PC
+`0x88021440`. All 32 KIRK transactions complete. No XMB frame exists.
+`beads-tud.17` has passed final validation; `beads-tud.19` owns the reached INTC
 work. Compilation coverage and performance remain off the critical path.
 
 CACHE1B evidence is committed in `f98b0b9`. Root independently reproduced
@@ -17,7 +20,18 @@ all 3,744 physical observation words against the runtime, three focused CTests
 preserves the earlier report byte for byte. The full RuntimeOnly suite passes 85 active CTests in 550.86 seconds. After
 correcting the registration to retain the old frontier, both final frontier
 CTests pass in 57.40 seconds: all 86 currently active tests are covered. The
-manual evidence matrix remains disabled. Runtime integration is ready to commit.
+manual evidence matrix remains disabled. Runtime integration is committed in
+`0694852`.
+
+InterruptMan control14/control15 CPU storage is now under validation in
+`beads-tud.17`. Root corrected the delegated execution-handler placement and
+preserved the original ExceptionMan guard; five focused native/public/CPU/
+dispatcher/checkpoint CTests pass in 30.65 seconds. The full suite passes 86
+active tests in 580.58 seconds and the new frontier passes in 27.86 seconds;
+all 87 current active registrations are covered. `beads-tud.18` prepares a
+separate owned-buffer CACHE8 probe for the statically confirmed later hook
+instruction `0xbc880000`, covering offsets `0/0x28/0x3c`. No new hardware
+capture or unaligned CACHE8 runtime behavior is accepted yet.
 
 The [CACHE8 probe/evidence](docs/CACHE8_RESULTS.md) is committed in `ca0b583`.
 All 16 physical rows support selective instruction-line hit invalidation and

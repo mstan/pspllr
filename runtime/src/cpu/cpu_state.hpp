@@ -45,6 +45,11 @@ enum class Cop0ExceptionControlProfile : std::uint8_t {
   ExceptionManInit,
 };
 
+enum class Cop0InterruptControlProfile : std::uint8_t {
+  Unsupported,
+  InterruptManInit,
+};
+
 struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
@@ -76,6 +81,19 @@ struct Cop0State final {
   bool control18_valid{};
   std::uint32_t control25{};
   bool control25_valid{};
+  // COP0 control-bank index 14 and 15 writes are admitted only by the
+  // opt-in InterruptMan init profile. The profile models the firmware-owned
+  // startup stack-latch writes from the actual PSP-1000 6.61 InterruptMan
+  // instruction sequence. Value-form storage is a functional inference;
+  // the live PSP-1000 6.60 snapshot supplies consistency evidence only.
+  // Reset values, write masks, readback, interrupt stack-switch
+  // behavior, and hazards remain fail-closed.
+  Cop0InterruptControlProfile interrupt_control_profile{
+      Cop0InterruptControlProfile::Unsupported};
+  std::uint32_t control14{};
+  bool control14_valid{};
+  std::uint32_t control15{};
+  bool control15_valid{};
   // COP0 control-bank index 13 (uOFW COP0_CTRL_IS_INTERRUPT): the kernel
   // maintains this latch itself as an interrupt-context counter, so it is
   // plain read/write storage with no hardware side effects. Control indices

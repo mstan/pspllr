@@ -20,7 +20,55 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: control14 initialization after measured CACHE1B (2026-09-07)
+## Latest checkpoint: InterruptMan INTC initialization (2026-09-07)
+
+The separate `interruptman-main-cop0-init-v1` profile lets firmware initialize
+its own control14 kernel-stack pointer and control15 zero user-stack state.
+Both begin invalid; guest CTC0 writes establish their values. This is a
+source-compatible storage inference, with live PSP evidence used only for
+consistency. See [the control-register evidence](INTERRUPT_CONTROL_RESULTS.md).
+
+Two public runs advance by **18,200 instructions**, stopping identically after
+**13,777,702 instructions / 14,081,884 Main active cycles**. The first rejected
+access is InterruptMan `SW v0,8(at)` at `0x88023d3c`, word `0xac220008`, writing
+`0x2000000f` to `0xbc300008`. The final PC is the architectural bus-exception
+vector `0x88021440`; EPC retains the rejected instruction. All 32 KIRK
+transactions complete. No XMB frame exists. `beads-tud.19` owns the reached
+[INTC initialization](INTC_INIT_RESULTS.md).
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-control14-root -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1 -Cache8Profile psp-1000-hw-cache8-20260907 -Cache1bProfile psp-1000-hw-cache1b-20260907 -InterruptControlProfile interruptman-main-cop0-init-v1
+```
+
+Root's repeated artifacts in `build-recovery/boot-control14-root`:
+
+| Artifact | SHA-256 |
+|---|---|
+| Report | `ebcf3a04bc424f0b68d47d76b221bee2bf44dbdaeeb2259aeb7835dd0bd27579` |
+| Execution identity | `e3fd1a9ef71b216107f6d6e2df5488925da35feeb574a8a8653b56557b9223e1` |
+| Runtime | `edb7fbc5d594328b35136ceb3104b498062673ab71ed78e8be3c17acc019728b` |
+| Handoff | `aed75ae96a2ce3eb5ddd9107780564800c96c7e01bc2d5adaf29772367773a5f` |
+| Handoff evidence | `30bfba1e73d20ddf7e479c7dd554775b9b2c213fb6fa3934966e8b9bf3984cde` |
+
+Source revision during validation was `0694852c52a00e8977f7ce5d440fa55831d37ce3`,
+dirty while the reviewed integration was under test. Root built the runtime
+and passed five focused CPU, dispatcher, checkpoint, native boot and public
+derivation CTests in 30.65 seconds. The full RuntimeOnly suite passes 86
+active tests in 580.58 seconds (615.97 seconds including build). Root then
+regenerated CMake and passed the new internally repeated INTC-frontier test in
+27.86 seconds. All 87 current active registrations are covered; the manual
+evidence matrix remains disabled. Logs: `build-recovery/control14-root-full-build.log`
+and `control14-root-final-frontier.log`; validation manifest:
+`build-recovery/control14-root-validation.json`.
+
+Omitting only `-InterruptControlProfile` and using a separate output directory
+preserves report `db2b067f...` below byte for byte. Root's off run is in
+`build-recovery/boot-control14-off-root`, with identity
+`6d838620c02153b96a5536f50083060817e1c7db6e7eaf9105b172bbb416ea14`.
+The new profile's evidence is `interrupt_control_profile_evidence`; the existing
+`interrupt_control_evidence` field continues to describe the IRQ latch seed.
+
+## Preserved control14-off checkpoint: after measured CACHE1B (2026-09-07)
 
 The measured `psp-1000-hw-cache1b-20260907` profile advances real firmware by
 12,314 instructions to `CTC0 v1,14` at PC `0x88023e0c`, word `0x40c37000`,

@@ -95,6 +95,16 @@ EXCEPTION_CONTROL_EVIDENCE = (
     "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
     "consistency only, not reset or write-hazard measurement; no NMI behavior claim"
 )
+INTERRUPT_CONTROL_PROFILE = "interruptman-main-cop0-init-v1"
+INTERRUPT_CONTROL_PROFILE_EVIDENCE = (
+    "actual 6.61 InterruptMan PRX SHA256 "
+    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; "
+    "docs/INTERRUPT_CONTROL_RESULTS.md; source-compatible Main COP0 control14 SP_KERNEL "
+    "and control15 zero user-stack storage; qualified for Main kernel execution, no live LL, "
+    "valid disabled interrupt-control latch at instruction time, and no pending exception or EXL/ERL; live "
+    "CP0 read consistency is evidence only, not reset state; no write-hazard, write-mask, "
+    "readback, interrupt delivery or full interrupt-controller claim"
+)
 MEMORY_STARTUP_EVIDENCE = (
     "source-compatible SysMem extSize==0 startup write BC000048=1; initial48 unknown; "
     "no extended partitions under locked 01g/32MiB profile; wider effects unqualified; "
@@ -706,6 +716,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     exception_control_profile = getattr(args, "exception_control_profile", None)
     if exception_control_profile not in (None, EXCEPTION_CONTROL_PROFILE):
         raise ValueError("unsupported Exception control profile")
+    interrupt_control_profile = getattr(args, "interrupt_control_profile", None)
+    if interrupt_control_profile not in (None, INTERRUPT_CONTROL_PROFILE):
+        raise ValueError("unsupported interrupt-control profile")
 
     if args.module_input == "personalized" and args.recipe != "reboot-producer":
         raise ValueError("--module-input personalized requires --recipe reboot-producer")
@@ -877,6 +890,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record.update(exception_control_profile=exception_control_profile,
                       exception_control_evidence=EXCEPTION_CONTROL_EVIDENCE)
         write_json(evidence_path, record)
+    if interrupt_control_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"interrupt_control_profile {wire_string(interrupt_control_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(interrupt_control_profile=interrupt_control_profile,
+                      interrupt_control_profile_evidence=INTERRUPT_CONTROL_PROFILE_EVIDENCE)
+        write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
         if config == 0x480:
@@ -1004,6 +1025,8 @@ def main() -> int:
                         help="Provenance for the explicit Count seed; required with --count-clock-profile")
     parser.add_argument("--exception-control-profile", choices=[EXCEPTION_CONTROL_PROFILE],
                         help="Admit the ExceptionMan-owned Main COP0 control initialization profile")
+    parser.add_argument("--interrupt-control-profile", choices=[INTERRUPT_CONTROL_PROFILE],
+                        help="Admit the InterruptMan-owned Main COP0 control14/control15 initialization profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -1104,6 +1127,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "exception_control_profile" in evidence:
             for key in ("exception_control_profile", "exception_control_evidence"):
+                run_identity[key] = evidence[key]
+        if "interrupt_control_profile" in evidence:
+            for key in ("interrupt_control_profile", "interrupt_control_profile_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

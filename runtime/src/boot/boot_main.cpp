@@ -46,6 +46,16 @@ constexpr const char* kExceptionControlEvidence =
     "snapshot SHA256 a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
     "validity established by guest writes, no reset seeds; write hazards, full "
     "profiler and NMI behavior remain unqualified";
+constexpr const char* kInterruptControlProfile = "interruptman-main-cop0-init-v1";
+constexpr const char* kInterruptControlEvidence =
+    "source-compatible firmware-written Main COP0 control14 SP_KERNEL and control15 "
+    "zero user-stack storage; actual 6.61 InterruptMan PRX SHA256 "
+    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; "
+    "docs/INTERRUPT_CONTROL_RESULTS.md; profile is qualified for Main kernel "
+    "execution, no live LL, valid disabled interrupt-control latch at instruction time, "
+    "and no pending exception or EXL/ERL; live CP0 read consistency is evidence only, not reset "
+    "state; no write-hazard, write-mask, readback, interrupt delivery or full "
+    "interrupt-controller claim";
 
 std::string json_string(const std::string& value) {
   std::ostringstream out;
@@ -187,6 +197,7 @@ struct Handoff final {
   std::optional<std::uint32_t> count_seed;
   std::string count_clock_profile;
   std::string exception_control_profile;
+  std::string interrupt_control_profile;
   std::string count_seed_evidence;
   std::optional<std::uint32_t> ram_configuration;
   std::string ram_configuration_evidence;
@@ -308,6 +319,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.exception_control_profile);
       if (result.exception_control_profile != kExceptionControlProfile) {
         throw std::runtime_error("unsupported ExceptionMan COP0 control profile");
+      }
+    } else if (key == "interrupt_control_profile" && result.interrupt_control_profile.empty()) {
+      fields >> std::quoted(result.interrupt_control_profile);
+      if (result.interrupt_control_profile != kInterruptControlProfile) {
+        throw std::runtime_error("unsupported InterruptMan COP0 interrupt-control profile");
       }
     } else if (key == "count_clock" && !result.count_seed.has_value()) {
       std::string value;
@@ -658,6 +674,13 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
         << ",\"control25\":" << hex32(state.cop0.control25)
         << ",\"control25_valid\":" << (state.cop0.control25_valid ? "true" : "false");
   }
+  if (state.cop0.interrupt_control_profile == cpu::Cop0InterruptControlProfile::InterruptManInit) {
+    out << ",\"interrupt_control_profile\":" << json_string(kInterruptControlProfile)
+        << ",\"control14\":" << hex32(state.cop0.control14)
+        << ",\"control14_valid\":" << (state.cop0.control14_valid ? "true" : "false")
+        << ",\"control15\":" << hex32(state.cop0.control15)
+        << ",\"control15_valid\":" << (state.cop0.control15_valid ? "true" : "false");
+  }
   out << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
       << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
       << ",\"interrupt_control_enabled\":" << (state.interrupt_control_enabled ? "true" : "false")
@@ -753,6 +776,9 @@ int run(Handoff handoff, const fs::path& output,
   main.cop0.status = handoff.status;
   if (!handoff.exception_control_profile.empty()) {
     main.cop0.exception_control_profile = cpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  }
+  if (!handoff.interrupt_control_profile.empty()) {
+    main.cop0.interrupt_control_profile = cpu::Cop0InterruptControlProfile::InterruptManInit;
   }
   if (handoff.config.has_value()) {
     main.cop0.config = *handoff.config;
@@ -1138,6 +1164,12 @@ int run(Handoff handoff, const fs::path& output,
            << json_string(handoff.exception_control_profile)
            << ",\"exception_control_evidence\":"
            << json_string(kExceptionControlEvidence);
+  }
+  if (!handoff.interrupt_control_profile.empty()) {
+    report << ",\"interrupt_control_profile\":"
+           << json_string(handoff.interrupt_control_profile)
+           << ",\"interrupt_control_profile_evidence\":"
+           << json_string(kInterruptControlEvidence);
   }
   if (count_clock.has_value()) {
     report << ",\"count_clock_profile\":" << json_string(handoff.count_clock_profile)

@@ -19,16 +19,25 @@ Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
 values; runtime integration is committed as `53a366a`. Replacement age, invalid-line data/tag state, lock effects and other
 operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
-The canonical command now reaches `CTC0 v1,14` at PC `0x88023e0c`, word
-`0x40c37000`, value `0x88028400`, after 13,759,502 instructions / 14,063,684
-cycles. Two public runs are byte-identical; CACHE1B-off preserves the earlier
-rejection report. `beads-tud.17` owns the next control-register initialization
-question. Main remains kernel, IRQ disabled, Config `0x480`, zero Tags, no live
-LL. Root's CACHE1B runtime replay matches all 3,744 physical words. The full suite plus final
-frontier checks cover all 86 current active runtime tests. The next
-[InterruptMan control14/15 question](INTERRUPT_CONTROL_RESULTS.md) has actual
-firmware/source mapping and a fresh read-only COP0/module snapshot; its
-source-compatible initialization model is under review. No XMB frame exists.
+The canonical command now executes control14/control15 initialization and
+reaches the INTC store at PC `0x88023d3c`, word `0xac220008`, attempting
+`0xbc300008=0x2000000f`, after 13,777,702 instructions / 14,081,884 cycles.
+Two public runs are byte-identical; control-profile-off preserves the earlier
+rejection report. `beads-tud.17` owns final control-register validation and
+`beads-tud.19` owns [the reached INTC initialization](INTC_INIT_RESULTS.md).
+The source-compatible [control14/15 model](INTERRUPT_CONTROL_RESULTS.md)
+passes five focused CTests; full-suite plus final-frontier validation covers
+all 87 current active tests. Its
+firmware mapping and read-only COP0/module snapshot establish provenance,
+without claiming reset values or complete interrupt behavior. No XMB exists.
+
+`beads-tud.18` prepares an independent CACHE8 operand-offset capture for the
+later InterruptMan hook update. Actual 6.61 words at file offsets `0x1d08`
+and `0x1d24` are `0xbc880000` (`CACHE 8,0(a0)`). The first source-relative
+hook address has line offset `0x28`; final relocated operands still await
+execution. The proposed separate probe preserves the existing hit/miss and
+I/D controls at offsets `0/0x28/0x3c`; `0x3c` is a last-word stress case.
+The accepted aligned capture remains unchanged. No new probe has been loaded.
 
 ## Historical production-path dependency (2026-09-05)
 

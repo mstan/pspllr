@@ -221,6 +221,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache1a-profile": self.manifest([image], extra=['cache1a_profile ""']),
                 "unknown-cache1b-profile": self.manifest([image], extra=['cache1b_profile "unmeasured"']),
                 "empty-cache1b-profile": self.manifest([image], extra=['cache1b_profile ""']),
+                "unknown-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile "unmeasured"']),
+                "empty-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile ""']),
                 "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
                 "empty-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
@@ -238,6 +240,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache1a_profile "psp-1000-hw-cache1a-20260907" trailing']),
                 "trailing-cache1b-profile": self.manifest([image], extra=[
                     'cache1b_profile "psp-1000-hw-cache1b-20260907" trailing']),
+                "trailing-interrupt-control-profile": self.manifest([image], extra=[
+                    'interrupt_control_profile "interruptman-main-cop0-init-v1" trailing']),
                 "trailing-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1" trailing']),
                 "duplicate-cache4-profile": self.manifest([image], extra=[
@@ -252,6 +256,9 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-cache1b-profile": self.manifest([image], extra=[
                     'cache1b_profile "psp-1000-hw-cache1b-20260907"',
                     'cache1b_profile "psp-1000-hw-cache1b-20260907"']),
+                "duplicate-interrupt-control-profile": self.manifest([image], extra=[
+                    'interrupt_control_profile "interruptman-main-cop0-init-v1"',
+                    'interrupt_control_profile "interruptman-main-cop0-init-v1"']),
                 "duplicate-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"',
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"']),
@@ -475,6 +482,81 @@ class BootRuntimeTests(unittest.TestCase):
                     completed, output = self.invoke(root, self.manifest([image], extra=lines), 1)
                     self.assertEqual(completed.returncode, 1, completed.stderr)
                     self.assertEqual(json.loads((output / "last_run_report.json").read_bytes())["stop_reason"], "input_rejected")
+
+    def test_interrupt_control_profile_records_actual_control14_and_control15_ctc0(self) -> None:
+        # Exact reached CTC0 forms from 6.61 InterruptMan: CTC0 v1,control14
+        # stores SP_KERNEL and CTC0 zero,control15 stores the zero user stack.
+        payload = guest_words(
+            0x3C038802, 0x34638400, 0x40C37000, 0x40C07800, 0x00000000)
+        profile = "interruptman-main-cop0-init-v1"
+        profile_line = f'interrupt_control_profile "{profile}"'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            previous = None
+            for _ in range(2):
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    'interrupt_control 0 "explicit disabled IRQ latch"',
+                    profile_line,
+                    'stop_before 0x08000010 "after InterruptMan control14/control15 writes"']), 32)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report_bytes = (output / "last_run_report.json").read_bytes()
+                report = json.loads(report_bytes)
+                self.assertEqual(report["stop_reason"], "stop_before")
+                self.assertEqual(report["retired_instructions"], 4)
+                self.assertEqual(report["main"]["pc"], "0x08000010")
+                self.assertFalse(report["main"]["pending_exception"])
+                self.assertTrue(report["main"]["interrupt_control_valid"])
+                self.assertFalse(report["main"]["interrupt_control_enabled"])
+                cop0 = report["main"]["cop0"]
+                self.assertEqual(cop0["interrupt_control_profile"], profile)
+                self.assertEqual(cop0["control14"], "0x88028400")
+                self.assertTrue(cop0["control14_valid"])
+                self.assertEqual(cop0["control15"], "0x00000000")
+                self.assertTrue(cop0["control15_valid"])
+                self.assertEqual(report["interrupt_control_profile"], profile)
+                self.assertIn("0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f",
+                              report["interrupt_control_profile_evidence"])
+                self.assertIn("SP_KERNEL", report["interrupt_control_profile_evidence"])
+                self.assertIn("not reset state", report["interrupt_control_profile_evidence"])
+                initial = report["trace"][0]["before"]["cop0"]
+                self.assertEqual(initial["interrupt_control_profile"], profile)
+                self.assertFalse(initial["control14_valid"])
+                self.assertFalse(initial["control15_valid"])
+                if previous is not None:
+                    self.assertEqual(report_bytes, previous)
+                previous = report_bytes
+            completed, output = self.invoke(root, self.manifest([image], extra=[
+                'interrupt_control 0 "explicit disabled IRQ latch"']), 32)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_bytes())
+            self.assertEqual(report["retired_instructions"], 2)
+            self.assertEqual(report["first_failure"]["pc"], "0x08000008")
+            self.assertEqual(report["first_failure"]["word"], "0x40c37000")
+            self.assertNotIn("interrupt_control_profile", report)
+            for read_word, register_name in ((0x40437000, "control14"), (0x40407800, "control15")):
+                with self.subTest(read=register_name):
+                    read_payload = guest_words(
+                        0x3C038802, 0x34638400, 0x40C37000, 0x40C07800,
+                        read_word, 0x00000000)
+                    read_digest, read_size = self.write_image(root, f"{register_name}.bin", read_payload)
+                    read_image = self.image_record(RAM_BASE, read_size, read_digest, f"{register_name}.bin")
+                    completed, output = self.invoke(root, self.manifest([read_image], extra=[
+                        'interrupt_control 0 "explicit disabled IRQ latch"', profile_line]), 32)
+                    self.assertEqual(completed.returncode, 2, completed.stderr)
+                    read_report = json.loads((output / "last_run_report.json").read_bytes())
+                    self.assertEqual(read_report["first_failure"]["pc"], "0x08000010")
+                    self.assertEqual(read_report["first_failure"]["word"], f"0x{read_word:08x}")
+                    self.assertIn("read", read_report["main"]["fault"].get("message", "").lower())
+            completed, output = self.invoke(root, self.manifest([image], extra=[
+                'interrupt_control 1 "enabled IRQ latch"', profile_line]), 32)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_bytes())
+            self.assertEqual(report["retired_instructions"], 2)
+            self.assertEqual(report["first_failure"]["pc"], "0x08000008")
+            self.assertEqual(report["first_failure"]["word"], "0x40c37000")
+            self.assertEqual(report["main"]["cop0"]["interrupt_control_profile"], profile)
 
     def test_count_clock_replays_busy_loop_with_explicit_seed(self) -> None:
         # The captured leaf between MFC0 reads is SW/MOVE and 1000 iterations

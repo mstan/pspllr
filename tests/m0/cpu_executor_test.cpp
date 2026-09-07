@@ -86,6 +86,10 @@ void test_exact_cpu_state_equality() {
     state.cop0.exception_control_profile =
         pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
   }, "cop0.exception_control_profile");
+  differs([](auto& state) {
+    state.cop0.interrupt_control_profile =
+        pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  }, "cop0.interrupt_control_profile");
   differs([](auto& state) { state.cop0.sccode = 1U; }, "cop0.sccode");
   differs([](auto& state) { state.cop0.control9 = 1U; }, "cop0.control9");
   differs([](auto& state) { state.cop0.control9_valid = true; },
@@ -96,6 +100,12 @@ void test_exact_cpu_state_equality() {
   differs([](auto& state) { state.cop0.control25 = 1U; }, "cop0.control25");
   differs([](auto& state) { state.cop0.control25_valid = true; },
           "cop0.control25_valid");
+  differs([](auto& state) { state.cop0.control14 = 1U; }, "cop0.control14");
+  differs([](auto& state) { state.cop0.control14_valid = true; },
+          "cop0.control14_valid");
+  differs([](auto& state) { state.cop0.control15 = 1U; }, "cop0.control15");
+  differs([](auto& state) { state.cop0.control15_valid = true; },
+          "cop0.control15_valid");
   differs([](auto& state) { state.cop0.interrupt_context = 1U; },
           "cop0.interrupt_context");
 
@@ -1711,6 +1721,216 @@ void test_cp0_state_and_exception_return() {
                 std::string::npos &&
             profile_mfc0_before_write.read_gpr(2U) == 0xbbbbbbbbU,
         "profile-enabled MFC0 data register 25 read before write was admitted");
+
+  constexpr std::uint32_t interrupt_profile_pc = transfer + 0x180U;
+  constexpr std::uint32_t interrupt_profile_return = transfer + 0x1c0U;
+  memory.put_word(interrupt_profile_pc, cop0_control(true, 3U, 14U));
+  memory.put_word(interrupt_profile_pc + 4U, cop0_control(true, 0U, 15U));
+  memory.put_word(interrupt_profile_pc + 8U, cop0_control(false, 2U, 14U));
+  memory.put_word(interrupt_profile_pc + 12U, cop0_control(false, 2U, 15U));
+  memory.put_word(interrupt_profile_pc + 16U, cop0_move(false, 7U, 14U));
+  memory.put_word(interrupt_profile_pc + 20U, jr(31U));
+  memory.put_word(interrupt_profile_pc + 24U, cop0_control(true, 3U, 14U));
+  memory.put_word(interrupt_profile_pc + 28U, cop0_control(true, 3U, 15U));
+  pcpu::CpuState interrupt_profile(pcpu::CoreId::Main, interrupt_profile_pc);
+  interrupt_profile.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  interrupt_profile.interrupt_control_valid = true;
+  interrupt_profile.interrupt_control_enabled = false;
+  interrupt_profile.cop0.epc = 0x12345678U;
+  interrupt_profile.write_gpr(3U, 0x88028400U);
+  interrupt_profile.write_gpr(31U, interrupt_profile_return);
+  check(interpreter.step(interrupt_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        interpreter.step(interrupt_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        interrupt_profile.cop0.control14_valid &&
+        interrupt_profile.cop0.control14 == 0x88028400U &&
+        interrupt_profile.cop0.control15_valid &&
+        interrupt_profile.cop0.control15 == 0U &&
+        interrupt_profile.cop0.epc == 0x12345678U,
+        "InterruptMan control14/control15 startup writes were not isolated from data CP0");
+  pcpu::CpuState interrupt_read_after_write = interrupt_profile;
+  interrupt_read_after_write.write_gpr(2U, 0xccccccccU);
+  check(interpreter.step(interrupt_read_after_write, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            interrupt_read_after_write.fault.message.find("control 14/15 reads") !=
+                std::string::npos &&
+            interrupt_read_after_write.read_gpr(2U) == 0xccccccccU,
+        "CFC0 control14 readback escaped the InterruptMan startup boundary");
+  pcpu::CpuState interrupt_read_control15 = interrupt_profile;
+  interrupt_read_control15.pc = interrupt_profile_pc + 12U;
+  interrupt_read_control15.next_pc = interrupt_read_control15.pc + 4U;
+  interrupt_read_control15.write_gpr(2U, 0xddddddddU);
+  check(interpreter.step(interrupt_read_control15, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            interrupt_read_control15.fault.message.find("control 14/15 reads") !=
+                std::string::npos &&
+            interrupt_read_control15.read_gpr(2U) == 0xddddddddU,
+        "CFC0 control15 readback escaped the InterruptMan startup boundary");
+  pcpu::CpuState data_bank_read = interrupt_profile;
+  data_bank_read.pc = interrupt_profile_pc + 16U;
+  data_bank_read.next_pc = data_bank_read.pc + 4U;
+  check(interpreter.step(data_bank_read, memory).status ==
+            pcpu::StepStatus::Retired &&
+        data_bank_read.read_gpr(7U) == 0x12345678U &&
+        data_bank_read.cop0.control14 == 0x88028400U,
+        "MFC0 data register14 was conflated with CFC0 control14");
+
+  pcpu::CpuState interrupt_delay(pcpu::CoreId::Main, interrupt_profile_pc + 20U);
+  interrupt_delay.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  interrupt_delay.interrupt_control_valid = true;
+  interrupt_delay.interrupt_control_enabled = false;
+  interrupt_delay.write_gpr(3U, 0x88028400U);
+  interrupt_delay.write_gpr(31U, interrupt_profile_return);
+  check(interpreter.step(interrupt_delay, memory).status ==
+            pcpu::StepStatus::Retired &&
+        interpreter.step(interrupt_delay, memory).status ==
+            pcpu::StepStatus::Retired &&
+        interrupt_delay.cop0.control14_valid &&
+        interrupt_delay.pc == interrupt_profile_return &&
+        interrupt_delay.next_pc == interrupt_profile_return + 4U &&
+        !interrupt_delay.in_delay_slot,
+        "InterruptMan control14 delay-slot write corrupted branch retirement");
+
+  pcpu::CpuState no_profile_control14(pcpu::CoreId::Main, interrupt_profile_pc);
+  no_profile_control14.write_gpr(3U, 0x88028400U);
+  check(interpreter.step(no_profile_control14, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            no_profile_control14.fault.message.find("interrupt-context latch") !=
+                std::string::npos &&
+            !no_profile_control14.cop0.control14_valid,
+        "profile-off control14 did not preserve the legacy generic diagnostic");
+
+  pcpu::CpuState exception_only_control14(pcpu::CoreId::Main,
+                                          interrupt_profile_pc);
+  exception_only_control14.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  exception_only_control14.write_gpr(3U, 0x88028400U);
+  check(interpreter.step(exception_only_control14, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            exception_only_control14.fault.message.find(
+                "CTC0 control index is outside the ExceptionMan init profile") !=
+                std::string::npos &&
+            !exception_only_control14.cop0.control14_valid,
+        "ExceptionMan-only profile admitted InterruptMan control14");
+
+  const auto reject_interrupt_profile_write =
+      [&](pcpu::CpuState state, std::uint32_t pc, std::uint32_t gpr_value,
+          const char* expected, const char* label) {
+        state.pc = pc;
+        state.next_pc = pc + 4U;
+        state.cop0.interrupt_control_profile =
+            pcpu::Cop0InterruptControlProfile::InterruptManInit;
+        state.interrupt_control_valid = true;
+        state.interrupt_control_enabled = false;
+        state.write_gpr(3U, gpr_value);
+        const auto before = state;
+        check(interpreter.step(state, memory).status ==
+                  pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find(expected) != std::string::npos &&
+              !state.cop0.control14_valid && !state.cop0.control15_valid &&
+              state.pc == before.pc && state.next_pc == before.next_pc &&
+              state.read_gpr(3U) == before.read_gpr(3U),
+              label);
+      };
+  reject_interrupt_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 interrupt_profile_pc, 0U,
+                                 "nonzero word-aligned",
+                                 "zero CTC0 control14 was admitted");
+  reject_interrupt_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 interrupt_profile_pc, 3U, "word-aligned",
+                                 "unaligned CTC0 control14 was admitted");
+  reject_interrupt_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 interrupt_profile_pc + 28U, 1U,
+                                 "zero user-stack",
+                                 "nonzero CTC0 control15 was admitted");
+
+  auto interrupt_guard = pcpu::CpuState(pcpu::CoreId::Main, interrupt_profile_pc);
+  interrupt_guard.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  interrupt_guard.write_gpr(3U, 0x88028400U);
+  const auto reject_guard = [&](pcpu::CpuState state, const char* expected,
+                                const char* label) {
+    const auto before = state;
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.message.find(expected) != std::string::npos &&
+              !state.cop0.control14_valid,
+          std::string(label) + ": " + state.fault.message);
+    state.fault = before.fault;
+    state.runnable = before.runnable;
+    check(pcpu::same_cpu_state(state, before), label);
+  };
+  reject_guard(interrupt_guard, "explicit disabled interrupt latch",
+               "InterruptMan write without latch validity was admitted");
+  interrupt_guard.interrupt_control_valid = true;
+  interrupt_guard.interrupt_control_enabled = true;
+  reject_guard(interrupt_guard, "explicit disabled interrupt latch",
+               "InterruptMan write with IRQ enabled was admitted");
+  interrupt_guard.interrupt_control_enabled = false;
+  interrupt_guard.ll_valid = true;
+  reject_guard(interrupt_guard, "live LL",
+               "InterruptMan write with live LL was admitted");
+  interrupt_guard.ll_valid = false;
+  interrupt_guard.cop0.status = exl;
+  reject_guard(interrupt_guard, "EXL/ERL",
+               "InterruptMan write with EXL was admitted");
+  interrupt_guard.cop0.status = erl;
+  reject_guard(interrupt_guard, "EXL/ERL",
+               "InterruptMan write with ERL was admitted");
+  interrupt_guard.cop0.status = 0U;
+  interrupt_guard.pending_exception = true;
+  reject_guard(interrupt_guard, "exception is pending",
+               "InterruptMan write with pending exception was admitted");
+  auto interrupt_me = pcpu::CpuState(pcpu::CoreId::MediaEngine,
+                                     interrupt_profile_pc);
+  interrupt_me.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  interrupt_me.interrupt_control_valid = true;
+  interrupt_me.write_gpr(3U, 0x88028400U);
+  reject_guard(interrupt_me, "not valid for this CPU profile",
+               "ME InterruptMan control14 write escaped the decoder profile gate");
+  check(interpreter.step(interrupt_me, memory).status == pcpu::StepStatus::Faulted &&
+            interrupt_me.fault.kind == pcpu::FaultKind::ProfileViolation,
+        "ME control14 rejection did not retain its decoder profile classification");
+  auto interrupt_user = pcpu::CpuState(pcpu::CoreId::Main, interrupt_profile_pc);
+  interrupt_user.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  interrupt_user.interrupt_control_valid = true;
+  interrupt_user.set_base_privilege(pcpu::PrivilegeMode::User);
+  interrupt_user.write_gpr(3U, 0x88028400U);
+  reject_guard(interrupt_user, "effective kernel",
+               "User InterruptMan control14 write was admitted");
+
+  for (const auto setup : {0U, 1U, 2U, 3U}) {
+    pcpu::CpuState state(pcpu::CoreId::Main, interrupt_profile_pc);
+    state.cop0.exception_control_profile =
+        pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+    state.write_gpr(3U, 0x88028400U);
+    const char* expected = "ExceptionMan init profile";
+    if (setup == 1U) {
+      state.set_base_privilege(pcpu::PrivilegeMode::User);
+      expected = "effective kernel";
+    } else if (setup == 2U) {
+      state.ll_valid = true;
+      expected = "live LL";
+    } else if (setup == 3U) {
+      state.cop0.status = exl;
+      expected = "EXL/ERL";
+    }
+    const auto before = state;
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.fault.message.find(expected) != std::string::npos &&
+              !state.cop0.control14_valid,
+          "ExceptionMan-only control14 guard precedence changed with InterruptMan off");
+    state.fault = before.fault;
+    state.runnable = before.runnable;
+    check(pcpu::same_cpu_state(state, before),
+          "ExceptionMan-only control14 rejection mutated state");
+  }
 
   constexpr std::uint32_t config_pc = transfer + 0x20U;
   constexpr std::uint32_t mfc0_config = 0x40028000U;  // mfc0 v0,Config
