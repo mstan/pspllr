@@ -1,0 +1,37 @@
+{
+  "schema": "psprecomp.hardware-cache-capture-review.v1",
+  "status": "capture_integrity_and_cleanup_verified_semantic_scope_under_review",
+  "raw_size": 100592,
+  "raw_sha256": "154c2394ca8ac5b41eb613c0b969ff64b3c149389dfe91927e0abda8a233c851",
+  "normalized_sha256": "6c4d808a46c3e0fa33e5163e987cb622718eb7106fcfc5b51b3930f56c4128c3",
+  "prx_sha256": "a50b3dfc190ae61dd9b706d42b5453aa6b135feff91de405e4a0a471097b78a5",
+  "source_bundle_sha256": "d0054978c1ec21b80b52fce895c4da2cd51fc78e8ada4fb129d8f04726eb0c0c",
+  "sequence_words_sha256": "6191adc41593f56c2ad48b3d430b2bb0dfade58fd543a49f8ac0872e88950566",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+  "module_uid": "0x04064A2F",
+  "completed_rows": {
+    "icache": 24,
+    "dcache": 24,
+    "way": 240,
+    "hit": 18,
+    "cache18": 72
+  },
+  "interrupt_disable_restore_verified_rows": 378,
+  "module_list_restored": true,
+  "free_memory_restored": true,
+  "post_capture_psplink": "3.2.1",
+  "anomalies": {
+    "count": 72,
+    "description": "72 triple-line rows with span >=0x2000 lack the intended all-three-dirty-resident precondition; do not treat these as proof of three resident ways."
+  },
+  "root_observations": [
+    "All144 paired rows have valid initial stale preconditions. The54 two-operation rows with span>=0x2000 show both same-index residents written back; single-operation rows show only one. Which way is selected, including invalid-way behavior, remains unqualified.",
+    "Index separation0x2000 aliases a set;0x1000 does not. Single-operation selection after changed recency still needs a focused probe.",
+    "K0 CACHE18 clean refill observations and SDK cleanup are consistent with marking retained content dirty; immediate backing alone does not establish dirty state.",
+    "K0 cold-intended CACHE18 rows return retained prior data, consistent with allocation without backing fill; do not label this setup contamination as fact.",
+    "K1 CACHE18 and exact KL4E effective low bits require further qualification."
+  ],
+  "evidence_directory": "F:\\Projects\\psprecomp\\psp-probe-host\\allegrex-cache-20260906-03\\capture-01",
+  "next_action": "Focused CACHE14 recency/ordering probe before choosing one-way runtime selection policy. No PC-pattern shortcut or all-way-per-instruction flush.",
+  "frame_exists": false
+}
