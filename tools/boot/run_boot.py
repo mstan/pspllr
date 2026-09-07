@@ -655,6 +655,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     icache_index_profile = getattr(args, "icache_index_profile", None)
     if icache_index_profile not in (None, "psp-1000-hw-icache-index-20260906"):
         raise ValueError("unsupported I-cache index hardware profile")
+    cache4_profile = getattr(args, "cache4_profile", None)
+    if cache4_profile not in (None, "psp-1000-hw-cache4-20260907"):
+        raise ValueError("unsupported CACHE4 hardware profile")
     memory_protection_profile = getattr(args, "memory_protection_profile", None)
     if memory_protection_profile not in (None, MEMORY_PROTECTION_PROFILE):
         raise ValueError("unsupported memory protection profile")
@@ -708,6 +711,20 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "PSP-1000 Main kernel zero-tag bare index: selector1 invalidates both resident "
             "I-cache ways; selector3 has no observed fetch-visible effect; off-index state "
             "preserved; unmeasured invalid-line/tag/lock operations remain unsupported")
+        write_json(evidence_path, record)
+    if cache4_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache4_profile {wire_string(cache4_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache4_profile"] = cache4_profile
+        record["cache4_raw_sha256"] = "e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4"
+        record["cache4_evidence"] = (
+            "HW-ICACHE-CACHE4-001-20260907; PSP-1000 Main kernel zero-tag bare "
+            "index with explicit disabled IRQ latch and Config I-cache span 0x4000: "
+            "selector4 invalidates the least-recently-used valid resident I-cache line; "
+            "repeated selector4 drains both resident ways; off-index state preserved; "
+            "unmeasured tag/data/lock operations and K0/K1 operands remain unsupported")
         write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
@@ -810,6 +827,8 @@ def main() -> int:
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
     parser.add_argument("--icache-index-profile", choices=["psp-1000-hw-icache-index-20260906"],
                         help="opt in to the measured zero-tag bare-index I-cache policy")
+    parser.add_argument("--cache4-profile", choices=["psp-1000-hw-cache4-20260907"],
+                        help="opt in to the measured zero-tag bare-index CACHE4 I-cache policy")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--ram-configuration-seed", type=parse_int,
@@ -881,6 +900,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "icache_index_profile" in evidence:
             for key in ("icache_index_profile", "icache_index_raw_sha256", "icache_index_evidence"):
+                run_identity[key] = evidence[key]
+        if "cache4_profile" in evidence:
+            for key in ("cache4_profile", "cache4_raw_sha256", "cache4_evidence"):
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):

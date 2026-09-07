@@ -194,6 +194,7 @@ struct Handoff final {
   std::string cache14_profile;
   std::string cache18_profile;
   std::string icache_index_profile;
+  std::string cache4_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
   std::string memory_startup_profile;
@@ -296,6 +297,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.icache_index_profile);
       if (result.icache_index_profile != "psp-1000-hw-icache-index-20260906") {
         throw std::runtime_error("unsupported I-cache index hardware profile");
+      }
+    } else if (key == "cache4_profile" && result.cache4_profile.empty()) {
+      fields >> std::quoted(result.cache4_profile);
+      if (result.cache4_profile != "psp-1000-hw-cache4-20260907") {
+        throw std::runtime_error("unsupported CACHE4 hardware profile");
       }
     } else if (key == "memory_startup_profile" && result.memory_startup_profile.empty()) {
       fields >> std::quoted(result.memory_startup_profile)
@@ -807,6 +813,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_instruction_index_policy =
         mem::CacheInstructionIndexPolicy::ZeroTagIndex01g;
   }
+  if (!handoff.cache4_profile.empty()) {
+    cache_profile.main_instruction_lru_invalidate_policy =
+        mem::CacheInstructionLruInvalidatePolicy::OldestValidResident01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -1023,6 +1033,15 @@ int run(Handoff handoff, const fs::path& output,
               "zero-tag bare index: selector1 invalidates both resident I-cache ways; "
               "selector3 has no observed fetch-visible effect; off-index state preserved; "
               "unmeasured invalid-line/tag/lock operations remain unsupported\"";
+  }
+  if (!handoff.cache4_profile.empty()) {
+    report << ",\"cache4_profile\":" << json_string(handoff.cache4_profile)
+           << ",\"cache4_evidence\":\"HW-ICACHE-CACHE4-001-20260907; raw SHA256 "
+              "e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4; "
+              "zero-tag bare index with explicit disabled IRQ latch and Config I-cache span 0x4000: "
+              "selector4 invalidates the least-recently-used valid resident I-cache line; repeated "
+              "selector4 drains both resident ways; off-index state preserved; unmeasured tag/data/lock "
+              "operations and K0/K1 operands remain unsupported\"";
   }
   if (!handoff.memory_protection_profile.empty()) {
     report << ",\"memory_protection_profile\":" << json_string(handoff.memory_protection_profile)

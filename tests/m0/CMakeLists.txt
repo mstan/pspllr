@@ -787,3 +787,13 @@ add_test(
   NAME psprecomp-cp0-status-probe
   COMMAND "${Python3_EXECUTABLE}"
           "${CMAKE_CURRENT_SOURCE_DIR}/cp0_status_probe_test.py")
+
+if(TARGET psp-runtime)
+  add_test(
+    NAME psprecomp-boot-loadcore-cache4-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boot_sysmem_frontier_test.py"
+            "$<TARGET_FILE:psp-runtime>" --loadcore)
+  set_tests_properties(psprecomp-boot-loadcore-cache4-frontier
+    PROPERTIES SKIP_RETURN_CODE 77)
+endif()

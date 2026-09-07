@@ -144,6 +144,11 @@ enum class CacheInstructionIndexPolicy : std::uint8_t {
   ZeroTagIndex01g,
 };
 
+enum class CacheInstructionLruInvalidatePolicy : std::uint8_t {
+  Unsupported,
+  OldestValidResident01g,
+};
+
 struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
@@ -154,6 +159,8 @@ struct CacheProfile final {
       CacheCreateDirtyPolicy::Unsupported};
   CacheInstructionIndexPolicy main_instruction_index_policy{
       CacheInstructionIndexPolicy::Unsupported};
+  CacheInstructionLruInvalidatePolicy main_instruction_lru_invalidate_policy{
+      CacheInstructionLruInvalidatePolicy::Unsupported};
 };
 
 struct PostSealModuleSegment final {

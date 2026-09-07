@@ -213,6 +213,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache18-profile": self.manifest([image], extra=['cache18_profile ""']),
                 "unknown-icache-profile": self.manifest([image], extra=['icache_index_profile "unmeasured"']),
                 "empty-icache-profile": self.manifest([image], extra=['icache_index_profile ""']),
+                "unknown-cache4-profile": self.manifest([image], extra=['cache4_profile "unmeasured"']),
+                "empty-cache4-profile": self.manifest([image], extra=['cache4_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"',
                     'icache_index_profile "psp-1000-hw-icache-index-20260906"']),
@@ -220,6 +222,11 @@ class BootRuntimeTests(unittest.TestCase):
                     'icache_index_profile "psp-1000-hw-icache-index-20260906" trailing']),
                 "trailing-cache18-profile": self.manifest([image], extra=[
                     'cache18_profile "psp-1000-hw-cache18-20260906" trailing']),
+                "trailing-cache4-profile": self.manifest([image], extra=[
+                    'cache4_profile "psp-1000-hw-cache4-20260907" trailing']),
+                "duplicate-cache4-profile": self.manifest([image], extra=[
+                    'cache4_profile "psp-1000-hw-cache4-20260907"',
+                    'cache4_profile "psp-1000-hw-cache4-20260907"']),
                 "duplicate-cache18-profile": self.manifest([image], extra=[
                     'cache18_profile "psp-1000-hw-cache18-20260906"',
                     'cache18_profile "psp-1000-hw-cache18-20260906"']),
@@ -473,6 +480,37 @@ class BootRuntimeTests(unittest.TestCase):
                 else:
                     self.assertNotIn("icache_index_profile", report)
                     self.assertEqual(report["first_failure"]["word"], "0xbc010000")
+
+    def test_explicit_cache4_profile_retires_zero_tag_guest_instruction(self) -> None:
+        payload = guest_words(0x4080E000, 0x4080E800, 0xBC040000, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            for enabled in (False, True):
+                extra = ['config 0x480 "explicit observed Main Config"',
+                         'interrupt_control 0 "explicit disabled IRQ latch"',
+                         'stop_before 0x0800000c "after exact zero-tag CACHE4"']
+                if enabled:
+                    extra.append('cache4_profile "psp-1000-hw-cache4-20260907"')
+                completed, output = self.invoke(root, self.manifest([image], extra=extra), 8)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["retired_instructions"], 3 if enabled else 2)
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["cache4_profile"], "psp-1000-hw-cache4-20260907")
+                    self.assertIn("HW-ICACHE-CACHE4-001-20260907", report["cache4_evidence"])
+                    self.assertIn("Config I-cache span 0x4000", report["cache4_evidence"])
+                    self.assertIn("e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4",
+                                  report["cache4_evidence"])
+                    cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                    self.assertEqual(len(cache), 1)
+                    self.assertTrue(cache[0]["accepted"])
+                    self.assertEqual(cache[0]["value"], "0x00000004")
+                else:
+                    self.assertNotIn("cache4_profile", report)
+                    self.assertEqual(report["first_failure"]["word"], "0xbc040000")
 
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection
