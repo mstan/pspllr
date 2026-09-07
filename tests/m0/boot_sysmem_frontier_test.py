@@ -17,9 +17,10 @@ def main() -> int:
     runtime = Path(sys.argv[1]).resolve(strict=True)
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
     protection_enabled = mode == "--protection"
-    loadcore_enabled = mode in ("--startup", "--loadcore")
+    count_enabled = mode == "--count"
+    loadcore_enabled = mode in ("--startup", "--loadcore", "--count")
     if len(sys.argv) not in (2, 3) or (mode and not (protection_enabled or loadcore_enabled)):
-        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore]")
+        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count]")
     if not personalized_required_inputs_available("SysMem"):
         return 77
     if loadcore_enabled:
@@ -41,21 +42,33 @@ def main() -> int:
             command += ["--memory-protection-profile", "stage3-01g-661-main-kernel-cf-v1"]
         if loadcore_enabled:
             command += ["--memory-startup-profile", "sysmem-01g-no-extended-partitions-v1"]
+        if count_enabled:
+            command += ["--cache4-profile", "psp-1000-hw-cache4-20260907"]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             if result.returncode != 2:
-                expected = "unresolved LoadCore CACHE4" if loadcore_enabled else "unresolved protection write"
+                if count_enabled:
+                    expected = "unresolved MFC0 Count"
+                elif loadcore_enabled:
+                    expected = "unresolved LoadCore CACHE4"
+                else:
+                    expected = "unresolved protection write"
                 raise RuntimeError(f"expected {expected}: {result.stdout}\n{result.stderr}")
             report_bytes = (output / "last_run_report.json").read_bytes()
             identity_bytes = (output / "run-identity.json").read_bytes()
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            expected_retired = 12786760 if loadcore_enabled else (8769396 if protection_enabled else 8769366)
+            expected_retired = (12794644 if count_enabled else
+                                (12786760 if loadcore_enabled else
+                                 (8769396 if protection_enabled else 8769366)))
             assert report["retired_instructions"] == expected_retired
-            assert report["stop_reason"] == "memory_access_rejected" and not report["boot_complete"]
-            if loadcore_enabled:
+            expected_stop = "cpu_fault" if count_enabled else "memory_access_rejected"
+            assert report["stop_reason"] == expected_stop and not report["boot_complete"]
+            if count_enabled:
+                assert (failure["pc"], failure["word"]) == ("0x8801d8cc", "0x40044800")
+            elif loadcore_enabled:
                 assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
                     "0x8801e4ac", "0xbc640000", "cache", "0x00000000")
                 assert "CACHE selector" in failure.get("detail", "")
@@ -78,7 +91,15 @@ def main() -> int:
                     "0x8800a33c", "0xaca40000", "store", "0xbc000000")
                 assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
                 assert report["main"]["cop0"]["epc"] == failure["pc"]
-            if loadcore_enabled:
+            if count_enabled:
+                assert not report["main"]["pending_exception"]
+                assert report["main"]["pc"] == "0x8801d8cc"
+                assert report["main"]["fault"]["kind"] == 7
+                assert report["main"]["fault"]["pc"] == "0x8801d8cc"
+                assert report["main"]["fault"]["word"] == "0x40044800"
+                assert report["main"]["fault"]["address"] == "0x8801d8cc"
+                assert "mfc0_count" in report["main"]["fault"].get("message", "")
+            elif loadcore_enabled:
                 assert not report["main"]["pending_exception"]
                 assert report["main"]["pc"] == "0x8801e4ac"
                 assert report["main"]["fault"]["kind"] == 7
@@ -93,7 +114,18 @@ def main() -> int:
                 if loadcore_enabled:
                     assert record["memory_protection_profile"] == "stage3-01g-661-main-kernel-cf-v1"
                     assert record["memory_startup_profile"] == "sysmem-01g-no-extended-partitions-v1"
-                    assert not record.get("cache4_profile")
+                    if count_enabled:
+                        assert record["cache4_profile"] == "psp-1000-hw-cache4-20260907"
+                        cache4_raw_sha256 = "e749f102a372b06df2075b5c11c9b8b3197445bc5ed69f45c8677eb8a46eccc4"
+                        if "cache4_raw_sha256" in record:
+                            assert record["cache4_raw_sha256"] == cache4_raw_sha256
+                        else:
+                            assert cache4_raw_sha256 in record["cache4_evidence"]
+                        assert "HW-ICACHE-CACHE4-001-20260907" in record["cache4_evidence"]
+                        assert "Config I-cache span 0x4000" in record["cache4_evidence"]
+                        assert "disabled IRQ latch" in record["cache4_evidence"]
+                    else:
+                        assert not record.get("cache4_profile")
             if loadcore_enabled:
                 assert report["memory_protection_initial_words"] == ["0xcccccccc"] * 4
                 assert report["memory_protection_words"] == ["0xcccccccc"] * 2 + ["0xffffffff"] * 2
@@ -128,7 +160,8 @@ def main() -> int:
             if previous is not None:
                 assert current == previous, "SysMem report/run identity did not repeat byte for byte"
             previous = current
-        label = "LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"
+        label = ("LoadCore MFC0 Count" if count_enabled else
+                 ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"))
         print(label + " frontier reproduced twice; boot NOT COMPLETE; report " +
               hashlib.sha256(report_bytes).hexdigest())
     return 0

@@ -196,6 +196,16 @@ target_compile_definitions(psprecomp-cpu-executor-test PRIVATE
 target_compile_features(psprecomp-cpu-executor-test PRIVATE cxx_std_17)
 psprecomp_m0_test_warnings(psprecomp-cpu-executor-test)
 
+add_executable(psprecomp-guest-clock-test guest_clock_test.cpp)
+target_link_libraries(psprecomp-guest-clock-test PRIVATE
+  psprecomp::cpu-executor)
+target_compile_features(psprecomp-guest-clock-test PRIVATE cxx_std_17)
+psprecomp_m0_test_warnings(psprecomp-guest-clock-test)
+if(COMMAND psprecomp_register_target)
+  psprecomp_register_target(psprecomp-guest-clock-test ROLE DEV_ORACLE)
+endif()
+add_test(NAME psprecomp-guest-clock COMMAND psprecomp-guest-clock-test)
+
 add_executable(psprecomp-machine-memory-test machine_memory_test.cpp)
 target_link_libraries(psprecomp-machine-memory-test PRIVATE
   psprecomp::machine-memory)
@@ -795,5 +805,12 @@ if(TARGET psp-runtime)
             "${CMAKE_CURRENT_SOURCE_DIR}/boot_sysmem_frontier_test.py"
             "$<TARGET_FILE:psp-runtime>" --loadcore)
   set_tests_properties(psprecomp-boot-loadcore-cache4-frontier
+    PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(
+    NAME psprecomp-boot-loadcore-count-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boot_sysmem_frontier_test.py"
+            "$<TARGET_FILE:psp-runtime>" --count)
+  set_tests_properties(psprecomp-boot-loadcore-count-frontier
     PROPERTIES SKIP_RETURN_CODE 77)
 endif()

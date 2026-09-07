@@ -1,5 +1,6 @@
 add_library(psp-cpu-executor STATIC
   cpu_state.cpp
+  guest_clock.cpp
   interpreter.cpp
   scheduler.cpp)
 add_library(psprecomp::cpu-executor ALIAS psp-cpu-executor)
