@@ -105,6 +105,9 @@ INTERRUPT_CONTROL_PROFILE_EVIDENCE = (
     "CP0 read consistency is evidence only, not reset state; no write-hazard, write-mask, "
     "readback, interrupt delivery or full interrupt-controller claim"
 )
+INTC_INIT_PROFILE = 'interruptman-01g-intc-init-v1'
+INTC_INIT_EVIDENCE = 'source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim'
+
 MEMORY_STARTUP_EVIDENCE = (
     "source-compatible SysMem extSize==0 startup write BC000048=1; initial48 unknown; "
     "no extended partitions under locked 01g/32MiB profile; wider effects unqualified; "
@@ -716,6 +719,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     exception_control_profile = getattr(args, "exception_control_profile", None)
     if exception_control_profile not in (None, EXCEPTION_CONTROL_PROFILE):
         raise ValueError("unsupported Exception control profile")
+    intc_init_profile = getattr(args, "intc_init_profile", None)
+    if intc_init_profile not in (None, INTC_INIT_PROFILE):
+        raise ValueError("unsupported INTC init profile")
     interrupt_control_profile = getattr(args, "interrupt_control_profile", None)
     if interrupt_control_profile not in (None, INTERRUPT_CONTROL_PROFILE):
         raise ValueError("unsupported interrupt-control profile")
@@ -753,6 +759,10 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache1b_profile = getattr(args, "cache1b_profile", None)
     if cache1b_profile not in (None, CACHE1B_PROFILE):
         raise ValueError("unsupported CACHE1B hardware profile")
+    if intc_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None):
+        raise ValueError("--intc-init-profile requires personalized reboot-producer and --ram-configuration-seed")
     nmi_init_profile = getattr(args, "nmi_init_profile", None)
     if nmi_init_profile not in (None, NMI_INIT_PROFILE):
         raise ValueError("unsupported NMI initialization profile")
@@ -890,6 +900,13 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record.update(exception_control_profile=exception_control_profile,
                       exception_control_evidence=EXCEPTION_CONTROL_EVIDENCE)
         write_json(evidence_path, record)
+    if intc_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"intc_init_profile {wire_string(intc_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(intc_init_profile=intc_init_profile, intc_init_evidence=INTC_INIT_EVIDENCE)
+        write_json(evidence_path, record)
     if interrupt_control_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
                              f"interrupt_control_profile {wire_string(interrupt_control_profile)}\n".encode("utf-8"))
@@ -1025,6 +1042,8 @@ def main() -> int:
                         help="Provenance for the explicit Count seed; required with --count-clock-profile")
     parser.add_argument("--exception-control-profile", choices=[EXCEPTION_CONTROL_PROFILE],
                         help="Admit the ExceptionMan-owned Main COP0 control initialization profile")
+    parser.add_argument("--intc-init-profile", choices=[INTC_INIT_PROFILE],
+                        help="Admit firmware-owned InterruptMan INTC enable-bank disable initialization")
     parser.add_argument("--interrupt-control-profile", choices=[INTERRUPT_CONTROL_PROFILE],
                         help="Admit the InterruptMan-owned Main COP0 control14/control15 initialization profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
@@ -1127,6 +1146,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "exception_control_profile" in evidence:
             for key in ("exception_control_profile", "exception_control_evidence"):
+                run_identity[key] = evidence[key]
+        if "intc_init_profile" in evidence:
+            for key in ("intc_init_profile", "intc_init_evidence"):
                 run_identity[key] = evidence[key]
         if "interrupt_control_profile" in evidence:
             for key in ("interrupt_control_profile", "interrupt_control_profile_evidence"):

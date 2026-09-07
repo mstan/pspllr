@@ -20,7 +20,64 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: InterruptMan INTC initialization (2026-09-07)
+## Latest checkpoint: InterruptMan containing-line CACHE8 (2026-09-07)
+
+The separate `interruptman-01g-intc-init-v1` device profile admits the three
+source-pinned startup INTC writes. Each bank starts unknown and becomes known
+only when the guest writes it; the literal write values are reported separately
+from the functional disabled-enable state. Firmware retains ownership of
+initialization. Reads, other masks/registers, interrupt delivery and reset state
+remain unqualified. See [INTC evidence and limits](INTC_INIT_RESULTS.md).
+
+Two public runs have identical report and identity bytes after **13,777,735
+instructions / 14,081,917 Main active cycles**, advancing 33 instructions.
+All three banks are valid, with last writes `0x2000000f`, zero, zero and logical
+enabled masks zero. All 32 KIRK transactions complete. The next rejected
+instruction is `CACHE 8,0(a0)` at `0x88024948`, word `0xbc880000`, operating
+on `0x88023168` (line offset `0x28`). The existing aligned-only CACHE8 policy
+rejects this operand before effects. No XMB frame exists.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-intc-root -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1 -Cache8Profile psp-1000-hw-cache8-20260907 -Cache1bProfile psp-1000-hw-cache1b-20260907 -InterruptControlProfile interruptman-main-cop0-init-v1 -IntcInitProfile interruptman-01g-intc-init-v1
+```
+
+Root's repeated artifacts in `build-recovery/boot-intc-root`:
+
+| Artifact | SHA-256 |
+|---|---|
+| Report | `f308f382fb555ee7c72cca850cb9d40d5023aef4477c85fe34a18b526c5e999e` |
+| Execution identity | `9cddcd9d4c0a92e9289f5d933c7bcd478ea988b5e9ad07641e8141a674061913` |
+| Runtime | `e94bf3166e53cf5c02c467f8a677aaa84cdac0290c4532ba636726226af8113e` |
+| Handoff | `8cdb4aa992e76e2245a7bc26cd9087117bb3ab747764aea3f0ed61f3433dc409` |
+| Handoff evidence | `2c10e8d2b2dcc3c41b3e0d43c89f396121edd6723786408890adf4fe43b791e8` |
+
+Source revision during these runs was `9d2946a`, dirty while the reviewed
+INTC integration was under test. Native boot (14.78 seconds), public derivation
+(11.55 seconds), and corrected memory rejection/route checks (13.54 seconds)
+pass. The full RuntimeOnly suite passes 87 active CTests in 612.44 seconds
+(629.27 seconds including build). Root corrected the new frontier draft's
+missing mode admission and two shared cycle expectations; that test passes
+in 28.77 seconds. The preserved INTC-off frontier passes again in 29.79
+seconds. All 88 current active registrations are covered; one manual evidence
+matrix remains disabled. The native hash is unchanged. Validation records:
+`build-recovery/intc-root-full-build.log` and `intc-root-validation.json`.
+
+Omitting only `-IntcInitProfile`, with a separate output directory, reproduces
+the prior INTC-store report `ebcf3a04...` below byte for byte. Root's off run is
+`build-recovery/boot-intc-off-root`, identity
+`31578025ec2323b734ee1666a20aced16eae116a928545b2d40e7890da0692b4`.
+
+The connected PSP has now supplied the missing CACHE8 offset evidence:
+48 physical rows at offsets `0/0x28/0x3c` support containing-line hit
+invalidation and miss/no-fill, preserving same-index/off-index I controls and
+dirty D controls. Raw SHA-256:
+`00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56`.
+Probe source is committed in `f544344`; hardware is unloaded with baseline
+module/free-memory state restored. Capture documentation is committed in `43d2c68`;
+`beads-tud.20` owns a separate measured-offset runtime policy. The existing
+aligned policy remains unchanged while that extension is reviewed.
+
+## Preserved INTC-off checkpoint: control14/control15 initialization (2026-09-07)
 
 The separate `interruptman-main-cop0-init-v1` profile lets firmware initialize
 its own control14 kernel-stack pointer and control15 zero user-stack state.

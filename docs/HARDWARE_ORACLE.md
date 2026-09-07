@@ -19,25 +19,24 @@ Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
 values; runtime integration is committed as `53a366a`. Replacement age, invalid-line data/tag state, lock effects and other
 operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
-The canonical command now executes control14/control15 initialization and
-reaches the INTC store at PC `0x88023d3c`, word `0xac220008`, attempting
-`0xbc300008=0x2000000f`, after 13,777,702 instructions / 14,081,884 cycles.
-Two public runs are byte-identical; control-profile-off preserves the earlier
-rejection report. `beads-tud.17` owns final control-register validation and
-`beads-tud.19` owns [the reached INTC initialization](INTC_INIT_RESULTS.md).
-The source-compatible [control14/15 model](INTERRUPT_CONTROL_RESULTS.md)
-passes five focused CTests; full-suite plus final-frontier validation covers
-all 87 current active tests. Its
-firmware mapping and read-only COP0/module snapshot establish provenance,
-without claiming reset values or complete interrupt behavior. No XMB exists.
+The canonical command now executes control14/control15 and all three INTC
+initialization writes, reaching CACHE8 at `0x88024948`, word `0xbc880000`,
+EA `0x88023168`, after 13,777,735 instructions / 14,081,917 cycles.
+Two public reports/identities repeat exactly; INTC-off preserves the original
+store rejection. [INTC validation](INTC_INIT_RESULTS.md) covers all 88 current
+active test registrations; `beads-tud.19` records the result.
+No XMB exists.
 
-`beads-tud.18` prepares an independent CACHE8 operand-offset capture for the
-later InterruptMan hook update. Actual 6.61 words at file offsets `0x1d08`
-and `0x1d24` are `0xbc880000` (`CACHE 8,0(a0)`). The first source-relative
-hook address has line offset `0x28`; final relocated operands still await
-execution. The proposed separate probe preserves the existing hit/miss and
-I/D controls at offsets `0/0x28/0x3c`; `0x3c` is a last-word stress case.
-The accepted aligned capture remains unchanged. No new probe has been loaded.
+`beads-tud.18` has captured the independent CACHE8 operand-offset probe.
+All 48 rows at offsets `0/0x28/0x3c` support containing-line hit invalidation
+and miss/no-fill, retaining same-index/off-index instruction peers and dirty
+D-cache controls. `0x28` is now reached by actual firmware; `0x3c` is a
+last-word stress case. Raw SHA-256:
+`00634e246a5adef9c7ae8639001ee93f2d1ec970e284f3d383e184879af2ba56`.
+Source is committed as `f544344`. Probe unload succeeded and baseline
+version/module/free-memory logs match exactly. No user device action is needed.
+`beads-tud.20` owns the separate measured-offset runtime policy; the earlier
+aligned evidence and runtime profile remain unchanged.
 
 ## Historical production-path dependency (2026-09-05)
 

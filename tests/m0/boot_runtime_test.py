@@ -223,6 +223,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache1b-profile": self.manifest([image], extra=['cache1b_profile ""']),
                 "unknown-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile "unmeasured"']),
                 "empty-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile ""']),
+                "unknown-intc-init-profile": self.manifest([image], extra=['intc_init_profile "unmeasured"']),
+                "empty-intc-init-profile": self.manifest([image], extra=['intc_init_profile ""']),
                 "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
                 "empty-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
@@ -242,6 +244,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache1b_profile "psp-1000-hw-cache1b-20260907" trailing']),
                 "trailing-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1" trailing']),
+                "trailing-intc-init-profile": self.manifest([image], extra=[
+                    'intc_init_profile "interruptman-01g-intc-init-v1" trailing']),
                 "trailing-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1" trailing']),
                 "duplicate-cache4-profile": self.manifest([image], extra=[
@@ -259,6 +263,9 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"',
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"']),
+                "duplicate-intc-init-profile": self.manifest([image], extra=[
+                    'intc_init_profile "interruptman-01g-intc-init-v1"',
+                    'intc_init_profile "interruptman-01g-intc-init-v1"']),
                 "duplicate-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"',
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"']),
@@ -907,6 +914,135 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["first_failure"]["word"], "0xbc88ffc0")
                     self.assertNotIn("cache8_profile", report)
                     self.assertNotIn("cache8_evidence", report)
+
+    def test_intc_init_profile_records_interruptman_enable_bank_initialization(self) -> None:
+        # Exact reached InterruptMan sub_1030 straight-line writes:
+        #   lui at,0xbc30; lui v0,0x2000; ori v0,0x000f;
+        #   sw v0,8(at); sw zero,0x18(at); sw zero,0x28(at).
+        profile = "interruptman-01g-intc-init-v1"
+        profile_line = f'intc_init_profile "{profile}"'
+        mesh_a = "00112233445566778899aabbccddeeff"
+        mesh_b = "0f0e0d0c0b0a09080706050403020100"
+        kirk = 'kirk_runtime 7 "explicit functional timing" "initialized test interface"'
+        ram = 'ram_configuration 0x30000001 "explicit current-state fixture; not reset"'
+        irq0 = 'interrupt_control 0 "explicit disabled IRQ latch"'
+        raw = bytearray((7 + 17 * i) & 255 for i in range(384))
+        raw[:4] = b'~PSP'
+        bank_addresses = ["0x1c300008", "0x1c300018", "0x1c300028"]
+        evidence_markers = (
+            "BC300008=2000000f", "BC300018=0", "BC300028=0",
+            "initial state unknown", "valid disabled IRQ latch",
+            "no pending exception or EXL/ERL", "no reset", "readback",
+            "interrupt delivery claim")
+
+        def write_composed_fixture(root: Path, stem: str, words: list[int]):
+            code = guest_words(*words)
+            code += bytes(0x200 - len(code))
+            code_hash, code_size = self.write_image(root, f"{stem}.bin", code)
+            raw_hash, raw_size = self.write_image(root, f"{stem}-wrapped.bin", bytes(raw))
+            images = [
+                self.image_record(RAM_BASE, code_size, code_hash, f"{stem}.bin"),
+                self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, f"{stem}-wrapped.bin")
+                .replace('image ', 'personalized_image ', 1),
+            ]
+            seed = (f'personalization {mesh_a} {mesh_b} {code_hash} 0x100 0x110 '
+                    '"synthetic CLI fixture; zero XORs from verified code image"')
+            return images, [seed, kirk, ram, irq0, profile_line]
+
+        def assert_banks(report: dict, expected: list[str | None]) -> None:
+            self.assertEqual(report["intc_init_profile"], profile)
+            for marker in evidence_markers:
+                self.assertIn(marker, report["intc_init_evidence"])
+            banks = report["intc_init_banks"]
+            self.assertEqual([bank["physical_address"] for bank in banks], bank_addresses)
+            for bank, expected_last_write in zip(banks, expected):
+                if expected_last_write is None:
+                    self.assertFalse(bank["valid"])
+                    self.assertIsNone(bank["last_write"])
+                    self.assertIsNone(bank["enabled_mask"])
+                else:
+                    self.assertTrue(bank["valid"])
+                    self.assertEqual(bank["last_write"], expected_last_write)
+                    self.assertEqual(bank["enabled_mask"], "0x00000000")
+
+        words = [
+            0x3C01BC30, 0x3C022000, 0x3442000F,
+            0xAC220008, 0xAC200018, 0xAC200028, 0x00000000,
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, composed = write_composed_fixture(root, "intc-write", words)
+            stages = [
+                (0x0800000c, 3, [None, None, None], "before first INTC init store"),
+                (0x08000010, 4, ["0x2000000f", None, None], "after bank0 INTC init store"),
+                (0x08000014, 5, ["0x2000000f", "0x00000000", None], "after bank1 INTC init store"),
+                (0x08000018, 6, ["0x2000000f", "0x00000000", "0x00000000"], "after bank2 INTC init store"),
+            ]
+            previous = None
+            for stop_pc, retired, expected, label in stages:
+                completed, output = self.invoke(root, self.manifest(images, extra=composed + [
+                    f'stop_before 0x{stop_pc:08x} "{label}"']), 32)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report_bytes = (output / "last_run_report.json").read_bytes()
+                report = json.loads(report_bytes)
+                self.assertEqual(report["stop_reason"], "stop_before")
+                self.assertEqual(report["retired_instructions"], retired)
+                assert_banks(report, expected)
+                if stop_pc == 0x08000018:
+                    if previous is not None:
+                        self.assertEqual(report_bytes, previous)
+                    previous = report_bytes
+            completed, output = self.invoke(root, self.manifest(images, extra=composed + [
+                'stop_before 0x08000018 "after bank2 INTC init store"']), 32)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            self.assertEqual((output / "last_run_report.json").read_bytes(), previous)
+
+            default_run, default_output = self.invoke(root, self.manifest(images, extra=composed[:-1] + [
+                'stop_before 0x08000018 "default INTC profile remains off"']), 32)
+            self.assertEqual(default_run.returncode, 2, default_run.stderr)
+            default_report = json.loads((default_output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(default_report["stop_reason"], "memory_access_rejected")
+            self.assertEqual(default_report["first_failure"]["pc"], "0x0800000c")
+            self.assertEqual(default_report["first_failure"]["word"], "0xac220008")
+            self.assertEqual(default_report["first_failure"]["address"], "0xbc300008")
+            for key in ("intc_init_profile", "intc_init_evidence", "intc_init_banks"):
+                self.assertNotIn(key, default_report)
+
+            plain_digest, plain_size = self.write_image(root, "intc-plain.bin", guest_words(*words))
+            plain_image = self.image_record(RAM_BASE, plain_size, plain_digest, "intc-plain.bin")
+            for name, image_lines, extra in (
+                    ("missing-kirk", [plain_image], [ram, irq0, profile_line]),
+                    ("missing-ram", images, [composed[0], kirk, irq0, profile_line]),
+                    ("missing-kirk-and-ram", [plain_image], [irq0, profile_line])):
+                with self.subTest(name=name):
+                    failed, failed_output = self.invoke(root, self.manifest(image_lines, extra=extra), 1)
+                    self.assertEqual(failed.returncode, 1, failed.stderr)
+                    failed_report = json.loads((failed_output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(failed_report["stop_reason"], "input_rejected")
+
+            rejection_cases = {
+                "read-bank0": [0x3C01BC30, 0x8C220008, 0x00000000],
+                "wrong-bank0-mask": [0x3C01BC30, 0x3C022000, 0x3442000E, 0xAC220008, 0x00000000],
+                "byte-bank0": [0x3C01BC30, 0x3C022000, 0x3442000F, 0xA0220008, 0x00000000],
+                "irq-enabled": words,
+            }
+            for name, case_words in rejection_cases.items():
+                with self.subTest(name=name):
+                    case_images, case_composed = write_composed_fixture(root, name, case_words)
+                    if name == "irq-enabled":
+                        case_composed = [record if not record.startswith("interrupt_control ")
+                                         else 'interrupt_control 1 "explicit enabled IRQ latch"'
+                                         for record in case_composed]
+                    failed, failed_output = self.invoke(root, self.manifest(case_images, extra=case_composed), 32)
+                    self.assertEqual(failed.returncode, 2, failed.stderr)
+                    failed_report = json.loads((failed_output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(failed_report["stop_reason"], "memory_access_rejected")
+                    self.assertEqual(failed_report["intc_init_profile"], profile)
+                    assert_banks(failed_report, [None, None, None])
+                    if name == "read-bank0":
+                        self.assertEqual(failed_report["first_failure"]["access"], "load")
+                    else:
+                        self.assertEqual(failed_report["first_failure"]["access"], "store")
 
     def test_nmi_init_profile_acknowledges_only_composed_all_ones_store(self) -> None:
         # ExceptionMan nmiInit writes 0xffffffff to BC100004. The profile is

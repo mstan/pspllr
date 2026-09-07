@@ -3,16 +3,27 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches InterruptMan INTC initialization after
-13,777,702 instructions / 14,081,884 cycles.** Guest-owned control14/control15
-initialization advances the previous boundary by 18,200 instructions. Two
-public runs have identical reports and execution identities; disabling only
-the new profile preserves the prior report. The first rejected access is
-`SW v0,8(at)` at `0x88023d3c`, word `0xac220008`, attempting
-`0xbc300008=0x2000000f`. Architectural bus-exception entry leaves final PC
-`0x88021440`. All 32 KIRK transactions complete. No XMB frame exists.
-`beads-tud.17` has passed final validation; `beads-tud.19` owns the reached INTC
-work. Compilation coverage and performance remain off the critical path.
+**2026-09-07: firmware reaches InterruptMan's containing-line CACHE8 at
+`0x88024948`, operand `0x88023168`, after 13,777,735 instructions /
+14,081,917 Main active cycles.** Source-pinned INTC initialization now executes
+all three guest writes. Two public reports and identities repeat exactly;
+INTC-off preserves the previous store-rejection report. Focused tests and
+the full RuntimeOnly suite pass: 87 active tests in 612.44 seconds, plus the
+new INTC frontier in 28.77 seconds and preserved off frontier in 29.79 seconds.
+All 88 current active registrations are covered. `beads-tud.19` has completed
+validation. The control14/control15 integration is committed in
+`9d2946a` and its issue is closed. All 32 KIRK transactions complete. No XMB
+frame exists; compilation coverage and performance remain off the critical path.
+
+The missing CACHE8 operand evidence has been captured from the connected PSP.
+All 48 physical rows support containing-line hit invalidation and miss/no-fill
+at offsets `0/0x28/0x3c`, preserving instruction peers and dirty-data controls.
+Root independently checked 2,832 observation words plus 1,536 declared pattern
+words, and module/free-memory state matches the baseline after unload.
+Probe source is `f544344`; capture documentation is committed in `43d2c68`. Next,
+`beads-tud.20` adds a separate measured-offset policy, independently replays the
+hardware observations, and repeats the real firmware command to identify the
+next required boot behavior. Existing aligned-only evidence stays immutable.
 
 CACHE1B evidence is committed in `f98b0b9`. Root independently reproduced
 all 3,744 physical observation words against the runtime, three focused CTests
@@ -23,15 +34,15 @@ CTests pass in 57.40 seconds: all 86 currently active tests are covered. The
 manual evidence matrix remains disabled. Runtime integration is committed in
 `0694852`.
 
-InterruptMan control14/control15 CPU storage is now under validation in
-`beads-tud.17`. Root corrected the delegated execution-handler placement and
+InterruptMan control14/control15 CPU storage is committed in `9d2946a`;
+`beads-tud.17` is closed. Root corrected the delegated execution-handler placement and
 preserved the original ExceptionMan guard; five focused native/public/CPU/
 dispatcher/checkpoint CTests pass in 30.65 seconds. The full suite passes 86
 active tests in 580.58 seconds and the new frontier passes in 27.86 seconds;
 all 87 current active registrations are covered. `beads-tud.18` prepares a
 separate owned-buffer CACHE8 probe for the statically confirmed later hook
-instruction `0xbc880000`, covering offsets `0/0x28/0x3c`. No new hardware
-capture or unaligned CACHE8 runtime behavior is accepted yet.
+instruction `0xbc880000`, covering offsets `0/0x28/0x3c`. The capture is now accepted as described above; the new runtime policy is
+under review.
 
 The [CACHE8 probe/evidence](docs/CACHE8_RESULTS.md) is committed in `ca0b583`.
 All 16 physical rows support selective instruction-line hit invalidation and

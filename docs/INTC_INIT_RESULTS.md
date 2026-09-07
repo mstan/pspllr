@@ -1,8 +1,9 @@
 # InterruptMan INTC initialization, 2026-09-07
 
-Status: `beads-tud.19` owns the reached device implementation. No INTC
-behavior is accepted yet. The interpreter has passed the firmware's
-control14/control15 writes and reached the interrupt controller.
+Status: the reviewed initialization endpoint has passed final validation (`beads-tud.19`).
+The interpreter now executes all three firmware INTC initialization writes.
+Two public runs repeat exactly and INTC-off preserves the original rejection.
+Focused tests, the full suite, and new/preserved frontier checks pass.
 
 ## Demonstrated boundary
 
@@ -89,3 +90,31 @@ Checkpoint identity must retain the profile and each bank's validity/value;
 default-off routing and report bytes must remain unchanged. Repeated admitted
 writes are idempotent. The next actual firmware run will determine which
 later behavior needs work. No XMB frame exists.
+
+## Demonstrated initialization result
+
+With `-IntcInitProfile interruptman-01g-intc-init-v1`, both public runs in
+`build-recovery/boot-intc-root` produce report SHA-256
+`f308f382fb555ee7c72cca850cb9d40d5023aef4477c85fe34a18b526c5e999e`.
+All three bank writes execute, establishing valid literal values
+`0x2000000f`, zero and zero, with separate valid logical enabled masks zero.
+No host seed or guest PC restriction performs the initialization.
+
+The next rejection is CACHE8 at PC `0x88024948`, word `0xbc880000`, EA
+`0x88023168`, after 13,777,735 instructions / 14,081,917 cycles. This is
+the actual first `ReleaseContextHooks` operand, offset `0x28` in its line.
+The aligned-only CACHE8 policy rejects before effects. All 32 KIRK operations
+still complete. See [the command and artifact hashes](BOOT_RECOVERY.md).
+
+Root corrected one delegated test assumption: the first runtime access marks
+the installation phase closed even when the access rejects. Establishing that
+phase before the rejection checkpoint allows the test to verify unchanged
+memory/cache/device state and the exact original BusError. The corrected
+memory CTest passes in 13.54 seconds; native boot and launcher tests pass in
+14.78 and 11.55 seconds. The full RuntimeOnly suite passes 87 active CTests
+in 612.44 seconds (629.27 seconds including build). The new frontier passes
+in 28.77 seconds after root corrected mode admission and both shared cycle
+branches; the preserved off frontier passes in 29.79 seconds. All 88 current
+active registrations are covered. The single manual evidence matrix remains
+disabled. Source policy checks pass and the tested native hash is unchanged.
+See `build-recovery/intc-root-validation.json` and `intc-root-full-build.log`.

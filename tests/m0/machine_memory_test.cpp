@@ -1,3 +1,6 @@
+#include "boot_interrupt_controller.hpp"
+#include "boot_memory_controller.hpp"
+#include "boot_peripherals.hpp"
 #include "machine_memory.hpp"
 
 #include <algorithm>
@@ -65,6 +68,13 @@ class RejectingCacheOperationDevice final : public pmem::MmioDevice {
     return {1U};
   }
 };
+
+pcpu::CpuState interrupt_init_state() {
+  pcpu::CpuState state(pcpu::CoreId::Main, 0x88000000U);
+  state.interrupt_control_valid = true;
+  state.interrupt_control_enabled = false;
+  return state;
+}
 
 class CapabilityDefaultMemory final : public pcpu::Memory {
  public:
@@ -3756,6 +3766,177 @@ void test_cache_instruction_lru_invalidate_policy_rejections_and_revocation() {
 }
 
 
+
+void test_boot_interrupt_controller_profile_and_routing() {
+  constexpr std::uint32_t kIntcBase = 0xbc300000U;
+  constexpr std::uint32_t kIntcPhysicalBase = 0x1c300000U;
+  constexpr std::array<std::uint32_t, 3> offsets{0x08U, 0x18U, 0x28U};
+  constexpr std::array<std::uint32_t, 3> values{0x2000000fU, 0U, 0U};
+
+  pcpu::MemoryFault fault;
+  std::uint32_t read_value = 0xfeedfaceU;
+  auto state = interrupt_init_state();
+
+  pmem::BootInterruptController disabled;
+  const auto disabled_before = disabled.checkpoint();
+  check(!disabled.write(state, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                        fault) &&
+            disabled.checkpoint() == disabled_before,
+        "disabled InterruptMan INTC endpoint accepted a startup write");
+  check(!disabled.read(state, kIntcPhysicalBase + offsets[0], 4U, read_value,
+                       fault) &&
+            read_value == 0xfeedfaceU &&
+            disabled.checkpoint() == disabled_before,
+        "disabled InterruptMan INTC endpoint exposed readback or mutated state");
+
+  pmem::BootInterruptController endpoint(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  const auto initial_endpoint = endpoint.checkpoint();
+  std::array<bool, 3> expected_valid{};
+  for (const auto index : std::array<std::size_t, 3>{2U, 0U, 1U}) {
+    check(!endpoint.bank_valid(index) &&
+              !endpoint.enabled_mask_valid(index),
+          "InterruptMan INTC endpoint started with invented valid bank state");
+    check(endpoint.write(state, kIntcPhysicalBase + offsets[index], 4U,
+                         values[index], fault),
+          fault.message);
+    check(endpoint.bank_valid(index) &&
+              endpoint.last_write(index) == values[index] &&
+              endpoint.enabled_mask_valid(index) &&
+              endpoint.enabled_mask(index) == 0U,
+          "InterruptMan INTC write did not record literal value and known disabled bank");
+    expected_valid[index] = true;
+    for (std::size_t bank = 0U; bank < offsets.size(); ++bank) {
+      check(endpoint.bank_valid(bank) == expected_valid[bank] &&
+                endpoint.enabled_mask_valid(bank) == expected_valid[bank],
+            "InterruptMan INTC write changed another bank's validity");
+    }
+    const auto after_first = endpoint.checkpoint();
+    check(endpoint.write(state, kIntcPhysicalBase + offsets[index], 4U,
+                         values[index], fault) &&
+              endpoint.checkpoint() == after_first,
+          "InterruptMan INTC qualified reassertion was not idempotent");
+  }
+  check(endpoint.checkpoint() != initial_endpoint,
+        "InterruptMan INTC accepted writes missing from checkpoint identity");
+  const auto initialized_endpoint = endpoint.checkpoint();
+  for (std::size_t bank = 0U; bank < offsets.size(); ++bank) {
+    check(!endpoint.write(state, kIntcPhysicalBase + offsets[bank], 4U,
+                          values[bank] ^ 1U, fault) &&
+              endpoint.checkpoint() == initialized_endpoint,
+          "rejected INTC value changed an initialized bank");
+    read_value = 0xfeedfaceU;
+    check(!endpoint.read(state, kIntcPhysicalBase + offsets[bank], 4U,
+                         read_value, fault) && read_value == 0xfeedfaceU &&
+              endpoint.checkpoint() == initialized_endpoint,
+          "INTC readback changed the output or initialized bank state");
+  }
+
+  const auto reject_endpoint = [&](pcpu::CpuState candidate,
+                                   const std::uint32_t address,
+                                   const std::uint32_t size,
+                                   const std::uint32_t value,
+                                   const char* label) {
+    pmem::BootInterruptController rejected(
+        pmem::BootInterruptControllerProfile::InterruptManInit01g);
+    const auto before = rejected.checkpoint();
+    check(!rejected.write(candidate, address, size, value, fault) &&
+              rejected.checkpoint() == before,
+          label);
+  };
+  reject_endpoint(state, kIntcPhysicalBase + offsets[0], 2U, values[0],
+                  "partial InterruptMan INTC write was accepted");
+  reject_endpoint(state, kIntcPhysicalBase + 0x0cU, 4U, values[0],
+                  "unqualified InterruptMan INTC neighbor write was accepted");
+  reject_endpoint(state, kIntcPhysicalBase + offsets[0], 4U, 0xffffffffU,
+                  "wrong InterruptMan INTC startup value was accepted");
+  auto user = state;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  reject_endpoint(user, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "User InterruptMan INTC write was accepted");
+  auto media = state;
+  media.core = pcpu::CoreId::MediaEngine;
+  reject_endpoint(media, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "ME InterruptMan INTC write was accepted");
+  auto live_ll = state;
+  live_ll.ll_valid = true;
+  reject_endpoint(live_ll, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "live-LL InterruptMan INTC write was accepted");
+  auto irq_unknown = state;
+  irq_unknown.interrupt_control_valid = false;
+  reject_endpoint(irq_unknown, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "InterruptMan INTC write without IRQ latch was accepted");
+  auto irq_enabled = state;
+  irq_enabled.interrupt_control_enabled = true;
+  reject_endpoint(irq_enabled, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "InterruptMan INTC write with IRQ enabled was accepted");
+  auto pending = state;
+  pending.pending_exception = true;
+  reject_endpoint(pending, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "InterruptMan INTC write with pending exception was accepted");
+  auto exl = state;
+  exl.cop0.status = 1U << 1U;
+  reject_endpoint(exl, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "InterruptMan INTC write with EXL was accepted");
+  auto erl = state;
+  erl.cop0.status = 1U << 2U;
+  reject_endpoint(erl, kIntcPhysicalBase + offsets[0], 4U, values[0],
+                  "InterruptMan INTC write with ERL was accepted");
+
+  pmem::BootPeripherals short_default(
+      std::make_unique<RejectingCacheOperationDevice>(),
+      std::make_unique<pmem::BootMemoryController>(0x101U));
+  auto default_router = std::make_unique<pmem::BootPeripherals>(
+      std::make_unique<RejectingCacheOperationDevice>(),
+      std::make_unique<pmem::BootMemoryController>(0x101U), false, false,
+      nullptr, nullptr);
+  const auto default_router_identity = default_router->checkpoint();
+  check(short_default.checkpoint() == default_router_identity,
+        "sixth-null InterruptMan INTC child changed default router checkpoint");
+  pmem::MachineMemory default_memory(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U),
+      pinned_test_cache_profile(), std::move(default_router));
+  // The first runtime access closes the installation phase, including rejected
+  // accesses. Establish that phase before comparing an MMIO rejection's effects.
+  check(default_memory.load(state, 0xa8000000U, 4U, read_value, fault),
+        "failed to establish runtime phase before unrouted INTC rejection");
+  const auto default_memory_before = default_memory.cosim_checkpoint();
+  check(!default_memory.store(state, kIntcBase + offsets[0], values[0], 4U,
+                              fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            fault.address == kIntcBase + offsets[0] &&
+            fault.message == "unsupported boot peripheral register" &&
+            default_memory.cosim_checkpoint() == default_memory_before,
+        "unrouted InterruptMan INTC write changed MachineMemory state");
+
+  auto routed_endpoint = std::make_unique<pmem::BootInterruptController>(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  auto* routed = routed_endpoint.get();
+  auto routed_router = std::make_unique<pmem::BootPeripherals>(
+      std::make_unique<RejectingCacheOperationDevice>(),
+      std::make_unique<pmem::BootMemoryController>(0x101U), false, false,
+      nullptr, std::move(routed_endpoint));
+  check(default_router_identity != routed_router->checkpoint(),
+        "InterruptMan INTC route identity aliases default router checkpoint");
+  pmem::MachineMemory routed_memory(
+      psprecomp::machine::MachineProfile::locked_01g_661(0U),
+      pinned_test_cache_profile(), std::move(routed_router));
+  const auto routed_before = routed_memory.cosim_checkpoint();
+  check(routed_memory.store(state, kIntcBase + offsets[0], values[0], 4U,
+                            fault),
+        fault.message);
+  check(routed->bank_valid(0U) && routed->enabled_mask_valid(0U) &&
+            routed->enabled_mask(0U) == 0U &&
+            routed_memory.cosim_checkpoint() != routed_before,
+        "routed InterruptMan INTC write did not reach endpoint checkpoint");
+  check(!routed_memory.load(state, kIntcBase + offsets[0], 4U, read_value,
+                            fault) &&
+            routed->bank_valid(0U),
+        "routed InterruptMan INTC readback was accepted or changed state");
+  check(!routed_memory.store(state, kIntcBase + 0x38U, 0U, 4U, fault),
+        "unqualified InterruptMan INTC routed neighbor was accepted");
+}
+
 void test_cache_index_writeback_invalidate_checkpoint_identity() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -3844,6 +4025,7 @@ int main() {
     test_cache_instruction_hit_invalidate_policy_observed_rows();
     test_cache_instruction_hit_invalidate_policy_rejections_and_revocation();
     test_cache_index_writeback_invalidate_checkpoint_identity();
+    test_boot_interrupt_controller_profile_and_routing();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";
     return 0;

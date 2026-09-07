@@ -1,6 +1,7 @@
 #include "boot_memory_controller.hpp"
 #include "boot_peripherals.hpp"
 #include "boot_system_control.hpp"
+#include "boot_interrupt_controller.hpp"
 #include "cpu_state.hpp"
 #include "guest_clock.hpp"
 #include "interpreter.hpp"
@@ -56,6 +57,9 @@ constexpr const char* kInterruptControlEvidence =
     "and no pending exception or EXL/ERL; live CP0 read consistency is evidence only, not reset "
     "state; no write-hazard, write-mask, readback, interrupt delivery or full "
     "interrupt-controller claim";
+
+constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
+constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
 
 std::string json_string(const std::string& value) {
   std::ostringstream out;
@@ -227,6 +231,7 @@ struct Handoff final {
   std::string cache1a_profile;
   std::string cache1b_profile;
   std::string nmi_init_profile;
+  std::string intc_init_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
   std::string memory_startup_profile;
@@ -370,6 +375,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1b_profile);
       if (result.cache1b_profile != "psp-1000-hw-cache1b-20260907") {
         throw std::runtime_error("unsupported CACHE1B hardware profile");
+      }
+    } else if (key == "intc_init_profile" && result.intc_init_profile.empty()) {
+      fields >> std::quoted(result.intc_init_profile);
+      if (result.intc_init_profile != kIntcInitProfile) {
+        throw std::runtime_error("unsupported InterruptMan INTC init profile");
       }
     } else if (key == "nmi_init_profile" && result.nmi_init_profile.empty()) {
       fields >> std::quoted(result.nmi_init_profile);
@@ -857,6 +867,16 @@ int run(Handoff handoff, const fs::path& output,
         mem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
     system_control = system_control_owner.get();
   }
+  mem::BootInterruptController* interrupt_controller = nullptr;
+  std::unique_ptr<mem::BootInterruptController> interrupt_controller_owner;
+  if (!handoff.intc_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("INTC initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    interrupt_controller_owner = std::make_unique<mem::BootInterruptController>(
+        mem::BootInterruptControllerProfile::InterruptManInit01g);
+    interrupt_controller = interrupt_controller_owner.get();
+  }
   if (handoff.kirk_runtime.has_value()) {
     const auto& seed = *handoff.personalization;
     const auto& runtime = *handoff.kirk_runtime;
@@ -907,7 +927,8 @@ int run(Handoff handoff, const fs::path& output,
       peripherals = std::make_unique<mem::BootPeripherals>(
           std::move(peripherals), std::move(controller),
           !handoff.memory_protection_profile.empty(),
-          !handoff.memory_startup_profile.empty(), std::move(system_control_owner));
+          !handoff.memory_startup_profile.empty(), std::move(system_control_owner),
+          std::move(interrupt_controller_owner));
     } else {
       peripherals = std::move(controller);
     }
@@ -1240,6 +1261,24 @@ int run(Handoff handoff, const fs::path& output,
               "clean hit invalidates while preserving backing; miss does not fill; same-index and off-index cached final controls remain retained dirty; "
               "measured offsets 0/0x2c/0x3c, with containing-line behavior for other byte offsets as the explicit runtime generalization; replacement age, tag/data/lock state "
               "and non-K0 operand forms remain unsupported; docs/CACHE1B_RESULTS.md\"";
+  }
+  if (interrupt_controller != nullptr) {
+    report << ",\"intc_init_profile\":" << json_string(handoff.intc_init_profile)
+           << ",\"intc_init_evidence\":" << json_string(kIntcInitEvidence)
+           << ",\"intc_init_banks\":[";
+    for (std::size_t index = 0; index < 3U; ++index) {
+      if (index != 0U) report << ',';
+      const bool valid = interrupt_controller->bank_valid(index);
+      report << "{\"physical_address\":"
+             << hex32(0x1c300008U + static_cast<std::uint32_t>(index) * 0x10U)
+             << ",\"valid\":" << (valid ? "true" : "false")
+             << ",\"last_write\":"
+             << (valid ? hex32(interrupt_controller->last_write(index)) : "null")
+             << ",\"enabled_mask\":"
+             << (interrupt_controller->enabled_mask_valid(index)
+                     ? hex32(interrupt_controller->enabled_mask(index)) : "null") << '}';
+    }
+    report << ']';
   }
   if (system_control != nullptr) {
     report << ",\"nmi_init_profile\":" << json_string(handoff.nmi_init_profile)

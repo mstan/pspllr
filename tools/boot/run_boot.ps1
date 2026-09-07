@@ -39,6 +39,8 @@ param(
     [string]$CountSeedEvidence = "",
     [ValidateSet("", "exceptionman-main-cop0-init-v1")]
     [string]$ExceptionControlProfile = "",
+    [ValidateSet("", "interruptman-01g-intc-init-v1")]
+    [string]$IntcInitProfile = "",
     [ValidateSet("", "interruptman-main-cop0-init-v1")]
     [string]$InterruptControlProfile = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
@@ -168,6 +170,9 @@ if ($CountClockProfile -or $CountSeed -or $CountSeedEvidence) {
 }
 if (-not [string]::IsNullOrWhiteSpace($ExceptionControlProfile)) {
     $argsList += @("--exception-control-profile", $ExceptionControlProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($IntcInitProfile)) {
+    $argsList += @("--intc-init-profile", $IntcInitProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($InterruptControlProfile)) {
     $argsList += @("--interrupt-control-profile", $InterruptControlProfile)

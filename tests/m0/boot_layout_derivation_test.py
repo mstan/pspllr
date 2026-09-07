@@ -29,6 +29,14 @@ CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72
 CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
 CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2"
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
+INTC_INIT_PROFILE = "interruptman-01g-intc-init-v1"
+INTC_INIT_EVIDENCE_MARKERS = (
+    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f",
+    "docs/INTC_INIT_RESULTS.md", "BC300008=2000000f",
+    "BC300018=0", "BC300028=0", "initial state unknown",
+    "Main kernel", "no LL", "valid disabled IRQ latch",
+    "no pending exception or EXL/ERL", "no reset", "readback",
+    "interrupt delivery claim")
 EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
 EXCEPTION_CONTROL_EVIDENCE = (
     "actual 6.61 ExceptionMan PRX SHA256 "
@@ -447,6 +455,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained Exception control state")
             if "interrupt_control_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Interrupt control profile state")
+            if "intc_init_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained INTC init state")
             if "cache8_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE8 state")
             if "cache1a_profile" in evidence:
@@ -837,6 +847,59 @@ def main() -> int:
                     raise RuntimeError(f"launcher admitted invalid Count clock tuple {extra!r}: {failed.stderr}")
                 if (output_dir / "handoff.txt").read_bytes() != before:
                     raise RuntimeError("Count clock rejection modified previous launcher output")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-intc-init-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            common = [
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+            ]
+            prepared = run_boot_prepare(*common, "--intc-init-profile", INTC_INIT_PROFILE)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            intc_lines = [line for line in manifest if line.startswith("intc_init_profile ")]
+            expected_line = f'intc_init_profile "{INTC_INIT_PROFILE}"'
+            if intc_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected INTC init manifest line: {intc_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("intc_init_profile") != INTC_INIT_PROFILE:
+                raise RuntimeError(f"launcher lost INTC init profile identity: {evidence!r}")
+            for marker in INTC_INIT_EVIDENCE_MARKERS:
+                if marker not in evidence.get("intc_init_evidence", ""):
+                    raise RuntimeError("launcher INTC init evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--intc-init-profile", "unmeasured"], "invalid choice"),
+                (["--intc-init-profile", ""], "invalid choice"),
+                (["--recipe", "reboot-producer", "--module-input", "personalized",
+                  "--kirk-latency-cycles", "7", "--intc-init-profile", INTC_INIT_PROFILE],
+                 "requires personalized reboot-producer and --ram-configuration-seed"),
+                (["--recipe", "reboot-producer", "--module-input", "encrypted",
+                  "--ram-configuration-seed", "0x30000001", "--intc-init-profile", INTC_INIT_PROFILE],
+                 "requires personalized reboot-producer"),
+                (["--recipe", "reboot-prefix", "--module-input", "encrypted",
+                  "--ram-configuration-seed", "0x30000001", "--intc-init-profile", INTC_INIT_PROFILE],
+                 "requires personalized reboot-producer"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare("--output-dir", str(output_dir), *extra)
+                if rejected.returncode == 0 or message not in rejected.stderr:
+                    raise RuntimeError(f"launcher admitted invalid INTC init tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("INTC init rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "interruptman-01g-intc-init-v1")]' not in ps1 or
+                    '[string]$IntcInitProfile' not in ps1 or
+                    '"--intc-init-profile", $IntcInitProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -IntcInitProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-memory-protection-launcher-") as directory:
             output_dir = Path(directory) / "boot"
