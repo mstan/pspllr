@@ -40,6 +40,11 @@ enum class ExceptionCode : std::uint8_t {
   ArithmeticOverflow = 12,
 };
 
+enum class Cop0ExceptionControlProfile : std::uint8_t {
+  Unsupported,
+  ExceptionManInit,
+};
+
 struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
@@ -55,11 +60,26 @@ struct Cop0State final {
   bool tag_hi_valid{};
   std::uint32_t bad_virtual_address{};
   std::uint32_t exception_base{};
+  bool exception_base_valid{};
+  Cop0ExceptionControlProfile exception_control_profile{
+      Cop0ExceptionControlProfile::Unsupported};
   std::uint32_t sccode{};
+  // COP0 control-bank index 9, 18, and 25 writes are admitted only by the
+  // opt-in ExceptionMan init profile. The profile models the firmware-owned
+  // latch writes from the actual PSP-1000 6.61 ExceptionMan instruction
+  // sequence, with a live PSP-1000 6.60 snapshot as consistency evidence;
+  // reset values, NMI behavior, and profiler storage semantics remain
+  // fail-closed.
+  std::uint32_t control9{};
+  bool control9_valid{};
+  std::uint32_t control18{};
+  bool control18_valid{};
+  std::uint32_t control25{};
+  bool control25_valid{};
   // COP0 control-bank index 13 (uOFW COP0_CTRL_IS_INTERRUPT): the kernel
   // maintains this latch itself as an interrupt-context counter, so it is
-  // plain read/write storage with no hardware side effects. The other 31
-  // control indices have no modeled storage and fail closed.
+  // plain read/write storage with no hardware side effects. Control indices
+  // outside the explicit latch/profile set fail closed.
   std::uint32_t interrupt_context{};
 };
 

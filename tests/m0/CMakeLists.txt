@@ -820,4 +820,11 @@ if(TARGET psp-runtime)
             "$<TARGET_FILE:psp-runtime>" --count-on)
   set_tests_properties(psprecomp-boot-loadcore-count-on-ctc0-frontier
     PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(
+    NAME psprecomp-boot-exceptionman-control-cache26-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boot_sysmem_frontier_test.py"
+            "$<TARGET_FILE:psp-runtime>" --exception-control)
+  set_tests_properties(psprecomp-boot-exceptionman-control-cache26-frontier
+    PROPERTIES SKIP_RETURN_CODE 77)
 endif()

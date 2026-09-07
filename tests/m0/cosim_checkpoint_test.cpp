@@ -304,6 +304,106 @@ void known_equal_and_register_injection_gate() {
           "CP0 register 24 value mismatch was absent from checkpoint "
           "reports");
 
+  pcosim::Protocol exception_base_valid_protocol;
+  pcpu::CpuState exception_base_valid_left(pcpu::CoreId::Main);
+  pcpu::CpuState exception_base_valid_right(exception_base_valid_left);
+  pcpu::CpuState exception_base_valid_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState exception_base_valid_right_me(exception_base_valid_left_me);
+  exception_base_valid_right.cop0.exception_base_valid = true;
+  static_cast<void>(exception_base_valid_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, exception_base_valid_left,
+                              exception_base_valid_left_me, latch_left_memory)));
+  const auto exception_base_valid_difference =
+      exception_base_valid_protocol.submit(
+          pcosim::Engine::Compiled,
+          pcosim::make_checkpoint(0U, 0U, exception_base_valid_right,
+                                  exception_base_valid_right_me,
+                                  latch_right_memory));
+  require(exception_base_valid_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              exception_base_valid_difference.field ==
+                  "main.cop0.exception_base_valid",
+          "Exception base validity mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol exception_profile_protocol;
+  pcpu::CpuState exception_profile_left(pcpu::CoreId::Main);
+  pcpu::CpuState exception_profile_right(exception_profile_left);
+  pcpu::CpuState exception_profile_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState exception_profile_right_me(exception_profile_left_me);
+  exception_profile_right.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  static_cast<void>(exception_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, exception_profile_left,
+                              exception_profile_left_me, latch_left_memory)));
+  const auto exception_profile_difference = exception_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, exception_profile_right,
+                              exception_profile_right_me, latch_right_memory));
+  require(exception_profile_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              exception_profile_difference.field ==
+                  "main.cop0.exception_control_profile",
+          "Exception control profile mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control9_protocol;
+  pcpu::CpuState control9_left(pcpu::CoreId::Main);
+  pcpu::CpuState control9_right(control9_left);
+  pcpu::CpuState control9_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control9_right_me(control9_left_me);
+  control9_right.cop0.control9_valid = true;
+  static_cast<void>(control9_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control9_left, control9_left_me,
+                              latch_left_memory)));
+  const auto control9_difference = control9_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control9_right, control9_right_me,
+                              latch_right_memory));
+  require(control9_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control9_difference.field == "main.cop0.control9_valid",
+          "ExceptionMan control9 validity mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control18_protocol;
+  pcpu::CpuState control18_left(pcpu::CoreId::Main);
+  pcpu::CpuState control18_right(control18_left);
+  pcpu::CpuState control18_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control18_right_me(control18_left_me);
+  control18_left.cop0.control18 = 0x88022c48U;
+  control18_left.cop0.control18_valid = true;
+  control18_right.cop0.control18 = 0x88022c4cU;
+  control18_right.cop0.control18_valid = true;
+  static_cast<void>(control18_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control18_left, control18_left_me,
+                              latch_left_memory)));
+  const auto control18_difference = control18_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control18_right, control18_right_me,
+                              latch_right_memory));
+  require(control18_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control18_difference.field == "main.cop0.control18",
+          "ExceptionMan control18 value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control25_protocol;
+  pcpu::CpuState control25_left(pcpu::CoreId::Main);
+  pcpu::CpuState control25_right(control25_left);
+  pcpu::CpuState control25_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control25_right_me(control25_left_me);
+  control25_right.cop0.control25_valid = true;
+  static_cast<void>(control25_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control25_left, control25_left_me,
+                              latch_left_memory)));
+  const auto control25_difference = control25_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control25_right, control25_right_me,
+                              latch_right_memory));
+  require(control25_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control25_difference.field == "main.cop0.control25_valid",
+          "ExceptionMan control25 validity mismatch was absent from checkpoint reports");
+
   pcosim::Protocol tag_protocol;
   pcosim::Protocol active_count_valid_protocol;
   pcpu::CpuState active_count_left(pcpu::CoreId::Main);

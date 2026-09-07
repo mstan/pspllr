@@ -315,8 +315,12 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("mtc0_cause", 0x40806800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40806800)),
-    Row("mtc0_ebase", 0x4080C800, (RT,),
-        readiness="recognized_unimplemented", vectors=v(0x4080C800)),
+    # Data-bank register 25 is admitted only under the opt-in ExceptionMan COP0
+    # init profile as a direct word-aligned exception-entry pointer write.
+    # Generic EBase masks, reset values, and read/write hazards remain outside
+    # this runtime tranche.
+    Row("mtc0_ebase", 0x4080C800, (RT,), ("main",),
+        vectors=v(0x4080C800), **COP0_TRANSFER_EXEC),
 
     # Raw COP1 transport preserves all 32 payload bits.
     Row("mfc1", 0x44000000, (RT, FPR), vectors=v(0x44000000),

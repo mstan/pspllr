@@ -1560,6 +1560,10 @@ void test_general_main_block_emitter() {
   expect_main_block_rejection(
       main_block_request({0x40824800U}, "general_mtc0_count_gate_reject"),
       precomp::CEmitStatus::DecodeRejected, "canonical decode gate");
+  expect_main_block_rejection(
+      main_block_request({0x4082c800U}, "general_mtc0_ebase_reject"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "outside the general Main block slice");
   const auto sll_result = precomp::emit_main_block_c(
       main_block_request({sll(7U, 2U, 10U)}, "general_sll"));
   check(sll_result.succeeded() &&

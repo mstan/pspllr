@@ -20,7 +20,51 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: ExceptionManager control initialization (2026-09-07)
+## Latest checkpoint: ExceptionManager handler cache maintenance (2026-09-07)
+
+The opt-in `exceptionman-main-cop0-init-v1` profile advances real firmware to
+**13,046,131 instructions / 13,318,015 Main active and elapsed cycles**. Firmware
+has installed control9 `0x880214f8`, data25 `0x88021440`, and zero control25.
+Control18 remains invalid: NMI initialization has not executed yet. These are
+firmware writes, not supplied register seeds. The two register banks remain
+distinct, including the data25 write in a return delay slot.
+
+The actual next stop is `CACHE 0x1a, 0(a3)` at PC `0x88021d88`, word
+`0xbcfa0000`, effective address `0x88021468`, in ExceptionMan `build_exectbl`.
+The word matches file offset `0xa48` of the same verified 6.61 ExceptionMan ELF.
+All 24 KIRK transactions still complete. The NMI acknowledgement store is a
+later potential boundary, not the current stop. No XMB image exists.
+
+[CP0 source and live consistency evidence](EXCEPTION_CONTROL_RESULTS.md)
+qualifies the bounded initialization profile. Root independently reviewed the
+CPU, scheduler, native launcher and checkpoint changes and reproduced all ten
+focused CTests in 47.10 seconds, including the new CACHE26 regression and the
+preserved profile-off control25 stop. Invalid non-BEV entry preserves CP0 state;
+failed initial and post-retirement interrupt entry stays a CPU fault. New user
+control writes reject before the generic CU0 exception path. Twelve data25
+instruction metadata counts were updated. An additional raw compiled-API
+rejection test caught missing data25 replay gating; root fixed it and passed
+the compiled runtime, dispatcher and emitter tests (3/3, 0.38 seconds).
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-exception-control-root
+```
+
+Two public-command runs produced byte-identical reports and execution
+identities under `build-recovery/boot-exception-control-root`. Report SHA-256:
+`d985ef8ebc68b8eb75c2876a982840c36982c3e2ea0c79021c698c4bc57eb1c8`.
+Native executable SHA-256:
+`9b7575ab97dfc78ef690a255ff58f9f573cc34d95a7e6a046cb2d63b91d010c9`.
+Both identities record source `6f99afd` with working changes. The command
+returns a cache rejection and does not display a frame. Omitting only
+`-ExceptionControlProfile` reproduces the original Count-on report
+`0f5cf30e...` byte for byte.
+The existing six physical CACHE1A calibration rows show dirty data reaching
+backing memory. They do not distinguish retained cache data from invalidation,
+because both observations read the same newly written value. A focused owned
+buffer probe must resolve that distinction before the selector is admitted.
+
+## Preserved control-profile-off checkpoint (2026-09-07)
 
 The interpreter executes **13,045,718 firmware instructions**, then stops at
 `CTC0 zero, control25`, PC `0x88021924`, word `0x40c0c800`. Main active and

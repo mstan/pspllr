@@ -761,6 +761,8 @@ extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
     }
     if (!impl.state.runnable || impl.state.gpr[0] != 0U ||
         impl.state.count_active_cycles_valid ||
+        impl.state.cop0.exception_control_profile !=
+            pcpu::Cop0ExceptionControlProfile::Unsupported ||
         impl.next_invocation_generation == 0U ||
         impl.next_invocation_generation ==
             std::numeric_limits<std::uint64_t>::max()) {
@@ -935,7 +937,8 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
   const bool requires_interpreter_replay =
       decoded.instruction != nullptr &&
       (decoded.instruction->id == pallegrex::InstructionId::kCache ||
-       decoded.instruction->id == pallegrex::InstructionId::kMfc0Count);
+       decoded.instruction->id == pallegrex::InstructionId::kMfc0Count ||
+       decoded.instruction->id == pallegrex::InstructionId::kMtc0Ebase);
   if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
       decoded.instruction == nullptr ||
       !pallegrex::execution_gate(decoded, diagnostic) ||

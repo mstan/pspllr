@@ -22,6 +22,19 @@ STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
+EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
+EXCEPTION_CONTROL_EVIDENCE = (
+    "actual 6.61 ExceptionMan PRX SHA256 "
+    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83; "
+    "uOFW source ownership of the first firmware writes to Main COP0 control 25 zero, "
+    "control 9 NMI handler, control 18 NMI table, and data 25 exception entry; "
+    "control/data validity remains false until the guest writes; compiled dispatch is "
+    "disabled while this profile is bound; other COP0 controls and unqualified states "
+    "reject; live PSPLink consistency snapshot CXC9=0x880214f8 CXC18=0x88022c48 "
+    "CXC25=0x00000000 MXC25=0x88021440 SHA256 "
+    "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
+    "consistency only, not reset or write-hazard measurement; no NMI behavior claim"
+)
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -413,6 +426,56 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained memory protection state")
             if "count_clock_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Count clock state")
+            if "exception_control_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained Exception control state")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--exception-control-profile", EXCEPTION_CONTROL_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            exception_lines = [line for line in manifest if line.startswith("exception_control ")]
+            expected_line = f'exception_control "{EXCEPTION_CONTROL_PROFILE}"'
+            if exception_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected Exception control manifest line: {exception_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if (evidence["exception_control_profile"], evidence["exception_control_evidence"]) != (
+                    EXCEPTION_CONTROL_PROFILE, EXCEPTION_CONTROL_EVIDENCE):
+                raise RuntimeError(f"launcher lost Exception control evidence: {evidence!r}")
+            for required in (
+                    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83",
+                    "uOFW source ownership", "control 25 zero", "control 9 NMI handler",
+                    "control 18 NMI table", "data 25 exception entry",
+                    "validity remains false until the guest writes",
+                    "compiled dispatch is disabled", "other COP0 controls",
+                    "CXC9=0x880214f8", "CXC18=0x88022c48",
+                    "CXC25=0x00000000", "MXC25=0x88021440",
+                    "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c",
+                    "not reset or write-hazard measurement", "no NMI behavior claim"):
+                if required not in evidence["exception_control_evidence"]:
+                    raise RuntimeError("launcher Exception control evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejected = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--kirk-latency-cycles", "7",
+                "--exception-control-profile", "unmeasured",
+            )
+            if rejected.returncode == 0 or "invalid choice" not in rejected.stderr:
+                raise RuntimeError("launcher admitted unknown Exception control profile")
+            if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                    (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                raise RuntimeError("Exception control rejection modified previous launcher output")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-count-clock-launcher-") as directory:
             output_dir = Path(directory) / "boot"

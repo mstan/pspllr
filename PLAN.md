@@ -3,11 +3,17 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware reaches ExceptionManager initialization after
-13,045,718 instructions.** The current stop is `CTC0 zero, control25` at
-`0x88021924`, word `0x40c0c800`. Main active/elapsed cycles are `13,317,556`;
-24 KIRK transactions have completed. No XMB frame exists. The public Count-on
-command repeats both its report and execution identity byte for byte.
+**2026-09-07: real firmware reaches ExceptionManager handler
+cache maintenance after 13,046,131 instructions / 13,318,015 cycles.** Guest
+writes have installed control9/data25/control25 under an explicit source-backed
+profile. The current stop is CACHE26 at `0x88021d88`, word `0xbcfa0000`, operand
+`0x88021468`. NMI initialization has not run; control18 remains invalid. No XMB
+frame exists. Root reproduced ten focused CTests in 47.10 seconds and repeated
+the public command with byte-identical report/identity. The profile-off Count
+report remains unchanged. `beads-tud.9.3` records this bounded CPU integration;
+the next blocker is CACHE1A retention semantics. Existing physical rows prove
+writeback but do not distinguish retention from invalidation, so a focused
+owned-buffer probe is being prepared. See [CP0 evidence](docs/EXCEPTION_CONTROL_RESULTS.md).
 
 The [physical Count/activity captures](docs/CP0_COUNT_RESULTS.md) distinguish
 Main CPU activity from elapsed idle time. The caller sleeps while a second
@@ -29,7 +35,7 @@ focused tests and both canonical runs, and preserved the Count-off report
 the new ExceptionManager control25 frontier regression. Three old Count metadata
 expectations were corrected; compiled Count reads and Count writes still reject.
 The command, artifacts and assumptions are in [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
-`beads-tud.9.2` owns Count integration; `beads-tud.9.3` now owns the reached
+`beads-tud.9.2` is closed after validated Count integration; `beads-tud.9.3` now owns the reached
 ExceptionManager control-bank initialization. Kernel services remain guest
 firmware operations. Reset Count, writes, Compare, timer IRQs and complete
 instruction timing remain unresolved.

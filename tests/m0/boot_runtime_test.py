@@ -394,6 +394,60 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["main"]["pc"], "0x08000018")
                     self.assertNotIn("cache18_profile", report)
 
+    def test_exception_control_profile_keeps_banks_and_delay_slot_distinct(self) -> None:
+        # The guest initializes all three control latches, then installs data25
+        # in a JR delay slot. Reads after the return must see distinct banks.
+        payload = guest_words(
+            0x40C0C800, 0x3C048800, 0x34840100, 0x40C44800,
+            0x40C09000, 0x34850040, 0x40C59000, 0x34860080,
+            0x3C1F0800, 0x37FF0034, 0x03E00008, 0x4086C800,
+            0x00000000, 0x4008C800, 0x4049C800, 0x00000000)
+        profile = "exceptionman-main-cop0-init-v1"
+        profile_line = f'exception_control "{profile}"'
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            previous = None
+            for _ in range(2):
+                completed, output = self.invoke(root, self.manifest([image], extra=[
+                    profile_line, 'stop_before 0x0800003c "after firmware-owned control writes"']), 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report_bytes = (output / "last_run_report.json").read_bytes()
+                report = json.loads(report_bytes)
+                self.assertEqual(report["stop_reason"], "stop_before")
+                self.assertEqual(report["retired_instructions"], 14)
+                self.assertEqual(report["main"]["pc"], "0x0800003c")
+                self.assertEqual(report["main"]["gpr"][8], "0x88000180")
+                self.assertEqual(report["main"]["gpr"][9], "0x00000000")
+                self.assertEqual(report["main"]["cop0"]["ebase"], "0x88000180")
+                cop0 = report["main"]["cop0"]
+                self.assertEqual(cop0["exception_control_profile"], profile)
+                self.assertTrue(cop0["exception_base_valid"])
+                for index, value in ((9, "0x88000100"), (18, "0x88000140"), (25, "0x00000000")):
+                    self.assertEqual(cop0[f"control{index}"], value)
+                    self.assertTrue(cop0[f"control{index}_valid"])
+                self.assertEqual(report["exception_control_profile"], profile)
+                self.assertIn("no reset seeds", report["exception_control_evidence"])
+                initial = report["trace"][0]["before"]["cop0"]
+                for name in ("exception_base_valid", "control9_valid", "control18_valid", "control25_valid"):
+                    self.assertFalse(initial[name], f"{name} was seeded before guest execution")
+                if previous is not None:
+                    self.assertEqual(report_bytes, previous)
+                previous = report_bytes
+            completed, output = self.invoke(root, self.manifest([image]), 100)
+            report = json.loads((output / "last_run_report.json").read_bytes())
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            self.assertEqual(report["retired_instructions"], 0)
+            self.assertEqual(report["first_failure"]["word"], "0x40c0c800")
+            self.assertNotIn("exception_control_profile", report)
+            for lines in ([profile_line, profile_line], ['exception_control "unknown"'],
+                          ['exception_control ""'], [profile_line + ' trailing']):
+                with self.subTest(lines=lines):
+                    completed, output = self.invoke(root, self.manifest([image], extra=lines), 1)
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    self.assertEqual(json.loads((output / "last_run_report.json").read_bytes())["stop_reason"], "input_rejected")
+
     def test_count_clock_replays_busy_loop_with_explicit_seed(self) -> None:
         # The captured leaf between MFC0 reads is SW/MOVE and 1000 iterations
         # of ADDIU/BNEZ/NOP. Its measured delta is 5001, versus 3003 retired

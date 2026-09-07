@@ -57,6 +57,7 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mtc0_tag_lo": "cop0_transfer_v1",
     "mtc0_tag_hi": "cop0_transfer_v1",
     "mtc0_epc": "cop0_transfer_v1",
+    "mtc0_ebase": "cop0_transfer_v1",
     "mtc0_error_epc": "cop0_transfer_v1",
     "cfc0": "cop0_transfer_v1",
     "ctc0": "cop0_transfer_v1",
@@ -126,7 +127,7 @@ IMPLEMENTED_SEMANTICS_BINDINGS = frozenset(
     IMPLEMENTED_SEMANTICS_CONTRACT.values())
 MAIN_ONLY_PROFILE_CONTRACT = frozenset(
     ("mfv", "mtv", "lvs", "svs", "lvq", "svq", "vpfxs", "vpfxt",
-     "vpfxd", "vwbq", "cfc0", "ctc0", "cfc1_fcr0",
+     "vpfxd", "vwbq", "cfc0", "ctc0", "mtc0_ebase", "cfc1_fcr0",
      "cfc1_fcr25", "cfc1_fcr26", "cfc1_fcr27", "cfc1_fcr28",
      "cfc1_fcr31", "ctc1_fcr0", "ctc1_fcr31", "lvlq", "lvrq",
      "svlq", "svrq"))
@@ -146,8 +147,7 @@ SHARED_CP0_PROFILE_CONTRACT = frozenset(
     ("mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",
      "mfc0_error_epc", "mfc0_cpuid", "mtc0_epc", "mtc0_error_epc",
      "eret",
-     "mfc0_count", "mtc0_count", "mtc0_status", "mtc0_cause",
-     "mtc0_ebase"))
+     "mfc0_count", "mtc0_count", "mtc0_status", "mtc0_cause"))
 
 
 class GenError(Exception):

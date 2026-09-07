@@ -263,9 +263,9 @@ int main() {
         rd == 22U || rd == 24U || rd == 25U || rd == 30U;
     const bool count_read = rd == 9U;
     const bool executable_write =
-        rd == 12U || rd == 14U || rd == 28U || rd == 29U || rd == 30U;
-    const bool blocked_write =
-        rd == 9U || rd == 13U || rd == 25U;
+        rd == 12U || rd == 14U || rd == 25U || rd == 28U || rd == 29U ||
+        rd == 30U;
+    const bool blocked_write = rd == 9U || rd == 13U;
     check(mfc.status == (executable_read
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown) &&
@@ -289,8 +289,9 @@ int main() {
         (rd == 16U || rd == 24U) ? DecodeStatus::kProfileViolation
                                  : mfc.status;
     const auto me_write_status =
-        (rd == 28U || rd == 29U) ? DecodeStatus::kProfileViolation
-                                 : mtc.status;
+        (rd == 25U || rd == 28U || rd == 29U)
+            ? DecodeStatus::kProfileViolation
+            : mtc.status;
     check(decode_media_engine(0x40020000u | (rd << 11U)).status ==
                   me_read_status &&
               decode_media_engine(0x40820000u | (rd << 11U)).status ==
@@ -498,6 +499,16 @@ int main() {
                   ExecutionSemanticsBinding::kCop0TransferV1 &&
               execution_gate(ctc0, gate_diagnostic),
           "CTC0 row lost its promoted executable cop0_transfer_v1 contract");
+    const auto mtc0_ebase = decode_main(0x4089C800u);  // mtc0 $9,$25
+    check(mtc0_ebase.status == DecodeStatus::kDecoded &&
+              mtc0_ebase.instruction != nullptr &&
+              mtc0_ebase.instruction->mnemonic == "mtc0_ebase" &&
+              mtc0_ebase.instruction->readiness ==
+                  ExecutionReadiness::kExecutable &&
+              mtc0_ebase.instruction->semantics_binding ==
+                  ExecutionSemanticsBinding::kCop0TransferV1 &&
+              execution_gate(mtc0_ebase, gate_diagnostic),
+          "MTC0 data register 25 row lost its guarded executable cop0_transfer_v1 contract");
     const auto cpuid = decode_main(0x4003B000u);  // mfc0 $3,$22
     check(cpuid.status == DecodeStatus::kDecoded &&
               cpuid.instruction != nullptr &&

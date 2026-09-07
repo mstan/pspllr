@@ -29,6 +29,8 @@ param(
     [string]$CountClockProfile = "",
     [string]$CountSeed = "",
     [string]$CountSeedEvidence = "",
+    [ValidateSet("", "exceptionman-main-cop0-init-v1")]
+    [string]$ExceptionControlProfile = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -141,6 +143,9 @@ if ($CountClockProfile -or $CountSeed -or $CountSeedEvidence) {
     $argsList += @("--count-clock-profile", $CountClockProfile,
                    "--count-seed", $CountSeed,
                    "--count-seed-evidence", $CountSeedEvidence)
+}
+if (-not [string]::IsNullOrWhiteSpace($ExceptionControlProfile)) {
+    $argsList += @("--exception-control-profile", $ExceptionControlProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
     $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))

@@ -148,7 +148,11 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
     return output;
   }
   if (main.count_active_cycles_valid ||
-      media_engine.count_active_cycles_valid) {
+      media_engine.count_active_cycles_valid ||
+      main.cop0.exception_control_profile !=
+          cpu::Cop0ExceptionControlProfile::Unsupported ||
+      media_engine.cop0.exception_control_profile !=
+          cpu::Cop0ExceptionControlProfile::Unsupported) {
     output.reason = CompiledDispatchStopReason::InvalidTopology;
     return output;
   }

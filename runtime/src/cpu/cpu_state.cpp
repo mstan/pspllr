@@ -149,7 +149,16 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.tag_hi_valid == right.cop0.tag_hi_valid &&
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
          left.cop0.exception_base == right.cop0.exception_base &&
+         left.cop0.exception_base_valid == right.cop0.exception_base_valid &&
+         left.cop0.exception_control_profile ==
+             right.cop0.exception_control_profile &&
          left.cop0.sccode == right.cop0.sccode &&
+         left.cop0.control9 == right.cop0.control9 &&
+         left.cop0.control9_valid == right.cop0.control9_valid &&
+         left.cop0.control18 == right.cop0.control18 &&
+         left.cop0.control18_valid == right.cop0.control18_valid &&
+         left.cop0.control25 == right.cop0.control25 &&
+         left.cop0.control25_valid == right.cop0.control25_valid &&
          left.cop0.interrupt_context == right.cop0.interrupt_context &&
          left.cop1.fpr == right.cop1.fpr &&
          left.cop1.fcr31 == right.cop1.fcr31 &&

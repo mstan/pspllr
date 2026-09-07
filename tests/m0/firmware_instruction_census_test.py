@@ -167,9 +167,9 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
         self.assertEqual(report["executable_segments"], 288)
         self.assertEqual(report["total_words"], 8275776)
         self.assertEqual(report["readiness"], {
-            "executable": 7000912,
+            "executable": 7000924,
             "metadata_only": 0,
-            "recognized_unimplemented": 116258,
+            "recognized_unimplemented": 116246,
             "unknown": 1158606,
         })
         self.assertEqual(
@@ -177,6 +177,9 @@ class FirmwareInstructionCensusTest(unittest.TestCase):
              for name in ("add", "addi", "sub")},
             {"add": 2843, "addi": 94335, "sub": 1369})
         self.assertEqual(report["mnemonics"]["sync"], 1027)
+        # Data25 writes advertise opt-in Main initialization support; the
+        # inventory does not qualify arbitrary exception-time writes.
+        self.assertEqual(report["mnemonics"]["mtc0_ebase"], 12)
         # 157 exact Status-transfer encodings now advertise bounded interpreter
         # support. This metadata count does not qualify every dynamic context.
         self.assertEqual(report["mnemonics"]["mtc0_status"], 157)

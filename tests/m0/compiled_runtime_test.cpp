@@ -500,7 +500,16 @@ bool same_architectural_state(const pcpu::CpuState& left,
          left.cop0.error_epc == right.cop0.error_epc &&
          left.cop0.bad_virtual_address == right.cop0.bad_virtual_address &&
          left.cop0.exception_base == right.cop0.exception_base &&
+         left.cop0.exception_base_valid == right.cop0.exception_base_valid &&
+         left.cop0.exception_control_profile ==
+             right.cop0.exception_control_profile &&
          left.cop0.sccode == right.cop0.sccode &&
+         left.cop0.control9 == right.cop0.control9 &&
+         left.cop0.control9_valid == right.cop0.control9_valid &&
+         left.cop0.control18 == right.cop0.control18 &&
+         left.cop0.control18_valid == right.cop0.control18_valid &&
+         left.cop0.control25 == right.cop0.control25 &&
+         left.cop0.control25_valid == right.cop0.control25_valid &&
          left.cop0.interrupt_context == right.cop0.interrupt_context &&
          left.cop1.fpr == right.cop1.fpr &&
          left.cop1.fcr31 == right.cop1.fcr31 &&
@@ -1258,6 +1267,8 @@ void fetch_precedes_decode_and_gate() {
                            "CACHE requiring interpreter replay");
   reject_equal_after_fetch(kMfc0CountRequiresReplay,
                            "mfc0_count requiring interpreter replay");
+  reject_equal_after_fetch(0x4082c800U,
+                           "mtc0_ebase requiring interpreter replay");
 
   auto mismatch_state = state_at(0x6500U);
   const auto mismatch_before = mismatch_state;
@@ -5905,6 +5916,26 @@ void authoritative_dispatch_classification_tests() {
             active_clock_memory.fetch_count == 0U &&
             same_architectural_state(active_clock_state, active_clock_before),
         "active Count-bound compiled refusal reached memory or changed state");
+
+  TestMemory exception_profile_memory;
+  exception_profile_memory.words[kPc] = kStore;
+  auto exception_profile_state = state_at(kPc);
+  exception_profile_state.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  exception_profile_state.cop0.control25_valid = true;
+  const auto exception_profile_before = exception_profile_state;
+  PspCompiledRuntime exception_profile_runtime(
+      exception_profile_state, exception_profile_memory, timing, 1U);
+  block = block_for(exception_profile_state);
+  check(psprecomp_compiled_enter(&exception_profile_runtime, &block, &output) == 0,
+        "ExceptionMan profile state entered compiled runtime");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "ExceptionMan profile compiled refusal");
+  check(exception_profile_memory.dispatch_begin_count == 0U &&
+            exception_profile_memory.fetch_count == 0U &&
+            same_architectural_state(exception_profile_state,
+                                     exception_profile_before),
+        "ExceptionMan profile compiled refusal reached memory or changed state");
 
   TestMemory core_memory;
   core_memory.words[kPc] = kStore;

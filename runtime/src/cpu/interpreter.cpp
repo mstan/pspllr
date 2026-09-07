@@ -132,14 +132,74 @@ StepResult fault(CpuState& state, const FaultKind kind,
   return {StepStatus::Faulted, raw_word, nullptr};
 }
 
+[[nodiscard]] bool exception_control_profile_enabled(
+    const CpuState& state) noexcept {
+  return state.cop0.exception_control_profile ==
+         Cop0ExceptionControlProfile::ExceptionManInit;
+}
+
+[[nodiscard]] bool aligned_word_pointer(const std::uint32_t value) noexcept {
+  return value != 0U && (value & 3U) == 0U;
+}
+
+StepResult fault_exception_control_profile(
+    CpuState& state, const std::uint32_t raw_word,
+    const allegrex::Diagnostic& diagnostic, const char* const message) {
+  return fault(state, FaultKind::UnimplementedInstruction, raw_word, state.pc,
+               message, diagnostic);
+}
+
+[[nodiscard]] StepResult reject_exception_control_guard(
+    CpuState& state, const std::uint32_t raw_word,
+    const allegrex::Diagnostic& diagnostic, const bool writing) {
+  if (!exception_control_profile_enabled(state)) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        writing ? "ExceptionMan COP0 init writes require the explicit profile"
+                : "ExceptionMan COP0 init reads require the explicit profile");
+  }
+  if (state.core != CoreId::Main) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "ExceptionMan COP0 init profile is qualified only for the Main core");
+  }
+  if (state.effective_privilege() != PrivilegeMode::Kernel) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "ExceptionMan COP0 init profile requires effective kernel privilege");
+  }
+  if (state.ll_valid) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "ExceptionMan COP0 init profile is not qualified with a live LL reservation");
+  }
+  constexpr std::uint32_t kExceptionOrErrorLevel = (1U << 1U) | (1U << 2U);
+  if (writing &&
+      (state.pending_exception ||
+       (state.cop0.status & kExceptionOrErrorLevel) != 0U)) {
+    return fault_exception_control_profile(
+        state, raw_word, diagnostic,
+        "ExceptionMan COP0 init writes are not qualified while an exception is pending or EXL/ERL is set");
+  }
+  return {StepStatus::Retired, raw_word, nullptr};
+}
+
 StepResult enter_exception(CpuState& state, const ExceptionCode code,
                            const std::uint32_t raw_word,
                            const allegrex::InstructionInfo* instruction,
                            const std::uint8_t coprocessor = 0xffU) {
   constexpr std::uint32_t kExceptionLevel = 1U << 1U;
+  constexpr std::uint32_t kBootExceptionVectors = 1U << 22U;
   constexpr std::uint32_t kCauseCodeMask = 0x1fU << 2U;
   constexpr std::uint32_t kBranchDelay = 1U << 31U;
   constexpr std::uint32_t kCoprocessorErrorMask = 3U << 28U;
+  const bool boot_vectors =
+      (state.cop0.status & kBootExceptionVectors) != 0U;
+  if (!boot_vectors && exception_control_profile_enabled(state) &&
+      !state.cop0.exception_base_valid) {
+    return fault(state, FaultKind::InvalidCpuState, raw_word, state.pc,
+                 "ExceptionMan COP0 init profile requires a valid data register 25 exception entry before non-BEV exception entry");
+  }
   const bool already_in_exception = (state.cop0.status & kExceptionLevel) != 0U;
   state.cop0.cause &= ~kCauseCodeMask;
   state.cop0.cause |= static_cast<std::uint32_t>(code) << 2U;
@@ -156,12 +216,9 @@ StepResult enter_exception(CpuState& state, const ExceptionCode code,
   }
   state.cop0.status |= kExceptionLevel;
   state.pending_exception = true;
-  constexpr std::uint32_t kBootExceptionVectors = 1U << 22U;
   // Allegrex EBase is the direct handler address. With BEV set, the PSP
   // pre-IPL exception vector is 0xBFC00200.
-  const auto vector = (state.cop0.status & kBootExceptionVectors) != 0U
-                          ? 0xbfc00200U
-                          : state.cop0.exception_base;
+  const auto vector = boot_vectors ? 0xbfc00200U : state.cop0.exception_base;
   state.pc = vector;
   state.next_pc = vector + 4U;
   state.in_delay_slot = false;
@@ -225,6 +282,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMtc0TagLo:
     case allegrex::InstructionId::kMtc0TagHi:
     case allegrex::InstructionId::kMtc0Epc:
+    case allegrex::InstructionId::kMtc0Ebase:
     case allegrex::InstructionId::kMtc0ErrorEpc:
     case allegrex::InstructionId::kEret:
     case allegrex::InstructionId::kClz:
@@ -390,7 +448,9 @@ StepResult Interpreter::admit_interrupt(CpuState& state) const {
     return {StepStatus::NoAction, 0U, nullptr};
   }
   auto result = enter_exception(state, ExceptionCode::Interrupt, 0U, nullptr);
-  result.status = StepStatus::InterruptEntered;
+  if (result.status == StepStatus::ExceptionEntered) {
+    result.status = StepStatus::InterruptEntered;
+  }
   return result;
 }
 
@@ -459,12 +519,16 @@ StepResult Interpreter::execute_fetched(
   const std::uint32_t current_pc = state.pc;
   const std::uint32_t old_next_pc = state.next_pc;
   switch (id) {
-    case allegrex::InstructionId::kSyscall:
+    case allegrex::InstructionId::kSyscall: {
       // Allegrex exposes CODE20 as a byte offset through CP0 SCCODE ($21).
       // The guest exception handler, rather than host HLE, owns dispatch.
-      state.cop0.sccode = decoded.operands[0].raw << 2U;
-      return enter_exception(state, ExceptionCode::Syscall, word,
-                             decoded.instruction);
+      auto result = enter_exception(state, ExceptionCode::Syscall, word,
+                                    decoded.instruction);
+      if (result.status == StepStatus::ExceptionEntered) {
+        state.cop0.sccode = decoded.operands[0].raw << 2U;
+      }
+      return result;
+    }
     case allegrex::InstructionId::kBreak:
       // BREAK's CODE20 remains in the faulting instruction for the guest
       // handler to inspect; unlike SYSCALL, it does not write SCCODE.
@@ -612,6 +676,7 @@ StepResult Interpreter::execute_fetched(
     case allegrex::InstructionId::kMtc0TagLo:
     case allegrex::InstructionId::kMtc0TagHi:
     case allegrex::InstructionId::kMtc0Epc:
+    case allegrex::InstructionId::kMtc0Ebase:
     case allegrex::InstructionId::kMtc0ErrorEpc: {
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
       constexpr std::uint32_t kExceptionLevel = 1U << 1U;
@@ -619,6 +684,14 @@ StepResult Interpreter::execute_fetched(
       constexpr std::uint32_t kKsuMask = 3U << 3U;
       constexpr std::uint32_t kInterruptPendingMask = 0x0000ff00U;
       constexpr std::uint32_t kRebootStatusMask = 0xffbffff9U;
+      if (id == allegrex::InstructionId::kMtc0Ebase ||
+          (id == allegrex::InstructionId::kMfc0Ebase &&
+           exception_control_profile_enabled(state))) {
+        const auto guard = reject_exception_control_guard(
+            state, word, decoded.diagnostic,
+            id == allegrex::InstructionId::kMtc0Ebase);
+        if (guard.status == StepStatus::Faulted) return guard;
+      }
       if (state.effective_privilege() == PrivilegeMode::User &&
           (state.cop0.status & kCoprocessor0Usable) == 0U) {
         return enter_exception(state, ExceptionCode::CoprocessorUnusable,
@@ -781,6 +854,15 @@ StepResult Interpreter::execute_fetched(
         }
       } else if (id == allegrex::InstructionId::kMtc0Epc) {
         state.cop0.epc = state.read_gpr(gpr);
+      } else if (id == allegrex::InstructionId::kMtc0Ebase) {
+        const auto requested = state.read_gpr(gpr);
+        if (!aligned_word_pointer(requested)) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "MTC0 data register 25 admits only nonzero word-aligned ExceptionMan entry pointers");
+        }
+        state.cop0.exception_base = requested;
+        state.cop0.exception_base_valid = true;
       } else if (id == allegrex::InstructionId::kMtc0ErrorEpc) {
         state.cop0.error_epc = state.read_gpr(gpr);
       } else {
@@ -791,6 +873,14 @@ StepResult Interpreter::execute_fetched(
                        "MFC0 Status after MTC0 Status requires a qualified "
                        "CP0 hazard-clear path; HW-CP0-001 remains open",
                        decoded.diagnostic);
+        }
+        if (id == allegrex::InstructionId::kMfc0Ebase &&
+            exception_control_profile_enabled(state)) {
+          if (!state.cop0.exception_base_valid) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "MFC0 data register 25 requires a prior valid ExceptionMan entry write");
+          }
         }
         const std::uint32_t value =
             id == allegrex::InstructionId::kMfc0Status
@@ -824,33 +914,90 @@ StepResult Interpreter::execute_fetched(
     }
     case allegrex::InstructionId::kCfc0:
     case allegrex::InstructionId::kCtc0: {
-      // The COP0 control bank is executable only for control index 13,
-      // uOFW's COP0_CTRL_IS_INTERRUPT: firmware maintains it as an explicit
-      // interrupt-context counter (IntrManInit zeroes it, the interrupt
-      // vector read-modify-writes it around dispatch, and
-      // sceKernelIsIntrContext returns it verbatim), so it is a plain
-      // read/write latch with no hardware side effects. Every other index
-      // fails closed rather than guessing special/reset behavior.
+      // Control index 13 remains the firmware-owned interrupt-context latch.
+      // The opt-in ExceptionMan COP0 init profile additionally admits only
+      // the bounded startup writes to control indices 9, 18, and zero control
+      // index 25, plus CFC0 25 after the zero latch is valid. Reset values,
+      // NMI/profiler behavior, hazards, and other control indices fail closed.
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
+      const auto control_index =
+          static_cast<std::uint8_t>(decoded.operands[1].raw);
+      if (control_index != 13U && exception_control_profile_enabled(state)) {
+        const auto guard = reject_exception_control_guard(
+            state, word, decoded.diagnostic,
+            id == allegrex::InstructionId::kCtc0);
+        if (guard.status == StepStatus::Faulted) return guard;
+      }
       if (state.effective_privilege() == PrivilegeMode::User &&
           (state.cop0.status & kCoprocessor0Usable) == 0U) {
         return enter_exception(state, ExceptionCode::CoprocessorUnusable,
                                word, decoded.instruction, 0U);
       }
-      const auto control_index =
-          static_cast<std::uint8_t>(decoded.operands[1].raw);
-      if (control_index != 13U) {
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      if (control_index == 13U) {
+        if (id == allegrex::InstructionId::kCfc0) {
+          state.write_gpr(gpr, state.cop0.interrupt_context);
+        } else {
+          state.cop0.interrupt_context = state.read_gpr(gpr);
+        }
+        linear_advance(state, old_next_pc);
+        break;
+      }
+      if (!exception_control_profile_enabled(state)) {
         return fault(state, FaultKind::UnimplementedInstruction, word,
                      state.pc,
                      "COP0 control index outside the firmware-pinned "
                      "interrupt-context latch",
                      decoded.diagnostic);
       }
-      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
       if (id == allegrex::InstructionId::kCfc0) {
-        state.write_gpr(gpr, state.cop0.interrupt_context);
+        if (control_index == 25U) {
+          if (!state.cop0.control25_valid || state.cop0.control25 != 0U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CFC0 control 25 requires a prior valid ExceptionMan zero-profiler write");
+          }
+          state.write_gpr(gpr, 0U);
+        } else if (control_index == 9U || control_index == 18U) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "CFC0 control 9/18 reads are not qualified by the ExceptionMan init profile");
+        } else {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "CFC0 control index is outside the ExceptionMan init profile");
+        }
       } else {
-        state.cop0.interrupt_context = state.read_gpr(gpr);
+        const auto requested = state.read_gpr(gpr);
+        if (control_index == 25U) {
+          if (requested != 0U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 25 admits only the ExceptionMan zero-profiler write");
+          }
+          state.cop0.control25 = 0U;
+          state.cop0.control25_valid = true;
+        } else if (control_index == 9U) {
+          if (!aligned_word_pointer(requested)) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 9 admits only nonzero word-aligned NMI handler pointers");
+          }
+          state.cop0.control9 = requested;
+          state.cop0.control9_valid = true;
+        } else if (control_index == 18U) {
+          if (requested != 0U && (requested & 3U) != 0U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 18 admits only zero or word-aligned NMI table pointers");
+          }
+          state.cop0.control18 = requested;
+          state.cop0.control18_valid = true;
+        } else {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "CTC0 control index is outside the ExceptionMan init profile");
+        }
       }
       linear_advance(state, old_next_pc);
       break;

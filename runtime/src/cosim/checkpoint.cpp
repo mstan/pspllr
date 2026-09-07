@@ -94,8 +94,25 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.bad_virtual_address";
   } else if (left.cop0.exception_base != right.cop0.exception_base) {
     result.field = prefix + ".cop0.exception_base";
+  } else if (left.cop0.exception_base_valid != right.cop0.exception_base_valid) {
+    result.field = prefix + ".cop0.exception_base_valid";
+  } else if (left.cop0.exception_control_profile !=
+             right.cop0.exception_control_profile) {
+    result.field = prefix + ".cop0.exception_control_profile";
   } else if (left.cop0.sccode != right.cop0.sccode) {
     result.field = prefix + ".cop0.sccode";
+  } else if (left.cop0.control9 != right.cop0.control9) {
+    result.field = prefix + ".cop0.control9";
+  } else if (left.cop0.control9_valid != right.cop0.control9_valid) {
+    result.field = prefix + ".cop0.control9_valid";
+  } else if (left.cop0.control18 != right.cop0.control18) {
+    result.field = prefix + ".cop0.control18";
+  } else if (left.cop0.control18_valid != right.cop0.control18_valid) {
+    result.field = prefix + ".cop0.control18_valid";
+  } else if (left.cop0.control25 != right.cop0.control25) {
+    result.field = prefix + ".cop0.control25";
+  } else if (left.cop0.control25_valid != right.cop0.control25_valid) {
+    result.field = prefix + ".cop0.control25_valid";
   } else if (left.cop0.interrupt_context != right.cop0.interrupt_context) {
     result.field = prefix + ".cop0.interrupt_context";
   } else if (left.cop1.fcr31 != right.cop1.fcr31) {

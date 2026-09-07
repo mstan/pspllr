@@ -308,6 +308,12 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
         return false;
       }
       const auto result = interpreter.admit_interrupt(*state);
+      if (result.status == StepStatus::Faulted) {
+        summary.reason = StopReason::CpuFault;
+        summary.faulted_core = state->core;
+        summary.cycle = cycle_;
+        return false;
+      }
       if (result.status != StepStatus::InterruptEntered) {
         throw std::logic_error("eligible interrupt was not admitted");
       }
@@ -324,14 +330,18 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   // deadline into architectural CPU state until every initial barrier is
   // admitted. This leaves a rejected due event observationally unchanged.
   if (!service_boundary()) {
-    summary.reason = StopReason::BarrierRejected;
+    if (summary.reason == StopReason::InstructionBudget) {
+      summary.reason = StopReason::BarrierRejected;
+    }
     summary.cycle = cycle_;
     return summary;
   }
   publish_deadline(main, media_engine);
   while (summary.instructions < instruction_budget) {
     if (!service_boundary()) {
-      summary.reason = StopReason::BarrierRejected;
+      if (summary.reason == StopReason::InstructionBudget) {
+        summary.reason = StopReason::BarrierRejected;
+      }
       summary.cycle = cycle_;
       return summary;
     }
@@ -344,7 +354,9 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       }
       cycle_ = std::max(cycle_, events_.front().deadline);
       if (!service_boundary()) {
-        summary.reason = StopReason::BarrierRejected;
+        if (summary.reason == StopReason::InstructionBudget) {
+          summary.reason = StopReason::BarrierRejected;
+        }
         summary.cycle = cycle_;
         return summary;
       }
@@ -410,7 +422,9 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     core_horizons_[core_index(selected)] = state.retired_cycles;
     update_frontier();
     if (!service_boundary()) {
-      summary.reason = StopReason::BarrierRejected;
+      if (summary.reason == StopReason::InstructionBudget) {
+        summary.reason = StopReason::BarrierRejected;
+      }
       summary.cycle = cycle_;
       return summary;
     }

@@ -35,6 +35,17 @@ namespace crypto = psprecomp::crypto;
 namespace prx = psprecomp::baremetal;
 namespace fs = std::filesystem;
 
+constexpr const char* kExceptionControlProfile = "exceptionman-main-cop0-init-v1";
+constexpr const char* kExceptionControlEvidence =
+    "source-backed firmware-written Main control25 profiler-disable, control9 "
+    "NMI-handler, control18 NMI-table and data25 exception-entry storage; "
+    "actual 6.61 ExceptionMan SHA256 "
+    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83 "
+    "and uOFW ExceptionMan ownership; live PSPLink bank-separation consistency "
+    "snapshot SHA256 a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
+    "validity established by guest writes, no reset seeds; write hazards, full "
+    "profiler and NMI behavior remain unqualified";
+
 std::string json_string(const std::string& value) {
   std::ostringstream out;
   out << '"';
@@ -174,6 +185,7 @@ struct Handoff final {
   std::string cp0_register24_evidence;
   std::optional<std::uint32_t> count_seed;
   std::string count_clock_profile;
+  std::string exception_control_profile;
   std::string count_seed_evidence;
   std::optional<std::uint32_t> ram_configuration;
   std::string ram_configuration_evidence;
@@ -286,6 +298,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       result.cp0_register24 = word(value);
       if (result.cp0_register24_evidence.empty()) {
         throw std::runtime_error("missing CP0 register 24 seed evidence");
+      }
+    } else if (key == "exception_control" && result.exception_control_profile.empty()) {
+      fields >> std::quoted(result.exception_control_profile);
+      if (result.exception_control_profile != kExceptionControlProfile) {
+        throw std::runtime_error("unsupported ExceptionMan COP0 control profile");
       }
     } else if (key == "count_clock" && !result.count_seed.has_value()) {
       std::string value;
@@ -606,6 +623,16 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
     out << ",\"tag_hi\":" << hex32(state.cop0.tag_hi)
         << ",\"tag_hi_valid\":true";
   }
+  if (state.cop0.exception_control_profile == cpu::Cop0ExceptionControlProfile::ExceptionManInit) {
+    out << ",\"exception_control_profile\":" << json_string(kExceptionControlProfile)
+        << ",\"exception_base_valid\":" << (state.cop0.exception_base_valid ? "true" : "false")
+        << ",\"control9\":" << hex32(state.cop0.control9)
+        << ",\"control9_valid\":" << (state.cop0.control9_valid ? "true" : "false")
+        << ",\"control18\":" << hex32(state.cop0.control18)
+        << ",\"control18_valid\":" << (state.cop0.control18_valid ? "true" : "false")
+        << ",\"control25\":" << hex32(state.cop0.control25)
+        << ",\"control25_valid\":" << (state.cop0.control25_valid ? "true" : "false");
+  }
   out << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
       << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
       << ",\"interrupt_control_enabled\":" << (state.interrupt_control_enabled ? "true" : "false")
@@ -699,6 +726,9 @@ int run(Handoff handoff, const fs::path& output,
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
   main.cop0.status = handoff.status;
+  if (!handoff.exception_control_profile.empty()) {
+    main.cop0.exception_control_profile = cpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  }
   if (handoff.config.has_value()) {
     main.cop0.config = *handoff.config;
     main.cop0.config_valid = true;
@@ -1054,6 +1084,12 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.cp0_register24.has_value()) {
     report << ",\"cp0_register24_seed\":" << hex32(*handoff.cp0_register24)
            << ",\"cp0_register24_evidence\":" << json_string(handoff.cp0_register24_evidence);
+  }
+  if (!handoff.exception_control_profile.empty()) {
+    report << ",\"exception_control_profile\":"
+           << json_string(handoff.exception_control_profile)
+           << ",\"exception_control_evidence\":"
+           << json_string(kExceptionControlEvidence);
   }
   if (count_clock.has_value()) {
     report << ",\"count_clock_profile\":" << json_string(handoff.count_clock_profile)

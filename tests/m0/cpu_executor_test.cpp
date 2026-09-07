@@ -80,7 +80,22 @@ void test_exact_cpu_state_equality() {
           "cop0.bad_virtual_address");
   differs([](auto& state) { state.cop0.exception_base = 1U; },
           "cop0.exception_base");
+  differs([](auto& state) { state.cop0.exception_base_valid = true; },
+          "cop0.exception_base_valid");
+  differs([](auto& state) {
+    state.cop0.exception_control_profile =
+        pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  }, "cop0.exception_control_profile");
   differs([](auto& state) { state.cop0.sccode = 1U; }, "cop0.sccode");
+  differs([](auto& state) { state.cop0.control9 = 1U; }, "cop0.control9");
+  differs([](auto& state) { state.cop0.control9_valid = true; },
+          "cop0.control9_valid");
+  differs([](auto& state) { state.cop0.control18 = 1U; }, "cop0.control18");
+  differs([](auto& state) { state.cop0.control18_valid = true; },
+          "cop0.control18_valid");
+  differs([](auto& state) { state.cop0.control25 = 1U; }, "cop0.control25");
+  differs([](auto& state) { state.cop0.control25_valid = true; },
+          "cop0.control25_valid");
   differs([](auto& state) { state.cop0.interrupt_context = 1U; },
           "cop0.interrupt_context");
 
@@ -560,6 +575,14 @@ constexpr std::uint32_t cop0_move(const bool to_cop0,
                                   const std::uint8_t gpr,
                                   const std::uint8_t rd) {
   return (to_cop0 ? 0x40800000U : 0x40000000U) |
+         (static_cast<std::uint32_t>(gpr) << 16U) |
+         (static_cast<std::uint32_t>(rd) << 11U);
+}
+
+constexpr std::uint32_t cop0_control(const bool write,
+                                     const std::uint8_t gpr,
+                                     const std::uint8_t rd) {
+  return (write ? 0x40c00000U : 0x40400000U) |
          (static_cast<std::uint32_t>(gpr) << 16U) |
          (static_cast<std::uint32_t>(rd) << 11U);
 }
@@ -1199,7 +1222,7 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 166U &&
+  check(executable == 167U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Count) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
@@ -1209,6 +1232,7 @@ void test_executable_inventory_and_address_exceptions() {
             interpreter.supports(psprecomp::allegrex::InstructionId::kCtc0) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMtc0Status) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Ebase) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMtc0TagLo) &&
             interpreter.supports(
@@ -1476,6 +1500,217 @@ void test_cp0_state_and_exception_return() {
             raw.cop0.error_epc == 0xfedcba98U && raw.read_gpr(4U) ==
                 0xfedcba98U && raw.read_gpr(0U) == 0U,
         "raw CP0 transfer lost bits, source, or GPR0 invariance");
+
+  constexpr std::uint32_t exception_profile_pc = transfer + 0x90U;
+  constexpr std::uint32_t exception_profile_return = transfer + 0xe0U;
+  memory.put_word(exception_profile_pc, cop0_control(true, 0U, 25U));
+  memory.put_word(exception_profile_pc + 4U, cop0_control(false, 2U, 25U));
+  memory.put_word(exception_profile_pc + 8U, cop0_control(true, 4U, 9U));
+  memory.put_word(exception_profile_pc + 12U, cop0_control(true, 0U, 18U));
+  memory.put_word(exception_profile_pc + 16U, cop0_control(true, 5U, 18U));
+  memory.put_word(exception_profile_pc + 20U, jr(31U));
+  memory.put_word(exception_profile_pc + 24U, cop0_move(true, 6U, 25U));
+  memory.put_word(exception_profile_return, syscall(0x51U));
+  pcpu::CpuState exception_profile(pcpu::CoreId::Main, exception_profile_pc);
+  exception_profile.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  exception_profile.write_gpr(4U, 0x880214f8U);
+  exception_profile.write_gpr(5U, 0x88022c48U);
+  exception_profile.write_gpr(6U, 0x88021440U);
+  exception_profile.write_gpr(31U, exception_profile_return);
+  for (std::size_t index = 0U; index < 7U; ++index) {
+    check(interpreter.step(exception_profile, memory).status ==
+              pcpu::StepStatus::Retired,
+          "ExceptionMan COP0 init profile sequence faulted");
+  }
+  check(exception_profile.cop0.control25_valid &&
+            exception_profile.cop0.control25 == 0U &&
+            exception_profile.read_gpr(2U) == 0U &&
+            exception_profile.cop0.control9_valid &&
+            exception_profile.cop0.control9 == 0x880214f8U &&
+            exception_profile.cop0.control18_valid &&
+            exception_profile.cop0.control18 == 0x88022c48U &&
+            exception_profile.cop0.exception_base_valid &&
+            exception_profile.cop0.exception_base == 0x88021440U &&
+            exception_profile.pc == exception_profile_return &&
+            exception_profile.next_pc == exception_profile_return + 4U &&
+            !exception_profile.in_delay_slot,
+        "ExceptionMan COP0 init profile did not preserve banked latches or delay-slot return");
+  check(interpreter.step(exception_profile, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            exception_profile.pc == 0x88021440U,
+        "ExceptionMan data register 25 write did not route non-BEV exception entry");
+
+  constexpr std::uint32_t exception_reject_pc = transfer + 0x110U;
+  memory.put_word(exception_reject_pc, cop0_control(true, 4U, 25U));
+  memory.put_word(exception_reject_pc + 4U, cop0_control(false, 2U, 25U));
+  memory.put_word(exception_reject_pc + 8U, cop0_control(true, 4U, 9U));
+  memory.put_word(exception_reject_pc + 12U, cop0_control(true, 4U, 18U));
+  memory.put_word(exception_reject_pc + 16U, cop0_move(true, 4U, 25U));
+  memory.put_word(exception_reject_pc + 20U, cop0_move(false, 2U, 25U));
+  memory.put_word(exception_reject_pc + 24U, syscall(0x52U));
+
+  pcpu::CpuState profile_off_control(pcpu::CoreId::Main, exception_reject_pc);
+  check(interpreter.step(profile_off_control, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            profile_off_control.fault.kind ==
+                pcpu::FaultKind::UnimplementedInstruction &&
+            profile_off_control.fault.message.find("interrupt-context latch") !=
+                std::string::npos &&
+            !profile_off_control.cop0.control25_valid,
+        "profile-off CTC0 control 25 changed the legacy fail-closed path");
+
+  pcpu::CpuState read_before_write(pcpu::CoreId::Main,
+                                   exception_reject_pc + 4U);
+  read_before_write.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  read_before_write.write_gpr(2U, 0xaaaaaaaaU);
+  check(interpreter.step(read_before_write, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            read_before_write.fault.message.find("prior valid") !=
+                std::string::npos &&
+            read_before_write.read_gpr(2U) == 0xaaaaaaaaU,
+        "CFC0 control 25 read before the zero latch escaped pre-effect rejection");
+
+  const auto reject_exception_profile_write = [&](pcpu::CpuState state,
+                                                  std::uint32_t pc,
+                                                  std::uint32_t gpr_value,
+                                                  const char* expected,
+                                                  const char* label) {
+    state.pc = pc;
+    state.next_pc = pc + 4U;
+    state.cop0.exception_control_profile =
+        pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+    state.write_gpr(4U, gpr_value);
+    const auto before = state;
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find(expected) != std::string::npos &&
+              !state.cop0.control9_valid && !state.cop0.control18_valid &&
+              !state.cop0.control25_valid && !state.cop0.exception_base_valid &&
+              state.pc == before.pc && state.next_pc == before.next_pc &&
+              state.read_gpr(4U) == before.read_gpr(4U),
+          label);
+  };
+  reject_exception_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 exception_reject_pc, 1U,
+                                 "zero-profiler",
+                                 "nonzero CTC0 control 25 was admitted");
+  reject_exception_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 exception_reject_pc + 8U, 0U,
+                                 "nonzero word-aligned",
+                                 "zero CTC0 control 9 was admitted");
+  reject_exception_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 exception_reject_pc + 12U, 3U,
+                                 "word-aligned",
+                                 "unaligned CTC0 control 18 was admitted");
+  reject_exception_profile_write(pcpu::CpuState(pcpu::CoreId::Main),
+                                 exception_reject_pc + 16U, 0U,
+                                 "nonzero word-aligned",
+                                 "zero MTC0 data register 25 was admitted");
+
+  pcpu::CpuState user_exception_control(pcpu::CoreId::Main,
+                                        exception_reject_pc + 8U);
+  user_exception_control.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  user_exception_control.cop0.status = cu0;
+  user_exception_control.set_base_privilege(pcpu::PrivilegeMode::User);
+  user_exception_control.write_gpr(4U, 0x880214f8U);
+  check(interpreter.step(user_exception_control, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            user_exception_control.fault.message.find("effective kernel") !=
+                std::string::npos &&
+            !user_exception_control.cop0.control9_valid,
+        "User+CU0 CTC0 control 9 bypassed the ExceptionMan kernel guard");
+
+  // The bounded new operations must reject user mode before the generic CU0
+  // exception path can mutate EPC/Cause/Status, even with a valid handler.
+  for (const auto offset : {0U, 8U, 12U, 16U}) {
+    pcpu::CpuState user_no_cu0(pcpu::CoreId::Main,
+                               exception_reject_pc + offset);
+    user_no_cu0.cop0.exception_control_profile =
+        pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+    user_no_cu0.set_base_privilege(pcpu::PrivilegeMode::User);
+    user_no_cu0.cop0.exception_base = 0x88021440U;
+    user_no_cu0.cop0.exception_base_valid = true;
+    user_no_cu0.cop0.epc = 0x12345678U;
+    user_no_cu0.write_gpr(4U, 0x880214f8U);
+    const auto before = user_no_cu0;
+    check(interpreter.step(user_no_cu0, memory).status == pcpu::StepStatus::Faulted &&
+              user_no_cu0.fault.kind == pcpu::FaultKind::UnimplementedInstruction,
+          "user ExceptionMan write entered the generic CU0 exception path");
+    user_no_cu0.fault = before.fault;
+    user_no_cu0.runnable = before.runnable;
+    check(pcpu::same_cpu_state(user_no_cu0, before),
+          "rejected user ExceptionMan write mutated architectural state");
+  }
+
+  pcpu::CpuState live_ll_exception_control(pcpu::CoreId::Main,
+                                           exception_reject_pc + 8U);
+  live_ll_exception_control.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  live_ll_exception_control.ll_valid = true;
+  live_ll_exception_control.ll_address = 0x08801234U;
+  live_ll_exception_control.write_gpr(4U, 0x880214f8U);
+  check(interpreter.step(live_ll_exception_control, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            live_ll_exception_control.fault.message.find("live LL") !=
+                std::string::npos &&
+            live_ll_exception_control.ll_valid &&
+            !live_ll_exception_control.cop0.control9_valid,
+        "live-LL CTC0 control 9 bypassed the ExceptionMan guard");
+
+  pcpu::CpuState pending_exception_control(pcpu::CoreId::Main,
+                                           exception_reject_pc + 8U);
+  pending_exception_control.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  pending_exception_control.cop0.status = exl;
+  pending_exception_control.write_gpr(4U, 0x880214f8U);
+  check(interpreter.step(pending_exception_control, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            pending_exception_control.fault.message.find("EXL/ERL") !=
+                std::string::npos &&
+            !pending_exception_control.cop0.control9_valid,
+        "raw EXL CTC0 control 9 bypassed the ExceptionMan write guard");
+
+  pcpu::CpuState invalid_exception_base(pcpu::CoreId::Main,
+                                        exception_reject_pc + 24U);
+  invalid_exception_base.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  invalid_exception_base.cop0.sccode = 0x13579bdfU;
+  check(interpreter.step(invalid_exception_base, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            invalid_exception_base.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+            invalid_exception_base.cop0.cause == 0U &&
+            invalid_exception_base.cop0.epc == 0U &&
+            invalid_exception_base.cop0.status == 0U &&
+            invalid_exception_base.cop0.sccode == 0x13579bdfU,
+        "profile-enabled exception entry without data25 valid mutated CP0 state");
+
+
+  pcpu::CpuState bev_exception_without_base(pcpu::CoreId::Main,
+                                            exception_reject_pc + 24U);
+  bev_exception_without_base.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  bev_exception_without_base.cop0.status = bev;
+  check(interpreter.step(bev_exception_without_base, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            bev_exception_without_base.pc == 0xbfc00200U &&
+            !bev_exception_without_base.cop0.exception_base_valid &&
+            bev_exception_without_base.cop0.sccode == (0x52U << 2U),
+        "BEV exception entry unexpectedly required an ExceptionMan data25 write");
+
+  pcpu::CpuState profile_mfc0_before_write(pcpu::CoreId::Main,
+                                           exception_reject_pc + 20U);
+  profile_mfc0_before_write.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  profile_mfc0_before_write.write_gpr(2U, 0xbbbbbbbbU);
+  check(interpreter.step(profile_mfc0_before_write, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            profile_mfc0_before_write.fault.message.find("prior valid") !=
+                std::string::npos &&
+            profile_mfc0_before_write.read_gpr(2U) == 0xbbbbbbbbU,
+        "profile-enabled MFC0 data register 25 read before write was admitted");
 
   constexpr std::uint32_t config_pc = transfer + 0x20U;
   constexpr std::uint32_t mfc0_config = 0x40028000U;  // mfc0 v0,Config
@@ -5589,6 +5824,52 @@ void test_async_interrupt_admission() {
   blocked(ie | erl | ip2, ip2, "Status.ERL did not mask interrupt admission");
   blocked(ie | (1U << 11U), ip2,
           "nonintersecting Status.IM/Cause.IP admitted an interrupt");
+
+  auto invalid_profile_base = psp_process_main(0x70c0U);
+  invalid_profile_base.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  invalid_profile_base.cop0.status = ie | ip2;
+  invalid_profile_base.cop0.cause = ip2;
+  invalid_profile_base.cop0.epc = 0x12345678U;
+  invalid_profile_base.interrupt_control_valid = true;
+  invalid_profile_base.interrupt_control_enabled = true;
+  const auto invalid_profile_admission = admit(invalid_profile_base);
+  check(invalid_profile_admission.reason == pcpu::StopReason::CpuFault &&
+            invalid_profile_admission.interrupts == 0U &&
+            invalid_profile_admission.instructions == 0U &&
+            invalid_profile_base.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+            invalid_profile_base.cop0.status == (ie | ip2) &&
+            invalid_profile_base.cop0.cause == ip2 &&
+            invalid_profile_base.cop0.epc == 0x12345678U &&
+            invalid_profile_base.pc == 0x70c0U,
+        "invalid ExceptionMan exception base was overwritten by interrupt admission");
+
+  // Exercise the post-retirement service boundary as well as initial entry.
+  auto delayed_invalid_base = psp_process_main(0x70e0U);
+  delayed_invalid_base.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  delayed_invalid_base.cop0.status = ie | ip2;
+  delayed_invalid_base.cop0.epc = 0x87654320U;
+  memory.put_word(0x70e0U, addiu(2U, 0U, 7));
+  pcpu::CpuState delayed_me(pcpu::CoreId::MediaEngine);
+  delayed_me.runnable = false;
+  pcpu::CooperativeScheduler delayed_scheduler;
+  delayed_scheduler.schedule(1U, pcpu::CoreId::Main, 20U);
+  RecordingHooks delayed_hooks;
+  const auto delayed_fault = delayed_scheduler.run(
+      delayed_invalid_base, delayed_me, memory, interpreter, 2U, timing,
+      &delayed_hooks);
+  check(delayed_fault.reason == pcpu::StopReason::CpuFault &&
+            delayed_fault.faulted_core == pcpu::CoreId::Main &&
+            delayed_fault.instructions == 1U && delayed_fault.events == 1U &&
+            delayed_fault.interrupts == 0U && delayed_fault.cycle == 1U &&
+            delayed_invalid_base.pc == 0x70e4U &&
+            delayed_invalid_base.read_gpr(2U) == 7U &&
+            delayed_invalid_base.cop0.epc == 0x87654320U &&
+            delayed_invalid_base.cop0.status == (ie | ip2) &&
+            delayed_invalid_base.cop0.cause == ip2 &&
+            !delayed_invalid_base.pending_exception,
+        "post-retirement invalid exception entry lost its CPU fault or mutated CP0");
 
   auto delay = psp_process_main(0x7104U);
   delay.cop0.status = ie | ip2 | (1U << 22U);

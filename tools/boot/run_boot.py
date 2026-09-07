@@ -54,6 +54,19 @@ COUNT_CLOCK_RATE = {
     "ticks_per_active_cycle_denominator": 1,
 }
 COUNT_CLOCK_FREQUENCY_OBSERVATION = {"cpu_mhz": 222, "bus_mhz": 111}
+EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
+EXCEPTION_CONTROL_EVIDENCE = (
+    "actual 6.61 ExceptionMan PRX SHA256 "
+    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83; "
+    "uOFW source ownership of the first firmware writes to Main COP0 control 25 zero, "
+    "control 9 NMI handler, control 18 NMI table, and data 25 exception entry; "
+    "control/data validity remains false until the guest writes; compiled dispatch is "
+    "disabled while this profile is bound; other COP0 controls and unqualified states "
+    "reject; live PSPLink consistency snapshot CXC9=0x880214f8 CXC18=0x88022c48 "
+    "CXC25=0x00000000 MXC25=0x88021440 SHA256 "
+    "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
+    "consistency only, not reset or write-hazard measurement; no NMI behavior claim"
+)
 MEMORY_STARTUP_EVIDENCE = (
     "source-compatible SysMem extSize==0 startup write BC000048=1; initial48 unknown; "
     "no extended partitions under locked 01g/32MiB profile; wider effects unqualified; "
@@ -662,6 +675,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             raise ValueError("Count seed evidence must be nonempty")
         wire_string(count_seed_evidence)
     count_seed = None if count_seed_arg is None else check_u32(count_seed_arg, "count-seed")
+    exception_control_profile = getattr(args, "exception_control_profile", None)
+    if exception_control_profile not in (None, EXCEPTION_CONTROL_PROFILE):
+        raise ValueError("unsupported Exception control profile")
 
     if args.module_input == "personalized" and args.recipe != "reboot-producer":
         raise ValueError("--module-input personalized requires --recipe reboot-producer")
@@ -769,6 +785,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
                       count_clock_frequency_observation=COUNT_CLOCK_FREQUENCY_OBSERVATION,
                       count_clock_raw_sha256=COUNT_CLOCK_RAW_SHA256,
                       count_clock_evidence=COUNT_CLOCK_PROFILE_EVIDENCE)
+        write_json(evidence_path, record)
+    if exception_control_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"exception_control {wire_string(exception_control_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(exception_control_profile=exception_control_profile,
+                      exception_control_evidence=EXCEPTION_CONTROL_EVIDENCE)
         write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
@@ -887,6 +911,8 @@ def main() -> int:
                         help="Explicit CP0 Count seed word for the Count clock profile; 0 is valid")
     parser.add_argument("--count-seed-evidence",
                         help="Provenance for the explicit Count seed; required with --count-clock-profile")
+    parser.add_argument("--exception-control-profile", choices=[EXCEPTION_CONTROL_PROFILE],
+                        help="Admit the ExceptionMan-owned Main COP0 control initialization profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -972,6 +998,9 @@ def main() -> int:
                         "count_clock_input_epoch", "count_clock_rate",
                         "count_clock_frequency_observation", "count_clock_raw_sha256",
                         "count_clock_evidence"):
+                run_identity[key] = evidence[key]
+        if "exception_control_profile" in evidence:
+            for key in ("exception_control_profile", "exception_control_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)
