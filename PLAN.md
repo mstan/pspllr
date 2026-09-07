@@ -3,23 +3,20 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-06: the real firmware producer now reaches KL4E decompression after
-32,359 scheduler steps and eight KIRK transactions. Final CMD1 succeeds and
-produces the exact independently verified 42,242-byte payload. Hardware-qualified
-CACHE14 is integrated in a29833a; root replayed all 216 physical trials against
-the runtime with identical observations. The next stop is CACHE18 at 0x886023d8,
-effective K0 address 0x88000044. The documented command repeats byte for byte.
-[Physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve both captures;
-module lists and free memory matched before and after both probes unloaded.
-All 71 active runtime tests pass after this integration (97.30 seconds);
-the added canonical CACHE14 frontier regression also reproduces two identical runs.
-Firmware boot and XMB remain incomplete; no framebuffer exists.**
+**2026-09-06: the real firmware producer now executes 8,767,567 instructions,
+past KL4E into firmware cache maintenance, then stops at MFC0 t8,$24,
+PC 0x88600880 / word 0x4018c000. Hardware-qualified CACHE18 is integrated in
+03718ce after independent replay of every word and phase from 48 physical
+trials. CACHE14 remains qualified by 216 earlier trials. All eight KIRK events
+complete, and the final CMD1 payload matches the independent OpenSSL oracle.
+All 72 active runtime tests passed (92.57 seconds); the documented ten-million
+instruction command repeats its report byte for byte. Firmware boot and XMB
+remain incomplete; no framebuffer exists.**
 
-The focused canonical K0 CACHE18 probe (`190908c`) now has 48 valid physical
-rows, independently reviewed with no anomalies. It demonstrates retained-line
-allocation without a fill, dirty marking and dirty-victim writeback. Runtime
-integration and replay against every captured word are the immediate next step;
-the demonstrated firmware frontier above remains unchanged until that run passes.
+The immediate next work is the reached CP0 register 24 read and following
+TagLo/TagHi plus indexed CACHE1/CACHE3 firmware sequence. Hardware evidence is
+available from the connected PSP; unresolved assumptions stay explicit in the
+[physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
 
 The approved priority is interpreter-first real firmware integration, followed
 by core interactive XMB plus homebrew launch/return, then Maverick Hunter X.

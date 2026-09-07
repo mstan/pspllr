@@ -166,3 +166,11 @@ capture and normalized output. UID `0x04064a5d` stopped and unloaded; module
 and memory reports are byte-identical before and after, and PSPLink responds.
 The existing USBHostFS served root was retained; old served files were
 preserved in `allegrex-cache-20260906-03/served-history-order`.
+
+Runtime admission is integrated in `03718ce`. Root independently reproduced
+all 48 physical rows against `MachineMemory`, comparing every T/A/B word at
+each observation phase and every X value. All 72 active regression tests pass.
+The canonical producer advances to 8,767,567 instructions and stops at the
+unimplemented CP0 register 24 read at `0x88600880`; the repeated report is
+byte-identical. The [current command](BOOT_RECOVERY.md) binds both cache
+profiles. No XMB frame has been produced.

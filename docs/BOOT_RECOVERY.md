@@ -27,31 +27,39 @@ scheduler, locked 01g/6.61 profile and functional `MachineMemory`. It does not
 link the DEV_ORACLE VSH/import-service harness. The recompiler tools remain
 absent; runtime-only builds do not advertise them as complete.
 
-The most advanced canonical producer now executes **32,359 scheduler steps**,
-including eight real KIRK transactions, then stops at `CACHE 0x18,63(t3)` in
-KL4E at `0x886023d8`. Its actual `t3=0x88000005` gives **K0 EA `0x88000044`**.
-Final CMD1 returns zero and produces 42,242 bytes with SHA-256
+The most advanced canonical producer now executes **8,767,567 instructions**.
+It completes the KL4E path and reaches the firmware cache-maintenance routine,
+then stops on `MFC0 t8,$24` (word `0x4018c000`) at **`0x88600880`**. The decoder
+currently rejects this register form. The following real firmware path writes
+TagLo/TagHi and executes indexed CACHE1/CACHE3; those reached behaviors are the
+next bounded CPU/cache work.
+
+Eight real KIRK transactions complete. Final CMD1 returns zero and produces
+42,242 bytes with SHA-256
 `978e40e10179c855fde109bb735e6a4fe30901b81715b4ab29a7c1cad0925c36`, matching
-the independent OpenSSL derivation. CACHE14 is integrated in `a29833a` after
-the [physical selection capture](ALLEGREX_CACHE_RESULTS.md) and independent
-replay of all 216 trials / 432 operations against the runtime.
+the independent OpenSSL derivation. CACHE14 (`a29833a`) and CACHE18 (`03718ce`)
+are backed by [physical captures](ALLEGREX_CACHE_RESULTS.md). Root replayed all
+216 CACHE14 trials and every captured word/phase of all 48 CACHE18 trials
+against the runtime. All 72 active regression tests passed in 92.57 seconds.
 
 With the existing explicit [BFC input](KIRK_BOOT_SEED_RESEARCH.md) and static-key
 bundle generated below, reproduce this checkpoint from the repository root:
 
 ```powershell
-.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cache14Profile psp-1000-hw-cache14-20260906 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache14-root
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -Budget 10000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache18-root-10m
 ```
 
-Two prepared runs produce identical `last_run_report.json` bytes, SHA-256
-`b0883a8da6d0c931571b1c57942ff3820777677486f55d5a5eaf8abeebd53b48`.
+The repeated `last_run_report.json` is byte-identical, SHA-256
+`aca9bdf9a533c8703f251a5ddf8445731ee7047d4f87d985c3bf09040e9ef066`.
 The verified native binary SHA-256 is
-`91580de960b516bbae2880411dde55f76b76f7c682075902b928a2d0826d8d66`.
-The report and run identity explicitly bind the hardware-cache profile. Default
-cache policy remains unsupported; earlier negative commands below deliberately
-retain their earlier stops. No firmware instruction is patched or bypassed.
-No XMB frame or completed kernel handoff exists yet. The next focused hardware
-question is CACHE18 allocation/retained contents for the reached K0 operand.
+`2cff392539ad02965dfdb10017b68614e0f638d75be7369e5546476680e05ed6`.
+The report and run identity explicitly bind both hardware-cache profiles and
+their assumptions. The one-million-instruction default budget stops during
+KL4E; the ten-million budget is required to reproduce this later frontier.
+Default cache policy remains unsupported. Omitting CACHE18 retains the earlier
+32,359-instruction CACHE14-only regression; other negative commands below
+retain their stops. No firmware instruction is patched or bypassed.
+No XMB frame or completed kernel handoff exists yet.
 
 ### Earlier checkpoints and rejection regressions
 
