@@ -3,24 +3,22 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-06: the real firmware producer now executes 8,767,581 instructions,
-past KL4E into firmware cache maintenance, then stops at CACHE1,
-PC 0x886008b8 / word 0xbd01ffc0, bare operand zero. The preceding tag writes
-now establish explicit zero TagLo/TagHi state; the register-24 read consumes an
-explicit seed backed by a fresh PSPLink read. Hardware-qualified CACHE18 is integrated in
-03718ce after independent replay of every word and phase from 48 physical
-trials. CACHE14 remains qualified by 216 earlier trials. All eight KIRK events
-complete, and the final CMD1 payload matches the independent OpenSSL oracle.
-All 73 active runtime tests passed for register 24; the subsequent tag-write
-change passed 12 focused CPU/ISA/cosim/boot and original rejection tests after
-an independent normal build. The documented ten-million
-instruction command repeats its report byte for byte. Firmware boot and XMB
-remain incomplete; no framebuffer exists.**
+**2026-09-06: the real firmware producer now enters SysMem and executes
+8,769,345 instructions. It stops at SysMem's RAM-configuration read:
+PC 0x8800a4dc / word 0x8c630040 / address 0xbc100040. The preceding I-cache
+sequence now uses an explicit hardware profile, independently replayed against
+all 96 applicable rows of the 192-trial capture. CACHE14 and CACHE18 retain
+their earlier physical qualification. All eight KIRK events complete, and the
+final CMD1 payload still matches the independent OpenSSL oracle. Root's normal
+build and eight focused CPU/memory/cosim/boot tests, including all original
+rejection frontiers, passed. The documented ten-million instruction command
+repeats its report byte for byte. Full kernel boot and XMB remain incomplete;
+no framebuffer exists.**
 
-The immediate next work is the reached indexed CACHE1/CACHE3 firmware sequence.
-A focused 96-trial physical capture has completed and is under independent
-review; no indexed I-cache policy is admitted yet. Hardware evidence is
-available from the connected PSP; unresolved assumptions stay explicit in the
+The immediate next work is the reached SysMem memory-controller path: compose
+the existing RAM controller with KIRK, capture six current register values on
+the connected PSP, then admit only the required source/evidence-backed device
+behavior. Unresolved assumptions stay explicit in the
 [physical results](docs/ALLEGREX_CACHE_RESULTS.md) and execution reports.
 
 The approved priority is interpreter-first real firmware integration, followed

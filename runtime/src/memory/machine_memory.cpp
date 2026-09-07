@@ -257,6 +257,8 @@ struct MachineMemory::Impl final {
         main_index_writeback_invalidate_policy(
             cache_profile.main_index_writeback_invalidate_policy),
         main_create_dirty_policy(cache_profile.main_create_dirty_policy),
+        main_instruction_index_policy(
+            cache_profile.main_instruction_index_policy),
         mmio(std::move(devices)),
         post_ipl_boot_data_window(
             boot_data_window_config.has_value()
@@ -307,6 +309,8 @@ struct MachineMemory::Impl final {
       CacheIndexWritebackInvalidatePolicy::Unsupported};
   CacheCreateDirtyPolicy main_create_dirty_policy{
       CacheCreateDirtyPolicy::Unsupported};
+  CacheInstructionIndexPolicy main_instruction_index_policy{
+      CacheInstructionIndexPolicy::Unsupported};
   std::unique_ptr<MmioDevice> mmio;
   std::optional<PostIplBootDataWindowState> post_ipl_boot_data_window;
   struct InstalledRange final {
@@ -879,6 +883,20 @@ struct MachineMemory::Impl final {
     selected->dirty = false;
     bump_set_generation(main.data, set_index);
     return true;
+  }
+
+  void execute_zero_tag_instruction_index(const std::uint32_t selector,
+                                          const std::size_t set_index) {
+    auto& cache = main.instruction;
+    if (selector == 0x01U) {
+      for (auto& line : cache.sets[set_index]) {
+        if (!line.valid) continue;
+        line.valid = false;
+        line.dirty = false;
+      }
+      bump_set_generation(cache, set_index);
+      return;
+    }
   }
 
   void execute_retain_selected_line_create_dirty(
@@ -1773,6 +1791,78 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
     impl_->revoke_dispatch();
     impl_->execute_retain_selected_line_create_dirty(
         Impl::canonical_address(first));
+    return cpu::MemoryCapabilityStatus::Success;
+  }
+
+  if ((selector == 0x01U || selector == 0x03U) &&
+      impl_->main_instruction_index_policy !=
+          CacheInstructionIndexPolicy::Unsupported) {
+    fault = {};
+    if (impl_->main_instruction_index_policy !=
+        CacheInstructionIndexPolicy::ZeroTagIndex01g) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index policy is unsupported"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.core != cpu::CoreId::Main) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index operation is qualified only for the Main core"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction-index operation requires Main kernel privilege"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (state.ll_valid) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE interaction with a live LL reservation is unqualified"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index operation requires an explicit disabled interrupt-control latch"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.config_valid ||
+        (0x1000U << ((state.cop0.config >> 9U) & 7U)) != 0x4000U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index operation requires explicit Config I-cache span 0x4000"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (!state.cop0.tag_lo_valid || !state.cop0.tag_hi_valid ||
+        state.cop0.tag_lo != 0U || state.cop0.tag_hi != 0U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index operation requires explicit zero TagLo and TagHi"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto& geometry = impl_->main.instruction.geometry;
+    if (geometry.line_size != 64U || geometry.set_count != 128U ||
+        geometry.way_count != 2U) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index operation requires the pinned 01g 64-byte/128-set/2-way I-cache geometry"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if ((effective_address & static_cast<std::uint32_t>(geometry.line_size - 1U)) !=
+        0U) {
+      fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+               "CACHE instruction-index effective address must be line aligned"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const std::uint32_t icache_index_span = 0x4000U;
+    if (effective_address >= icache_index_span) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE instruction-index admits only bare aligned indexes 0x0000..0x3fc0"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+
+    if (!impl_->begin_runtime_access(effective_address, fault)) {
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    impl_->revoke_dispatch();
+    const auto set_index = static_cast<std::size_t>(
+        (effective_address & 0x1fc0U) / geometry.line_size);
+    impl_->execute_zero_tag_instruction_index(selector, set_index);
     return cpu::MemoryCapabilityStatus::Success;
   }
 
@@ -2836,6 +2926,14 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
     append_u32(result.control_state,
                static_cast<std::uint32_t>(
                    impl_->main_create_dirty_policy));
+  }
+  if (impl_->main_instruction_index_policy !=
+      CacheInstructionIndexPolicy::Unsupported) {
+    append_u32(result.control_state, 0x43494950U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(
+                   impl_->main_instruction_index_policy));
   }
   if (impl_->post_ipl_boot_data_window.has_value()) {
     const auto& window = *impl_->post_ipl_boot_data_window;

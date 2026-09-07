@@ -594,6 +594,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     cache18_profile = getattr(args, "cache18_profile", None)
     if cache18_profile not in (None, "psp-1000-hw-cache18-20260906"):
         raise ValueError("unsupported CACHE18 hardware profile")
+    icache_index_profile = getattr(args, "icache_index_profile", None)
+    if icache_index_profile not in (None, "psp-1000-hw-icache-index-20260906"):
+        raise ValueError("unsupported I-cache index hardware profile")
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
     elif args.recipe == "reboot-producer":
@@ -622,6 +625,18 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "PSP-1000 Main K0 hardware: retain selected bytes without fill; mark dirty; "
             "first invalid way else oldest valid with dirty victim writeback; other byte "
             "offsets and untouched reset-line bytes are documented generalizations")
+        write_json(evidence_path, record)
+    if icache_index_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"icache_index_profile {wire_string(icache_index_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["icache_index_profile"] = icache_index_profile
+        record["icache_index_raw_sha256"] = "7b37fc73b985f958b0e02fc93f72115d030be8ff120ac1211291812a91e5af25"
+        record["icache_index_evidence"] = (
+            "PSP-1000 Main kernel zero-tag bare index: selector1 invalidates both resident "
+            "I-cache ways; selector3 has no observed fetch-visible effect; off-index state "
+            "preserved; unmeasured invalid-line/tag/lock operations remain unsupported")
         write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
@@ -685,6 +700,8 @@ def main() -> int:
     parser.add_argument("--status-seed", type=parse_int, default=0)
     parser.add_argument("--config-seed", type=parse_int,
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
+    parser.add_argument("--icache-index-profile", choices=["psp-1000-hw-icache-index-20260906"],
+                        help="opt in to the measured zero-tag bare-index I-cache policy")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
@@ -747,6 +764,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "cache18_profile" in evidence:
             for key in ("cache18_profile", "cache18_raw_sha256", "cache18_evidence"):
+                run_identity[key] = evidence[key]
+        if "icache_index_profile" in evidence:
+            for key in ("icache_index_profile", "icache_index_raw_sha256", "icache_index_evidence"):
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):

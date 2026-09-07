@@ -211,6 +211,13 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache-profile": self.manifest([image], extra=['cache14_profile ""']),
                 "unknown-cache18-profile": self.manifest([image], extra=['cache18_profile "unmeasured"']),
                 "empty-cache18-profile": self.manifest([image], extra=['cache18_profile ""']),
+                "unknown-icache-profile": self.manifest([image], extra=['icache_index_profile "unmeasured"']),
+                "empty-icache-profile": self.manifest([image], extra=['icache_index_profile ""']),
+                "duplicate-icache-profile": self.manifest([image], extra=[
+                    'icache_index_profile "psp-1000-hw-icache-index-20260906"',
+                    'icache_index_profile "psp-1000-hw-icache-index-20260906"']),
+                "trailing-icache-profile": self.manifest([image], extra=[
+                    'icache_index_profile "psp-1000-hw-icache-index-20260906" trailing']),
                 "trailing-cache18-profile": self.manifest([image], extra=[
                     'cache18_profile "psp-1000-hw-cache18-20260906" trailing']),
                 "duplicate-cache18-profile": self.manifest([image], extra=[
@@ -442,6 +449,30 @@ class BootRuntimeTests(unittest.TestCase):
             for name in ("tag_lo", "tag_hi"):
                 self.assertEqual(report["main"]["cop0"][name], "0x00000000")
                 self.assertTrue(report["main"]["cop0"][name + "_valid"])
+
+    def test_explicit_icache_profile_executes_guest_zero_tag_pair(self) -> None:
+        payload = guest_words(0x4080E000, 0x4080E800, 0xBC010000, 0xBC030000, 0)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            for enabled in (False, True):
+                extra = ['config 0x480 "explicit observed Main Config"',
+                         'interrupt_control 0 "explicit disabled IRQ latch"',
+                         'stop_before 0x08000010 "after exact zero-tag cache pair"']
+                if enabled:
+                    extra.append('icache_index_profile "psp-1000-hw-icache-index-20260906"')
+                completed, output = self.invoke(root, self.manifest([image], extra=extra), 8)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["retired_instructions"], 4 if enabled else 2)
+                if enabled:
+                    self.assertEqual(report["icache_index_profile"], "psp-1000-hw-icache-index-20260906")
+                    self.assertIn("7b37fc73b985f958b0e02fc93f72115d030be8ff120ac1211291812a91e5af25",
+                                  report["icache_index_evidence"])
+                else:
+                    self.assertNotIn("icache_index_profile", report)
+                    self.assertEqual(report["first_failure"]["word"], "0xbc010000")
 
     def test_explicit_ram_configuration_guest_read_and_reassertion(self) -> None:
         # Real guest LUI/LW/SW/LW, then a write to an unimplemented protection

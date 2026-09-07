@@ -16,6 +16,8 @@ param(
     [string]$Cache14Profile = "",
     [ValidateSet("", "psp-1000-hw-cache18-20260906")]
     [string]$Cache18Profile = "",
+    [ValidateSet("", "psp-1000-hw-icache-index-20260906")]
+    [string]$IcacheIndexProfile = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -102,6 +104,9 @@ if (-not [string]::IsNullOrWhiteSpace($Cp0Register24Seed)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache14Profile)) {
     $argsList += @("--cache14-profile", $Cache14Profile)
+}
+if (-not [string]::IsNullOrWhiteSpace($IcacheIndexProfile)) {
+    $argsList += @("--icache-index-profile", $IcacheIndexProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache18Profile)) {
     $argsList += @("--cache18-profile", $Cache18Profile)

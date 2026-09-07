@@ -192,6 +192,7 @@ struct Handoff final {
   std::optional<KirkStaticRuntime> kirk_static_runtime;
   std::string cache14_profile;
   std::string cache18_profile;
+  std::string icache_index_profile;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -285,6 +286,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache18_profile);
       if (result.cache18_profile != "psp-1000-hw-cache18-20260906") {
         throw std::runtime_error("unsupported CACHE18 hardware profile");
+      }
+    } else if (key == "icache_index_profile" && result.icache_index_profile.empty()) {
+      fields >> std::quoted(result.icache_index_profile);
+      if (result.icache_index_profile != "psp-1000-hw-icache-index-20260906") {
+        throw std::runtime_error("unsupported I-cache index hardware profile");
       }
     } else if (key == "interrupt_control" && !result.interrupt_control.has_value()) {
       std::string value;
@@ -757,6 +763,10 @@ int run(Handoff handoff, const fs::path& output,
     cache_profile.main_create_dirty_policy =
         mem::CacheCreateDirtyPolicy::RetainSelectedLine01g;
   }
+  if (!handoff.icache_index_profile.empty()) {
+    cache_profile.main_instruction_index_policy =
+        mem::CacheInstructionIndexPolicy::ZeroTagIndex01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -954,6 +964,14 @@ int run(Handoff handoff, const fs::path& output,
               "retain selected line without fill; hit marks dirty; first invalid way "
               "else oldest valid with dirty victim writeback; other byte offsets "
               "and untouched reset-line bytes are documented generalizations\"";
+  }
+  if (!handoff.icache_index_profile.empty()) {
+    report << ",\"icache_index_profile\":" << json_string(handoff.icache_index_profile)
+           << ",\"icache_index_evidence\":\"HW-ICACHE-002-20260906; raw SHA256 "
+              "7b37fc73b985f958b0e02fc93f72115d030be8ff120ac1211291812a91e5af25; "
+              "zero-tag bare index: selector1 invalidates both resident I-cache ways; "
+              "selector3 has no observed fetch-visible effect; off-index state preserved; "
+              "unmeasured invalid-line/tag/lock operations remain unsupported\"";
   }
   report << ",\"initial_gprs\":[";
   for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {

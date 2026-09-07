@@ -262,3 +262,19 @@ Normalized SHA-256:
 The same package preserves `source-capture03`, `root-source-capture03`,
 `build_root_capture03.sh`, and `capture-03` (UID `0x04064a19`). Its PRX SHA-256
 is `fa78d3e7a59176329d964f33cad86e28066e14837aa5b5b8b441919bb529a891`.
+
+The opt-in runtime policy now matches all 96 applicable bare-index rows in
+root's independent MachineMemory replay (`build-recovery/icache-hardware-replay-root.cpp`).
+The replay executes every generated instruction fetch and compares C/A/B warm,
+stale, last-touch and post-operation results. Both selectors revoke host
+dispatch/fetch authority; selector 1 invalidates both valid ways at the selected
+index, while selector 3 preserves guest-visible cache state. All guards precede
+effects. Focused tests also preserve a valid dirty D-cache line and reject
+unqualified aliases, states and geometry without cache/backing mutation.
+
+The real producer consequently reaches SysMem's `0xbc100040` read at
+`0x8800a4dc` after 8,769,345 steps. Eight focused regression tests passed after
+root's normal build, including all original rejection frontiers. The canonical
+report repeats byte for byte; the command and hashes are in
+[BOOT_RECOVERY.md](BOOT_RECOVERY.md). This advances firmware execution, but does
+not establish reset-state inputs or complete kernel boot/XMB.

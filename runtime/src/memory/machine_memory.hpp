@@ -139,6 +139,11 @@ enum class CacheCreateDirtyPolicy : std::uint8_t {
   RetainSelectedLine01g,
 };
 
+enum class CacheInstructionIndexPolicy : std::uint8_t {
+  Unsupported,
+  ZeroTagIndex01g,
+};
+
 struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
@@ -147,6 +152,8 @@ struct CacheProfile final {
       CacheIndexWritebackInvalidatePolicy::Unsupported};
   CacheCreateDirtyPolicy main_create_dirty_policy{
       CacheCreateDirtyPolicy::Unsupported};
+  CacheInstructionIndexPolicy main_instruction_index_policy{
+      CacheInstructionIndexPolicy::Unsupported};
 };
 
 struct PostSealModuleSegment final {
