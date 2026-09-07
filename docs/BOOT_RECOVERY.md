@@ -27,7 +27,35 @@ scheduler, locked 01g/6.61 profile and functional `MachineMemory`. It does not
 link the DEV_ORACLE VSH/import-service harness. The recompiler tools remain
 absent; runtime-only builds do not advertise them as complete.
 
-From the repository root on Windows:
+The most advanced canonical producer now executes **32,359 scheduler steps**,
+including eight real KIRK transactions, then stops at `CACHE 0x18,63(t3)` in
+KL4E at `0x886023d8`. Its actual `t3=0x88000005` gives **K0 EA `0x88000044`**.
+Final CMD1 returns zero and produces 42,242 bytes with SHA-256
+`978e40e10179c855fde109bb735e6a4fe30901b81715b4ab29a7c1cad0925c36`, matching
+the independent OpenSSL derivation. CACHE14 is integrated in `a29833a` after
+the [physical selection capture](ALLEGREX_CACHE_RESULTS.md) and independent
+replay of all 216 trials / 432 operations against the runtime.
+
+With the existing explicit [BFC input](KIRK_BOOT_SEED_RESEARCH.md) and static-key
+bundle generated below, reproduce this checkpoint from the repository root:
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cache14Profile psp-1000-hw-cache14-20260906 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-cache14-root
+```
+
+Two prepared runs produce identical `last_run_report.json` bytes, SHA-256
+`b0883a8da6d0c931571b1c57942ff3820777677486f55d5a5eaf8abeebd53b48`.
+The verified native binary SHA-256 is
+`91580de960b516bbae2880411dde55f76b76f7c682075902b928a2d0826d8d66`.
+The report and run identity explicitly bind the hardware-cache profile. Default
+cache policy remains unsupported; earlier negative commands below deliberately
+retain their earlier stops. No firmware instruction is patched or bypassed.
+No XMB frame or completed kernel handoff exists yet. The next focused hardware
+question is CACHE18 allocation/retained contents for the reached K0 operand.
+
+### Earlier checkpoints and rejection regressions
+
+The bounded default recipe remains runnable:
 
 ```powershell
 .\build.ps1 -RuntimeOnly -BuildDirectory build-recovery
@@ -68,7 +96,7 @@ full decryption rebuilt the exact locked Flash0 profile. The explicit
 `-Recipe reboot-producer -ModuleInput encrypted` recipe passes wrapper-format
 validation. With no Config seed it stops at `0x88600b10` after 4,120 steps;
 with explicit Main Config `0x480`, it reaches `CACHE 0x14` at `0x88600b30`
-after 4,128 steps. Reproduce the most advanced producer checkpoint with:
+after 4,128 steps. Reproduce that negative checkpoint with:
 
 ```powershell
 .\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput encrypted -ConfigSeed 0x480
@@ -91,7 +119,8 @@ command has executed in the real firmware run and no image exists**. The native
 device is independently exercised by a synthetic guest that copies a
 personalized header, starts in-place DMA, polls completion, acknowledges it,
 and reads the decrypted bytes. That mechanism check does not establish firmware
-boot progress. The exact hardware cache capture remains pending.
+boot progress. The later hardware capture and admitted CACHE14 profile above
+advance the canonical command beyond this retained negative experiment.
 
 An isolated original-SysMem diagnostic, with native in-memory relocation and
 explicit callback options, reaches `MemoryProtectInit`: 206 scheduler steps
@@ -188,15 +217,13 @@ Original module files are intact.
 
 The validated boot/CPU/MMIO tranche is integrated in `f64c751`; `c8d8f14`
 adds independently verified wrapper personalization and `403e0bf` connects the
-scheduled command-8 device and public launcher. The immediate
-firmware frontier is the wrapped-input producer's `CACHE 0x14`, followed by
-KIRK command 8. The expanded [cache capture](ALLEGREX_CACHE18_CAPTURE.md) is
-independently rebuilt, reviewed and staged; its physical capture awaits a
-connected PSPLink session. The additional reached KIRK commands now have
-reviewed implementations and isolated guest DMA checks. The explicit
+scheduled command-8 device and public launcher. The physical cache captures
+and `a29833a` advance the canonical path through eight real KIRK transactions
+to CACHE18 in KL4E. The next probe targets its actual K0 effective address;
+the earlier isolated K1 diagnostic is not the canonical operand. The explicit
 [BFC seed/scratch input](KIRK_BOOT_SEED_RESEARCH.md) is also implemented,
 with its upstream writer still unresolved. Continue the canonical path after
-reviewing the cache capture; retain these isolated checks as regression evidence.
+resolving the reached CACHE18 operation; retain the earlier isolated checks as regression evidence.
 No frame or completed kernel handoff exists.
 
 1. Advance the same real boot command, resolving the first unsupported CPU,
@@ -280,7 +307,10 @@ broader `MTC0 Status` write/hazard qualification remains open.
 
 The next isolated SysMem dependency is documented in [SYSMEM_MEMORY_PROTECTION_RESEARCH.md](SYSMEM_MEMORY_PROTECTION_RESEARCH.md). Root reproduced its 206-step unconfigured and 227-step mode-1 stops. Four protection words have a source-backed indexing and permission interpretation; later register side effects, denied-access exceptions, cache transitions, and other bus masters remain unresolved. This is research for the real kernel continuation, not completed kernel boot.
 
-## CACHE probe v2 accepted for capture (2026-09-06)
+## Historical capture preparation and transport recovery (2026-09-06)
+
+The entries below preserve the sequence of load and connection failures. Current
+capture and runtime status is at the top of this document.
 
 The expanded CACHE14/CACHE18 payload is staged with a [capture runbook](ALLEGREX_CACHE18_CAPTURE.md). Root independently rebuilt it and obtained identical PRX, ELF, manifest and inspection bytes, reproduced all seven positive instruction contracts and the original plus additive rejection tests, and reviewed the C record layout and assembly. The PRX is 9,046 bytes, SHA-256 `bdd8a91616475416a9ea56b996f4d83276f4d6796e4e8bef99499cf82ac77c37`; its expected hardware record is 100,592 bytes. The historical v1 artifact and its archived normalizer remain available.
 

@@ -3,17 +3,16 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-06: the interpreter executes the real reboot prefix and the wrapped-module
-producer. Explicit Config 0x480 reaches CACHE 0x14 at 0x88600b30 after
-4,128 scheduler steps. Native forward personalization of all 61 original
-wrappers matches independent OpenSSL results; real boot still stops before
-KIRK. The connected PSP completed the independently reviewed v3 probe;
-[physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve all 378 rows and
-confirm one resident line per indexed CACHE14 operation. The focused follow-up
-completed all 216 rows and supports oldest-valid-resident selection with
-invalid ways skipped. The bounded runtime implementation is now in progress.
-Module lists and free memory matched before and after both captures.
-The runtime suite passes all 71 active tests.
+**2026-09-06: the real firmware producer now reaches KL4E decompression after
+32,359 scheduler steps and eight KIRK transactions. Final CMD1 succeeds and
+produces the exact independently verified 42,242-byte payload. Hardware-qualified
+CACHE14 is integrated in a29833a; root replayed all 216 physical trials against
+the runtime with identical observations. The next stop is CACHE18 at 0x886023d8,
+effective K0 address 0x88000044. The documented command repeats byte for byte.
+[Physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve both captures;
+module lists and free memory matched before and after both probes unloaded.
+The focused CPU/memory/checkpoint/native-boot tests pass; full regression is
+running after this integration (the prior baseline passed all 71 active tests).
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
 The approved priority is interpreter-first real firmware integration, followed
