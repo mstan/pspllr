@@ -7,12 +7,12 @@ operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_R
 producer. Explicit Config 0x480 reaches CACHE 0x14 at 0x88600b30 after
 4,128 scheduler steps. Native forward personalization of all 61 original
 wrappers matches independent OpenSSL results; real boot still stops before
-KIRK. The PSP is connected and PSPLink responds. The independently reviewed
-CACHE14/CACHE18 v2 probe failed to load because its linked image exceeds
-available kernel memory; [capture evidence](docs/ALLEGREX_CACHE18_CAPTURE.md)
-records the failure. The allocation correction is independently built/reviewed as
-[v3](docs/ALLEGREX_CACHE18_V3_CAPTURE.md), awaiting a fresh USB connection
-before capture. The runtime suite passes all 71 active tests.
+KIRK. The connected PSP completed the independently reviewed v3 probe;
+[physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve all 378 rows and
+confirm one resident line per indexed CACHE14 operation. A focused follow-up
+will distinguish resident selection and invalid-way behavior before runtime
+admission. Module lists and free memory matched before and after capture.
+The runtime suite passes all 71 active tests.
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
 The approved priority is interpreter-first real firmware integration, followed

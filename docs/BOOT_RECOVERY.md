@@ -305,3 +305,20 @@ cache instruction sequences and raw record layout are preserved. The host
 transport has been restarted with the separate v3 served directory. Its
 read-only PSPLink version check is pending a USB reconnect; no v3 payload has
 been sent.
+
+## Physical cache capture completed
+
+The reconnect succeeded and the exact reviewed v3 payload completed on the
+PSP-1000. All 378 rows and interrupt-control records passed root integrity
+review. The 100,592-byte raw record and review are committed in `88f717e`;
+[observations and limits](ALLEGREX_CACHE_RESULTS.md) distinguish demonstrated
+effects from unresolved policy. The loaded UID `0x04064a2f` stopped and unloaded
+successfully; before/after module lists and free-memory reports match.
+
+CACHE14 operates on one resident line per instruction. The current capture
+does not distinguish oldest-access selection from allocation/physical-way
+order, or establish selection when an invalid way exists. The next bounded
+probe varies fill order, last touch, indexed operand and one/two-resident state.
+No runtime cache semantics have been admitted yet. Canonical boot remains at
+4,128 steps, CACHE14 at `0x88600b30`, with no framebuffer. PSPLink remains
+connected; no further device action is currently needed.
