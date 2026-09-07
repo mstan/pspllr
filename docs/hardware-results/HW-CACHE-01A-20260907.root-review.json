@@ -1,0 +1,441 @@
+{
+  "artifact_sha256": {
+    "build_reviewed_source.sh": "ac9730fc53f4c974ad73333ca3599ac0faa03f0e763dbc61e799b47363eb7ed5",
+    "build_root.sh": "eff58638e32e0fff0d73ab9672cd74506fb900d19bd193a8077d60759c99802c",
+    "capture/independent-root-review.json": "c06abc7b4d96dcc6efed824ce15ea9ec37c173ce88b68dc5267fa25c2e3e06ee",
+    "capture/normalized.json": "d7a939f7ae5a93a078fafdbbb8514a1cf3d55627a532e719572d12b4bec298ee",
+    "reviewed-source-build.log": "a404efe18f873eb60cbc7edbffc16a90424c41343b648950776d5d6ebc900057",
+    "root-build.log": "a404efe18f873eb60cbc7edbffc16a90424c41343b648950776d5d6ebc900057",
+    "root-leaf-audit.log": "adbef9d7f7195b99a3025eb48294e4320a8b286a08ff49ca895e3be13a91fc4a",
+    "root-source/psprecomp_cache1a.elf": "0fe70a11c0edc1f2f22086b3dc90f699e4fdbf72da0d2b3ad5e20503ae036c81",
+    "root-source/psprecomp_cache1a.manifest.json": "f61ec250e870293b7f5f0bf0bd2fa9d7ff95fd69282fdc6c6b13ba0d65e15220",
+    "root-source/psprecomp_cache1a.prx": "3e2ecb1506e4ec81322e9276338e2905d1ed86ed6e45a36703abd8c6ccc2b1a2",
+    "root-source/static-inspection.json": "78a5961cc42defc27b29c74545647b6830fa3b8792fd801d6a801097cdec6c07",
+    "source/psprecomp_cache1a.elf": "0fe70a11c0edc1f2f22086b3dc90f699e4fdbf72da0d2b3ad5e20503ae036c81",
+    "source/psprecomp_cache1a.manifest.json": "f61ec250e870293b7f5f0bf0bd2fa9d7ff95fd69282fdc6c6b13ba0d65e15220",
+    "source/psprecomp_cache1a.prx": "3e2ecb1506e4ec81322e9276338e2905d1ed86ed6e45a36703abd8c6ccc2b1a2",
+    "source/static-inspection.json": "78a5961cc42defc27b29c74545647b6830fa3b8792fd801d6a801097cdec6c07"
+  },
+  "bounded_conclusion": "For Main-kernel K0 operands within the measured line, selector 0x1A writes back a dirty target hit, retains the target line, clears its dirty state, retains a clean target hit, and does not fill on target miss. Same-index B and off-index C dirty controls remain unchanged in all 18 rows.",
+  "capture_log_sha256": {
+    "capture/independent-root-review.json": "c06abc7b4d96dcc6efed824ce15ea9ec37c173ce88b68dc5267fa25c2e3e06ee",
+    "capture/load.log": "6a50054176d4c993e3d556b296f67092175838ec6fc4875fe899ac6cb954a6b9",
+    "capture/memory-after.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "capture/memory-before.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "capture/modules-after.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "capture/modules-before.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "capture/normalized.json": "d7a939f7ae5a93a078fafdbbb8514a1cf3d55627a532e719572d12b4bec298ee",
+    "capture/stop-unload.log": "2f309c5e77c91600ea6ab8b6e1f62288784ae3ed20708099eb62f816a6ef75d2",
+    "capture/ver-after.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "capture/ver-before.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+  },
+  "capture_package": "../psp-probe-host/cache1a-hit-writeback-20260907-01/capture-01",
+  "header": {
+    "completed_rows": 18,
+    "critical_leaf_end": "0x88231218",
+    "critical_leaf_start": "0x88230DD0",
+    "data_buffer_cached": "0x88234000",
+    "data_buffer_storage_cached": "0x88232900",
+    "data_buffer_storage_end_cached": "0x8823A900",
+    "data_buffer_uncached": "0xA8234000",
+    "fatal_stage": 0,
+    "magic": "PSPC1A01",
+    "module_uid": "0x04064A29",
+    "payload_version": 1,
+    "repeat_count": 2,
+    "row_count": 18,
+    "schema_version": 1,
+    "sequence_words_sha256": "314c7baa4f370068873204f13f5ba01597794fe59cd4048413d932f878c4961d",
+    "source_bundle_sha256": "dc3a8943a9ef2b5e8730f5a56acea96ab88af868e8158f58acbd0f3a39e66f7d",
+    "target_offset_count": 3,
+    "target_state_count": 3,
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "identity": "HW-CACHE-01A-20260907",
+  "independent_decode": {
+    "all_22600_bytes_decoded": true,
+    "exact_offsets_checked": [
+      "0x00000000",
+      "0x00000028",
+      "0x0000003C"
+    ],
+    "header_rows_tail_checked": true,
+    "irq_latches_all_1_0_1": true,
+    "normalizer_anomalies": [],
+    "root_independent_review_compared": true,
+    "rows_verified_all_16_words": 18,
+    "same_index_and_off_index_controls_unchanged": true,
+    "taglo_taghi_all_zero": true
+  },
+  "limits": [
+    "Does not qualify LRU age effects or replacement selection for selector 0x1A.",
+    "Does not qualify user mode, Media Engine, live LL reservations, DMA interactions, K1 CACHE operands, nonzero TagLo/TagHi, or other cache geometries/selectors.",
+    "Does not claim runtime implementation or XMB progress; it is hardware evidence for the next bounded memory model decision."
+  ],
+  "normalized_sha256": "d7a939f7ae5a93a078fafdbbb8514a1cf3d55627a532e719572d12b4bec298ee",
+  "observations": [
+    {
+      "behavior": "clean_hit_retain",
+      "offset": "0x00000000",
+      "rows": 2,
+      "state": "clean_hit"
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "offset": "0x00000028",
+      "rows": 2,
+      "state": "clean_hit"
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "offset": "0x0000003C",
+      "rows": 2,
+      "state": "clean_hit"
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "offset": "0x00000000",
+      "rows": 2,
+      "state": "dirty_hit"
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "offset": "0x00000028",
+      "rows": 2,
+      "state": "dirty_hit"
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "offset": "0x0000003C",
+      "rows": 2,
+      "state": "dirty_hit"
+    },
+    {
+      "behavior": "miss_no_fill",
+      "offset": "0x00000000",
+      "rows": 2,
+      "state": "miss"
+    },
+    {
+      "behavior": "miss_no_fill",
+      "offset": "0x00000028",
+      "rows": 2,
+      "state": "miss"
+    },
+    {
+      "behavior": "miss_no_fill",
+      "offset": "0x0000003C",
+      "rows": 2,
+      "state": "miss"
+    }
+  ],
+  "raw": {
+    "path": "psprecomp_cache1a_probe_v1.bin",
+    "sha256": "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5",
+    "size": 22600
+  },
+  "root_acceptance_inputs": {
+    "actual_elf_mutations_rejected": 5,
+    "final_two_builds_byte_identical": true,
+    "linked_execution_audit_cases": 72,
+    "self_consistent_pattern_rejections_passed": 7
+  },
+  "rows": [
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 0,
+      "repeat": 0,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 1,
+      "repeat": 0,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 2,
+      "repeat": 0,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 3,
+      "repeat": 0,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 4,
+      "repeat": 0,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 5,
+      "repeat": 0,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 6,
+      "repeat": 0,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 7,
+      "repeat": 0,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 8,
+      "repeat": 0,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 9,
+      "repeat": 1,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 10,
+      "repeat": 1,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000000",
+      "operand": "0x88235000",
+      "ordinal": 11,
+      "repeat": 1,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 12,
+      "repeat": 1,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 13,
+      "repeat": 1,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x00000028",
+      "operand": "0x88235028",
+      "ordinal": 14,
+      "repeat": 1,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "dirty_hit_writeback_retain_clear_dirty",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 15,
+      "repeat": 1,
+      "state": "dirty_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "clean_hit_retain",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 16,
+      "repeat": 1,
+      "state": "clean_hit",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    },
+    {
+      "behavior": "miss_no_fill",
+      "irq": [
+        1,
+        0,
+        1
+      ],
+      "offset": "0x0000003C",
+      "operand": "0x8823503C",
+      "ordinal": 17,
+      "repeat": 1,
+      "state": "miss",
+      "taghi_before": "0x00000000",
+      "taglo_before": "0x00000000",
+      "verified_all_16_words": true
+    }
+  ],
+  "schema": "psprecomp.hardware-cache1a-root-review.v1",
+  "transport": {
+    "module_uid": "0x04064A29",
+    "pre_post_memory_logs_identical": true,
+    "pre_post_module_logs_identical": true,
+    "psplink_version_before_after_identical": true,
+    "stop_unload_log_sha256": "2f309c5e77c91600ea6ab8b6e1f62288784ae3ed20708099eb62f816a6ef75d2"
+  }
+}

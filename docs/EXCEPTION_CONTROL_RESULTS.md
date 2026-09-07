@@ -55,7 +55,10 @@ stops at CACHE26 in `build_exectbl`, PC `0x88021d88`, word `0xbcfa0000`,
 operand `0x88021468`, after 13,046,131 instructions / 13,318,015 cycles. Control18
 has not yet been written. Root reproduced all ten focused CTests, checked the
 original profile-off rejection, and repeated the public command with identical
-report and execution identity; see [BOOT_RECOVERY.md](BOOT_RECOVERY.md).
+report and execution identity. After commit `530223e`, the normal full build
+and all 82 active CTests passed in 137.88 seconds; one manual hardware matrix
+test was disabled. Full-suite log: `build-recovery/exception-control-root-fullsuite.log`.
+See [BOOT_RECOVERY.md](BOOT_RECOVERY.md).
 
 ## Existing boot-vector memory window
 
