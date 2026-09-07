@@ -11,8 +11,8 @@ the runtime with identical observations. The next stop is CACHE18 at 0x886023d8,
 effective K0 address 0x88000044. The documented command repeats byte for byte.
 [Physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve both captures;
 module lists and free memory matched before and after both probes unloaded.
-The focused CPU/memory/checkpoint/native-boot tests pass; full regression is
-running after this integration (the prior baseline passed all 71 active tests).
+All 71 active runtime tests pass after this integration (97.30 seconds);
+the added canonical CACHE14 frontier regression also reproduces two identical runs.
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
 The approved priority is interpreter-first real firmware integration, followed
