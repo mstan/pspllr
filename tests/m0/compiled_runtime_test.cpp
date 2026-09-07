@@ -511,6 +511,8 @@ bool same_architectural_state(const pcpu::CpuState& left,
          same_prefix(left.vfpu.destination_prefix,
                      right.vfpu.destination_prefix) &&
          left.pending_exception == right.pending_exception &&
+         left.count_active_cycles_valid == right.count_active_cycles_valid &&
+         left.count_active_cycles == right.count_active_cycles &&
          left.retired_cycles == right.retired_cycles &&
          left.next_event_deadline == right.next_event_deadline &&
          left.runnable == right.runnable &&
@@ -1227,6 +1229,7 @@ void fetch_precedes_decode_and_gate() {
   // HW-CACHE-001/-002. Compiled entry must deopt/replay it, not retire its
   // linear metadata row without the barrier.
   constexpr std::uint32_t kCacheRequiresReplay = 0xbc080000U;
+  constexpr std::uint32_t kMfc0CountRequiresReplay = 0x40024800U;
   pcpu::InstructionTiming timing;
 
   const auto reject_equal_after_fetch = [&](const std::uint32_t word,
@@ -1253,6 +1256,8 @@ void fetch_precedes_decode_and_gate() {
   reject_equal_after_fetch(kUnknown, "unknown instruction");
   reject_equal_after_fetch(kCacheRequiresReplay,
                            "CACHE requiring interpreter replay");
+  reject_equal_after_fetch(kMfc0CountRequiresReplay,
+                           "mfc0_count requiring interpreter replay");
 
   auto mismatch_state = state_at(0x6500U);
   const auto mismatch_before = mismatch_state;
@@ -5882,6 +5887,24 @@ void authoritative_dispatch_classification_tests() {
             reentrant_state.pc == kPc &&
             reentrant_state.retired_cycles == 0U,
         "reentrant classification exposed staged effects");
+
+  TestMemory active_clock_memory;
+  active_clock_memory.words[kPc] = kStore;
+  auto active_clock_state = state_at(kPc);
+  active_clock_state.count_active_cycles_valid = true;
+  active_clock_state.count_active_cycles = 4U;
+  const auto active_clock_before = active_clock_state;
+  PspCompiledRuntime active_clock_runtime(active_clock_state,
+                                          active_clock_memory, timing, 1U);
+  block = block_for(active_clock_state);
+  check(psprecomp_compiled_enter(&active_clock_runtime, &block, &output) == 0,
+        "active Count-bound state entered compiled runtime");
+  expect_reason(output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                "active Count-bound compiled refusal");
+  check(active_clock_memory.dispatch_begin_count == 0U &&
+            active_clock_memory.fetch_count == 0U &&
+            same_architectural_state(active_clock_state, active_clock_before),
+        "active Count-bound compiled refusal reached memory or changed state");
 
   TestMemory core_memory;
   core_memory.words[kPc] = kStore;

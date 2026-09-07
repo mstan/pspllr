@@ -3,33 +3,36 @@
 Static recompilation of PSP Allegrex software with real firmware as the LLE
 operating system. The active recovery sequence is [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
 
-**2026-09-07: real firmware passes LoadCore's instruction-cache clear and
-reaches 12,794,644 instructions.** The current stop is `MFC0 a0, Count` at
-`0x8801d8cc`, word `0x40044800`, inside `sceKernelCreateModule`. No XMB frame
-exists. SysMem has completed the bounded startup sequence and reboot has
-completed 16 KIRK transactions, including LoadCore's compressed payload.
+**2026-09-07: real firmware reaches ExceptionManager initialization after
+13,045,718 instructions.** The current stop is `CTC0 zero, control25` at
+`0x88021924`, word `0x40c0c800`. Main active/elapsed cycles are `13,317,556`;
+24 KIRK transactions have completed. No XMB frame exists. The public Count-on
+command repeats both its report and execution identity byte for byte.
 
-Commit `de049c9` admits CACHE4 through the opt-in
-`psp-1000-hw-cache4-20260907` profile. Root independently reviewed the
-GPT-5.5/high implementation, replayed all 64 physical trials against runtime
-memory, reproduced the original LoadCore rejection with the profile absent,
-and passed all 78 active CTests. The public PowerShell command repeats its
-report byte for byte. The command, input assumptions and hashes are in
-[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
+The [physical Count/activity captures](docs/CP0_COUNT_RESULTS.md) distinguish
+Main CPU activity from elapsed idle time. The caller sleeps while a second
+owned thread runs: Count advances about 2.21 million ticks during each 10 ms
+interval, versus 15,924..45,646 without that worker. Probe source/evidence is
+committed in `c90a713`; the PSP is restored to its original module/free-memory
+state.
 
-The [physical Count capture](docs/CP0_COUNT_RESULTS.md) is complete. At the
-queried 222/111 MHz CPU/bus setting, adjacent reads advance by one, and the
-bounded busy loop advances by `5*N+1`. Thread delays advance Count far less
-than an always-running 222 MHz elapsed clock. The initial elapsed-clock design
-is rejected. Next: distinguish Main active CPU clock progress from elapsed
-scheduler time, validate the across-thread activity case, and preserve the
-measured timing versus uncalibrated instruction-cost boundary explicitly.
+The runtime uses an explicit interpreter-only active-clock profile,
+seed and provenance. Measured Count/NOP spacing and the busy-loop `5*N+1`
+delta are reproduced; backward-taken BNE cost3/base1 elsewhere is explicitly
+uncalibrated functional timing. Seed `0x4b1e58f0` is a live sample projected onto
+the supplied handoff epoch, not measured boot/reset state. Clock/timing bindings
+survive resumed execution; compiled Count-bound execution rejects.
 
-Commit `c50b2c8` prepares pure, unbound clock arithmetic and a regression for
-the current Count stop. Root reproduced the unit and registered firmware
-regression, and checked arithmetic against 20,324 independent big-integer
-cases. This does not admit Count into boot. Reset Count, writes, Compare and
-timer IRQs remain unresolved; `beads-tud.9.2` owns the reached boundary.
+Root independently rebuilt and reviewed the probes and runtime, reproduced
+focused tests and both canonical runs, and preserved the Count-off report
+`a53db980...`. All 81 active checks pass across the broad suite and focused reruns, including
+the new ExceptionManager control25 frontier regression. Three old Count metadata
+expectations were corrected; compiled Count reads and Count writes still reject.
+The command, artifacts and assumptions are in [BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md).
+`beads-tud.9.2` owns Count integration; `beads-tud.9.3` now owns the reached
+ExceptionManager control-bank initialization. Kernel services remain guest
+firmware operations. Reset Count, writes, Compare, timer IRQs and complete
+instruction timing remain unresolved.
 
 The startup profile remains source-compatible partial modeling: initial
 register48 is unknown until firmware writes one, and wider controller effects

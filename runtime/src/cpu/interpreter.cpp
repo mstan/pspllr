@@ -217,6 +217,7 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMfc0Epc:
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
+    case allegrex::InstructionId::kMfc0Count:
     case allegrex::InstructionId::kMfc0Cpuid:
     case allegrex::InstructionId::kCfc0:
     case allegrex::InstructionId::kCtc0:
@@ -393,7 +394,9 @@ StepResult Interpreter::admit_interrupt(CpuState& state) const {
   return result;
 }
 
-StepResult Interpreter::step(CpuState& state, Memory& memory) const {
+StepResult Interpreter::step(
+    CpuState& state, Memory& memory,
+    const CountClockReadContext* count_clock) const {
   std::uint32_t word = 0U;
   MemoryFault memory_fault;
   if (!state.effective_privilege().has_value()) {
@@ -408,7 +411,7 @@ StepResult Interpreter::step(CpuState& state, Memory& memory) const {
     return execute_fetch_failure(state, memory_fault.kind);
   }
 
-  return execute_fetched(state, memory, word);
+  return execute_fetched(state, memory, word, count_clock);
 }
 
 StepResult Interpreter::execute_fetch_failure(
@@ -419,8 +422,9 @@ StepResult Interpreter::execute_fetch_failure(
   return address_exception(state, code, 0U, state.pc, nullptr);
 }
 
-StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
-                                        const std::uint32_t word) const {
+StepResult Interpreter::execute_fetched(
+    CpuState& state, Memory& memory, const std::uint32_t word,
+    const CountClockReadContext* count_clock) const {
   MemoryFault memory_fault;
   const auto decoded =
       allegrex::decode(word, state.profile(), decode_context(state));
@@ -542,6 +546,58 @@ StepResult Interpreter::execute_fetched(CpuState& state, Memory& memory,
         state.interrupt_control_valid = true;
         state.interrupt_control_enabled = value != 0U;
       }
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMfc0Count: {
+      if (state.core != CoreId::Main) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mfc0_count is currently admitted only for the Main core",
+                     decoded.diagnostic);
+      }
+      if (state.effective_privilege() != PrivilegeMode::Kernel) {
+        return fault(
+            state, FaultKind::UnimplementedInstruction, word, state.pc,
+            "mfc0_count requires effective kernel privilege",
+            decoded.diagnostic);
+      }
+      if (count_clock == nullptr || count_clock->clock == nullptr ||
+          !count_clock->clock->available()) {
+        auto diagnostic = decoded.diagnostic;
+        diagnostic.message =
+            "instruction 'mfc0_count' is recognized but has no executable semantics";
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     diagnostic.message, diagnostic);
+      }
+      if (!state.count_active_cycles_valid) {
+        return fault(
+            state, FaultKind::InvalidCpuState, word, state.pc,
+            "mfc0_count requires valid Main active-cycle state",
+            decoded.diagnostic);
+      }
+      if (count_clock->active_cycle != state.count_active_cycles) {
+        return fault(
+            state, FaultKind::InvalidCpuState, word, state.pc,
+            "mfc0_count Count context does not match active-cycle state",
+            decoded.diagnostic);
+      }
+      const auto read =
+          count_clock->clock->read_count32(state.core, count_clock->active_cycle);
+      if (!read.ok()) {
+        const char* message = "mfc0_count Count clock read failed";
+        if (read.status == CountClockReadStatus::BeforeEpoch) {
+          message = "mfc0_count active cycle is before the Count clock seed epoch";
+        } else if (read.status == CountClockReadStatus::UnsupportedCore) {
+          message = "mfc0_count Count clock rejected the executing core";
+        } else if (read.status == CountClockReadStatus::Unavailable) {
+          message =
+              "instruction 'mfc0_count' is recognized but has no executable semantics";
+        }
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     message, decoded.diagnostic);
+      }
+      const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+      state.write_gpr(gpr, read.count);
       linear_advance(state, old_next_pc);
       break;
     }

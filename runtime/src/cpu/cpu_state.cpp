@@ -160,6 +160,8 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          same_prefix(left.vfpu.destination_prefix,
                      right.vfpu.destination_prefix) &&
          left.pending_exception == right.pending_exception &&
+         left.count_active_cycles_valid == right.count_active_cycles_valid &&
+         left.count_active_cycles == right.count_active_cycles &&
          left.retired_cycles == right.retired_cycles &&
          left.next_event_deadline == right.next_event_deadline &&
          left.runnable == right.runnable &&

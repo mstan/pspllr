@@ -464,7 +464,8 @@ void expect_main_block_rejection(
         "invalid general Main block unexpectedly emitted C: " +
             request.identity.symbol_stem);
   check(result.status == status,
-        "invalid general Main block returned the wrong status");
+        "invalid general Main block returned the wrong status: " +
+            result.diagnostic.message);
   check(result.source.empty(),
         "failed general Main-block emission exposed partial C source");
   check(result.diagnostic.message.find(diagnostic_fragment) !=
@@ -1106,7 +1107,9 @@ void test_general_main_block_emitter() {
           {direct_jal(0x08809000U), row.word},
           "general_inline_integer_delay"));
       check(delay.succeeded(),
-            "an inline integer row was refused as a safe delay slot");
+            std::string(row.diagnostic) +
+                " was refused as a safe delay slot: " +
+                delay.diagnostic.message);
     }
     constexpr std::uint32_t kAddi = UINT32_C(0x2042ffff);  // addi v0,at,-1
     const auto addi_body = precomp::emit_main_block_c(
@@ -1548,8 +1551,14 @@ void test_general_main_block_emitter() {
   expect_main_block_rejection(
       main_block_request({0xffffffffU}, "general_decode_reject"),
       precomp::CEmitStatus::DecodeRejected, "decode rejected");
+  // MFC0 Count is executable in the interpreter when a guest-clock seed exists,
+  // but the C emitter deliberately has no compiled lowering for it.
   expect_main_block_rejection(
-      main_block_request({0x40024800U}, "general_gate_reject"),
+      main_block_request({0x40024800U}, "general_mfc0_count_reject"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "outside the general Main block slice");
+  expect_main_block_rejection(
+      main_block_request({0x40824800U}, "general_mtc0_count_gate_reject"),
       precomp::CEmitStatus::DecodeRejected, "canonical decode gate");
   const auto sll_result = precomp::emit_main_block_c(
       main_block_request({sll(7U, 2U, 10U)}, "general_sll"));

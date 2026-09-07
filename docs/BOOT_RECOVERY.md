@@ -20,7 +20,58 @@ derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
 their exact unresolved behavior; compilation coverage and optimization do not
 hold interpreter machine integration.
 
-## Latest checkpoint: LoadCore reads CP0 Count (2026-09-07)
+## Latest checkpoint: ExceptionManager control initialization (2026-09-07)
+
+The interpreter executes **13,045,718 firmware instructions**, then stops at
+`CTC0 zero, control25`, PC `0x88021924`, word `0x40c0c800`. Main active and
+elapsed cycles both equal `13,317,556` at this frontier. The word matches file
+offset `0x5e4` of `exceptionman.prx` (4,006 bytes, SHA-256
+`0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83`),
+loaded at `0x88021400`. uOFW `exceptions.c:ExcepManInit` clears control25 after
+building the exception-handler pool. This is actual guest kernel execution;
+no XMB frame exists yet.
+
+The opt-in `psp-1000-main-active-count-functional-v1` profile advances Count
+from Main active CPU cycles across guest threads. The [two physical captures](CP0_COUNT_RESULTS.md)
+support distinguishing that domain from elapsed idle time. Count/NOP spacing
+and the bounded busy-loop `5*N+1` timing are reproduced. Taken backward BNE
+cost3/base1 elsewhere remains a functional extrapolation; other instruction
+costs, exact halt gating and clock changes are uncalibrated. The seed below is
+explicit compatibility input at handoff active-cycle epoch zero, not a boot
+or reset measurement. Compare, Count writes, timer IRQs and ME remain open.
+
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -OutputDirectory build-recovery/boot-count-root
+```
+
+Two runs produced byte-identical `last_run_report.json` and `run-identity.json`.
+Report SHA-256 is
+`0f5cf30ea8786e39164622eab7e427dbab840a3062db1e09d32caf2aaaedd39a`;
+native executable SHA-256 is
+`8d0d5cee1dcb683d73abe30b072734250508dbb5ef09b68880703b58cb631e24`.
+Both identities record source revision `376bc9c` with working changes.
+The command returns a fault status and saves the report and input/evidence
+records; it does not display a frame.
+
+KIRK has completed 24 scheduled transactions. The last CMD1 reads physical
+`0x0880f200` and writes `0x0880f1c0`: input 2,656 bytes, SHA-256
+`0c5d1f48d5d85b3c932c2c0d57c8246bceec8ddb713a8ec8dbf692956ec68d6f`;
+output 2,379 bytes, SHA-256
+`72b39eff176cc0093fcba4b9c11e381eec54a8c36e70a517b0db2edc505a4169`.
+This identifies the compressed CMD1 result, not the whole loaded ELF.
+
+Root reproduced the focused runtime tests and original Count-off canonical
+report. The broad run passed 77/80 active tests in 163.47 seconds; three stale
+Count metadata expectations were corrected and independently rerun successfully.
+The new `psprecomp-boot-loadcore-count-on-ctc0-frontier` regression also passed
+(40.75 seconds), pinning this stop and the repeated report/identity. All 81
+active checks pass across those runs; the manual hardware matrix stays disabled.
+No emitter implementation changed, and both compiled Count reads and Count
+writes retain explicit rejection coverage.
+`beads-tud.9.3` tracks the next control-bank boundary. Control25 (profiler base)
+and data25 (exception entry) are distinct registers and must remain distinct.
+
+## Preserved Count-off checkpoint: LoadCore reads Count (2026-09-07)
 
 The actual firmware reaches **12,794,644 steps** and stops at `MFC0 a0, Count`,
 word `0x40044800`, PC `0x8801d8cc`. This is `sceKernelCreateModule`: firmware has
@@ -84,9 +135,8 @@ timer IRQs are still unqualified.
 Commit `c50b2c8` adds unbound arithmetic over an explicitly supplied clock
 domain and CTest `psprecomp-boot-loadcore-count-frontier`. Root independently
 reproduced both new registered tests (25.48 seconds) and compared the arithmetic
-with 20,324 Python big-integer oracle cases. The runtime still rejects Count;
-no value is substituted to move the firmware forward. Active CPU clock
-integration and a bounded across-thread activity capture are the next work.
+with 20,324 Python big-integer oracle cases. That Count-off regression remains intact. The current opt-in active-clock
+profile and across-thread evidence are documented above.
 
 ### Preserved CACHE4-off checkpoint
 
@@ -377,7 +427,8 @@ Original module files are intact.
 The current command executes real SysMem and enters LoadCore, with 16 KIRK
 transactions completed. The latest checkpoint above is the active boundary;
 earlier CACHE14/CACHE18 and controller stops remain regression evidence. The
-physical CACHE4 capture is implemented; CP0 Count is the next reached boundary.
+physical CACHE4 and Count profiles are implemented; ExceptionManager control
+initialization is the current reached boundary.
 Explicit compatibility inputs, including the [BFC seed/scratch window](KIRK_BOOT_SEED_RESEARCH.md),
 retain their documented assumptions. No frame or completed kernel boot exists.
 

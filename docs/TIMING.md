@@ -31,12 +31,30 @@ horizon rejects events scheduled before any already-retired CPU timeline, and
 event delivery requires a semantic hook so it cannot silently disappear.
 An optional pre-instruction boundary can stop a selected core before effects;
 the bare-metal PRX harness uses it to halt on unresolved import stubs.
-The current instruction-cost source charges one cycle for every executable row
-in the bound slice documented by `EXECUTION_MODEL.md`; it is deterministic
-scaffolding, not a PSP performance or device
-timing claim. Shared-memory handoffs, backward-branch yields, device deadlines,
-clock changes, and the complete cross-CPU resynchronization policy above remain
-open.
+The default instruction-cost source charges one cycle per executable row.
+The opt-in interpreter profile `psp-1000-main-active-count-functional-v1`
+charges a retired, taken backward Main BNE three cycles and all other rows
+one. This reproduces the captured Count/NOP spacing and busy-loop `5*N+1`
+delta; assigning those costs to other firmware execution is an explicit
+functional extrapolation, not a complete PSP timing or performance claim.
+
+CP0 Count has a separate Main active-cycle accumulator. Main CPU work advances
+it across guest thread switches; elapsed event/idle catch-up and ME work do
+not. [Physical Count/activity captures](CP0_COUNT_RESULTS.md) support this
+separation at the queried 222/111 MHz CPU/bus setting. They do not establish
+exact HALT gating, arbitrary instruction costs, or clock-change behavior.
+The scheduler still uses the common elapsed guest-cycle ruler for ordering;
+Count is projected from the explicit active domain, never host wall time.
+
+Admission requires a named profile, explicit 32-bit seed, and seed provenance.
+Epoch zero denotes the supplied handoff input, not a measured reset. Clock
+profile, timing profile and active-cycle progress remain bound across resumed
+runs; omitted/replaced bindings and rollbacks reject before CPU effects.
+Checkpoint comparison includes active state and the Count clock profile.
+Count-bound compiled dispatch rejects until compiled accounting is qualified.
+
+Shared-memory handoffs, backward-branch yields, device deadlines, clock changes,
+and the complete cross-CPU resynchronization policy above remain open.
 
 Count/Compare, CPU-clock, device, display, and ME timing questions are queued
 as `HW-TIME-001`, `HW-INTC-001`, `HW-ME-003`, `HW-DMA-001`,

@@ -1,6 +1,7 @@
 #include "boot_memory_controller.hpp"
 #include "boot_peripherals.hpp"
 #include "cpu_state.hpp"
+#include "guest_clock.hpp"
 #include "interpreter.hpp"
 #include "kirk_device.hpp"
 #include "machine_memory.hpp"
@@ -171,6 +172,9 @@ struct Handoff final {
   std::string config_evidence;
   std::optional<std::uint32_t> cp0_register24;
   std::string cp0_register24_evidence;
+  std::optional<std::uint32_t> count_seed;
+  std::string count_clock_profile;
+  std::string count_seed_evidence;
   std::optional<std::uint32_t> ram_configuration;
   std::string ram_configuration_evidence;
   std::optional<bool> interrupt_control;
@@ -282,6 +286,17 @@ void read_handoff(const fs::path& path, Handoff& result) {
       result.cp0_register24 = word(value);
       if (result.cp0_register24_evidence.empty()) {
         throw std::runtime_error("missing CP0 register 24 seed evidence");
+      }
+    } else if (key == "count_clock" && !result.count_seed.has_value()) {
+      std::string value;
+      fields >> std::quoted(result.count_clock_profile) >> value
+             >> std::quoted(result.count_seed_evidence);
+      result.count_seed = word(value);
+      if (result.count_clock_profile !=
+              "psp-1000-main-active-count-functional-v1" ||
+          result.count_seed_evidence.find_first_not_of(" \t\r\n") ==
+              std::string::npos) {
+        throw std::runtime_error("unsupported Count clock profile or missing seed evidence");
       }
     } else if (key == "cache14_profile" && result.cache14_profile.empty()) {
       fields >> std::quoted(result.cache14_profile);
@@ -622,7 +637,12 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
         << ",\"valid\":" << (prefix.valid ? "true" : "false")
         << ",\"pending\":" << (prefix.pending ? "true" : "false") << '}';
   }
-  out << "]},\"provenance\":{\"module\":" << json_string(state.provenance.module)
+  out << "]}";
+  if (state.count_active_cycles_valid) {
+    out << ",\"count_active_cycles_valid\":true,\"count_active_cycles\":"
+        << state.count_active_cycles;
+  }
+  out << ",\"provenance\":{\"module\":" << json_string(state.provenance.module)
       << ",\"segment\":" << json_string(state.provenance.segment)
       << ",\"edge\":" << json_string(state.provenance.edge)
       << ",\"image_sha256\":" << json_string(state.provenance.post_relocation_digest)
@@ -950,7 +970,29 @@ int run(Handoff handoff, const fs::path& output,
   if (!memory.seal_installation(owner)) throw std::runtime_error("could not seal boot installation");
   ObservedMemory observed(memory);
   cpu::Interpreter interpreter;
-  cpu::InstructionTiming timing;
+  constexpr const char* count_clock_evidence =
+      "HW-CP0-COUNT-001-20260907; raw SHA256 "
+      "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8; "
+      "HW-CP0-COUNT-ACTIVITY-001-20260907 raw SHA256 "
+      "5329208d05e10245e8530bfa35fee36fac8c07473d8d404c3839fe21d0f92888; "
+      "Main CPU activity across guest threads; elapsed idle time is not charged; "
+      "measured Count/NOP "
+      "spacing and busy-loop 5*N+1; taken backward BNE cost3/base1 is a "
+      "functional extrapolation from that loop, other instruction costs remain "
+      "uncalibrated; queried CPU222/bus111 MHz; no reset, clock-change, "
+      "Count-write, Compare, timer-IRQ, user or ME qualification";
+  std::optional<cpu::CountClock> count_clock;
+  if (handoff.count_seed.has_value()) {
+    count_clock.emplace(cpu::CountClockProfile{
+        *handoff.count_seed, 0U, 1U, 1U, handoff.count_clock_profile,
+        std::string(count_clock_evidence) + "; explicit seed: " +
+            handoff.count_seed_evidence});
+    main.count_active_cycles_valid = true;
+    main.count_active_cycles = 0U;
+  }
+  const auto timing = count_clock.has_value()
+                          ? cpu::InstructionTiming::main_active_count_leaf_loop()
+                          : cpu::InstructionTiming::fixed_one();
   std::deque<Trace> trace;
   std::size_t retired = 0U;
   std::uint64_t attempts = 0U;
@@ -967,7 +1009,9 @@ int run(Handoff handoff, const fs::path& output,
     record.sequence = attempts++;
     record.before = main;
     observed.accesses.clear();
-    const auto summary = scheduler.run(main, me, observed, interpreter, 1U, timing, kirk);
+    const auto summary = scheduler.run(main, me, observed, interpreter, 1U,
+                                       timing, kirk, nullptr,
+                                       count_clock ? &*count_clock : nullptr);
     retired += summary.instructions;
     delivered_events += summary.events;
     record.accesses = std::move(observed.accesses);
@@ -1010,6 +1054,16 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.cp0_register24.has_value()) {
     report << ",\"cp0_register24_seed\":" << hex32(*handoff.cp0_register24)
            << ",\"cp0_register24_evidence\":" << json_string(handoff.cp0_register24_evidence);
+  }
+  if (count_clock.has_value()) {
+    report << ",\"count_clock_profile\":" << json_string(handoff.count_clock_profile)
+           << ",\"count_seed\":" << hex32(*handoff.count_seed)
+           << ",\"count_seed_evidence\":" << json_string(handoff.count_seed_evidence)
+           << ",\"count_seed_active_cycle\":0"
+           << ",\"count_ticks_per_active_cycle_numerator\":1"
+           << ",\"count_ticks_per_active_cycle_denominator\":1"
+           << ",\"count_clock_evidence\":" << json_string(count_clock_evidence)
+           << ",\"count_active_cycles\":" << main.count_active_cycles;
   }
   if (!handoff.cache14_profile.empty()) {
     report << ",\"cache14_profile\":" << json_string(handoff.cache14_profile)

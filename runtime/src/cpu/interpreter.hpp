@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cpu_state.hpp"
+#include "guest_clock.hpp"
 
 #include <array>
 #include <cstdint>
@@ -12,6 +13,11 @@ struct PspCompiledRuntime;
 namespace psprecomp::cpu {
 
 class CooperativeScheduler;
+
+struct CountClockReadContext final {
+  const CountClock* clock{};
+  std::uint64_t active_cycle{};
+};
 
 enum class MemoryFaultKind : std::uint8_t { AddressError, BusError };
 
@@ -307,7 +313,9 @@ class Interpreter final {
       const CpuState& state) const noexcept;
   [[nodiscard]] bool interrupt_eligible(
       const CpuState& state) const noexcept;
-  [[nodiscard]] StepResult step(CpuState& state, Memory& memory) const;
+  [[nodiscard]] StepResult step(
+      CpuState& state, Memory& memory,
+      const CountClockReadContext* count_clock = nullptr) const;
 
  private:
   friend class CooperativeScheduler;
@@ -315,8 +323,9 @@ class Interpreter final {
   [[nodiscard]] StepResult admit_interrupt(CpuState& state) const;
   [[nodiscard]] StepResult execute_fetch_failure(
       CpuState& state, MemoryFaultKind kind) const;
-  [[nodiscard]] StepResult execute_fetched(CpuState& state, Memory& memory,
-                                           std::uint32_t word) const;
+  [[nodiscard]] StepResult execute_fetched(
+      CpuState& state, Memory& memory, std::uint32_t word,
+      const CountClockReadContext* count_clock = nullptr) const;
 };
 
 }  // namespace psprecomp::cpu

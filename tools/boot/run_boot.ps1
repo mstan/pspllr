@@ -25,6 +25,10 @@ param(
     [string]$IcacheIndexProfile = "",
     [ValidateSet("", "psp-1000-hw-cache4-20260907")]
     [string]$Cache4Profile = "",
+    [ValidateSet("", "psp-1000-main-active-count-functional-v1")]
+    [string]$CountClockProfile = "",
+    [string]$CountSeed = "",
+    [string]$CountSeedEvidence = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -129,6 +133,14 @@ if (-not [string]::IsNullOrWhiteSpace($Cache4Profile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache18Profile)) {
     $argsList += @("--cache18-profile", $Cache18Profile)
+}
+if ($CountClockProfile -or $CountSeed -or $CountSeedEvidence) {
+    if (-not ($CountClockProfile -and $CountSeed -and $CountSeedEvidence)) {
+        throw "CountClockProfile, CountSeed, and CountSeedEvidence must be supplied together."
+    }
+    $argsList += @("--count-clock-profile", $CountClockProfile,
+                   "--count-seed", $CountSeed,
+                   "--count-seed-evidence", $CountSeedEvidence)
 }
 if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
     $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))

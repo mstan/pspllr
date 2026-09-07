@@ -394,6 +394,68 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(report["main"]["pc"], "0x08000018")
                     self.assertNotIn("cache18_profile", report)
 
+    def test_count_clock_replays_busy_loop_with_explicit_seed(self) -> None:
+        # The captured leaf between MFC0 reads is SW/MOVE and 1000 iterations
+        # of ADDIU/BNEZ/NOP. Its measured delta is 5001, versus 3003 retired
+        # instructions. This crosses parser, scheduler, interpreter and report.
+        payload = guest_words(
+            0x3C040801, 0x240503E8, 0x40084800, 0xAC880018,
+            0x00A04825, 0x2529FFFF, 0x1520FFFE, 0x00000000,
+            0x400A4800, 0xAC8A0024, 0x00000000)
+        profile = "psp-1000-main-active-count-functional-v1"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest)
+            boundary = 'stop_before 0x08000028 "after Count loop"'
+            for seed in (0, 0xFFFFFFFF):
+                with self.subTest(seed=seed):
+                    record = f'count_clock "{profile}" 0x{seed:08x} "synthetic test epoch, not reset"'
+                    previous = None
+                    for _ in range(2):
+                        completed, output = self.invoke(
+                            root, self.manifest([image], extra=[record, boundary]), 10000)
+                        self.assertEqual(completed.returncode, 2, completed.stderr)
+                        report_bytes = (output / "last_run_report.json").read_bytes()
+                        report = json.loads(report_bytes)
+                        self.assertEqual(report["stop_reason"], "stop_before")
+                        self.assertEqual(report["retired_instructions"], 3007)
+                        self.assertEqual(report["main"]["gpr"][8], f"0x{(seed + 2) & 0xFFFFFFFF:08x}")
+                        self.assertEqual(report["main"]["gpr"][10], f"0x{(seed + 5003) & 0xFFFFFFFF:08x}")
+                        self.assertEqual(report["main"]["cycle"], 5005)
+                        self.assertEqual(report["main"]["count_active_cycles"], 5005)
+                        self.assertTrue(report["main"]["count_active_cycles_valid"])
+                        self.assertEqual(report["count_clock_profile"], profile)
+                        self.assertEqual(report["count_seed"], f"0x{seed:08x}")
+                        self.assertIn("uncalibrated", report["count_clock_evidence"])
+                        if previous is not None:
+                            self.assertEqual(report_bytes, previous)
+                        previous = report_bytes
+            completed, output = self.invoke(root, self.manifest([image]), 10000)
+            report = json.loads((output / "last_run_report.json").read_bytes())
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            self.assertEqual(report["retired_instructions"], 2)
+            self.assertEqual(report["first_failure"]["word"], "0x40084800")
+            self.assertNotIn("count_clock_profile", report)
+            self.assertNotIn("count_active_cycles", report["main"])
+            valid = f'count_clock "{profile}" 0 "synthetic epoch"'
+            invalid_records = [
+                [f'count_clock "{profile}" 0 ""'],
+                [f'count_clock "{profile}" 0 "   "'],
+                [f'count_clock "{profile}" 0x100000000 "overflow"'],
+                ['count_clock "unknown" 0 "test"'],
+                ['count_clock "" 0 "test"'],
+                [f'count_clock "{profile}"'],
+                [valid + ' trailing'],
+                [valid, valid],
+            ]
+            for extra in invalid_records:
+                with self.subTest(extra=extra):
+                    completed, output = self.invoke(root, self.manifest([image], extra=extra), 1)
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    report = json.loads((output / "last_run_report.json").read_bytes())
+                    self.assertEqual(report["stop_reason"], "input_rejected")
+
     def test_config_read_requires_explicit_seed(self) -> None:
         payload = guest_words(0x40088000, 0)
         with tempfile.TemporaryDirectory() as directory:

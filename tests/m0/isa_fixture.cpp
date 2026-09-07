@@ -259,25 +259,25 @@ int main() {
     const auto mfc = decode_main(0x40020000u | (rd << 11U));
     const auto mtc = decode_main(0x40820000u | (rd << 11U));
     const bool executable_read =
-        rd == 12U || rd == 13U || rd == 14U || rd == 16U || rd == 22U ||
-        rd == 24U || rd == 25U || rd == 30U;
-    const bool blocked_read = rd == 9U;
+        rd == 9U || rd == 12U || rd == 13U || rd == 14U || rd == 16U ||
+        rd == 22U || rd == 24U || rd == 25U || rd == 30U;
+    const bool count_read = rd == 9U;
     const bool executable_write =
         rd == 12U || rd == 14U || rd == 28U || rd == 29U || rd == 30U;
     const bool blocked_write =
         rd == 9U || rd == 13U || rd == 25U;
-    check(mfc.status == (executable_read || blocked_read
+    check(mfc.status == (executable_read
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown) &&
               mtc.status == (executable_write || blocked_write
                             ? DecodeStatus::kDecoded
                             : DecodeStatus::kUnknown),
           "exact CP0 RD classification admitted a broad register row");
-    if (blocked_read) {
+    if (count_read) {
       check(mfc.instruction->readiness ==
-                    ExecutionReadiness::kRecognizedUnimplemented &&
-                !execution_gate(mfc, gate_diagnostic),
-            "blocked MFC0 Count passed the execution gate");
+                    ExecutionReadiness::kExecutable &&
+                execution_gate(mfc, gate_diagnostic),
+            "MFC0 Count failed the interpreter execution gate");
     }
     if (blocked_write) {
       check(mtc.instruction->readiness ==

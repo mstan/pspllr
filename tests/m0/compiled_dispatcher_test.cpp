@@ -2217,6 +2217,58 @@ void test_interpreter_miss_fault_keeps_fault_status() {
           "interpreter miss fault was hidden by its halted topology");
 }
 
+void require_count_bound_preflight_refuses_without_effects(
+    Fixture& fixture, const char* const message) {
+  const auto main_before = fixture.main;
+  const auto media_before = fixture.media_engine;
+  const auto words_before = fixture.memory.words;
+  fixture.memory.dispatch_enabled = true;
+  fixture.memory.capture_enabled = true;
+  fixture.main.count_active_cycles_valid = true;
+  fixture.main.count_active_cycles = 0x1234U;
+  const auto expected_main = fixture.main;
+  const auto expected_media = fixture.media_engine;
+
+  const auto result = fixture.dispatcher.run(
+      fixture.main, fixture.media_engine, fixture.memory, fixture.interpreter,
+      fixture.scheduler, 1U, fixture.timing);
+  require(result.reason == pdispatch::CompiledDispatchStopReason::InvalidTopology,
+          message);
+  require(result.instructions == 0U && result.events == 0U &&
+              result.interrupts == 0U && result.cycle == 0U,
+          "Count-bound preflight advanced dispatcher summary state");
+  require(result.selection_status == pdispatch::CompiledSelectionStatus::NoEntry &&
+              result.implementation_id == 0U,
+          "Count-bound preflight selected compiled code");
+  require(fixture.program.calls == 0U && fixture.memory.fetches == 0U &&
+              fixture.memory.loads == 0U && fixture.memory.stores == 0U &&
+              fixture.memory.release_attempts == 0U &&
+              fixture.memory.accepted_fetches == 0U &&
+              fixture.memory.abandoned_fetches == 0U &&
+              fixture.memory.barrier_reasons.empty() &&
+              fixture.memory.active_owner == nullptr &&
+              !fixture.memory.capture_pending,
+          "Count-bound preflight touched program or memory");
+  require(pcpu::same_cpu_state(fixture.main, expected_main) &&
+              pcpu::same_cpu_state(fixture.media_engine, expected_media) &&
+              fixture.memory.words == words_before,
+          "Count-bound preflight mutated CPU or backing memory");
+  require(!pcpu::same_cpu_state(main_before, fixture.main) &&
+              pcpu::same_cpu_state(media_before, fixture.media_engine),
+          "Count-bound preflight test did not actually bind Count state");
+}
+
+void test_count_bound_state_is_interpreter_only() {
+  Fixture selected_entry(AdapterMode::OneInstruction);
+  require_count_bound_preflight_refuses_without_effects(
+      selected_entry, "Count-bound selected compiled entry was accepted");
+
+  Fixture registry_miss(AdapterMode::OneInstruction);
+  registry_miss.main.provenance.post_relocation_digest = "new-digest";
+  require_count_bound_preflight_refuses_without_effects(
+      registry_miss, "Count-bound registry miss fell through to scheduler");
+}
+
 void test_invalid_registry_state_is_not_a_fallback() {
   Fixture fixture(AdapterMode::OneInstruction);
   fixture.main.gpr[0] = 1U;
@@ -2455,6 +2507,7 @@ int main() {
   test_machine_memory_captured_fetch_fault_matches_interpreter();
   test_interpreter_miss_fault_keeps_fault_status();
   test_invalid_registry_state_is_not_a_fallback();
+  test_count_bound_state_is_interpreter_only();
   test_safe_registry_nonmatches_fallback_exactly_once();
   test_budget_boundaries_still_pump_scheduler();
   test_program_binding_and_callable_lies_are_rejected();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cpu_state.hpp"
+#include "guest_clock.hpp"
 #include "machine_memory.hpp"
 
 #include <cstddef>
@@ -17,6 +18,7 @@ struct Checkpoint final {
   std::uint64_t cycle{};
   cpu::CpuState main{cpu::CoreId::Main};
   cpu::CpuState media_engine{cpu::CoreId::MediaEngine};
+  std::optional<cpu::CountClockProfile> count_clock_profile;
   memory::CosimMemoryCheckpoint memory;
 };
 
@@ -50,7 +52,8 @@ struct Comparison final {
 [[nodiscard]] Checkpoint make_checkpoint(
     std::uint64_t sequence, std::uint64_t cycle,
     const cpu::CpuState& main, const cpu::CpuState& media_engine,
-    const memory::MachineMemory& memory);
+    const memory::MachineMemory& memory,
+    const cpu::CountClock* count_clock = nullptr);
 
 // Pairs one interpreter checkpoint with one compiled checkpoint. Checkpoints
 // are admitted in that order, start at sequence zero, and advance by exactly

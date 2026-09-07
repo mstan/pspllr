@@ -38,6 +38,22 @@ PERSONALIZATION_XOR1_OFFSET = 0x12068
 PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 MEMORY_STARTUP_PROFILE = "sysmem-01g-no-extended-partitions-v1"
+COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
+COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
+COUNT_CLOCK_PROFILE_EVIDENCE = (
+    "HW-CP0-COUNT-001-20260907; explicit functional Main active-clock profile: "
+    "epoch 0, rate 1/1 Count tick per active functional CPU cycle, PSP-1000 observed "
+    "CPU 222 MHz / bus 111 MHz; base instruction cost 1 and backward taken BNE cost 3 "
+    "are extrapolated from one physical busy-loop leaf; other instruction costs remain "
+    "uncalibrated; elapsed idle/device time is not charged; cross-thread Main activity "
+    "supported by HW-CP0-COUNT-ACTIVITY-001-20260907 raw SHA256 "
+    "5329208d05e10245e8530bfa35fee36fac8c07473d8d404c3839fe21d0f92888"
+)
+COUNT_CLOCK_RATE = {
+    "ticks_per_active_cycle_numerator": 1,
+    "ticks_per_active_cycle_denominator": 1,
+}
+COUNT_CLOCK_FREQUENCY_OBSERVATION = {"cpu_mhz": 222, "bus_mhz": 111}
 MEMORY_STARTUP_EVIDENCE = (
     "source-compatible SysMem extSize==0 startup write BC000048=1; initial48 unknown; "
     "no extended partitions under locked 01g/32MiB profile; wider effects unqualified; "
@@ -634,6 +650,19 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         window = {"path": path.as_posix(), "size": size,
                   "sha256": hashlib.sha256(data).hexdigest(),
                   "profile_identity": window_profile, "evidence": window_evidence}
+    count_profile = getattr(args, "count_clock_profile", None)
+    count_seed_arg = getattr(args, "count_seed", None)
+    count_seed_evidence = getattr(args, "count_seed_evidence", None)
+    if count_profile not in (None, COUNT_CLOCK_PROFILE):
+        raise ValueError("unsupported Count clock profile")
+    if any(value is not None for value in (count_profile, count_seed_arg, count_seed_evidence)):
+        if count_profile is None or count_seed_arg is None or count_seed_evidence is None:
+            raise ValueError("Count clock profile, seed, and seed evidence must be supplied together")
+        if not count_seed_evidence.strip():
+            raise ValueError("Count seed evidence must be nonempty")
+        wire_string(count_seed_evidence)
+    count_seed = None if count_seed_arg is None else check_u32(count_seed_arg, "count-seed")
+
     if args.module_input == "personalized" and args.recipe != "reboot-producer":
         raise ValueError("--module-input personalized requires --recipe reboot-producer")
     if (getattr(args, "kirk_latency_cycles", None) is not None and
@@ -725,6 +754,21 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             "selector4 invalidates the least-recently-used valid resident I-cache line; "
             "repeated selector4 drains both resident ways; off-index state preserved; "
             "unmeasured tag/data/lock operations and K0/K1 operands remain unsupported")
+        write_json(evidence_path, record)
+    if count_seed is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             (f"count_clock {wire_string(COUNT_CLOCK_PROFILE)} {hex32(count_seed)} "
+                              f"{wire_string(count_seed_evidence)}\n").encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(count_clock_profile=COUNT_CLOCK_PROFILE,
+                      count_seed=hex32(count_seed),
+                      count_seed_evidence=count_seed_evidence,
+                      count_clock_input_epoch=0,
+                      count_clock_rate=COUNT_CLOCK_RATE,
+                      count_clock_frequency_observation=COUNT_CLOCK_FREQUENCY_OBSERVATION,
+                      count_clock_raw_sha256=COUNT_CLOCK_RAW_SHA256,
+                      count_clock_evidence=COUNT_CLOCK_PROFILE_EVIDENCE)
         write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
@@ -837,6 +881,12 @@ def main() -> int:
                         help="Admit the stage3-derived Main/kernel C/F memory-protection table profile")
     parser.add_argument("--memory-startup-profile", choices=[MEMORY_STARTUP_PROFILE],
                         help="Admit the explicit no-extended-partition controller startup profile")
+    parser.add_argument("--count-clock-profile", choices=[COUNT_CLOCK_PROFILE],
+                        help="Admit the explicit functional Main CP0 Count clock profile")
+    parser.add_argument("--count-seed", type=parse_int,
+                        help="Explicit CP0 Count seed word for the Count clock profile; 0 is valid")
+    parser.add_argument("--count-seed-evidence",
+                        help="Provenance for the explicit Count seed; required with --count-clock-profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -916,6 +966,12 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "memory_startup_profile" in evidence:
             for key in ("memory_startup_profile", "memory_startup_evidence"):
+                run_identity[key] = evidence[key]
+        if "count_clock_profile" in evidence:
+            for key in ("count_clock_profile", "count_seed", "count_seed_evidence",
+                        "count_clock_input_epoch", "count_clock_rate",
+                        "count_clock_frequency_observation", "count_clock_raw_sha256",
+                        "count_clock_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

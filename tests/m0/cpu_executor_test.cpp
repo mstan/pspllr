@@ -1,4 +1,5 @@
 #include "cpu_state.hpp"
+#include "guest_clock.hpp"
 #include "import_boundary.hpp"
 #include "interpreter.hpp"
 #include "machine_memory.hpp"
@@ -108,6 +109,10 @@ void test_exact_cpu_state_equality() {
 
   differs([](auto& state) { state.pending_exception = true; },
           "pending_exception");
+  differs([](auto& state) { state.count_active_cycles_valid = true; },
+          "count_active_cycles_valid");
+  differs([](auto& state) { state.count_active_cycles = 1U; },
+          "count_active_cycles");
   differs([](auto& state) { state.retired_cycles = 1U; }, "retired_cycles");
   differs([](auto& state) { state.next_event_deadline = 1U; },
           "next_event_deadline");
@@ -451,6 +456,13 @@ constexpr std::uint32_t addu(const std::uint8_t rd, const std::uint8_t rs,
 constexpr std::uint32_t beq(const std::uint8_t rs, const std::uint8_t rt,
                             const std::int16_t immediate) {
   return 0x10000000U | (static_cast<std::uint32_t>(rs) << 21U) |
+         (static_cast<std::uint32_t>(rt) << 16U) |
+         static_cast<std::uint16_t>(immediate);
+}
+
+constexpr std::uint32_t bne(const std::uint8_t rs, const std::uint8_t rt,
+                            const std::int16_t immediate) {
+  return 0x14000000U | (static_cast<std::uint32_t>(rs) << 21U) |
          (static_cast<std::uint32_t>(rt) << 16U) |
          static_cast<std::uint16_t>(immediate);
 }
@@ -1187,8 +1199,9 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 165U &&
+  check(executable == 166U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Count) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMfc0Register24) &&
@@ -6095,6 +6108,508 @@ void test_zero_budget_pumps_due_events() {
         "zero-budget scheduler run did not pump an already-due event");
 }
 
+
+pcpu::CountClock test_count_clock(const std::uint32_t seed = 0U,
+                                  const std::uint64_t epoch = 0U) {
+  return pcpu::CountClock(pcpu::CountClockProfile{
+      seed, epoch, 1U, 1U, "test-main-count-clock",
+      "synthetic unit-test profile; no PSP timing admission"});
+}
+
+constexpr std::uint32_t mfc0_count(const std::uint8_t rt) {
+  return cop0_move(false, rt, 9U);
+}
+
+void install_count_spacing(SparseMemory& memory, const std::uint32_t pc,
+                           const std::uint32_t spacing) {
+  memory.put_word(pc, mfc0_count(8U));
+  for (std::uint32_t index = 0U; index < spacing; ++index) {
+    memory.put_word(pc + 4U + index * 4U, 0U);
+  }
+  memory.put_word(pc + 4U + spacing * 4U, mfc0_count(9U));
+}
+
+void install_count_busy_leaf(SparseMemory& memory, const std::uint32_t pc) {
+  memory.put_word(pc, mfc0_count(8U));          // mfc0 t0,$9 Count
+  memory.put_word(pc + 4U, sw(8U, 4U, 24));     // sw t0,24(a0)
+  memory.put_word(pc + 8U, addu(9U, 5U, 0U));   // move t1,a1
+  memory.put_word(pc + 12U, addiu(9U, 9U, -1));
+  memory.put_word(pc + 16U, bne(9U, 0U, -2));   // bnez t1,loop
+  memory.put_word(pc + 20U, 0U);
+  memory.put_word(pc + 24U, mfc0_count(10U));
+}
+
+std::uint32_t run_count_busy_leaf_delta(const std::uint32_t iterations,
+                                        const pcpu::InstructionTiming& timing) {
+  constexpr std::uint32_t kPc = 0x8c00U;
+  constexpr std::uint32_t kResult = 0x9100U;
+  SparseMemory memory;
+  memory.map_zero(kResult, 0x80U);
+  install_count_busy_leaf(memory, kPc);
+  pcpu::CpuState main(pcpu::CoreId::Main, kPc);
+  main.count_active_cycles_valid = true;
+  main.write_gpr(4U, kResult);
+  main.write_gpr(5U, iterations);
+  pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+  media_engine.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::CooperativeScheduler scheduler;
+  auto clock = test_count_clock();
+  const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                    static_cast<std::size_t>(3U * iterations + 4U),
+                                    timing, nullptr, nullptr, &clock);
+  check(result.reason == pcpu::StopReason::InstructionBudget &&
+            result.instructions == static_cast<std::size_t>(3U * iterations + 4U),
+        "Count busy-loop leaf did not retire the requested window");
+  return main.read_gpr(10U) - main.read_gpr(8U);
+}
+
+void test_mfc0_count_active_clock_binding() {
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8000U, mfc0_count(2U));
+    memory.put_word(0x8004U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8000U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock(0x10U);
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      2U, timing, nullptr, nullptr, &clock);
+    check(result.reason == pcpu::StopReason::InstructionBudget &&
+              main.read_gpr(2U) == 0x10U && main.read_gpr(3U) == 0x11U &&
+              main.count_active_cycles == 2U && main.retired_cycles == 2U,
+          "adjacent mfc0_count reads were not pre-retirement active-cycle reads");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8020U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8020U);
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing);
+    check(result.reason == pcpu::StopReason::CpuFault &&
+              main.fault.message.find("mfc0_count") != std::string::npos &&
+              !main.count_active_cycles_valid && main.count_active_cycles == 0U,
+          "unbound mfc0_count did not fail closed without silently seeding Count");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8040U, mfc0_count(2U));
+    memory.put_word(0x8044U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8040U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock(0xffffffffU);
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      2U, timing, nullptr, nullptr, &clock);
+    check(result.instructions == 2U && main.read_gpr(2U) == 0xffffffffU &&
+              main.read_gpr(3U) == 0U,
+          "mfc0_count active clock did not wrap modulo 2^32");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8060U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8060U);
+    main.count_active_cycles_valid = true;
+    main.count_active_cycles = 3U;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock(0U, 4U);
+    const auto before = main;
+    bool rejected_before_epoch = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock));
+    } catch (const std::invalid_argument&) {
+      rejected_before_epoch = true;
+    }
+    check(rejected_before_epoch && pcpu::same_cpu_state(main, before),
+          "Count run before seed epoch did not fail closed before effects");
+  }
+}
+
+
+void test_mfc0_count_repeated_runs_and_binding_rejection() {
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8080U, mfc0_count(2U));
+    memory.put_word(0x8084U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8080U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    const auto first = scheduler.run(main, media_engine, memory, interpreter,
+                                     1U, timing, nullptr, nullptr, &clock);
+    const auto second = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock);
+    check(first.instructions == 1U && second.instructions == 1U &&
+              main.read_gpr(2U) == 0U && main.read_gpr(3U) == 1U &&
+              main.count_active_cycles == 2U,
+          "repeated budget-1 Count runs did not preserve active-cycle state");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x80c0U, mfc0_count(2U));
+    memory.put_word(0x80c4U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x80c0U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    const auto first = scheduler.run(main, media_engine, memory, interpreter,
+                                     1U, timing, nullptr, nullptr, &clock);
+    const auto before = main;
+    bool rejected_omission = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing));
+    } catch (const std::invalid_argument&) {
+      rejected_omission = true;
+    }
+    check(first.instructions == 1U && rejected_omission &&
+              pcpu::same_cpu_state(main, before),
+          "Count-bound scheduler accepted an omitted Count clock");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8140U, mfc0_count(2U));
+    memory.put_word(0x8144U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8140U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    pcpu::CountClock changed_clock(pcpu::CountClockProfile{
+        0U, 0U, 1U, 2U, "changed-test-main-count-clock",
+        "changed synthetic unit-test profile; no PSP timing admission"});
+    static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                    1U, timing, nullptr, nullptr, &clock));
+    const auto before = main;
+    bool rejected_profile_change = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr,
+                                      &changed_clock));
+    } catch (const std::invalid_argument&) {
+      rejected_profile_change = true;
+    }
+    check(rejected_profile_change && pcpu::same_cpu_state(main, before),
+          "Count-bound scheduler accepted a changed Count profile");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8180U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8180U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 8U);
+    auto first_clock = test_count_clock(0x10U);
+    bool rejected_missing_hook = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr,
+                                      &first_clock));
+    } catch (const std::invalid_argument&) {
+      rejected_missing_hook = true;
+    }
+    pcpu::CountClock later_clock(pcpu::CountClockProfile{
+        0x20U, 0U, 1U, 1U, "later-test-main-count-clock",
+        "later synthetic unit-test profile; no PSP timing admission"});
+    RecordingHooks hooks;
+    const auto accepted = scheduler.run(main, media_engine, memory, interpreter,
+                                        1U, timing, &hooks, nullptr,
+                                        &later_clock);
+    check(rejected_missing_hook && accepted.instructions == 1U &&
+              accepted.events == 1U && main.read_gpr(2U) == 0x20U,
+          "rejected first Count run permanently bound the scheduler profile");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x81c0U, mfc0_count(2U));
+    memory.put_word(0x81c4U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x81c0U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    const auto active_timing = pcpu::InstructionTiming::main_active_count_leaf_loop();
+    static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                    1U, timing, nullptr, nullptr, &clock));
+    const auto before = main;
+    bool rejected_fixed_to_leaf = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, active_timing, nullptr, nullptr,
+                                      &clock));
+    } catch (const std::invalid_argument&) {
+      rejected_fixed_to_leaf = true;
+    }
+    check(rejected_fixed_to_leaf && pcpu::same_cpu_state(main, before),
+          "Count-bound scheduler accepted a fixed-to-leaf timing transition");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8200U, mfc0_count(2U));
+    memory.put_word(0x8204U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8200U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    const auto active_timing = pcpu::InstructionTiming::main_active_count_leaf_loop();
+    static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                    1U, active_timing, nullptr, nullptr,
+                                    &clock));
+    const auto before = main;
+    bool rejected_leaf_to_fixed = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock));
+    } catch (const std::invalid_argument&) {
+      rejected_leaf_to_fixed = true;
+    }
+    check(rejected_leaf_to_fixed && pcpu::same_cpu_state(main, before),
+          "Count-bound scheduler accepted a leaf-to-fixed timing transition");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8160U, mfc0_count(2U));
+    memory.put_word(0x8164U, mfc0_count(3U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8160U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                    1U, timing, nullptr, nullptr, &clock));
+    main.count_active_cycles = 0U;
+    const auto before = main;
+    bool rejected_rollback = false;
+    try {
+      static_cast<void>(scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock));
+    } catch (const std::invalid_argument&) {
+      rejected_rollback = true;
+    }
+    check(rejected_rollback && pcpu::same_cpu_state(main, before),
+          "Count-bound scheduler accepted an active-cycle rollback");
+  }
+}
+
+void test_mfc0_count_core_and_privilege_rejection() {
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  auto clock = test_count_clock();
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8100U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8180U);
+    main.runnable = false;
+    main.count_active_cycles_valid = true;
+    main.count_active_cycles = 7U;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, 0x8100U);
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock);
+    check(result.reason == pcpu::StopReason::CpuFault &&
+              result.faulted_core == pcpu::CoreId::MediaEngine &&
+              media_engine.fault.message.find("mfc0_count") != std::string::npos &&
+              main.count_active_cycles == 7U,
+          "ME mfc0_count did not fail closed without charging Main Count");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8120U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8120U);
+    main.set_base_privilege(pcpu::PrivilegeMode::User);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, nullptr, nullptr, &clock);
+    check(result.reason == pcpu::StopReason::CpuFault &&
+              main.fault.message.find("mfc0_count") != std::string::npos &&
+              main.count_active_cycles == 0U,
+          "user-mode mfc0_count did not fail closed before active-cycle charge");
+  }
+}
+
+void test_mfc0_count_delay_slot_and_idle_accounting() {
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  auto clock = test_count_clock();
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8200U, beq(0U, 0U, 1));
+    memory.put_word(0x8204U, mfc0_count(2U));
+    memory.put_word(0x8208U, 0U);
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8200U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      2U, timing, nullptr, nullptr, &clock);
+    check(result.instructions == 2U && main.read_gpr(2U) == 1U &&
+              main.count_active_cycles == 2U,
+          "delay-slot mfc0_count did not read the pre-retirement active Count");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8240U, mfc0_count(2U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8240U);
+    main.runnable = false;
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(5U, pcpu::CoreId::Main, 11U);
+    RecordingHooks hooks;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      1U, timing, &hooks, nullptr, &clock);
+    check(result.instructions == 1U && result.events == 1U &&
+              main.retired_cycles == 6U && main.count_active_cycles == 1U &&
+              main.read_gpr(2U) == 0U,
+          "idle event wake charged Main Count with elapsed event time");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8280U, addiu(2U, 2U, 1));
+    memory.put_word(0x8284U, addiu(2U, 2U, 1));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x82c0U);
+    main.runnable = false;
+    main.count_active_cycles_valid = true;
+    main.count_active_cycles = 7U;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, 0x8280U);
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      2U, timing, nullptr, nullptr, &clock);
+    check(result.instructions == 2U && main.count_active_cycles == 7U &&
+              media_engine.retired_cycles == 2U,
+          "ME CPU work charged the halted Main active Count");
+  }
+
+  {
+    SparseMemory memory;
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x82e0U);
+    main.count_active_cycles_valid = true;
+    main.count_active_cycles = 123U;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    scheduler.schedule(0U, pcpu::CoreId::Main, 8U);
+    RecordingHooks hooks;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      0U, timing, &hooks, nullptr, &clock);
+    check(result.instructions == 0U && result.events == 1U &&
+              main.count_active_cycles == 123U,
+          "device event completion charged Main active Count without CPU work");
+  }
+}
+
+void test_main_active_count_leaf_loop_timing_profile() {
+  const auto active_profile = pcpu::InstructionTiming::main_active_count_leaf_loop();
+  check(run_count_busy_leaf_delta(1000U, active_profile) == 5001U &&
+            run_count_busy_leaf_delta(10000U, active_profile) == 50001U,
+        "opt-in active Count timing did not replay captured busy-loop rows");
+  check(run_count_busy_leaf_delta(10U, pcpu::InstructionTiming{}) == 33U,
+        "default fixed-one timing profile did not preserve old Count accounting");
+
+  pcpu::Interpreter interpreter;
+  auto clock = test_count_clock();
+  {
+    SparseMemory memory;
+    memory.put_word(0x8300U, mfc0_count(8U));
+    memory.put_word(0x8304U, addiu(9U, 0U, 0));
+    memory.put_word(0x8308U, bne(9U, 0U, -1));
+    memory.put_word(0x830cU, 0U);
+    memory.put_word(0x8310U, mfc0_count(10U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8300U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      5U, active_profile, nullptr, nullptr,
+                                      &clock);
+    check(result.instructions == 5U && main.read_gpr(10U) - main.read_gpr(8U) == 4U,
+          "untaken backward BNE received the taken-loop Count cost");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(0x8340U, mfc0_count(8U));
+    memory.put_word(0x8344U, addiu(9U, 0U, 1));
+    memory.put_word(0x8348U, bne(9U, 0U, 1));
+    memory.put_word(0x834cU, 0U);
+    memory.put_word(0x8350U, mfc0_count(10U));
+    pcpu::CpuState main(pcpu::CoreId::Main, 0x8340U);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      5U, active_profile, nullptr, nullptr,
+                                      &clock);
+    check(result.instructions == 5U && main.read_gpr(10U) - main.read_gpr(8U) == 4U,
+          "taken forward BNE received the backward-loop Count cost");
+  }
+
+  for (const auto spacing : {0U, 1U, 4U, 16U}) {
+    SparseMemory memory;
+    const auto pc = 0x8400U + spacing * 0x40U;
+    install_count_spacing(memory, pc, spacing);
+    pcpu::CpuState main(pcpu::CoreId::Main, pc);
+    main.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    const auto result = scheduler.run(main, media_engine, memory, interpreter,
+                                      static_cast<std::size_t>(spacing + 2U),
+                                      active_profile, nullptr, nullptr, &clock);
+    check(result.instructions == static_cast<std::size_t>(spacing + 2U) &&
+              main.read_gpr(9U) - main.read_gpr(8U) == spacing + 1U,
+          "Count spacing row did not match active instruction costs");
+  }
+}
+
 void test_prebuilt_icache_entry_to_import_boundary() {
   constexpr std::uint32_t load_address = 0x08804000U;
   const auto image = PrxImage::from_file(PSP_ICACHE_PRX);
@@ -6459,6 +6974,11 @@ int main() {
     test_event_precedes_instruction_boundary_without_fetch();
     test_halted_core_wakes_at_future_event();
     test_scheduler_rejects_retired_history_and_overflow();
+    test_mfc0_count_active_clock_binding();
+    test_mfc0_count_repeated_runs_and_binding_rejection();
+    test_mfc0_count_core_and_privilege_rejection();
+    test_mfc0_count_delay_slot_and_idle_accounting();
+    test_main_active_count_leaf_loop_timing_profile();
     test_zero_budget_pumps_due_events();
     test_prebuilt_icache_entry_to_import_boundary();
     test_prebuilt_icache_main_to_cache_import_boundary();

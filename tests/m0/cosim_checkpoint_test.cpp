@@ -305,6 +305,144 @@ void known_equal_and_register_injection_gate() {
           "reports");
 
   pcosim::Protocol tag_protocol;
+  pcosim::Protocol active_count_valid_protocol;
+  pcpu::CpuState active_count_left(pcpu::CoreId::Main);
+  pcpu::CpuState active_count_right(active_count_left);
+  pcpu::CpuState active_count_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState active_count_right_me(active_count_left_me);
+  active_count_right.count_active_cycles_valid = true;
+  active_count_right.count_active_cycles = 9U;
+  pcpu::CountClock active_count_clock(pcpu::CountClockProfile{
+      0U, 0U, 1U, 1U, "cosim-count-clock",
+      "synthetic unit-test profile; no PSP timing admission"});
+  static_cast<void>(active_count_valid_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, active_count_left,
+                              active_count_left_me, latch_left_memory)));
+  const auto active_count_valid_difference =
+      active_count_valid_protocol.submit(
+          pcosim::Engine::Compiled,
+          pcosim::make_checkpoint(0U, 0U, active_count_right,
+                                  active_count_right_me, latch_right_memory,
+                                  &active_count_clock));
+  require(active_count_valid_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              active_count_valid_difference.field ==
+                  "main.count_active_cycles_valid",
+          "Main Count active-cycle validity mismatch was absent from "
+          "checkpoint reports");
+
+  pcosim::Protocol active_count_value_protocol;
+  active_count_left.count_active_cycles_valid = true;
+  active_count_right.count_active_cycles_valid = true;
+  active_count_left.count_active_cycles = 8U;
+  active_count_right.count_active_cycles = 9U;
+  static_cast<void>(active_count_value_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, active_count_left,
+                              active_count_left_me, latch_left_memory,
+                              &active_count_clock)));
+  const auto active_count_value_difference = active_count_value_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, active_count_right,
+                              active_count_right_me, latch_right_memory,
+                              &active_count_clock));
+  require(active_count_value_difference.kind == pcosim::DifferenceKind::CpuField &&
+              active_count_value_difference.field == "main.count_active_cycles",
+          "Main Count active-cycle value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol count_profile_protocol;
+  pcpu::CountClock different_count_clock(pcpu::CountClockProfile{
+      0U, 0U, 1U, 2U, "cosim-count-clock-different",
+      "different synthetic unit-test profile; no PSP timing admission"});
+  static_cast<void>(count_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, active_count_left,
+                              active_count_left_me, latch_left_memory,
+                              &active_count_clock)));
+  const auto count_profile_difference = count_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, active_count_left,
+                              active_count_left_me, latch_right_memory,
+                              &different_count_clock));
+  require(count_profile_difference.kind == pcosim::DifferenceKind::CpuField &&
+              count_profile_difference.field == "count_clock_profile",
+          "Count clock profile identity mismatch was absent from checkpoint reports");
+
+  bool rejected_missing_count_profile = false;
+  try {
+    static_cast<void>(pcosim::make_checkpoint(
+        0U, 0U, active_count_left, active_count_left_me, latch_left_memory));
+  } catch (const std::invalid_argument&) {
+    rejected_missing_count_profile = true;
+  }
+  require(rejected_missing_count_profile,
+          "bound Main Count state checkpoint did not require a Count profile");
+
+  pcosim::Checkpoint manual_missing_profile;
+  manual_missing_profile.main.count_active_cycles_valid = true;
+  pcosim::Protocol manual_missing_profile_protocol;
+  const auto manual_missing_profile_difference =
+      manual_missing_profile_protocol.submit(pcosim::Engine::Interpreter,
+                                             manual_missing_profile);
+  require(manual_missing_profile_difference.kind ==
+                  pcosim::DifferenceKind::Protocol &&
+              manual_missing_profile_protocol.failed(),
+          "manually constructed bound Count checkpoint bypassed profile validation");
+
+  pcosim::Checkpoint manual_me_active;
+  manual_me_active.media_engine.count_active_cycles_valid = true;
+  pcosim::Protocol manual_me_active_protocol;
+  const auto manual_me_active_difference = manual_me_active_protocol.submit(
+      pcosim::Engine::Interpreter, manual_me_active);
+  require(manual_me_active_difference.kind == pcosim::DifferenceKind::Protocol &&
+              manual_me_active_protocol.failed(),
+          "manually constructed ME active Count checkpoint was accepted");
+
+  pcosim::Checkpoint manual_invalid_profile;
+  manual_invalid_profile.main.count_active_cycles_valid = true;
+  manual_invalid_profile.count_clock_profile = pcpu::CountClockProfile{
+      0U, 0U, 0U, 1U, "manual-invalid-count-clock",
+      "synthetic invalid protocol profile"};
+  pcosim::Protocol manual_invalid_profile_protocol;
+  const auto manual_invalid_profile_difference =
+      manual_invalid_profile_protocol.submit(pcosim::Engine::Interpreter,
+                                             manual_invalid_profile);
+  require(manual_invalid_profile_difference.kind ==
+                  pcosim::DifferenceKind::Protocol &&
+              manual_invalid_profile_protocol.failed(),
+          "manually constructed invalid Count profile was accepted");
+
+  pcosim::Checkpoint manual_before_epoch;
+  manual_before_epoch.main.count_active_cycles_valid = true;
+  manual_before_epoch.main.count_active_cycles = 3U;
+  manual_before_epoch.count_clock_profile = pcpu::CountClockProfile{
+      0U, 4U, 1U, 1U, "manual-before-epoch-count-clock",
+      "synthetic before-epoch protocol profile"};
+  pcosim::Protocol manual_before_epoch_protocol;
+  const auto manual_before_epoch_difference =
+      manual_before_epoch_protocol.submit(pcosim::Engine::Interpreter,
+                                          manual_before_epoch);
+  require(manual_before_epoch_difference.kind ==
+                  pcosim::DifferenceKind::Protocol &&
+              manual_before_epoch_protocol.failed(),
+          "manually constructed before-epoch Count checkpoint was accepted");
+
+  bool rejected_before_epoch_checkpoint = false;
+  active_count_left.count_active_cycles = 3U;
+  pcpu::CountClock before_epoch_clock(pcpu::CountClockProfile{
+      0U, 4U, 1U, 1U, "before-epoch-count-clock",
+      "synthetic before-epoch make-checkpoint profile"});
+  try {
+    static_cast<void>(pcosim::make_checkpoint(
+        0U, 0U, active_count_left, active_count_left_me, latch_left_memory,
+        &before_epoch_clock));
+  } catch (const std::invalid_argument&) {
+    rejected_before_epoch_checkpoint = true;
+  }
+  require(rejected_before_epoch_checkpoint,
+          "make_checkpoint accepted Count active state before the profile epoch");
+
   pcpu::CpuState tag_left(pcpu::CoreId::Main);
   pcpu::CpuState tag_right(tag_left);
   pcpu::CpuState tag_left_me(pcpu::CoreId::MediaEngine);

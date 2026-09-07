@@ -20,6 +20,7 @@ class MachineMemory;
 namespace psprecomp::cpu {
 
 class CooperativeScheduler;
+class CountClock;
 
 // An opaque, move-only proof that this exact scheduler had no queued work at
 // a particular admission frontier for one exact MachineMemory instance.  It
@@ -89,10 +90,28 @@ class SchedulerHooks {
                              CpuState& media_engine) noexcept = 0;
 };
 
+enum class InstructionTimingProfile : std::uint8_t {
+  FixedOne,
+  MainActiveCountLeafLoop,
+};
+
 class InstructionTiming final {
  public:
+  InstructionTiming() noexcept;
+  explicit InstructionTiming(InstructionTimingProfile profile) noexcept;
+
+  [[nodiscard]] static InstructionTiming fixed_one() noexcept;
+  [[nodiscard]] static InstructionTiming main_active_count_leaf_loop() noexcept;
+  [[nodiscard]] InstructionTimingProfile profile() const noexcept;
   [[nodiscard]] std::uint32_t cost(
       const allegrex::InstructionInfo* instruction) const noexcept;
+  [[nodiscard]] std::uint32_t cost(
+      const allegrex::InstructionInfo* instruction, std::uint32_t raw_word,
+      const CpuState& post_state) const noexcept;
+  [[nodiscard]] std::uint32_t maximum_cost() const noexcept;
+
+ private:
+  InstructionTimingProfile profile_{InstructionTimingProfile::FixedOne};
 };
 
 class InstructionBoundary {
@@ -142,7 +161,8 @@ class CooperativeScheduler final {
                                std::size_t instruction_budget,
                                const InstructionTiming& timing,
                                SchedulerHooks* hooks = nullptr,
-                               InstructionBoundary* boundary = nullptr);
+                               InstructionBoundary* boundary = nullptr,
+                               const CountClock* count_clock = nullptr);
 
  private:
   [[nodiscard]] bool consume_quiescence_receipt(
@@ -156,6 +176,9 @@ class CooperativeScheduler final {
   std::uint64_t cycle_{};
   std::uint64_t next_sequence_{};
   std::uint64_t quiescence_epoch_{1U};
+  std::optional<CountClockProfile> count_clock_profile_;
+  std::optional<InstructionTimingProfile> count_timing_profile_;
+  std::uint64_t count_active_cycle_horizon_{};
 
   friend class memory::MachineMemory;
 };

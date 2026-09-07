@@ -20,6 +20,8 @@ PREDECRYPT_PROFILE = ROOT / "profiles/01g-661-predecrypt.json"
 STAGE3_NANDIPL = FIRMWARE_ROOT / "PSARDUMPER/stage3_nandipl_01g.bin"
 STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e356d56dae"
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
+COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
+COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -409,6 +411,71 @@ def main() -> int:
                 raise RuntimeError("memory protection profile must remain opt-in")
             if "memory_protection_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained memory protection state")
+            if "count_clock_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained Count clock state")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-count-clock-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            seed_evidence = "synthetic launcher test seed; not hardware boot or reset state"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--count-clock-profile", COUNT_CLOCK_PROFILE,
+                "--count-seed", "0",
+                "--count-seed-evidence", seed_evidence,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            count_lines = [line for line in manifest if line.startswith("count_clock ")]
+            expected_line = f'count_clock "{COUNT_CLOCK_PROFILE}" 0x00000000 "{seed_evidence}"'
+            if count_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected Count clock manifest line: {count_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if (evidence["count_clock_profile"], evidence["count_seed"],
+                    evidence["count_seed_evidence"], evidence["count_clock_input_epoch"],
+                    evidence["count_clock_raw_sha256"]) != (
+                    COUNT_CLOCK_PROFILE, "0x00000000", seed_evidence, 0, COUNT_CLOCK_RAW_SHA256):
+                raise RuntimeError(f"launcher lost Count clock identity: {evidence!r}")
+            if evidence["count_clock_rate"] != {
+                    "ticks_per_active_cycle_numerator": 1,
+                    "ticks_per_active_cycle_denominator": 1}:
+                raise RuntimeError("launcher lost Count clock active-cycle rate")
+            if evidence["count_clock_frequency_observation"] != {"cpu_mhz": 222, "bus_mhz": 111}:
+                raise RuntimeError("launcher lost Count clock frequency observation")
+            for required in ("backward taken BNE cost 3", "uncalibrated", "elapsed idle/device time is not charged"):
+                if required not in evidence["count_clock_evidence"]:
+                    raise RuntimeError("launcher Count evidence lost functional timing boundary")
+            before = (output_dir / "handoff.txt").read_bytes()
+            rejection_cases = [
+                (["--count-clock-profile", COUNT_CLOCK_PROFILE, "--count-seed", "0"],
+                 "must be supplied together"),
+                (["--count-clock-profile", COUNT_CLOCK_PROFILE, "--count-seed-evidence", seed_evidence],
+                 "must be supplied together"),
+                (["--count-seed", "0", "--count-seed-evidence", seed_evidence],
+                 "must be supplied together"),
+                (["--count-clock-profile", COUNT_CLOCK_PROFILE, "--count-seed", "0", "--count-seed-evidence", ""],
+                 "Count seed evidence must be nonempty"),
+                (["--count-clock-profile", COUNT_CLOCK_PROFILE, "--count-seed", "0x100000000", "--count-seed-evidence", seed_evidence],
+                 "count-seed must be a 32-bit value"),
+                (["--count-clock-profile", "unmeasured", "--count-seed", "0", "--count-seed-evidence", seed_evidence],
+                 "invalid choice"),
+            ]
+            for extra, message in rejection_cases:
+                failed = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if failed.returncode == 0 or message not in failed.stderr:
+                    raise RuntimeError(f"launcher admitted invalid Count clock tuple {extra!r}: {failed.stderr}")
+                if (output_dir / "handoff.txt").read_bytes() != before:
+                    raise RuntimeError("Count clock rejection modified previous launcher output")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-memory-protection-launcher-") as directory:
             output_dir = Path(directory) / "boot"

@@ -1,5 +1,7 @@
 #include "scheduler.hpp"
 
+#include "guest_clock.hpp"
+
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
@@ -28,9 +30,55 @@ void InstructionBoundary::record_observation(
   static_cast<void>(scheduler_cycle);
 }
 
+InstructionTiming::InstructionTiming() noexcept = default;
+
+InstructionTiming::InstructionTiming(
+    const InstructionTimingProfile profile) noexcept
+    : profile_(profile) {}
+
+InstructionTiming InstructionTiming::fixed_one() noexcept {
+  return InstructionTiming(InstructionTimingProfile::FixedOne);
+}
+
+InstructionTiming InstructionTiming::main_active_count_leaf_loop() noexcept {
+  return InstructionTiming(InstructionTimingProfile::MainActiveCountLeafLoop);
+}
+
+InstructionTimingProfile InstructionTiming::profile() const noexcept {
+  return profile_;
+}
+
 std::uint32_t InstructionTiming::cost(
     const allegrex::InstructionInfo*) const noexcept {
   return 1U;
+}
+
+std::uint32_t InstructionTiming::cost(
+    const allegrex::InstructionInfo* instruction, const std::uint32_t raw_word,
+    const CpuState& post_state) const noexcept {
+  if (profile_ != InstructionTimingProfile::MainActiveCountLeafLoop ||
+      instruction == nullptr ||
+      instruction->id != allegrex::InstructionId::kBne ||
+      post_state.core != CoreId::Main) {
+    return cost(instruction);
+  }
+
+  // Opt-in functional profile for the captured CP0 Count busy-loop leaf:
+  // mfc0; sw; move; loop(addiu; bnez backward; nop); mfc0. It keeps every
+  // uncalibrated instruction at 1 and gives only a taken backward BNE/BNEZ
+  // row cost 3, matching that leaf's observed 5*N+1 Count delta. This is not
+  // a complete PSP timing model.
+  const auto rs = static_cast<std::uint8_t>((raw_word >> 21U) & 0x1fU);
+  const auto rt = static_cast<std::uint8_t>((raw_word >> 16U) & 0x1fU);
+  const auto offset = static_cast<std::int16_t>(raw_word & 0xffffU);
+  const bool backward = offset < 0;
+  const bool taken = post_state.read_gpr(rs) != post_state.read_gpr(rt);
+  return backward && taken ? 3U : 1U;
+}
+
+std::uint32_t InstructionTiming::maximum_cost() const noexcept {
+  return profile_ == InstructionTimingProfile::MainActiveCountLeafLoop ? 3U
+                                                                       : 1U;
 }
 
 void CooperativeScheduler::schedule(const std::uint64_t deadline,
@@ -106,7 +154,8 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
                                      const std::size_t instruction_budget,
                                      const InstructionTiming& timing,
                                      SchedulerHooks* hooks,
-                                     InstructionBoundary* boundary) {
+                                     InstructionBoundary* boundary,
+                                     const CountClock* count_clock) {
   invalidate_quiescence_receipts();
   RunSummary summary;
   const auto validate_cpu_privilege = [&]() {
@@ -117,6 +166,56 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     }
   };
   validate_cpu_privilege();
+  const bool count_clock_bound =
+      count_clock != nullptr && count_clock->available();
+  const CountClockProfile* bound_count_profile = nullptr;
+  if (count_clock_profile_.has_value() && !count_clock_bound) {
+    throw std::invalid_argument(
+        "Count-bound scheduler requires the original Count clock");
+  }
+  if (main.count_active_cycles_valid && !count_clock_bound) {
+    throw std::invalid_argument(
+        "bound Main active-cycle state requires an explicit Count clock");
+  }
+  if (media_engine.count_active_cycles_valid) {
+    throw std::invalid_argument(
+        "Media Engine active Count state is not supported");
+  }
+  if (count_clock_bound) {
+    const auto& profile = count_clock->profile();
+    if (!profile.has_value() || profile->ticks_per_cycle_numerator == 0U ||
+        profile->ticks_per_cycle_denominator == 0U) {
+      throw std::invalid_argument("bound Count clock has an invalid profile");
+    }
+    bound_count_profile = &*profile;
+    if (main.core != CoreId::Main || media_engine.core != CoreId::MediaEngine) {
+      throw std::invalid_argument(
+          "bound Count clock requires exact Main/Media Engine CPU states");
+    }
+    if (!main.count_active_cycles_valid) {
+      throw std::invalid_argument(
+          "bound Count clock requires valid Main active-cycle state");
+    }
+    if (main.count_active_cycles < bound_count_profile->seed_cycle) {
+      throw std::invalid_argument(
+          "bound Main active-cycle state is before the Count clock seed epoch");
+    }
+    if (count_clock_profile_.has_value()) {
+      if (*count_clock_profile_ != *bound_count_profile) {
+        throw std::invalid_argument(
+            "Count clock profile changed after scheduler binding");
+      }
+      if (!count_timing_profile_.has_value() ||
+          *count_timing_profile_ != timing.profile()) {
+        throw std::invalid_argument(
+            "Count timing profile changed after scheduler binding");
+      }
+      if (main.count_active_cycles < count_active_cycle_horizon_) {
+        throw std::invalid_argument(
+            "Main active-cycle state moved behind the scheduler's Count horizon");
+      }
+    }
+  }
   if (!events_.empty() && hooks == nullptr) {
     throw std::invalid_argument(
         "scheduled events require a delivery hook; dropping is forbidden");
@@ -140,6 +239,11 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   if (!events_.empty() && events_.front().deadline < causal_horizon) {
     throw std::invalid_argument(
         "queued event precedes a supplied CPU state's retired timeline");
+  }
+  if (count_clock_bound && !count_clock_profile_.has_value()) {
+    count_clock_profile_ = *bound_count_profile;
+    count_timing_profile_ = timing.profile();
+    count_active_cycle_horizon_ = main.count_active_cycles;
   }
   const auto update_frontier = [&]() {
     if (main.runnable && media_engine.runnable) {
@@ -262,10 +366,23 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
       summary.cycle = cycle_;
       return summary;
     }
-    if (state.retired_cycles == std::numeric_limits<std::uint64_t>::max()) {
+    if (state.retired_cycles >
+        std::numeric_limits<std::uint64_t>::max() - timing.maximum_cost()) {
       throw std::overflow_error("CPU guest-cycle counter exhausted");
     }
-    const auto result = interpreter.step(state, memory);
+    if (count_clock_bound && selected == CoreId::Main &&
+        main.count_active_cycles >
+            std::numeric_limits<std::uint64_t>::max() - timing.maximum_cost()) {
+      throw std::overflow_error("Main active-cycle counter exhausted");
+    }
+    CountClockReadContext count_context;
+    const CountClockReadContext* count_context_ptr = nullptr;
+    if (count_clock_bound) {
+      count_context.clock = count_clock;
+      count_context.active_cycle = main.count_active_cycles;
+      count_context_ptr = &count_context;
+    }
+    const auto result = interpreter.step(state, memory, count_context_ptr);
     if (result.status == StepStatus::Faulted) {
       summary.reason = StopReason::CpuFault;
       summary.faulted_core = selected;
@@ -276,13 +393,20 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
         result.status != StepStatus::ExceptionEntered) {
       throw std::logic_error("instruction step returned a non-retiring status");
     }
-    const auto instruction_cost = timing.cost(result.instruction);
+    const auto instruction_cost =
+        result.status == StepStatus::Retired
+            ? timing.cost(result.instruction, result.raw_word, state)
+            : timing.cost(result.instruction);
     if (state.retired_cycles >
         std::numeric_limits<std::uint64_t>::max() - instruction_cost) {
       throw std::overflow_error("CPU guest-cycle counter exhausted");
     }
     ++summary.instructions;
     state.retired_cycles += instruction_cost;
+    if (count_clock_bound && selected == CoreId::Main) {
+      main.count_active_cycles += instruction_cost;
+      count_active_cycle_horizon_ = main.count_active_cycles;
+    }
     core_horizons_[core_index(selected)] = state.retired_cycles;
     update_frontier();
     if (!service_boundary()) {

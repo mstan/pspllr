@@ -240,8 +240,9 @@ ROWS = [
     i("bgtzl", 0x17, (RS, IMM), control="branch_likely", **EXEC),
 
     # Exact COP0 state required for a complete exception round trip. Allegrex
-    # fixes bits 10..0 and has no generic MIPS select field. Count and writes
-    # with PSP-specific masks remain recognized but execution-gated.
+    # fixes bits 10..0 and has no generic MIPS select field. Count is
+    # interpreter-only behind an explicit active-clock profile; writes with
+    # PSP-specific masks remain recognized but execution-gated.
     Row("mfc0_status", 0x40006000, (RT,), vectors=v(0x40006000),
         **COP0_TRANSFER_EXEC),
     Row("mfc0_cause", 0x40006800, (RT,), vectors=v(0x40006800),
@@ -293,8 +294,8 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("ctc0", 0x40C00000, (RT, RD), ("main",), vectors=v(0x40C00000),
         **COP0_TRANSFER_EXEC),
-    Row("mfc0_count", 0x40004800, (RT,),
-        readiness="recognized_unimplemented", vectors=v(0x40004800)),
+    Row("mfc0_count", 0x40004800, (RT,), vectors=v(0x40004800),
+        **COP0_TRANSFER_EXEC),
     Row("mtc0_count", 0x40804800, (RT,),
         readiness="recognized_unimplemented", vectors=v(0x40804800)),
     # Reboot and uOFW L1 I-cache invalidation paths zero TagLo/TagHi before

@@ -149,6 +149,8 @@ struct CpuState final {
   Cop1State cop1;
   VfpuState vfpu;
   bool pending_exception{};
+  bool count_active_cycles_valid{};
+  std::uint64_t count_active_cycles{};
   std::uint64_t retired_cycles{};
   std::uint64_t next_event_deadline{std::numeric_limits<std::uint64_t>::max()};
   bool runnable{true};

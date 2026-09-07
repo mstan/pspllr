@@ -147,6 +147,11 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
     output.reason = CompiledDispatchStopReason::InvalidTopology;
     return output;
   }
+  if (main.count_active_cycles_valid ||
+      media_engine.count_active_cycles_valid) {
+    output.reason = CompiledDispatchStopReason::InvalidTopology;
+    return output;
+  }
 
   try {
     while (true) {

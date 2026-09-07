@@ -13,20 +13,55 @@ from boot_firmware_test import (
 )
 
 
+COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
+COUNT_CLOCK_IDENTITY_EVIDENCE = (
+    "HW-CP0-COUNT-001-20260907; explicit functional Main active-clock profile: "
+    "epoch 0, rate 1/1 Count tick per active functional CPU cycle, PSP-1000 observed "
+    "CPU 222 MHz / bus 111 MHz; base instruction cost 1 and backward taken BNE cost 3 "
+    "are extrapolated from one physical busy-loop leaf; other instruction costs remain "
+    "uncalibrated; elapsed idle/device time is not charged; cross-thread Main activity "
+    "supported by HW-CP0-COUNT-ACTIVITY-001-20260907 raw SHA256 "
+    "5329208d05e10245e8530bfa35fee36fac8c07473d8d404c3839fe21d0f92888"
+)
+COUNT_CLOCK_REPORT_EVIDENCE = (
+    "HW-CP0-COUNT-001-20260907; raw SHA256 "
+    "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8; "
+    "HW-CP0-COUNT-ACTIVITY-001-20260907 raw SHA256 "
+    "5329208d05e10245e8530bfa35fee36fac8c07473d8d404c3839fe21d0f92888; "
+    "Main CPU activity across guest threads; elapsed idle time is not charged; "
+    "measured Count/NOP spacing and busy-loop 5*N+1; taken backward BNE cost3/base1 "
+    "is a functional extrapolation from that loop, other instruction costs remain "
+    "uncalibrated; queried CPU222/bus111 MHz; no reset, clock-change, Count-write, "
+    "Compare, timer-IRQ, user or ME qualification"
+)
+COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
+COUNT_ON_SEED = "0x4b1e58f0"
+COUNT_ON_SEED_EVIDENCE = (
+    "first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle "
+    "epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count"
+)
+
+
 def main() -> int:
     runtime = Path(sys.argv[1]).resolve(strict=True)
     mode = sys.argv[2] if len(sys.argv) == 3 else ""
     protection_enabled = mode == "--protection"
-    count_enabled = mode == "--count"
-    loadcore_enabled = mode in ("--startup", "--loadcore", "--count")
+    count_off_enabled = mode == "--count"
+    count_on_enabled = mode == "--count-on"
+    count_enabled = count_off_enabled or count_on_enabled
+    loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on")
     if len(sys.argv) not in (2, 3) or (mode and not (protection_enabled or loadcore_enabled)):
-        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count]")
+        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on]")
     if not personalized_required_inputs_available("SysMem"):
         return 77
     if loadcore_enabled:
-        loadcore = ROOT.parent / "dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0/kd/loadcore.prx"
+        flash0_kd = ROOT.parent / "dumps/firmware661/out_extract_only_from_DATA_PSAR_0x200/F0/kd"
+        loadcore = flash0_kd / "loadcore.prx"
         if not loadcore.is_file():
             print("wrapped LoadCore unavailable; LoadCore CACHE4 frontier NOT VALIDATED")
+            return 77
+        if count_on_enabled and not (flash0_kd / "exceptionman.prx").is_file():
+            print("wrapped ExceptionMan unavailable; Count-on control25 frontier NOT VALIDATED")
             return 77
     with tempfile.TemporaryDirectory(prefix="psprecomp-firmware-sysmem-") as temporary:
         root = Path(temporary)
@@ -44,11 +79,17 @@ def main() -> int:
             command += ["--memory-startup-profile", "sysmem-01g-no-extended-partitions-v1"]
         if count_enabled:
             command += ["--cache4-profile", "psp-1000-hw-cache4-20260907"]
+        if count_on_enabled:
+            command += ["--count-clock-profile", COUNT_CLOCK_PROFILE,
+                        "--count-seed", COUNT_ON_SEED,
+                        "--count-seed-evidence", COUNT_ON_SEED_EVIDENCE]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
             if result.returncode != 2:
-                if count_enabled:
+                if count_on_enabled:
+                    expected = "unresolved CTC0 Count"
+                elif count_off_enabled:
                     expected = "unresolved MFC0 Count"
                 elif loadcore_enabled:
                     expected = "unresolved LoadCore CACHE4"
@@ -60,13 +101,16 @@ def main() -> int:
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            expected_retired = (12794644 if count_enabled else
-                                (12786760 if loadcore_enabled else
-                                 (8769396 if protection_enabled else 8769366)))
+            expected_retired = (13045718 if count_on_enabled else
+                                (12794644 if count_off_enabled else
+                                 (12786760 if loadcore_enabled else
+                                  (8769396 if protection_enabled else 8769366))))
             assert report["retired_instructions"] == expected_retired
             expected_stop = "cpu_fault" if count_enabled else "memory_access_rejected"
             assert report["stop_reason"] == expected_stop and not report["boot_complete"]
-            if count_enabled:
+            if count_on_enabled:
+                assert (failure["pc"], failure["word"]) == ("0x88021924", "0x40c0c800")
+            elif count_off_enabled:
                 assert (failure["pc"], failure["word"]) == ("0x8801d8cc", "0x40044800")
             elif loadcore_enabled:
                 assert (failure["pc"], failure["word"], failure["access"], failure["address"]) == (
@@ -91,7 +135,16 @@ def main() -> int:
                     "0x8800a33c", "0xaca40000", "store", "0xbc000000")
                 assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
                 assert report["main"]["cop0"]["epc"] == failure["pc"]
-            if count_enabled:
+            if count_on_enabled:
+                assert not report["main"]["pending_exception"]
+                assert report["main"]["pc"] == "0x88021924"
+                assert report["main"]["fault"]["kind"] == 7
+                assert report["main"]["fault"]["pc"] == "0x88021924"
+                assert report["main"]["fault"]["word"] == "0x40c0c800"
+                assert report["main"]["fault"]["address"] == "0x88021924"
+                assert (report["main"]["fault"].get("message", "") ==
+                        "COP0 control index outside the firmware-pinned interrupt-context latch")
+            elif count_off_enabled:
                 assert not report["main"]["pending_exception"]
                 assert report["main"]["pc"] == "0x8801d8cc"
                 assert report["main"]["fault"]["kind"] == 7
@@ -107,7 +160,7 @@ def main() -> int:
                 assert "CACHE selector" in report["main"]["fault"].get("message", "")
             else:
                 assert report["main"]["pending_exception"]
-            for record in (report, identity):
+            for record_name, record in (("report", report), ("identity", identity)):
                 assert record["ram_configuration_seed"] == "0x30000001"
                 assert "d7c63c4d7ec7f68ced47e850e51de7a3e319473eef05864675f3e7373850bdc8" in record["ram_configuration_evidence"]
                 assert record["icache_index_profile"] == "psp-1000-hw-icache-index-20260906"
@@ -124,8 +177,30 @@ def main() -> int:
                         assert "HW-ICACHE-CACHE4-001-20260907" in record["cache4_evidence"]
                         assert "Config I-cache span 0x4000" in record["cache4_evidence"]
                         assert "disabled IRQ latch" in record["cache4_evidence"]
+                        if count_on_enabled:
+                            assert record["count_clock_profile"] == COUNT_CLOCK_PROFILE
+                            assert record["count_seed"] == COUNT_ON_SEED
+                            assert record["count_seed_evidence"] == COUNT_ON_SEED_EVIDENCE
+                            expected_count_evidence = (
+                                COUNT_CLOCK_REPORT_EVIDENCE if record_name == "report"
+                                else COUNT_CLOCK_IDENTITY_EVIDENCE)
+                            assert record["count_clock_evidence"] == expected_count_evidence
+                            if record_name == "report":
+                                assert record["count_seed_active_cycle"] == 0
+                                assert record["count_ticks_per_active_cycle_numerator"] == 1
+                                assert record["count_ticks_per_active_cycle_denominator"] == 1
+                                assert record["count_active_cycles"] == 13317556
+                            else:
+                                assert record["count_clock_input_epoch"] == 0
+                                assert record["count_clock_rate"] == {
+                                    "ticks_per_active_cycle_numerator": 1,
+                                    "ticks_per_active_cycle_denominator": 1}
+                                assert record["count_clock_raw_sha256"] == COUNT_CLOCK_RAW_SHA256
+                        else:
+                            assert not record.get("count_clock_profile")
                     else:
                         assert not record.get("cache4_profile")
+                        assert not record.get("count_clock_profile")
             if loadcore_enabled:
                 assert report["memory_protection_initial_words"] == ["0xcccccccc"] * 4
                 assert report["memory_protection_words"] == ["0xcccccccc"] * 2 + ["0xffffffff"] * 2
@@ -142,7 +217,18 @@ def main() -> int:
                     ("load", "0x30000001", True), ("store", "0x30000001", True)]
             kirk = report["kirk_runtime"]
             txn = kirk["last_completed_transaction"]
-            if loadcore_enabled:
+            if count_on_enabled:
+                assert report["cycle"] == 13317556
+                assert report["main"]["count_active_cycles_valid"]
+                assert report["main"]["count_active_cycles"] == 13317556
+                assert kirk["delivered_events"] == 24
+                assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
+                    1, 0, 2656, 2379)
+                assert txn["source"] == "0x0880f200"
+                assert txn["destination"] == "0x0880f1c0"
+                assert txn["input_sha256"] == "0c5d1f48d5d85b3c932c2c0d57c8246bceec8ddb713a8ec8dbf692956ec68d6f"
+                assert txn["output_sha256"] == "72b39eff176cc0093fcba4b9c11e381eec54a8c36e70a517b0db2edc505a4169"
+            elif loadcore_enabled:
                 assert kirk["delivered_events"] == 16
                 assert (txn["command"], txn["result"], txn["input_size"], txn["output_size"]) == (
                     1, 0, 19200, 18915)
@@ -160,10 +246,12 @@ def main() -> int:
             if previous is not None:
                 assert current == previous, "SysMem report/run identity did not repeat byte for byte"
             previous = current
-        label = ("LoadCore MFC0 Count" if count_enabled else
-                 ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"))
+        label = ("ExceptionMan Count-on control25" if count_on_enabled else
+                 ("LoadCore MFC0 Count" if count_off_enabled else
+                  ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller")))
+        report_sha256 = hashlib.sha256(report_bytes).hexdigest()
         print(label + " frontier reproduced twice; boot NOT COMPLETE; report " +
-              hashlib.sha256(report_bytes).hexdigest())
+              report_sha256)
     return 0
 
 

@@ -42,7 +42,7 @@ The delay rows contradict an always-on elapsed-time model such as `222 Count tic
 
 Root independently forced a byte-identical build, reviewed the linked caller and every sampling leaf, reproduced host fixtures and three linked-ELF mutation rejections, and decoded every raw header/row/tail field. All owned raw-export bytes and artifact/transport hashes match the external capture.
 
-Count remains unbound in the firmware runtime. Integration must distinguish CPU clock progress from elapsed scheduler time; the current one-cycle instruction-cost scaffold also fails the measured busy-loop timing. A complete timing model is not established by this capture. It does not qualify Count reset state, `MTC0 Count`, `Compare`, timer IRQs, user/ME perspectives, or writes to power/clock controls.
+The initial capture left Count unbound in the firmware runtime. It requires separating CPU clock progress from elapsed scheduler time; the original one-cycle instruction-cost scaffold fails the measured busy-loop timing. A complete timing model is not established by this capture. It does not qualify Count reset state, `MTC0 Count`, `Compare`, timer IRQs, user/ME perspectives, or writes to power/clock controls.
 
 ## Activity during another runnable thread
 
@@ -64,3 +64,5 @@ DelayThread activity comparison:
 The active-worker Count ratios are `220.89..220.92` ticks per outer microsecond, near the queried `222 MHz` CPU clock. The no-worker DelayThread rows remain much lower and variable. This supports a global Main CPU activity model for Count over a current-thread-only model: Count advances while another Main thread runs during the caller's sleep.
 
 This result does not establish exact halt or idle gating, a complete instruction timing table, reset value, `MTC0 Count`, Compare, timer IRQs, rollover, user/ME behavior, clock changes, or other clock frequencies. Interrupts remain enabled and kernel services bracket the intervals, so this is scheduler activity evidence rather than a no-interrupt cycle calibration.
+
+The current opt-in runtime integration and its explicit functional timing/seed limits are documented in [BOOT_RECOVERY.md](BOOT_RECOVERY.md#latest-checkpoint-exceptionmanager-control-initialization-2026-09-07) and [TIMING.md](TIMING.md).

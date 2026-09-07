@@ -760,6 +760,7 @@ extern "C" int psprecomp_compiled_enter(PspCompiledRuntime* runtime,
                   PSPRECOMP_COMPILED_EXIT_PROVENANCE_MISMATCH);
     }
     if (!impl.state.runnable || impl.state.gpr[0] != 0U ||
+        impl.state.count_active_cycles_valid ||
         impl.next_invocation_generation == 0U ||
         impl.next_invocation_generation ==
             std::numeric_limits<std::uint64_t>::max()) {
@@ -933,7 +934,8 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
   // pre-effect deopt/replay handoff to the authoritative interpreter.
   const bool requires_interpreter_replay =
       decoded.instruction != nullptr &&
-      decoded.instruction->id == pallegrex::InstructionId::kCache;
+      (decoded.instruction->id == pallegrex::InstructionId::kCache ||
+       decoded.instruction->id == pallegrex::InstructionId::kMfc0Count);
   if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
       decoded.instruction == nullptr ||
       !pallegrex::execution_gate(decoded, diagnostic) ||
@@ -1889,7 +1891,7 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
     // the captured fetch retained lets the dispatcher replay the equal word
     // and take the identical fail-closed fault, the same contract as the
     // trapping-ADD/SUB overflow decline.
-    const auto decline_unsupported = [&impl, &output, pc, expected_word]()
+    const auto decline_unsupported = [&impl, &output]()
                                          -> int {
       if (impl.captured_fetch_pending) {
         return captured_fetch_exit(

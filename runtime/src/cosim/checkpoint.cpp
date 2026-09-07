@@ -127,6 +127,11 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".vfpu.destination_prefix.pending";
   } else if (left.pending_exception != right.pending_exception) {
     result.field = prefix + ".pending_exception";
+  } else if (left.count_active_cycles_valid !=
+             right.count_active_cycles_valid) {
+    result.field = prefix + ".count_active_cycles_valid";
+  } else if (left.count_active_cycles != right.count_active_cycles) {
+    result.field = prefix + ".count_active_cycles";
   } else if (left.retired_cycles != right.retired_cycles) {
     result.field = prefix + ".retired_cycles";
   } else if (left.next_event_deadline != right.next_event_deadline) {
@@ -300,6 +305,30 @@ Comparison compare_memory(const Checkpoint& interpreter,
   return result;
 }
 
+std::optional<std::string> checkpoint_profile_error(
+    const Checkpoint& checkpoint) {
+  if (checkpoint.media_engine.count_active_cycles_valid) {
+    return "Media Engine active Count checkpoints are unsupported";
+  }
+  if (checkpoint.main.count_active_cycles_valid !=
+      checkpoint.count_clock_profile.has_value()) {
+    return "checkpoint Count active state/profile binding is inconsistent";
+  }
+  if (checkpoint.count_clock_profile.has_value()) {
+    try {
+      const cpu::CountClock clock(*checkpoint.count_clock_profile);
+      if (!clock.read_count32(cpu::CoreId::Main,
+                              checkpoint.main.count_active_cycles)
+               .ok()) {
+        return "checkpoint Count active cycle is outside the Count profile";
+      }
+    } catch (const std::invalid_argument&) {
+      return "checkpoint Count clock profile is invalid";
+    }
+  }
+  return std::nullopt;
+}
+
 Comparison compare(const Checkpoint& interpreter,
                    const Checkpoint& compiled) {
   if (!cpu::same_cpu_state(interpreter.main, compiled.main)) {
@@ -310,6 +339,14 @@ Comparison compare(const Checkpoint& interpreter,
                            compiled.media_engine)) {
     return cpu_difference(interpreter, compiled, interpreter.media_engine,
                           compiled.media_engine, "media_engine");
+  }
+  if (interpreter.count_clock_profile != compiled.count_clock_profile) {
+    Comparison result;
+    result.kind = DifferenceKind::CpuField;
+    result.sequence = interpreter.sequence;
+    result.cycle = interpreter.cycle;
+    result.field = "count_clock_profile";
+    return result;
   }
   if (interpreter.memory.aggregate_digest !=
           compiled.memory.aggregate_digest ||
@@ -328,18 +365,38 @@ Checkpoint make_checkpoint(const std::uint64_t sequence,
                            const std::uint64_t cycle,
                            const cpu::CpuState& main,
                            const cpu::CpuState& media_engine,
-                           const memory::MachineMemory& memory) {
+                           const memory::MachineMemory& memory,
+                           const cpu::CountClock* count_clock) {
   if (main.core != cpu::CoreId::Main ||
       media_engine.core != cpu::CoreId::MediaEngine ||
       main.retired_cycles != cycle) {
     throw std::invalid_argument(
         "cosim checkpoint requires an exact single-Main cycle frontier");
   }
+  if (media_engine.count_active_cycles_valid) {
+    throw std::invalid_argument(
+        "cosim checkpoint does not support Media Engine active Count state");
+  }
+  const bool has_count_profile =
+      count_clock != nullptr && count_clock->available();
+  if (main.count_active_cycles_valid != has_count_profile) {
+    throw std::invalid_argument(
+        "cosim checkpoint requires Count clock profile exactly when Main active-cycle state is bound");
+  }
+  if (has_count_profile &&
+      !count_clock->read_count32(cpu::CoreId::Main, main.count_active_cycles)
+           .ok()) {
+    throw std::invalid_argument(
+        "cosim checkpoint Count active cycle is outside the Count profile");
+  }
   Checkpoint result;
   result.sequence = sequence;
   result.cycle = cycle;
   result.main = main;
   result.media_engine = media_engine;
+  if (has_count_profile) {
+    result.count_clock_profile = *count_clock->profile();
+  }
   result.memory = memory.cosim_checkpoint();
   return result;
 }
@@ -358,6 +415,9 @@ Comparison Protocol::reject(const Checkpoint& checkpoint, std::string detail) {
 
 Comparison Protocol::submit(const Engine engine, Checkpoint checkpoint) {
   if (failed_) return reject(checkpoint, "protocol already failed");
+  if (const auto profile_error = checkpoint_profile_error(checkpoint)) {
+    return reject(checkpoint, *profile_error);
+  }
   if (checkpoint.main.core != cpu::CoreId::Main ||
       checkpoint.media_engine.core != cpu::CoreId::MediaEngine ||
       checkpoint.main.retired_cycles != checkpoint.cycle) {
