@@ -13,8 +13,15 @@ word `0xbc88ffc0`, effective address `0x8801e700`. This is the current
 `HW-CACHE-001` subquestion, tracked by `beads-tud.15`: establish containing-line
 I-cache hit/miss effects and absence of unintended same-index, off-index and
 D-cache/backing changes. The reached state is Main/kernel, IRQ disabled,
-Config `0x480`, zero TagLo/TagHi and no live LL reservation. Existing evidence
-is under review; a focused owned-buffer probe is being prepared if required.
+Config `0x480`, zero TagLo/TagHi and no live LL reservation. The focused
+`HW-CACHE-008-20260907` capture now confirms selective hit invalidation and
+no fill on a miss in all 16 rows, with instruction/data controls preserved.
+Raw SHA-256: `a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73`.
+Root reproduced the probe build and decoded every row independently; the PSP
+was restored to identical module/free-memory state after unloading the probe.
+The bounded opt-in runtime policy is being implemented; canonical boot has
+not yet advanced beyond the boundary above. Replacement age, tag/lock effects
+and operand offsets other than the measured aligned form remain unqualified.
 No additional user device action has been requested. No XMB frame exists.
 
 ## Historical production-path dependency (2026-09-05)

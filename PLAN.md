@@ -12,9 +12,19 @@ readback/delivery behavior is invented. No XMB frame exists.
 
 The current first failure is `CACHE 8,-64(a0)` at PC `0x88000f60`, word
 `0xbc88ffc0`, effective address `0x8801e700`, in a branch delay slot. All 32 KIRK
-transactions complete. The next task is to qualify this reached cache behavior
-from owned firmware and physical evidence, then continue the canonical boot.
+transactions complete. The next task is to integrate the measured CACHE8
+behavior below, then continue the canonical boot.
 Compilation coverage and performance remain off the critical path.
+
+The focused CACHE8 hardware capture now qualifies selective instruction-line
+hit invalidation and no fill on a miss for aligned K0 Main-kernel operands.
+All 16 rows preserve same-index/off-index instruction controls and the dirty
+data-cache control. Root reproduced two byte-identical probe builds, actual
+linked-instruction auditing, artifact rejection tests, and independently decoded
+the physical record (SHA-256 `a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73`).
+The probe is unloaded and PSP module/free-memory state matches the baseline.
+The opt-in runtime policy is being implemented under `beads-tud.15`; the
+canonical boot has not yet advanced beyond the CACHE8 boundary above.
 
 The CACHE1A probe/evidence and runtime are committed in `5359856` and `8a7f12c`;
 its original NMI-store frontier regression is `5e99e0a`. Independent runtime

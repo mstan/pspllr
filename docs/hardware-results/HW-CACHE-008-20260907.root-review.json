@@ -1,0 +1,642 @@
+{
+  "schema": "psprecomp.hardware-cache8-root-review.v1",
+  "identity": "HW-CACHE-008-20260907",
+  "capture_package": "../psp-probe-host/cache8-icache-range-20260907-01/capture-01",
+  "raw_sha256": "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73",
+  "raw_size": 8152,
+  "normalized_sha256": "0f8cbe13215eaf0a6898e07309f2375c45c430fdc177ea2d94bf755de3fc7151",
+  "normalized_schema": "psprecomp.cache8-icache.normalized.v1",
+  "probe_id": "psprecomp-cache8-icache-v1",
+  "module_uid": "0x04064A3D",
+  "module_base": "0x88230900",
+  "header": {
+    "code_buffer_cached": "0x88234000",
+    "code_buffer_uncached": "0xA8234000",
+    "critical_leaf_start": "0x88231024",
+    "critical_leaf_end": "0x88231430",
+    "source_bundle_sha256": "8af1518b45231baca62a2319ec2f9a6aecbf1506dc5b59089475fba4bfe023b7",
+    "sequence_words_sha256": "5e34102eb06774174d8c83e6bf2bbf3b0f95e5234a206a6ed0c75c8bb164725c",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+    "row_count": 16,
+    "record_size_bytes": 8152,
+    "linked_leaf_offsets": "0x724..0xB30"
+  },
+  "firmware_boundary": {
+    "module": "../dumps/firmware661/out/F0/kd/sysmem.prx",
+    "module_sha256": "8e91e1968d2608da5f752e47be72b92d54fac5274bb1dae2b54979340dde8af9",
+    "pc": "0x88000F60",
+    "file_offset": "0x00001020",
+    "instruction_word": "0xBC88FFC0",
+    "decoded_instruction": "CACHE 0x08,-64(a0)",
+    "reached_effective_address": "0x8801E700",
+    "elf_ph0": {
+      "file_offset": "0x000000C0",
+      "vaddr": "0x00000000",
+      "filesz": "0x00013B0C",
+      "flags": "RX",
+      "align": "0x40"
+    },
+    "owning_branch_file_offset": "0x0000101C",
+    "owning_branch_word": "0x1485FFFE",
+    "uofw_source": {
+      "repository_head": "5e192e75a83d043d5a65db21128d62758e5741f5",
+      "path": "../refs/uofw/src/kd/sysmem/start.S",
+      "sha256": "8c2ef1e27d16989f9d7caf7b767c8049d4147dd77924b7b71bafccfdea394cdd",
+      "lines": "1190-1218"
+    }
+  },
+  "dimensions": {
+    "row_count": 16,
+    "target_modes": [
+      "hit_a",
+      "miss_m"
+    ],
+    "fill_orders": [
+      "A_then_B",
+      "B_then_A"
+    ],
+    "touches": [
+      "none",
+      "A"
+    ],
+    "repeats": 2,
+    "target_line_offset": "0x00001800",
+    "selector_word": "0xBC88FFC0",
+    "operand_shape": "K0 line address via a0=target+64, immediate -64"
+  },
+  "checks": {
+    "normalizer_anomalies": [],
+    "normalizer_zero_anomalies": true,
+    "worker_decoder_findings": [],
+    "worker_decoder_setup_contract_passed": true,
+    "root_source_identities_match": true,
+    "root_direct_struct_decode": true,
+    "root_all_16_rows_all_D_words_checked": true,
+    "linked_instruction_audit_passed": true,
+    "root_worker_final_common_files_byte_identical": true
+  },
+  "bounded_conclusion": "For the measured Main-kernel K0 line-aligned selector 0x08 form under zero TagLo/TagHi, a matching I-cache hit is invalidated, a cold same-index miss has no observed eager fill or global/index invalidation effect, same-index nonmatching B and off-index C remain stale, and the off-index dirty D-cache control is preserved.",
+  "worker_summary": {
+    "hit_a|ab|none": {
+      "a_new": 2,
+      "a_old": 0,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "hit_a|ab|touch_a": {
+      "a_new": 2,
+      "a_old": 0,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "hit_a|ba|none": {
+      "a_new": 2,
+      "a_old": 0,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "hit_a|ba|touch_a": {
+      "a_new": 2,
+      "a_old": 0,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "miss_m|ab|none": {
+      "a_new": 0,
+      "a_old": 2,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "miss_m|ab|touch_a": {
+      "a_new": 0,
+      "a_old": 2,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "miss_m|ba|none": {
+      "a_new": 0,
+      "a_old": 2,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    },
+    "miss_m|ba|touch_a": {
+      "a_new": 0,
+      "a_old": 2,
+      "b_new": 0,
+      "b_old": 2,
+      "c_new": 0,
+      "c_old": 2,
+      "d_backing_preserved": 2,
+      "d_cached_preserved": 2,
+      "m_new48": 2,
+      "m_old": 0,
+      "rows": 2,
+      "unexpected": 0
+    }
+  },
+  "row_observations": [
+    {
+      "ordinal": 0,
+      "mode": "hit_a|ab|none",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 1,
+      "mode": "hit_a|ab|none",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 2,
+      "mode": "hit_a|ab|touch_a",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 3,
+      "mode": "hit_a|ab|touch_a",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 4,
+      "mode": "hit_a|ba|none",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 5,
+      "mode": "hit_a|ba|none",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 6,
+      "mode": "hit_a|ba|touch_a",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 7,
+      "mode": "hit_a|ba|touch_a",
+      "executed_ea": "0x88235800",
+      "operand_base": "0x88235840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        32,
+        48
+      ],
+      "classified": {
+        "a": "new",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 8,
+      "mode": "miss_m|ab|none",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 9,
+      "mode": "miss_m|ab|none",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 10,
+      "mode": "miss_m|ab|touch_a",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 11,
+      "mode": "miss_m|ab|touch_a",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 12,
+      "mode": "miss_m|ba|none",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 13,
+      "mode": "miss_m|ba|none",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 14,
+      "mode": "miss_m|ba|touch_a",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    },
+    {
+      "ordinal": 15,
+      "mode": "miss_m|ba|touch_a",
+      "executed_ea": "0x88239800",
+      "operand_base": "0x88239840",
+      "after_c_b_a_m": [
+        16,
+        16,
+        16,
+        48
+      ],
+      "classified": {
+        "a": "old",
+        "b": "old",
+        "c": "old",
+        "m": "m_new48"
+      },
+      "d_cached_after_preserved_dirty": true,
+      "d_backing_after_preserved_seed": true
+    }
+  ],
+  "artifact_sha256": {
+    "root-final-source/psprecomp_cache8_icache.elf": "91829a1eae1f9874a19c792995c9acc73223d10aec3a5954878cc590a612c4dd",
+    "root-final-source/psprecomp_cache8_icache.prx": "a3b50ab5dbe3a1c1c6c22fe2c20628106a17c7a0220484e82bed3b644f1caf4d",
+    "root-final-source/psprecomp_cache8_icache.manifest.json": "caeeaf75f43585928fcbabd1b155c03069051c4383ca0d58ffd23abc5a745f79",
+    "root-final-source/static-inspection.json": "727b9d1ac938c81dccd4f1f43b7dd52b66b70b0f81ee51c08b031605cfc24597",
+    "worker-final-source/psprecomp_cache8_icache.elf": "91829a1eae1f9874a19c792995c9acc73223d10aec3a5954878cc590a612c4dd",
+    "worker-final-source/psprecomp_cache8_icache.prx": "a3b50ab5dbe3a1c1c6c22fe2c20628106a17c7a0220484e82bed3b644f1caf4d",
+    "worker-final-source/psprecomp_cache8_icache.manifest.json": "caeeaf75f43585928fcbabd1b155c03069051c4383ca0d58ffd23abc5a745f79",
+    "worker-final-source/static-inspection.json": "727b9d1ac938c81dccd4f1f43b7dd52b66b70b0f81ee51c08b031605cfc24597"
+  },
+  "source_snapshot_sha256": {
+    "main.c": "49687d5e8d8908117bdfd96739c38cc7f17e386e2adcc208a6fd9913df7ecf4f",
+    "cache8_sequences.S": "78a94bc980d7f4fbdd00bc7e4c0a7c4be7f8f7f381b30bacdec6a7179e391cc0",
+    "exports.exp": "e65268d2632dfe79f7c55da644ea9d61f44a627324dae0ac915733cbdbf4030b",
+    "Makefile": "029ba078d1f1d9541e8005af6dd1c701ecb7e908416cc2eae01471551cfd4ecd",
+    "generate_build_id.py": "5f3dc8f1d646c26a190b14641b56d226896825ff647f81ab474c2e148b6374de",
+    "inspect_cache8.py": "b49b074a7713667e2bc6d6d0aa1f5333749715dd201875b430c23e51ba22148a",
+    "normalize_cache8.py": "f8a2bf69952c40fb310c7f4f5e96123b3d5e9e6539469f0f82064d680b89d760",
+    "test_cache8.py": "e008e7cef849772e7fc982adb3f4404d6f96d7d880edd0c7910defe494b21bfd",
+    "README.md": "2f430b8b8c7508f9b700b70367961c93feffcc900f22def0bcca05f96cecc3d6"
+  },
+  "root_worker_final_common_files_byte_identical": {
+    "Makefile": true,
+    "README.md": true,
+    "_mutated_branch_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_branch_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_irq_restore_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_irq_restore_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_k1_pointer_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_k1_pointer_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_m_overwrite_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_m_overwrite_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_manifest.json": true,
+    "_mutated_manifest_branch.json": true,
+    "_mutated_manifest_bridge.json": true,
+    "_mutated_manifest_irq_restore.json": true,
+    "_mutated_manifest_k1_pointer.json": true,
+    "_mutated_manifest_m_overwrite.json": true,
+    "_mutated_manifest_operand.json": true,
+    "_mutated_manifest_selector.json": true,
+    "_mutated_manifest_source.json": true,
+    "_mutated_manifest_tripcount.json": true,
+    "_mutated_operand_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_operand_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_operand_psprecomp_cache8_icache.elf": true,
+    "_mutated_prx_irq_restore_psprecomp_cache8_icache.prx": true,
+    "_mutated_selector_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_selector_prx_psprecomp_cache8_icache.prx": true,
+    "_mutated_selector_psprecomp_cache8_icache.elf": true,
+    "_mutated_tripcount_elf_psprecomp_cache8_icache.elf": true,
+    "_mutated_tripcount_prx_psprecomp_cache8_icache.prx": true,
+    "build_id.h": true,
+    "cache8_sequences.S": true,
+    "cache8_sequences.o": true,
+    "exports.c": true,
+    "exports.exp": true,
+    "exports.o": true,
+    "generate_build_id.py": true,
+    "inspect_cache8.py": true,
+    "main.c": true,
+    "main.o": true,
+    "normalize_cache8.py": true,
+    "psprecomp_cache8_icache.elf": true,
+    "psprecomp_cache8_icache.manifest.json": true,
+    "psprecomp_cache8_icache.prx": true,
+    "static-inspection.json": true,
+    "test_cache8.py": true
+  },
+  "package_sha256": {
+    "build_probe.sh": "e2070d6e5afe6b68a7018e19b1f4cf684d5da10db55e877c3e680e6161ae1f83",
+    "build_root.sh": "fb1654aafa5b34799d12b0c4f7d796f7832e33bc8c40082b60a7001112bccc7d",
+    "build_root_final.sh": "1221a752760ce698136655218f41e44995ddd30ea6aa1d92f46f21d86e4feeac",
+    "root-final-artifact-acceptance.json": "3b1c573e69c79e3a3c7e9c1f5a3e9da95071ee3ef559ca37b6d44ed9db2e96d0",
+    "root-final-build.log": "516e408250fcbec2843eb66fd13cf0d0f852ecc7bda079eae55f984f2f0d1afd",
+    "root-final-leaf-audit.log": "8c1d860818bd0e14698d94307a6c27271273d69e22fbad2bf840321ba2d6bf03",
+    "root-final-source-snapshot.json": "6a650f3c79eda8ffaaacc7b83baeed69a49d585bc60406f23519b92f84cdce0c",
+    "root-pre-final-version.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "root-reviewed-build.log": "5993cf153cfce63ee1f1b73649761d2435b3bd0140eb6df38f137be8a1404a74",
+    "root-reviewed-source-snapshot.json": "86a95c0bafd7341f7d431780ca2bed199b31fa0cb8229a1540a9fa02e78cd565",
+    "root-source-snapshot.json": "3a8240c0c501fbcfa987553be8d7cbdc2b2144a43bf11b907ed37469cfe7c5d4"
+  },
+  "capture_log_sha256": {
+    "capture/after-memory.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "capture/after-modules.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "capture/after-version.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "capture/before-memory.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+    "capture/before-modules.log": "1a007f35a24fef573ab9804d1800606263cc223e681c49cd9920051b4f5cb0c3",
+    "capture/before-version.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+    "capture/independent-root-review.json": "ce182f7e48040e501d0e933ad0f12ca4dc9789f1e158894c57fa9d63d9b7006d",
+    "capture/load.log": "2077179aeb87b43bd5930e3239e3aa2897951ed1ac2566941aeea4508a7c565a",
+    "capture/loaded-module.log": "c3df8319f00d4ccc609c03291cd9f04f14df081b1256494b0258d6a0dbf5dedf",
+    "capture/normalized.json": "0f8cbe13215eaf0a6898e07309f2375c45c430fdc177ea2d94bf755de3fc7151",
+    "capture/psprecomp_cache8_icache_v1.bin": "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73",
+    "capture/root-reproduced-worker-review.json": "0c57c57be8a19247b233da2d160fbe9baf6940a700f90d4ebd2ca63971afd149",
+    "capture/stop-unload.log": "9cf6a57ab41cc48541836a4fc61cdb3d495a4f6d8394af56209b8c4f660b6319"
+  },
+  "independent_reviews": {
+    "root_direct_struct_review": {
+      "path": "../psp-probe-host/cache8-icache-range-20260907-01/capture-01/independent-root-review.json",
+      "sha256": "ce182f7e48040e501d0e933ad0f12ca4dc9789f1e158894c57fa9d63d9b7006d",
+      "observed_behavior": "hit invalidate; miss no fill; same-index B and off-index C preserved; D preserved"
+    },
+    "worker_direct_raw_review": {
+      "path": "build-recovery/cache8-worker-review.json",
+      "script": "build-recovery/cache8-raw-review-worker.py",
+      "script_sha256": "34447e4d1568db4d82a7e24613251bdceb59dcc7e4e679e3e3557fa4a9831b82",
+      "sha256": "0c57c57be8a19247b233da2d160fbe9baf6940a700f90d4ebd2ca63971afd149",
+      "findings": [],
+      "setup_contract_passed": true
+    },
+    "linked_leaf_audit": {
+      "path": "../psp-probe-host/cache8-icache-range-20260907-01/root-final-leaf-audit.log",
+      "sha256": "8c1d860818bd0e14698d94307a6c27271273d69e22fbad2bf840321ba2d6bf03"
+    },
+    "root_reproduced_worker_review": {
+      "path": "../psp-probe-host/cache8-icache-range-20260907-01/capture-01/root-reproduced-worker-review.json",
+      "sha256": "0c57c57be8a19247b233da2d160fbe9baf6940a700f90d4ebd2ca63971afd149",
+      "matches_worker_row_decode": true,
+      "findings": []
+    }
+  },
+  "limits": [
+    "Only aligned K0 selector 0x08 operands in the measured Main-kernel zero-TagLo/TagHi setup are qualified.",
+    "Replacement age changes, invalid-line data/tag changes, lock behavior, nonzero tags, K1/bare/user/ME forms, other geometries, DMA interactions, and Count/interrupt timing are not qualified by this capture.",
+    "The evidence supports a runtime model decision but this file does not claim runtime acceptance, successful XMB rendering, or broader firmware completion.",
+    "M post-operation fetch alone is not used as no-fill proof; the no-fill inference is tied to the combined miss rows preserving A and B stale state while M first fetches the distinct post-operation code."
+  ]
+}
