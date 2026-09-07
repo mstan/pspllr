@@ -586,12 +586,26 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             not (args.recipe == "reboot-producer" and args.module_input == "personalized")):
         raise ValueError("--kirk-latency-cycles is only valid with --recipe reboot-producer --module-input personalized")
     config = None if args.config_seed is None else check_u32(args.config_seed, "config-seed")
+    cache14_profile = getattr(args, "cache14_profile", None)
+    if cache14_profile not in (None, "psp-1000-hw-cache14-20260906"):
+        raise ValueError("unsupported CACHE14 hardware profile")
     if args.recipe == "reboot-prefix":
         manifest = prepare_prefix(output, args.status_seed)
     elif args.recipe == "reboot-producer":
         manifest = prepare_producer(output, args)
     else:
         raise ValueError(f"unsupported recipe: {args.recipe}")
+    if cache14_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache14_profile {wire_string(cache14_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache14_profile"] = cache14_profile
+        record["cache14_raw_sha256"] = "056f4186f9cc09980b6a6e6623cd043a9ec8e87732b95ce49525b92f440e5e4a"
+        record["cache14_evidence"] = (
+            "PSP-1000 Main hardware: oldest valid resident; empty-set and selected-clean "
+            "behavior are documented generalizations, not direct focused-probe observations")
+        write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
         if config == 0x480:
@@ -641,6 +655,8 @@ def main() -> int:
     parser.add_argument("--status-seed", type=parse_int, default=0)
     parser.add_argument("--config-seed", type=parse_int,
                         help="Explicit CP0 Config word; 0x480 matches reviewed Main identity, not reset state")
+    parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
+                        help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--kirk-latency-cycles", type=parse_int,
                         help="Required positive explicit synthetic KIRK latency for --module-input personalized")
     parser.add_argument("--kirk-static-keys", type=Path,
@@ -681,7 +697,7 @@ def main() -> int:
                                  check=True, capture_output=True, text=True).stdout
         evidence_path = output / "handoff-evidence.json"
         evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
-        write_json(output / "run-identity.json", {
+        run_identity = {
             "schema": "psprecomp.boot-run-identity.v1", "argv": command,
             "source_revision": revision, "source_dirty": bool(changes),
             "runtime_sha256": hashlib.sha256(runtime.read_bytes()).hexdigest(),
@@ -691,7 +707,11 @@ def main() -> int:
             "kirk_runtime": evidence.get("kirk_runtime"),
             "boot_data_window": evidence.get("boot_data_window"),
             "kirk_static_runtime": evidence.get("kirk_static_runtime"),
-        })
+        }
+        if "cache14_profile" in evidence:
+            for key in ("cache14_profile", "cache14_raw_sha256", "cache14_evidence"):
+                run_identity[key] = evidence[key]
+        write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)
         return result.returncode
     except (OSError, ValueError, subprocess.SubprocessError, derive_boot_layout.LayoutError) as error:

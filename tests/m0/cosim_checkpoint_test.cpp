@@ -308,6 +308,26 @@ void memory_injection_and_profile_gate() {
               profile_difference.serialized_offset.has_value(),
           "immutable machine-profile mismatch escaped cosim");
 
+
+  pmemory::CacheProfile cache14_profile;
+  cache14_profile.main_index_writeback_invalidate_policy =
+      pmemory::CacheIndexWritebackInvalidatePolicy::OldestValidResident01g;
+  pmemory::MachineMemory default_cache14(profile);
+  pmemory::MachineMemory active_cache14(profile, cache14_profile);
+  pcosim::Protocol cache14_profile_protocol;
+  static_cast<void>(cache14_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, left, left_me, default_cache14)));
+  const auto cache14_profile_difference = cache14_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, right, right_me, active_cache14));
+  require(cache14_profile_difference.kind == pcosim::DifferenceKind::MemoryRegion &&
+              cache14_profile_difference.field == "memory.control_state" &&
+              cache14_profile_difference.serialized_offset.has_value() &&
+              cache14_profile_difference.interpreter_size <
+                  cache14_profile_difference.compiled_size,
+          "CACHE14 policy mismatch escaped cosim control-state comparison");
+
   pmemory::MachineMemory cold_cache(profile);
   pmemory::MachineMemory populated_cache(profile);
   require(cold_cache.device_write(pmemory::kMainRamPhysicalBase + 0x8000U,

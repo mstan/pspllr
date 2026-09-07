@@ -129,10 +129,17 @@ struct CacheGeometry final {
   std::size_t way_count{2U};
 };
 
+enum class CacheIndexWritebackInvalidatePolicy : std::uint8_t {
+  Unsupported,
+  OldestValidResident01g,
+};
+
 struct CacheProfile final {
   CacheGeometry main_cpu{};
   CacheGeometry media_engine{};
   bool media_engine_geometry_pinned{};
+  CacheIndexWritebackInvalidatePolicy main_index_writeback_invalidate_policy{
+      CacheIndexWritebackInvalidatePolicy::Unsupported};
 };
 
 struct PostSealModuleSegment final {
@@ -314,6 +321,9 @@ class MachineMemory final : public cpu::Memory {
       const cpu::CapturedFetchTicket& ticket) noexcept override;
   [[nodiscard]] cpu::MemoryCapabilityStatus dispatch_barrier(
       cpu::MemoryBarrierReason reason) noexcept override;
+  [[nodiscard]] cpu::MemoryCapabilityStatus execute_cache_instruction(
+      const cpu::CpuState& state, std::uint32_t selector,
+      std::uint32_t effective_address, cpu::MemoryFault& fault) override;
   [[nodiscard]] bool preflight_local_llsc(
       const cpu::CpuState& state, std::uint32_t address,
       cpu::MemoryFault& fault) override;

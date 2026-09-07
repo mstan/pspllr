@@ -254,6 +254,8 @@ struct MachineMemory::Impl final {
         main(cache_profile.main_cpu),
         media_engine_geometry_pinned(
             cache_profile.media_engine_geometry_pinned),
+        main_index_writeback_invalidate_policy(
+            cache_profile.main_index_writeback_invalidate_policy),
         mmio(std::move(devices)),
         post_ipl_boot_data_window(
             boot_data_window_config.has_value()
@@ -300,6 +302,8 @@ struct MachineMemory::Impl final {
   CpuCaches main;
   std::unique_ptr<CpuCaches> media_engine;
   bool media_engine_geometry_pinned{};
+  CacheIndexWritebackInvalidatePolicy main_index_writeback_invalidate_policy{
+      CacheIndexWritebackInvalidatePolicy::Unsupported};
   std::unique_ptr<MmioDevice> mmio;
   std::optional<PostIplBootDataWindowState> post_ipl_boot_data_window;
   struct InstalledRange final {
@@ -854,6 +858,24 @@ struct MachineMemory::Impl final {
       }
       if (identity_changed) bump_set_generation(cache, set_index);
     }
+  }
+
+  bool execute_oldest_valid_data_index_writeback_invalidate(
+      const std::size_t set_index) {
+    auto& set = main.data.sets[set_index];
+    auto selected = set.end();
+    for (auto candidate = set.begin(); candidate != set.end(); ++candidate) {
+      if (!candidate->valid) continue;
+      if (selected == set.end() || candidate->age < selected->age) {
+        selected = candidate;
+      }
+    }
+    if (selected == set.end()) return false;
+    writeback(main.data, *selected, set_index);
+    selected->valid = false;
+    selected->dirty = false;
+    bump_set_generation(main.data, set_index);
+    return true;
   }
 };
 
@@ -1638,6 +1660,102 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
     default:
       return cpu::MemoryCapabilityStatus::Rejected;
   }
+}
+
+
+cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
+    const cpu::CpuState& state, const std::uint32_t selector,
+    const std::uint32_t effective_address, cpu::MemoryFault& fault) {
+  if (impl_->main_index_writeback_invalidate_policy ==
+      CacheIndexWritebackInvalidatePolicy::Unsupported) {
+    return cpu::MemoryCapabilityStatus::Unsupported;
+  }
+  fault = {};
+  if (impl_->main_index_writeback_invalidate_policy !=
+      CacheIndexWritebackInvalidatePolicy::OldestValidResident01g) {
+    fault = {cpu::MemoryFaultKind::BusError, effective_address,
+             "CACHE instruction policy is unsupported"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if (selector != 0x14U) {
+    fault = {cpu::MemoryFaultKind::BusError, effective_address,
+             "CACHE selector is outside the bounded 01g index writeback-invalidate policy"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if (state.core != cpu::CoreId::Main) {
+    fault = {cpu::MemoryFaultKind::BusError, effective_address,
+             "CACHE index writeback-invalidate is qualified only for the Main core"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if (state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+    fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+             "CACHE index writeback-invalidate requires Main kernel privilege"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if (state.ll_valid) {
+    fault = {cpu::MemoryFaultKind::BusError, effective_address,
+             "CACHE interaction with a live LL reservation is unqualified"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  const auto& geometry = impl_->main.data.geometry;
+  if (geometry.line_size != 64U || geometry.set_count != 128U ||
+      geometry.way_count != 2U) {
+    fault = {cpu::MemoryFaultKind::BusError, effective_address,
+             "CACHE index writeback-invalidate requires the pinned 01g 64-byte/128-set/2-way geometry"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  if ((effective_address & static_cast<std::uint32_t>(geometry.line_size - 1U)) !=
+      0U) {
+    fault = {cpu::MemoryFaultKind::AddressError, effective_address,
+             "CACHE index writeback-invalidate effective address must be line aligned"};
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+
+  std::size_t set_index = 0U;
+  const auto cache_span = static_cast<std::uint32_t>(
+      geometry.line_size * geometry.set_count);
+  if (effective_address < cache_span) {
+    set_index = static_cast<std::size_t>(effective_address / geometry.line_size);
+  } else {
+    machine::AddressTranslation first{};
+    machine::AddressTranslation last{};
+    try {
+      first = impl_->map.translate(effective_address,
+                                   machine::PrivilegeMode::Kernel);
+      last = impl_->map.translate(
+          effective_address + static_cast<std::uint32_t>(geometry.line_size - 1U),
+          machine::PrivilegeMode::Kernel);
+    } catch (const machine::AddressError& error) {
+      fault = {cpu::MemoryFaultKind::AddressError, error.address(),
+               error.what()};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (first.segment != machine::VirtualSegment::K0 ||
+        last.segment != machine::VirtualSegment::K0 ||
+        first.cache_policy != machine::CachePolicy::Cached ||
+        last.cache_policy != machine::CachePolicy::Cached ||
+        first.region != machine::PhysicalRegion::MainRam ||
+        last.region != machine::PhysicalRegion::MainRam ||
+        last.physical_address != first.physical_address +
+                                     static_cast<std::uint32_t>(
+                                         geometry.line_size - 1U)) {
+      fault = {cpu::MemoryFaultKind::BusError, effective_address,
+               "CACHE index writeback-invalidate admits only bare indexes or aligned K0 Main RAM operands"};
+      return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    const auto canonical = Impl::canonical_address(first);
+    const auto line_number =
+        static_cast<std::size_t>(canonical) / geometry.line_size;
+    set_index = line_number % geometry.set_count;
+  }
+
+  if (!impl_->begin_runtime_access(effective_address, fault)) {
+    return cpu::MemoryCapabilityStatus::Rejected;
+  }
+  impl_->revoke_dispatch();
+  static_cast<void>(
+      impl_->execute_oldest_valid_data_index_writeback_invalidate(set_index));
+  return cpu::MemoryCapabilityStatus::Success;
 }
 
 bool MachineMemory::preflight_local_llsc(
@@ -2593,6 +2711,14 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
             impl_->installation_owner != nullptr ? 1U : 0U);
   append_u8(result.control_state, impl_->installation_sealed ? 1U : 0U);
   append_u8(result.control_state, impl_->runtime_accessed ? 1U : 0U);
+  if (impl_->main_index_writeback_invalidate_policy !=
+      CacheIndexWritebackInvalidatePolicy::Unsupported) {
+    append_u32(result.control_state, 0x43495749U);
+    append_u32(result.control_state, 1U);
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(
+                   impl_->main_index_writeback_invalidate_policy));
+  }
   if (impl_->post_ipl_boot_data_window.has_value()) {
     const auto& window = *impl_->post_ipl_boot_data_window;
     append_u32(result.control_state, 0x57444250U);

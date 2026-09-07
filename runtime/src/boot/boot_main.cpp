@@ -188,6 +188,7 @@ struct Handoff final {
   std::string kirk_ecdsa_timing_evidence;
   std::optional<BootDataWindowInput> boot_data_window;
   std::optional<KirkStaticRuntime> kirk_static_runtime;
+  std::string cache14_profile;
 };
 
 // A small line protocol keeps the native boot input independent of a host
@@ -265,6 +266,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> value >> std::quoted(result.config_evidence);
       result.config = word(value);
       if (result.config_evidence.empty()) throw std::runtime_error("missing Config seed evidence");
+    } else if (key == "cache14_profile" && result.cache14_profile.empty()) {
+      fields >> std::quoted(result.cache14_profile);
+      if (result.cache14_profile != "psp-1000-hw-cache14-20260906") {
+        throw std::runtime_error("unsupported CACHE14 hardware profile");
+      }
     } else if (key == "interrupt_control" && !result.interrupt_control.has_value()) {
       std::string value;
       fields >> value >> std::quoted(result.interrupt_evidence);
@@ -482,6 +488,16 @@ class ObservedMemory final : public cpu::Memory {
   cpu::MemoryCapabilityStatus dispatch_barrier(cpu::MemoryBarrierReason reason)
       noexcept override {
     return memory_.dispatch_barrier(reason);
+  }
+  cpu::MemoryCapabilityStatus execute_cache_instruction(
+      const cpu::CpuState& state, std::uint32_t selector,
+      std::uint32_t address, cpu::MemoryFault& fault) override {
+    const auto status = memory_.execute_cache_instruction(state, selector, address, fault);
+    if (status != cpu::MemoryCapabilityStatus::Unsupported) {
+      record("cache", address, 0U, selector,
+             status == cpu::MemoryCapabilityStatus::Success, fault);
+    }
+    return status;
   }
  private:
   void record(const char* kind, std::uint32_t address, std::uint32_t size,
@@ -701,6 +717,11 @@ int run(Handoff handoff, const fs::path& output,
   } else if (handoff.ram_configuration.has_value()) {
     peripherals = std::make_unique<mem::BootMemoryController>(*handoff.ram_configuration);
   }
+  mem::CacheProfile cache_profile;
+  if (!handoff.cache14_profile.empty()) {
+    cache_profile.main_index_writeback_invalidate_policy =
+        mem::CacheIndexWritebackInvalidatePolicy::OldestValidResident01g;
+  }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
@@ -713,10 +734,10 @@ int run(Handoff handoff, const fs::path& output,
     config.profile_identity = input.profile_identity;
     config.evidence_identity = input.evidence;
     memory_owner = std::make_unique<mem::MachineMemory>(
-        profile, mem::CacheProfile{}, std::move(config), std::move(peripherals));
+        profile, cache_profile, std::move(config), std::move(peripherals));
   } else {
     memory_owner = std::make_unique<mem::MachineMemory>(
-        profile, mem::CacheProfile{}, std::move(peripherals));
+        profile, cache_profile, std::move(peripherals));
   }
   auto& memory = *memory_owner;
   const void* owner = &handoff;
@@ -879,8 +900,15 @@ int run(Handoff handoff, const fs::path& output,
          << (handoff.ram_configuration.has_value() ? hex32(*handoff.ram_configuration) : "null")
          << ",\"ram_configuration_evidence\":" << json_string(handoff.ram_configuration_evidence)
          << ",\"config_seed\":" << (handoff.config.has_value() ? hex32(*handoff.config) : "null")
-         << ",\"config_evidence\":" << json_string(handoff.config_evidence)
-         << ",\"initial_gprs\":[";
+         << ",\"config_evidence\":" << json_string(handoff.config_evidence);
+  if (!handoff.cache14_profile.empty()) {
+    report << ",\"cache14_profile\":" << json_string(handoff.cache14_profile)
+           << ",\"cache14_evidence\":\"HW-CACHE-001-ORDER-20260906; raw SHA256 "
+              "056f4186f9cc09980b6a6e6623cd043a9ec8e87732b95ce49525b92f440e5e4a; "
+              "oldest valid resident; empty-set and selected-clean behavior are "
+              "documented generalizations, not direct focused-probe observations\"";
+  }
+  report << ",\"initial_gprs\":[";
   for (std::size_t i = 0; i < handoff.gpr.size(); ++i) {
     if (i != 0U) report << ',';
     report << "{\"register\":" << i << ",\"value\":" << hex32(handoff.gpr[i])

@@ -203,6 +203,11 @@ class BootRuntimeTests(unittest.TestCase):
                 "unaligned-entry": self.manifest([image], entry=RAM_BASE + 2),
                 "unsupported-entry-alias": self.manifest([image], entry=0xE8000000),
                 "unknown-record": self.manifest([image], extra=['nonsense "rejected"']),
+                "unknown-cache-profile": self.manifest([image], extra=['cache14_profile "unmeasured"']),
+                "empty-cache-profile": self.manifest([image], extra=['cache14_profile ""']),
+                "duplicate-cache-profile": self.manifest([image], extra=[
+                    'cache14_profile "psp-1000-hw-cache14-20260906"',
+                    'cache14_profile "psp-1000-hw-cache14-20260906"']),
                 "bad-boundary": self.manifest([image], extra=['stop_before 0x08000029 "unaligned"']),
                 "duplicate-boundary": self.manifest([image], extra=[
                     'stop_before 0x08000004 "first"', 'stop_before 0x08000004 "second"']),
@@ -285,6 +290,45 @@ class BootRuntimeTests(unittest.TestCase):
         self.assertEqual(report["main"]["cop0"]["epc"], "0x08000004")
         self.assertEqual(report["main"]["cop0"]["cause"], "0x8000001c")
         self.assertTrue(report["main"]["pending_exception"])
+
+    def test_cache14_profile_drives_real_cache_visibility_through_observer(self) -> None:
+        # Dirty cached A; observe stale K1; indexed writeback/invalidate;
+        # observe writeback, mutate K1, then prove K0 refills the mutation.
+        payload = guest_words(
+            0x3C088800, 0x35081000, 0x24091234, 0xAD090000,
+            0x3C0AA800, 0x354A1000, 0x8D4B0000, 0xBD140000,
+            0x8D4C0000, 0xAD400000, 0x8D0D0000, 0x00000000,
+        )
+        for enabled in (False, True):
+            with self.subTest(enabled=enabled), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest, size = self.write_image(root, "image.bin", payload)
+                data_digest, data_size = self.write_image(root, "data.bin", bytes(64))
+                extra = ['stop_before 0x0800002c "after CACHE14 visibility checks"']
+                if enabled:
+                    extra.append('cache14_profile "psp-1000-hw-cache14-20260906"')
+                manifest = self.manifest([
+                    self.image_record(RAM_BASE, size, digest),
+                    self.image_record(RAM_BASE + 0x1000, data_size, data_digest, "data.bin"),
+                ], extra=extra)
+                completed, output = self.invoke(root, manifest, 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["main"]["gpr"][11], "0x00000000")
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 11)
+                    self.assertEqual(report["main"]["gpr"][12], "0x00001234")
+                    self.assertEqual(report["main"]["gpr"][13], "0x00000000")
+                    self.assertEqual(report["cache14_profile"], "psp-1000-hw-cache14-20260906")
+                    cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                    self.assertEqual(len(cache), 1)
+                    self.assertTrue(cache[0]["accepted"])
+                    self.assertEqual(cache[0]["value"], "0x00000014")
+                else:
+                    self.assertEqual(report["retired_instructions"], 7)
+                    self.assertEqual(report["main"]["pc"], "0x0800001c")
+                    self.assertNotIn("cache14_profile", report)
 
     def test_config_read_requires_explicit_seed(self) -> None:
         payload = guest_words(0x40088000, 0)

@@ -925,9 +925,9 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
       decoded.instruction != nullptr &&
       decoded.instruction->id == pallegrex::InstructionId::kSync &&
       dedicated_abi != DedicatedAbi::Barrier;
-  // CACHE has interpreter-only structural semantics: it first surrenders the
-  // ordering authority, then fails closed until HW-CACHE-001/-002 pin a
-  // selector. Never admit it into a generic compiled instruction transaction;
+  // CACHE first surrenders ordering authority in the interpreter, which may
+  // execute selectors admitted by the configured hardware evidence profile.
+  // Never admit it into a generic compiled instruction transaction;
   // that transaction would otherwise retire the decoded linear row without
   // running the required barrier. Returning unsupported is the deterministic,
   // pre-effect deopt/replay handoff to the authoritative interpreter.

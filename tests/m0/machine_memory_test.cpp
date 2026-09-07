@@ -58,6 +58,13 @@ pmem::CacheProfile pinned_test_cache_profile() {
   return profile;
 }
 
+pmem::CacheProfile cache_index_policy_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_index_writeback_invalidate_policy =
+      pmem::CacheIndexWritebackInvalidatePolicy::OldestValidResident01g;
+  return profile;
+}
+
 void write_device(pmem::MachineMemory& memory, const std::uint32_t address,
                   const std::uint32_t value) {
   pcpu::MemoryFault fault;
@@ -140,6 +147,9 @@ void test_default_dispatch_capability_is_unsupported() {
             memory.dispatch_barrier(
                 pcpu::MemoryBarrierReason::ScheduledEvent) ==
                 pcpu::MemoryCapabilityStatus::Unsupported &&
+            memory.execute_cache_instruction(state, 0x14U, 0U, fetch_fault) ==
+                pcpu::MemoryCapabilityStatus::Unsupported &&
+            fetch_fault.address == 0x1234U &&
             memory.preflight_local_llsc(state, 0x08000000U, fetch_fault) &&
             fetch_fault.message.empty(),
         "base Memory dispatch capability did not fail closed");
@@ -1813,6 +1823,187 @@ void test_unknown_core_rejects_before_memory_effects() {
         "unknown-core rejection corrupted the valid Main cache line");
 }
 
+void test_cache_index_writeback_invalidate_policy() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t a = pmem::kMainRamPhysicalBase + 0x4000U;
+  constexpr std::uint32_t b = a + 0x2000U;
+  constexpr std::uint32_t off_index = a + 64U;
+  constexpr std::uint32_t bare_index = 0U;
+  constexpr std::uint32_t k0_b = b | 0x80000000U;
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault{pcpu::MemoryFaultKind::BusError, 0x12345678U,
+                          "sentinel"};
+
+  pmem::MachineMemory unsupported(machine, pinned_test_cache_profile());
+  check(unsupported.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+            pcpu::MemoryCapabilityStatus::Unsupported &&
+            fault.address == 0x12345678U,
+        "default CACHE instruction policy changed fault state or became active");
+
+  const auto dirty_pair = [&](const bool touch_a_after_b) {
+    pmem::MachineMemory memory(machine, cache_index_policy_profile());
+    write_device(memory, a, 0x11111111U);
+    write_device(memory, b, 0x22222222U);
+    write_device(memory, off_index, 0x33333333U);
+    check(read_data(memory, main, a) == 0x11111111U &&
+              memory.cpu_write(main, a, 0xaaaaaaaaU, 4U, fault) &&
+              read_data(memory, main, b) == 0x22222222U &&
+              memory.cpu_write(main, b, 0xbbbbbbbbU, 4U, fault) &&
+              read_data(memory, main, off_index) == 0x33333333U &&
+              memory.cpu_write(main, off_index, 0xccccccccU, 4U, fault),
+          "CACHE14 dirty pair setup failed");
+    if (touch_a_after_b) {
+      check(read_data(memory, main, a) == 0xaaaaaaaaU,
+            "CACHE14 touch-order setup failed");
+    }
+    const auto expected_first = touch_a_after_b ? b : a;
+    const auto expected_second = touch_a_after_b ? a : b;
+    const auto first_value = touch_a_after_b ? 0xbbbbbbbbU : 0xaaaaaaaaU;
+    const auto second_value = touch_a_after_b ? 0xaaaaaaaaU : 0xbbbbbbbbU;
+    check(memory.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              read_device(memory, expected_first) == first_value &&
+              read_device(memory, expected_second) ==
+                  (touch_a_after_b ? 0x11111111U : 0x22222222U) &&
+              read_device(memory, off_index) == 0x33333333U,
+          "first CACHE14 did not select only the oldest valid resident line");
+    check(memory.execute_cache_instruction(main, 0x14U, k0_b, fault) ==
+              pcpu::MemoryCapabilityStatus::Success &&
+              read_device(memory, expected_second) == second_value &&
+              read_device(memory, off_index) == 0x33333333U,
+          "second CACHE14 did not write back the remaining same-index line");
+  };
+  dirty_pair(false);
+  dirty_pair(true);
+
+  pmem::MachineMemory single(machine, cache_index_policy_profile());
+  write_device(single, a, 0x01020304U);
+  check(read_data(single, main, a) == 0x01020304U &&
+            single.cpu_write(main, a, 0x55667788U, 4U, fault) &&
+            single.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            read_device(single, a) == 0x55667788U,
+        "single resident CACHE14 did not write back and invalidate");
+
+  pmem::MachineMemory empty(machine, cache_index_policy_profile());
+  const auto empty_before = empty.cosim_checkpoint();
+  check(empty.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            empty.cosim_checkpoint() != empty_before,
+        "empty CACHE14 did not retire under the active policy");
+  const auto empty_after = empty.cosim_checkpoint();
+  check(empty.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            empty.cosim_checkpoint() == empty_after,
+        "empty CACHE14 changed cache identity after runtime access was already recorded");
+
+  pmem::MachineMemory clean(machine, cache_index_policy_profile());
+  write_device(clean, a, 0x12121212U);
+  check(read_data(clean, main, a) == 0x12121212U,
+        "clean CACHE14 setup failed");
+  write_device(clean, a, 0x34343434U);
+  check(clean.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            read_data(clean, main, a) == 0x34343434U,
+        "clean CACHE14 did not invalidate before the next refill");
+
+  pmem::MachineMemory leased(machine, cache_index_policy_profile());
+  write_device(leased, a, 0x77777777U);
+  check(read_data(leased, main, a) == 0x77777777U,
+        "CACHE14 lease setup failed");
+  const int owner = 17;
+  pcpu::MemoryDispatchToken token;
+  pcpu::CachedLoadLease lease;
+  std::uint32_t leased_value = 0U;
+  check(leased.begin_dispatch(&owner, 1U, main, token) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            leased.acquire_cached_load_lease(token, main, a, 4U, lease) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            leased.execute_cache_instruction(main, 0x14U, bare_index, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !leased.dispatch_active(&owner, token, main) &&
+            leased.read_cached_load_lease(token, lease, leased_value) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "CACHE14 generation change did not reject a retained load lease");
+
+  pmem::MachineMemory fetch_memory(machine, cache_index_policy_profile());
+  constexpr std::uint32_t code = pmem::kMainRamPhysicalBase + 0x6000U;
+  write_device(fetch_memory, code, 0x2402002aU);
+  pcpu::CpuState fetch_state(pcpu::CoreId::Main, code);
+  pcpu::MemoryDispatchToken fetch_token;
+  pcpu::CapturedFetchTicket fetch_ticket;
+  bool fetched_word_valid = false;
+  std::uint32_t fetched_word = 0U;
+  pcpu::CapturedFetchOutcome fetch_outcome{};
+  check(fetch_memory.begin_dispatch(&owner, 2U, fetch_state, fetch_token) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            fetch_memory.capture_compiled_fetch(
+                &owner, fetch_token, fetch_state, code, fetch_ticket,
+                fetched_word_valid, fetched_word, fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            fetched_word_valid && fetched_word == 0x2402002aU &&
+            fetch_memory.execute_cache_instruction(main, 0x14U, bare_index,
+                                                   fault) ==
+                pcpu::MemoryCapabilityStatus::Success &&
+            !fetch_memory.dispatch_active(&owner, fetch_token, fetch_state) &&
+            fetch_memory.accept_captured_fetch(&owner, fetch_token,
+                                               fetch_ticket, fetch_state, code,
+                                               fetch_outcome) ==
+                pcpu::MemoryCapabilityStatus::Rejected,
+        "CACHE14 direct capability did not revoke a pending captured fetch");
+
+  pmem::MachineMemory rejected(machine, cache_index_policy_profile());
+  write_device(rejected, a, 0x88888888U);
+  check(read_data(rejected, main, a) == 0x88888888U &&
+            rejected.cpu_write(main, a, 0x99999999U, 4U, fault),
+        "CACHE14 rejection setup failed");
+  pcpu::CpuState user(pcpu::CoreId::Main);
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState live_ll(pcpu::CoreId::Main);
+  live_ll.ll_valid = true;
+  live_ll.ll_address = a;
+  pmem::CacheProfile bad_geometry = cache_index_policy_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry);
+  check(rejected.execute_cache_instruction(main, 0x03U, bare_index, fault) ==
+            pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x14U, bare_index + 4U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x14U, 0x2000U, fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(main, 0x14U, 0x84000000U,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(user, 0x14U, bare_index, fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(me, 0x14U, bare_index, fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            rejected.execute_cache_instruction(live_ll, 0x14U, bare_index,
+                                               fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            wrong_geometry.execute_cache_instruction(main, 0x14U, bare_index,
+                                                     fault) ==
+                pcpu::MemoryCapabilityStatus::Rejected &&
+            read_device(rejected, a) == 0x88888888U,
+        "unsupported CACHE14 form reached a dirty writeback effect");
+}
+
+void test_cache_index_writeback_invalidate_checkpoint_identity() {
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory default_policy(machine, pinned_test_cache_profile());
+  pmem::MachineMemory same_default(machine, pinned_test_cache_profile());
+  pmem::MachineMemory active_policy(machine, cache_index_policy_profile());
+  pmem::MachineMemory same_active(machine, cache_index_policy_profile());
+  check(default_policy.cosim_checkpoint() == same_default.cosim_checkpoint() &&
+            active_policy.cosim_checkpoint() == same_active.cosim_checkpoint() &&
+            default_policy.cosim_checkpoint() != active_policy.cosim_checkpoint(),
+        "CACHE14 policy identity is missing from the canonical checkpoint");
+}
+
 }  // namespace
 
 int main() {
@@ -1837,6 +2028,8 @@ int main() {
     test_transactional_masked_quad_access();
     test_invalid_ksu_rejects_before_memory_effects();
     test_unknown_core_rejects_before_memory_effects();
+    test_cache_index_writeback_invalidate_policy();
+    test_cache_index_writeback_invalidate_checkpoint_identity();
     test_exception_vector_fetch_uses_kernel_mapping();
     std::cout << "Machine memory tests passed\n";
     return 0;
