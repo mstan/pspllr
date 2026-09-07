@@ -37,13 +37,52 @@ The 72 triple rows at larger separations fail the intended three-dirty-resident
 precondition. Their raw observations are retained, but they do not prove three
 resident ways or permit treating earlier writeback as the CACHE14 effect.
 
-This evidence rules out flushing all ways on each instruction and rules out
+This initial evidence rules out flushing all ways on each instruction and rules out
 using the existing virtual-address/tag-hit maintenance helper unchanged. It
 does not distinguish LRU selection from physical-way/allocation order, or show
 whether a single operation may select an invalid way. A focused follow-up varies
 initial fill order, last cached touch, index operand and single/two-resident
 states. Runtime admission waits for that distinction; no firmware-PC shortcut
 is part of the implementation plan.
+
+### Focused selection capture
+
+The [reviewed focused probe](ALLEGREX_CACHE_INDEX_ORDER_CAPTURE.md), built from
+commit `310054d`, completed all 216 rows on the same connected PSP. Its
+[lossless raw export](hardware-results/HW-CACHE-001-ORDER-20260906.raw.json)
+preserves 33,080 bytes, SHA-256
+`056f4186f9cc09980b6a6e6623cd043a9ec8e87732b95ce49525b92f440e5e4a`.
+Root independently unpacked the record and checked all controls, original
+stale backing, off-index sentinels and stack-index exclusions. Every row passed.
+UID `0x04064a47` stopped/unloaded; before/after module and memory reports match.
+
+| Initial dirty fill order | No extra touch | Last read A | Last read B |
+|---|---|---|---|
+| A then B | A first | B first | A first |
+| B then A | B first | B first | A first |
+
+The second operation writes back the remaining dirty resident. A single dirty
+A or B is written back on the first operation, including when the other way
+is invalid. All three operands (bare index, K0 A and K0 B), offsets and repeats
+agree. Touching an absent other line intentionally adds a clean, newer resident.
+
+These observations support selecting the oldest valid resident in the indexed
+set, writing it back if dirty, then invalidating only that line. Invalid ways
+are skipped. Root and a second GPT-5.5 high review independently agree on this
+selection rule. The earlier v3 refill observations support invalidation of
+the dirty selected resident. Empty-set no effect and invalidation of a selected
+clean line are routine generalizations, explicitly not direct focused-probe
+observations. Media Engine, other geometries/selectors and K1 operands remain
+outside this admission. Implement the instruction itself and execute the real
+firmware loop; no firmware-PC pattern matching is required.
+
+Logs and normalized output remain in
+`F:/Projects/psprecomp/psp-probe-host/cache-index-order-20260906-01/capture-01`.
+Normalized SHA-256 is
+`8333b98a01016613177b5b61408837b0a6019c875a084a8b37912316ef39e989`.
+Repository raw exports use JSON hexadecimal chunks to satisfy source hygiene;
+concatenating and hex-decoding the chunks reproduces the original captured
+bytes and hashes. The original binary captures remain in their host packages.
 
 ## CACHE18 observations
 

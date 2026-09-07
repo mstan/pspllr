@@ -9,9 +9,10 @@ producer. Explicit Config 0x480 reaches CACHE 0x14 at 0x88600b30 after
 wrappers matches independent OpenSSL results; real boot still stops before
 KIRK. The connected PSP completed the independently reviewed v3 probe;
 [physical results](docs/ALLEGREX_CACHE_RESULTS.md) preserve all 378 rows and
-confirm one resident line per indexed CACHE14 operation. A focused follow-up
-will distinguish resident selection and invalid-way behavior before runtime
-admission. Module lists and free memory matched before and after capture.
+confirm one resident line per indexed CACHE14 operation. The focused follow-up
+completed all 216 rows and supports oldest-valid-resident selection with
+invalid ways skipped. The bounded runtime implementation is now in progress.
+Module lists and free memory matched before and after both captures.
 The runtime suite passes all 71 active tests.
 Firmware boot and XMB remain incomplete; no framebuffer exists.**
 
