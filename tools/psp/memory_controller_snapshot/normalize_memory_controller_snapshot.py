@@ -79,13 +79,13 @@ def parse_record(data):
     if offset != len(data):
         raise NormalizeError("parser did not consume full record")
     return {
-        "schema": "psprecomp.memory-controller-snapshot.normalized.v1",
+        "schema": "psprecomp.memory-controller-snapshot.normalized.v2",
         "probe_id": BUILD.PROBE_ID,
         "payload_version": BUILD.PAYLOAD_VERSION,
         "module_uid": f"0x{module_uid & 0xFFFFFFFF:08X}",
         "hashes": hashes,
         "snapshots": snapshots,
-        "evidence_boundary": "read-only six-address snapshot; values are hardware observations, not reset claims",
+        "evidence_boundary": "read-only twelve-address snapshot; values are hardware observations, not reset claims",
     }
 
 

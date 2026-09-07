@@ -43,3 +43,28 @@ The external package `../psp-probe-host/memory-controller-snapshot-20260906-01`
 preserves `source`, `root-source`, `build_final.sh`, `build_root.sh`, build logs,
 the exact source reference, and `capture-01`. Broader open questions remain in
 [the source research](SYSMEM_MEMORY_PROTECTION_RESEARCH.md).
+
+## Additional startup-register snapshot
+
+The 2026-09-07 v2 capture adds `0xbc000030/34/38/3c/40/48`, still using two
+read-only snapshots. The original six values are unchanged. All six added
+registers read **zero** in both snapshots. This supports current-state seeds
+for the five zero reassertions at `0x30..0x40`; it does **not** make SysMem's
+subsequent `0xbc000048 = 1` a reassertion. That transition still needs a bounded
+source-backed effect contract. The real PSP was not subjected to that write.
+
+Root independently rebuilt the 3,298-byte PRX, matched all four artifact hashes,
+reproduced 16 host tests, inspected the actual linked caller and 52-instruction
+leaf, and unpacked every field of the 576-byte record. The two 100-byte rows
+stay inside the owned record. UID `0x04064a41` stopped/unloaded with status zero;
+pre/post module and memory logs are byte-identical, and PSPLink responds.
+
+- Raw SHA-256: `80a851f3f1f41abbc8b85b4ca07832e93e9b15884e99fc1478fe1acc42306d53`.
+- Normalized SHA-256: `fb7fbcfa7a0f6ff5c22275cd8fc8a867747c9d35da64f942bfc9a5f81849d662`.
+- PRX SHA-256: `a0b480563a440c25a817def8c74893ccdbda6d2dacf2e7eff1812aa429556334`.
+- [Lossless owned raw export](hardware-results/HW-MEMCTL-002-20260907.raw.json).
+- [Independent root review](hardware-results/HW-MEMCTL-002-20260907.review.json).
+
+The same external package preserves `source-capture02`, `root-source-capture02`,
+`build_root_capture02.sh`, `root-build-capture02.log`, and `capture-02`.
+The original v1 source, parser, binaries and capture remain unchanged.

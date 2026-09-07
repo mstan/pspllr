@@ -49,14 +49,14 @@ struct MemoryControllerSnapshotRecord {
 };
 
 _Static_assert(sizeof(struct MemoryControllerSnapshotEntry) == 8, "entry size");
-_Static_assert(sizeof(struct MemoryControllerSnapshot) == 52, "snapshot size");
+_Static_assert(sizeof(struct MemoryControllerSnapshot) == 100, "snapshot size");
 _Static_assert(sizeof(struct MemoryControllerSnapshotRecord) == PSPRECOMP_MCSNAP_RECORD_SIZE_BYTES, "record size");
 
 extern int module_start(SceSize args, void *argp);
 extern void psprecomp_memory_controller_snapshot_read(struct MemoryControllerSnapshot *snapshot, uint32_t snapshot_index);
 
 static struct MemoryControllerSnapshotRecord record;
-static const char output_path[] = "host0:/psprecomp_memory_controller_snapshot_v1.bin";
+static const char output_path[] = "host0:/psprecomp_memory_controller_snapshot_v2.bin";
 
 static void copy_hash(char *dst, const char *src, uint32_t capacity)
 {

@@ -5,13 +5,26 @@ import json
 import pathlib
 
 SCHEMA = "psprecomp.memory-controller-snapshot.manifest.v1"
-PROBE_ID = "psprecomp-memory-controller-snapshot-v1"
-PAYLOAD_VERSION = 1
-ADDRESS_COUNT = 6
+PROBE_ID = "psprecomp-memory-controller-snapshot-v2"
+PAYLOAD_VERSION = 2
+ADDRESS_COUNT = 12
 SNAPSHOT_COUNT = 2
-RECORD_SIZE_BYTES = 480
-OUTPUT_BASENAME = "psprecomp_memory_controller_snapshot_v1.bin"
-MMIO_ADDRESSES = (0xBC100040, 0xBC000000, 0xBC000004, 0xBC000008, 0xBC00000C, 0xBC000044)
+RECORD_SIZE_BYTES = 576
+OUTPUT_BASENAME = "psprecomp_memory_controller_snapshot_v2.bin"
+MMIO_ADDRESSES = (
+    0xBC100040,
+    0xBC000000,
+    0xBC000004,
+    0xBC000008,
+    0xBC00000C,
+    0xBC000030,
+    0xBC000034,
+    0xBC000038,
+    0xBC00003C,
+    0xBC000040,
+    0xBC000044,
+    0xBC000048,
+)
 
 
 def sha256_file(path):
@@ -78,7 +91,7 @@ def write_manifest(path, prx, profile, research, memoryop, sources):
         "research_doc_sha256": sha256_file(research),
         "uofw_memoryop_sha256": sha256_file(memoryop),
         "prx_sha256": sha256_file(prx),
-        "evidence_boundary": "read-only Main/kernel snapshot of six explicitly reached/source-backed memory-controller addresses; no reset-value or side-effect claim",
+        "evidence_boundary": "read-only Main/kernel snapshot of twelve explicitly reached/source-backed memory-controller addresses; no reset-value or side-effect claim",
     }
     path.write_bytes((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8"))
 

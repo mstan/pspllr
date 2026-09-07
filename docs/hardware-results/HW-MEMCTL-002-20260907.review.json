@@ -1,0 +1,46 @@
+{
+  "schema": "psprecomp.hardware-root-review.v1",
+  "probe": "HW-MEMCTL-002-20260907",
+  "raw_sha256": "80a851f3f1f41abbc8b85b4ca07832e93e9b15884e99fc1478fe1acc42306d53",
+  "normalized_sha256": "fb7fbcfa7a0f6ff5c22275cd8fc8a867747c9d35da64f942bfc9a5f81849d662",
+  "artifacts": {
+    "psprecomp_memory_controller_snapshot.elf": "995bdb11de990deb9120fe12b7441c99c1b200130ab7b5d2a2917d53b4807a97",
+    "psprecomp_memory_controller_snapshot.prx": "a0b480563a440c25a817def8c74893ccdbda6d2dacf2e7eff1812aa429556334",
+    "psprecomp_memory_controller_snapshot.manifest.json": "0c4dabea636c4328af5ceb2a5b570adc3216c5fc566b7429a08eeb7a8ca26f17",
+    "static-inspection.json": "543b97e8dd692b5224c49492a9ef7c57c7e0fdcb51a14cac073185282ad76a32"
+  },
+  "source_bundle_sha256": "1f8bc8e05d50dea009d832dcc3c2a5ad894220522a7b626532eb12657ae8bb63",
+  "module_uid": "0x04064a41",
+  "unload_status": 0,
+  "pre_post_module_memory_logs_identical": true,
+  "psplink_version_after": "3.2.1",
+  "root_rebuilt": true,
+  "host_tests_passed": 16,
+  "linked_review": {
+    "record_address": "0x638",
+    "record_size": 576,
+    "read_leaf_address": "0x1cc",
+    "read_leaf_size": 208,
+    "calls": [
+      "0x120 with a0=0x7a8, a1=0",
+      "0x134 with a0=0x80c, a1=1"
+    ],
+    "read_surface": "Twelve exact MMIO LW operations, no MMIO stores; both calls write only their 100-byte owned row.",
+    "caller_surface": "Five 64-byte hash copies, owned record/stack stores, module UID query, EXCL host0 open, 576-byte write, close, return zero. No allocator/thread/flash/MS operations."
+  },
+  "values": {
+    "0xbc100040": "0x30000001",
+    "0xbc000000": "0xcccccccc",
+    "0xbc000004": "0xcccccccc",
+    "0xbc000008": "0x00000000",
+    "0xbc00000c": "0x00000000",
+    "0xbc000030": "0x00000000",
+    "0xbc000034": "0x00000000",
+    "0xbc000038": "0x00000000",
+    "0xbc00003c": "0x00000000",
+    "0xbc000040": "0x00000000",
+    "0xbc000044": "0x01ff009f",
+    "0xbc000048": "0x00000000"
+  },
+  "boundary": "Two identical snapshots of current PSP-1000/6.60ME PSPLink state; not reset values, register-write behavior, or protection-enforcement evidence."
+}

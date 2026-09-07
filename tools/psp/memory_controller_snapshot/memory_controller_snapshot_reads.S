@@ -33,10 +33,40 @@ psprecomp_memory_controller_snapshot_read:
     sw      $t2, 36($a0)
     sw      $t1, 40($a0)
 
-    addiu   $t2, $t0, 0x44
-    lw      $t1, 0x44($t0)
+    addiu   $t2, $t0, 0x30
+    lw      $t1, 0x30($t0)
     sw      $t2, 44($a0)
     sw      $t1, 48($a0)
+
+    addiu   $t2, $t0, 0x34
+    lw      $t1, 0x34($t0)
+    sw      $t2, 52($a0)
+    sw      $t1, 56($a0)
+
+    addiu   $t2, $t0, 0x38
+    lw      $t1, 0x38($t0)
+    sw      $t2, 60($a0)
+    sw      $t1, 64($a0)
+
+    addiu   $t2, $t0, 0x3C
+    lw      $t1, 0x3C($t0)
+    sw      $t2, 68($a0)
+    sw      $t1, 72($a0)
+
+    addiu   $t2, $t0, 0x40
+    lw      $t1, 0x40($t0)
+    sw      $t2, 76($a0)
+    sw      $t1, 80($a0)
+
+    addiu   $t2, $t0, 0x44
+    lw      $t1, 0x44($t0)
+    sw      $t2, 84($a0)
+    sw      $t1, 88($a0)
+
+    addiu   $t2, $t0, 0x48
+    lw      $t1, 0x48($t0)
+    sw      $t2, 92($a0)
+    sw      $t1, 96($a0)
 
     jr      $ra
     nop

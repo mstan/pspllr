@@ -36,7 +36,7 @@ EXPECTED_EXPORT_NIDS = (
     0xD632ACDB,
     0xCEE8593C,
 )
-OUTPUT_PATH = b"host0:/psprecomp_memory_controller_snapshot_v1.bin\0"
+OUTPUT_PATH = b"host0:/psprecomp_memory_controller_snapshot_v2.bin\0"
 FORBIDDEN_STORAGE = (b"ms0:", b"ef0:", b"flash0:", b"flash1:")
 MAX_STATIC_SECTION_BYTES = 16384
 MAX_PT_LOAD_EXTENT_BYTES = 16384
@@ -44,7 +44,10 @@ MMIO_LOAD_SEQUENCE = (
     0x3C08BC10, 0x35080040, 0x8D090000,
     0x3C08BC00, 0x8D090000, 0x250A0004, 0x8D090004,
     0x250A0008, 0x8D090008, 0x250A000C, 0x8D09000C,
-    0x250A0044, 0x8D090044,
+    0x250A0030, 0x8D090030, 0x250A0034, 0x8D090034,
+    0x250A0038, 0x8D090038, 0x250A003C, 0x8D09003C,
+    0x250A0040, 0x8D090040, 0x250A0044, 0x8D090044,
+    0x250A0048, 0x8D090048,
 )
 EXPECTED_READ_LEAF_WORDS = (
     0xAC850000,
@@ -69,10 +72,34 @@ EXPECTED_READ_LEAF_WORDS = (
     0x8D09000C,
     0xAC8A0024,
     0xAC890028,
-    0x250A0044,
-    0x8D090044,
+    0x250A0030,
+    0x8D090030,
     0xAC8A002C,
     0xAC890030,
+    0x250A0034,
+    0x8D090034,
+    0xAC8A0034,
+    0xAC890038,
+    0x250A0038,
+    0x8D090038,
+    0xAC8A003C,
+    0xAC890040,
+    0x250A003C,
+    0x8D09003C,
+    0xAC8A0044,
+    0xAC890048,
+    0x250A0040,
+    0x8D090040,
+    0xAC8A004C,
+    0xAC890050,
+    0x250A0044,
+    0x8D090044,
+    0xAC8A0054,
+    0xAC890058,
+    0x250A0048,
+    0x8D090048,
+    0xAC8A005C,
+    0xAC890060,
     0x03E00008,
     0x00000000,
 )
@@ -236,8 +263,8 @@ def validate_read_leaf_words(words):
     loads = [word for word in words if opcode(word) == 0x23]
     mmio_loads = [word for word in loads if rs(word) == 8]
     if len(mmio_loads) != BUILD.ADDRESS_COUNT:
-        raise InspectionError(f"expected six t0-based loads, got {len(mmio_loads)}")
-    if tuple(imm(word) for word in mmio_loads) != (0, 0, 4, 8, 12, 0x44):
+        raise InspectionError(f"expected twelve t0-based loads, got {len(mmio_loads)}")
+    if tuple(imm(word) for word in mmio_loads) != (0, 0, 4, 8, 12, 0x30, 0x34, 0x38, 0x3C, 0x40, 0x44, 0x48):
         raise InspectionError("MMIO load offsets mismatch")
     for word in words:
         op = opcode(word)
@@ -336,7 +363,7 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, research_path, memo
     validate_storage(elf_path, elf)
     validate_storage(prx_path, prx)
     return {
-        "schema": "psprecomp.memory-controller-snapshot.static-inspection.v1",
+        "schema": "psprecomp.memory-controller-snapshot.static-inspection.v2",
         "review_status": "static_inspection_passed_not_executed",
         "probe_id": BUILD.PROBE_ID,
         "manifest": manifest,

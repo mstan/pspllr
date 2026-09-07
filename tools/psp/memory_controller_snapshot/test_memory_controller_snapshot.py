@@ -64,7 +64,8 @@ class SnapshotNormalizerTests(unittest.TestCase):
         self.assertEqual(parsed["probe_id"], BUILD.PROBE_ID)
         self.assertEqual(len(parsed["snapshots"]), 2)
         self.assertEqual(parsed["snapshots"][0]["entries"][0]["address"], "0xBC100040")
-        self.assertEqual(parsed["snapshots"][1]["entries"][-1]["address"], "0xBC000044")
+        self.assertEqual(parsed["snapshots"][1]["entries"][-1]["address"], "0xBC000048")
+        self.assertEqual(len(parsed["snapshots"][0]["entries"]), 12)
         self.assertEqual(parsed["snapshots"][1]["entries"][2]["value"], "0x00001102")
 
     def test_rejects_wrong_record_size(self):
@@ -110,7 +111,7 @@ class SnapshotNormalizerTests(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(completed.returncode, 0, completed.stderr)
-            self.assertIn('"0xBC000044"', out.read_text(encoding="utf-8"))
+            self.assertIn('"0xBC000048"', out.read_text(encoding="utf-8"))
 
 
 class StaticInspectorLeafTests(unittest.TestCase):
@@ -127,7 +128,7 @@ class StaticInspectorLeafTests(unittest.TestCase):
         self.expect_leaf_rejected(1, 0x3C08BC11)
 
     def test_rejects_record_store_offset_mutation(self):
-        self.expect_leaf_rejected(24, 0xAC8A0030)
+        self.expect_leaf_rejected(48, 0xAC8A0060)
 
     def test_rejects_inserted_branch_or_extra_instruction(self):
         words = list(INSPECT.EXPECTED_READ_LEAF_WORDS)
@@ -137,6 +138,18 @@ class StaticInspectorLeafTests(unittest.TestCase):
 
     def test_rejects_mmio_store_mutation(self):
         self.expect_leaf_rejected(3, 0xAD090000)
+
+    def test_rejects_wrong_late_mmio_offset(self):
+        self.expect_leaf_rejected(47, 0x8D09004C)
+
+    def test_rejects_wrong_late_record_value_store(self):
+        self.expect_leaf_rejected(49, 0xAC890064)
+
+    def test_rejects_unexpected_cop0(self):
+        self.expect_leaf_rejected(22, 0x4008B000)
+
+    def test_rejects_unexpected_cache_instruction(self):
+        self.expect_leaf_rejected(22, 0xBD010000)
 
 
 if __name__ == "__main__":
