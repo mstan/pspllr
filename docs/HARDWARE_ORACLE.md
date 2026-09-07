@@ -2,20 +2,29 @@
 
 ## Current production-path dependency (2026-09-07)
 
-The connected PSP remains responsive after the accepted CACHE8 capture
+The connected PSP remains responsive after the accepted CACHE1B capture
+`HW-CACHE-01B-20260907`. All 18 physical rows support containing-line data
+writeback/invalidation, clean-hit invalidation, and miss/no-fill at offsets
+`0/0x2c/0x3c`. Root independently checked all 3,744 observed words, including
+final cached same-index/off-index dirty controls. The probe is unloaded and
+version/module/free-memory logs match baseline. The measured behavior is being
+integrated under `beads-tud.16`; see [CACHE1B results](CACHE1B_RESULTS.md).
+No additional device action is currently needed.
+
+The earlier accepted CACHE8 capture
 `HW-CACHE-008-20260907`. All 16 physical rows qualify selective aligned K0
 I-cache hit invalidation with no fill on a miss and preserved I/D controls.
 The probe is unloaded; module/free-memory/version logs match the baseline.
 Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
-values. Replacement age, invalid-line data/tag state, lock effects and other
+values; runtime integration is committed as `53a366a`. Replacement age, invalid-line data/tag state, lock effects and other
 operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
 The canonical command now reaches SysMem `CACHE 0x1B,-64(a0)` at PC
 `0x88000960`, word `0xbc9bffc0`, effective address `0x8801e72c`, after
 13,747,188 instructions / 14,049,894 cycles. This is the next `HW-CACHE-001`
-subquestion, tracked by `beads-tud.16`. Existing selector-1B captures and
-primary firmware bytes are being assessed before deciding whether another
-owned-buffer probe is needed. Main remains kernel, IRQ disabled, Config
+subquestion, tracked by `beads-tud.16`. The focused owned-buffer probe closes
+the older capture's invalidate/no-fill/full-line/control evidence gaps;
+runtime replay and boot advancement remain pending. Main remains kernel, IRQ disabled, Config
 `0x480`, zero Tags, no live LL. No additional device action is needed yet.
 No XMB frame exists.
 

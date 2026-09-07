@@ -1,8 +1,50 @@
-# CACHE 0x1B reached-boundary evidence review, 2026-09-07
+# CACHE 0x1B physical results, 2026-09-07
 
-Status: existing evidence reviewed independently by root. A focused owned-buffer probe is being prepared under `beads-tud.16`; selector 0x1B runtime admission remains pending.
+Status: focused capture `HW-CACHE-01B-20260907` independently accepted by root under `beads-tud.16`. Runtime integration and canonical boot advancement are in progress; no XMB frame exists.
 
-## Current canonical boundary
+## Accepted focused capture
+
+All 18 physical rows support containing-line data writeback/invalidate: a dirty hit writes all 64 bytes to backing and invalidates the matching line; a clean hit invalidates; a miss does not fill. After K1 poison of A, the next cached A read returns all 16 poison words. Same-index B and off-index C retain all 16 dirty cached words while their backing remains seeded. Each of three target states was tested at offsets `0`, `0x2c`, and `0x3c`, twice. Root independently checked all 3,744 observed words against literal raw fields and patterns, then ran the reviewed normalizer with zero anomalies.
+
+The accepted source/build is `../psp-probe-host/cache1b-hit-writeback-invalidate-20260907-01/root-reviewed-source/`; `source/` is the matching worker build. The earlier `root-final-source/`, `root-preliminary-source/`, and `rejected-before-final-bc-controls-source/` are preserved rejected or preliminary candidates and were never loaded. Root caught an inherited CACHE1A parser footer and a backing-only control gap before hardware execution. The corrected fixtures derive the footer/layout contract from the C writer; final cached B/C reads distinguish silent dirty-line invalidation/drop. The actual 298-word linked leaf distinguishes nine hypotheses across 162 bounded executions. This experiment audit checks plumbing, not hardware behavior.
+
+| Artifact | SHA-256 |
+|---|---|
+| ELF, 8,428 bytes | `c48bc3cf8849f4b436ab16d6ca4e5de27200757e11f04544f534e029074df7bf` |
+| PRX, 5,034 bytes | `b250bbd1e715501a8e2ad3b59c3240633f77721c5d7cf4eef526d3beb77ea5d2` |
+| Manifest | `036c31fc1ebdb8d5fb35c09e5b41db7645433f64580289fbc2f616d9a86b40c8` |
+| Static inspection | `ad1252e10ceeca1c7c4d0e9ae767ad2f5b2ba9a37badd49fc4016a8e4b8adfcf` |
+| Raw capture, 24,904 bytes | `b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2` |
+| Normalized capture | `d4de2719b21940fae1024a7019d4879e1bbebf0db7482ccd04b9d9214cfcd756` |
+| Source bundle | `4d4367e62125bfda8829432df50fe00c0f71953a5e87abed5095b729fd86b55a` |
+| Sequence digest | `1d9a2b36c5a589a4235ecd6b8a122c2ef670623684d7e95753f6c749eef2c23a` |
+| Full critical leaf | `a9ef0a2d6cdc6c31700e8aed6337eb385cb3224ce031c772be75a02d3982c5ae` |
+
+Lossless owned-buffer raw export: [HW-CACHE-01B-20260907.raw.json](hardware-results/HW-CACHE-01B-20260907.raw.json). Artifact inventory and review: [HW-CACHE-01B-20260907.root-review.json](hardware-results/HW-CACHE-01B-20260907.root-review.json). External capture directory: `../psp-probe-host/cache1b-hit-writeback-invalidate-20260907-01/capture-01/`.
+
+The served PRX was `psprecomp_cache1b_reviewed_20260907.prx`, loaded as module `psprecomp_c1b`, UID `0x04064a51`, base `0x88230900`. The linked leaf `0x4d8..0x980` matches the captured live range `0x88230dd8..0x88231280`. Exact UID stop/unload succeeded. Before/after version, 49-module list, and free-memory logs match byte for byte. Kernel free memory returned to 333,824 total / 302,080 largest block; user free memory returned to 25,149,440. The probe wrote exclusively to a new host file; no PSP media was changed.
+
+## Reproduce probe validation
+
+From the accepted external source directory with the pinned PSPDEV toolchain on PATH:
+
+```sh
+make -B all PROFILE=../../../psprecomp/docs/hardware-results/PSP-1000-660ME-20260728.profile.json
+make inspect test PROFILE=../../../psprecomp/docs/hardware-results/PSP-1000-660ME-20260728.profile.json
+python3 normalize_cache1b_probe.py ../capture-01/psprecomp_cache1b_probe_v1.bin --manifest psprecomp_cache1b.manifest.json --output ../capture-01/normalized-reproduced.json
+```
+
+Root's independent build matched the worker's ELF, PRX, manifest, and static-inspection bytes. The build explicitly forced `all`; subsecond WSL clock-skew warnings did not skip compilation. Paired ELF/PRX mutations reach the full-leaf check; separate tests exercise mismatched payload bridges, stale PRX digests, and manifest/source identity rejection.
+
+## Runtime admission scope and remaining assumptions
+
+The intended opt-in profile is `psp-1000-hw-cache1b-20260907`: Main kernel, K0 cached Main RAM, no live LL, explicitly disabled IRQ latch, zero TagLo/TagHi, exact Config `0x480`, and pinned 64-byte/128-set/2-way D-cache geometry. The runtime must qualify the complete containing physical line for cache-operation access before any writeback or invalidation. Dirty/clean hits affect the matching physical tag only; misses must not fill or alter peers. Broader offsets are a documented line-granularity inference from measured offsets `0/0x2c/0x3c`.
+
+The hardware runs 6.60 ME-1.6; the guest firmware image is 6.61. Using this measured Allegrex operation for that image is a processor-behavior compatibility assumption. Config and geometry come from the pinned profile; this leaf does not resample Config. Replacement age, invalid-line bytes/tag storage, lock behavior, alternate geometry, ME/user/K1/LL/nonzero-Tag forms, and DMA interactions remain unmeasured. The exact operand encoding is physically measured; placement in the firmware's not-taken branch delay slot is a separate interpreter integration check. No generic MIPS selector alias or host kernel service is substituted.
+
+The following sections preserve why the focused probe was required; statements about missing evidence there refer to the older v3 capture, not the newly accepted experiment above.
+
+## Preserved CACHE1B-off canonical boundary
 
 The first unsupported instruction after the accepted CACHE8 tranche is in SysMem:
 
@@ -132,7 +174,7 @@ Still unmeasured for selector 0x1B:
 - replacement-age effects, if any, after a hit;
 - K1/bare/user/ME/LL/DMA/nonzero-tag forms.
 
-## Recommendation
+## Pre-capture recommendation (historical)
 
 Existing evidence is enough to explain the next boundary. I do not recommend runtime admission yet under the current hardware-evidence standard, because the missing invalidate/no-fill/full-line/reached-offset facts are directly measurable with a small follow-up. A narrowly labeled source-backed implementation experiment would need explicit report assumptions and should remain separate from a hardware-qualified profile. It is not enough to call selector 0x1B hardware-qualified at the same standard as CACHE8 or CACHE1A.
 

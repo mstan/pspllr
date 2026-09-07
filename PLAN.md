@@ -19,13 +19,24 @@ byte for byte; root reproduced actual linked-instruction auditing and artifact
 rejection tests, then independently decoded every physical row. The probe is
 unloaded; PSP module/free-memory state matches the baseline.
 
-The opt-in runtime integration (`beads-tud.15`) matches all 936 observed hardware
+The opt-in runtime integration (`53a366a`, closed `beads-tud.15`) matches all 936 observed hardware
 values in root's independent replay. Normal build, memory test, and four focused
 native/public/CPU/cosim checks pass. Two public boots have identical report and
 execution identities; disabling CACHE8 preserves the earlier report byte for
 byte. The full RuntimeOnly build passes all 85 active CTests in 548.82 seconds,
 including the new internally repeated CACHE1B frontier and original CACHE8-off
 regression. See the [current command and hashes](docs/BOOT_RECOVERY.md).
+
+The focused [CACHE1B capture](docs/CACHE1B_RESULTS.md) is now accepted:
+18 physical rows and 3,744 independently checked words establish dirty-hit
+writeback/invalidate, clean-hit invalidation, miss/no-fill, and retained dirty
+same-index/off-index controls at offsets `0/0x2c/0x3c`. Root rejected an inherited
+parser footer and insufficient control observations before hardware execution,
+then reproduced the corrected build, artifact rejection tests, and 162 linked
+leaf executions across nine hypotheses. The PSP is unloaded and restored to its
+baseline module/free-memory state. `beads-tud.16` now owns runtime integration
+and physical-observation replay; canonical boot still stops at CACHE1B until
+that work passes review. No XMB frame exists.
 
 NMI initialization acknowledges all pending causes through a bounded
 source-compatible clear-all endpoint. Firmware installs its handler table
