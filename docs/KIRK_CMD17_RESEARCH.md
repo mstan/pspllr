@@ -1,5 +1,7 @@
 # KIRK command 17 research for the 6.61 SysMem path
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 ## Scope
 
 This note covers the KIRK command 17 ECDSA verification reached by the 6.61 `reboot_01g.bin` SysMem decrypt path. It identifies the command input shape, public curve source, result/status behavior, validation requirements for a clean implementation, and the smallest implementation option that avoids copying GPL code.

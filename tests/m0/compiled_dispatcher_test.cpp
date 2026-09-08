@@ -1081,6 +1081,18 @@ void test_instruction_boundary_precedes_selection_and_fetch() {
                 boundary.calls == 0U,
             "invalid topology reached the instruction boundary");
   }
+  {
+    Fixture fixture(AdapterMode::OneInstruction);
+    fixture.main.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    const auto result = fixture.dispatcher.run(
+        fixture.main, fixture.media_engine, fixture.memory,
+        fixture.interpreter, fixture.scheduler, 1U, fixture.timing);
+    require(result.reason ==
+                    pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+                fixture.program.calls == 0U && fixture.memory.fetches == 0U,
+            "Count/Compare profile reached compiled dispatch");
+  }
 }
 
 void test_event_exit_is_pumped_then_redispatched() {

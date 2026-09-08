@@ -1,5 +1,7 @@
 # CACHE14 and CACHE18 v2 capture
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 The [independent root review](hardware-results/ALLEGREX-CACHE18-20260906.root-review.json)
 accepts this exact payload for one bounded capture. Root reproduced the worker's
 clean WSL build byte for byte and reran the positive and rejection tests.

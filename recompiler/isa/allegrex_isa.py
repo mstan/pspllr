@@ -296,8 +296,10 @@ ROWS = [
         **COP0_TRANSFER_EXEC),
     Row("mfc0_count", 0x40004800, (RT,), vectors=v(0x40004800),
         **COP0_TRANSFER_EXEC),
-    Row("mtc0_count", 0x40804800, (RT,),
-        readiness="recognized_unimplemented", vectors=v(0x40804800)),
+    Row("mtc0_count", 0x40804800, (RT,), vectors=v(0x40804800),
+        **COP0_TRANSFER_EXEC),
+    Row("mtc0_compare", 0x40805800, (RT,), vectors=v(0x40805800),
+        **COP0_TRANSFER_EXEC),
     # Reboot and uOFW L1 I-cache invalidation paths zero TagLo/TagHi before
     # the paired indexed CACHE1/CACHE3 loop. The interpreter admits only the
     # Main/kernel zero-write state latch; reads, nonzero writes, and cache

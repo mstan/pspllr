@@ -1239,6 +1239,8 @@ void fetch_precedes_decode_and_gate() {
   // linear metadata row without the barrier.
   constexpr std::uint32_t kCacheRequiresReplay = 0xbc080000U;
   constexpr std::uint32_t kMfc0CountRequiresReplay = 0x40024800U;
+  constexpr std::uint32_t kMtc0CountRequiresReplay = 0x40824800U;
+  constexpr std::uint32_t kMtc0CompareRequiresReplay = 0x40825800U;
   pcpu::InstructionTiming timing;
 
   const auto reject_equal_after_fetch = [&](const std::uint32_t word,
@@ -1267,6 +1269,10 @@ void fetch_precedes_decode_and_gate() {
                            "CACHE requiring interpreter replay");
   reject_equal_after_fetch(kMfc0CountRequiresReplay,
                            "mfc0_count requiring interpreter replay");
+  reject_equal_after_fetch(kMtc0CountRequiresReplay,
+                           "mtc0_count requiring interpreter replay");
+  reject_equal_after_fetch(kMtc0CompareRequiresReplay,
+                           "mtc0_compare requiring interpreter replay");
   reject_equal_after_fetch(0x4082c800U,
                            "mtc0_ebase requiring interpreter replay");
 

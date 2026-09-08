@@ -53,6 +53,8 @@ IMPLEMENTED_SEMANTICS_CONTRACT = {
     "mfc0_error_epc": "cop0_transfer_v1",
     "mfc0_cpuid": "cop0_transfer_v1",
     "mfc0_count": "cop0_transfer_v1",
+    "mtc0_count": "cop0_transfer_v1",
+    "mtc0_compare": "cop0_transfer_v1",
     "mtc0_status": "cop0_transfer_v1",
     "mtc0_tag_lo": "cop0_transfer_v1",
     "mtc0_tag_hi": "cop0_transfer_v1",
@@ -147,7 +149,8 @@ SHARED_CP0_PROFILE_CONTRACT = frozenset(
     ("mfc0_status", "mfc0_cause", "mfc0_epc", "mfc0_ebase",
      "mfc0_error_epc", "mfc0_cpuid", "mtc0_epc", "mtc0_error_epc",
      "eret",
-     "mfc0_count", "mtc0_count", "mtc0_status", "mtc0_cause"))
+     "mfc0_count", "mtc0_count", "mtc0_compare", "mtc0_status",
+     "mtc0_cause"))
 
 
 class GenError(Exception):

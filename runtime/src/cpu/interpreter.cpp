@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace psprecomp::cpu {
@@ -146,6 +147,67 @@ StepResult fault(CpuState& state, const FaultKind kind,
 
 [[nodiscard]] bool status_im_profile_enabled(const CpuState& state) noexcept {
   return state.cop0.status_profile == Cop0StatusProfile::InterruptManImInit;
+}
+
+[[nodiscard]] bool count_compare_profile_enabled(
+    const CpuState& state) noexcept {
+  return cop0_count_compare_profile_enabled(state.cop0);
+}
+
+[[nodiscard]] std::uint32_t count_delta_to_compare(
+    const std::uint32_t current, const std::uint32_t compare) noexcept {
+  return compare - current;
+}
+
+[[nodiscard]] std::optional<std::uint64_t> checked_mul_u64(
+    const std::uint64_t left, const std::uint64_t right) noexcept {
+  if (left != 0U && right > std::numeric_limits<std::uint64_t>::max() / left) {
+    return std::nullopt;
+  }
+  return left * right;
+}
+
+[[nodiscard]] std::optional<std::uint64_t> count_deadline_active_cycle(
+    const CountClock& clock, const CpuState& state, const std::uint32_t count,
+    const std::uint32_t compare) noexcept {
+  const auto& profile = clock.profile();
+  if (!profile.has_value() || profile->ticks_per_cycle_numerator == 0U ||
+      profile->ticks_per_cycle_denominator == 0U) {
+    return std::nullopt;
+  }
+  const auto delta_ticks = count_delta_to_compare(count, compare);
+  if (delta_ticks == 0U) return std::nullopt;
+  const auto numerator = profile->ticks_per_cycle_numerator;
+  const auto denominator = profile->ticks_per_cycle_denominator;
+  if (state.cop0.count_epoch_phase_numerator >= denominator) {
+    return std::nullopt;
+  }
+  if (!state.count_active_cycles_valid ||
+      state.count_active_cycles < state.cop0.count_epoch_active_cycle) {
+    return std::nullopt;
+  }
+  const auto phase_delta =
+      state.count_active_cycles - state.cop0.count_epoch_active_cycle;
+  const auto phase_remainder =
+      static_cast<std::uint32_t>(phase_delta % denominator);
+  const auto current_phase_product =
+      static_cast<std::uint64_t>(phase_remainder) * numerator +
+      state.cop0.count_epoch_phase_numerator;
+  const auto current_phase =
+      static_cast<std::uint32_t>(current_phase_product % denominator);
+  const auto required_scaled = checked_mul_u64(delta_ticks, denominator);
+  if (!required_scaled.has_value()) return std::nullopt;
+  if (*required_scaled <= current_phase) {
+    return std::nullopt;
+  }
+  const auto remaining = *required_scaled - current_phase;
+  const auto cycles = remaining / numerator +
+                      (remaining % numerator == 0U ? 0U : 1U);
+  if (cycles > std::numeric_limits<std::uint64_t>::max() -
+                   state.count_active_cycles) {
+    return std::nullopt;
+  }
+  return state.count_active_cycles + cycles;
 }
 
 [[nodiscard]] bool aligned_word_pointer(const std::uint32_t value) noexcept {
@@ -325,6 +387,8 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
     case allegrex::InstructionId::kMfc0Ebase:
     case allegrex::InstructionId::kMfc0ErrorEpc:
     case allegrex::InstructionId::kMfc0Count:
+    case allegrex::InstructionId::kMtc0Count:
+    case allegrex::InstructionId::kMtc0Compare:
     case allegrex::InstructionId::kMfc0Cpuid:
     case allegrex::InstructionId::kCfc0:
     case allegrex::InstructionId::kCtc0:
@@ -473,30 +537,59 @@ bool Interpreter::supports(const allegrex::InstructionId id) const noexcept {
 }
 
 bool Interpreter::interrupt_requested(const CpuState& state) const noexcept {
+  const auto known = interrupt_requested_known(state);
+  return known.has_value() && *known;
+}
+
+std::optional<bool> Interpreter::interrupt_requested_known(
+    const CpuState& state) const noexcept {
   constexpr std::uint32_t kInterruptEnable = 1U << 0U;
-  constexpr std::uint32_t kInterruptMask = 0x0000ff00U;
   const auto status = state.cop0.status;
   const bool main_interrupt_control_enabled =
       state.core != CoreId::Main ||
       (state.interrupt_control_valid && state.interrupt_control_enabled);
-  return main_interrupt_control_enabled &&
-         (status & kInterruptEnable) != 0U &&
-         (status & state.cop0.cause & kInterruptMask) != 0U;
+  if (!main_interrupt_control_enabled || (status & kInterruptEnable) == 0U) {
+    return false;
+  }
+  const auto effective_cause = cop0_effective_cause(state.cop0);
+  if (effective_cause.has_value()) {
+    return (status & *effective_cause & kCop0CauseInterruptPendingMask) != 0U;
+  }
+  const auto known_non_timer_cause =
+      state.cop0.cause & ~kCop0CauseTimerInterruptPending;
+  if ((status & known_non_timer_cause & kCop0CauseInterruptPendingMask) !=
+      0U) {
+    return true;
+  }
+  if ((status & kCop0CauseTimerInterruptPending) != 0U) return std::nullopt;
+  return false;
 }
 
 bool Interpreter::interrupt_eligible(const CpuState& state) const noexcept {
+  const auto known = interrupt_eligible_known(state);
+  return known.has_value() && *known;
+}
+
+std::optional<bool> Interpreter::interrupt_eligible_known(
+    const CpuState& state) const noexcept {
   constexpr std::uint32_t kExceptionLevel = 1U << 1U;
   constexpr std::uint32_t kErrorLevel = 1U << 2U;
   if (!state.effective_privilege().has_value()) return false;
   const auto status = state.cop0.status;
-  return interrupt_requested(state) &&
-         (status & (kExceptionLevel | kErrorLevel)) == 0U;
+  if ((status & (kExceptionLevel | kErrorLevel)) != 0U) return false;
+  return interrupt_requested_known(state);
 }
 
 StepResult Interpreter::admit_interrupt(CpuState& state) const {
-  if (!state.runnable || !interrupt_eligible(state)) {
+  if (!state.runnable) {
     return {StepStatus::NoAction, 0U, nullptr};
   }
+  const auto eligible = interrupt_eligible_known(state);
+  if (!eligible.has_value()) {
+    return fault(state, FaultKind::InvalidCpuState, 0U, state.pc,
+                 "interrupt admission depends on unknown CP0 timer pending state");
+  }
+  if (!*eligible) return {StepStatus::NoAction, 0U, nullptr};
   auto result = enter_exception(state, ExceptionCode::Interrupt, 0U, nullptr);
   if (result.status == StepStatus::ExceptionEntered) {
     result.status = StepStatus::InterruptEntered;
@@ -695,8 +788,22 @@ StepResult Interpreter::execute_fetched(
             "mfc0_count Count context does not match active-cycle state",
             decoded.diagnostic);
       }
-      const auto read =
-          count_clock->clock->read_count32(state.core, count_clock->active_cycle);
+      CountClockRead read;
+      if (count_compare_profile_enabled(state)) {
+        if (!state.cop0.count_epoch_valid) {
+          return fault(state, FaultKind::InvalidCpuState, word, state.pc,
+                       "mfc0_count requires a valid mutable Count epoch",
+                       decoded.diagnostic);
+        }
+        read = count_clock->clock->read_count32_from_epoch(
+            state.core, state.cop0.count_epoch_value,
+            state.cop0.count_epoch_active_cycle,
+            state.cop0.count_epoch_phase_numerator,
+            count_clock->active_cycle);
+      } else {
+        read = count_clock->clock->read_count32(state.core,
+                                               count_clock->active_cycle);
+      }
       if (!read.ok()) {
         const char* message = "mfc0_count Count clock read failed";
         if (read.status == CountClockReadStatus::BeforeEpoch) {
@@ -712,6 +819,160 @@ StepResult Interpreter::execute_fetched(
       }
       const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
       state.write_gpr(gpr, read.count);
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMtc0Count: {
+      if (!count_compare_profile_enabled(state)) {
+        auto diagnostic = decoded.diagnostic;
+        diagnostic.message =
+            "instruction 'mtc0_count' is recognized but has no executable semantics";
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     diagnostic.message, diagnostic);
+      }
+      if (state.core != CoreId::Main) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_count is currently admitted only for the Main core",
+                     decoded.diagnostic);
+      }
+      if (state.effective_privilege() != PrivilegeMode::Kernel) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_count requires effective kernel privilege",
+                     decoded.diagnostic);
+      }
+      if (state.in_delay_slot || state.ll_valid || state.pending_exception) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_count is not qualified in delay slots, with live LL, or while an exception is pending",
+                     decoded.diagnostic);
+      }
+      if (count_clock == nullptr || count_clock->clock == nullptr ||
+          !count_clock->clock->available() || !state.count_active_cycles_valid ||
+          count_clock->active_cycle != state.count_active_cycles) {
+        return fault(state, FaultKind::InvalidCpuState, word, state.pc,
+                     "mtc0_count requires a bound Count clock and matching valid active-cycle state",
+                     decoded.diagnostic);
+      }
+      const auto phase =
+          count_clock->clock->phase_numerator(state.core,
+                                              count_clock->active_cycle);
+      if (!phase.ok()) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_count cannot establish Count epoch from current clock phase",
+                     decoded.diagnostic);
+      }
+      const auto requested =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw));
+      if (state.cop0.compare_valid && !state.cop0.count_epoch_valid) {
+        return fault(state, FaultKind::InvalidCpuState, word, state.pc,
+                     "mtc0_count requires a valid Count epoch when Compare is valid",
+                     decoded.diagnostic);
+      }
+      if (state.cop0.compare_valid && state.cop0.count_epoch_valid) {
+        const auto old_read = count_clock->clock->read_count32_from_epoch(
+            state.core, state.cop0.count_epoch_value,
+            state.cop0.count_epoch_active_cycle,
+            state.cop0.count_epoch_phase_numerator,
+            count_clock->active_cycle);
+        const auto compare_distance =
+            old_read.ok()
+                ? count_delta_to_compare(old_read.count, state.cop0.compare)
+                : 0U;
+        const auto write_travel =
+            old_read.ok() ? count_delta_to_compare(old_read.count, requested)
+                          : 0U;
+        if (!old_read.ok() || compare_distance == 0U ||
+            compare_distance <= write_travel) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "mtc0_count write crossing or equality with Compare is not hardware-qualified",
+                       decoded.diagnostic);
+        }
+      }
+      auto prospective = state;
+      prospective.cop0.count_epoch_value = requested;
+      prospective.cop0.count_epoch_active_cycle = count_clock->active_cycle;
+      prospective.cop0.count_epoch_phase_numerator = phase.phase_numerator;
+      prospective.cop0.count_epoch_valid = true;
+      prospective.cop0.timer_deadline_valid = false;
+      if (prospective.cop0.compare_valid &&
+          prospective.cop0.timer_pending_valid &&
+          !prospective.cop0.timer_pending) {
+        const auto deadline = count_deadline_active_cycle(
+            *count_clock->clock, prospective,
+            prospective.cop0.count_epoch_value, prospective.cop0.compare);
+        if (!deadline.has_value()) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "mtc0_count cannot schedule an ambiguous Compare deadline",
+                       decoded.diagnostic);
+        }
+        prospective.cop0.timer_deadline_active_cycle = *deadline;
+        prospective.cop0.timer_deadline_valid = true;
+      }
+      state.cop0 = prospective.cop0;
+      linear_advance(state, old_next_pc);
+      break;
+    }
+    case allegrex::InstructionId::kMtc0Compare: {
+      if (!count_compare_profile_enabled(state)) {
+        auto diagnostic = decoded.diagnostic;
+        diagnostic.message =
+            "instruction 'mtc0_compare' is recognized but has no executable semantics";
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     diagnostic.message, diagnostic);
+      }
+      if (state.core != CoreId::Main) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare is currently admitted only for the Main core",
+                     decoded.diagnostic);
+      }
+      if (state.effective_privilege() != PrivilegeMode::Kernel) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare requires effective kernel privilege",
+                     decoded.diagnostic);
+      }
+      if (state.in_delay_slot || state.ll_valid || state.pending_exception) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare is not qualified in delay slots, with live LL, or while an exception is pending",
+                     decoded.diagnostic);
+      }
+      if (count_clock == nullptr || count_clock->clock == nullptr ||
+          !count_clock->clock->available() || !state.count_active_cycles_valid ||
+          count_clock->active_cycle != state.count_active_cycles ||
+          !state.cop0.count_epoch_valid) {
+        return fault(state, FaultKind::InvalidCpuState, word, state.pc,
+                     "mtc0_compare requires a bound Count clock, valid active-cycle state, and valid Count epoch",
+                     decoded.diagnostic);
+      }
+      const auto current = count_clock->clock->read_count32_from_epoch(
+          state.core, state.cop0.count_epoch_value,
+          state.cop0.count_epoch_active_cycle,
+          state.cop0.count_epoch_phase_numerator, count_clock->active_cycle);
+      if (!current.ok()) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare cannot read current Count for deadline scheduling",
+                     decoded.diagnostic);
+      }
+      const auto requested =
+          state.read_gpr(static_cast<std::uint8_t>(decoded.operands[0].raw));
+      if (requested == current.count) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare equality with current Count is not hardware-qualified",
+                     decoded.diagnostic);
+      }
+      const auto deadline = count_deadline_active_cycle(
+          *count_clock->clock, state, current.count, requested);
+      if (!deadline.has_value()) {
+        return fault(state, FaultKind::UnimplementedInstruction, word, state.pc,
+                     "mtc0_compare cannot schedule an ambiguous timer deadline",
+                     decoded.diagnostic);
+      }
+      state.cop0.compare = requested;
+      state.cop0.compare_valid = true;
+      state.cop0.timer_pending_valid = true;
+      state.cop0.timer_pending = false;
+      state.cop0.timer_deadline_active_cycle = *deadline;
+      state.cop0.timer_deadline_valid = true;
       linear_advance(state, old_next_pc);
       break;
     }
@@ -848,11 +1109,17 @@ StepResult Interpreter::execute_fetched(
                        "hardware-qualified under HW-CP0-001",
                        decoded.diagnostic);
         }
-        if ((state.cop0.cause & kInterruptPendingMask) != 0U) {
+        const auto effective_cause = cop0_effective_cause(state.cop0);
+        if (!effective_cause.has_value()) {
           return fault(state, FaultKind::UnimplementedInstruction, word,
                        state.pc,
-                       "MTC0 Status with pending Cause.IP bits is not "
-                       "hardware-qualified under HW-CP0-001/HW-IRQ-002",
+                       "MTC0 Status cannot prove absent Cause.IP bits because CP0 timer pending state is unknown",
+                       decoded.diagnostic);
+        }
+        if ((*effective_cause & kInterruptPendingMask) != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status with pending effective Cause.IP bits is not hardware-qualified under HW-CP0-001/HW-IRQ-002",
                        decoded.diagnostic);
         }
         if ((old_status & kKsuMask) != 0U ||
@@ -984,11 +1251,22 @@ StepResult Interpreter::execute_fetched(
                 "MFC0 data register 25 requires a prior valid ExceptionMan entry write");
           }
         }
+        std::uint32_t cause_value = 0U;
+        if (id == allegrex::InstructionId::kMfc0Cause) {
+          const auto effective_cause = cop0_effective_cause(state.cop0);
+          if (!effective_cause.has_value()) {
+            return fault(state, FaultKind::UnimplementedInstruction, word,
+                         state.pc,
+                         "MFC0 Cause cannot observe unknown CP0 timer pending state",
+                         decoded.diagnostic);
+          }
+          cause_value = *effective_cause;
+        }
         const std::uint32_t value =
             id == allegrex::InstructionId::kMfc0Status
                 ? state.cop0.status
                 : (id == allegrex::InstructionId::kMfc0Cause
-                       ? state.cop0.cause
+                       ? cause_value
                        : (id == allegrex::InstructionId::kMfc0Epc
                               ? state.cop0.epc
                               : (id == allegrex::InstructionId::kMfc0Ebase

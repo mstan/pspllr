@@ -1558,8 +1558,13 @@ void test_general_main_block_emitter() {
       precomp::CEmitStatus::UnsupportedInstruction,
       "outside the general Main block slice");
   expect_main_block_rejection(
-      main_block_request({0x40824800U}, "general_mtc0_count_gate_reject"),
-      precomp::CEmitStatus::DecodeRejected, "canonical decode gate");
+      main_block_request({0x40824800U}, "general_mtc0_count_reject"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "outside the general Main block slice");
+  expect_main_block_rejection(
+      main_block_request({0x40825800U}, "general_mtc0_compare_reject"),
+      precomp::CEmitStatus::UnsupportedInstruction,
+      "outside the general Main block slice");
   expect_main_block_rejection(
       main_block_request({0x4082c800U}, "general_mtc0_ebase_reject"),
       precomp::CEmitStatus::UnsupportedInstruction,

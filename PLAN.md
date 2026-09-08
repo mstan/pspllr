@@ -67,6 +67,13 @@ remaining CPU behavior through the first real XMB is still open.
    Compare/timer state without dropping timer side effects or inventing reset
    values. Preserve the active-cycle domain and record unresolved equality,
    write-crossing and initial-state questions; qualify them only when needed.
+   The draft is not accepted. A clean native rebuild resolved stale objects
+   compiled against the previous CPU-state layout; the initial scheduling
+   failure was a build artifact. Independent replay now stops at the earlier
+   no-op Status write `0x880186e4` after 12,804,950 instructions: the new profile
+   explicitly carries unknown initial timer pending state. Qualify this reached
+   Status dependency with the bounded pending-timer probe before relaxing its
+   no-pending-interrupt guard. The probe is being prepared; it has not run.
 2. Advance guest interrupt delivery and timers (`beads-tud.23`), then firmware
    scheduling, waits and context switches (`beads-tud.24`). Follow actual reached
    accesses through devices/storage and the Init/VSH chain only as required to

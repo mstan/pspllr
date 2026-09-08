@@ -1,5 +1,7 @@
 # Interpreter KIRK device: commands 8 and 11
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 The bounded native device implements the first transaction predicted by the
 6.61 reboot producer. Actual firmware execution still stops at CACHE 0x14
 before MMIO. Its register sequence is taken from the original reboot helper

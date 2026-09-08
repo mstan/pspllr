@@ -1,5 +1,7 @@
 ﻿# KIRK personalization research for 6.61 wrapped module handoff
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 ## Finding
 
 The current encrypted producer uses the right source files for reboot's loader boundary: original extraction-only `~PSP` wrappers from the 6.61 PSAR, bound by `profiles/01g-661-predecrypt.json`. The next consumer is also real firmware work: reboot reaches a mandatory KIRK command 8 path that performs the inverse of the signcheck transform before normal PRX decryption.

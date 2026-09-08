@@ -1,5 +1,7 @@
 ﻿# KIRK PRX decrypt research for 6.61 SysMem after CMD8
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 ## Scope
 
 This note traces the actual 6.61 `reboot_01g.bin` path after the mandatory wrapper-personalization inverse returns successfully for the original SysMem wrapper. It covers the continuation through the tag validator at `0x88601858` and the normal PRX decrypt callback at `0x88600d3c`. It does not propose a success stub, a JPCSP zero-key shortcut, a host-installed decrypted ELF, or boot recipe changes.

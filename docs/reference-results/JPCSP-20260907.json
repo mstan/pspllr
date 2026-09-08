@@ -1,0 +1,397 @@
+{
+  "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+  "source_archive_sha256": "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955340b4cf19a98462297",
+  "dependencies": [
+    {
+      "url": "https://repo.maven.apache.org/maven2/org/apache/ant/ant/1.10.15/ant-1.10.15.jar",
+      "sha256": "763acda4a69588c9ea8817a952851ff0c2fc4bffa1d081c2565dc407f29d5794",
+      "published_sha1_verified": "da854f5503ee061a5a3b2cfcbe98ee27aa4a5ef9"
+    },
+    {
+      "url": "https://repo.maven.apache.org/maven2/org/apache/ant/ant-launcher/1.10.15/ant-launcher-1.10.15.jar",
+      "sha256": "5c8551990307a032336d98ddaed549a39a689f07d4d4c6b950601bf22b3d6a1b",
+      "published_sha1_verified": "81431ce614ae38b187de683381f4a35a1db3b1c6"
+    }
+  ],
+  "java": "C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.19.10-hotspot\\bin\\java.exe",
+  "java_version": "openjdk version \"17.0.19\" 2026-04-21\nOpenJDK Runtime Environment Temurin-17.0.19+10 (build 17.0.19+10)\nOpenJDK 64-Bit Server VM Temurin-17.0.19+10 (build 17.0.19+10, mixed mode, sharing)\n",
+  "build_note": "JDK17 targeting Java8; no claim of JDK8 qualification.",
+  "command": [
+    "C:\\Program Files\\Eclipse Adoptium\\jdk-17.0.19.10-hotspot\\bin\\java.exe",
+    "-cp",
+    "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\ant\\*",
+    "org.apache.tools.ant.Main",
+    "-f",
+    "build-auto.xml",
+    "jar"
+  ],
+  "build_exit": 0,
+  "seconds": 12.09,
+  "jar_sha256": "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d",
+  "generated_title_before": "fatal: not a git repository (or any parent up to mount point /)\nStopping at filesystem boundary (GIT_DISCOVERY_ACROSS_FILESYSTEM not set).\n",
+  "original_build_jar_sha256": "00a24e558267186a09fe7f1927ee297a4f89575aa8285e193a181197b1205e65",
+  "generated_metadata_correction": {
+    "reason": "git archive has no .git; replace captured git error with verified full source revision in generated title resource only",
+    "command": [
+      "C:/Program Files/Eclipse Adoptium/jdk-17.0.19.10-hotspot/bin/jar.exe",
+      "uf",
+      "bin/jpcsp.jar",
+      "-C",
+      "bin/class",
+      "jpcsp/title.txt"
+    ],
+    "source_code_changed": false
+  },
+  "reviewed_sources": [
+    {
+      "path": "src/jpcsp/HLE/modules/reboot.java",
+      "sha256": "f2a437b5e993ce82154c6b584e4206e503461f11eb8e144aacb63d3aa95fbc82"
+    },
+    {
+      "path": "src/jpcsp/memory/mmio/MMIO.java",
+      "sha256": "fe9f30bdda27795e08b71eceff11a8e472342b12b1ddbe2b66071cd2ea9c709e"
+    },
+    {
+      "path": "src/jpcsp/HLE/modules/sceNand.java",
+      "sha256": "9c55931b33ca8427b95ad1cb78c764d014692672a216c1d7a9612c600eaa9659"
+    },
+    {
+      "path": "src/jpcsp/Allegrex/Instructions.java",
+      "sha256": "cead2d521691b4fc291a605c3e6b25865203856b4cceee83afa712bec95f88e8"
+    },
+    {
+      "path": "src/jpcsp/Allegrex/compiler/CompilerContext.java",
+      "sha256": "3356dca6ac9ef254e866d86c2aa71e3d28c55d6477fb8752e7b14782d50cee94"
+    },
+    {
+      "path": "src/jpcsp/memory/mmio/MMIOHandlerGe.java",
+      "sha256": "9cef1c9020516579bdefdb5038d5968f6513290a374ec3d67700934c99fff23d"
+    },
+    {
+      "path": "src/jpcsp/memory/mmio/MMIOHandlerDisplayController.java",
+      "sha256": "d2e2842ebe05676f15ec5c7f6567b8b315960447c6da9c08b96e6f173897a62d"
+    }
+  ],
+  "assessment_date": "2026-09-07",
+  "qualification": {
+    "source_audit": true,
+    "build_passed": true,
+    "successful_local_xmb_run": true,
+    "ordered_trace_captured": true,
+    "hardware_authority": false,
+    "next_gate": "Broader beads-tud.7: separately selected HLE CPU autotest and complete substitution-call census. User-requested XMB reference boot/repeated dependency comparison demonstrated.",
+    "successful_repetitions": 3,
+    "observed_module_order_repeatable": true,
+    "named_hle_cpu_autotest_qualified": false,
+    "all_dynamic_hle_calls_counted": false
+  },
+  "psprecomp_anchor": {
+    "source_head": "47b5043",
+    "working_tree_changes": "reviewed CACHE8 offset runtime integration, uncommitted",
+    "report_sha256": "377dabdeb41dbeb078dc3a7ba70f52d50fdd3d9ef5316df4ac6a6b894ce4c33a",
+    "identity_sha256": "862daacccdcdcd294bca8e8c07bb4491775f57c10be4af546d1bb62cb4685ad3",
+    "retired_instructions": 13780365,
+    "pc": "0x88023ef4",
+    "xmb_frame": false
+  },
+  "staging": {
+    "path": "../jpcsp-reference/20260907-02/inputs-01",
+    "full_physical_nand_dump": false,
+    "nand_ipl_sha256": "4b9d860246dbcb9b3e14034a4ca5c4d629dfbf2bad8cf5f8512fbdf9b01e542f",
+    "nand_ipl_bytes": 442368,
+    "linear_ipl_sha256": "e2d97ec2594e7f91ba93f90a93c6b75a56a66f69be1b6e5df5ca0fc4dc2bab59",
+    "nand_consumer_pages_verified": 248,
+    "single_byte_mutation_rejected": true,
+    "jpcsp_extractor_round_trip": true,
+    "flash0_decrypted_files": 407,
+    "flash0_wrapped_files": 404,
+    "physical_flash1_files": 11,
+    "physical_flash1_bytes": 628976,
+    "physical_flash1_repeated_copy_identical": true,
+    "physical_flash1_provenance": "session-identified PSP-1000 6.60 ME-1.6; separate from OFW6.61",
+    "psp_writes": false,
+    "private_manifest_sha256": "3ee2aea655c5ddfb46657d76816e7f7bfba3c58300d46b2c9d65ae15a7428086",
+    "selected_01g_flash0_files": 312,
+    "selected_01g_flash0_bytes": 20501648,
+    "jpcsp_personalized_wrappers": 216,
+    "unchanged_non_wrappers": 96,
+    "actual_java_cmd8_restores_all_wrappers": true,
+    "cmd8_negative_mutation_rejected": true,
+    "jpcsp_personalization": "explicit zero-key CMD8 emulator compatibility; not PSP hardware identity",
+    "personalized_profile_sha256": "30d6e9b6737af1f6002ed4b1cbb17211178475ac56b73721ea85878798026099"
+  },
+  "instrumented_build": {
+    "source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "root_build_exit": 0,
+    "build_log_sha256": "d29a82c3d3831e63ff517758f5e83640af6b17352ea629809d073acd7fc7cce9",
+    "modified_sources": [
+      {
+        "path": "src/jpcsp/Allegrex/compiler/RuntimeContext.java",
+        "sha256": "8745381df18a4d7f98344eb3eb369c6c48501b6a59901e387993d442dca5aa70"
+      },
+      {
+        "path": "src/jpcsp/Emulator.java",
+        "sha256": "2cb9778f86c65533979177273e79c5d34fc9340ec8f320fe95b2f648d7936f4a"
+      },
+      {
+        "path": "src/jpcsp/HLE/kernel/types/PspGeList.java",
+        "sha256": "211c6b6e0c6581fa4d48331eae06d20347a86945b5f52b7528f983c8c72b192f"
+      },
+      {
+        "path": "src/jpcsp/HLE/modules/LoadCoreForKernel.java",
+        "sha256": "7d90f118caacf7fc3bb798825591f9e02ec5d5127f2fddeffb80a1d78d161db5"
+      },
+      {
+        "path": "src/jpcsp/HLE/modules/ModuleMgrForUser.java",
+        "sha256": "c2e4fec9ba0c0c8dd027a0892f56351e3cc0ee02252a1773873aebe246c7f3c0"
+      },
+      {
+        "path": "src/jpcsp/HLE/modules/sceDisplay.java",
+        "sha256": "3dba345311c9d78d9699b10fd8c086e4767a81c8e316a0f721b961846fdb4a08"
+      },
+      {
+        "path": "src/jpcsp/memory/mmio/MMIO.java",
+        "sha256": "f88f85eb34c02828069fca12913175c7f1f4c1a8dba31b388547e8515ec37157"
+      },
+      {
+        "path": "src/jpcsp/util/HLEUtilities.java",
+        "sha256": "53d8eb2b6e3fd031195239c4031ab21b77af6fe7b17c568f992f0a2b12906e05"
+      },
+      {
+        "path": "src/jpcsp/trace/PspRecompBootTrace.java",
+        "sha256": "22102dca0e186fcebe8323356bc3d3a071d480d5f1d62ff9d9e75e8954b8da2a"
+      }
+    ],
+    "scope": "external GPL-side observation only; uninstrumented full XMB baseline run-boot-06 independently inspected",
+    "limitations": [
+      "host timing changes; no instruction-count alignment claim",
+      "jumpCall observer covers indirect module entry boundaries; not all guest calls",
+      "MMIO aggregation excludes RAM overlays and caps 4096 distinct keys",
+      "capture reads presented OpenGL framebuffer; not a raw VRAM dump"
+    ],
+    "worker_model": "GPT-5.5 high",
+    "root_review": "independent source review and Ant build; execution validation follows"
+  },
+  "reference_comparison": {
+    "private_report": "../jpcsp-reference/20260907-02/comparison.json",
+    "sha256": "b3e5cf4c07b6affca61c43c3465370efd050734cbabf87f5b50097c489f72bd1",
+    "successful_runs": 3,
+    "saved_frames": 9,
+    "observed_firmware_module_entries": 59,
+    "module_entry_order": [
+      "sceInterruptManager.module_bootstart",
+      "sceThreadManager.module_bootstart",
+      "sceDMAManager.module_bootstart",
+      "sceSystimer.module_bootstart",
+      "sceIOFileManager.module_bootstart",
+      "sceMemlmd.module_start",
+      "sceModuleManager.module_bootstart",
+      "sceInit.module_bootstart",
+      "sceLoadExec.module_bootstart",
+      "sceLowIO_Driver.module_start",
+      "sceGE_Manager.module_start",
+      "sceIdStorage_Service.module_start",
+      "sceSYSCON_Driver.module_start",
+      "sceRTC_Service.module_start",
+      "sceLFatFs_Driver.module_start",
+      "sceClockgen_Driver.module_start",
+      "sceUmd_driver.module_start",
+      "sceATA_ATAPI_driver.module_start",
+      "sceUmdMan_driver.module_start",
+      "sceUmd9660_driver.module_start",
+      "sceIsofs_driver.module_start",
+      "sceDisplay_Service.module_start",
+      "sceController_Service.module_start",
+      "sceLED_Service.module_start",
+      "scePower_Service.module_start",
+      "sceMSstor_Driver.module_start",
+      "sceMSFAT_Driver.module_start",
+      "sceWM8750_Driver.module_start",
+      "sceAudio_Driver.module_start",
+      "sceHP_Remote_Driver.module_start",
+      "sceOpenPSID_Service.module_start",
+      "sceUSB_Driver.module_start",
+      "sceWlan_Driver.module_start",
+      "sceWlanFirmMagpie_driver.module_start",
+      "sceRegistry_Service.module_start",
+      "sceMgr_Driver.module_start",
+      "sceMsAudio_Service.module_start",
+      "sceChkreg.module_start",
+      "sceMesgLed.module_start",
+      "sceSemawm.module_start",
+      "sceAmctrl_driver.module_start",
+      "scePspNpDrm_Driver.module_start",
+      "sceIoFilemgrDNAS.module_start",
+      "sceChnnlsv.module_start",
+      "sceUtility_Driver.module_start",
+      "sceMeCodecWrapper.module_start",
+      "sceVaudio_driver.module_start",
+      "sceImpose_Driver.module_start",
+      "sceAvcodec_wrapper.module_start",
+      "sceVshBridge_Driver.module_start",
+      "sceMediaSync.module_start",
+      "sceKernelLibrary.module_start",
+      "sceATRAC3plus_Library.module_start",
+      "scePaf_Module.module_start",
+      "sceVshCommonGui_Module.module_start",
+      "sceVshCommonUtil_Module.module_start",
+      "vsh_module.module_start",
+      "opening_plugin_module.module_start",
+      "impose_plugin_module.module_start"
+    ],
+    "mmio_common_keys": 468,
+    "mmio_union_keys": 476,
+    "mmio_handler_groups": 28,
+    "limitations": [
+      "Jpcsp hybrid reference, not hardware truth or PSPRecomp rendering",
+      "observer starts at InterruptMan and records indirect guest module entry boundaries; not all module calls",
+      "MMIO counts and framebuffer hashes vary with host time, RTC, animations and scheduling",
+      "75-second observation includes menu idle; observed device access alone does not prove first-frame necessity",
+      "OpenGL presented-framebuffer capture, not raw VRAM dump",
+      "reference uses private 6.60 ME flash1 compatibility input with OFW6.61 and emulator-only zero-key personalization"
+    ],
+    "hle_provenance": "12 installed helper trampolines in trace plus native replacement log/counts. HLE logger labels can describe guest code and are not proof of body replacement. No exhaustive dynamic HLE call census is claimed.",
+    "runs": [
+      {
+        "path": "qualification-d-01",
+        "report_sha256": "778310db82a05ea6409c73a4adb4ee4eb41201c1aa620ccd694be8e987966a20",
+        "trace_sha256": "34c8fb58758dda21e7054885368a4a0d18fd6a261c96fb128c80993297bfbfa4",
+        "counts": {
+          "trace_start": 1,
+          "hle_substitution": 12,
+          "display_ge_dirty_first": 1,
+          "mmio_first": 468,
+          "firmware_module_entry": 59,
+          "ge_list": 3570,
+          "display_framebuf": 3517,
+          "display_capture_due": 3,
+          "display_gl_framebuffer": 3,
+          "mmio_summary_begin": 1,
+          "mmio_summary": 468,
+          "hle_summary_begin": 1,
+          "hle_summary": 12,
+          "trace_end": 1
+        },
+        "native_code_replacement_counts": {
+          "memcpySequence": 14,
+          "memset": 37,
+          "TestGpio": 1,
+          "memcpy": 22,
+          "strncmp": 9,
+          "strchr": 4,
+          "strcmp": 10,
+          "memcmp": 8,
+          "strncpy": 9,
+          "memmove": 4,
+          "strcpy": 1,
+          "memset32": 8,
+          "strlen": 12,
+          "sceKernelDeflateDecompress": 1,
+          "sceKernelUtilsSha1Digest": 2,
+          "strcat": 1,
+          "numberHighestOneBit": 1
+        },
+        "reviewed_frame": "qualification-d-01\\frames\\frame-0003-6d30251a6add.png",
+        "reviewed_frame_png_sha256": "5ac9cd4cc2bc5aee92e6ccea515cf107e59548216de4636d561fae2bfa026736",
+        "visual_review": "final captured frame visibly shows Game / Saved Data Utility, categories, wallpaper and clock; recognizable XMB, with minor reference rendering artifacts"
+      },
+      {
+        "path": "qualification-d-02",
+        "report_sha256": "c51bdd496276e25d8d0ae05ebdad481742de2e68395122bd03c53151aa4777fc",
+        "trace_sha256": "165e4ea29642e4ce5f7766254f0c7fc8a86ec40ef0a1242541f53970428b5d0e",
+        "counts": {
+          "trace_start": 1,
+          "hle_substitution": 12,
+          "display_ge_dirty_first": 1,
+          "mmio_first": 476,
+          "firmware_module_entry": 59,
+          "ge_list": 3708,
+          "display_framebuf": 3619,
+          "display_capture_due": 3,
+          "display_gl_framebuffer": 3,
+          "mmio_summary_begin": 1,
+          "mmio_summary": 476,
+          "hle_summary_begin": 1,
+          "hle_summary": 12,
+          "trace_end": 1
+        },
+        "native_code_replacement_counts": {
+          "memcpySequence": 14,
+          "memset": 37,
+          "TestGpio": 1,
+          "memcpy": 23,
+          "strncmp": 9,
+          "strchr": 4,
+          "strcmp": 10,
+          "memcmp": 8,
+          "strncpy": 9,
+          "memmove": 4,
+          "strcpy": 1,
+          "memset32": 8,
+          "strlen": 12,
+          "sceKernelDeflateDecompress": 1,
+          "sceKernelUtilsSha1Digest": 2,
+          "strcat": 1,
+          "numberHighestOneBit": 1
+        },
+        "reviewed_frame": "qualification-d-02\\frames\\frame-0003-8a0080431e1e.png",
+        "reviewed_frame_png_sha256": "e5f644567ee223139106480d46fe7bac6cf575c4b2743212830fcb1d720d5c3d",
+        "visual_review": "final captured frame visibly shows Game / Saved Data Utility, categories, wallpaper and clock; recognizable XMB, with minor reference rendering artifacts"
+      },
+      {
+        "path": "qualification-d-03",
+        "report_sha256": "75a8d64938df11d8802d0d6230fd000cbe6002c4e478b99bbd60c9f6d09ffa4b",
+        "trace_sha256": "6f3f9c347748fab96bf3ff2777315795507573b08555504254719cd1779ebcc6",
+        "counts": {
+          "trace_start": 1,
+          "hle_substitution": 12,
+          "display_ge_dirty_first": 1,
+          "mmio_first": 476,
+          "firmware_module_entry": 59,
+          "ge_list": 3401,
+          "display_framebuf": 3382,
+          "display_capture_due": 3,
+          "display_gl_framebuffer": 3,
+          "mmio_summary_begin": 1,
+          "mmio_summary": 476,
+          "hle_summary_begin": 1,
+          "hle_summary": 12,
+          "trace_end": 1
+        },
+        "native_code_replacement_counts": {
+          "memcpySequence": 14,
+          "memset": 37,
+          "TestGpio": 1,
+          "memcpy": 23,
+          "strncmp": 9,
+          "strchr": 4,
+          "strcmp": 10,
+          "memcmp": 8,
+          "strncpy": 9,
+          "memmove": 4,
+          "strcpy": 1,
+          "memset32": 8,
+          "strlen": 12,
+          "sceKernelDeflateDecompress": 1,
+          "sceKernelUtilsSha1Digest": 2,
+          "strcat": 1,
+          "numberHighestOneBit": 1
+        },
+        "reviewed_frame": "qualification-d-03\\frames\\frame-0003-1b9a9282d8ba.png",
+        "reviewed_frame_png_sha256": "43405afbbec5f0d813b4e6a539304971f35b722f7d0c22c93d925260d041320e",
+        "visual_review": "final captured frame visibly shows Game / Saved Data Utility, categories, wallpaper and clock; recognizable XMB, with minor reference rendering artifacts"
+      }
+    ]
+  },
+  "review": {
+    "worker_model": "GPT-5.5 high",
+    "root": "independent source inspection, Ant build, corrected rejected instrumentation, actual CMD8 positive/negative reproduction, and three boot/capture runs",
+    "rejected_claims": [
+      "General HLE/NID resolver is safe during relocation",
+      "Unconfigured OpenGL pack state is safe for tightly allocated framebuffer readback",
+      "HLE logger name plus matching Java method proves that service body ran on host",
+      "Jpcsp setup, compiled parity or private reset-key extraction count as PSPRecomp first-frame implementation progress"
+    ]
+  }
+}

@@ -128,6 +128,35 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.control15_valid";
   } else if (left.cop0.interrupt_context != right.cop0.interrupt_context) {
     result.field = prefix + ".cop0.interrupt_context";
+  } else if (left.cop0.count_compare_profile !=
+             right.cop0.count_compare_profile) {
+    result.field = prefix + ".cop0.count_compare_profile";
+  } else if (left.cop0.count_epoch_valid !=
+             right.cop0.count_epoch_valid) {
+    result.field = prefix + ".cop0.count_epoch_valid";
+  } else if (left.cop0.count_epoch_value != right.cop0.count_epoch_value) {
+    result.field = prefix + ".cop0.count_epoch_value";
+  } else if (left.cop0.count_epoch_active_cycle !=
+             right.cop0.count_epoch_active_cycle) {
+    result.field = prefix + ".cop0.count_epoch_active_cycle";
+  } else if (left.cop0.count_epoch_phase_numerator !=
+             right.cop0.count_epoch_phase_numerator) {
+    result.field = prefix + ".cop0.count_epoch_phase_numerator";
+  } else if (left.cop0.compare_valid != right.cop0.compare_valid) {
+    result.field = prefix + ".cop0.compare_valid";
+  } else if (left.cop0.compare != right.cop0.compare) {
+    result.field = prefix + ".cop0.compare";
+  } else if (left.cop0.timer_pending_valid !=
+             right.cop0.timer_pending_valid) {
+    result.field = prefix + ".cop0.timer_pending_valid";
+  } else if (left.cop0.timer_pending != right.cop0.timer_pending) {
+    result.field = prefix + ".cop0.timer_pending";
+  } else if (left.cop0.timer_deadline_valid !=
+             right.cop0.timer_deadline_valid) {
+    result.field = prefix + ".cop0.timer_deadline_valid";
+  } else if (left.cop0.timer_deadline_active_cycle !=
+             right.cop0.timer_deadline_active_cycle) {
+    result.field = prefix + ".cop0.timer_deadline_active_cycle";
   } else if (left.cop1.fcr31 != right.cop1.fcr31) {
     result.field = prefix + ".cop1.fcr31";
   } else if (left.vfpu.source_prefix.raw != right.vfpu.source_prefix.raw) {

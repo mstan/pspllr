@@ -941,6 +941,8 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
       decoded.instruction != nullptr &&
       (decoded.instruction->id == pallegrex::InstructionId::kCache ||
        decoded.instruction->id == pallegrex::InstructionId::kMfc0Count ||
+       decoded.instruction->id == pallegrex::InstructionId::kMtc0Count ||
+       decoded.instruction->id == pallegrex::InstructionId::kMtc0Compare ||
        decoded.instruction->id == pallegrex::InstructionId::kMtc0Ebase);
   if (decoded.status != pallegrex::DecodeStatus::kDecoded ||
       decoded.instruction == nullptr ||

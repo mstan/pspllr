@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <string>
 
 namespace psprecomp::cpu {
 namespace {
@@ -89,7 +90,12 @@ void CooperativeScheduler::schedule(const std::uint64_t deadline,
       std::max(core_horizons_[0], core_horizons_[1]);
   if (deadline < causal_horizon) {
     throw std::invalid_argument(
-        "cannot schedule an event before an already-retired CPU timeline");
+        "cannot schedule an event before an already-retired CPU timeline: "
+        "deadline=" +
+        std::to_string(deadline) + " causal_horizon=" +
+        std::to_string(causal_horizon) + " main_horizon=" +
+        std::to_string(core_horizons_[0]) + " me_horizon=" +
+        std::to_string(core_horizons_[1]));
   }
   if (next_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
     throw std::overflow_error("scheduler event sequence exhausted");
@@ -112,8 +118,10 @@ CooperativeScheduler::certify_quiescent(
     const CpuState& main,
     const CpuState& media_engine, const Interpreter& interpreter) const {
   if (!events_.empty() ||
-      (main.runnable && interpreter.interrupt_eligible(main)) ||
-      (media_engine.runnable && interpreter.interrupt_eligible(media_engine))) {
+      (main.runnable &&
+       interpreter.interrupt_eligible_known(main).value_or(true)) ||
+      (media_engine.runnable &&
+       interpreter.interrupt_eligible_known(media_engine).value_or(true))) {
     return std::nullopt;
   }
   return SchedulerQuiescenceReceipt(this, &memory, quiescence_epoch_,
@@ -169,6 +177,14 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   const bool count_clock_bound =
       count_clock != nullptr && count_clock->available();
   const CountClockProfile* bound_count_profile = nullptr;
+  if (cop0_count_compare_profile_enabled(media_engine.cop0)) {
+    throw std::invalid_argument(
+        "Media Engine CP0 Count/Compare profile state is not supported");
+  }
+  if (cop0_count_compare_profile_enabled(main.cop0) && !count_clock_bound) {
+    throw std::invalid_argument(
+        "CP0 Count/Compare profile requires an explicit Count clock");
+  }
   if (count_clock_profile_.has_value() && !count_clock_bound) {
     throw std::invalid_argument(
         "Count-bound scheduler requires the original Count clock");
@@ -221,9 +237,10 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
         "scheduled events require a delivery hook; dropping is forbidden");
   }
   if (hooks == nullptr &&
-      ((main.runnable && interpreter.interrupt_requested(main)) ||
+      ((main.runnable &&
+        interpreter.interrupt_requested_known(main).value_or(true)) ||
        (media_engine.runnable &&
-        interpreter.interrupt_requested(media_engine)))) {
+        interpreter.interrupt_requested_known(media_engine).value_or(true)))) {
     throw std::invalid_argument(
         "interrupt admission requires a semantic barrier hook");
   }
@@ -293,10 +310,54 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
     }
     return true;
   };
+  const auto materialize_count_timer = [&]() {
+    if (!cop0_count_compare_profile_enabled(main.cop0) ||
+        !main.cop0.timer_pending_valid || main.cop0.timer_pending ||
+        !main.cop0.timer_deadline_valid) {
+      return true;
+    }
+    if (!main.count_active_cycles_valid) {
+      summary.reason = StopReason::CpuFault;
+      summary.faulted_core = CoreId::Main;
+      main.fault = {FaultKind::InvalidCpuState, main.pc, main.pc, 0U, {},
+                    "CP0 Count timer deadline requires valid Main active-cycle state"};
+      main.runnable = false;
+      return false;
+    }
+    if (main.count_active_cycles < main.cop0.timer_deadline_active_cycle) {
+      return true;
+    }
+    if (hooks == nullptr) {
+      return false;
+    }
+    if (memory.dispatch_barrier(MemoryBarrierReason::CountTimer) !=
+        MemoryCapabilityStatus::Success) {
+      return false;
+    }
+    if (!hooks->before_barrier(BarrierReason::CountTimer, CoreId::Main,
+                               CoreId::Main,
+                               main.cop0.timer_deadline_active_cycle)) {
+      return false;
+    }
+    main.cop0.timer_pending = true;
+    main.cop0.timer_deadline_valid = false;
+    ++summary.events;
+    return true;
+  };
   const auto admit_interrupts = [&]() {
     for (auto* state : std::array<CpuState*, 2>{&main, &media_engine}) {
-      if (!state->runnable || !interpreter.interrupt_eligible(*state)) {
+      const auto eligible = interpreter.interrupt_eligible_known(*state);
+      if (!state->runnable || (eligible.has_value() && !*eligible)) {
         continue;
+      }
+      if (!eligible.has_value()) {
+        summary.reason = StopReason::CpuFault;
+        summary.faulted_core = state->core;
+        state->fault = {
+            FaultKind::InvalidCpuState, state->pc, state->pc, 0U, {},
+            "interrupt admission depends on unknown CP0 timer pending state"};
+        state->runnable = false;
+        return false;
       }
       if (memory.dispatch_barrier(MemoryBarrierReason::InterruptAdmission) !=
           MemoryCapabilityStatus::Success) {
@@ -323,6 +384,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   };
   const auto service_boundary = [&]() {
     if (!deliver_due()) return false;
+    if (!materialize_count_timer()) return false;
     validate_cpu_privilege();
     return admit_interrupts();
   };

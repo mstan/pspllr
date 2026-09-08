@@ -37,6 +37,8 @@ param(
     [string]$CountClockProfile = "",
     [string]$CountSeed = "",
     [string]$CountSeedEvidence = "",
+    [ValidateSet("", "interruptman-main-count-compare-functional-v1")]
+    [string]$CountCompareProfile = "",
     [ValidateSet("", "exceptionman-main-cop0-init-v1")]
     [string]$ExceptionControlProfile = "",
     [ValidateSet("", "interruptman-01g-intc-init-v1")]
@@ -169,6 +171,9 @@ if ($CountClockProfile -or $CountSeed -or $CountSeedEvidence) {
     $argsList += @("--count-clock-profile", $CountClockProfile,
                    "--count-seed", $CountSeed,
                    "--count-seed-evidence", $CountSeedEvidence)
+}
+if (-not [string]::IsNullOrWhiteSpace($CountCompareProfile)) {
+    $argsList += @("--count-compare-profile", $CountCompareProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($ExceptionControlProfile)) {
     $argsList += @("--exception-control-profile", $ExceptionControlProfile)

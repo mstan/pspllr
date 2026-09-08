@@ -1,7 +1,7 @@
 # PSPrecomp repository constitution
 
 `PRINCIPLES.md` is the architectural authority and `DEBUG.md` is the
-investigation contract. `PLAN.md` is the frozen plan of record. This file
+investigation contract. [PLAN.md](PLAN.md) is the sole active execution plan and burndown. This file
 defines the working boundary for agents and contributors; it does not weaken
 those documents.
 

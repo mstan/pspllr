@@ -111,6 +111,29 @@ void test_exact_cpu_state_equality() {
           "cop0.control15_valid");
   differs([](auto& state) { state.cop0.interrupt_context = 1U; },
           "cop0.interrupt_context");
+  differs([](auto& state) {
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+  }, "cop0.count_compare_profile");
+  differs([](auto& state) { state.cop0.count_epoch_valid = true; },
+          "cop0.count_epoch_valid");
+  differs([](auto& state) { state.cop0.count_epoch_value = 1U; },
+          "cop0.count_epoch_value");
+  differs([](auto& state) { state.cop0.count_epoch_active_cycle = 1U; },
+          "cop0.count_epoch_active_cycle");
+  differs([](auto& state) { state.cop0.count_epoch_phase_numerator = 1U; },
+          "cop0.count_epoch_phase_numerator");
+  differs([](auto& state) { state.cop0.compare_valid = true; },
+          "cop0.compare_valid");
+  differs([](auto& state) { state.cop0.compare = 1U; }, "cop0.compare");
+  differs([](auto& state) { state.cop0.timer_pending_valid = true; },
+          "cop0.timer_pending_valid");
+  differs([](auto& state) { state.cop0.timer_pending = true; },
+          "cop0.timer_pending");
+  differs([](auto& state) { state.cop0.timer_deadline_valid = true; },
+          "cop0.timer_deadline_valid");
+  differs([](auto& state) { state.cop0.timer_deadline_active_cycle = 1U; },
+          "cop0.timer_deadline_active_cycle");
 
   differs([](auto& state) { state.cop1.fpr[31] = 1U; }, "cop1.fpr");
   differs([](auto& state) { state.cop1.fcr31 = 1U; }, "cop1.fcr31");
@@ -1235,9 +1258,11 @@ void test_executable_inventory_and_address_exceptions() {
             "generated executable row has no interpreter case");
     }
   }
-  check(executable == 167U &&
+  check(executable == 169U &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Cpuid) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Count) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Count) &&
+            interpreter.supports(psprecomp::allegrex::InstructionId::kMtc0Compare) &&
             interpreter.supports(psprecomp::allegrex::InstructionId::kMfc0Config) &&
             interpreter.supports(
                 psprecomp::allegrex::InstructionId::kMfc0Register24) &&
@@ -6707,6 +6732,14 @@ constexpr std::uint32_t mfc0_count(const std::uint8_t rt) {
   return cop0_move(false, rt, 9U);
 }
 
+constexpr std::uint32_t mtc0_count(const std::uint8_t rt) {
+  return cop0_move(true, rt, 9U);
+}
+
+constexpr std::uint32_t mtc0_compare(const std::uint8_t rt) {
+  return cop0_move(true, rt, 11U);
+}
+
 void install_count_spacing(SparseMemory& memory, const std::uint32_t pc,
                            const std::uint32_t spacing) {
   memory.put_word(pc, mfc0_count(8U));
@@ -6828,6 +6861,297 @@ void test_mfc0_count_active_clock_binding() {
   }
 }
 
+
+void test_count_compare_profile_transfers_and_timer_guards() {
+  constexpr std::uint32_t kPc = 0x8500U;
+  constexpr std::uint32_t kIe = 1U;
+  constexpr std::uint32_t kIm7 = pcpu::kCop0CauseTimerInterruptPending;
+  pcpu::Interpreter interpreter;
+
+  const auto prepare_count_compare_state = [](const std::uint32_t pc) {
+    pcpu::CpuState state(pcpu::CoreId::Main, pc);
+    state.count_active_cycles_valid = true;
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.cop0.count_epoch_valid = true;
+    state.cop0.timer_pending_valid = true;
+    return state;
+  };
+  const auto state_preserved_except_fault = [](pcpu::CpuState after,
+                                               const pcpu::CpuState& before) {
+    after.fault = before.fault;
+    after.runnable = before.runnable;
+    return pcpu::same_cpu_state(after, before);
+  };
+
+  {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_count(2U));
+    pcpu::CpuState state(pcpu::CoreId::Main, kPc);
+    state.write_gpr(2U, 0x12345678U);
+    const auto before = state;
+    auto clock = test_count_clock();
+    pcpu::CountClockReadContext context{&clock, 0U};
+    const auto result = interpreter.step(state, memory, &context);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::UnimplementedInstruction &&
+              state.fault.message.find("mtc0_count") != std::string::npos &&
+              state_preserved_except_fault(state, before),
+          "MTC0 Count without the explicit profile changed Count state");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_compare(2U));
+    auto state = prepare_count_compare_state(kPc);
+    state.cop0.count_epoch_value = 10U;
+    state.cop0.cause = kIm7;
+    state.cop0.timer_pending = true;
+    state.cop0.status = kIe | kIm7;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = true;
+    state.write_gpr(2U, 20U);
+    auto clock = test_count_clock();
+    pcpu::CountClockReadContext context{&clock, 0U};
+    const auto result = interpreter.step(state, memory, &context);
+    const auto effective = pcpu::cop0_effective_cause(state.cop0);
+    check(result.status == pcpu::StepStatus::Retired &&
+              state.cop0.compare_valid && state.cop0.compare == 20U &&
+              state.cop0.timer_pending_valid && !state.cop0.timer_pending &&
+              state.cop0.timer_deadline_valid &&
+              state.cop0.timer_deadline_active_cycle == 10U &&
+              (state.cop0.cause & kIm7) != 0U && effective.has_value() &&
+              (*effective & kIm7) != 0U &&
+              interpreter.interrupt_requested_known(state).value_or(false),
+          "MTC0 Compare ack cleared or hid an external Cause.IP7 source");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_compare(2U));
+    pcpu::CountClock clock(pcpu::CountClockProfile{
+        0U, 0U, 1U, 3U, "synthetic-phase-count-clock",
+        "unit-test current-phase evidence, not PSP timing"});
+    auto state = prepare_count_compare_state(kPc);
+    state.count_active_cycles = 5U;
+    state.cop0.count_epoch_value = 0U;
+    state.write_gpr(2U, 2U);
+    pcpu::CountClockReadContext context{&clock, 5U};
+    const auto result = interpreter.step(state, memory, &context);
+    check(result.status == pcpu::StepStatus::Retired &&
+              state.cop0.timer_deadline_active_cycle == 6U,
+          "MTC0 Compare deadline used stale epoch phase instead of current phase");
+  }
+
+  const auto execute_count_write = [&](const std::uint32_t old_count,
+                                       const std::uint32_t compare,
+                                       const std::uint32_t requested,
+                                       const bool should_retire,
+                                       const char* label) {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_count(2U));
+    auto state = prepare_count_compare_state(kPc);
+    state.cop0.count_epoch_value = old_count;
+    state.cop0.compare_valid = true;
+    state.cop0.compare = compare;
+    state.write_gpr(2U, requested);
+    const auto before = state;
+    auto clock = test_count_clock();
+    pcpu::CountClockReadContext context{&clock, 0U};
+    const auto result = interpreter.step(state, memory, &context);
+    if (should_retire) {
+      check(result.status == pcpu::StepStatus::Retired &&
+                state.cop0.count_epoch_valid &&
+                state.cop0.count_epoch_value == requested &&
+                state.cop0.timer_deadline_valid && state.pc == kPc + 4U,
+            std::string(label) + " was rejected or lost the Count write");
+    } else {
+      check(result.status == pcpu::StepStatus::Faulted &&
+                state.fault.message.find("crossing or equality") !=
+                    std::string::npos &&
+                state_preserved_except_fault(state, before),
+            std::string(label) + " was admitted before hardware qualification");
+    }
+  };
+  execute_count_write(10U, 20U, 15U, true,
+                      "non-crossing forward Count write");
+  execute_count_write(10U, 20U, 25U, false,
+                      "forward Count write crossing Compare");
+  execute_count_write(0xfffffff0U, 0x10U, 0U, true,
+                      "wrapped non-crossing Count write");
+  execute_count_write(0xfffffff0U, 0x10U, 0x20U, false,
+                      "wrapped Count write crossing Compare");
+  execute_count_write(10U, 20U, 10U, true,
+                      "unchanged Count write with future Compare");
+  execute_count_write(20U, 20U, 21U, false,
+                      "Count write starting at Compare equality");
+
+  {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_count(2U));
+    auto state = prepare_count_compare_state(kPc);
+    state.cop0.count_epoch_valid = false;
+    state.cop0.compare_valid = true;
+    state.cop0.compare = 20U;
+    state.write_gpr(2U, 15U);
+    const auto before = state;
+    auto clock = test_count_clock();
+    pcpu::CountClockReadContext context{&clock, 0U};
+    const auto result = interpreter.step(state, memory, &context);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+              state.fault.message.find("valid Count epoch") != std::string::npos &&
+              state_preserved_except_fault(state, before),
+          "MTC0 Count established an epoch over an existing Compare value");
+  }
+
+  {
+    SparseMemory memory;
+    memory.put_word(kPc, mtc0_count(2U));
+    pcpu::CountClock clock(pcpu::CountClockProfile{
+        0U, 0U, 1U, std::numeric_limits<std::uint32_t>::max(),
+        "synthetic-overflow-count-clock",
+        "unit-test overflow evidence, not PSP timing"});
+    auto state = prepare_count_compare_state(kPc);
+    state.count_active_cycles = std::numeric_limits<std::uint64_t>::max() - 1U;
+    state.cop0.count_epoch_value = 0U;
+    state.cop0.count_epoch_active_cycle = state.count_active_cycles;
+    state.cop0.compare_valid = true;
+    state.cop0.compare = 2U;
+    state.cop0.timer_deadline_valid = true;
+    state.cop0.timer_deadline_active_cycle = 12345U;
+    state.write_gpr(2U, 0U);
+    const auto before = state;
+    pcpu::CountClockReadContext context{&clock, state.count_active_cycles};
+    const auto result = interpreter.step(state, memory, &context);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.fault.message.find("ambiguous Compare deadline") !=
+                  std::string::npos &&
+              state_preserved_except_fault(state, before),
+          "MTC0 Count overflow rejection mutated epoch or timer deadline");
+  }
+}
+
+void test_count_compare_scheduler_unknown_and_deadline_behavior() {
+  constexpr std::uint32_t kPc = 0x8580U;
+  constexpr std::uint32_t kIe = 1U;
+  constexpr std::uint32_t kIm7 = pcpu::kCop0CauseTimerInterruptPending;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  SparseMemory memory;
+  memory.put_word(kPc, 0U);
+
+  {
+    auto state = psp_process_main(kPc);
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.cop0.timer_pending_valid = false;
+    state.cop0.status = kIe | kIm7;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = true;
+    check(!interpreter.interrupt_requested(state) &&
+              !interpreter.interrupt_requested_known(state).has_value(),
+          "unknown timer state was collapsed by interrupt_requested");
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    RecordingHooks hooks;
+    const auto result = scheduler.run(state, media_engine, memory, interpreter,
+                                      0U, timing, &hooks);
+    check(result.reason == pcpu::StopReason::CpuFault &&
+              result.faulted_core == pcpu::CoreId::Main &&
+              state.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+              state.fault.message.find("unknown CP0 timer pending state") !=
+                  std::string::npos &&
+              hooks.barriers.empty() && state.pc == kPc,
+          "scheduler treated unknown eligible timer state as no interrupt");
+  }
+
+  {
+    auto state = psp_process_main(kPc);
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.cop0.timer_pending_valid = false;
+    state.cop0.cause = kIm7;
+    state.cop0.status = kIe | kIm7;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = true;
+    state.cop0.exception_base = 0x8600U;
+    check(interpreter.interrupt_requested_known(state).value_or(false),
+          "raw external IP7 was hidden by unknown timer state");
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    RecordingHooks hooks;
+    const auto result = scheduler.run(state, media_engine, memory, interpreter,
+                                      0U, timing, &hooks);
+    check(result.interrupts == 1U && state.pc == 0x8600U &&
+              (state.cop0.cause & kIm7) != 0U,
+          "known external IP7 did not admit or survive with timer unknown");
+  }
+
+  {
+    auto state = psp_process_main(kPc);
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    bool rejected = false;
+    try {
+      static_cast<void>(scheduler.run(state, media_engine, memory, interpreter,
+                                      0U, timing));
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected,
+          "scheduler accepted Count/Compare profile state without Count clock");
+  }
+
+  {
+    auto state = psp_process_main(kPc);
+    state.count_active_cycles_valid = true;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    pcpu::CooperativeScheduler scheduler;
+    auto clock = test_count_clock();
+    bool rejected = false;
+    try {
+      static_cast<void>(scheduler.run(state, media_engine, memory, interpreter,
+                                      0U, timing, nullptr, nullptr, &clock));
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check(rejected, "scheduler accepted Media Engine Count/Compare state");
+  }
+
+  {
+    auto state = psp_process_main(kPc);
+    state.count_active_cycles_valid = true;
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.cop0.count_epoch_valid = true;
+    state.cop0.timer_pending_valid = true;
+    state.cop0.timer_pending = false;
+    state.cop0.timer_deadline_valid = true;
+    state.cop0.timer_deadline_active_cycle = 0U;
+    pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine);
+    media_engine.runnable = false;
+    pcpu::CooperativeScheduler scheduler;
+    RecordingHooks hooks;
+    auto clock = test_count_clock();
+    const auto result = scheduler.run(state, media_engine, memory, interpreter,
+                                      0U, timing, &hooks, nullptr, &clock);
+    check(result.reason == pcpu::StopReason::InstructionBudget &&
+              result.events == 1U && state.cop0.timer_pending &&
+              !state.cop0.timer_deadline_valid &&
+              hooks.barriers ==
+                  std::vector{std::pair{pcpu::BarrierReason::CountTimer, 0ULL}},
+          "scheduler did not materialize a due Count/Compare timer boundary");
+  }
+}
 
 void test_mfc0_count_repeated_runs_and_binding_rejection() {
   pcpu::Interpreter interpreter;
@@ -7562,6 +7886,8 @@ int main() {
     test_halted_core_wakes_at_future_event();
     test_scheduler_rejects_retired_history_and_overflow();
     test_mfc0_count_active_clock_binding();
+    test_count_compare_profile_transfers_and_timer_guards();
+    test_count_compare_scheduler_unknown_and_deadline_behavior();
     test_mfc0_count_repeated_runs_and_binding_rejection();
     test_mfc0_count_core_and_privilege_rejection();
     test_mfc0_count_delay_slot_and_idle_accounting();

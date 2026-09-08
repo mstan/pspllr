@@ -85,6 +85,14 @@ COUNT_CLOCK_RATE = {
     "ticks_per_active_cycle_denominator": 1,
 }
 COUNT_CLOCK_FREQUENCY_OBSERVATION = {"cpu_mhz": 222, "bus_mhz": 111}
+COUNT_COMPARE_PROFILE = "interruptman-main-count-compare-functional-v1"
+COUNT_COMPARE_EVIDENCE = (
+    "Actual 6.61 InterruptMan reaches MTC0 Count after Status IM setup at PC "
+    "0x88023f00 word 0x40804800; MIPS PRA rev2.50 specifies Count writable "
+    "and Compare write clears timer interrupt; staged reboot_01g.bin has no "
+    "pre-kernel Count/Compare seed, so profile entry marks timer pending unknown "
+    "until a guest Compare write; equal/write-crossing timing remains unqualified"
+)
 EXCEPTION_CONTROL_PROFILE = "exceptionman-main-cop0-init-v1"
 EXCEPTION_CONTROL_EVIDENCE = (
     "actual 6.61 ExceptionMan PRX SHA256 "
@@ -732,6 +740,11 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             raise ValueError("Count seed evidence must be nonempty")
         wire_string(count_seed_evidence)
     count_seed = None if count_seed_arg is None else check_u32(count_seed_arg, "count-seed")
+    count_compare_profile = getattr(args, "count_compare_profile", None)
+    if count_compare_profile not in (None, COUNT_COMPARE_PROFILE):
+        raise ValueError("unsupported CP0 Count/Compare profile")
+    if count_compare_profile is not None and count_seed is None:
+        raise ValueError("CP0 Count/Compare profile requires --count-clock-profile, --count-seed, and --count-seed-evidence")
     exception_control_profile = getattr(args, "exception_control_profile", None)
     if exception_control_profile not in (None, EXCEPTION_CONTROL_PROFILE):
         raise ValueError("unsupported Exception control profile")
@@ -916,6 +929,11 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
                       count_clock_frequency_observation=COUNT_CLOCK_FREQUENCY_OBSERVATION,
                       count_clock_raw_sha256=COUNT_CLOCK_RAW_SHA256,
                       count_clock_evidence=COUNT_CLOCK_PROFILE_EVIDENCE)
+        if count_compare_profile is not None:
+            manifest.write_bytes(manifest.read_bytes() +
+                                 f"count_compare_profile {wire_string(count_compare_profile)}\n".encode("utf-8"))
+            record["count_compare_profile"] = count_compare_profile
+            record["count_compare_evidence"] = COUNT_COMPARE_EVIDENCE
         write_json(evidence_path, record)
     if exception_control_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1073,6 +1091,8 @@ def main() -> int:
                         help="Explicit CP0 Count seed word for the Count clock profile; 0 is valid")
     parser.add_argument("--count-seed-evidence",
                         help="Provenance for the explicit Count seed; required with --count-clock-profile")
+    parser.add_argument("--count-compare-profile", choices=[COUNT_COMPARE_PROFILE],
+                        help="Admit the explicit CP0 Count/Compare timer profile")
     parser.add_argument("--exception-control-profile", choices=[EXCEPTION_CONTROL_PROFILE],
                         help="Admit the ExceptionMan-owned Main COP0 control initialization profile")
     parser.add_argument("--intc-init-profile", choices=[INTC_INIT_PROFILE],
@@ -1178,6 +1198,9 @@ def main() -> int:
                         "count_clock_input_epoch", "count_clock_rate",
                         "count_clock_frequency_observation", "count_clock_raw_sha256",
                         "count_clock_evidence"):
+                run_identity[key] = evidence[key]
+        if "count_compare_profile" in evidence:
+            for key in ("count_compare_profile", "count_compare_evidence"):
                 run_identity[key] = evidence[key]
         if "exception_control_profile" in evidence:
             for key in ("exception_control_profile", "exception_control_evidence"):

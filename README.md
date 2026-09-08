@@ -4,24 +4,24 @@ PSPrecomp is a game-agnostic PSP static recompilation framework with an
 interpreter-first LLE runtime. Real PSP-1000 / 6.61 firmware owns the kernel,
 loader, threads and syscalls. Thin game repositories live beside this core.
 
+**[PLAN.md](PLAN.md) is the sole authoritative execution plan and burndown.**
+
 ## Build and run the current firmware checkpoint
 
-```powershell
-.\build.ps1 -RuntimeOnly -BuildDirectory build-recovery
-.\tools\boot\run_boot.ps1
-```
+Build with `.\build.ps1 -RuntimeOnly -BuildDirectory build-recovery`, then use
+the full profiled command under the latest checkpoint in
+[BOOT_RECOVERY.md](docs/BOOT_RECOVERY.md). The bare launcher omits the qualified
+profiles and intentionally preserves an earlier rejection checkpoint.
 
-The SHIPPING `psp-runtime` executable now exists. It runs the real verified
-`reboot_01g.bin` entry at `0x88600000` using the shared interpreter and functional
-cache model. It retires six instructions, then reports unsupported `MTC0 Status`
-at `0x88600018` (`HW-CP0-001`). This is a reproducible firmware failure, not
-completed boot, XMB rendering, or hardware-qualified reset state.
+The canonical interpreter path currently reaches InterruptMan's `MTC0 Status`
+at `0x88023ef4` after 13,780,365 instructions and 32 completed KIRK jobs, using
+the accepted CACHE8 integration in `089bf68`. No PSPRecomp
+XMB frame exists. The three demonstrated XMB boots belong to the separate
+[Jpcsp reference](docs/JPCSP_ORACLE.md).
 
-The launcher verifies the locked firmware inventory, writes a manifest/evidence
-record, and preserves a structured `build-recovery/boot/last_run_report.json`.
-It uses the native Python recorded by CMake, avoiding MSYS PATH shims. See
-[BOOT_RECOVERY](docs/BOOT_RECOVERY.md) for the command, exit codes, report fields,
-current boundary, and implementation sequence.
+The launcher verifies the locked firmware inventory and records input identities
+and structured execution reports. The command reference retains the exact
+options, output paths, assumptions and earlier rejection regressions.
 
 `build.ps1` without switches retains the foundation build. `-Full` still requires
 both recompiler tools and the runtime; the public recompiler tools remain

@@ -32,6 +32,7 @@ enum class MemoryBarrierReason : std::uint8_t {
   DeviceAction,
   ScheduledEvent,
   InterruptAdmission,
+  CountTimer,
   Snapshot,
   Synchronization,
 };
@@ -311,7 +312,11 @@ class Interpreter final {
   [[nodiscard]] bool supports(allegrex::InstructionId id) const noexcept;
   [[nodiscard]] bool interrupt_requested(
       const CpuState& state) const noexcept;
+  [[nodiscard]] std::optional<bool> interrupt_requested_known(
+      const CpuState& state) const noexcept;
   [[nodiscard]] bool interrupt_eligible(
+      const CpuState& state) const noexcept;
+  [[nodiscard]] std::optional<bool> interrupt_eligible_known(
       const CpuState& state) const noexcept;
   [[nodiscard]] StepResult step(
       CpuState& state, Memory& memory,

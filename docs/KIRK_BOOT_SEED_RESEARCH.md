@@ -1,5 +1,7 @@
 # KIRK boot seed dependency research
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 ## Scope
 
 This note traces the post-CMD8 seed dependency reached by the 6.61 `reboot_01g.bin` SysMem path. It answers only the bounded question: what produces or must populate the 16 bytes read from `0xbfc00200`, how those bytes feed the later PRX decrypt path, and whether deriving a synthetic handoff seed from the public 6.60/6.61 PRX key table is defensible.

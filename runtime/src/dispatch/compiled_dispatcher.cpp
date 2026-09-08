@@ -159,7 +159,11 @@ CompiledDispatchSummary SingleMainCompiledDispatcher::run(
           cpu::Cop0InterruptControlProfile::Unsupported ||
       main.cop0.status_profile != cpu::Cop0StatusProfile::Unsupported ||
       media_engine.cop0.status_profile !=
-          cpu::Cop0StatusProfile::Unsupported) {
+          cpu::Cop0StatusProfile::Unsupported ||
+      main.cop0.count_compare_profile !=
+          cpu::Cop0CountCompareProfile::Unsupported ||
+      media_engine.cop0.count_compare_profile !=
+          cpu::Cop0CountCompareProfile::Unsupported) {
     output.reason = CompiledDispatchStopReason::InvalidTopology;
     return output;
   }

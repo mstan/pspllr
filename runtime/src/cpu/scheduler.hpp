@@ -60,6 +60,7 @@ class SchedulerQuiescenceReceipt final {
 enum class BarrierReason : std::uint8_t {
   ScheduledEvent,
   InterruptAdmission,
+  CountTimer,
 };
 
 struct ScheduledEvent final {

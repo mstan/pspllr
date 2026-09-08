@@ -2,6 +2,20 @@
 
 ## Current production-path dependency (2026-09-07)
 
+The current command reaches `MTC0 a3,Status` at `0x88023ef4`, word
+`0x40876000`, requesting `0x400` from old Status zero after 13,780,365
+instructions / 14,084,733 cycles. Both runs repeat exactly; IRQ is explicitly
+disabled and no Cause.IP, LL or exception is pending. `beads-tud.21` owns
+the reached Status mask/readback qualification. The actual firmware sequence
+and a bounded IRQ-disabled probe design are under independent review.
+The PSP remains connected; no user device action is needed now.
+
+Measured CACHE8 offsets `0/0x28/0x3c` pass all 2,832 recorded runtime replay
+slots. Final validation passes six focused tests and both canonical frontier
+regressions; integration `089bf68` closes `beads-tud.20`. Status remains open.
+The older aligned-only profile preserves the previous rejection byte for byte.
+See [current command and identities](BOOT_RECOVERY.md).
+
 The connected PSP remains responsive after the accepted CACHE1B capture
 `HW-CACHE-01B-20260907`. All 18 physical rows support containing-line data
 writeback/invalidation, clean-hit invalidation, and miss/no-fill at offsets
@@ -19,7 +33,7 @@ Source/evidence commit: `ca0b583`. Root runtime replay matches all 936 observed
 values; runtime integration is committed as `53a366a`. Replacement age, invalid-line data/tag state, lock effects and other
 operand forms remain unmeasured; see [CACHE8 results](CACHE8_RESULTS.md).
 
-The canonical command now executes control14/control15 and all three INTC
+The preceding checkpoint executes control14/control15 and all three INTC
 initialization writes, reaching CACHE8 at `0x88024948`, word `0xbc880000`,
 EA `0x88023168`, after 13,777,735 instructions / 14,081,917 cycles.
 Two public reports/identities repeat exactly; INTC-off preserves the original

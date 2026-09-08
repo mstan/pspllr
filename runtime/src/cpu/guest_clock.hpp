@@ -38,6 +38,15 @@ struct CountClockRead final {
   }
 };
 
+struct CountClockPhaseRead final {
+  CountClockReadStatus status{CountClockReadStatus::Unavailable};
+  std::uint32_t phase_numerator{};
+
+  [[nodiscard]] bool ok() const noexcept {
+    return status == CountClockReadStatus::Success;
+  }
+};
+
 class CountClock final {
  public:
   CountClock() noexcept;
@@ -49,6 +58,11 @@ class CountClock final {
   [[nodiscard]] bool same_profile(const CountClock& other) const noexcept;
   [[nodiscard]] CountClockRead read_count32(CoreId core,
                                             std::uint64_t cycle) const noexcept;
+  [[nodiscard]] CountClockPhaseRead phase_numerator(
+      CoreId core, std::uint64_t cycle) const noexcept;
+  [[nodiscard]] CountClockRead read_count32_from_epoch(
+      CoreId core, std::uint32_t epoch_value, std::uint64_t epoch_cycle,
+      std::uint32_t epoch_phase_numerator, std::uint64_t cycle) const noexcept;
 
  private:
   const std::optional<CountClockProfile> profile_;

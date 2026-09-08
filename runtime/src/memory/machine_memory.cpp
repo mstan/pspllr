@@ -1877,6 +1877,7 @@ cpu::MemoryCapabilityStatus MachineMemory::dispatch_barrier(
     case cpu::MemoryBarrierReason::DeviceAction:
     case cpu::MemoryBarrierReason::ScheduledEvent:
     case cpu::MemoryBarrierReason::InterruptAdmission:
+    case cpu::MemoryBarrierReason::CountTimer:
     case cpu::MemoryBarrierReason::Snapshot:
     case cpu::MemoryBarrierReason::Synchronization:
       return cpu::MemoryCapabilityStatus::Success;

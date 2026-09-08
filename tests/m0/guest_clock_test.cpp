@@ -121,6 +121,26 @@ int main() {
     }
 
     {
+      const pc::CountClock clock(profile(5U, 10U, 1U, 3U));
+      const auto phase = clock.phase_numerator(pc::CoreId::Main, 14U);
+      require(phase.status == pc::CountClockReadStatus::Success &&
+                  phase.phase_numerator == 1U,
+              "count clock phase did not preserve fractional active cycles");
+      require_status(clock.read_count32_from_epoch(pc::CoreId::Main, 20U, 14U,
+                                                   1U, 13U),
+                     pc::CountClockReadStatus::BeforeEpoch,
+                     "mutable Count epoch accepted a cycle before its epoch");
+      require_count(clock.read_count32_from_epoch(pc::CoreId::Main, 20U, 14U,
+                                                  1U, 16U),
+                    21U,
+                    "mutable Count epoch did not include the stored fractional phase");
+      require(clock.phase_numerator(pc::CoreId::MediaEngine, 14U).status ==
+                  pc::CountClockReadStatus::UnsupportedCore,
+              "Count phase accepted the Media Engine");
+    }
+
+
+    {
       auto invalid = profile(0U, 0U, 0U, 1U);
       require_invalid(std::move(invalid),
                       "count clock accepted a zero numerator");

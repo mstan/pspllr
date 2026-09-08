@@ -58,6 +58,15 @@ constexpr const char* kInterruptControlEvidence =
     "state; no write-hazard, write-mask, readback, interrupt delivery or full "
     "interrupt-controller claim";
 constexpr const char* kStatusImProfile = "interruptman-main-cp0-status-im-v1";
+constexpr const char* kCountCompareProfile =
+    "interruptman-main-count-compare-functional-v1";
+constexpr const char* kCountCompareEvidence =
+    "Actual 6.61 InterruptMan reaches MTC0 Count after Status IM setup at PC "
+    "0x88023f00 word 0x40804800; MIPS PRA rev2.50 specifies Count writable "
+    "and Compare write clears timer interrupt; staged reboot_01g.bin has no "
+    "pre-kernel Count/Compare seed, so profile entry marks timer pending "
+    "unknown until a guest Compare write; equal/write-crossing timing remains "
+    "unqualified";
 constexpr const char* kStatusImEvidence =
     "HW-CP0-STATUS-IM-20260908; raw binary size 704 SHA256 "
     "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a; "
@@ -212,6 +221,7 @@ struct Handoff final {
   std::string cp0_register24_evidence;
   std::optional<std::uint32_t> count_seed;
   std::string count_clock_profile;
+  std::string count_compare_profile;
   std::string exception_control_profile;
   std::string interrupt_control_profile;
   std::string status_im_profile;
@@ -358,6 +368,12 @@ void read_handoff(const fs::path& path, Handoff& result) {
           result.count_seed_evidence.find_first_not_of(" \t\r\n") ==
               std::string::npos) {
         throw std::runtime_error("unsupported Count clock profile or missing seed evidence");
+      }
+    } else if (key == "count_compare_profile" &&
+               result.count_compare_profile.empty()) {
+      fields >> std::quoted(result.count_compare_profile);
+      if (result.count_compare_profile != kCountCompareProfile) {
+        throw std::runtime_error("unsupported CP0 Count/Compare profile");
       }
     } else if (key == "cache14_profile" && result.cache14_profile.empty()) {
       fields >> std::quoted(result.cache14_profile);
@@ -675,8 +691,17 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
       << ",\"cop0\":{\"status\":" << hex32(state.cop0.status)
       << ",\"config\":" << hex32(state.cop0.config)
       << ",\"config_valid\":" << (state.cop0.config_valid ? "true" : "false")
-      << ",\"cause\":" << hex32(state.cop0.cause)
-      << ",\"epc\":" << hex32(state.cop0.epc)
+      << ",\"cause_external\":" << hex32(state.cop0.cause);
+  const auto effective_cause = cpu::cop0_effective_cause(state.cop0);
+  out << ",\"cause_effective_known\":"
+      << (effective_cause.has_value() ? "true" : "false")
+      << ",\"cause\":";
+  if (effective_cause.has_value()) {
+    out << hex32(*effective_cause);
+  } else {
+    out << "null";
+  }
+  out << ",\"epc\":" << hex32(state.cop0.epc)
       << ",\"error_epc\":" << hex32(state.cop0.error_epc)
       << ",\"ebase\":" << hex32(state.cop0.exception_base)
       << ",\"badvaddr\":" << hex32(state.cop0.bad_virtual_address)
@@ -712,6 +737,28 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
         << ",\"control14_valid\":" << (state.cop0.control14_valid ? "true" : "false")
         << ",\"control15\":" << hex32(state.cop0.control15)
         << ",\"control15_valid\":" << (state.cop0.control15_valid ? "true" : "false");
+  }
+  if (state.cop0.count_compare_profile ==
+      cpu::Cop0CountCompareProfile::InterruptManInit) {
+    out << ",\"count_compare_profile\":" << json_string(kCountCompareProfile)
+        << ",\"count_epoch_valid\":"
+        << (state.cop0.count_epoch_valid ? "true" : "false")
+        << ",\"count_epoch\":" << hex32(state.cop0.count_epoch_value)
+        << ",\"count_epoch_active_cycle\":"
+        << state.cop0.count_epoch_active_cycle
+        << ",\"count_epoch_phase_numerator\":"
+        << state.cop0.count_epoch_phase_numerator
+        << ",\"compare_valid\":"
+        << (state.cop0.compare_valid ? "true" : "false")
+        << ",\"compare\":" << hex32(state.cop0.compare)
+        << ",\"timer_pending_valid\":"
+        << (state.cop0.timer_pending_valid ? "true" : "false")
+        << ",\"timer_pending\":"
+        << (state.cop0.timer_pending ? "true" : "false")
+        << ",\"timer_deadline_valid\":"
+        << (state.cop0.timer_deadline_valid ? "true" : "false")
+        << ",\"timer_deadline_active_cycle\":"
+        << state.cop0.timer_deadline_active_cycle;
   }
   out << "},\"pending_exception\":" << (state.pending_exception ? "true" : "false")
       << ",\"interrupt_control_valid\":" << (state.interrupt_control_valid ? "true" : "false")
@@ -1145,6 +1192,21 @@ int run(Handoff handoff, const fs::path& output,
             handoff.count_seed_evidence});
     main.count_active_cycles_valid = true;
     main.count_active_cycles = 0U;
+    main.cop0.count_epoch_valid = true;
+    main.cop0.count_epoch_value = *handoff.count_seed;
+    main.cop0.count_epoch_active_cycle = 0U;
+    main.cop0.count_epoch_phase_numerator = 0U;
+    if (!handoff.count_compare_profile.empty()) {
+      main.cop0.count_compare_profile =
+          cpu::Cop0CountCompareProfile::InterruptManInit;
+      main.cop0.timer_pending_valid = false;
+      main.cop0.timer_pending = false;
+      main.cop0.timer_deadline_valid = false;
+    }
+  }
+  if (!handoff.count_compare_profile.empty() && !count_clock.has_value()) {
+    throw std::runtime_error(
+        "CP0 Count/Compare profile requires a Count clock seed");
   }
   const auto timing = count_clock.has_value()
                           ? cpu::InstructionTiming::main_active_count_leaf_loop()
@@ -1238,6 +1300,12 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"count_ticks_per_active_cycle_denominator\":1"
            << ",\"count_clock_evidence\":" << json_string(count_clock_evidence)
            << ",\"count_active_cycles\":" << main.count_active_cycles;
+    if (!handoff.count_compare_profile.empty()) {
+      report << ",\"count_compare_profile\":"
+             << json_string(handoff.count_compare_profile)
+             << ",\"count_compare_evidence\":"
+             << json_string(kCountCompareEvidence);
+    }
   }
   if (!handoff.cache14_profile.empty()) {
     report << ",\"cache14_profile\":" << json_string(handoff.cache14_profile)

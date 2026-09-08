@@ -1,5 +1,7 @@
 # KIRK boot dependency
 
+> Historical research/contract record: frontier and next-step statements below describe the investigation at that time. [PLAN.md](../PLAN.md) is the sole current execution plan; [BOOT_RECOVERY.md](BOOT_RECOVERY.md) records the latest canonical checkpoint. Preserve the technical evidence without treating it as a live work queue.
+
 The wrapped-input producer reaches the real reboot helper at `0x88600b10`.
 With explicit Main Config `0x480`, execution stops at the first `CACHE 0x14`
 at `0x88600b30`, after 4,128 scheduler steps. Raw firmware shows two index

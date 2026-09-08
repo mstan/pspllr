@@ -55,6 +55,14 @@ enum class Cop0StatusProfile : std::uint8_t {
   InterruptManImInit,
 };
 
+enum class Cop0CountCompareProfile : std::uint8_t {
+  Unsupported,
+  InterruptManInit,
+};
+
+inline constexpr std::uint32_t kCop0CauseInterruptPendingMask = 0x0000ff00U;
+inline constexpr std::uint32_t kCop0CauseTimerInterruptPending = 0x00008000U;
+
 struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
@@ -111,7 +119,30 @@ struct Cop0State final {
   // plain read/write storage with no hardware side effects. Control indices
   // outside the explicit latch/profile set fail closed.
   std::uint32_t interrupt_context{};
+  // CP0 Count/Compare timer behavior is admitted only by an opt-in profile.
+  // Until guest code writes Compare, timer pending state is unknown and any
+  // effective-Cause or interrupt-admission dependency must fail closed rather
+  // than assuming a reset/no-timer state. The raw cause field remains external
+  // and non-timer Cause state; effective Cause ORs IP7 only when timer state is
+  // known.
+  Cop0CountCompareProfile count_compare_profile{
+      Cop0CountCompareProfile::Unsupported};
+  bool count_epoch_valid{};
+  std::uint32_t count_epoch_value{};
+  std::uint64_t count_epoch_active_cycle{};
+  std::uint32_t count_epoch_phase_numerator{};
+  bool compare_valid{};
+  std::uint32_t compare{};
+  bool timer_pending_valid{};
+  bool timer_pending{};
+  bool timer_deadline_valid{};
+  std::uint64_t timer_deadline_active_cycle{};
 };
+
+[[nodiscard]] bool cop0_count_compare_profile_enabled(
+    const Cop0State& cop0) noexcept;
+[[nodiscard]] std::optional<std::uint32_t> cop0_effective_cause(
+    const Cop0State& cop0) noexcept;
 
 struct CpuFault final {
   FaultKind kind{FaultKind::None};

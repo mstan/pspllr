@@ -41,6 +41,27 @@ bool same_prefix(const VfpuState::Prefix& left,
 
 }  // namespace
 
+bool cop0_count_compare_profile_enabled(const Cop0State& cop0) noexcept {
+  return cop0.count_compare_profile ==
+         Cop0CountCompareProfile::InterruptManInit;
+}
+
+std::optional<std::uint32_t> cop0_effective_cause(
+    const Cop0State& cop0) noexcept {
+  if (!cop0_count_compare_profile_enabled(cop0)) {
+    return cop0.cause;
+  }
+  if (!cop0.timer_pending_valid) {
+    if ((cop0.cause & kCop0CauseTimerInterruptPending) != 0U) {
+      return cop0.cause;
+    }
+    return std::nullopt;
+  }
+  auto cause = cop0.cause;
+  if (cop0.timer_pending) cause |= kCop0CauseTimerInterruptPending;
+  return cause;
+}
+
 CpuState::CpuState(const CoreId core_id, const std::uint32_t entry,
                    const EntryContext entry_context)
     : core(core_id), pc(entry), next_pc(entry + 4U) {
@@ -167,6 +188,22 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.control15 == right.cop0.control15 &&
          left.cop0.control15_valid == right.cop0.control15_valid &&
          left.cop0.interrupt_context == right.cop0.interrupt_context &&
+         left.cop0.count_compare_profile ==
+             right.cop0.count_compare_profile &&
+         left.cop0.count_epoch_valid == right.cop0.count_epoch_valid &&
+         left.cop0.count_epoch_value == right.cop0.count_epoch_value &&
+         left.cop0.count_epoch_active_cycle ==
+             right.cop0.count_epoch_active_cycle &&
+         left.cop0.count_epoch_phase_numerator ==
+             right.cop0.count_epoch_phase_numerator &&
+         left.cop0.compare_valid == right.cop0.compare_valid &&
+         left.cop0.compare == right.cop0.compare &&
+         left.cop0.timer_pending_valid == right.cop0.timer_pending_valid &&
+         left.cop0.timer_pending == right.cop0.timer_pending &&
+         left.cop0.timer_deadline_valid ==
+             right.cop0.timer_deadline_valid &&
+         left.cop0.timer_deadline_active_cycle ==
+             right.cop0.timer_deadline_active_cycle &&
          left.cop1.fpr == right.cop1.fpr &&
          left.cop1.fcr31 == right.cop1.fcr31 &&
          left.vfpu.vpr == right.vfpu.vpr &&
