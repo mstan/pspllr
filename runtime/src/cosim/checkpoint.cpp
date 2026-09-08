@@ -69,6 +69,8 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.status";
   } else if (left.cop0.cause != right.cop0.cause) {
     result.field = prefix + ".cop0.cause";
+  } else if (left.cop0.status_profile != right.cop0.status_profile) {
+    result.field = prefix + ".cop0.status_profile";
   } else if (left.cop0.config != right.cop0.config) {
     result.field = prefix + ".cop0.config";
   } else if (left.cop0.config_valid != right.cop0.config_valid) {

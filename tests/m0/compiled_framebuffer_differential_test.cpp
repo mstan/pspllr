@@ -1016,6 +1016,16 @@ void generated_guard_and_fault_probes() {
   }
   {
     ProbeMemory memory;
+    auto state = framebuffer_state(2U);
+    state.cop0.status_profile = pcpu::Cop0StatusProfile::InterruptManImInit;
+    reject_unchanged(state, memory,
+                     PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE,
+                     "compiled runtime accepted a bound Status IM profile");
+    check(memory.fetch_count == 0U && memory.store_count == 0U,
+          "Status IM profile runtime rejection reached memory");
+  }
+  {
+    ProbeMemory memory;
     memory.reject_fetch = true;
     auto state = framebuffer_state(2U);
     reject_unchanged(state, memory,
@@ -1675,6 +1685,30 @@ void scheduler_revokes_production_dispatch_before_effects() {
   }
 }
 
+
+
+void dispatcher_refuses_status_im_profile() {
+  const auto profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  pmem::MachineMemory memory(profile);
+  install_program(memory);
+  auto main = framebuffer_state(2U);
+  main.cop0.status_profile = pcpu::Cop0StatusProfile::InterruptManImInit;
+  pcpu::CpuState media(pcpu::CoreId::MediaEngine);
+  media.runnable = false;
+  pcpu::CooperativeScheduler scheduler;
+  pdispatch::CompiledBlockRegistry registry(
+      pdispatch::import_compiled_program_manifest(
+          psprecomp_generated_fixture_manifest));
+  GeneratedFixtureAdapter program;
+  pdispatch::SingleMainCompiledDispatcher dispatcher(registry, program);
+  const auto result = dispatcher.run(main, media, memory, pcpu::Interpreter{},
+                                     scheduler, 1U, pcpu::InstructionTiming{});
+  check(result.reason == pdispatch::CompiledDispatchStopReason::InvalidTopology &&
+            result.instructions == 0U && main.pc == kProgramAddress,
+        "compiled dispatcher accepted a bound Status IM profile");
+}
+
 }  // namespace
 
 int main(const int argc, const char* const argv[]) {
@@ -1697,6 +1731,7 @@ int main(const int argc, const char* const argv[]) {
     generated_outer_dispatcher_store_burst_matches_interpreter();
     generated_outer_dispatcher_load_burst_matches_interpreter();
     scheduler_revokes_production_dispatch_before_effects();
+    dispatcher_refuses_status_im_profile();
     if (argc == 2) write_output(argv[1], ppm);
     std::cout << "compiled framebuffer differential passed; ppm_bytes="
               << ppm.size() << "; fnv1a64=0x" << std::hex << fnv1a64(ppm)

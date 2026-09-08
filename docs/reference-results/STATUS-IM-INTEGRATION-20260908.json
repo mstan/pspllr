@@ -1,0 +1,91 @@
+{
+  "schema": "psprecomp.status-im-integration.v1",
+  "date": "2026-09-08",
+  "issue": "beads-tud.21",
+  "branch": "recovery/interpreter-firmware-boot",
+  "validated_source_base": "fbbb4142d0157f2ea1ff8811b0913d35a08bf40b",
+  "validated_source_dirty": true,
+  "source_sha256": {
+    "runtime/src/cpu/cpu_state.hpp": "fe2135f0ed192ca872565e9f2fa47cc413a7c83c347a56500ed15e5346f580b4",
+    "runtime/src/cpu/cpu_state.cpp": "c7e7db91a56c457dd01a6077d3b7368151a957ed6d63cf6b63496e5e37baae7b",
+    "runtime/src/cpu/interpreter.cpp": "1059dba530802793fe1121f0a0fb8f6b3ccb0347d38527181d9a68a42ec99000",
+    "runtime/src/cosim/checkpoint.cpp": "0712b50aff5bf6a8e4cd671a27b557d721f67424feba3ed34546bc28e4d60dc0",
+    "runtime/src/boot/boot_main.cpp": "a134927e3d05a32e9c48903e667f1069a8207e5fdfb2cfe363b0757018b0e58c",
+    "runtime/src/dispatch/compiled_dispatcher.cpp": "b57c07e604f4028ca3e4da8254e8c2961f0d55049b58bf7578e2c41abd28592b",
+    "runtime/src/dispatch/compiled_runtime.cpp": "2742b9736571c8a3c2cd14db5923b25291c594b45a64dd77a4eee54c9d425008",
+    "tools/boot/run_boot.py": "72e9bef813746bd04c0037f184731454f084034082b41ea873a5e4ab76076b99",
+    "tools/boot/run_boot.ps1": "93ffcdc27c32c47136324f7bcc1b5a29164e962724430a7770e6b41e1979d8ff",
+    "tests/m0/cpu_executor_test.cpp": "65ad20c54737290db9dfd0498bcb46d7cdafcd75541a31ba23f16a4c4c78ddbd",
+    "tests/m0/cosim_checkpoint_test.cpp": "c2558629502e841b5e58d5a7f4bb700974332325983f3b1277a5bb762b0d61ba",
+    "tests/m0/compiled_framebuffer_differential_test.cpp": "9941984b2b13a94a2ea1ce1446e2c53b366a69197e3248c8f857455e04efd526",
+    "tests/m0/corpus_runner_test.cpp": "c0ceac0c9d9f35f95e27578f08a910c725d596d47bfa833ed745e64e0a1b0ad8",
+    "tests/m0/boot_runtime_test.py": "aa006071121c0e0624155272e16ea8578e01dca9446b39911ae77e9cfa18c7a7",
+    "tests/m0/boot_layout_derivation_test.py": "a6253e9de03dbbb4208945f878872564a84440848cab3c47b2295bb25d873e0d",
+    "tests/m0/boot_sysmem_frontier_test.py": "fe90d8834217fa84db5403aca8325195fc6ecb1818be727bc37e66972aa073fe",
+    "tests/m0/CMakeLists.txt": "556d12f8f5be64264018dca73235e044c6b88d46284672ae49708b569754e63e"
+  },
+  "profile": "interruptman-main-cp0-status-im-v1",
+  "hardware_record": "docs/hardware-results/HW-CP0-STATUS-IM-20260908.json",
+  "hardware_raw_sha256": "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a",
+  "runtime_sha256": "3d0b56d13f5e9171d5663fe9548fd8c3391e0fa7c536bed6571a602faca916de",
+  "public_on": {
+    "directory": "build-recovery\\boot-status-final-root-v2",
+    "repetitions": 2,
+    "report_and_identity_byte_identical": true,
+    "sha256": {
+      "last_run_report.json": "87f1f1dd0ec5326b9d58622b3cc7987d36300eb3c336e1f6791100bc79eb83b0",
+      "run-identity.json": "e3e086d2e91d7f877c3d9960ecc221cb704e394c179af9da5e33e9e70313946a",
+      "handoff.txt": "c64f5a1cfaf8cbe07d3fb5f2f1bcb2717f994979a63483ad11418edc992cb1e8",
+      "handoff-evidence.json": "dc3d245c0b17719adba8b451710252fa23aa05fc20feb12f7ac2d684775fb5fe"
+    },
+    "retired": 13780433,
+    "main_active_cycles": 14084801,
+    "status": "0x00008400",
+    "cause": "0x00000000",
+    "cp0_status_readback_hazard": false,
+    "completed_kirk_jobs": 32,
+    "first_failure": {
+      "pc": "0x88023f00",
+      "cycle": 14084801,
+      "word": "0x40804800"
+    }
+  },
+  "public_off": {
+    "directory": "build-recovery\\boot-status-final-off-root-v2",
+    "report_sha256": "377dabdeb41dbeb078dc3a7ba70f52d50fdd3d9ef5316df4ac6a6b894ce4c33a",
+    "original_report_byte_identical": true,
+    "pc": "0x88023ef4",
+    "retired": 13780365
+  },
+  "validation": {
+    "reviewer": "Astra",
+    "workers": "GPT-5.5 high, Terra-named",
+    "normal_build_passed": true,
+    "focused_ctests_passed": 9,
+    "status_on_and_off_ctests_passed": 2,
+    "logs_sha256": {
+      "build-recovery\\status-final-build-root-3.log": "085708dfffbcc449e52b63676eb098bda8b04045236036c3dd171d988072dcf4",
+      "build-recovery\\status-final-focused-root.log": "de6c9304bfc87b4f7480ec6a99edb8205d116c8260e9b510a4e817f4565a92f4",
+      "build-recovery\\status-final-frontiers-root.log": "a40c7dad0f2adcefff3008ef42a82ec66b78b4f072ea8b99a00e8c17d47fa77d"
+    },
+    "adversarial_corrections": [
+      "hardware provenance distinguishes6.61 firmware and6.60ME capture",
+      "profile-off diagnostics preserve original report",
+      "frontier counters corrected against actual root run",
+      "compiled test uses existing dispatcher API",
+      "manual Cop0State aggregates include new profile"
+    ]
+  },
+  "next_issue": "beads-tud.29",
+  "step6": {
+    "passed": 4,
+    "total": 5,
+    "percent": 80,
+    "remaining": "CPU/FPU/VFPU/cache behavior actually reached through first real XMB; Count write is next demonstrated blocker"
+  },
+  "limits": [
+    "No XMB image yet; no broad IRQ delivery or general Status hazard qualification.",
+    "Pre-kernel handoff and existing compatibility seeds remain explicit inputs, not proven cold reset state.",
+    "Physical probe restored Status/Cause/IRQ and unloaded; stable256-byte kernel-free-memory cleanup delta remains unresolved."
+  ]
+}

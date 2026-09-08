@@ -51,13 +51,14 @@ class BootRuntimeTests(unittest.TestCase):
         return hashlib.sha256(payload).hexdigest(), len(payload)
 
     def manifest(self, image_lines: list[str], *, entry: int = RAM_BASE,
-                 extra: list[str] | None = None, profile: str = PROFILE_DIGEST) -> str:
+                 extra: list[str] | None = None, profile: str = PROFILE_DIGEST,
+                 status: int = 0) -> str:
         records = [
             "psprecomp.boot-handoff.v1",
             f"profile {profile}",
             'recipe "black-box boot runtime test"',
             f"entry 0x{entry:08x}",
-            'status 0x00000000 "kernel reset status for CLI contract test"',
+            f'status 0x{status:08x} "kernel reset status for CLI contract test"',
         ]
         records.extend(image_lines)
         if extra:
@@ -223,6 +224,8 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache1b-profile": self.manifest([image], extra=['cache1b_profile ""']),
                 "unknown-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile "unmeasured"']),
                 "empty-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile ""']),
+                "unknown-status-im-profile": self.manifest([image], extra=['status_im_profile "unmeasured"']),
+                "empty-status-im-profile": self.manifest([image], extra=['status_im_profile ""']),
                 "unknown-intc-init-profile": self.manifest([image], extra=['intc_init_profile "unmeasured"']),
                 "empty-intc-init-profile": self.manifest([image], extra=['intc_init_profile ""']),
                 "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
@@ -244,6 +247,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache1b_profile "psp-1000-hw-cache1b-20260907" trailing']),
                 "trailing-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1" trailing']),
+                "trailing-status-im-profile": self.manifest([image], extra=[
+                    'status_im_profile "interruptman-main-cp0-status-im-v1" trailing']),
                 "trailing-intc-init-profile": self.manifest([image], extra=[
                     'intc_init_profile "interruptman-01g-intc-init-v1" trailing']),
                 "trailing-nmi-init-profile": self.manifest([image], extra=[
@@ -263,6 +268,9 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"',
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"']),
+                "duplicate-status-im-profile": self.manifest([image], extra=[
+                    'status_im_profile "interruptman-main-cp0-status-im-v1"',
+                    'status_im_profile "interruptman-main-cp0-status-im-v1"']),
                 "duplicate-intc-init-profile": self.manifest([image], extra=[
                     'intc_init_profile "interruptman-01g-intc-init-v1"',
                     'intc_init_profile "interruptman-01g-intc-init-v1"']),
@@ -988,6 +996,77 @@ class BootRuntimeTests(unittest.TestCase):
                 self.assertEqual(report["first_failure"]["word"], "0xbc88ffc0")
                 self.assertEqual(report["first_failure"]["access"], "cache")
                 self.assertIn(detail, report["first_failure"].get("detail", ""))
+
+
+
+    def test_status_im_profile_runs_firmware_mask_sequence_and_requires_disabled_latch(self) -> None:
+        # Miniature of the reached InterruptMan Status path: read Status, apply
+        # (old & 0xffff00ff) | 0x400, read back immediately, then set IM7 with
+        # old | 0x8000 and read back immediately. The initial Status matches the
+        # reviewed hardware rows' entry Status, but this test only exercises the
+        # runtime's bounded profile and report integration.
+        profile = "interruptman-main-cp0-status-im-v1"
+        payload = guest_words(
+            0x40026000,  # mfc0 v0, Status
+            0x3C07FFFF,  # lui a3, 0xffff
+            0x34E700FF,  # ori a3, a3, 0x00ff
+            0x00473824,  # and a3, v0, a3
+            0x34E70400,  # ori a3, a3, 0x0400
+            0x40876000,  # mtc0 a3, Status
+            0x40036000,  # mfc0 v1, Status
+            0x34678000,  # ori a3, v1, 0x8000
+            0x40876000,  # mtc0 a3, Status
+            0x40046000,  # mfc0 a0, Status
+            0x00000000,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "status-im.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest, "status-im.bin")
+            completed, output = self.invoke(root, self.manifest([image], status=0x00088600, extra=[
+                'interrupt_control 0 "explicit disabled IRQ latch"',
+                f'status_im_profile "{profile}"',
+                'stop_before 0x08000028 "after immediate Status IM readbacks"',
+            ]), 16)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+
+            self.assertEqual(report["stop_reason"], "stop_before")
+            self.assertEqual(report["retired_instructions"], 10)
+            self.assertEqual(report["status_im_profile"], profile)
+            self.assertEqual(report["main"]["cop0"]["status_im_profile"], profile)
+            self.assertEqual(report["main"]["gpr"][2], "0x00088600")
+            self.assertEqual(report["main"]["gpr"][3], "0x00080400")
+            self.assertEqual(report["main"]["gpr"][4], "0x00088400")
+            self.assertEqual(report["main"]["cop0"]["status"], "0x00088400")
+            self.assertFalse(report["main"]["cp0_status_readback_hazard"])
+            self.assertFalse(report["main"]["pending_exception"])
+            evidence = report["status_im_profile_evidence"]
+            for marker in (
+                    "HW-CP0-STATUS-IM-20260908",
+                    "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a",
+                    "6.61 InterruptMan-owned source path", "PSP-1000 6.60ME hardware",
+                    "(old & 0xffff00ff) | 0x400", "old | 0x8000",
+                    "explicit disabled IRQ latch", "no IRQ delivery", "Count/Compare",
+                    "user or ME claim"):
+                self.assertIn(marker, evidence)
+
+            for name, extra in {
+                    "missing-latch": [f'status_im_profile "{profile}"'],
+                    "enabled-latch": [
+                        'interrupt_control 1 "explicit enabled IRQ latch"',
+                        f'status_im_profile "{profile}"'],
+            }.items():
+                with self.subTest(name=name):
+                    rejected, rejected_output = self.invoke(
+                        root, self.manifest([image], status=0x00088600, extra=extra), 16,
+                        output=root / name)
+                    self.assertEqual(rejected.returncode, 1, rejected.stderr)
+                    rejected_report = json.loads(
+                        (rejected_output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(rejected_report["stop_reason"], "input_rejected")
+                    self.assertIn("disabled interrupt-control latch", rejected.stderr)
+
 
     def test_intc_init_profile_records_interruptman_enable_bank_initialization(self) -> None:
         # Exact reached InterruptMan sub_1030 straight-line writes:

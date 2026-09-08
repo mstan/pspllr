@@ -425,6 +425,27 @@ void known_equal_and_register_injection_gate() {
                   "main.cop0.interrupt_control_profile",
           "InterruptMan control profile mismatch was absent from checkpoint reports");
 
+  pcosim::Protocol status_profile_protocol;
+  pcpu::CpuState status_profile_left(pcpu::CoreId::Main);
+  pcpu::CpuState status_profile_right(status_profile_left);
+  pcpu::CpuState status_profile_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState status_profile_right_me(status_profile_left_me);
+  status_profile_right.cop0.status_profile =
+      pcpu::Cop0StatusProfile::InterruptManImInit;
+  static_cast<void>(status_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, status_profile_left,
+                              status_profile_left_me, latch_left_memory)));
+  const auto status_profile_difference = status_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, status_profile_right,
+                              status_profile_right_me, latch_right_memory));
+  require(status_profile_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              status_profile_difference.field ==
+                  "main.cop0.status_profile",
+          "Status IM profile mismatch was absent from checkpoint reports");
+
   pcosim::Protocol control14_protocol;
   pcpu::CpuState control14_left(pcpu::CoreId::Main);
   pcpu::CpuState control14_right(control14_left);

@@ -133,6 +133,26 @@ INTC_INIT_STATUS_OLD = "0x00000000"
 INTC_INIT_STATUS_DETAIL = (
     "MTC0 Status request is outside the qualified reboot-mask form Status := "
     "old & 0xffbffff9; HW-CP0-001 remains open for broader writes")
+STATUS_IM_PROFILE = "interruptman-main-cp0-status-im-v1"
+STATUS_IM_RAW_SHA256 = "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a"
+STATUS_IM_EVIDENCE_MARKERS = (
+    "HW-CP0-STATUS-IM-20260908", STATUS_IM_RAW_SHA256,
+    "docs/CP0_STATUS_IM_RESULTS.md",
+    "docs/hardware-results/HW-CP0-STATUS-IM-20260908.json",
+    "old & 0xffff00ff", "old | 0x8000", "no live LL",
+    "no pending exception/IP", "no IRQ delivery")
+INTC_INIT_STATUS_READ_PC = "0x88023ee8"
+INTC_INIT_STATUS_READ_WORD = "0x40086000"
+INTC_ENABLE_STATUS_READ_PC = "0x88024664"
+INTC_ENABLE_STATUS_READ_WORD = "0x400f6000"
+INTC_ENABLE_STATUS_OR_PC = "0x88024668"
+INTC_ENABLE_STATUS_OR_WORD = "0x01f07025"
+INTC_ENABLE_STATUS_WRITE_PC = "0x8802466c"
+INTC_ENABLE_STATUS_WRITE_WORD = "0x408e6000"
+INTC_ENABLE_STATUS_REQUESTED = "0x00008400"
+INTC_INIT_COUNT_FILE_OFFSET = 0x12c0
+INTC_INIT_COUNT_PC = "0x88023f00"
+INTC_INIT_COUNT_WORD = "0x40804800"
 
 
 def main() -> int:
@@ -141,33 +161,42 @@ def main() -> int:
     protection_enabled = mode == "--protection"
     count_off_enabled = mode == "--count"
     count_on_enabled = mode == "--count-on"
+    status_im_enabled = (
+        mode == "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     intc_init_cache8_unaligned_enabled = (
-        mode == "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        mode in (
+            "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+            "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im"))
     intc_init_enabled = mode in (
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     interrupt_control_enabled = mode in (
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     cache1b_enabled = mode in (
         "--exception-control-cache1a-nmi-cache8-cache1b",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     cache8_enabled = mode in (
         "--exception-control-cache1a-nmi-cache8",
         "--exception-control-cache1a-nmi-cache8-cache1b",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     nmi_init_enabled = mode in (
         "--exception-control-cache1a-nmi",
         "--exception-control-cache1a-nmi-cache8",
         "--exception-control-cache1a-nmi-cache8-cache1b",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     exception_control_enabled = mode in (
         "--exception-control", "--exception-control-cache1a",
         "--exception-control-cache1a-nmi",
@@ -175,7 +204,8 @@ def main() -> int:
         "--exception-control-cache1a-nmi-cache8-cache1b",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     cache1a_enabled = mode in (
         "--exception-control-cache1a",
         "--exception-control-cache1a-nmi",
@@ -183,12 +213,13 @@ def main() -> int:
         "--exception-control-cache1a-nmi-cache8-cache1b",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14",
         "--exception-control-cache1a-nmi-cache8-cache1b-control14-intc",
-        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc")
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc",
+        "--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im")
     count_enabled = count_off_enabled or count_on_enabled or exception_control_enabled
     loadcore_enabled = mode in ("--startup", "--loadcore", "--count", "--count-on", "--exception-control", "--exception-control-cache1a", "--exception-control-cache1a-nmi", "--exception-control-cache1a-nmi-cache8", "--exception-control-cache1a-nmi-cache8-cache1b", "--exception-control-cache1a-nmi-cache8-cache1b-control14")
     loadcore_enabled = loadcore_enabled or intc_init_enabled
     if len(sys.argv) not in (2, 3) or (mode and not (protection_enabled or loadcore_enabled)):
-        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control|--exception-control-cache1a|--exception-control-cache1a-nmi|--exception-control-cache1a-nmi-cache8|--exception-control-cache1a-nmi-cache8-cache1b|--exception-control-cache1a-nmi-cache8-cache1b-control14|--exception-control-cache1a-nmi-cache8-cache1b-control14-intc|--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc]")
+        raise RuntimeError("usage: boot_sysmem_frontier_test.py RUNTIME [--protection|--startup|--loadcore|--count|--count-on|--exception-control|--exception-control-cache1a|--exception-control-cache1a-nmi|--exception-control-cache1a-nmi-cache8|--exception-control-cache1a-nmi-cache8-cache1b|--exception-control-cache1a-nmi-cache8-cache1b-control14|--exception-control-cache1a-nmi-cache8-cache1b-control14-intc|--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc|--exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im]")
     if not personalized_required_inputs_available("SysMem"):
         return 77
     if loadcore_enabled:
@@ -285,6 +316,15 @@ def main() -> int:
                                 if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
                                         INTC_INIT_STATUS_PC, INTC_INIT_STATUS_WORD):
                                     raise RuntimeError("actual InterruptMan post-CACHE8 Status frontier word changed")
+                            if status_im_enabled:
+                                actual_word = int.from_bytes(
+                                    interruptman_bytes[INTC_INIT_COUNT_FILE_OFFSET:
+                                                       INTC_INIT_COUNT_FILE_OFFSET + 4],
+                                    "little")
+                                actual_pc = INTERRUPTMAN_FILE_PC_BIAS + INTC_INIT_COUNT_FILE_OFFSET
+                                if (f"0x{actual_pc:08x}", f"0x{actual_word:08x}") != (
+                                        INTC_INIT_COUNT_PC, INTC_INIT_COUNT_WORD):
+                                    raise RuntimeError("actual InterruptMan post-Status Count frontier word changed")
     with tempfile.TemporaryDirectory(prefix="psprecomp-firmware-sysmem-") as temporary:
         root = Path(temporary)
         seed, keys, _ = derive_personalized_inputs(root)
@@ -320,6 +360,8 @@ def main() -> int:
             command += ["--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE]
         if intc_init_enabled:
             command += ["--intc-init-profile", INTC_INIT_PROFILE]
+        if status_im_enabled:
+            command += ["--status-im-profile", STATUS_IM_PROFILE]
         previous = None
         for _ in range(2):
             result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
@@ -352,7 +394,9 @@ def main() -> int:
             report = json.loads(report_bytes)
             identity = json.loads(identity_bytes)
             failure = report["first_failure"]
-            if intc_init_cache8_unaligned_enabled:
+            if status_im_enabled:
+                expected_retired = 13780433
+            elif intc_init_cache8_unaligned_enabled:
                 expected_retired = 13780365
             elif intc_init_enabled:
                 expected_retired = 13777735
@@ -372,7 +416,14 @@ def main() -> int:
                                             (cache1b_enabled and not interrupt_control_enabled) or
                                             count_on_enabled or count_off_enabled) else "memory_access_rejected"
             assert report["stop_reason"] == expected_stop and not report["boot_complete"]
-            if intc_init_cache8_unaligned_enabled:
+            if status_im_enabled:
+                assert (failure["pc"], failure["word"]) == (INTC_INIT_COUNT_PC, INTC_INIT_COUNT_WORD)
+                assert failure["cycle"] == 14084801
+                assert "access" not in failure
+                assert "address" not in failure
+                assert failure.keys() == {"pc", "cycle", "word"}
+                assert "mtc0_count" in report.get("detail", "")
+            elif intc_init_cache8_unaligned_enabled:
                 assert (failure["pc"], failure["word"]) == (INTC_INIT_STATUS_PC, INTC_INIT_STATUS_WORD)
                 assert failure["cycle"] == 14084733
                 assert "access" not in failure
@@ -443,7 +494,53 @@ def main() -> int:
                     "0x8800a33c", "0xaca40000", "store", "0xbc000000")
                 assert report["trace"][-1]["before"]["gpr"][4] == "0xcccccccc"
                 assert report["main"]["cop0"]["epc"] == failure["pc"]
-            if intc_init_cache8_unaligned_enabled:
+            if status_im_enabled:
+                def trace_row(pc: str, word: str) -> dict:
+                    matches = [row for row in report["trace"]
+                               if row["before"]["pc"] == pc and
+                               row["accesses"][0]["value"] == word]
+                    assert len(matches) == 1
+                    return matches[0]
+
+                first_read = trace_row(INTC_INIT_STATUS_READ_PC, INTC_INIT_STATUS_READ_WORD)
+                first_write = trace_row(INTC_INIT_STATUS_PC, INTC_INIT_STATUS_WORD)
+                enable_read = trace_row(INTC_ENABLE_STATUS_READ_PC, INTC_ENABLE_STATUS_READ_WORD)
+                enable_or = trace_row(INTC_ENABLE_STATUS_OR_PC, INTC_ENABLE_STATUS_OR_WORD)
+                enable_write = trace_row(INTC_ENABLE_STATUS_WRITE_PC, INTC_ENABLE_STATUS_WRITE_WORD)
+                assert first_read["before"]["cop0"]["status"] == INTC_INIT_STATUS_OLD
+                assert not first_read["before"]["cp0_status_readback_hazard"]
+                assert first_write["before"]["gpr"][7] == INTC_INIT_STATUS_REQUESTED
+                assert first_write["before"]["cop0"]["status"] == INTC_INIT_STATUS_OLD
+                assert enable_read["before"]["cop0"]["status"] == INTC_INIT_STATUS_REQUESTED
+                assert enable_read["before"]["cp0_status_readback_hazard"] is False
+                assert enable_or["before"]["gpr"][15] == INTC_INIT_STATUS_REQUESTED
+                assert enable_or["before"]["gpr"][16] == "0x00008000"
+                assert enable_write["before"]["gpr"][14] == INTC_ENABLE_STATUS_REQUESTED
+                assert enable_write["before"]["cop0"]["status"] == INTC_INIT_STATUS_REQUESTED
+                assert not report["main"]["pending_exception"]
+                assert report["main"]["pc"] == INTC_INIT_COUNT_PC
+                assert report["main"]["fault"]["kind"] == 7
+                assert report["main"]["fault"]["pc"] == INTC_INIT_COUNT_PC
+                assert report["main"]["fault"]["word"] == INTC_INIT_COUNT_WORD
+                assert report["main"]["fault"]["address"] == INTC_INIT_COUNT_PC
+                assert "mtc0_count" in report["main"]["fault"].get("message", "")
+                assert report["trace"][-1]["before"]["pc"] == INTC_INIT_COUNT_PC
+                assert not report["trace"][-1]["before"]["delay"]
+                assert not report["trace"][-1]["before"]["ll_valid"]
+                assert not report["trace"][-1]["before"]["cp0_status_readback_hazard"]
+                assert report["trace"][-1]["before"]["cop0"]["status"] == INTC_ENABLE_STATUS_REQUESTED
+                assert report["trace"][-1]["before"]["cop0"]["cause"] == "0x00000000"
+                assert report["trace"][-1]["before"]["gpr"][0] == "0x00000000"
+                assert report["main"]["ll_valid"] is False
+                assert report["main"]["cp0_status_readback_hazard"] is False
+                assert report["main"]["cop0"]["status"] == INTC_ENABLE_STATUS_REQUESTED
+                assert report["main"]["cop0"]["cause"] == "0x00000000"
+                assert report["main"]["cop0"]["status_im_profile"] == STATUS_IM_PROFILE
+                assert report["main"]["interrupt_control_valid"]
+                assert not report["main"]["interrupt_control_enabled"]
+                assert report["main"]["count_active_cycles_valid"]
+                assert report["main"]["count_active_cycles"] == 14084801
+            elif intc_init_cache8_unaligned_enabled:
                 assert not report["main"]["pending_exception"]
                 assert report["main"]["pc"] == INTC_INIT_STATUS_PC
                 assert report["main"]["fault"]["kind"] == 7
@@ -605,7 +702,9 @@ def main() -> int:
                                                        (14049874 if nmi_init_enabled else
                                                        (13318410 if cache1a_enabled else
                                                        (13318015 if exception_control_enabled else 13317556))))))
-                            if intc_init_cache8_unaligned_enabled:
+                            if status_im_enabled:
+                                expected_active_cycles = 14084801
+                            elif intc_init_cache8_unaligned_enabled:
                                 expected_active_cycles = 14084733
                             elif intc_init_enabled:
                                 expected_active_cycles = 14081917
@@ -689,8 +788,13 @@ def main() -> int:
                                                     assert record["intc_init_profile"] == INTC_INIT_PROFILE
                                                     for marker in INTC_INIT_EVIDENCE_MARKERS:
                                                         assert marker in record["intc_init_evidence"]
+                                                    if status_im_enabled:
+                                                        assert record["status_im_profile"] == STATUS_IM_PROFILE
+                                                        for marker in STATUS_IM_EVIDENCE_MARKERS:
+                                                            assert marker in record["status_im_profile_evidence"]
                                                 else:
                                                     assert "intc_init_profile" not in record
+                                                    assert "status_im_profile" not in record
                                             else:
                                                 assert "interrupt_control_profile" not in record
                                                 assert "intc_init_profile" not in record
@@ -734,7 +838,9 @@ def main() -> int:
                                   (14049894 if cache8_enabled else
                                   (14049874 if nmi_init_enabled else
                                    (13318410 if cache1a_enabled else 13318015)))))
-                if intc_init_cache8_unaligned_enabled:
+                if status_im_enabled:
+                    expected_cycle = 14084801
+                elif intc_init_cache8_unaligned_enabled:
                     expected_cycle = 14084733
                 elif intc_init_enabled:
                     expected_cycle = 14081917
@@ -767,6 +873,10 @@ def main() -> int:
                         assert report["intc_init_profile"] == INTC_INIT_PROFILE
                         for marker in INTC_INIT_EVIDENCE_MARKERS:
                             assert marker in report["intc_init_evidence"]
+                        if status_im_enabled:
+                            assert report["status_im_profile"] == STATUS_IM_PROFILE
+                            for marker in STATUS_IM_EVIDENCE_MARKERS:
+                                assert marker in report["status_im_profile_evidence"]
                         assert report["intc_init_banks"] == [
                             {"physical_address": "0x1c300008", "valid": True,
                              "last_write": "0x2000000f", "enabled_mask": "0x00000000"},
@@ -873,9 +983,12 @@ def main() -> int:
                   ("LoadCore MFC0 Count" if count_off_enabled else
                    ("LoadCore CACHE4-off" if loadcore_enabled else "Real SysMem controller"))))
         if intc_init_enabled:
-            label = ("ExceptionMan control CACHE1A NMI measured-offset CACHE8 CACHE1B control14 INTC"
-                     if intc_init_cache8_unaligned_enabled else
-                     "ExceptionMan control CACHE1A NMI CACHE8 CACHE1B control14 INTC")
+            label = (
+                "ExceptionMan control CACHE1A NMI measured-offset CACHE8 CACHE1B control14 INTC Status IM"
+                if status_im_enabled else
+                ("ExceptionMan control CACHE1A NMI measured-offset CACHE8 CACHE1B control14 INTC"
+                 if intc_init_cache8_unaligned_enabled else
+                 "ExceptionMan control CACHE1A NMI CACHE8 CACHE1B control14 INTC"))
         report_sha256 = hashlib.sha256(report_bytes).hexdigest()
         if interrupt_control_enabled:
             # Temporary input paths belong to this invocation's identity;

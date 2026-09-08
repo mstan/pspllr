@@ -61,6 +61,9 @@ void test_exact_cpu_state_equality() {
 
   differs([](auto& state) { state.cop0.status = 1U; }, "cop0.status");
   differs([](auto& state) { state.cop0.cause = 1U; }, "cop0.cause");
+  differs([](auto& state) {
+    state.cop0.status_profile = pcpu::Cop0StatusProfile::InterruptManImInit;
+  }, "cop0.status_profile");
   differs([](auto& state) { state.cop0.config = 1U; }, "cop0.config");
   differs([](auto& state) { state.cop0.config_valid = true; },
           "cop0.config_valid");
@@ -2222,6 +2225,89 @@ void test_cp0_state_and_exception_return() {
   delay_status.write_gpr(2U, 0U);
   reject_status(delay_status, "delay slot",
                 "delay-slot MTC0 Status was admitted");
+
+  const auto status_im_state = [&](const std::uint32_t status,
+                                   const std::uint32_t requested) {
+    pcpu::CpuState state(pcpu::CoreId::Main, status_pc);
+    state.cop0.status = status;
+    state.cop0.status_profile = pcpu::Cop0StatusProfile::InterruptManImInit;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = false;
+    state.write_gpr(2U, requested);
+    state.write_gpr(3U, 0xccccccccU);
+    return state;
+  };
+  auto status_init = status_im_state(0x00080000U, 0x00080400U);
+  check(interpreter.step(status_init, memory).status ==
+                pcpu::StepStatus::Retired &&
+            status_init.cop0.status == 0x00080400U &&
+            !status_init.pending_exception &&
+            !status_init.cp0_status_readback_hazard,
+        "Status IM init write did not retire without creating a readback hazard");
+  check(interpreter.step(status_init, memory).status ==
+                pcpu::StepStatus::Retired &&
+            status_init.read_gpr(3U) == 0x00080400U,
+        "immediate MFC0 Status did not observe the measured IM init value");
+
+  auto firmware_mask_init = status_im_state(0x00088600U, 0x00080400U);
+  check(interpreter.step(firmware_mask_init, memory).status ==
+                pcpu::StepStatus::Retired &&
+            firmware_mask_init.cop0.status == 0x00080400U &&
+            !firmware_mask_init.cp0_status_readback_hazard,
+        "InterruptMan first Status IM mask-init form was not admitted exactly");
+
+  auto status_enable = status_im_state(0x00080400U, 0x00088400U);
+  check(interpreter.step(status_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            status_enable.cop0.status == 0x00088400U &&
+            !status_enable.cp0_status_readback_hazard,
+        "InterruptMan Status IM7 enable form was not admitted exactly");
+  check(interpreter.step(status_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            status_enable.read_gpr(3U) == 0x00088400U,
+        "immediate MFC0 Status did not observe the measured IM enable value");
+
+  auto preserves_unrelated = status_im_state(0x30080020U, 0x30080420U);
+  check(interpreter.step(preserves_unrelated, memory).status ==
+                pcpu::StepStatus::Retired &&
+            preserves_unrelated.cop0.status == 0x30080420U &&
+            !preserves_unrelated.cp0_status_readback_hazard,
+        "Status IM mask-init failed to preserve unrelated Status bits");
+
+  pcpu::CpuState im_without_profile(pcpu::CoreId::Main, status_pc);
+  im_without_profile.interrupt_control_valid = true;
+  im_without_profile.interrupt_control_enabled = false;
+  im_without_profile.write_gpr(2U, 0x00000400U);
+  reject_status(im_without_profile, "old & 0xffbffff9",
+                "Status IM write was admitted without the explicit profile");
+  auto im_enabled_latch = status_im_state(0x00080000U, 0x00080400U);
+  im_enabled_latch.interrupt_control_enabled = true;
+  reject_status(im_enabled_latch, "disabled interrupt latch",
+                "Status IM write was admitted with an enabled interrupt latch");
+  auto im_missing_latch = status_im_state(0x00080000U, 0x00080400U);
+  im_missing_latch.interrupt_control_valid = false;
+  reject_status(im_missing_latch, "disabled interrupt latch",
+                "Status IM write was admitted without an explicit interrupt latch");
+  auto im_pending_exception = status_im_state(0x00080000U, 0x00080400U);
+  im_pending_exception.pending_exception = true;
+  reject_status(im_pending_exception, "exception is pending",
+                "Status IM write was admitted with a pending exception");
+  auto im_exl = status_im_state(exl | 0x00080000U, exl | 0x00080400U);
+  reject_status(im_exl, "exception is pending or EXL/ERL",
+                "Status IM write was admitted while EXL was set");
+  auto im_prior_hazard = status_im_state(0x00080000U, 0x00080400U);
+  im_prior_hazard.cp0_status_readback_hazard = true;
+  reject_status(im_prior_hazard, "hazard-clear path",
+                "Status IM write cleared or bypassed a prior Status hazard");
+  auto im_user = status_im_state(0x10000000U, 0x10000400U);
+  im_user.set_base_privilege(pcpu::PrivilegeMode::User);
+  reject_status(im_user, "effective kernel privilege",
+                "User+CU0 Status IM write bypassed the kernel guard");
+  auto im_me = status_im_state(0x00080000U, 0x00080400U);
+  im_me.core = pcpu::CoreId::MediaEngine;
+  reject_status(im_me, "Main core reboot mask path",
+                "Media Engine Status IM write was admitted");
+
 
   pcpu::CpuState media_engine(pcpu::CoreId::MediaEngine, transfer);
   media_engine.cop0.exception_base = 0x88400180U;

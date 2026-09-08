@@ -57,6 +57,18 @@ constexpr const char* kInterruptControlEvidence =
     "and no pending exception or EXL/ERL; live CP0 read consistency is evidence only, not reset "
     "state; no write-hazard, write-mask, readback, interrupt delivery or full "
     "interrupt-controller claim";
+constexpr const char* kStatusImProfile = "interruptman-main-cp0-status-im-v1";
+constexpr const char* kStatusImEvidence =
+    "HW-CP0-STATUS-IM-20260908; raw binary size 704 SHA256 "
+    "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a; "
+    "docs/CP0_STATUS_IM_RESULTS.md and docs/hardware-results/HW-CP0-STATUS-IM-20260908.json; "
+    "actual 6.61 InterruptMan-owned source path, with PSP-1000 6.60ME hardware Status IM rows under MTIC0: entry Status "
+    "0x00088600, Cause 0x90000020, IRQ latch 1; disabled-latch rows observed prep "
+    "0x00080000, init 0x00080400 and enable 0x00088400 with immediate and 4NOP "
+    "MFC0 readback; final Status/Cause/IRQ restored; qualifies only Main kernel IM-byte "
+    "data transitions (old & 0xffff00ff) | 0x400 and old | 0x8000 with no live LL, "
+    "no pending exception/IP and an explicit disabled IRQ latch; no IRQ delivery, "
+    "general Status hazard, Count/Compare, user or ME claim";
 
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
@@ -202,6 +214,7 @@ struct Handoff final {
   std::string count_clock_profile;
   std::string exception_control_profile;
   std::string interrupt_control_profile;
+  std::string status_im_profile;
   std::string count_seed_evidence;
   std::optional<std::uint32_t> ram_configuration;
   std::string ram_configuration_evidence;
@@ -329,6 +342,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.interrupt_control_profile);
       if (result.interrupt_control_profile != kInterruptControlProfile) {
         throw std::runtime_error("unsupported InterruptMan COP0 interrupt-control profile");
+      }
+    } else if (key == "status_im_profile" && result.status_im_profile.empty()) {
+      fields >> std::quoted(result.status_im_profile);
+      if (result.status_im_profile != kStatusImProfile) {
+        throw std::runtime_error("unsupported InterruptMan CP0 Status IM profile");
       }
     } else if (key == "count_clock" && !result.count_seed.has_value()) {
       std::string value;
@@ -675,6 +693,9 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
     out << ",\"tag_hi\":" << hex32(state.cop0.tag_hi)
         << ",\"tag_hi_valid\":true";
   }
+  if (state.cop0.status_profile == cpu::Cop0StatusProfile::InterruptManImInit) {
+    out << ",\"status_im_profile\":" << json_string(kStatusImProfile);
+  }
   if (state.cop0.exception_control_profile == cpu::Cop0ExceptionControlProfile::ExceptionManInit) {
     out << ",\"exception_control_profile\":" << json_string(kExceptionControlProfile)
         << ",\"exception_base_valid\":" << (state.cop0.exception_base_valid ? "true" : "false")
@@ -781,6 +802,10 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.memory_startup_profile.empty() && handoff.memory_protection_profile.empty()) {
     throw std::runtime_error("memory startup profile requires an explicit protection profile");
   }
+  if (!handoff.status_im_profile.empty() &&
+      (!handoff.interrupt_control.has_value() || *handoff.interrupt_control)) {
+    throw std::runtime_error("Status IM profile requires an explicit disabled interrupt-control latch");
+  }
   cpu::CpuState main(cpu::CoreId::Main, handoff.entry, cpu::EntryContext::Reset);
   cpu::CpuState me(cpu::CoreId::MediaEngine);
   me.runnable = false;
@@ -790,6 +815,9 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.interrupt_control_profile.empty()) {
     main.cop0.interrupt_control_profile = cpu::Cop0InterruptControlProfile::InterruptManInit;
+  }
+  if (!handoff.status_im_profile.empty()) {
+    main.cop0.status_profile = cpu::Cop0StatusProfile::InterruptManImInit;
   }
   if (handoff.config.has_value()) {
     main.cop0.config = *handoff.config;
@@ -1194,6 +1222,12 @@ int run(Handoff handoff, const fs::path& output,
            << json_string(handoff.interrupt_control_profile)
            << ",\"interrupt_control_profile_evidence\":"
            << json_string(kInterruptControlEvidence);
+  }
+  if (!handoff.status_im_profile.empty()) {
+    report << ",\"status_im_profile\":"
+           << json_string(handoff.status_im_profile)
+           << ",\"status_im_profile_evidence\":"
+           << json_string(kStatusImEvidence);
   }
   if (count_clock.has_value()) {
     report << ",\"count_clock_profile\":" << json_string(handoff.count_clock_profile)

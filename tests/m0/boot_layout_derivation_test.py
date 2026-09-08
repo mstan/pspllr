@@ -62,6 +62,16 @@ INTERRUPT_CONTROL_EVIDENCE = (
     "CP0 read consistency is evidence only, not reset state; no write-hazard, write-mask, "
     "readback, interrupt delivery or full interrupt-controller claim"
 )
+STATUS_IM_PROFILE = "interruptman-main-cp0-status-im-v1"
+STATUS_IM_EVIDENCE_MARKERS = (
+    "HW-CP0-STATUS-IM-20260908",
+    "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a",
+    "docs/CP0_STATUS_IM_RESULTS.md",
+    "docs/hardware-results/HW-CP0-STATUS-IM-20260908.json",
+    "6.61 InterruptMan-owned source path", "PSP-1000 6.60ME hardware",
+    "(old & 0xffff00ff) | 0x400", "old | 0x8000",
+    "explicit disabled IRQ latch", "no IRQ delivery", "Count/Compare",
+    "user or ME claim")
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -813,6 +823,61 @@ def main() -> int:
                     '[string]$InterruptControlProfile' not in ps1 or
                     '"--interrupt-control-profile", $InterruptControlProfile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -InterruptControlProfile")
+
+
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-status-im-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--interrupt-control", "0",
+                "--status-im-profile", STATUS_IM_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            status_lines = [line for line in manifest if line.startswith("status_im_profile ")]
+            expected_line = f'status_im_profile "{STATUS_IM_PROFILE}"'
+            if status_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected Status IM manifest line: {status_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("status_im_profile") != STATUS_IM_PROFILE:
+                raise RuntimeError(f"launcher lost Status IM profile identity: {evidence!r}")
+            for required in STATUS_IM_EVIDENCE_MARKERS:
+                if required not in evidence.get("status_im_profile_evidence", ""):
+                    raise RuntimeError("launcher Status IM evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--status-im-profile", "unmeasured", "--interrupt-control", "0"], "invalid choice"),
+                (["--status-im-profile", "", "--interrupt-control", "0"], "invalid choice"),
+                (["--status-im-profile", STATUS_IM_PROFILE, "--interrupt-control", "1"],
+                 "requires --interrupt-control 0"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid Status IM tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("Status IM rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "interruptman-main-cp0-status-im-v1")]' not in ps1 or
+                    '[string]$StatusImProfile' not in ps1 or
+                    '"--status-im-profile", $StatusImProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -StatusImProfile")
+
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-count-clock-launcher-") as directory:
             output_dir = Path(directory) / "boot"

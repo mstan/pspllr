@@ -876,4 +876,11 @@ if(TARGET psp-runtime)
             "$<TARGET_FILE:psp-runtime>" --exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc)
   set_tests_properties(psprecomp-boot-exceptionman-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-frontier
     PROPERTIES SKIP_RETURN_CODE 77)
+  add_test(
+    NAME psprecomp-boot-exceptionman-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im-frontier
+    COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/boot_sysmem_frontier_test.py"
+            "$<TARGET_FILE:psp-runtime>" --exception-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im)
+  set_tests_properties(psprecomp-boot-exceptionman-control-cache1a-nmi-cache8-unaligned-cache1b-control14-intc-status-im-frontier
+    PROPERTIES SKIP_RETURN_CODE 77)
 endif()

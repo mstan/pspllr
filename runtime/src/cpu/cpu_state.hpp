@@ -50,9 +50,21 @@ enum class Cop0InterruptControlProfile : std::uint8_t {
   InterruptManInit,
 };
 
+enum class Cop0StatusProfile : std::uint8_t {
+  Unsupported,
+  InterruptManImInit,
+};
+
 struct Cop0State final {
   std::uint32_t status{};
   std::uint32_t cause{};
+  // MTC0 Status writes outside the reboot-mask path are admitted only by the
+  // opt-in Status IM profile. The profile models the firmware-owned
+  // InterruptMan IM-byte initialization forms measured on PSP-1000 hardware:
+  // Status := (old & 0xffff00ff) | 0x400 and Status := old | 0x8000.
+  // It qualifies only immediate data readback for those IM-only writes, not
+  // Status hazards in general, IRQ delivery, or other Status fields.
+  Cop0StatusProfile status_profile{Cop0StatusProfile::Unsupported};
   std::uint32_t config{};
   bool config_valid{};
   std::uint32_t register24{};

@@ -108,6 +108,19 @@ INTERRUPT_CONTROL_PROFILE_EVIDENCE = (
     "CP0 read consistency is evidence only, not reset state; no write-hazard, write-mask, "
     "readback, interrupt delivery or full interrupt-controller claim"
 )
+STATUS_IM_PROFILE = "interruptman-main-cp0-status-im-v1"
+STATUS_IM_PROFILE_EVIDENCE = (
+    "HW-CP0-STATUS-IM-20260908; raw binary size 704 SHA256 "
+    "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a; "
+    "docs/CP0_STATUS_IM_RESULTS.md and docs/hardware-results/HW-CP0-STATUS-IM-20260908.json; "
+    "actual 6.61 InterruptMan-owned source path, with PSP-1000 6.60ME hardware Status IM rows under MTIC0: entry Status "
+    "0x00088600, Cause 0x90000020, IRQ latch 1; disabled-latch rows observed prep "
+    "0x00080000, init 0x00080400 and enable 0x00088400 with immediate and 4NOP "
+    "MFC0 readback; final Status/Cause/IRQ restored; qualifies only Main kernel IM-byte "
+    "data transitions (old & 0xffff00ff) | 0x400 and old | 0x8000 with no live LL, "
+    "no pending exception/IP and an explicit disabled IRQ latch; no IRQ delivery, "
+    "general Status hazard, Count/Compare, user or ME claim"
+)
 INTC_INIT_PROFILE = 'interruptman-01g-intc-init-v1'
 INTC_INIT_EVIDENCE = 'source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim'
 
@@ -728,6 +741,11 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     interrupt_control_profile = getattr(args, "interrupt_control_profile", None)
     if interrupt_control_profile not in (None, INTERRUPT_CONTROL_PROFILE):
         raise ValueError("unsupported interrupt-control profile")
+    status_im_profile = getattr(args, "status_im_profile", None)
+    if status_im_profile not in (None, STATUS_IM_PROFILE):
+        raise ValueError("unsupported Status IM profile")
+    if status_im_profile is not None and args.interrupt_control != 0:
+        raise ValueError("--status-im-profile requires --interrupt-control 0")
 
     if args.module_input == "personalized" and args.recipe != "reboot-producer":
         raise ValueError("--module-input personalized requires --recipe reboot-producer")
@@ -922,6 +940,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record.update(interrupt_control_profile=interrupt_control_profile,
                       interrupt_control_profile_evidence=INTERRUPT_CONTROL_PROFILE_EVIDENCE)
         write_json(evidence_path, record)
+    if status_im_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"status_im_profile {wire_string(status_im_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(status_im_profile=status_im_profile,
+                      status_im_profile_evidence=STATUS_IM_PROFILE_EVIDENCE)
+        write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
         if config == 0x480:
@@ -1053,6 +1079,8 @@ def main() -> int:
                         help="Admit firmware-owned InterruptMan INTC enable-bank disable initialization")
     parser.add_argument("--interrupt-control-profile", choices=[INTERRUPT_CONTROL_PROFILE],
                         help="Admit the InterruptMan-owned Main COP0 control14/control15 initialization profile")
+    parser.add_argument("--status-im-profile", choices=[STATUS_IM_PROFILE],
+                        help="Admit the InterruptMan-owned Main CP0 Status IM readback profile")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -1159,6 +1187,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "interrupt_control_profile" in evidence:
             for key in ("interrupt_control_profile", "interrupt_control_profile_evidence"):
+                run_identity[key] = evidence[key]
+        if "status_im_profile" in evidence:
+            for key in ("status_im_profile", "status_im_profile_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

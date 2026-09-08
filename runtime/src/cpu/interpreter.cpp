@@ -144,6 +144,10 @@ StepResult fault(CpuState& state, const FaultKind kind,
          Cop0InterruptControlProfile::InterruptManInit;
 }
 
+[[nodiscard]] bool status_im_profile_enabled(const CpuState& state) noexcept {
+  return state.cop0.status_profile == Cop0StatusProfile::InterruptManImInit;
+}
+
 [[nodiscard]] bool aligned_word_pointer(const std::uint32_t value) noexcept {
   return value != 0U && (value & 3U) == 0U;
 }
@@ -815,6 +819,13 @@ StepResult Interpreter::execute_fetched(
                        "writes open",
                        decoded.diagnostic);
         }
+        if (state.effective_privilege() != PrivilegeMode::Kernel) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status requires effective kernel privilege for "
+                       "the qualified reboot-mask and InterruptMan IM paths",
+                       decoded.diagnostic);
+        }
         if (state.in_delay_slot) {
           return fault(state, FaultKind::UnimplementedInstruction, word,
                        state.pc,
@@ -846,26 +857,71 @@ StepResult Interpreter::execute_fetched(
         }
         if ((old_status & kKsuMask) != 0U ||
             (requested & kKsuMask) != 0U) {
+          const char* const message =
+              status_im_profile_enabled(state)
+                  ? "MTC0 Status qualified tranches require raw Status.KSU=0 "
+                    "before and after the write; HW-CP0-001 and "
+                    "HW-CP0-STATUS-IM-20260908 keep broader privilege "
+                    "transitions open"
+                  : "MTC0 Status reboot-mask tranche requires raw "
+                    "Status.KSU=0 before and after the write; HW-CP0-001 "
+                    "keeps broader privilege transitions open";
           return fault(state, FaultKind::UnimplementedInstruction, word,
-                       state.pc,
-                       "MTC0 Status reboot-mask tranche requires raw "
-                       "Status.KSU=0 before and after the write; HW-CP0-001 "
-                       "keeps broader privilege transitions open",
-                       decoded.diagnostic);
+                       state.pc, message, decoded.diagnostic);
         }
-        if (requested != (old_status & kRebootStatusMask)) {
+
+        constexpr std::uint32_t kStatusImMask = 0x0000ff00U;
+        constexpr std::uint32_t kStatusIm2 = 0x00000400U;
+        constexpr std::uint32_t kStatusIm7 = 0x00008000U;
+        const bool reboot_mask_write =
+            requested == (old_status & kRebootStatusMask);
+        const bool im_init_request =
+            requested == ((old_status & ~kStatusImMask) | kStatusIm2);
+        const bool im_enable_request =
+            requested == (old_status | kStatusIm7) &&
+            (old_status & kStatusIm2) != 0U;
+        bool im_profile_write = false;
+        if (!reboot_mask_write && status_im_profile_enabled(state) &&
+            (im_init_request || im_enable_request)) {
+          if ((old_status & (kExceptionLevel | kErrorLevel)) != 0U ||
+              (requested & (kExceptionLevel | kErrorLevel)) != 0U ||
+              state.pending_exception) {
+            return fault(state, FaultKind::UnimplementedInstruction, word,
+                         state.pc,
+                         "InterruptMan Status IM writes are not qualified "
+                         "while an exception is pending or EXL/ERL is set",
+                         decoded.diagnostic);
+          }
+          if (!state.interrupt_control_valid ||
+              state.interrupt_control_enabled) {
+            return fault(state, FaultKind::UnimplementedInstruction, word,
+                         state.pc,
+                         "InterruptMan Status IM profile requires an explicit "
+                         "disabled interrupt latch",
+                         decoded.diagnostic);
+          }
+          im_profile_write = true;
+        }
+        if (!reboot_mask_write && !im_profile_write) {
+          const char* const message =
+              status_im_profile_enabled(state)
+                  ? "MTC0 Status request is outside the qualified reboot-mask "
+                    "form Status := old & 0xffbffff9 or the opt-in "
+                    "InterruptMan IM forms Status := (old & 0xffff00ff) | "
+                    "0x400 / old | 0x8000; broader Status writes remain open"
+                  : "MTC0 Status request is outside the qualified reboot-mask "
+                    "form Status := old & 0xffbffff9; HW-CP0-001 remains "
+                    "open for broader writes";
           return fault(state, FaultKind::UnimplementedInstruction, word,
-                       state.pc,
-                       "MTC0 Status request is outside the qualified "
-                       "reboot-mask form Status := old & 0xffbffff9; "
-                       "HW-CP0-001 remains open for broader writes",
-                       decoded.diagnostic);
+                       state.pc, message, decoded.diagnostic);
         }
         state.cop0.status = requested;
         state.pending_exception =
             (requested & (kExceptionLevel | kErrorLevel)) != 0U;
-        state.cp0_status_readback_hazard =
-            state.cp0_status_readback_hazard || requested != old_status;
+        if (!im_profile_write) {
+          state.cp0_status_readback_hazard =
+              state.cp0_status_readback_hazard || requested != old_status;
+        }
       } else if (id == allegrex::InstructionId::kMtc0TagLo ||
                  id == allegrex::InstructionId::kMtc0TagHi) {
         const auto requested = state.read_gpr(gpr);

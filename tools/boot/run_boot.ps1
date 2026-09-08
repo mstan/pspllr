@@ -43,6 +43,8 @@ param(
     [string]$IntcInitProfile = "",
     [ValidateSet("", "interruptman-main-cop0-init-v1")]
     [string]$InterruptControlProfile = "",
+    [ValidateSet("", "interruptman-main-cp0-status-im-v1")]
+    [string]$StatusImProfile = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -176,6 +178,9 @@ if (-not [string]::IsNullOrWhiteSpace($IntcInitProfile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($InterruptControlProfile)) {
     $argsList += @("--interrupt-control-profile", $InterruptControlProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($StatusImProfile)) {
+    $argsList += @("--status-im-profile", $StatusImProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
     $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))

@@ -56,3 +56,20 @@ bytes and remained `333568` on recheck, while max free stayed `302080`. The
 frozen probe source shows no owned heap allocation and closes a successfully
 opened host0 descriptor, so this result records a stable unresolved `256` byte
 cleanup delta rather than claiming a full memory-baseline restore.
+
+## Runtime integration
+
+The opt-in `interruptman-main-cp0-status-im-v1` profile executes the two reached
+firmware IM transforms without creating a Status data-readback hazard. It
+preserves the existing reboot-mask behavior and refuses a prior unresolved
+hazard, pending interrupts/exceptions, live LL, delay slots and unqualified
+core/privilege/latch contexts. Compiled entry remains refused for this profile.
+
+Astra independently reproduced the normal build, nine focused/regression
+CTests, both Status frontier CTests, and two byte-identical public runs.
+The canonical path passes both Status writes, then stops at `MTC0 zero,Count`
+(`0x88023f00`, word `0x40804800`) after 13,780,433 instructions. Profile-off
+preserves the old report byte-for-byte. See the
+[integration record](reference-results/STATUS-IM-INTEGRATION-20260908.json)
+and [canonical command](BOOT_RECOVERY.md). Step 6 remains unfinished;
+`beads-tud.29` owns the reached Count write and required Compare/timer state.
