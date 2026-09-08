@@ -1,26 +1,69 @@
 # Interpreter-first firmware bring-up
 
-This is the active recovery sequence approved on 2026-09-05. `PLAN.md` retains
-the architectural contracts; its historical foundation journal is archived
-under `docs/history/`. Central Beads owns live issue status.
+This document supplies canonical commands, input contracts and checkpoint
+evidence. **[PLAN.md](../PLAN.md) is the sole authoritative execution plan and
+burndown**; central Beads mirrors its queue. Earlier checkpoints below preserve
+regression evidence and do not define current priorities.
 
-## Active goal: first real XMB frame
+## Latest checkpoint: InterruptMan Status IM profile reaches Count write (2026-09-08)
 
-`beads-fv2s` tracks the active user goal: one documented command must display
-a recognizable firmware-rendered XMB frame, save the framebuffer image, and
-save an execution report that identifies the inputs and reproduces the result
-on another run. Kernel services remain guest firmware operations. Isolated
-graphics checks establish intermediate mechanisms; they do not satisfy this
-goal. Core interaction and homebrew launch/return follow the first-frame gate.
+The opt-in `interruptman-main-cp0-status-im-v1` profile is now the current
+Status checkpoint. It is bound to the accepted Status IM hardware evidence in
+[CP0_STATUS_IM_RESULTS.md](CP0_STATUS_IM_RESULTS.md) and
+[HW-CP0-STATUS-IM-20260908.json](hardware-results/HW-CP0-STATUS-IM-20260908.json):
+raw size 704, SHA-256
+`da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a`. The
+capture qualifies only Main-kernel IM-byte data-path readback for the two
+InterruptMan forms, with no live LL, no pending exception/IP, and an explicit
+disabled IRQ latch. It does not claim IRQ delivery, arbitrary Status behavior,
+Count, Compare, user mode, or Media Engine behavior.
 
-Astra orchestrates bounded GPT-5.5/high tasks, reviews their evidence and
-changes independently, and reproduces their tests and original failure probes.
-The active work proceeds together on reached CPU semantics, pre-kernel input
-derivation, and the firmware MMIO-to-scanout path. Hardware questions hold only
-their exact unresolved behavior; compilation coverage and optimization do not
-hold interpreter machine integration.
+Root independently ran the public Status-on command twice from source revision
+`fbbb4142d0157f2ea1ff8811b0913d35a08bf40b` with dirty working-tree state. Both
+runs produced identical report and identity bytes using native runtime SHA-256
+`3d0b56d13f5e9171d5663fe9548fd8c3391e0fa7c536bed6571a602faca916de`. The two
+real 6.61 Status writes and readbacks pass: the caller reaches
+`MTC0 a3,Status` at `0x88023ef4`, word `0x40876000`, for
+`(old & 0xffff00ff) | 0x400`, then `sceKernelEnableIntr(67)` reaches the
+`old | 0x8000` write. Execution now stops at `MTC0 zero,Count` at `0x88023f00`,
+word `0x40804800`, after **13,780,433 retired instructions / 14,084,801 Main
+active cycles**. Final Main Status is `0x00008400`, Cause is `0x00000000`, the
+Status readback hazard marker is clear, LL is invalid, the interrupt-control
+latch is valid and disabled, and all 32 KIRK transactions complete. No XMB frame
+exists.
 
-## Latest checkpoint: InterruptMan containing-line CACHE8 (2026-09-07)
+```powershell
+.\tools\boot\run_boot.ps1 -Recipe reboot-producer -ModuleInput personalized -ConfigSeed 0x480 -Cp0Register24Seed 0xec400000 -Cache14Profile psp-1000-hw-cache14-20260906 -Cache18Profile psp-1000-hw-cache18-20260906 -IcacheIndexProfile psp-1000-hw-icache-index-20260906 -Cache4Profile psp-1000-hw-cache4-20260907 -RamConfigurationSeed 0x30000001 -MemoryProtectionProfile stage3-01g-661-main-kernel-cf-v1 -MemoryStartupProfile sysmem-01g-no-extended-partitions-v1 -CountClockProfile psp-1000-main-active-count-functional-v1 -CountSeed 0x4b1e58f0 -CountSeedEvidence 'first live HW-CP0-COUNT-001-20260907 sample projected onto handoff active-cycle epoch0; arbitrary compatibility seed; not cold reset or upstream boot Count' -ExceptionControlProfile exceptionman-main-cop0-init-v1 -Budget 30000000 -KirkLatencyCycles 7 -BootDataWindow build-recovery/postipl-seed-input/boot-data.bin -BootDataProfile synthetic-bfc00200-for-01g-sysmem-k1-from-public-tag-key -BootDataEvidence 'algebraic compatibility input; unknown upstream writer; other bytes explicitly zero; not hardware reset state' -KirkStaticKeys build-recovery/kirk-static-key-profile/kirk-static-keys.bin -KirkStaticProfile public-compatibility-kirk-cmd7-seed43-cmd1-slot2-v1 -KirkStaticEvidence 'pinned public compatibility data; seed43 table row43 hardware slot47 and CMD1 slot2; not measured reset keys' -StatusImProfile interruptman-main-cp0-status-im-v1 -OutputDirectory build-recovery/boot-status-final-root-v2 -Cache1aProfile psp-1000-hw-cache1a-20260907 -NmiInitProfile exceptionman-01g-nmi-init-ack-v1 -Cache8Profile psp-1000-hw-cache8-unaligned-20260907 -Cache1bProfile psp-1000-hw-cache1b-20260907 -InterruptControlProfile interruptman-main-cop0-init-v1 -IntcInitProfile interruptman-01g-intc-init-v1
+```
+
+Root's repeated Status-on artifacts in `build-recovery/boot-status-final-root-v2`:
+
+| Artifact | SHA-256 |
+|---|---|
+| Report | `87f1f1dd0ec5326b9d58622b3cc7987d36300eb3c336e1f6791100bc79eb83b0` |
+| Execution identity | `e3e086d2e91d7f877c3d9960ecc221cb704e394c179af9da5e33e9e70313946a` |
+| Native runtime | `3d0b56d13f5e9171d5663fe9548fd8c3391e0fa7c536bed6571a602faca916de` |
+
+Runtime integration is committed in `888dc66`. The recorded identity describes
+the validation checkout; source revision metadata changes after commits.
+The [runtime integration record](reference-results/STATUS-IM-INTEGRATION-20260908.json)
+pins the final binary and evidence. Root reproduced the normal build, nine
+focused/regression CTests and both Status frontier CTests; no broader new
+full-suite run is claimed. The next reached runtime issue is `beads-tud.29`: Count writes and
+the required Compare/timer behavior. Full step 6 remains unfinished.
+
+## Preserved Status-IM-profile-off checkpoint: InterruptMan Status rejection (2026-09-07)
+
+Omitting `-StatusImProfile` and using
+`-OutputDirectory build-recovery/boot-status-final-off-root-v2` preserves the
+historical/profile-off boundary. That run reproduces report SHA-256
+`377dabdeb41dbeb078dc3a7ba70f52d50fdd3d9ef5316df4ac6a6b894ce4c33a` and stops
+at `MTC0 a3,Status` at `0x88023ef4`, word `0x40876000`, after **13,780,365
+retired instructions / 14,084,733 Main active cycles**. It remains useful as a
+regression for the default-off profile and no longer defines the current
+frontier.
+
+## Preserved measured-offset-off checkpoint: InterruptMan containing-line CACHE8 (2026-09-07)
 
 The separate `interruptman-01g-intc-init-v1` device profile admits the three
 source-pinned startup INTC writes. Each bank starts unknown and becomes known
@@ -756,45 +799,10 @@ frontier. It is a precursor validation; real firmware command 8 execution still
 requires the cache behavior. The scheduled device is integrated in `403e0bf`.
 Original module files are intact.
 
-## Execution order
+## Execution priorities
 
-The current command executes real SysMem and enters LoadCore, with 16 KIRK
-transactions completed. The latest checkpoint above is the active boundary;
-earlier CACHE14/CACHE18 and controller stops remain regression evidence. The
-physical CACHE4 and Count profiles are implemented; ExceptionManager control
-initialization is the current reached boundary.
-Explicit compatibility inputs, including the [BFC seed/scratch window](KIRK_BOOT_SEED_RESEARCH.md),
-retain their documented assumptions. No frame or completed kernel boot exists.
-
-1. Advance the same real boot command, resolving the first unsupported CPU,
-   cache or device operation with independent evidence. Preserve strict cache
-   visibility and exception ordering. Do not wait for cache fast-path or
-   whole-corpus compiled coverage before interpreter machine integration.
-2. Derive the remaining pre-kernel handoff fields from identified source bytes
-   and evidence; execute real SysMem/LoadCore/ThreadMan/Init. Kernel gate: idle
-   thread, timer IRQ and guest syscall round trip. Module order comes from the
-   selected boot configuration. Guest-loaded code may execute interpreted.
-3. Implement storage/device behavior and real PRX lifecycle required by the
-   selected VSH module path. Original media inputs remain immutable; guest
-   writes use private images/overlays. Homebrew launch/return is an intermediate
-   diagnostic when useful, not a prerequisite for the first XMB frame.
-4. Connect display latching to guest-time events and build the software GE for
-   command subsets actually reached. Timed CPU framebuffers and GE microtests
-   validate mechanisms; the completion gate remains a real VSH frame displayed
-   and saved by the canonical interpreter command.
-5. Reach core XMB navigation and homebrew launch/return. This unlocks commercial
-   game work; exhaustive categories, suspend/resume, network features,
-   full-speed operation and audiovisual polish are separate later gates.
-   Any device semantics actually required to reach this gate remain necessary.
-6. Verify a usable Maverick Hunter X dump, then reach its loader, title screen
-   and gameplay. The existing CSO is invalid (zero magic). Promote measured
-   hot paths to compiled C with interpreter parity; later HLE must retain a
-   forceable, independently validated LLE path.
-
-The VSH/PAF import-service experiment is dependency research only. Returning a
-GE list ID without executing a list, or a module UID without loading a module,
-cannot advance these LLE gates. Its previous no-frame frontier is retained as
-research evidence, not the next production boot task.
+See [PLAN.md](../PLAN.md) for the current sequence and acceptance gates.
+The former recovery sequence is superseded by that single queue.
 
 ## Reviewed work beyond the cache frontier
 
