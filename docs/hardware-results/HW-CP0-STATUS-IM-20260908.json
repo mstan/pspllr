@@ -1,0 +1,329 @@
+{
+  "schema": "psprecomp.hw-cp0-status-im-result.v1",
+  "id": "HW-CP0-STATUS-IM-20260908",
+  "status": "captured_reviewed",
+  "capture_date": "2026-09-08",
+  "capture_package": "../psp-probe-host/cp0-status-im-20260908-01",
+  "probe": {
+    "id": "psprecomp-cp0-status-im-v1",
+    "module_name": "psprecomp_c0im",
+    "loaded_uid": "0x04083F23",
+    "loaded_entry": "0x88072624",
+    "loaded_gp": "0x8807B0B0",
+    "loaded_text_addr": "0x88072600",
+    "loaded_text_size": "0x000009A4",
+    "loaded_data_size": "0x00000000",
+    "loaded_bss_size": "0x000002C0",
+    "loaded_segment0_addr": "0x88072600",
+    "loaded_segment0_size": "0x00000D80",
+    "host_output_path": "host0:/psprecomp_cp0_status_im_v1.bin"
+  },
+  "root_review": {
+    "status": "root source/caller/linked-leaf review and independent exact rebuild passed before hardware execution",
+    "build_script": "../psp-probe-host/cp0-status-im-20260908-01/build-root.sh",
+    "build_command": "make -B all inspect test PYTHON=python3 PSP_CONFIG=\"$PSPDEV/bin/psp-config\"",
+    "objdump_command": "\"$PSPDEV/bin/psp-objdump\" -dr psprecomp_cp0_status_im.elf > linked-root.objdump.txt",
+    "host_tests_exit": 0,
+    "mutation_rejections": 3,
+    "critical_leaf": {
+      "address": "0x00000284",
+      "size_bytes": 1328,
+      "sha256": "c9495731dda1da2fbf8f9f3367b12a3a4ca50f13d3bb9dfdc0aaa9dcfaee8373",
+      "restore_mtc0_status_word_indices": [71, 141, 223, 305],
+      "irq_restore_mtic_word_index": 320
+    },
+    "instruction_counts": {
+      "mfc0_status": 42,
+      "mtc0_status": 16,
+      "mfc0_cause": 30,
+      "mfic": 18,
+      "mtic": 2,
+      "cache": 0,
+      "ll": 0,
+      "sc": 0,
+      "syscall": 0,
+      "break": 0,
+      "eret": 0,
+      "forbidden_outside_reviewed_leaf": 0
+    }
+  },
+  "artifacts": {
+    "source_bundle_sha256": "b780470613dad4d36f81e3c795d3b165e825affb9237a7ef2f9d25c18ec8e557",
+    "sequence_words_sha256": "463a8d1e9e679fcaecc3529396c9587fb5d7c039d4cb4bfa193d580083029ba4",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+    "files": {
+      "psprecomp_cp0_status_im.elf": {
+        "bytes": 7524,
+        "sha256": "0e4ed37dbfb242931efb29d8cfdb11e38b314e9a55820f3b9d50fdafad61753c"
+      },
+      "psprecomp_cp0_status_im.prx": {
+        "bytes": 4362,
+        "sha256": "aabb94bb24f968a62054c368a56eaa0848a8da87ae9ed3853c26f0fb7d2d4b96"
+      },
+      "psprecomp_cp0_status_im.manifest.json": {
+        "bytes": 780,
+        "sha256": "53a832d4e37a178244e8892752cbc3a04e5f7960635606b0c82ac449f93bd74a"
+      },
+      "static-inspection.json": {
+        "bytes": 1557,
+        "sha256": "073321dea7792d8961be5bfd2c419c5e9b602aa468acb15af2739f29bda42499"
+      },
+      "build_id.h": {
+        "bytes": 554,
+        "sha256": "c908ea3668ea048adaaa9f0c99abd153797669e1677fe6553402dd51a01f8849"
+      },
+      "linked-root.objdump.txt": {
+        "sha256": "695a522a289b00fff18a26aa39d7cb3b1b57c6f57e1096ac415b1023d9787ffc"
+      }
+    },
+    "source_files": {
+      "tools/psp/cp0_status_im_probe/main.c": "61bfb4ea1b09783e79caa155d56905e372b00eb5e48f69444a3f4509f14259f0",
+      "tools/psp/cp0_status_im_probe/status_im_sequence.S": "e5466253ee9b8a850a0120d264d6abf27646e4ece47e51ac91f3cd474acefa55",
+      "tools/psp/cp0_status_im_probe/exports.exp": "e65268d2632dfe79f7c55da644ea9d61f44a627324dae0ac915733cbdbf4030b",
+      "tools/psp/cp0_status_im_probe/Makefile": "656dc2c459192d73541f68f19a3ae624a95cdb4927013fbb709dc4655c34b982",
+      "tools/psp/cp0_status_im_probe/generate_build_id.py": "3d6f27977a6b0aa34dc42115f101657c404da6f5cb0a0cebfc8c2f85dfd380ce",
+      "tools/psp/cp0_status_im_probe/inspect_cp0_status_im_probe.py": "5464aa4173897d7684479ce1bbfbb5bc82d0268edac7a9a39d33e21bc77c0fa2",
+      "tools/psp/cp0_status_im_probe/normalize_cp0_status_im_probe.py": "47c261365aa9bfab443c756f6ca23540d682e6825451593812469818e2c443e3",
+      "tools/psp/cp0_status_im_probe/test_cp0_status_im_probe.py": "313bdebb39124c11300a03f539950b40b57acb3800beba883175bec311af9155",
+      "tools/psp/cp0_status_im_probe/README.md": "4ebc2020984e607cfb2214e78c3e03a68da992395bcd6a7e90d80e38036f382a",
+      "tools/psp/llsc_local/inspect_llsc_probe.py": "c8a6020c139ab32381fb4352b166e03a4bb328c0daf420865ed40499753099ca",
+      "tools/psp/llsc_local/generate_build_id.py": "e063217a5f8fdaab02b3c7ed96a338b6b4eb9c049d9883b07be589c1cedde02d",
+      "tools/psp/metadata_handshake/inspect_metadata_handshake.py": "2e5ad0578f55b7ce2d22eae64d27922cf20cc71ef1f9a98da4639bf3fe546f92",
+      "docs/hardware-results/PSP-1000-660ME-20260728.profile.json": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+    },
+    "review_files": {
+      "build-root.sh": "3956258c207ee2213344a49f76eafc3e40ab82124c1af1873805ecc00ca19a70",
+      "root-build.log": "d803c845f03748b5d24da8e823b4daa031811ea662be7f765c85b23353a90b97",
+      "root-preload-review.json": "884d33ce4d625e469b49854ac09c3160a71ca2afd0657bab7f6a384fb38b93f2",
+      "root-rebuild-result.json": "ea9167d826a3a2fdd064292b752a30fc02a89ca3067e876f6c7689bbb98f04b7",
+      "root-source-sha256.json": "750708b31fae5e2156360274a0eea274822c0868d2a8c5ef3ee270c89cfc18c1"
+    }
+  },
+  "transport": {
+    "psplink_version_before": "PSPLink v3.2.1",
+    "psplink_version_after": "PSPLink v3.2.1",
+    "load_log": "Load/Start host0:/psprecomp_cp0_status_im_reviewed_20260908.prx UID: 0x04083F23 Name: psprecomp_c0im",
+    "stop_unload_log": "Module Stop/Unload 0x00000000/0x04083F23 Status 0x00000000",
+    "module_list_before_count": 49,
+    "module_list_after_count": 49,
+    "module_lists_before_after_sha256": "54cdac9cd4c36eb0419d9aeb2390b628b30cf46a2fc5ea098e4dce22099e656b",
+    "logs": {
+      "before-memory.log": "e679106f1f9c619dc35ff7380b388eb599a00428444113c02ceb390c4b0601ee",
+      "after-memory.log": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "after-memory-recheck.log": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "before-modules.log": "54cdac9cd4c36eb0419d9aeb2390b628b30cf46a2fc5ea098e4dce22099e656b",
+      "after-modules.log": "54cdac9cd4c36eb0419d9aeb2390b628b30cf46a2fc5ea098e4dce22099e656b",
+      "before-version.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "after-version.log": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "load.log": "c175bcb808eafe9562560e8c02047f831546feaf6fbf968cdc36b4ebcda8c831",
+      "loaded-module.log": "2da746a21cb8dbcf408896e6724f995cdd264efdd894d9c7ec85892f3a98fa9f",
+      "served-list.log": "058d12373f64479ff58cb9ed86a260dcf4f8f59fe4ebf7299550d26ed44f7ce3",
+      "stop-unload.log": "07230ff0d3eae07ae6635a3df165a758105607307bd481810612d6d443837f3a",
+      "capture-identity.json": "fb9acd17bbbc62ad66d7f5e7d89237e94a80cd3bc40cf05a36239bd916bb2851"
+    }
+  },
+  "memory_cleanup": {
+    "source_audit": "Frozen probe source has no owned heap allocation. The successful host0 descriptor path calls sceIoClose after sceIoWrite; open failure returns without a descriptor. module_stop returns 0 and performs no extra allocation or cleanup.",
+    "before": {
+      "kernel_partition_1_total_free": 333824,
+      "kernel_partition_1_max_free": 302080,
+      "kernel_partition_3_total_free": 333824,
+      "kernel_partition_3_max_free": 302080
+    },
+    "after": {
+      "kernel_partition_1_total_free": 333568,
+      "kernel_partition_1_max_free": 302080,
+      "kernel_partition_3_total_free": 333568,
+      "kernel_partition_3_max_free": 302080
+    },
+    "after_recheck": {
+      "kernel_partition_1_total_free": 333568,
+      "kernel_partition_1_max_free": 302080,
+      "kernel_partition_3_total_free": 333568,
+      "kernel_partition_3_max_free": 302080
+    },
+    "observed_total_free_delta_bytes": -256,
+    "observed_max_free_delta_bytes": 0,
+    "status": "unresolved_stable_256_byte_kernel_total_free_delta_after_successful_stop_unload",
+    "not_claimed": "This capture does not claim full memory-baseline cleanup."
+  },
+  "raw_record": {
+    "path": "../psp-probe-host/cp0-status-im-20260908-01/capture-01/psprecomp_cp0_status_im_v1.bin",
+    "bytes": 704,
+    "sha256": "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a",
+    "raw_hex": "5053504330494d310100000001000000623738303437303631336461643464333666383165336337393564336231363565383235616666623932333761376566326639643235633138656338653535373436336138643165396536373966636165636333353239333936633935383766623564376330333964346362346266613139336435383030383330323962613466323637646361383731653435373536613935373964373035346235646631356630323135663362613633636532653561656532313562643566656566663162233f080404000000040000000000000001000000008608002000009001000000008608002000009000000000000000000000000000860800200000900100000000860800200000900000000000000800000008002000009000000800200000900000000000040800000408002000009000040800200000900000000000840800008408002000009000860800200000900000000000000000000000000100000001000000008608002000009001000000008608002000009000000000000008000000080020000090000008002000009000000000000408000004080020000090000408002000009000000000008408000084080020000090008608002000009000000000000000000400000000000000020000000086080020000090010000000086080020000090000000000000080000000800200000900000080020000090000000000004080000040800200000900004080020000090000000000084080000840800200000900086080020000090000000000000000004000000010000000300000000860800200000900100000000860800200000900000000000000800000008002000009000000800200000900000000000040800000408002000009000040800200000900000000000840800008408002000009000860800200000900000000000000000c0020000534d4930",
+    "layout": {
+      "header_bytes": 248,
+      "row_bytes": 112,
+      "row_count": 4,
+      "tail_bytes": 8,
+      "endianness": "little"
+    },
+    "header": {
+      "magic": "PSPC0IM1",
+      "schema_version": "0x00000001",
+      "payload_version": "0x00000001",
+      "source_bundle_sha256": "b780470613dad4d36f81e3c795d3b165e825affb9237a7ef2f9d25c18ec8e557",
+      "sequence_words_sha256": "463a8d1e9e679fcaecc3529396c9587fb5d7c039d4cb4bfa193d580083029ba4",
+      "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+      "module_uid": "0x04083F23",
+      "row_count": "0x00000004",
+      "completed_rows": "0x00000004",
+      "fatal_stage": "0x00000000",
+      "entry_irq": "0x00000001",
+      "entry_status": "0x00088600",
+      "entry_cause": "0x90000020",
+      "final_irq": "0x00000001",
+      "final_status": "0x00088600",
+      "final_cause": "0x90000020"
+    },
+    "rows": [
+      {
+        "observation_delay_nops": "0x00000000",
+        "repeat_index": "0x00000000",
+        "ordinal": "0x00000000",
+        "entry_status_snapshot": "0x00088600",
+        "entry_cause_snapshot": "0x90000020",
+        "entry_irq_snapshot": "0x00000001",
+        "status_before_prepare": "0x00088600",
+        "cause_before_prepare": "0x90000020",
+        "irq_before_prepare": "0x00000000",
+        "prepare_requested": "0x00080000",
+        "prepare_observed_status": "0x00080000",
+        "prepare_observed_cause": "0x90000020",
+        "status_before_init": "0x00080000",
+        "cause_before_init": "0x90000020",
+        "irq_before_init": "0x00000000",
+        "init_requested": "0x00080400",
+        "init_observed_status": "0x00080400",
+        "init_observed_cause": "0x90000020",
+        "status_before_enable": "0x00080400",
+        "cause_before_enable": "0x90000020",
+        "irq_before_enable": "0x00000000",
+        "enable_requested": "0x00088400",
+        "enable_observed_status": "0x00088400",
+        "enable_observed_cause": "0x90000020",
+        "restored_status": "0x00088600",
+        "restored_cause": "0x90000020",
+        "irq_after_status_restore": "0x00000000",
+        "fatal_stage": "0x00000000"
+      },
+      {
+        "observation_delay_nops": "0x00000000",
+        "repeat_index": "0x00000001",
+        "ordinal": "0x00000001",
+        "entry_status_snapshot": "0x00088600",
+        "entry_cause_snapshot": "0x90000020",
+        "entry_irq_snapshot": "0x00000001",
+        "status_before_prepare": "0x00088600",
+        "cause_before_prepare": "0x90000020",
+        "irq_before_prepare": "0x00000000",
+        "prepare_requested": "0x00080000",
+        "prepare_observed_status": "0x00080000",
+        "prepare_observed_cause": "0x90000020",
+        "status_before_init": "0x00080000",
+        "cause_before_init": "0x90000020",
+        "irq_before_init": "0x00000000",
+        "init_requested": "0x00080400",
+        "init_observed_status": "0x00080400",
+        "init_observed_cause": "0x90000020",
+        "status_before_enable": "0x00080400",
+        "cause_before_enable": "0x90000020",
+        "irq_before_enable": "0x00000000",
+        "enable_requested": "0x00088400",
+        "enable_observed_status": "0x00088400",
+        "enable_observed_cause": "0x90000020",
+        "restored_status": "0x00088600",
+        "restored_cause": "0x90000020",
+        "irq_after_status_restore": "0x00000000",
+        "fatal_stage": "0x00000000"
+      },
+      {
+        "observation_delay_nops": "0x00000004",
+        "repeat_index": "0x00000000",
+        "ordinal": "0x00000002",
+        "entry_status_snapshot": "0x00088600",
+        "entry_cause_snapshot": "0x90000020",
+        "entry_irq_snapshot": "0x00000001",
+        "status_before_prepare": "0x00088600",
+        "cause_before_prepare": "0x90000020",
+        "irq_before_prepare": "0x00000000",
+        "prepare_requested": "0x00080000",
+        "prepare_observed_status": "0x00080000",
+        "prepare_observed_cause": "0x90000020",
+        "status_before_init": "0x00080000",
+        "cause_before_init": "0x90000020",
+        "irq_before_init": "0x00000000",
+        "init_requested": "0x00080400",
+        "init_observed_status": "0x00080400",
+        "init_observed_cause": "0x90000020",
+        "status_before_enable": "0x00080400",
+        "cause_before_enable": "0x90000020",
+        "irq_before_enable": "0x00000000",
+        "enable_requested": "0x00088400",
+        "enable_observed_status": "0x00088400",
+        "enable_observed_cause": "0x90000020",
+        "restored_status": "0x00088600",
+        "restored_cause": "0x90000020",
+        "irq_after_status_restore": "0x00000000",
+        "fatal_stage": "0x00000000"
+      },
+      {
+        "observation_delay_nops": "0x00000004",
+        "repeat_index": "0x00000001",
+        "ordinal": "0x00000003",
+        "entry_status_snapshot": "0x00088600",
+        "entry_cause_snapshot": "0x90000020",
+        "entry_irq_snapshot": "0x00000001",
+        "status_before_prepare": "0x00088600",
+        "cause_before_prepare": "0x90000020",
+        "irq_before_prepare": "0x00000000",
+        "prepare_requested": "0x00080000",
+        "prepare_observed_status": "0x00080000",
+        "prepare_observed_cause": "0x90000020",
+        "status_before_init": "0x00080000",
+        "cause_before_init": "0x90000020",
+        "irq_before_init": "0x00000000",
+        "init_requested": "0x00080400",
+        "init_observed_status": "0x00080400",
+        "init_observed_cause": "0x90000020",
+        "status_before_enable": "0x00080400",
+        "cause_before_enable": "0x90000020",
+        "irq_before_enable": "0x00000000",
+        "enable_requested": "0x00088400",
+        "enable_observed_status": "0x00088400",
+        "enable_observed_cause": "0x90000020",
+        "restored_status": "0x00088600",
+        "restored_cause": "0x90000020",
+        "irq_after_status_restore": "0x00000000",
+        "fatal_stage": "0x00000000"
+      }
+    ],
+    "tail": {
+      "record_size": "0x000002C0",
+      "end_magic": "0x30494D53"
+    }
+  },
+  "normalizer_cross_check": {
+    "command": "py -3 ../psp-probe-host/cp0-status-im-20260908-01/root-source/tools/psp/cp0_status_im_probe/normalize_cp0_status_im_probe.py ../psp-probe-host/cp0-status-im-20260908-01/capture-01/psprecomp_cp0_status_im_v1.bin --manifest ../psp-probe-host/cp0-status-im-20260908-01/root-source/tools/psp/cp0_status_im_probe/psprecomp_cp0_status_im.manifest.json",
+    "status": "captured_structurally_valid_observations_uninterpreted",
+    "all_observed_flags_true": true
+  },
+  "conclusion": {
+    "prepared_status": "0x00080000",
+    "init_status": "0x00080400",
+    "enable_status": "0x00088400",
+    "zero_nop_readback_matches_requested": true,
+    "four_nop_readback_matches_requested": true,
+    "status_restored_before_irq_restore": true,
+    "final_status_matches_entry": true,
+    "final_irq_matches_entry": true
+  },
+  "limits": [
+    "This is a Main-core CP0 Status IM-byte readback data-path result for the measured forms only.",
+    "It does not prove interrupt delivery, interrupt acknowledgement ordering, or pending-interrupt behavior.",
+    "It does not prove generalized CP0 Status hazard behavior or arbitrary Status bit writability.",
+    "It does not qualify Count, Compare, MMIO, cache, LL/SC, user-mode, or Media Engine behavior.",
+    "The stable 256-byte kernel total-free cleanup delta remains unresolved."
+  ]
+}
