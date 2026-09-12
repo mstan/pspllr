@@ -1,6 +1,8 @@
 #include "boot_memory_controller.hpp"
 #include "boot_peripherals.hpp"
 #include "boot_system_control.hpp"
+#include "boot_systimer0.hpp"
+#include "boot_system_time.hpp"
 #include "boot_interrupt_controller.hpp"
 #include "cpu_state.hpp"
 #include "guest_clock.hpp"
@@ -12,6 +14,7 @@
 #include "prx_loader.hpp"
 #include "psp_personalization.hpp"
 #include "scheduler.hpp"
+#include "sha1.hpp"
 #include "sha256.hpp"
 
 #include <algorithm>
@@ -39,7 +42,7 @@ namespace fs = std::filesystem;
 
 constexpr const char* kExceptionControlProfile = "exceptionman-main-cop0-init-v1";
 constexpr const char* kExceptionControlEvidence =
-    "source-backed firmware-written Main control25 profiler-disable, control9 "
+    "source-backed firmware-written Main control8 exception-table clear, control25 profiler-disable, control9 "
     "NMI-handler, control18 NMI-table and data25 exception-entry storage; "
     "actual 6.61 ExceptionMan SHA256 "
     "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83 "
@@ -48,13 +51,15 @@ constexpr const char* kExceptionControlEvidence =
     "validity established by guest writes, no reset seeds; write hazards, full "
     "profiler and NMI behavior remain unqualified";
 constexpr const char* kInterruptControlProfile = "interruptman-main-cop0-init-v1";
-constexpr const char* kInterruptControlEvidence =
-    "source-compatible firmware-written Main COP0 control14 SP_KERNEL and control15 "
-    "zero user-stack storage; actual 6.61 InterruptMan PRX SHA256 "
-    "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; "
-    "docs/INTERRUPT_CONTROL_RESULTS.md; profile is qualified for Main kernel "
-    "execution, no live LL, valid disabled interrupt-control latch at instruction time, "
-    "and no pending exception or EXL/ERL; live CP0 read consistency is evidence only, not reset "
+  constexpr const char* kInterruptControlEvidence =
+      "source-compatible firmware-written Main COP0 control12 syscall table, control14 SP_KERNEL, "
+      "control15 zero user-stack, and control16 TCB storage; actual 6.61 InterruptMan PRX SHA256 "
+      "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; "
+      "actual 6.61 ThreadMan PRX SHA256 "
+      "0efde0b4fb4ba52e3efc997c5d4d60922e324abe412148620e7b06917d447ddd; "
+      "docs/INTERRUPT_CONTROL_RESULTS.md; profile is qualified for Main kernel "
+      "execution, no live LL, valid disabled interrupt-control latch at instruction time, "
+      "and no pending exception or EXL/ERL; live CP0 read consistency is evidence only, not reset "
     "state; no write-hazard, write-mask, readback, interrupt delivery or full "
     "interrupt-controller claim";
 constexpr const char* kStatusImProfile = "interruptman-main-cp0-status-im-v1";
@@ -71,6 +76,9 @@ constexpr const char* kStatusImEvidence =
     "HW-CP0-STATUS-IM-20260908; raw binary size 704 SHA256 "
     "da837e824be02fa5024befefc8eb0390d7c012863041482059d34260c5654b3a; "
     "docs/CP0_STATUS_IM_RESULTS.md and docs/hardware-results/HW-CP0-STATUS-IM-20260908.json; "
+    "HW-CP0-STATUS-IM2-TRANSITION-20260908; raw binary size 264 SHA256 "
+    "faeadd3b9e69709a047d062f6d2fc51675a8338bf7613af5bd4cc80f61cb24ad; "
+    "docs/hardware-results/HW-CP0-STATUS-IM2-TRANSITION-20260908.md; "
     "actual 6.61 InterruptMan-owned source path, with PSP-1000 6.60ME hardware Status IM rows under MTIC0: entry Status "
     "0x00088600, Cause 0x90000020, IRQ latch 1; disabled-latch rows observed prep "
     "0x00080000, init 0x00080400 and enable 0x00088400 with immediate and 4NOP "
@@ -81,6 +89,17 @@ constexpr const char* kStatusImEvidence =
 
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
+constexpr const char* kSystemTimeInitProfile = "interruptman-01g-systemtime-init-v1";
+constexpr const char* kSystemTimeInitEvidence = "canonical firmware and recorded external MMIO trace agree on startup writes BC60000C=1, BC600008=30, BC600010=0, BC600004=f0000000, BC600000=0; a reviewed PSP-1000 read-only capture establishes a live non-decreasing BC600000 read (docs/hardware-results/HW-SYSTEMTIME-READ-20260908.md), but records no reset epoch, scheduler-cycle rate, alarm, interrupt, acknowledgement, or delivery behavior; the startup profile therefore records literal guest writes only";
+constexpr const char* kSystimer0InitProfileV2 = "systimer0-01g-timer0-init-prefix-v2";
+constexpr const char* kSystimer0InitProfileV3 = "systimer0-01g-timer0-init-prefix-read-v3";
+constexpr const char* kSystimer0InitEvidence = "the canonical 01g/6.61 replay reaches SW s3,0(t1) at PC 0x8804e634 with s3=0x80000000 and t1=0xbc500000, then SW s2,8(t1) at PC 0x8804e640 and SW s2,12(t1) at PC 0x8804e648 with s2=0xffffffff. uOFW names BC500000 HW_TIMER_0 and its initialization writes TIMER_MODE_UNKNOWN | 0 followed by prsclNumerator=-1 and prsclDenominator=-1. Reviewed PSP-1000 probe psprecomp-systimer0-poststore-read-v1 records those exact three stores, a zero data readback, and verified restoration of the original +0/+8/+c words with unchanged Status/Cause/latch (raw SHA256 d0c10ae8a1706e0c9406996c9dc0c98875b08ec8d80c1844b494f12ef95ccc46c; docs/hardware-results/HW-SYSTIMER0-POSTSTORE-READ-20260908.md). V3 admits that one zero read only after the exact qualified Main-kernel prefix. Counter, rate, prescale semantics, source, acknowledgement, and interrupt delivery remain unsupported";
+constexpr const char* kSystimer1InitProfileV1 = "systimer1-01g-timer1-init-prefix-read-v1";
+constexpr const char* kSystimer1InitEvidence = "the canonical 01g/6.61 replay reaches the next timer instance at BC500010 after timer0, using the same source-backed timer register layout: data word 0x80000000, then prescale numerator and denominator 0xffffffff. Reviewed PSP-1000 probe psprecomp-systimer1-poststore-read-v1 records that exact timer1 sequence, a zero data readback, and verified restoration of the original +0/+8/+c words with unchanged Status/Cause/latch (raw SHA256 1ea6b52ba4967dac1069d5450142730ad26523f5337b7b35ae0e51a658d4fda6; docs/hardware-results/HW-SYSTIMER1-POSTSTORE-READ-20260908.md). V1 admits that one zero read only after the exact qualified Main-kernel prefix. Counter, rate, prescale semantics, source, acknowledgement, and interrupt delivery remain unsupported";
+constexpr const char* kSystimer2InitProfileV1 = "systimer2-01g-timer2-init-prefix-read-v1";
+constexpr const char* kSystimer3InitProfileV1 = "systimer3-01g-timer3-init-prefix-read-v1";
+constexpr const char* kSystimer2InitEvidence = "the canonical 01g/6.61 replay reaches SYSTIMER2 at BC500020 after timer0/1, using the source-backed shared timer layout: data word 0x80000000, then prescale numerator and denominator 0xffffffff. Reviewed PSP-1000 probe psprecomp-systimer2-poststore-read-v1 records that exact timer2 sequence, a zero data readback, and verified restoration of the original +0/+8/+c words with unchanged Status/Cause/latch (raw SHA256 ada942612df1f665176a2ee6a0684a0fdfd232c1fe94718b66ea8ecfa229c0e2; docs/hardware-results/HW-SYSTIMER2-POSTSTORE-READ-20260908.md). V1 admits one data read only after the exact qualified Main-kernel prefix. Counter, rate, prescale semantics, source, acknowledgement, and interrupt delivery remain unsupported";
+constexpr const char* kSystimer3InitEvidence = "the canonical 01g/6.61 replay reaches SYSTIMER3 at BC500030 after timer0/1/2, using the source-backed shared timer layout: data word 0x80000000, then prescale numerator and denominator 0xffffffff. Reviewed PSP-1000 probe psprecomp-systimer3-poststore-read-v1 records that exact timer3 sequence, a zero data readback, and verified restoration of the original +0/+8/+c words with unchanged Status/Cause/latch (raw SHA256 87f435b7ef4f809f1f605f83dc66bb61534931f3f37287e96d29294645b0ea21; docs/hardware-results/HW-SYSTIMER3-POSTSTORE-READ-20260908.md). The capture has no version/module/memory lifecycle baseline. V1 admits one data read only after the exact qualified Main-kernel prefix. Counter, rate, prescale semantics, source, acknowledgement, and interrupt delivery remain unsupported";
 
 std::string json_string(const std::string& value) {
   std::ostringstream out;
@@ -208,6 +227,12 @@ struct KirkStaticRuntime final {
   std::uint64_t command1_latency{};
 };
 
+struct KirkCapturedInput final {
+  fs::path path;
+  std::string digest;
+  psprecomp::devices::KirkCommand15CapturedProfile profile;
+};
+
 struct Handoff final {
   std::string profile;
   std::string recipe;
@@ -245,7 +270,9 @@ struct Handoff final {
   std::optional<std::uint64_t> kirk_ecdsa_latency;
   std::string kirk_ecdsa_timing_evidence;
   std::optional<BootDataWindowInput> boot_data_window;
+  std::optional<mem::PostIplBootDataScratchRangeConfig> boot_data_scratch;
   std::optional<KirkStaticRuntime> kirk_static_runtime;
+  std::optional<KirkCapturedInput> kirk_command15_capture;
   std::string cache14_profile;
   std::string cache18_profile;
   std::string icache_index_profile;
@@ -254,7 +281,14 @@ struct Handoff final {
   std::string cache1a_profile;
   std::string cache1b_profile;
   std::string nmi_init_profile;
+  std::optional<std::uint32_t> bus_clock_seed;
+  std::string bus_clock_evidence;
   std::string intc_init_profile;
+  std::string system_time_init_profile;
+  std::string systimer0_init_profile;
+  std::string systimer1_init_profile;
+  std::string systimer2_init_profile;
+  std::string systimer3_init_profile;
   std::string memory_protection_profile;
   std::string memory_protection_evidence;
   std::string memory_startup_profile;
@@ -279,7 +313,10 @@ void read_handoff(const fs::path& path, Handoff& result) {
     std::istringstream fields(declaration);
     std::string key, address, size, digest, name;
     fields >> key;
-    if (key == "kirk_static_runtime") {
+    if (key == "kirk_cmd15_capture") {
+      std::string latency, destination;
+      fields >> latency >> address >> destination >> digest >> std::quoted(name);
+    } else if (key == "kirk_static_runtime") {
       std::string latency7, latency1;
       fields >> latency7 >> latency1 >> size >> digest >> std::quoted(name);
     } else if (key == "boot_data_window") {
@@ -416,11 +453,40 @@ void read_handoff(const fs::path& path, Handoff& result) {
       if (result.intc_init_profile != kIntcInitProfile) {
         throw std::runtime_error("unsupported InterruptMan INTC init profile");
       }
+    } else if (key == "system_time_init_profile" && result.system_time_init_profile.empty()) {
+      fields >> std::quoted(result.system_time_init_profile);
+      if (result.system_time_init_profile != kSystemTimeInitProfile) {
+        throw std::runtime_error("unsupported SystemTime initialization profile");
+      }
+    } else if (key == "systimer0_init_profile" && result.systimer0_init_profile.empty()) {
+      fields >> std::quoted(result.systimer0_init_profile);
+      if (result.systimer0_init_profile != kSystimer0InitProfileV2 &&
+          result.systimer0_init_profile != kSystimer0InitProfileV3) {
+        throw std::runtime_error("unsupported SYSTIMER0 initialization profile");
+      }
+    } else if (key == "systimer1_init_profile" && result.systimer1_init_profile.empty()) {
+      fields >> std::quoted(result.systimer1_init_profile);
+      if (result.systimer1_init_profile != kSystimer1InitProfileV1) {
+        throw std::runtime_error("unsupported SYSTIMER1 initialization profile");
+      }
+    } else if (key == "systimer2_init_profile" && result.systimer2_init_profile.empty()) {
+      fields >> std::quoted(result.systimer2_init_profile);
+      if (result.systimer2_init_profile != kSystimer2InitProfileV1) {
+        throw std::runtime_error("unsupported SYSTIMER2 initialization profile");
+      }
+    } else if (key == "systimer3_init_profile" && result.systimer3_init_profile.empty()) {
+      fields >> std::quoted(result.systimer3_init_profile);
+      if (result.systimer3_init_profile != kSystimer3InitProfileV1) throw std::runtime_error("unsupported SYSTIMER3 initialization profile");
     } else if (key == "nmi_init_profile" && result.nmi_init_profile.empty()) {
       fields >> std::quoted(result.nmi_init_profile);
       if (result.nmi_init_profile != "exceptionman-01g-nmi-init-ack-v1") {
         throw std::runtime_error("unsupported NMI initialization profile");
       }
+    } else if (key == "bus_clock" && !result.bus_clock_seed.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.bus_clock_evidence);
+      result.bus_clock_seed = word(value);
+      if (result.bus_clock_evidence.empty()) throw std::runtime_error("missing bus-clock seed evidence");
     } else if (key == "memory_startup_profile" && result.memory_startup_profile.empty()) {
       fields >> std::quoted(result.memory_startup_profile)
              >> std::quoted(result.memory_startup_evidence);
@@ -484,6 +550,39 @@ void read_handoff(const fs::path& path, Handoff& result) {
       window.path = fs::u8path(name);
       if (window.path.is_relative()) window.path = path.parent_path() / window.path;
       result.boot_data_window = std::move(window);
+    } else if (key == "boot_data_scratch" && !result.boot_data_scratch.has_value()) {
+      mem::PostIplBootDataScratchRangeConfig scratch;
+      std::string offset, size;
+      fields >> offset >> size >> std::quoted(scratch.profile_identity)
+             >> std::quoted(scratch.evidence_identity);
+      scratch.offset = word(offset);
+      scratch.size = word(size);
+      if (scratch.offset != mem::kPostIplMemlmdA00ScratchOffset ||
+          scratch.size != mem::kPostIplMemlmdA00ScratchSize ||
+          scratch.profile_identity != "memlmd-01g-a00-guest-written-scratch-v1" ||
+          scratch.evidence_identity.empty()) {
+        throw std::runtime_error("boot data scratch requires the source-bounded memlmd A00 extent and explicit evidence");
+      }
+      result.boot_data_scratch = std::move(scratch);
+    } else if (key == "kirk_cmd15_capture" && !result.kirk_command15_capture.has_value()) {
+      KirkCapturedInput capture;
+      std::string latency, source, destination, name;
+      fields >> latency >> source >> destination >> capture.digest >> std::quoted(name)
+             >> std::quoted(capture.profile.profile_identity)
+             >> std::quoted(capture.profile.evidence_identity)
+             >> std::quoted(capture.profile.timing_evidence);
+      capture.profile.latency_cycles = number(latency, UINT64_MAX);
+      capture.profile.source = word(source);
+      capture.profile.destination = word(destination);
+      require_digest(capture.digest);
+      if (name.empty() || capture.profile.latency_cycles == 0U ||
+          capture.profile.profile_identity.empty() ||
+          capture.profile.evidence_identity.empty() || capture.profile.timing_evidence.empty()) {
+        throw std::runtime_error("KIRK captured command 15 requires exact input/output bytes, positive latency and explicit profile/evidence");
+      }
+      capture.path = fs::u8path(name);
+      if (capture.path.is_relative()) capture.path = path.parent_path() / capture.path;
+      result.kirk_command15_capture = std::move(capture);
     } else if (key == "kirk_static_runtime" && !result.kirk_static_runtime.has_value()) {
       KirkStaticRuntime config;
       std::string latency7, latency1, size, name;
@@ -617,7 +716,7 @@ class ObservedMemory final : public cpu::Memory {
              std::uint32_t value, std::uint32_t size,
              cpu::MemoryFault& fault) override {
     const bool ok = memory_.store(state, address, value, size, fault);
-    record("store", address, size, value, ok, fault);
+    record("store", address, size, value, ok, fault, true);
     return ok;
   }
   bool load_u32x4(const cpu::CpuState& state, std::uint32_t address,
@@ -665,8 +764,9 @@ class ObservedMemory final : public cpu::Memory {
   }
  private:
   void record(const char* kind, std::uint32_t address, std::uint32_t size,
-              std::uint32_t value, bool ok, const cpu::MemoryFault& fault) {
-    accesses.push_back({kind, address, size, ok ? value : 0U, ok,
+              std::uint32_t value, bool ok, const cpu::MemoryFault& fault,
+              const bool input_value = false) {
+    accesses.push_back({kind, address, size, ok || input_value ? value : 0U, ok,
                        ok ? std::string{} : fault.message});
     rejected = rejected || !ok;
   }
@@ -724,6 +824,8 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
   if (state.cop0.exception_control_profile == cpu::Cop0ExceptionControlProfile::ExceptionManInit) {
     out << ",\"exception_control_profile\":" << json_string(kExceptionControlProfile)
         << ",\"exception_base_valid\":" << (state.cop0.exception_base_valid ? "true" : "false")
+        << ",\"control8\":" << hex32(state.cop0.control8)
+        << ",\"control8_valid\":" << (state.cop0.control8_valid ? "true" : "false")
         << ",\"control9\":" << hex32(state.cop0.control9)
         << ",\"control9_valid\":" << (state.cop0.control9_valid ? "true" : "false")
         << ",\"control18\":" << hex32(state.cop0.control18)
@@ -733,10 +835,14 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
   }
   if (state.cop0.interrupt_control_profile == cpu::Cop0InterruptControlProfile::InterruptManInit) {
     out << ",\"interrupt_control_profile\":" << json_string(kInterruptControlProfile)
+        << ",\"control12\":" << hex32(state.cop0.control12)
+        << ",\"control12_valid\":" << (state.cop0.control12_valid ? "true" : "false")
         << ",\"control14\":" << hex32(state.cop0.control14)
         << ",\"control14_valid\":" << (state.cop0.control14_valid ? "true" : "false")
         << ",\"control15\":" << hex32(state.cop0.control15)
-        << ",\"control15_valid\":" << (state.cop0.control15_valid ? "true" : "false");
+        << ",\"control15_valid\":" << (state.cop0.control15_valid ? "true" : "false")
+        << ",\"control16\":" << hex32(state.cop0.control16)
+        << ",\"control16_valid\":" << (state.cop0.control16_valid ? "true" : "false");
   }
   if (state.cop0.count_compare_profile ==
       cpu::Cop0CountCompareProfile::InterruptManInit) {
@@ -825,8 +931,11 @@ void write_text(const fs::path& path, const std::string& text) {
 
 int run(Handoff handoff, const fs::path& output,
         const std::size_t budget) {
-  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
-      handoff.boot_data_window.has_value() ? handoff.boot_data_window->size : 0U);
+  auto boot_extent = handoff.boot_data_window.has_value() ? handoff.boot_data_window->size : 0U;
+  if (handoff.boot_data_scratch.has_value()) {
+    boot_extent = std::max(boot_extent, handoff.boot_data_scratch->offset + handoff.boot_data_scratch->size);
+  }
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(boot_extent);
   if (handoff.profile != profile.identity().machine_profile_digest.lower_hex()) {
     throw std::runtime_error("boot manifest does not match runtime machine profile");
   }
@@ -841,6 +950,9 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (handoff.kirk_static_runtime.has_value() && !handoff.kirk_runtime.has_value()) {
     throw std::runtime_error("KIRK static runtime requires the initialized KIRK runtime");
+  }
+  if (handoff.kirk_command15_capture.has_value() && !handoff.kirk_runtime.has_value()) {
+    throw std::runtime_error("KIRK captured command 15 requires the initialized KIRK runtime");
   }
   cpu::CooperativeScheduler scheduler;
   if (!handoff.memory_protection_profile.empty() && !handoff.ram_configuration.has_value()) {
@@ -934,13 +1046,20 @@ int run(Handoff handoff, const fs::path& output,
   mem::BootMemoryController* ram_controller = nullptr;
   mem::BootSystemControl* system_control = nullptr;
   std::unique_ptr<mem::BootSystemControl> system_control_owner;
-  if (!handoff.nmi_init_profile.empty()) {
+  if (!handoff.nmi_init_profile.empty() || handoff.bus_clock_seed.has_value()) {
     if (!handoff.kirk_runtime.has_value() ||
         !handoff.ram_configuration.has_value()) {
       throw std::runtime_error("NMI initialization profile requires composed KIRK and RAM controller endpoints");
     }
-    system_control_owner = std::make_unique<mem::BootSystemControl>(
-        mem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
+    if (handoff.bus_clock_seed.has_value() && handoff.nmi_init_profile.empty()) {
+      throw std::runtime_error("bus-clock profile requires NMI profile and explicit seed");
+    }
+    system_control_owner = handoff.bus_clock_seed.has_value()
+        ? std::make_unique<mem::BootSystemControl>(
+              mem::BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g,
+              *handoff.bus_clock_seed)
+        : std::make_unique<mem::BootSystemControl>(
+              mem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
     system_control = system_control_owner.get();
   }
   mem::BootInterruptController* interrupt_controller = nullptr;
@@ -952,6 +1071,58 @@ int run(Handoff handoff, const fs::path& output,
     interrupt_controller_owner = std::make_unique<mem::BootInterruptController>(
         mem::BootInterruptControllerProfile::InterruptManInit01g);
     interrupt_controller = interrupt_controller_owner.get();
+  }
+  mem::BootSystemTime* system_time = nullptr;
+  std::unique_ptr<mem::BootSystemTime> system_time_owner;
+  if (!handoff.system_time_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("SystemTime initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    system_time_owner = std::make_unique<mem::BootSystemTime>(
+        mem::BootSystemTimeProfile::InterruptManInit01g);
+    system_time = system_time_owner.get();
+  }
+  mem::BootSystimer0* systimer0 = nullptr;
+  std::unique_ptr<mem::BootSystimer0> systimer0_owner;
+  if (!handoff.systimer0_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("SYSTIMER0 initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    systimer0_owner = std::make_unique<mem::BootSystimer0>(
+        handoff.systimer0_init_profile == kSystimer0InitProfileV3
+            ? mem::BootSystimer0Profile::CanonicalInitPrefixAndDataRead01g
+            : mem::BootSystimer0Profile::CanonicalInitPrefix01g);
+    systimer0 = systimer0_owner.get();
+  }
+  mem::BootSystimer1* systimer1 = nullptr;
+  std::unique_ptr<mem::BootSystimer1> systimer1_owner;
+  if (!handoff.systimer1_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("SYSTIMER1 initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    systimer1_owner = std::make_unique<mem::BootSystimer1>(
+        mem::BootSystimer1Profile::CanonicalInitPrefixAndDataRead01g);
+    systimer1 = systimer1_owner.get();
+  }
+  mem::BootSystimer2* systimer2 = nullptr;
+  std::unique_ptr<mem::BootSystimer2> systimer2_owner;
+  if (!handoff.systimer2_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("SYSTIMER2 initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    systimer2_owner = std::make_unique<mem::BootSystimer2>(
+        mem::BootSystimer2Profile::CanonicalInitPrefixAndDataRead01g);
+    systimer2 = systimer2_owner.get();
+  }
+  mem::BootSystimer3* systimer3 = nullptr;
+  std::unique_ptr<mem::BootSystimer3> systimer3_owner;
+  if (!handoff.systimer3_init_profile.empty()) {
+    if (!handoff.kirk_runtime.has_value() || !handoff.ram_configuration.has_value()) {
+      throw std::runtime_error("SYSTIMER3 initialization profile requires composed KIRK and RAM controller endpoints");
+    }
+    systimer3_owner = std::make_unique<mem::BootSystimer3>(
+        mem::BootSystimer3Profile::CanonicalInitPrefixAndDataRead01g);
+    systimer3 = systimer3_owner.get();
   }
   if (handoff.kirk_runtime.has_value()) {
     const auto& seed = *handoff.personalization;
@@ -968,6 +1139,17 @@ int run(Handoff handoff, const fs::path& output,
     config.command11_timing_evidence = handoff.kirk_sha1_timing_evidence;
     config.command17_latency_cycles = handoff.kirk_ecdsa_latency;
     config.command17_timing_evidence = handoff.kirk_ecdsa_timing_evidence;
+    if (handoff.kirk_command15_capture.has_value()) {
+      const auto& capture = *handoff.kirk_command15_capture;
+      const auto bytes = read_bytes(capture.path, 56U);
+      if (bytes.size() != 56U || crypto::sha256(bytes).lower_hex() != capture.digest) {
+        throw std::runtime_error("KIRK captured command-15 tuple identity mismatch");
+      }
+      auto captured_profile = capture.profile;
+      std::copy_n(bytes.begin(), 28U, captured_profile.input.begin());
+      std::copy_n(bytes.begin() + 28U, 28U, captured_profile.output.begin());
+      config.command15_captured_profile = std::move(captured_profile);
+    }
     if (handoff.kirk_static_runtime.has_value()) {
       const auto& input = *handoff.kirk_static_runtime;
       const auto keys = read_bytes(input.path, 32U);
@@ -1004,7 +1186,9 @@ int run(Handoff handoff, const fs::path& output,
           std::move(peripherals), std::move(controller),
           !handoff.memory_protection_profile.empty(),
           !handoff.memory_startup_profile.empty(), std::move(system_control_owner),
-          std::move(interrupt_controller_owner));
+          std::move(interrupt_controller_owner), std::move(system_time_owner),
+          std::move(systimer0_owner), std::move(systimer1_owner),
+          std::move(systimer2_owner), std::move(systimer3_owner));
     } else {
       peripherals = std::move(controller);
     }
@@ -1041,6 +1225,9 @@ int run(Handoff handoff, const fs::path& output,
         mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g;
   }
   std::unique_ptr<mem::MachineMemory> memory_owner;
+  if (handoff.boot_data_scratch.has_value() && !handoff.boot_data_window.has_value()) {
+    throw std::runtime_error("boot data scratch requires a staged boot data window");
+  }
   if (handoff.boot_data_window.has_value()) {
     const auto& input = *handoff.boot_data_window;
     auto bytes = read_bytes(input.path, mem::kPostIplBootDataWindowMaximumExtent);
@@ -1051,6 +1238,7 @@ int run(Handoff handoff, const fs::path& output,
     config.initial_bytes = std::move(bytes);
     config.profile_identity = input.profile_identity;
     config.evidence_identity = input.evidence;
+    config.writable_scratch = handoff.boot_data_scratch;
     memory_owner = std::make_unique<mem::MachineMemory>(
         profile, cache_profile, std::move(config), std::move(peripherals));
   } else {
@@ -1390,6 +1578,77 @@ int run(Handoff handoff, const fs::path& output,
     }
     report << ']';
   }
+  if (system_time != nullptr) {
+    report << ",\"system_time_init_profile\":"
+           << json_string(handoff.system_time_init_profile)
+           << ",\"system_time_init_evidence\":"
+           << json_string(kSystemTimeInitEvidence)
+           << ",\"system_time_init_registers\":[";
+    constexpr std::array<std::uint32_t, 5U> offsets{0x0cU, 0x08U, 0x10U, 0x04U, 0x00U};
+    for (std::size_t index = 0U; index < offsets.size(); ++index) {
+      if (index != 0U) report << ',';
+      report << "{\"physical_address\":" << json_string(hex32(0x1c600000U + offsets[index]))
+             << ",\"valid\":" << (system_time->valid(index) ? "true" : "false")
+             << ",\"last_write\":" << json_string(hex32(system_time->value(index))) << '}';
+    }
+    report << ']';
+  }
+  if (systimer0 != nullptr) {
+    report << ",\"systimer0_init_profile\":"
+           << json_string(handoff.systimer0_init_profile)
+           << ",\"systimer0_init_evidence\":"
+           << json_string(kSystimer0InitEvidence)
+           << ",\"systimer0_unknown_mode_store_valid\":"
+           << (systimer0->unknown_mode_store_valid() ? "true" : "false")
+           << ",\"systimer0_prescale_numerator_store_valid\":"
+           << (systimer0->prescale_numerator_store_valid() ? "true" : "false")
+           << ",\"systimer0_prescale_denominator_store_valid\":"
+           << (systimer0->prescale_denominator_store_valid() ? "true" : "false")
+           << ",\"systimer0_data_read_consumed\":"
+           << (systimer0->data_read_consumed() ? "true" : "false");
+  }
+  if (systimer1 != nullptr) {
+    report << ",\"systimer1_init_profile\":"
+           << json_string(handoff.systimer1_init_profile)
+           << ",\"systimer1_init_evidence\":"
+           << json_string(kSystimer1InitEvidence)
+           << ",\"systimer1_unknown_mode_store_valid\":"
+           << (systimer1->unknown_mode_store_valid() ? "true" : "false")
+           << ",\"systimer1_prescale_numerator_store_valid\":"
+           << (systimer1->prescale_numerator_store_valid() ? "true" : "false")
+           << ",\"systimer1_prescale_denominator_store_valid\":"
+           << (systimer1->prescale_denominator_store_valid() ? "true" : "false")
+           << ",\"systimer1_data_read_consumed\":"
+           << (systimer1->data_read_consumed() ? "true" : "false");
+  }
+  if (systimer2 != nullptr) {
+    report << ",\"systimer2_init_profile\":"
+           << json_string(handoff.systimer2_init_profile)
+           << ",\"systimer2_init_evidence\":"
+           << json_string(kSystimer2InitEvidence)
+           << ",\"systimer2_unknown_mode_store_valid\":"
+           << (systimer2->unknown_mode_store_valid() ? "true" : "false")
+           << ",\"systimer2_prescale_numerator_store_valid\":"
+           << (systimer2->prescale_numerator_store_valid() ? "true" : "false")
+           << ",\"systimer2_prescale_denominator_store_valid\":"
+           << (systimer2->prescale_denominator_store_valid() ? "true" : "false")
+           << ",\"systimer2_data_read_consumed\":"
+           << (systimer2->data_read_consumed() ? "true" : "false");
+  }
+  if (systimer3 != nullptr) {
+    report << ",\"systimer3_init_profile\":"
+           << json_string(handoff.systimer3_init_profile)
+           << ",\"systimer3_init_evidence\":"
+           << json_string(kSystimer3InitEvidence)
+           << ",\"systimer3_unknown_mode_store_valid\":"
+           << (systimer3->unknown_mode_store_valid() ? "true" : "false")
+           << ",\"systimer3_prescale_numerator_store_valid\":"
+           << (systimer3->prescale_numerator_store_valid() ? "true" : "false")
+           << ",\"systimer3_prescale_denominator_store_valid\":"
+           << (systimer3->prescale_denominator_store_valid() ? "true" : "false")
+           << ",\"systimer3_data_read_consumed\":"
+           << (systimer3->data_read_consumed() ? "true" : "false");
+  }
   if (system_control != nullptr) {
     report << ",\"nmi_init_profile\":" << json_string(handoff.nmi_init_profile)
            << ",\"nmi_init_evidence\":\"Actual 6.61 ExceptionMan PRX SHA256 "
@@ -1402,6 +1661,14 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"nmi_pending_mask\":"
            << (system_control->pending_valid() ? hex32(system_control->pending_mask()) : "null")
            << ",\"nmi_ack_count\":" << system_control->nmi_ack_count();
+    if (handoff.bus_clock_seed.has_value()) {
+      report << ",\"bus_clock_profile\":\"memlmd-01g-bus-clock-storage-v1\""
+             << ",\"bus_clock_seed\":" << json_string(hex32(*handoff.bus_clock_seed))
+             << ",\"bus_clock_evidence\":"
+             << json_string(handoff.bus_clock_evidence)
+             << ",\"bus_clock_mask\":"
+             << json_string(hex32(system_control->bus_clock_mask()));
+    }
   }
   if (!handoff.memory_protection_profile.empty()) {
     report << ",\"memory_protection_profile\":" << json_string(handoff.memory_protection_profile)
@@ -1538,6 +1805,62 @@ int run(Handoff handoff, const fs::path& output,
       report << "null";
     }
     const auto state = kirk->diagnostic_state();
+    if (handoff.kirk_command15_capture.has_value()) {
+      const auto& capture = *handoff.kirk_command15_capture;
+      report << ",\"command15_capture\":{\"path\":" << json_string(capture.path.u8string())
+             << ",\"size\":56,\"sha256\":" << json_string(capture.digest)
+             << ",\"profile_identity\":" << json_string(capture.profile.profile_identity)
+             << ",\"evidence\":" << json_string(capture.profile.evidence_identity)
+             << ",\"latency_cycles\":" << capture.profile.latency_cycles
+             << ",\"timing_evidence\":" << json_string(capture.profile.timing_evidence)
+             << ",\"consumed\":" << (state.command15_captured_profile_consumed ? "true" : "false")
+             << ",\"seeded_state_identity\":" << json_string(state.command15_captured_seeded_state_identity)
+             << ",\"limitation\":\"one captured transaction; opaque RNG state; no general PRNG model\"}";
+    }
+    report << ",\"programmed\":{\"command\":"
+           << (state.command_valid ? std::to_string(state.programmed_command) : "null")
+           << ",\"source\":"
+           << (state.source_valid ? hex32(state.programmed_source) : "null")
+           << ",\"destination\":"
+           << (state.destination_valid ? hex32(state.programmed_destination) : "null")
+           << "},\"rejected_command15_input\":";
+    // Diagnostic host inspection only: never perform a guest load or DMA read,
+    // which could change cache state or require a device-side admission. This
+    // captures the physical backing, not a potentially dirty CPU cache alias.
+    const auto& backing = memory.physical_ram();
+    constexpr std::size_t command15_input_size = 0x1cU;
+    const auto input_offset = static_cast<std::uint64_t>(state.programmed_source) -
+                              mem::kMainRamPhysicalBase;
+    const bool command15_start_rejected =
+        reason == "memory_access_rejected" && !trace.empty() &&
+        state.command_valid && state.programmed_command == 15U &&
+        state.source_valid && state.destination_valid && !state.pending &&
+        std::any_of(trace.back().accesses.begin(), trace.back().accesses.end(),
+                    [](const auto& access) {
+                      return !access.accepted && access.kind == "store" &&
+                             access.address == 0xbde0000cU && access.size == 4U &&
+                             access.value == 1U && access.detail ==
+                                 "exact captured command-15 trace profile required";
+                    });
+    if (command15_start_rejected &&
+        input_offset <= backing.size() &&
+        command15_input_size <= backing.size() - input_offset) {
+      const auto* input = backing.data() + static_cast<std::size_t>(input_offset);
+      std::string input_hex;
+      constexpr char digits[] = "0123456789abcdef";
+      for (std::size_t i = 0; i < command15_input_size; ++i) {
+        input_hex.push_back(digits[input[i] >> 4U]);
+        input_hex.push_back(digits[input[i] & 15U]);
+      }
+      report << "{\"view\":\"physical Main RAM backing; diagnostic only, no DMA admitted\""
+             << ",\"physical_address\":" << hex32(state.programmed_source)
+             << ",\"size\":" << command15_input_size
+             << ",\"sha256\":"
+             << json_string(crypto::sha256(input, command15_input_size).lower_hex())
+             << ",\"hex\":" << json_string(input_hex) << '}';
+    } else {
+      report << "null";
+    }
     report << ",\"state\":{\"bound\":" << (state.bound ? "true" : "false")
            << ",\"fatal_model_error\":" << (state.fatal_model_error ? "true" : "false")
            << ",\"fatal_model_error_code\":" << state.fatal_model_error_code
@@ -1586,7 +1909,11 @@ int run(Handoff handoff, const fs::path& output,
              << ",\"static_key_profile_identity\":" << json_string(completed->static_key_profile_identity)
              << ",\"static_key_evidence_identity\":" << json_string(completed->static_key_evidence_identity)
              << ",\"command7_key_sha256\":" << json_string(completed->command7_key_sha256)
-             << ",\"command1_key_sha256\":" << json_string(completed->command1_key_sha256) << '}';
+             << ",\"command1_key_sha256\":" << json_string(completed->command1_key_sha256)
+             << ",\"captured_profile_identity\":" << json_string(completed->captured_profile_identity)
+             << ",\"captured_evidence_identity\":" << json_string(completed->captured_evidence_identity)
+             << ",\"captured_seeded_state_identity\":" << json_string(completed->captured_seeded_state_identity)
+             << '}';
     } else {
       report << "null";
     }
@@ -1603,6 +1930,17 @@ int run(Handoff handoff, const fs::path& output,
            << ",\"path\":" << json_string(window.path.u8string())
            << ",\"profile_identity\":" << json_string(window.profile_identity)
            << ",\"evidence\":" << json_string(window.evidence) << '}';
+  } else {
+    report << "null";
+  }
+  report << ",\"boot_data_scratch\":";
+  if (handoff.boot_data_scratch.has_value()) {
+    const auto& scratch = *handoff.boot_data_scratch;
+    report << "{\"physical_base\":" << hex32(mem::kPostIplBootDataWindowPhysicalBase + scratch.offset)
+           << ",\"size\":" << scratch.size
+           << ",\"profile_identity\":" << json_string(scratch.profile_identity)
+           << ",\"evidence\":" << json_string(scratch.evidence_identity)
+           << ",\"initial_bytes_known\":false,\"initialization\":\"guest or device writes only; unknown reads reject\"}";
   } else {
     report << "null";
   }

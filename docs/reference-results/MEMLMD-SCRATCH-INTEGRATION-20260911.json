@@ -1,0 +1,54 @@
+{
+  "schema": "psprecomp.memlmd-scratch.integration.v1",
+  "date": "2026-09-11",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_dirty": true,
+  "runtime_sha256": "3947ae26964f1914e5648f74104fe88c8a74b4dcc03d44f49474ed1d6fe0cf32",
+  "handoff_sha256": "be2815fab3a6ea9d655fb26b2eba28bc1d0f0a72d0a9ecc7cf58042f94684ce3",
+  "reports": [
+    {
+      "path": "build-step7-review/boot-memlmd-scratch-01/last_run_report.json",
+      "sha256": "017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652"
+    },
+    {
+      "path": "build-step7-review/boot-memlmd-scratch-02/last_run_report.json",
+      "sha256": "017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652"
+    }
+  ],
+  "retired_instructions": 20647417,
+  "cycles": 21206019,
+  "completed_kirk_jobs": 73,
+  "next_failure": {
+    "pc": "0x88000960",
+    "cycle": 21206019,
+    "word": "0xbc9bffc0",
+    "access": "cache",
+    "address": "0xbfc00a00",
+    "detail": "CACHE data writeback-invalidate admits only K0 Main RAM containing lines"
+  },
+  "profile_off": {
+    "path": "build-step7-review/boot-memlmd-scratch-off-01/last_run_report.json",
+    "sha256": "46858c0d8609abf6a4a9ecf638d6ae4ce51c086aa02052e0b8f42ef9ee6cab3e",
+    "retired_instructions": 20643520,
+    "next_failure": {
+      "pc": "0x88058ce8",
+      "cycle": 21201293,
+      "word": "0xa0640000",
+      "access": "store",
+      "address": "0xbfc00a14",
+      "detail": "physical address is not in a region defined by the locked profile (address=0x1fc00a14)"
+    }
+  },
+  "validation": [
+    "independent native MachineMemory tests",
+    "independent native KIRK tests with DMA initialization of unknown destination",
+    "46 boot-runtime test cases covered; corrected new test exit-code expectation rerun independently",
+    "independent public boot layout derivation with scratch prepare-only and rejection cases"
+  ],
+  "limits": [
+    "only uncached Main-kernel scalar CPU access and physical DMA",
+    "A00..B63 bytes initially unknown; gap400..9ff remains unmapped",
+    "no cold-reset seed, cache-operation or XMB claim"
+  ],
+  "command": "& .\\build-step7-review\\runtime\\psp-runtime.exe --handoff build-step7-review/boot-memlmd-scratch-01/handoff.txt --output-dir build-step7-review/boot-memlmd-scratch-replay --budget 30000000"
+}

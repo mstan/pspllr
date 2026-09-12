@@ -122,6 +122,7 @@ def count_leaf_instructions(words):
         "cache": 0,
         "ll": 0,
         "sc": 0,
+        "calls": 0,
     }
     for word in words:
         opcode = word >> 26
@@ -147,6 +148,7 @@ def count_leaf_instructions(words):
         counts["cache"] += opcode == 0x2F
         counts["ll"] += opcode == 0x30
         counts["sc"] += opcode == 0x38
+        counts["calls"] += opcode == 0x03 or (opcode == 0 and (word & 0x3F) == 0x09)
         _ = rd
     return counts
 
@@ -158,17 +160,13 @@ def word_positions(words, word):
 def validate_exact_forms(words):
     required_counts = {
         0x40846000: 1,  # mtc0 a0,Status: no-op data-write dependency
-        0x40086000: 1,  # mfc0 t0,Status: InterruptMan init
-        0x7C087A04: 1,  # ins t0,zero,8,8
-        0x35070400: 1,  # ori a3,t0,0x0400
+        0x7C087A04: 1,  # ins t0,zero,8,8 in the InterruptMan init form
+        0x35070400: 1,  # ori a3,t0,0x0400 in the InterruptMan init form
         0x40876000: 1,  # mtc0 a3,Status
-        0x400F6000: 1,  # mfc0 t7,Status
+        0x400F6000: 1,  # mfc0 t7,Status in the InterruptMan enable form
         0x01F07025: 1,  # or t6,t7,s0
         0x408E6000: 1,  # mtc0 t6,Status
-        0x40976000: 1,  # mtc0 s7,Compare temp? rejected below if this changes
     }
-    # Correct Compare words are checked structurally below; keep Status form checks separate.
-    del required_counts[0x40976000]
     for word, count in required_counts.items():
         actual = words.count(word)
         if actual != count:
@@ -251,6 +249,8 @@ def validate_memory_surface(words):
     for index, word in enumerate(words):
         opcode = word >> 26
         function = word & 0x3F
+        if opcode == 0x03 or (opcode == 0 and function == 0x09):
+            raise InspectionError(f"forbidden call in leaf word {index}")
         if opcode == 0x2F:
             raise InspectionError(f"forbidden CACHE in leaf word {index}")
         if opcode in (0x30, 0x38):
@@ -279,6 +279,8 @@ def validate_leaf(elf_path, image):
         raise InspectionError("leaf does not have exactly two Compare writes")
     if counts["cache"] or counts["ll"] or counts["sc"]:
         raise InspectionError(f"forbidden memory-control instruction count: {counts}")
+    if counts["calls"]:
+        raise InspectionError(f"leaf contains call instruction count: {counts['calls']}")
     validate_exact_forms(words)
     spacing = validate_status_observation_spacing(words)
     restore_layout = validate_restore_layout(words)

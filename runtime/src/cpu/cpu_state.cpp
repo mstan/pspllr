@@ -175,6 +175,8 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.exception_control_profile ==
              right.cop0.exception_control_profile &&
          left.cop0.sccode == right.cop0.sccode &&
+         left.cop0.control8 == right.cop0.control8 &&
+         left.cop0.control8_valid == right.cop0.control8_valid &&
          left.cop0.control9 == right.cop0.control9 &&
          left.cop0.control9_valid == right.cop0.control9_valid &&
          left.cop0.control18 == right.cop0.control18 &&
@@ -183,10 +185,14 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.control25_valid == right.cop0.control25_valid &&
          left.cop0.interrupt_control_profile ==
              right.cop0.interrupt_control_profile &&
+         left.cop0.control12 == right.cop0.control12 &&
+         left.cop0.control12_valid == right.cop0.control12_valid &&
          left.cop0.control14 == right.cop0.control14 &&
          left.cop0.control14_valid == right.cop0.control14_valid &&
          left.cop0.control15 == right.cop0.control15 &&
          left.cop0.control15_valid == right.cop0.control15_valid &&
+         left.cop0.control16 == right.cop0.control16 &&
+         left.cop0.control16_valid == right.cop0.control16_valid &&
          left.cop0.interrupt_context == right.cop0.interrupt_context &&
          left.cop0.count_compare_profile ==
              right.cop0.count_compare_profile &&

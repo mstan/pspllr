@@ -298,7 +298,18 @@ pmem::PostIplBootDataWindowConfig boot_data_window_config(
   bytes[0x202U] = 0x33U;
   bytes[0x203U] = 0x44U;
   return {std::move(bytes), "post-ipl-test-profile",
-          "post-ipl-test-evidence"};
+          "post-ipl-test-evidence", std::nullopt};
+}
+
+pmem::PostIplBootDataWindowConfig boot_data_window_with_a00_scratch_config(
+    const std::uint8_t salt = 0U) {
+  auto config = boot_data_window_config(salt);
+  config.writable_scratch = pmem::PostIplBootDataScratchRangeConfig{
+      pmem::kPostIplMemlmdA00ScratchOffset,
+      pmem::kPostIplMemlmdA00ScratchSize,
+      "post-ipl-memlmd-a00-scratch-profile",
+      "uOFW memlmd hwbuff_A00 command8 input/output/cleanup lifetime"};
+  return config;
 }
 
 void test_post_ipl_boot_data_window_scalar_dma_and_rejections() {
@@ -421,6 +432,126 @@ void test_post_ipl_boot_data_window_scalar_dma_and_rejections() {
         "post-IPL data window admitted vector/cache operations");
 }
 
+void test_post_ipl_boot_data_window_sparse_a00_knownness() {
+  constexpr std::uint32_t kScratchPhysical =
+      pmem::kPostIplBootDataWindowPhysicalBase +
+      pmem::kPostIplMemlmdA00ScratchOffset;
+  constexpr std::uint32_t kScratchK1 = 0xbfc00000U +
+      pmem::kPostIplMemlmdA00ScratchOffset;
+  constexpr std::uint32_t kScratchEnd =
+      kScratchPhysical + pmem::kPostIplMemlmdA00ScratchSize;
+  const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
+      pmem::kPostIplMemlmdA00ScratchOffset +
+      pmem::kPostIplMemlmdA00ScratchSize);
+  pcpu::CpuState main(pcpu::CoreId::Main);
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xfeedfaceU;
+
+  pmem::MachineMemory memory(profile, pinned_test_cache_profile(),
+                             boot_data_window_with_a00_scratch_config(),
+                             nullptr);
+  const auto before_unknown_dma = memory.cosim_checkpoint();
+  check(!memory.device_dma_span_supported(
+            kScratchPhysical, pmem::kPostIplMemlmdA00ScratchSize, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            memory.cosim_checkpoint() == before_unknown_dma,
+        "unknown A00 DMA span was admitted or mutated state");
+  check(memory.device_dma_span_supported(
+            kScratchPhysical, pmem::kPostIplMemlmdA00ScratchSize, fault,
+            pmem::DeviceBusMaster::Kirk, pmem::DeviceDmaSpanKind::Write) &&
+            memory.cosim_checkpoint() == before_unknown_dma,
+        "unknown A00 writable DMA span was not admitted as address capacity");
+
+  const auto before_unknown_cpu_read = memory.cosim_checkpoint();
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data, kScratchK1, 4U,
+                         value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            value == 0xfeedfaceU &&
+            memory.cosim_checkpoint() == before_unknown_cpu_read,
+        "unknown A00 CPU read mutated state or produced fabricated bytes");
+
+  const auto before_unknown_device_read = memory.cosim_checkpoint();
+  check(!memory.device_read(kScratchPhysical, 4U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            value == 0xfeedfaceU &&
+            memory.cosim_checkpoint() == before_unknown_device_read,
+        "unknown A00 device read mutated state or produced fabricated bytes");
+
+  check(memory.cpu_write(main, kScratchK1 + 0x14U, 0x3dU, 1U, fault),
+        fault.message);
+  value = 0U;
+  check(memory.cpu_read(main, pmem::CpuReadKind::Data, kScratchK1 + 0x14U,
+                        1U, value, fault) &&
+            value == 0x3dU &&
+            memory.device_read(kScratchPhysical + 0x14U, 1U, value, fault) &&
+            value == 0x3dU,
+        "guest A00 byte write did not initialize CPU/device-visible scratch");
+
+  const auto after_single_byte = memory.cosim_checkpoint();
+  value = 0xaaaaaaaaU;
+  check(!memory.device_read(kScratchPhysical + 0x12U, 4U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            value == 0xaaaaaaaaU &&
+            memory.cosim_checkpoint() == after_single_byte,
+        "partially unknown A00 device read was not atomic");
+
+  const std::vector<std::uint8_t> header = {0x05U, 0x00U, 0x00U, 0x00U};
+  check(memory.device_write_bytes(kScratchPhysical, header, fault),
+        fault.message);
+  value = 0U;
+  check(memory.cpu_read(main, pmem::CpuReadKind::Data, kScratchK1, 4U,
+                        value, fault) &&
+            value == 0x00000005U,
+        "device byte write did not initialize A00 scratch knownness");
+
+  const auto before_known_zero = memory.cosim_checkpoint();
+  check(memory.cpu_write(main, kScratchK1 + 0x20U, 0U, 4U, fault),
+        fault.message);
+  check(memory.cosim_checkpoint() != before_known_zero,
+        "known zero in A00 scratch aliased unknown zero checkpoint identity");
+
+  const auto before_hole = memory.cosim_checkpoint();
+  check(!memory.device_dma_span_supported(0x1fc00400U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_dma_span_supported(
+                0x1fc00400U, 4U, fault, pmem::DeviceBusMaster::Kirk,
+                pmem::DeviceDmaSpanKind::Write) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            !memory.device_write(0x1fc00400U, 0x12345678U, 4U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            memory.cosim_checkpoint() == before_hole,
+        "post-IPL gap 0x400..0x9ff was exposed or mutated state");
+
+  const auto before_out_of_range = memory.cosim_checkpoint();
+  check(!memory.device_write(kScratchEnd, 0x12U, 1U, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            memory.cosim_checkpoint() == before_out_of_range,
+        "A00 scratch end was not bounded atomically");
+
+  const auto data_cache_before = memory.cosim_checkpoint().main_data_cache;
+  value = 0U;
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data,
+                         0x9fc00000U + pmem::kPostIplMemlmdA00ScratchOffset,
+                         4U, value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError &&
+            memory.cosim_checkpoint().main_data_cache == data_cache_before,
+        "cached A00 alias filled cache or bypassed K1-only qualification");
+
+  check(!memory.preflight_local_llsc(main, kScratchK1, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::BusError,
+        "A00 scratch was admitted for local LL/SC");
+
+  std::vector<std::uint8_t> full_scratch(pmem::kPostIplMemlmdA00ScratchSize,
+                                         0U);
+  for (std::size_t index = 0; index < full_scratch.size(); ++index) {
+    full_scratch[index] = static_cast<std::uint8_t>(index);
+  }
+  check(memory.device_write_bytes(kScratchPhysical, full_scratch, fault) &&
+            memory.device_dma_span_supported(
+                kScratchPhysical, pmem::kPostIplMemlmdA00ScratchSize, fault),
+        "fully initialized A00 scratch was not admitted for DMA");
+}
+
 void test_post_ipl_boot_data_window_identity_and_bounds() {
   const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
       pmem::kPostIplBootDataWindowMinimumReachedExtent);
@@ -444,8 +575,21 @@ void test_post_ipl_boot_data_window_identity_and_bounds() {
   auto too_large = boot_data_window_config();
   too_large.initial_bytes.resize(
       pmem::kPostIplBootDataWindowMaximumExtent + 1U);
+  auto wrong_scratch_offset = boot_data_window_config();
+  wrong_scratch_offset.writable_scratch =
+      pmem::PostIplBootDataScratchRangeConfig{
+          pmem::kPostIplMemlmdA00ScratchOffset - 1U,
+          pmem::kPostIplMemlmdA00ScratchSize, "scratch-profile",
+          "scratch-evidence"};
+  auto missing_scratch_evidence = boot_data_window_config();
+  missing_scratch_evidence.writable_scratch =
+      pmem::PostIplBootDataScratchRangeConfig{
+          pmem::kPostIplMemlmdA00ScratchOffset,
+          pmem::kPostIplMemlmdA00ScratchSize, "scratch-profile", ""};
   check(rejects(std::move(too_small)) && rejects(std::move(no_profile)) &&
-            rejects(std::move(no_evidence)) && rejects(std::move(too_large)),
+            rejects(std::move(no_evidence)) && rejects(std::move(too_large)) &&
+            rejects(std::move(wrong_scratch_offset)) &&
+            rejects(std::move(missing_scratch_evidence)),
         "invalid post-IPL boot data window identity or extent was accepted");
 
   const auto short_profile =
@@ -456,6 +600,18 @@ void test_post_ipl_boot_data_window_identity_and_bounds() {
                                boot_data_window_config(), nullptr);
     static_cast<void>(memory);
     check(false, "post-IPL data exceeded profile BootRom extent");
+  } catch (const std::invalid_argument&) {
+  }
+  const auto scratch_short_profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(
+          pmem::kPostIplMemlmdA00ScratchOffset +
+          pmem::kPostIplMemlmdA00ScratchSize - 1U);
+  try {
+    pmem::MachineMemory memory(
+        scratch_short_profile, pinned_test_cache_profile(),
+        boot_data_window_with_a00_scratch_config(), nullptr);
+    static_cast<void>(memory);
+    check(false, "post-IPL writable scratch exceeded profile BootRom extent");
   } catch (const std::invalid_argument&) {
   }
 
@@ -479,6 +635,27 @@ void test_post_ipl_boot_data_window_identity_and_bounds() {
             baseline.drain_and_snapshot() == same.drain_and_snapshot() &&
             baseline.drain_and_snapshot() != bytes_changed.drain_and_snapshot(),
         "post-IPL boot data identity/current bytes were omitted from snapshots");
+
+  const auto scratch_profile =
+      psprecomp::machine::MachineProfile::locked_01g_661(
+          pmem::kPostIplMemlmdA00ScratchOffset +
+          pmem::kPostIplMemlmdA00ScratchSize);
+  pmem::MachineMemory scratch_a(
+      scratch_profile, pinned_test_cache_profile(),
+      boot_data_window_with_a00_scratch_config(), nullptr);
+  pmem::MachineMemory scratch_b(
+      scratch_profile, pinned_test_cache_profile(),
+      boot_data_window_with_a00_scratch_config(), nullptr);
+  auto scratch_different_evidence = boot_data_window_with_a00_scratch_config();
+  scratch_different_evidence.writable_scratch->evidence_identity =
+      "different scratch evidence";
+  pmem::MachineMemory scratch_identity_changed(
+      scratch_profile, pinned_test_cache_profile(),
+      std::move(scratch_different_evidence), nullptr);
+  check(scratch_a.cosim_checkpoint() == scratch_b.cosim_checkpoint() &&
+            scratch_a.cosim_checkpoint() !=
+                scratch_identity_changed.cosim_checkpoint(),
+        "A00 scratch provenance was omitted from checkpoint identity");
 }
 
 void test_data_alias_and_core_visibility() {
@@ -2875,10 +3052,6 @@ void test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_ident
                                                k0_alias(target) + 0x2cU,
                                                fault) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
-            rejected.execute_cache_instruction(interrupts_enabled, 0x1bU,
-                                               k0_alias(target) + 0x2cU,
-                                               fault) ==
-                pcpu::MemoryCapabilityStatus::Rejected &&
             rejected.execute_cache_instruction(no_config, 0x1bU,
                                                k0_alias(target) + 0x2cU,
                                                fault) ==
@@ -2913,6 +3086,25 @@ void test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_ident
                 pcpu::MemoryCapabilityStatus::Rejected &&
             rejected.cosim_checkpoint() == before_rejections,
         "unsupported CACHE1B form mutated memory/cache state before rejection");
+
+  {
+    pmem::MachineMemory enabled(machine, data_writeback_invalidate_profile());
+    write_device(enabled, target, 0x01020304U);
+    check(enabled.cpu_write(interrupts_enabled, k0_alias(target), 0xaabbccddU,
+                            4U, fault) &&
+              enabled.execute_cache_instruction(interrupts_enabled, 0x1bU,
+                                                k0_alias(target) + 0x2cU,
+                                                fault) ==
+                  pcpu::MemoryCapabilityStatus::Success &&
+              read_device(enabled, target) == 0xaabbccddU,
+          "enabled-latch CACHE1B dirty hit did not write back");
+    write_device(enabled, target, 0x55667788U);
+    std::uint32_t observed = 0U;
+    check(enabled.cpu_read(interrupts_enabled, pmem::CpuReadKind::Data,
+                           k0_alias(target), 4U, observed, fault) &&
+              observed == 0x55667788U,
+          "enabled-latch CACHE1B dirty hit did not invalidate and refill");
+  }
 
   pmem::MachineMemory protected_memory(
       machine, data_writeback_invalidate_profile(),
@@ -4003,6 +4195,24 @@ void test_cache_instruction_lru_invalidate_policy_rejections_and_revocation() {
                 pcpu::MemoryCapabilityStatus::Rejected,
         "CACHE4 did not revoke dispatch and captured fetch authority");
 
+  pmem::MachineMemory enabled_latch(machine,
+                                   instruction_lru_invalidate_policy_profile());
+  write_device(enabled_latch, code, 0x11111111U);
+  write_device(enabled_latch, same_index, 0x22222222U);
+  check(fetch(enabled_latch, main, k0_alias(code)) == 0x11111111U &&
+            fetch(enabled_latch, main, k0_alias(same_index)) == 0x22222222U,
+        "enabled-latch CACHE4 setup did not fill I-cache lines");
+  write_device(enabled_latch, code, 0xaaaaaaaaU);
+  write_device(enabled_latch, same_index, 0xbbbbbbbbU);
+  auto enabled_interrupts = main;
+  enabled_interrupts.interrupt_control_enabled = true;
+  check(enabled_latch.execute_cache_instruction(enabled_interrupts, 0x04U, 0U,
+                                                fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            fetch(enabled_latch, main, k0_alias(code)) == 0xaaaaaaaaU &&
+            fetch(enabled_latch, main, k0_alias(same_index)) == 0x22222222U,
+        "enabled-latch CACHE4 did not retain the qualified oldest-resident result");
+
   pmem::MachineMemory rejected(machine,
                                instruction_lru_invalidate_policy_profile());
   write_device(rejected, code, 0x11111111U);
@@ -4061,9 +4271,6 @@ void test_cache_instruction_lru_invalidate_policy_rejections_and_revocation() {
             rejected.execute_cache_instruction(live_ll, 0x04U, 0U, fault) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
             rejected.execute_cache_instruction(no_interrupt_seed, 0x04U, 0U,
-                                               fault) ==
-                pcpu::MemoryCapabilityStatus::Rejected &&
-            rejected.execute_cache_instruction(interrupts_enabled, 0x04U, 0U,
                                                fault) ==
                 pcpu::MemoryCapabilityStatus::Rejected &&
             rejected.execute_cache_instruction(no_config, 0x04U, 0U, fault) ==
@@ -4143,10 +4350,10 @@ void test_boot_interrupt_controller_profile_and_routing() {
               endpoint.checkpoint() == initialized_endpoint,
           "rejected INTC value changed an initialized bank");
     read_value = 0xfeedfaceU;
-    check(!endpoint.read(state, kIntcPhysicalBase + offsets[bank], 4U,
-                         read_value, fault) && read_value == 0xfeedfaceU &&
+    check(endpoint.read(state, kIntcPhysicalBase + offsets[bank], 4U,
+                        read_value, fault) && read_value == 0U &&
               endpoint.checkpoint() == initialized_endpoint,
-          "INTC readback changed the output or initialized bank state");
+          "INTC readback did not return the initialized disabled mask");
   }
 
   const auto reject_endpoint = [&](pcpu::CpuState candidate,
@@ -4161,6 +4368,23 @@ void test_boot_interrupt_controller_profile_and_routing() {
               rejected.checkpoint() == before,
           label);
   };
+  const auto reject_readback = [&](pcpu::CpuState candidate,
+                                   const char* label) {
+    read_value = 0xfeedfaceU;
+    check(!endpoint.read(candidate, kIntcPhysicalBase + offsets[0], 4U,
+                         read_value, fault) &&
+              read_value == 0xfeedfaceU &&
+              endpoint.checkpoint() == initialized_endpoint,
+          label);
+  };
+  auto uninitialized_read_endpoint = pmem::BootInterruptController(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  read_value = 0xfeedfaceU;
+  check(!uninitialized_read_endpoint.read(state, kIntcPhysicalBase + offsets[0],
+                                          4U, read_value, fault) &&
+            read_value == 0xfeedfaceU &&
+            uninitialized_read_endpoint.checkpoint() == initial_endpoint,
+        "uninitialized InterruptMan INTC readback was accepted");
   reject_endpoint(state, kIntcPhysicalBase + offsets[0], 2U, values[0],
                   "partial InterruptMan INTC write was accepted");
   reject_endpoint(state, kIntcPhysicalBase + 0x0cU, 4U, values[0],
@@ -4171,34 +4395,45 @@ void test_boot_interrupt_controller_profile_and_routing() {
   user.set_base_privilege(pcpu::PrivilegeMode::User);
   reject_endpoint(user, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "User InterruptMan INTC write was accepted");
+  reject_readback(user, "User InterruptMan INTC readback was accepted");
   auto media = state;
   media.core = pcpu::CoreId::MediaEngine;
   reject_endpoint(media, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "ME InterruptMan INTC write was accepted");
+  reject_readback(media, "ME InterruptMan INTC readback was accepted");
   auto live_ll = state;
   live_ll.ll_valid = true;
   reject_endpoint(live_ll, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "live-LL InterruptMan INTC write was accepted");
+  reject_readback(live_ll, "live-LL InterruptMan INTC readback was accepted");
   auto irq_unknown = state;
   irq_unknown.interrupt_control_valid = false;
   reject_endpoint(irq_unknown, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "InterruptMan INTC write without IRQ latch was accepted");
+  reject_readback(irq_unknown,
+                  "InterruptMan INTC readback without IRQ latch was accepted");
   auto irq_enabled = state;
   irq_enabled.interrupt_control_enabled = true;
   reject_endpoint(irq_enabled, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "InterruptMan INTC write with IRQ enabled was accepted");
+  reject_readback(irq_enabled,
+                  "InterruptMan INTC readback with IRQ enabled was accepted");
   auto pending = state;
   pending.pending_exception = true;
   reject_endpoint(pending, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "InterruptMan INTC write with pending exception was accepted");
+  reject_readback(pending,
+                  "InterruptMan INTC readback with pending exception was accepted");
   auto exl = state;
   exl.cop0.status = 1U << 1U;
   reject_endpoint(exl, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "InterruptMan INTC write with EXL was accepted");
+  reject_readback(exl, "InterruptMan INTC readback with EXL was accepted");
   auto erl = state;
   erl.cop0.status = 1U << 2U;
   reject_endpoint(erl, kIntcPhysicalBase + offsets[0], 4U, values[0],
                   "InterruptMan INTC write with ERL was accepted");
+  reject_readback(erl, "InterruptMan INTC readback with ERL was accepted");
 
   pmem::BootPeripherals short_default(
       std::make_unique<RejectingCacheOperationDevice>(),
@@ -4246,10 +4481,13 @@ void test_boot_interrupt_controller_profile_and_routing() {
             routed->enabled_mask(0U) == 0U &&
             routed_memory.cosim_checkpoint() != routed_before,
         "routed InterruptMan INTC write did not reach endpoint checkpoint");
-  check(!routed_memory.load(state, kIntcBase + offsets[0], 4U, read_value,
-                            fault) &&
-            routed->bank_valid(0U),
-        "routed InterruptMan INTC readback was accepted or changed state");
+  read_value = 0xfeedfaceU;
+  const auto routed_after_write = routed_memory.cosim_checkpoint();
+  check(routed_memory.load(state, kIntcBase + offsets[0], 4U, read_value,
+                           fault) &&
+            read_value == 0U &&
+            routed_memory.cosim_checkpoint() == routed_after_write,
+        "routed InterruptMan INTC readback did not return the initialized disabled mask");
   check(!routed_memory.store(state, kIntcBase + 0x38U, 0U, 4U, fault),
         "unqualified InterruptMan INTC routed neighbor was accepted");
 }
@@ -4310,6 +4548,7 @@ int main() {
   try {
     test_default_dispatch_capability_is_unsupported();
     test_post_ipl_boot_data_window_scalar_dma_and_rejections();
+    test_post_ipl_boot_data_window_sparse_a00_knownness();
     test_post_ipl_boot_data_window_identity_and_bounds();
     test_data_alias_and_core_visibility();
     test_instruction_visibility_and_faults();

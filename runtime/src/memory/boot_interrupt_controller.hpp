@@ -19,9 +19,13 @@ enum class BootInterruptControllerProfile : std::uint8_t {
 // while Main kernel execution has explicitly disabled interrupts. This profile
 // records only a source-compatible disable initialization: each qualified write
 // establishes a known-zero logical enabled mask for that bank, while preserving
-// the literal write value separately for deterministic identity. It does not
-// claim reset values, readback, partial masks, interrupt delivery, or other
-// INTC registers.
+// the literal write value separately for deterministic identity. The reached
+// firmware immediately reads those same three banks; this profile returns zero
+// only after its corresponding qualified disable write. SYSTIMER0 is source-
+// pinned to interrupt 15, so this endpoint can retain that one bank-0 pending
+// source bit and clear it through an explicit acknowledgement scaffold. It does
+// not claim reset values, reserved-bit readback, partial masks, interrupt
+// delivery, or other INTC registers.
 class BootInterruptController final : public MmioDevice {
  public:
   explicit BootInterruptController(
@@ -32,16 +36,65 @@ class BootInterruptController final : public MmioDevice {
   bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
             const std::uint32_t size, std::uint32_t& value,
             cpu::MemoryFault& fault) override {
-    static_cast<void>(state);
-    static_cast<void>(value);
-    if (!is_reached_register(physical_address) || size != 4U) {
+    std::size_t index = 0U;
+    if (!register_index(physical_address, size, index)) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
                "unimplemented interrupt-controller register or width"};
       return false;
     }
-    fault = {cpu::MemoryFaultKind::BusError, physical_address,
-             "InterruptMan init registers have no qualified readback"};
-    return false;
+    if (profile_ != BootInterruptControllerProfile::InterruptManInit01g) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "InterruptMan INTC init profile is not enabled"};
+      return false;
+    }
+    if (!qualified_main_kernel_irq_disabled_state(state)) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "InterruptMan INTC readback requires qualified Main kernel interrupt-disabled state"};
+      return false;
+    }
+    if (!enabled_valid_[index]) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "InterruptMan INTC read requires its prior qualified disable write"};
+      return false;
+    }
+    value = enabled_masks_[index];
+    fault = {};
+    return true;
+  }
+
+  // Internal device-state operations for the source latch. They are independent
+  // of the CPU state that eventually observes or services the interrupt.
+  bool assert_systimer0_pending_source(cpu::MemoryFault& fault) noexcept {
+    if (profile_ != BootInterruptControllerProfile::InterruptManInit01g) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + kBank0PendingReadOffset,
+               "InterruptMan INTC init profile is not enabled"};
+      return false;
+    }
+    if (!bank_valid_[0] || !enabled_valid_[0]) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + kBank0PendingReadOffset,
+               "SYSTIMER0 source assertion requires known INTC bank0 initialization"};
+      return false;
+    }
+    pending_masks_[0] |= kSystimer0PendingSourceBit;
+    pending_valid_[0] = true;
+    fault = {};
+    return true;
+  }
+
+  bool acknowledge_systimer0_pending_source(
+      cpu::MemoryFault& fault) noexcept {
+    if (!systimer0_pending_source()) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + kBank0PendingAckOffset,
+               "SYSTIMER0 acknowledgement requires its pending source bit"};
+      return false;
+    }
+    pending_masks_[0] &= ~kSystimer0PendingSourceBit;
+    pending_valid_[0] = true;
+    fault = {};
+    return true;
   }
 
   bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
@@ -58,39 +111,25 @@ class BootInterruptController final : public MmioDevice {
                "InterruptMan INTC init profile is not enabled"};
       return false;
     }
-    if (state.core != cpu::CoreId::Main ||
-        state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+    if (!qualified_main_kernel_irq_disabled_state(state)) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
-               "InterruptMan INTC init is qualified only for Main kernel code"};
+               "InterruptMan INTC init requires qualified Main kernel interrupt-disabled state"};
       return false;
     }
-    if (state.ll_valid) {
+    const auto initial = kQualifiedWriteValues[index];
+    const bool bank0_encoded_enable =
+        index == 0U && (value & ~kBank0EnableVariableMask) ==
+                          kBank0EnableRequiredBits;
+    if (value != initial && !bank0_encoded_enable) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
-               "InterruptMan INTC init with a live LL reservation is unqualified"};
-      return false;
-    }
-    constexpr std::uint32_t kExceptionOrErrorLevel = (1U << 1U) | (1U << 2U);
-    if (state.pending_exception ||
-        (state.cop0.status & kExceptionOrErrorLevel) != 0U) {
-      fault = {cpu::MemoryFaultKind::BusError, physical_address,
-               "InterruptMan INTC init is unqualified while an exception is pending or EXL/ERL is set"};
-      return false;
-    }
-    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
-      fault = {cpu::MemoryFaultKind::BusError, physical_address,
-               "InterruptMan INTC init requires an explicit disabled interrupt latch"};
-      return false;
-    }
-    const auto expected = kQualifiedWriteValues[index];
-    if (value != expected) {
-      fault = {cpu::MemoryFaultKind::BusError, physical_address,
-               "InterruptMan INTC init admits only the qualified startup value"};
+               "InterruptMan INTC init admits only the source-qualified bank encoding"};
       return false;
     }
 
     last_writes_[index] = value;
     bank_valid_[index] = true;
-    enabled_masks_[index] = 0U;
+    enabled_masks_[index] =
+        bank0_encoded_enable ? (value & kBank0EnableVariableMask) : 0U;
     enabled_valid_[index] = true;
     fault = {};
     return true;
@@ -118,6 +157,25 @@ class BootInterruptController final : public MmioDevice {
     return index < enabled_masks_.size() ? enabled_masks_[index] : 0U;
   }
 
+  [[nodiscard]] bool pending_mask_valid(const std::size_t index) const noexcept {
+    return index < pending_valid_.size() && pending_valid_[index];
+  }
+
+  [[nodiscard]] std::uint32_t pending_mask(
+      const std::size_t index) const noexcept {
+    return index < pending_masks_.size() ? pending_masks_[index] : 0U;
+  }
+
+  [[nodiscard]] bool systimer0_pending_source() const noexcept {
+    return pending_valid_[0] &&
+           (pending_masks_[0] & kSystimer0PendingSourceBit) != 0U;
+  }
+
+  [[nodiscard]] bool systimer0_delivery_candidate() const noexcept {
+    return systimer0_pending_source() && enabled_valid_[0] &&
+           (enabled_masks_[0] & kSystimer0PendingSourceBit) != 0U;
+  }
+
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
     std::vector<std::uint8_t> bytes;
     bytes.insert(bytes.end(), {'I', 'N', 'T', 'C', 'T', 'R', 'L'});
@@ -129,6 +187,8 @@ class BootInterruptController final : public MmioDevice {
         append_u32(bytes, last_writes_[index]);
         bytes.push_back(enabled_valid_[index] ? 1U : 0U);
         append_u32(bytes, enabled_masks_[index]);
+        bytes.push_back(pending_valid_[index] ? 1U : 0U);
+        append_u32(bytes, pending_masks_[index]);
       }
     }
     return bytes;
@@ -141,6 +201,13 @@ class BootInterruptController final : public MmioDevice {
       0x08U, 0x18U, 0x28U};
   static constexpr std::array<std::uint32_t, kRegisterCount>
       kQualifiedWriteValues{0x2000000fU, 0U, 0U};
+  static constexpr std::uint32_t kBank0PendingAckOffset = 0x00U;
+  static constexpr std::uint32_t kBank0PendingReadOffset = 0x04U;
+  static constexpr std::uint32_t kSystimer0PendingSourceBit = 1U << 15U;
+  // uOFW sub_10A8 restores bank 0 as its guest-held state OR 0x2000000f.
+  // The canonical path has observed the guest-held bits in 4..24.
+  static constexpr std::uint32_t kBank0EnableRequiredBits = 0x2000000fU;
+  static constexpr std::uint32_t kBank0EnableVariableMask = 0x01fffff0U;
 
   static bool is_reached_register(const std::uint32_t physical_address) noexcept {
     for (const auto offset : kRegisterOffsets) {
@@ -165,6 +232,16 @@ class BootInterruptController final : public MmioDevice {
     return false;
   }
 
+  static bool qualified_main_kernel_irq_disabled_state(
+      const cpu::CpuState& state) noexcept {
+    constexpr std::uint32_t kExceptionOrErrorLevel = (1U << 1U) | (1U << 2U);
+    return state.core == cpu::CoreId::Main &&
+           state.effective_privilege() == cpu::PrivilegeMode::Kernel &&
+           !state.ll_valid && !state.pending_exception &&
+           (state.cop0.status & kExceptionOrErrorLevel) == 0U &&
+           state.interrupt_control_valid && !state.interrupt_control_enabled;
+  }
+
   static void append_u32(std::vector<std::uint8_t>& output,
                          std::uint32_t value) {
     for (unsigned int byte = 0U; byte < 4U; ++byte) {
@@ -178,6 +255,8 @@ class BootInterruptController final : public MmioDevice {
   std::array<bool, kRegisterCount> bank_valid_{};
   std::array<std::uint32_t, kRegisterCount> enabled_masks_{};
   std::array<bool, kRegisterCount> enabled_valid_{};
+  std::array<std::uint32_t, kRegisterCount> pending_masks_{};
+  std::array<bool, kRegisterCount> pending_valid_{};
 };
 
 }  // namespace psprecomp::memory

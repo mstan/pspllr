@@ -22,6 +22,15 @@ STAGE3_NANDIPL_SHA256 = "88495418741143eabc1dea3a1c5a2604af8190424f5987ec2996f3e
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
+COUNT_COMPARE_PROFILE = "interruptman-main-count-compare-functional-v1"
+COUNT_COMPARE_EVIDENCE_MARKERS = (
+    "Actual 6.61 InterruptMan reaches MTC0 Count",
+    "0x88023f00 word 0x40804800",
+    "MIPS PRA rev2.50",
+    "staged reboot_01g.bin has no pre-kernel Count/Compare seed",
+    "timer pending unknown",
+    "equal/write-crossing timing remains unqualified",
+)
 CACHE8_PROFILE = "psp-1000-hw-cache8-20260907"
 CACHE8_RAW_SHA256 = "a54b30badea5baf9f0bc6666c628ee770ebad86597200c2e05acd6c937846b73"
 CACHE8_OFFSETS_PROFILE = "psp-1000-hw-cache8-unaligned-20260907"
@@ -31,6 +40,7 @@ CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72
 CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
 CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2"
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
+BUS_CLOCK_PROFILE = "memlmd-01g-bus-clock-storage-v1"
 INTC_INIT_PROFILE = "interruptman-01g-intc-init-v1"
 INTC_INIT_EVIDENCE_MARKERS = (
     "0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f",
@@ -463,6 +473,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained memory protection state")
             if "count_clock_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Count clock state")
+            if "count_compare_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained Count/Compare state")
             if "exception_control_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained Exception control state")
             if "interrupt_control_profile" in evidence:
@@ -477,6 +489,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained CACHE1B state")
             if "nmi_init_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained NMI init state")
+            if "bus_clock_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained bus-clock state")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-nmi-init-launcher-") as directory:
             output_dir = Path(directory) / "boot"
@@ -535,6 +549,74 @@ def main() -> int:
                     '[string]$NmiInitProfile' not in ps1 or
                     '"--nmi-init-profile", $NmiInitProfile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -NmiInitProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-bus-clock-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            seed_evidence = (
+                "explicit zero compatibility seed for memlmd bus-clock RMW; "
+                "source-backed retained storage only; not hardware reset state")
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--nmi-init-profile", NMI_INIT_PROFILE,
+                "--bus-clock-profile", BUS_CLOCK_PROFILE,
+                "--bus-clock-seed", "0",
+                "--bus-clock-evidence", seed_evidence,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            bus_clock_lines = [line for line in manifest if line.startswith("bus_clock ")]
+            expected_line = f'bus_clock 0x00000000 "{seed_evidence}"'
+            if bus_clock_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected bus-clock manifest line: {bus_clock_lines!r}")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if (evidence.get("bus_clock_profile"), evidence.get("bus_clock_seed"),
+                    evidence.get("bus_clock_evidence")) != (
+                        BUS_CLOCK_PROFILE, "0x00000000", seed_evidence):
+                raise RuntimeError(f"launcher lost bus-clock profile identity: {evidence!r}")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--bus-clock-profile", "unmeasured", "--bus-clock-seed", "0",
+                  "--bus-clock-evidence", seed_evidence], "invalid choice"),
+                (["--bus-clock-profile", BUS_CLOCK_PROFILE, "--bus-clock-seed", "0"],
+                 "must be supplied together"),
+                (["--bus-clock-profile", BUS_CLOCK_PROFILE, "--bus-clock-evidence", seed_evidence],
+                 "must be supplied together"),
+                (["--bus-clock-seed", "0", "--bus-clock-evidence", seed_evidence],
+                 "must be supplied together"),
+                (["--bus-clock-profile", BUS_CLOCK_PROFILE, "--bus-clock-seed", "0",
+                  "--bus-clock-evidence", seed_evidence],
+                 "requires personalized reboot-producer"),
+                (["--recipe", "reboot-producer", "--module-input", "personalized",
+                  "--ram-configuration-seed", "0x30000001", "--bus-clock-profile",
+                  BUS_CLOCK_PROFILE, "--bus-clock-seed", "0",
+                  "--bus-clock-evidence", seed_evidence],
+                 "requires personalized reboot-producer"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid bus-clock tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("bus-clock rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "memlmd-01g-bus-clock-storage-v1")]' not in ps1 or
+                    '[string]$BusClockProfile' not in ps1 or
+                    '"--bus-clock-profile", $BusClockProfile' not in ps1 or
+                    '"--bus-clock-seed", $BusClockSeed' not in ps1 or
+                    '"--bus-clock-evidence", $BusClockEvidence' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -BusClockProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-cache8-launcher-") as directory:
             output_dir = Path(directory) / "boot"
@@ -942,6 +1024,64 @@ def main() -> int:
                 if (output_dir / "handoff.txt").read_bytes() != before:
                     raise RuntimeError("Count clock rejection modified previous launcher output")
 
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-count-compare-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            seed_evidence = "synthetic Count/Compare launcher seed; not reset state"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--count-clock-profile", COUNT_CLOCK_PROFILE,
+                "--count-seed", "0x4b1e58f0",
+                "--count-seed-evidence", seed_evidence,
+                "--count-compare-profile", COUNT_COMPARE_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            expected_count = f'count_clock "{COUNT_CLOCK_PROFILE}" 0x4b1e58f0 "{seed_evidence}"'
+            expected_compare = f'count_compare_profile "{COUNT_COMPARE_PROFILE}"'
+            if [line for line in manifest if line.startswith("count_clock ")] != [expected_count]:
+                raise RuntimeError("launcher emitted unexpected Count clock line with Count/Compare profile")
+            if [line for line in manifest if line.startswith("count_compare_profile ")] != [expected_compare]:
+                raise RuntimeError("launcher emitted unexpected Count/Compare manifest line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("count_compare_profile") != COUNT_COMPARE_PROFILE:
+                raise RuntimeError(f"launcher lost Count/Compare profile identity: {evidence!r}")
+            for marker in COUNT_COMPARE_EVIDENCE_MARKERS:
+                if marker not in evidence.get("count_compare_evidence", ""):
+                    raise RuntimeError("launcher Count/Compare evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--count-compare-profile", "unmeasured"], "invalid choice"),
+                (["--count-compare-profile", ""], "invalid choice"),
+                (["--count-compare-profile", COUNT_COMPARE_PROFILE],
+                 "requires --count-clock-profile"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message.lower() not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid Count/Compare tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("Count/Compare rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "interruptman-main-count-compare-functional-v1")]' not in ps1 or
+                    '[string]$CountCompareProfile' not in ps1 or
+                    '"--count-compare-profile", $CountCompareProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -CountCompareProfile")
+
         with tempfile.TemporaryDirectory(prefix="psprecomp-intc-init-launcher-") as directory:
             output_dir = Path(directory) / "boot"
             common = [
@@ -1118,6 +1258,7 @@ def main() -> int:
         boot_window_sha = hashlib.sha256(boot_window_bytes).hexdigest()
         boot_window_profile = "synthetic-postipl-window-profile-v1"
         boot_window_evidence = "synthetic public prepare-only boot data window test"
+        scratch_profile = "memlmd-01g-a00-guest-written-scratch-v1"
         with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-bootdata-runboot-") as directory:
             root = Path(directory)
             window_path = root / "bootdata.bin"
@@ -1132,6 +1273,8 @@ def main() -> int:
                 "--boot-data-window", str(window_path),
                 "--boot-data-profile", boot_window_profile,
                 "--boot-data-evidence", boot_window_evidence,
+                "--boot-data-scratch-profile", scratch_profile,
+                "--boot-data-scratch-evidence", "uOFW A00 scratch source extent; no seed bytes",
             )
             if prepared.returncode != 0:
                 raise RuntimeError(prepared.stderr)
@@ -1152,6 +1295,18 @@ def main() -> int:
                     "profile_identity": boot_window_profile,
                     "evidence": boot_window_evidence}:
                 raise RuntimeError(f"unexpected boot data window evidence: {evidence['boot_data_window']!r}")
+            scratch_lines = [line for line in manifest if line.startswith("boot_data_scratch ")]
+            if len(scratch_lines) != 1 or not scratch_lines[0].startswith("boot_data_scratch 2560 356 "):
+                raise RuntimeError("prepare-only lost source-bounded scratch declaration")
+            if evidence["boot_data_scratch"]["initial_bytes_known"] is not False:
+                raise RuntimeError("prepare-only invented initialized scratch bytes")
+
+        missing_scratch_window = run_boot_prepare(
+            "--recipe", "reboot-producer", "--module-input", "personalized",
+            "--boot-data-scratch-profile", scratch_profile,
+            "--boot-data-scratch-evidence", "source extent")
+        if missing_scratch_window.returncode == 0 or "scratch requires" not in missing_scratch_window.stderr:
+            raise RuntimeError("prepare-only admitted scratch without staged boot data")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-boot-layout-bootdata-reject-") as directory:
             root = Path(directory)

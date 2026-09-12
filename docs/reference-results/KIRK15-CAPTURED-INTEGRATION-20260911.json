@@ -1,0 +1,32 @@
+{
+  "schema": "psprecomp.kirk-cmd15-captured-integration.v1",
+  "runtime_sha256": "19bc1a78ab083cd13c22d8940bfaea5dc415b21828e5df630d76466f19ffe896",
+  "handoff_sha256": "92cbabb397db07cb9d3de19f95ef866009432e261e6a2ab09c3d815498acca2b",
+  "runs": [
+    "build-step7-review/boot-cmd15-capture-01/last_run_report.json",
+    "build-step7-review/boot-cmd15-capture-02/last_run_report.json"
+  ],
+  "report_sha256": "6b97176dd84b7c15052debe411e1a7ca9501726e369eb1a14a4d26d7bb7b4014",
+  "next_pc": "0x88058ce8",
+  "next_access": "SB0x3d to0xbfc00a14",
+  "retired": 20643520,
+  "cycles": 21201294,
+  "completed_kirk_jobs": 73,
+  "step7_passed_canonical_gates": 1,
+  "step7_total_gates": 4,
+  "command15_hardware_raw_sha256": "70c9f1fc7e8f9017a57fc98007069139d3ccbe3e4a8fb5ba155dd704f7c8b1e0",
+  "limitations": [
+    "Single captured command15 peripheral transaction; opaque RNG state, later RNG-consuming commands reject",
+    "Explicit functional latency7; not measured hardware timing",
+    "No canonical timer delivery or XMB frame"
+  ],
+  "command": [
+    "build-step7-review/runtime/psp-runtime.exe",
+    "--handoff",
+    "build-step7-review/boot-cmd15-capture-01/handoff.txt",
+    "--output-dir",
+    "build-step7-review/boot-cmd15-capture-repeat",
+    "--budget",
+    "30000000"
+  ]
+}

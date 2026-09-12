@@ -1,6 +1,23 @@
-# Real PSP hardware oracle queue
+# Real PSP hardware evidence register
 
-## Current production-path dependency (2026-09-07)
+[PLAN.md](../PLAN.md) is the sole execution plan. This register identifies
+hardware questions and captured evidence; older checkpoints below are historical.
+
+## Step 7 evidence (2026-09-11)
+
+| Stable ID | Demonstrated position | Evidence / next qualification |
+|---|---|---|
+| HW-CACHE1B-BFC-001 | Unmeasured reached operand: CACHE1B at BFC00A00, latch enabled | Canonical PC88000960; existing CACHE1B captures cover K0 RAM only. Qualify BFC operand/tag behaviour without inventing scratch bytes. |
+| HW-SYSTEMTIME-DIRECT-RATE-20260911 | Captured: 12 direct intervals differ 0–2 ticks from firmware microseconds | [Record and limits](hardware-results/HW-SYSTEMTIME-DIRECT-RATE-20260911.md); successful unload and unchanged postflight. |
+| HW-SYSTEMTIME-EPOCH-001 | Startup counter/prescaler/write effects remain unqualified | The live rate capture supplies no cold-reset epoch or effect of startup offset-0 write. |
+| HW-SYSTIMER1-PENDING-ACK-001 | Captured: pending bit 16 / Cause.IP2 assert, timer-data read clears both | [Record and limits](hardware-results/HW-SYSTIMER1-PENDING-ACK-20260911.md); corrected capture passed independent raw review and clean unload. |
+| HW-SYSTIMER1-DELIVERY-20260911 | One firmware-API callback captured | [Record and limits](hardware-results/HW-SYSTIMER1-DELIVERY-20260911.md); does not establish raw acknowledgement or canonical emulator delivery. |
+| HW-KIRK-CMD15-CANONICAL-INPUT-20260911 | Matching physical-input transaction captured and replayed | [Record and limits](hardware-results/HW-KIRK-CMD15-CANONICAL-INPUT-20260911.md); explicit single-use tuple, opaque RNG state, no reset/later RNG claim. |
+
+All current work is tracked under `beads-tud.23` and its reached dependencies.
+The PSP is connected; no further owner device action is currently needed.
+
+## Historical production-path dependency (2026-09-07)
 
 The current command reaches `MTC0 a3,Status` at `0x88023ef4`, word
 `0x40876000`, requesting `0x400` from old Status zero after 13,780,365

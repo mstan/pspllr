@@ -365,6 +365,24 @@ void known_equal_and_register_injection_gate() {
               control9_difference.field == "main.cop0.control9_valid",
           "ExceptionMan control9 validity mismatch was absent from checkpoint reports");
 
+  pcosim::Protocol control8_protocol;
+  pcpu::CpuState control8_left(pcpu::CoreId::Main);
+  pcpu::CpuState control8_right(control8_left);
+  pcpu::CpuState control8_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control8_right_me(control8_left_me);
+  control8_right.cop0.control8_valid = true;
+  static_cast<void>(control8_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control8_left, control8_left_me,
+                              latch_left_memory)));
+  const auto control8_difference = control8_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control8_right, control8_right_me,
+                              latch_right_memory));
+  require(control8_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control8_difference.field == "main.cop0.control8_valid",
+          "Exception-table control8 validity mismatch was absent from checkpoint reports");
+
   pcosim::Protocol control18_protocol;
   pcpu::CpuState control18_left(pcpu::CoreId::Main);
   pcpu::CpuState control18_right(control18_left);
@@ -445,6 +463,115 @@ void known_equal_and_register_injection_gate() {
               status_profile_difference.field ==
                   "main.cop0.status_profile",
           "Status IM profile mismatch was absent from checkpoint reports");
+
+  const auto expect_count_compare_difference = [&](const auto& mutate,
+                                                  const char* field,
+                                                  const char* message) {
+    pcosim::Protocol protocol;
+    pcpu::CpuState left(pcpu::CoreId::Main);
+    pcpu::CpuState right(left);
+    pcpu::CpuState left_me(pcpu::CoreId::MediaEngine);
+    pcpu::CpuState right_me(left_me);
+    mutate(right);
+    static_cast<void>(protocol.submit(
+        pcosim::Engine::Interpreter,
+        pcosim::make_checkpoint(0U, 0U, left, left_me, latch_left_memory)));
+    const auto difference = protocol.submit(
+        pcosim::Engine::Compiled,
+        pcosim::make_checkpoint(0U, 0U, right, right_me, latch_right_memory));
+    require(difference.kind == pcosim::DifferenceKind::CpuField &&
+                difference.field == field,
+            message);
+  };
+  expect_count_compare_difference(
+      [](auto& state) {
+        state.cop0.count_compare_profile =
+            pcpu::Cop0CountCompareProfile::InterruptManInit;
+      },
+      "main.cop0.count_compare_profile",
+      "Count/Compare profile mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.count_epoch_valid = true; },
+      "main.cop0.count_epoch_valid",
+      "Count epoch validity mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.count_epoch_value = 1U; },
+      "main.cop0.count_epoch_value",
+      "Count epoch value mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.count_epoch_active_cycle = 1U; },
+      "main.cop0.count_epoch_active_cycle",
+      "Count epoch active-cycle mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.count_epoch_phase_numerator = 1U; },
+      "main.cop0.count_epoch_phase_numerator",
+      "Count epoch phase mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.compare_valid = true; },
+      "main.cop0.compare_valid",
+      "Compare validity mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.compare = 1U; },
+      "main.cop0.compare",
+      "Compare value mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.timer_pending_valid = true; },
+      "main.cop0.timer_pending_valid",
+      "timer pending validity mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.timer_pending = true; },
+      "main.cop0.timer_pending",
+      "timer pending value mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.timer_deadline_valid = true; },
+      "main.cop0.timer_deadline_valid",
+      "timer deadline validity mismatch was absent from checkpoint reports");
+  expect_count_compare_difference(
+      [](auto& state) { state.cop0.timer_deadline_active_cycle = 1U; },
+      "main.cop0.timer_deadline_active_cycle",
+      "timer deadline value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control12_protocol;
+  pcpu::CpuState control12_left(pcpu::CoreId::Main);
+  pcpu::CpuState control12_right(control12_left);
+  pcpu::CpuState control12_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control12_right_me(control12_left_me);
+  control12_left.cop0.control12 = 0x8802a720U;
+  control12_left.cop0.control12_valid = true;
+  control12_right.cop0.control12 = 0x8802a724U;
+  control12_right.cop0.control12_valid = true;
+  static_cast<void>(control12_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control12_left, control12_left_me,
+                              latch_left_memory)));
+  const auto control12_difference = control12_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control12_right, control12_right_me,
+                              latch_right_memory));
+  require(control12_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control12_difference.field == "main.cop0.control12",
+          "InterruptMan control12 value mismatch was absent from checkpoint reports");
+
+  pcosim::Protocol control16_protocol;
+  pcpu::CpuState control16_left(pcpu::CoreId::Main);
+  pcpu::CpuState control16_right(control16_left);
+  pcpu::CpuState control16_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState control16_right_me(control16_left_me);
+  control16_left.cop0.control16 = 0x8804b7dcU;
+  control16_left.cop0.control16_valid = true;
+  control16_right.cop0.control16 = 0x8804b7e0U;
+  control16_right.cop0.control16_valid = true;
+  static_cast<void>(control16_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, control16_left, control16_left_me,
+                              latch_left_memory)));
+  const auto control16_difference = control16_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, control16_right, control16_right_me,
+                              latch_right_memory));
+  require(control16_difference.kind == pcosim::DifferenceKind::CpuField &&
+              control16_difference.field == "main.cop0.control16",
+          "InterruptMan control16 value mismatch was absent from checkpoint reports");
 
   pcosim::Protocol control14_protocol;
   pcpu::CpuState control14_left(pcpu::CoreId::Main);

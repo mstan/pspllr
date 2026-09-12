@@ -271,6 +271,15 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-status-im-profile": self.manifest([image], extra=[
                     'status_im_profile "interruptman-main-cp0-status-im-v1"',
                     'status_im_profile "interruptman-main-cp0-status-im-v1"']),
+                "unknown-count-compare-profile": self.manifest([image], extra=[
+                    'count_compare_profile "unmeasured"']),
+                "empty-count-compare-profile": self.manifest([image], extra=[
+                    'count_compare_profile ""']),
+                "trailing-count-compare-profile": self.manifest([image], extra=[
+                    'count_compare_profile "interruptman-main-count-compare-functional-v1" trailing']),
+                "duplicate-count-compare-profile": self.manifest([image], extra=[
+                    'count_compare_profile "interruptman-main-count-compare-functional-v1"',
+                    'count_compare_profile "interruptman-main-count-compare-functional-v1"']),
                 "duplicate-intc-init-profile": self.manifest([image], extra=[
                     'intc_init_profile "interruptman-01g-intc-init-v1"',
                     'intc_init_profile "interruptman-01g-intc-init-v1"']),
@@ -634,6 +643,52 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 1, completed.stderr)
                     report = json.loads((output / "last_run_report.json").read_bytes())
                     self.assertEqual(report["stop_reason"], "input_rejected")
+
+
+    def test_count_compare_profile_executes_compare_write_and_reports_state(self) -> None:
+        payload = guest_words(
+            0x24020010,  # addiu v0,zero,0x10
+            0x40825800,  # mtc0 v0,Compare
+            0x00000000,
+        )
+        count_profile = "psp-1000-main-active-count-functional-v1"
+        count_compare_profile = "interruptman-main-count-compare-functional-v1"
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "count-compare.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest, "count-compare.bin")
+            records = [
+                f'count_clock "{count_profile}" 0 "synthetic test epoch, not reset"',
+                f'count_compare_profile "{count_compare_profile}"',
+                'stop_before 0x08000008 "after Compare write"',
+            ]
+            completed, output = self.invoke(root, self.manifest([image], extra=records), 8)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            cop0 = report["main"]["cop0"]
+            self.assertEqual(report["stop_reason"], "stop_before")
+            self.assertEqual(report["retired_instructions"], 2)
+            self.assertEqual(report["count_compare_profile"], count_compare_profile)
+            self.assertIn("timer pending unknown", report["count_compare_evidence"])
+            self.assertEqual(cop0["count_compare_profile"], count_compare_profile)
+            self.assertTrue(cop0["count_epoch_valid"])
+            self.assertEqual(cop0["compare"], "0x00000010")
+            self.assertTrue(cop0["compare_valid"])
+            self.assertTrue(cop0["timer_pending_valid"])
+            self.assertFalse(cop0["timer_pending"])
+            self.assertTrue(cop0["timer_deadline_valid"])
+            self.assertEqual(cop0["timer_deadline_active_cycle"], 16)
+            self.assertTrue(report["main"]["cop0"]["cause_effective_known"])
+
+            missing_clock, missing_output = self.invoke(
+                root,
+                self.manifest([image], extra=[
+                    f'count_compare_profile "{count_compare_profile}"']),
+                1, output=root / "missing-clock")
+            self.assertEqual(missing_clock.returncode, 1, missing_clock.stderr)
+            missing_report = json.loads(
+                (missing_output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(missing_report["stop_reason"], "input_rejected")
 
     def test_config_read_requires_explicit_seed(self) -> None:
         payload = guest_words(0x40088000, 0)
@@ -1271,6 +1326,10 @@ class BootRuntimeTests(unittest.TestCase):
             default_report = json.loads((default_output / "last_run_report.json").read_text(encoding="utf-8"))
             self.assertEqual(default_report["stop_reason"], "memory_access_rejected")
             self.assertEqual(default_report["first_failure"]["word"], "0xad090004")
+            stores = [a for t in default_report["trace"] for a in t["accesses"]
+                      if a["kind"] == "store" and a["address"] == "0xbc100004"]
+            self.assertEqual([(store["value"], store["accepted"]) for store in stores],
+                             [("0xffffffff", False)])
             for key in ("nmi_init_profile", "nmi_init_evidence", "nmi_pending_valid",
                         "nmi_pending_mask", "nmi_ack_count"):
                 self.assertNotIn(key, default_report)
@@ -1782,6 +1841,109 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual((output / 'last_run_report.json').read_bytes(), raw_report)
                 self.assertEqual((root / 'signature.bin').read_bytes(), payload)
 
+    def test_rejected_command15_reports_physical_input_without_dma(self) -> None:
+        # The report must retain programmed registers even though no command
+        # started. Changing one byte must change the captured bytes and digest.
+        for source_address in (RAM_BASE + 0x2000, 0x09fffffc):
+            for salt in (0, 1):
+                with self.subTest(source=source_address, salt=salt), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    words = guest_words(
+                        0x3C0EBDE0, 0x240F000F, 0xADCF0010,
+                        0x3C0F0000 | (source_address >> 16),
+                        0x35EF0000 | (source_address & 0xffff),
+                        0xADCF002C, 0xADCF0030, 0x240F0001, 0xADCF000C)
+                    code = words + bytes(0x200 - len(words))
+                    code_hash, code_size = self.write_image(root, 'code.bin', code)
+                    wrapped = b'~PSP' + bytes(380)
+                    wrapped_hash, wrapped_size = self.write_image(root, 'wrapped.bin', wrapped)
+                    data = bytes([salt]) + bytes(range(1, 28))
+                    data_hash, data_size = self.write_image(root, 'data.bin', data)
+                    images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                              self.image_record(RAM_BASE + 0x1000, wrapped_size, wrapped_hash, 'wrapped.bin')
+                              .replace('image ', 'personalized_image ', 1),
+                              self.image_record(RAM_BASE + 0x2000, data_size, data_hash, 'data.bin')]
+                    seed = (f'personalization 00112233445566778899aabbccddeeff '
+                            f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                            '"synthetic CLI fixture; zero XORs from verified code image"')
+                    completed, output = self.invoke(root, self.manifest(images, extra=[seed,
+                        'kirk_runtime 7 "functional test latency" "initialized test interface"']), 30)
+                    self.assertEqual(completed.returncode, 2, completed.stderr)
+                    report = json.loads((output / 'last_run_report.json').read_bytes())
+                    self.assertEqual(report['stop_reason'], 'memory_access_rejected')
+                    kirk = report['kirk_runtime']
+                    self.assertEqual(kirk['programmed'], {
+                        'command': 15, 'source': f'0x{source_address:08x}',
+                        'destination': f'0x{source_address:08x}'})
+                    self.assertEqual(kirk['delivered_events'], 0)
+                    self.assertIsNone(kirk['state']['pending'])
+                    self.assertIsNone(kirk['last_completed_transaction'])
+                    captured = kirk['rejected_command15_input']
+                    if source_address == 0x09fffffc:
+                        self.assertIsNone(captured)  # 28-byte span crosses 01g RAM end.
+                    else:
+                        self.assertEqual(captured['size'], 28)
+                        self.assertEqual(captured['hex'], data.hex())
+                        self.assertEqual(captured['sha256'], hashlib.sha256(data).hexdigest())
+
+    def test_captured_command15_completes_once_and_binds_report(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            words = [0x3C0EBDE0, 0x240F000F, 0xADCF0010, 0x3C0F0800,
+                     0x35EF2000, 0xADCF002C, 0xADCF0030, 0x240F0001, 0xADCF000C,
+                     0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
+                     0x8DD20014, 0xADD00028,
+                     0x3C13A800, 0x36732000, 0x8E740000,
+                     0x240F0001, 0xADCF000C]
+            code = guest_words(*words) + bytes(0x200 - 4 * len(words))
+            code_hash, code_size = self.write_image(root, 'code.bin', code)
+            wrapped_hash, wrapped_size = self.write_image(root, 'wrapped.bin', b'~PSP' + bytes(380))
+            source = bytes(range(28))
+            result = bytes(reversed(source))
+            data_hash, data_size = self.write_image(root, 'data.bin', source)
+            tuple_hash, _ = self.write_image(root, 'tuple.bin', source + result)
+            images = [self.image_record(RAM_BASE, code_size, code_hash, 'code.bin'),
+                      self.image_record(RAM_BASE + 0x1000, wrapped_size, wrapped_hash, 'wrapped.bin')
+                      .replace('image ', 'personalized_image ', 1),
+                      self.image_record(RAM_BASE + 0x2000, data_size, data_hash, 'data.bin')]
+            seed = (f'personalization 00112233445566778899aabbccddeeff '
+                    f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+                    '"synthetic CLI fixture; zero XORs from code"')
+            capture = (f'kirk_cmd15_capture 7 0x08002000 0x08002000 {tuple_hash} "tuple.bin" '
+                       '"synthetic-test-only" "fixture; no hardware claim" "functional test cycles"')
+            manifest = self.manifest(images, extra=[seed,
+                'kirk_runtime 7 "functional cycles" "initialized test interface"', capture])
+            completed, output = self.invoke(root, manifest, 100)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_bytes())
+            self.assertEqual(report['stop_reason'], 'memory_access_rejected')
+            self.assertEqual(report['main']['gpr'][20], f'0x{int.from_bytes(result[:4], "little"):08x}')
+            kirk = report['kirk_runtime']
+            self.assertEqual(kirk['delivered_events'], 1)
+            self.assertIsNone(kirk['state']['pending'])
+            self.assertTrue(kirk['command15_capture']['consumed'])
+            transaction = kirk['last_completed_transaction']
+            self.assertEqual(transaction['command'], 15)
+            self.assertEqual(transaction['output_sha256'], hashlib.sha256(result).hexdigest())
+            self.assertEqual(transaction['captured_profile_identity'], 'synthetic-test-only')
+            self.assertEqual(transaction['captured_evidence_identity'], 'fixture; no hardware claim')
+            self.assertTrue(transaction['captured_seeded_state_identity'])
+            self.assertEqual(kirk['command15_capture']['seeded_state_identity'],
+                             transaction['captured_seeded_state_identity'])
+            self.assertIn('already consumed', report['trace'][-1]['accesses'][-1]['detail'])
+            for invalid in (manifest + capture + '\n', manifest.replace(tuple_hash, '0' * 64),
+                            manifest.replace('kirk_cmd15_capture 7 ', 'kirk_cmd15_capture 0 ')):
+                rejected, _ = self.invoke(root, invalid, 100)
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn('error', json.loads(rejected.stderr))
+            # Output protection must run before overwriting an input tuple.
+            alias_output = root / 'alias-output'
+            alias_output.mkdir()
+            os.link(root / 'tuple.bin', alias_output / 'last_run_report.json')
+            rejected, _ = self.invoke(root, manifest, 100, output=alias_output)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertEqual((root / 'tuple.bin').read_bytes(), source + result)
+
     def test_guest_static_kirk_dma_and_explicit_key_identity(self) -> None:
         # OpenSSL-generated synthetic vectors; no firmware inputs or keys.
         key = bytes.fromhex('00112233445566778899aabbccddeeff')
@@ -1946,6 +2108,51 @@ class BootRuntimeTests(unittest.TestCase):
         self.assertTrue(any(access["kind"] == "store" and access["address"] == "0xbfc00220" and
                             access["value"] == "0x12345678" and access["accepted"]
                             for access in accesses))
+
+    def test_memlmd_scratch_admits_only_guest_initialized_bytes(self) -> None:
+        scratch = ('boot_data_scratch 0xa00 0x164 '
+                   '"memlmd-01g-a00-guest-written-scratch-v1" '
+                   '"uOFW memlmd unsign A14 copy, A00 header and 164-byte cleanup"')
+        # Match the reached SB, then prove only that byte is readable. The
+        # adjacent byte remains unknown, despite sharing the backing word.
+        cases = {
+            "written-byte": (guest_words(0x3c08bfc0, 0x2409003d, 0xa1090a14, 0x910a0a14, 0), True, True),
+            "unknown-neighbor": (guest_words(0x3c08bfc0, 0x2409003d, 0xa1090a14, 0x910a0a15), True, False),
+            "unmapped-gap": (guest_words(0x3c08bfc0, 0x2409003d, 0xa1090800), True, False),
+            "default-off": (guest_words(0x3c08bfc0, 0x2409003d, 0xa1090a14), False, False),
+        }
+        for name, (payload, enabled, read_back) in cases.items():
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                digest, size = self.write_image(root, "image.bin", payload)
+                window_hash, window_size = self.write_image(root, "bootdata.bin", self.boot_data_window_payload())
+                extra = [self.boot_data_window_record(window_size, window_hash)]
+                if enabled:
+                    extra.append(scratch)
+                if read_back:
+                    extra.append(f'stop_before 0x{RAM_BASE + 16:08x} "scratch byte read back"')
+                completed, output = self.invoke(root, self.manifest([self.image_record(RAM_BASE, size, digest)], extra=extra), 30)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                if read_back:
+                    self.assertEqual(report["main"]["gpr"][10], "0x0000003d")
+                    self.assertFalse(report["boot_data_scratch"]["initial_bytes_known"])
+                    self.assertEqual(report["boot_data_scratch"]["size"], 0x164)
+                else:
+                    self.assertEqual(report["stop_reason"], "memory_access_rejected")
+                    self.assertEqual(report["main"]["gpr"][10], "0x00000000")
+
+    def test_memlmd_scratch_manifest_rejects_missing_window_or_wrong_extent(self) -> None:
+        declaration = ('boot_data_scratch 0xa00 0x164 '
+                       '"memlmd-01g-a00-guest-written-scratch-v1" "source evidence"')
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            images = [self.image_record(RAM_BASE, size, digest)]
+            for records in ([declaration], [declaration.replace("0x164", "0x165")], [declaration, declaration]):
+                completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                self.assertEqual(completed.returncode, 1)
+                self.assertIn("scratch", completed.stderr.lower())
 
     def test_boot_data_window_rejects_unconfigured_cached_fetch_and_llsc(self) -> None:
         boot_window = self.boot_data_window_payload()

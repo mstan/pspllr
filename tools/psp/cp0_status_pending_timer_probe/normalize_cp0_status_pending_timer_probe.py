@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Lossless normalizer for the CP0 Status pending timer probe."""
 import argparse
+import hashlib
 import importlib.util
 import json
 import pathlib
@@ -49,10 +50,15 @@ ROW_NAMES = {1: "reboot_noop_mtc0_a0_status", 2: "interruptman_init_im_0400", 3:
 def hex32(value):
     return f"0x{value & 0xFFFFFFFF:08X}"
 
-def ascii_digest(raw, name):
-    text = raw.decode("ascii")
+def ascii_digest(raw, name, structural_errors):
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        structural_errors.append(f"{name} is not ASCII SHA-256")
+        return raw.hex()
     if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
-        raise ValueError(f"{name} is not lowercase SHA-256")
+        structural_errors.append(f"{name} is not lowercase SHA-256")
+        return raw.hex()
     return text
 
 def observed_bits(cause):
@@ -65,13 +71,20 @@ def observed_bits(cause):
 def parse(data, manifest=None):
     if len(data) != EXPECTED_SIZE or EXPECTED_SIZE != BUILD.RECORD_SIZE_BYTES:
         raise ValueError(f"record size {len(data)} does not match expected {BUILD.RECORD_SIZE_BYTES}")
+    structural_errors = []
     fields = HEADER.unpack_from(data, 0)
     (magic, schema_version, payload_version, constants_version, source_raw, sequence_raw, profile_raw, module_uid, *header_words) = fields
-    if magic != b"PSPC0PT1" or schema_version != 1 or payload_version != BUILD.PAYLOAD_VERSION_NUMBER or constants_version != 1:
-        raise ValueError("record identity mismatch")
-    source_sha = ascii_digest(source_raw, "source_bundle_sha256")
-    sequence_sha = ascii_digest(sequence_raw, "sequence_words_sha256")
-    profile_sha = ascii_digest(profile_raw, "trace_profile_sha256")
+    if magic != b"PSPC0PT1":
+        structural_errors.append("record magic mismatch")
+    if schema_version != 1:
+        structural_errors.append("schema_version mismatch")
+    if payload_version != BUILD.PAYLOAD_VERSION_NUMBER:
+        structural_errors.append("payload_version mismatch")
+    if constants_version != 1:
+        structural_errors.append("constants_version mismatch")
+    source_sha = ascii_digest(source_raw, "source_bundle_sha256", structural_errors)
+    sequence_sha = ascii_digest(sequence_raw, "sequence_words_sha256", structural_errors)
+    profile_sha = ascii_digest(profile_raw, "trace_profile_sha256", structural_errors)
     header_names = [
         "row_count", "completed_rows", "fatal_stage", "completed_phase", "entry_irq", "entry_status",
         "entry_cause", "entry_compare", "entry_count0", "entry_count1", "preflight_count_delta",
@@ -83,10 +96,10 @@ def parse(data, manifest=None):
         "final_cause", "final_count", "final_compare", "temp_delta", "poll_after_deadline_delta",
         "poll_iteration_max", "preflight_count_sample_max", "orig_min_delta", "cause_ip_mask", "cause_ip7",
         "reboot_status_mask",
-    ]
-    record = dict(zip(header_names, header_words[:len(header_names)]))
+    ] + [f"reserved_{index}" for index in range(39)]
+    record = dict(zip(header_names, header_words))
     if record["row_count"] != BUILD.ROW_COUNT:
-        raise ValueError("row count mismatch")
+        structural_errors.append("row count mismatch")
     constants = {
         "temp_delta": BUILD.TEMP_DELTA,
         "poll_after_deadline_delta": BUILD.POLL_AFTER_DEADLINE_DELTA,
@@ -99,7 +112,7 @@ def parse(data, manifest=None):
     }
     for key, expected in constants.items():
         if record[key] != expected:
-            raise ValueError(f"constant {key} mismatch")
+            structural_errors.append(f"constant {key} mismatch")
     if manifest is not None:
         expected_manifest = {
             "schema": BUILD.SCHEMA,
@@ -114,7 +127,7 @@ def parse(data, manifest=None):
         }
         for key, value in expected_manifest.items():
             if manifest.get(key) != value:
-                raise ValueError(f"manifest {key} mismatch")
+                structural_errors.append(f"manifest {key} mismatch")
     row_names = [
         "form_id", "reserved0", "input_status", "input_cause", "input_count", "input_irq",
         "requested_status", "observed_status_0nop", "observed_cause_0nop", "observed_count_0nop",
@@ -133,10 +146,24 @@ def parse(data, manifest=None):
         out["cause_later_bits"] = observed_bits(row["observed_cause_later"])
         rows.append(out)
     record_size, end_magic = TAIL.unpack_from(data, offset)
-    if record_size != BUILD.RECORD_SIZE_BYTES or end_magic != END_MAGIC:
-        raise ValueError("record tail mismatch")
+    if record_size != BUILD.RECORD_SIZE_BYTES:
+        structural_errors.append("record_size tail mismatch")
+    if end_magic != END_MAGIC:
+        structural_errors.append("end_magic tail mismatch")
     out_record = {key: (value if key in ("row_count", "completed_rows", "fatal_stage", "completed_phase", "entry_irq", "final_irq") else hex32(value)) for key, value in record.items()}
     out_record["fatal_name"] = FATAL_NAMES.get(record["fatal_stage"], "unknown")
+    out_record["validation_flags"] = hex32(record["reserved_0"])
+    out_record["validation_flag_names"] = [
+        name for bit, name in [
+            (0x00000001, "module_uid_invalid"),
+            (0x00000002, "row_count_mismatch"),
+            (0x00000004, "tail_mismatch"),
+            (0x00000008, "final_irq_restore_mismatch"),
+            (0x00000010, "post_status_restore_mismatch"),
+            (0x00000020, "final_status_restore_mismatch"),
+            (0x00000040, "final_compare_restore_mismatch"),
+        ] if record["reserved_0"] & bit
+    ]
     out_record["entry_cause_bits"] = observed_bits(record["entry_cause"])
     out_record["first_pending_cause_bits"] = observed_bits(record["first_pending_cause"])
     out_record["post_compare_restore_cause_bits"] = observed_bits(record["post_compare_restore_cause"])
@@ -146,9 +173,12 @@ def parse(data, manifest=None):
     return {
         "schema": "psprecomp.cp0-status-pending-timer-probe.normalized.v1",
         "probe_id": BUILD.PROBE_ID,
-        "status": "lossless_structural_decode_observations_uninterpreted",
+        "status": "lossless_structural_decode_with_errors" if structural_errors else "lossless_structural_decode_observations_uninterpreted",
+        "structural_errors": structural_errors,
         "module_uid": hex32(module_uid),
         "record_size_bytes": record_size,
+        "raw_record_sha256": hashlib.sha256(data).hexdigest(),
+        "raw_record_hex": data.hex(),
         "source_bundle_sha256": source_sha,
         "sequence_words_sha256": sequence_sha,
         "trace_profile_sha256": profile_sha,

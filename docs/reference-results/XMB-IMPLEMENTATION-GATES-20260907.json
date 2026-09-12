@@ -1,273 +1,277 @@
 {
-  "schema": "psprecomp.xmb.implementation-gates.v1",
-  "date": "2026-09-08",
-  "basis": "Passed acceptance gates on current canonical interpreter boot; not effort, time, opcode coverage, or a percentage of all PSP hardware. Gate inventory may change with demonstrated dependencies. No aggregate effort percentage is defined.",
-  "anchor": {
-    "pc": "0x88023f00",
-    "instruction": "MTC0 zero,Count",
-    "retired": 13780433,
-    "completed_kirk_jobs": 32,
-    "source": "888dc66",
-    "cache8_integration": "beads-tud.20 closed; docs/reference-results/CACHE8-INTEGRATION-20260907.json",
-    "status_integration": "beads-tud.21; docs/reference-results/STATUS-IM-INTEGRATION-20260908.json"
-  },
-  "reference": "Jpcsp qualification-d-01..03: three XMB boots; 59 identical ordered observed firmware module entries; 468 common MMIO keys / 476 union; 28 handler groups. Earlier IPL accesses are not automatically requirements of PSPRecomp pre-kernel handoff.",
-  "excluded": [
-    "compilation coverage and performance",
-    "full cold-IPL implementation as a first-frame prerequisite",
-    "private hardware key extraction",
-    "unrelated hardware completeness",
-    "host reimplementation of firmware kernel services"
-  ],
-  "packages": [
-    {
-      "order": 6,
-      "work": "CPU, CP0 and cache",
-      "passed": 4,
-      "total": 5,
-      "percent": 80,
-      "next": "Reached Count write and required Compare/timer state, then CPU behavior actually reached through first XMB.",
-      "tracking": "beads-tud.29; beads-tud.21 and beads-tud.20 complete",
-      "gates": [
-        {
-          "passed_canonical": true,
-          "requirement": "Reached integer/control-flow firmware instructions execute through InterruptMan."
-        },
-        {
-          "passed_canonical": true,
-          "requirement": "Reached instruction/data cache operations have replayed hardware profiles."
-        },
-        {
-          "passed_canonical": true,
-          "requirement": "Reached Count, exception-control and CP0 storage profiles execute in canonical boot."
-        },
-        {
-          "passed_canonical": true,
-          "requirement": "InterruptMan Status mask/enable writes and their readback/hazard behavior execute.",
-          "evidence": "docs/reference-results/STATUS-IM-INTEGRATION-20260908.json"
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Remaining CPU/FPU/VFPU/cache operations actually reached through the first XMB frame execute faithfully."
-        }
-      ]
+    "schema": "psprecomp.xmb.implementation-gates.v1",
+    "date": "2026-09-11",
+    "basis": "Passed acceptance gates on current canonical interpreter boot; not effort, time, opcode coverage, or a percentage of all PSP hardware. Gate inventory may change with demonstrated dependencies. No aggregate effort percentage is defined.",
+    "anchor": {
+        "pc": "0x88000960",
+        "instruction": "CACHE 0x1b,-64(a0), effective0xbfc00a00",
+        "retired": 20647417,
+        "cycle": 21206019,
+        "completed_kirk_jobs": 73,
+        "source": "build-step7-review/boot-memlmd-scratch-01 and02; sparse guest-initialized scratch advances memlmd to cache helper; byte-identical reports SHA256017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652",
+        "step6_hardware_evidence": "docs/hardware-results/HW-CP0-STATUS-PENDING-TIMER-20260908.json",
+        "status_integration": "docs/reference-results/STATUS-IM-INTEGRATION-20260908.json",
+        "cache1b_enabled_latch_evidence": "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md",
+        "cache4_enabled_latch_evidence": "docs/hardware-results/HW-CACHE4-ENABLED-LATCH-V3-20260908.md"
     },
-    {
-      "order": 7,
-      "work": "Interrupts and timers",
-      "passed": 1,
-      "total": 4,
-      "percent": 25,
-      "next": "Connect INTC delivery, system timers and guest interrupt return.",
-      "tracking": "beads-tud.23",
-      "gates": [
+    "reference": "Jpcsp qualification-d-01..03: three XMB boots; 59 identical ordered observed firmware module entries; 468 common MMIO keys / 476 union; 28 handler groups. Earlier IPL accesses are not automatically requirements of PSPRecomp pre-kernel handoff.",
+    "excluded": [
+        "compilation coverage and performance",
+        "full cold-IPL implementation as a first-frame prerequisite",
+        "private hardware key extraction",
+        "unrelated hardware completeness",
+        "host reimplementation of firmware kernel services"
+    ],
+    "packages": [
         {
-          "passed_canonical": true,
-          "requirement": "Firmware initializes INTC banks and the runtime retains that state."
+            "order": 6,
+            "work": "CPU, CP0 and cache",
+            "passed": 5,
+            "total": 5,
+            "percent": 100,
+            "next": "Step 6 closed at the first post-Count/Compare interrupt-control frontier; newly reached interrupt-control and timer-delivery behavior is owned by Step 7.",
+            "tracking": "beads-tud.29; beads-tud.21 and beads-tud.20 complete",
+            "gates": [
+                {
+                    "passed_canonical": true,
+                    "requirement": "Reached integer/control-flow firmware instructions execute through InterruptMan."
+                },
+                {
+                    "passed_canonical": true,
+                    "requirement": "Reached instruction/data cache operations have replayed hardware profiles."
+                },
+                {
+                    "passed_canonical": true,
+                    "requirement": "Reached Count, exception-control and CP0 storage profiles execute in canonical boot."
+                },
+                {
+                    "passed_canonical": true,
+                    "requirement": "InterruptMan Status mask/enable writes and their readback/hazard behavior execute.",
+                    "evidence": "docs/reference-results/STATUS-IM-INTEGRATION-20260908.json"
+                },
+                {
+                    "passed_canonical": true,
+                    "requirement": "Canonical firmware executes the reached pending-timer Status forms, Count write, and Compare write without inventing an initial timer state.",
+                    "evidence": "HW-CP0-STATUS-PENDING-TIMER-20260908; build-recovery/boot-count-timer-root-05"
+                }
+            ]
         },
         {
-          "passed_canonical": false,
-          "requirement": "Required interrupt sources assert, mask, acknowledge and deliver through the guest handler."
+            "order": 7,
+            "work": "Interrupts and timers",
+            "passed": 1,
+            "total": 4,
+            "percent": 25,
+            "next": "Qualify reached CACHE1B BFC operand; integrate evidence-backed SystemTime epoch/rate; source/mask/ack and real firmware interrupt delivery/return.",
+            "tracking": "beads-tud.23",
+            "gates": [
+                {
+                    "passed_canonical": true,
+                    "requirement": "Firmware initializes INTC banks and the runtime retains that state."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Required interrupt sources assert, mask, acknowledge and deliver through the guest handler."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "SystemTime/Systimer deadlines and reached clock controls use the guest clock."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware returns from a delivered timer/device interrupt with correct CPU state."
+                }
+            ]
         },
         {
-          "passed_canonical": false,
-          "requirement": "SystemTime/Systimer deadlines and reached clock controls use the guest clock."
+            "order": 8,
+            "work": "Firmware ThreadMan",
+            "passed": 0,
+            "total": 4,
+            "percent": 0,
+            "next": "Run guest scheduling, context switches, waits and synchronization.",
+            "tracking": "beads-tud.24",
+            "gates": [
+                {
+                    "passed_canonical": false,
+                    "requirement": "sceThreadManager completes boot initialization and runs its idle thread."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware performs the first runnable-thread context switch."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Guest delay/wakeup behavior progresses through emulated timer interrupts."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Reached firmware semaphore/event/callback services operate without host ThreadMan replacement."
+                }
+            ]
         },
         {
-          "passed_canonical": false,
-          "requirement": "Firmware returns from a delivered timer/device interrupt with correct CPU state."
+            "order": 9,
+            "work": "Memory, DMA and system devices",
+            "passed": 2,
+            "total": 5,
+            "percent": 40,
+            "next": "KIRK15 exact captured tuple and sparse A00 scratch dependencies resolved; follow the next source-backed device/memory dependency from canonical boot.",
+            "tracking": "beads-tud.25",
+            "gates": [
+                {
+                    "passed_canonical": true,
+                    "requirement": "Reached RAM size/protection/startup and NMI acknowledgement profiles execute."
+                },
+                {
+                    "passed_canonical": true,
+                    "requirement": "Additional system-control/DDR/clock accesses required after the current handoff execute."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Reached DMAC/DMACplus and other bus masters preserve physical memory/cache visibility."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Reached syscon/GPIO/I2C/power/RTC exchanges complete with meaningful device state."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Resolve observed audio/WLAN/ME initialization requirements: implement required behavior or demonstrate a faithful idle/absent path."
+                }
+            ]
+        },
+        {
+            "order": 10,
+            "work": "Storage and configuration",
+            "passed": 0,
+            "total": 4,
+            "percent": 0,
+            "next": "Let firmware mount/read flash, registry and idstorage; model reached storage-controller initialization.",
+            "tracking": "beads-tud.26",
+            "gates": [
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware NAND/flash block reads provide the required page/spare/ECC/status behavior."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Guest filesystem drivers mount flash and read the next modules/assets."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware reads its flash1 registry and required idstorage configuration."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Required MemoryStick/UMD/ATA initialization and no-media behavior complete."
+                }
+            ]
+        },
+        {
+            "order": 11,
+            "work": "Init and the VSH module chain",
+            "passed": 1,
+            "total": 4,
+            "percent": 25,
+            "next": "Execute I/O and ModuleMgr startup, remaining kernel modules, PAF, VSH and shell plugins.",
+            "tracking": "beads-tud.10",
+            "gates": [
+                {
+                    "passed_canonical": true,
+                    "requirement": "Real SysMem/LoadCore and early kernel module code execute from authenticated inputs."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware I/O manager, ModuleMgr and Init complete their required startup path."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "The selected kernel module dependency chain links and starts through guest lifecycle code."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "PAF, VSH common GUI/util, vsh_module and required shell plugins start and read their assets."
+                }
+            ]
+        },
+        {
+            "order": 12,
+            "work": "GE rendering",
+            "passed": 0,
+            "total": 5,
+            "percent": 0,
+            "next": "Implement list execution, transfers, vertices, textures, rasterization and completion interrupts.",
+            "tracking": "beads-tud.27",
+            "gates": [
+                {
+                    "passed_canonical": false,
+                    "requirement": "Guest GE register setup, list fetch/stall/control flow execute."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Required EDRAM/VRAM transfers, formats and address behavior execute."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Required vertex transforms, texture sampling and primitive assembly execute."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Required raster, blend, depth/stencil and clipping operations draw into guest VRAM."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "FINISH/SIGNAL/completion and cache/bus visibility agree with guest waits."
+                }
+            ]
+        },
+        {
+            "order": 13,
+            "work": "Display and capture",
+            "passed": 0,
+            "total": 3,
+            "percent": 0,
+            "next": "Connect existing display helpers to canonical display/LCDC MMIO, vblank and GE output.",
+            "tracking": "beads-tud.28",
+            "gates": [
+                {
+                    "passed_canonical": false,
+                    "requirement": "Firmware display/LCDC configuration and framebuffer latching are connected to canonical boot."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Guest-time vblank and scanout consume the GE-rendered framebuffer."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "The canonical boot executable presents and saves that framebuffer with execution provenance."
+                }
+            ]
+        },
+        {
+            "order": 14,
+            "work": "Repeatable PSPRecomp XMB",
+            "passed": 0,
+            "total": 3,
+            "percent": 0,
+            "next": "Deliver the one-command real-firmware image and repeatability report.",
+            "tracking": "beads-fv2s",
+            "gates": [
+                {
+                    "passed_canonical": false,
+                    "requirement": "A saved canonical PSPRecomp frame visibly contains the recognizable XMB menu."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "Three canonical repetitions reproduce the defined firmware/frame checkpoint."
+                },
+                {
+                    "passed_canonical": false,
+                    "requirement": "One documented PSPRecomp command displays the frame and saves image plus report."
+                }
+            ]
         }
-      ]
-    },
-    {
-      "order": 8,
-      "work": "Firmware ThreadMan",
-      "passed": 0,
-      "total": 4,
-      "percent": 0,
-      "next": "Run guest scheduling, context switches, waits and synchronization.",
-      "tracking": "beads-tud.24",
-      "gates": [
-        {
-          "passed_canonical": false,
-          "requirement": "sceThreadManager completes boot initialization and runs its idle thread."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Firmware performs the first runnable-thread context switch."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Guest delay/wakeup behavior progresses through emulated timer interrupts."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Reached firmware semaphore/event/callback services operate without host ThreadMan replacement."
-        }
-      ]
-    },
-    {
-      "order": 9,
-      "work": "Memory, DMA and system devices",
-      "passed": 1,
-      "total": 5,
-      "percent": 20,
-      "next": "Extend RAM/DDR and DMA behavior; supply reached syscon, GPIO, I2C, RTC and secondary-processor behavior.",
-      "tracking": "beads-tud.25",
-      "gates": [
-        {
-          "passed_canonical": true,
-          "requirement": "Reached RAM size/protection/startup and NMI acknowledgement profiles execute."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Additional system-control/DDR/clock accesses required after the current handoff execute."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Reached DMAC/DMACplus and other bus masters preserve physical memory/cache visibility."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Reached syscon/GPIO/I2C/power/RTC exchanges complete with meaningful device state."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Resolve observed audio/WLAN/ME initialization requirements: implement required behavior or demonstrate a faithful idle/absent path."
-        }
-      ]
-    },
-    {
-      "order": 10,
-      "work": "Storage and configuration",
-      "passed": 0,
-      "total": 4,
-      "percent": 0,
-      "next": "Let firmware mount/read flash, registry and idstorage; model reached storage-controller initialization.",
-      "tracking": "beads-tud.26",
-      "gates": [
-        {
-          "passed_canonical": false,
-          "requirement": "Firmware NAND/flash block reads provide the required page/spare/ECC/status behavior."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Guest filesystem drivers mount flash and read the next modules/assets."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Firmware reads its flash1 registry and required idstorage configuration."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Required MemoryStick/UMD/ATA initialization and no-media behavior complete."
-        }
-      ]
-    },
-    {
-      "order": 11,
-      "work": "Init and the VSH module chain",
-      "passed": 1,
-      "total": 4,
-      "percent": 25,
-      "next": "Execute I/O and ModuleMgr startup, remaining kernel modules, PAF, VSH and shell plugins.",
-      "tracking": "beads-tud.10",
-      "gates": [
-        {
-          "passed_canonical": true,
-          "requirement": "Real SysMem/LoadCore and early kernel module code execute from authenticated inputs."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Firmware I/O manager, ModuleMgr and Init complete their required startup path."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "The selected kernel module dependency chain links and starts through guest lifecycle code."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "PAF, VSH common GUI/util, vsh_module and required shell plugins start and read their assets."
-        }
-      ]
-    },
-    {
-      "order": 12,
-      "work": "GE rendering",
-      "passed": 0,
-      "total": 5,
-      "percent": 0,
-      "next": "Implement list execution, transfers, vertices, textures, rasterization and completion interrupts.",
-      "tracking": "beads-tud.27",
-      "gates": [
-        {
-          "passed_canonical": false,
-          "requirement": "Guest GE register setup, list fetch/stall/control flow execute."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Required EDRAM/VRAM transfers, formats and address behavior execute."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Required vertex transforms, texture sampling and primitive assembly execute."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Required raster, blend, depth/stencil and clipping operations draw into guest VRAM."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "FINISH/SIGNAL/completion and cache/bus visibility agree with guest waits."
-        }
-      ]
-    },
-    {
-      "order": 13,
-      "work": "Display and capture",
-      "passed": 0,
-      "total": 3,
-      "percent": 0,
-      "next": "Connect existing display helpers to canonical display/LCDC MMIO, vblank and GE output.",
-      "tracking": "beads-tud.28",
-      "gates": [
-        {
-          "passed_canonical": false,
-          "requirement": "Firmware display/LCDC configuration and framebuffer latching are connected to canonical boot."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Guest-time vblank and scanout consume the GE-rendered framebuffer."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "The canonical boot executable presents and saves that framebuffer with execution provenance."
-        }
-      ]
-    },
-    {
-      "order": 14,
-      "work": "Repeatable PSPRecomp XMB",
-      "passed": 0,
-      "total": 3,
-      "percent": 0,
-      "next": "Deliver the one-command real-firmware image and repeatability report.",
-      "tracking": "beads-fv2s",
-      "gates": [
-        {
-          "passed_canonical": false,
-          "requirement": "A saved canonical PSPRecomp frame visibly contains the recognizable XMB menu."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "Three canonical repetitions reproduce the defined firmware/frame checkpoint."
-        },
-        {
-          "passed_canonical": false,
-          "requirement": "One documented PSPRecomp command displays the frame and saves image plus report."
-        }
-      ]
-    }
-  ],
-  "authoritative_plan": "PLAN.md"
+    ],
+    "authoritative_plan": "PLAN.md"
 }

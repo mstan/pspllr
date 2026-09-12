@@ -33,6 +33,10 @@ param(
     [string]$Cache1bProfile = "",
     [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
     [string]$NmiInitProfile = "",
+    [ValidateSet("", "memlmd-01g-bus-clock-storage-v1")]
+    [string]$BusClockProfile = "",
+    [string]$BusClockSeed = "",
+    [string]$BusClockEvidence = "",
     [ValidateSet("", "psp-1000-main-active-count-functional-v1")]
     [string]$CountClockProfile = "",
     [string]$CountSeed = "",
@@ -43,6 +47,16 @@ param(
     [string]$ExceptionControlProfile = "",
     [ValidateSet("", "interruptman-01g-intc-init-v1")]
     [string]$IntcInitProfile = "",
+    [ValidateSet("", "interruptman-01g-systemtime-init-v1")]
+    [string]$SystemTimeInitProfile = "",
+    [ValidateSet("", "systimer0-01g-timer0-init-prefix-v2", "systimer0-01g-timer0-init-prefix-read-v3")]
+    [string]$Systimer0InitProfile = "",
+    [ValidateSet("", "systimer1-01g-timer1-init-prefix-read-v1")]
+    [string]$Systimer1InitProfile = "",
+    [ValidateSet("", "systimer2-01g-timer2-init-prefix-read-v1")]
+    [string]$Systimer2InitProfile = "",
+    [ValidateSet("", "systimer3-01g-timer3-init-prefix-read-v1")]
+    [string]$Systimer3InitProfile = "",
     [ValidateSet("", "interruptman-main-cop0-init-v1")]
     [string]$InterruptControlProfile = "",
     [ValidateSet("", "interruptman-main-cp0-status-im-v1")]
@@ -53,9 +67,13 @@ param(
     [string]$BootDataWindow = "",
     [string]$BootDataProfile = "",
     [string]$BootDataEvidence = "",
+    [ValidateSet("", "memlmd-01g-a00-guest-written-scratch-v1")]
+    [string]$BootDataScratchProfile = "",
+    [string]$BootDataScratchEvidence = "",
     [string]$KirkStaticKeys = "",
     [string]$KirkStaticProfile = "",
-    [string]$KirkStaticEvidence = ""
+    [string]$KirkStaticEvidence = "",
+    [string]$KirkCmd15Profile = ""
 )
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -109,6 +127,9 @@ if ($null -ne $KirkLatencyCycles) {
 if (-not [string]::IsNullOrWhiteSpace($ModuleInputRoot)) {
     $argsList += @("--module-input-root", [IO.Path]::GetFullPath($ModuleInputRoot))
 }
+if ($KirkCmd15Profile) {
+    $argsList += @("--kirk-cmd15-profile", [IO.Path]::GetFullPath($KirkCmd15Profile))
+}
 if ($KirkStaticKeys -or $KirkStaticProfile -or $KirkStaticEvidence) {
     if (-not ($KirkStaticKeys -and $KirkStaticProfile -and $KirkStaticEvidence)) {
         throw "KirkStaticKeys, KirkStaticProfile, and KirkStaticEvidence must be supplied together."
@@ -124,6 +145,13 @@ if ($BootDataWindow -or $BootDataProfile -or $BootDataEvidence) {
     $argsList += @("--boot-data-window", [IO.Path]::GetFullPath($BootDataWindow),
                    "--boot-data-profile", $BootDataProfile,
                    "--boot-data-evidence", $BootDataEvidence)
+}
+if ($BootDataScratchProfile -or $BootDataScratchEvidence) {
+    if (-not ($BootDataScratchProfile -and $BootDataScratchEvidence -and $BootDataWindow)) {
+        throw "BootDataScratchProfile and BootDataScratchEvidence require BootDataWindow."
+    }
+    $argsList += @("--boot-data-scratch-profile", $BootDataScratchProfile,
+                   "--boot-data-scratch-evidence", $BootDataScratchEvidence)
 }
 if (-not [string]::IsNullOrWhiteSpace($ConfigSeed)) {
     $argsList += @("--config-seed", $ConfigSeed)
@@ -161,6 +189,14 @@ if (-not [string]::IsNullOrWhiteSpace($Cache1bProfile)) {
 if (-not [string]::IsNullOrWhiteSpace($NmiInitProfile)) {
     $argsList += @("--nmi-init-profile", $NmiInitProfile)
 }
+if ($BusClockProfile -or $BusClockSeed -or $BusClockEvidence) {
+    if (-not ($BusClockProfile -and $BusClockSeed -and $BusClockEvidence)) {
+        throw "BusClockProfile, BusClockSeed, and BusClockEvidence must be supplied together."
+    }
+    $argsList += @("--bus-clock-profile", $BusClockProfile,
+                   "--bus-clock-seed", $BusClockSeed,
+                   "--bus-clock-evidence", $BusClockEvidence)
+}
 if (-not [string]::IsNullOrWhiteSpace($Cache18Profile)) {
     $argsList += @("--cache18-profile", $Cache18Profile)
 }
@@ -180,6 +216,21 @@ if (-not [string]::IsNullOrWhiteSpace($ExceptionControlProfile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($IntcInitProfile)) {
     $argsList += @("--intc-init-profile", $IntcInitProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($SystemTimeInitProfile)) {
+    $argsList += @("--system-time-init-profile", $SystemTimeInitProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Systimer0InitProfile)) {
+    $argsList += @("--systimer0-init-profile", $Systimer0InitProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Systimer1InitProfile)) {
+    $argsList += @("--systimer1-init-profile", $Systimer1InitProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Systimer2InitProfile)) {
+    $argsList += @("--systimer2-init-profile", $Systimer2InitProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Systimer3InitProfile)) {
+    $argsList += @("--systimer3-init-profile", $Systimer3InitProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($InterruptControlProfile)) {
     $argsList += @("--interrupt-control-profile", $InterruptControlProfile)

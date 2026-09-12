@@ -1109,19 +1109,6 @@ StepResult Interpreter::execute_fetched(
                        "hardware-qualified under HW-CP0-001",
                        decoded.diagnostic);
         }
-        const auto effective_cause = cop0_effective_cause(state.cop0);
-        if (!effective_cause.has_value()) {
-          return fault(state, FaultKind::UnimplementedInstruction, word,
-                       state.pc,
-                       "MTC0 Status cannot prove absent Cause.IP bits because CP0 timer pending state is unknown",
-                       decoded.diagnostic);
-        }
-        if ((*effective_cause & kInterruptPendingMask) != 0U) {
-          return fault(state, FaultKind::UnimplementedInstruction, word,
-                       state.pc,
-                       "MTC0 Status with pending effective Cause.IP bits is not hardware-qualified under HW-CP0-001/HW-IRQ-002",
-                       decoded.diagnostic);
-        }
         if ((old_status & kKsuMask) != 0U ||
             (requested & kKsuMask) != 0U) {
           const char* const message =
@@ -1138,15 +1125,44 @@ StepResult Interpreter::execute_fetched(
         }
 
         constexpr std::uint32_t kStatusImMask = 0x0000ff00U;
+        constexpr std::uint32_t kStatusIm1 = 0x00000200U;
         constexpr std::uint32_t kStatusIm2 = 0x00000400U;
         constexpr std::uint32_t kStatusIm7 = 0x00008000U;
         const bool reboot_mask_write =
             requested == (old_status & kRebootStatusMask);
         const bool im_init_request =
             requested == ((old_status & ~kStatusImMask) | kStatusIm2);
-        const bool im_enable_request =
+        const auto im_or_bits = requested & ~old_status;
+        const bool im_thread_enable_request =
+            requested == (old_status | kStatusIm1) &&
+            im_or_bits == kStatusIm1;
+        const bool im_timer_enable_request =
             requested == (old_status | kStatusIm7) &&
             (old_status & kStatusIm2) != 0U;
+        const bool im_enable_request =
+            im_thread_enable_request || im_timer_enable_request;
+        const bool status_noop_write = requested == old_status;
+        const auto effective_cause = cop0_effective_cause(state.cop0);
+        const bool pending_timer_status_im_form =
+            !effective_cause.has_value() && status_im_profile_enabled(state) &&
+            count_compare_profile_enabled(state) && state.interrupt_control_valid &&
+            !state.interrupt_control_enabled &&
+            (status_noop_write || im_init_request || im_thread_enable_request ||
+             im_timer_enable_request);
+        if (!effective_cause.has_value() && !pending_timer_status_im_form) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status cannot prove absent Cause.IP bits because CP0 timer pending state is unknown",
+                       decoded.diagnostic);
+        }
+        if (effective_cause.has_value() &&
+            (*effective_cause & kInterruptPendingMask) != 0U) {
+          return fault(state, FaultKind::UnimplementedInstruction, word,
+                       state.pc,
+                       "MTC0 Status with pending effective Cause.IP bits is not hardware-qualified under HW-CP0-001/HW-IRQ-002",
+                       decoded.diagnostic);
+        }
+
         bool im_profile_write = false;
         if (!reboot_mask_write && status_im_profile_enabled(state) &&
             (im_init_request || im_enable_request)) {
@@ -1175,7 +1191,8 @@ StepResult Interpreter::execute_fetched(
                   ? "MTC0 Status request is outside the qualified reboot-mask "
                     "form Status := old & 0xffbffff9 or the opt-in "
                     "InterruptMan IM forms Status := (old & 0xffff00ff) | "
-                    "0x400 / old | 0x8000; broader Status writes remain open"
+                    "0x400 / old | 0x200 / old | 0x8000; broader Status "
+                    "writes remain open"
                   : "MTC0 Status request is outside the qualified reboot-mask "
                     "form Status := old & 0xffbffff9; HW-CP0-001 remains "
                     "open for broader writes";
@@ -1296,15 +1313,17 @@ StepResult Interpreter::execute_fetched(
     case allegrex::InstructionId::kCtc0: {
       // Control index 13 remains the firmware-owned interrupt-context latch.
       // The opt-in ExceptionMan COP0 init profile additionally admits only
-      // the bounded startup writes to control indices 9, 18, and zero control
+      // the bounded startup writes to control index 8 and indices 9, 18, and zero control
       // index 25, plus CFC0 25 after the zero latch is valid. The separate
-      // InterruptMan COP0 init profile admits only value-form startup writes
-      // to control14/control15. Reset values, write masks, readback, interrupt
-      // stack switching, hazards, and other control indices fail closed.
+      // InterruptMan COP0 init profile admits firmware-owned control12 syscall-table
+      // and control16 TCB pointer storage plus value-form startup writes to
+      // control14/control15.
+      // Reset values, write masks, hazards, and other control indices fail closed.
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
       const auto control_index =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
-      if ((control_index == 14U || control_index == 15U) &&
+      if ((control_index == 12U || control_index == 14U || control_index == 15U ||
+           control_index == 16U) &&
           interrupt_control_profile_enabled(state)) {
         const auto guard = reject_interruptman_control_guard(
             state, word, decoded.diagnostic,
@@ -1312,12 +1331,39 @@ StepResult Interpreter::execute_fetched(
         if (guard.status == StepStatus::Faulted) return guard;
         const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
         if (id == allegrex::InstructionId::kCfc0) {
-          return fault_exception_control_profile(
-              state, word, decoded.diagnostic,
-              "CFC0 control 14/15 reads are not qualified by the InterruptMan init profile");
+          if (control_index != 12U && control_index != 16U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CFC0 control 14/15 reads are not qualified by the InterruptMan init profile");
+          }
+          if (control_index == 12U && !state.cop0.control12_valid) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CFC0 control 12 requires a prior valid InterruptMan syscall-table write");
+          }
+          if (control_index == 16U && !state.cop0.control16_valid) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CFC0 control 16 requires a prior valid InterruptMan TCB write");
+          }
+          state.write_gpr(gpr, control_index == 12U ? state.cop0.control12
+                                                     : state.cop0.control16);
+          linear_advance(state, old_next_pc);
+          break;
         }
         const auto requested = state.read_gpr(gpr);
-        if (control_index == 14U) {
+        if (control_index == 12U) {
+          state.cop0.control12 = requested;
+          state.cop0.control12_valid = true;
+        } else if (control_index == 16U) {
+          if (!aligned_word_pointer(requested)) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 16 admits only nonzero word-aligned ThreadMan TCB pointers");
+          }
+          state.cop0.control16 = requested;
+          state.cop0.control16_valid = true;
+        } else if (control_index == 14U) {
           if (!aligned_word_pointer(requested)) {
             return fault_exception_control_profile(
                 state, word, decoded.diagnostic,
@@ -1366,7 +1412,11 @@ StepResult Interpreter::execute_fetched(
                      decoded.diagnostic);
       }
       if (id == allegrex::InstructionId::kCfc0) {
-        if (control_index == 25U) {
+        if (control_index == 8U) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "CFC0 control 8 readback is not qualified by the ExceptionMan init profile");
+        } else if (control_index == 25U) {
           if (!state.cop0.control25_valid || state.cop0.control25 != 0U) {
             return fault_exception_control_profile(
                 state, word, decoded.diagnostic,
@@ -1384,7 +1434,15 @@ StepResult Interpreter::execute_fetched(
         }
       } else {
         const auto requested = state.read_gpr(gpr);
-        if (control_index == 25U) {
+        if (control_index == 8U) {
+          if (requested != 0U) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 8 admits only the reached zero exception-table write");
+          }
+          state.cop0.control8 = 0U;
+          state.cop0.control8_valid = true;
+        } else if (control_index == 25U) {
           if (requested != 0U) {
             return fault_exception_control_profile(
                 state, word, decoded.diagnostic,

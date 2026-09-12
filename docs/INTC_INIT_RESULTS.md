@@ -118,3 +118,13 @@ branches; the preserved off frontier passes in 29.79 seconds. All 88 current
 active registrations are covered. The single manual evidence matrix remains
 disabled. Source policy checks pass and the tested native hash is unchanged.
 See `build-recovery/intc-root-validation.json` and `intc-root-full-build.log`.
+
+## Reached follow-on enable chain
+
+The post-CACHE4 root reproduces these literal Main-kernel, disabled-latch writes
+to `+0x08`: `0x2000000f` (initial state), `0x2008000f` (first enable and one
+idempotent reassertion), then `0x2048000f` (follow-on enable). The endpoint
+records only these observed transitions and their exact reassertions. Root 18
+then stops at the next distinct value `0x20c8000f` at `0x88023dc0`, after
+18,271,593 instructions / 18,745,219 cycles. This trace is firmware-path
+evidence, not a general INTC bitmask or interrupt-delivery claim.

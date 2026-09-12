@@ -9,7 +9,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace psprecomp::cpu {
@@ -116,11 +118,32 @@ constexpr std::uint32_t kVramLinearMirrorPhysicalBase = 0x04400000U;
 constexpr std::uint32_t kPostIplBootDataWindowPhysicalBase = 0x1FC00000U;
 constexpr std::uint32_t kPostIplBootDataWindowMinimumReachedExtent = 0x400U;
 constexpr std::uint32_t kPostIplBootDataWindowMaximumExtent = 4U * 1024U * 1024U;
+constexpr std::uint32_t kPostIplMemlmdA00ScratchOffset = 0xA00U;
+constexpr std::uint32_t kPostIplMemlmdA00ScratchSize = 0x164U;
+
+struct PostIplBootDataScratchRangeConfig final {
+  std::uint32_t offset{};
+  std::uint32_t size{};
+  std::string profile_identity;
+  std::string evidence_identity;
+};
 
 struct PostIplBootDataWindowConfig final {
+  PostIplBootDataWindowConfig() = default;
+  PostIplBootDataWindowConfig(
+      std::vector<std::uint8_t> initial_bytes_in,
+      std::string profile_identity_in, std::string evidence_identity_in,
+      std::optional<PostIplBootDataScratchRangeConfig> writable_scratch_in =
+          std::nullopt)
+      : initial_bytes(std::move(initial_bytes_in)),
+        profile_identity(std::move(profile_identity_in)),
+        evidence_identity(std::move(evidence_identity_in)),
+        writable_scratch(std::move(writable_scratch_in)) {}
+
   std::vector<std::uint8_t> initial_bytes;
   std::string profile_identity;
   std::string evidence_identity;
+  std::optional<PostIplBootDataScratchRangeConfig> writable_scratch;
 };
 
 struct CacheGeometry final {
@@ -303,6 +326,8 @@ enum class CacheOperation : std::uint8_t {
   InstructionInvalidate,
 };
 
+enum class DeviceDmaSpanKind : std::uint8_t { Read, Write };
+
 enum class CpuReadKind : std::uint8_t { Data, Instruction };
 
 class MachineMemory final : public cpu::Memory {
@@ -448,7 +473,8 @@ class MachineMemory final : public cpu::Memory {
   [[nodiscard]] bool device_dma_span_supported(
       std::uint32_t physical_address, std::uint32_t size,
       cpu::MemoryFault& fault,
-      DeviceBusMaster master = DeviceBusMaster::Generic) const;
+      DeviceBusMaster master = DeviceBusMaster::Generic,
+      DeviceDmaSpanKind span_kind = DeviceDmaSpanKind::Read) const;
 
   [[nodiscard]] const std::vector<std::uint8_t>& physical_ram() const noexcept;
   [[nodiscard]] const std::vector<std::uint8_t>& physical_vram() const noexcept;

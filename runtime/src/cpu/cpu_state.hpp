@@ -69,7 +69,9 @@ struct Cop0State final {
   // MTC0 Status writes outside the reboot-mask path are admitted only by the
   // opt-in Status IM profile. The profile models the firmware-owned
   // InterruptMan IM-byte initialization forms measured on PSP-1000 hardware:
-  // Status := (old & 0xffff00ff) | 0x400 and Status := old | 0x8000.
+  // Status := (old & 0xffff00ff) | 0x400, Status := old | 0x200, and
+  // Status := old | 0x8000. The IM2 clear-to-set hardware observation
+  // qualifies only the literal IM1-set form under its captured conditions.
   // It qualifies only immediate data readback for those IM-only writes, not
   // Status hazards in general, IRQ delivery, or other Status fields.
   Cop0StatusProfile status_profile{Cop0StatusProfile::Unsupported};
@@ -89,31 +91,38 @@ struct Cop0State final {
   Cop0ExceptionControlProfile exception_control_profile{
       Cop0ExceptionControlProfile::Unsupported};
   std::uint32_t sccode{};
-  // COP0 control-bank index 9, 18, and 25 writes are admitted only by the
+  // COP0 control-bank index 8, 9, 18, and 25 writes are admitted only by the
   // opt-in ExceptionMan init profile. The profile models the firmware-owned
   // latch writes from the actual PSP-1000 6.61 ExceptionMan instruction
   // sequence, with a live PSP-1000 6.60 snapshot as consistency evidence;
   // reset values, NMI behavior, and profiler storage semantics remain
   // fail-closed.
+  // control8 is the exception-table latch. Only the reached zero initializer
+  // is qualified; reads and nonzero writes remain closed.
+  std::uint32_t control8{};
+  bool control8_valid{};
   std::uint32_t control9{};
   bool control9_valid{};
   std::uint32_t control18{};
   bool control18_valid{};
   std::uint32_t control25{};
   bool control25_valid{};
-  // COP0 control-bank index 14 and 15 writes are admitted only by the
-  // opt-in InterruptMan init profile. The profile models the firmware-owned
-  // startup stack-latch writes from the actual PSP-1000 6.61 InterruptMan
-  // instruction sequence. Value-form storage is a functional inference;
-  // the live PSP-1000 6.60 snapshot supplies consistency evidence only.
-  // Reset values, write masks, readback, interrupt stack-switch
+  // COP0 control-bank index 12, 14, 15, and 16 accesses are admitted only by
+  // the opt-in interrupt-control profile. The profile models firmware-owned
+  // syscall-table, stack-latch, and TCB pointer storage from the reached 6.61
+  // InterruptMan/ThreadMan instruction sequences. Value-form storage is a
+  // functional inference; reset values, write masks, interrupt stack-switch
   // behavior, and hazards remain fail-closed.
   Cop0InterruptControlProfile interrupt_control_profile{
       Cop0InterruptControlProfile::Unsupported};
+  std::uint32_t control12{};
+  bool control12_valid{};
   std::uint32_t control14{};
   bool control14_valid{};
   std::uint32_t control15{};
   bool control15_valid{};
+  std::uint32_t control16{};
+  bool control16_valid{};
   // COP0 control-bank index 13 (uOFW COP0_CTRL_IS_INTERRUPT): the kernel
   // maintains this latch itself as an interrupt-context counter, so it is
   // plain read/write storage with no hardware side effects. Control indices

@@ -9,6 +9,7 @@
 #include "mmio_device.hpp"
 #include "scheduler.hpp"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -25,6 +26,18 @@ struct KirkStaticKeyProfile final {
   crypto::AesBlock command1_keyslot2_key{};
   std::string profile_identity;
   std::string evidence_identity;
+};
+
+struct KirkCommand15CapturedProfile final {
+  std::uint32_t source{};
+  std::uint32_t destination{};
+  std::array<std::uint8_t, 28U> input{};
+  std::array<std::uint8_t, 28U> output{};
+  std::uint32_t result{};
+  std::uint64_t latency_cycles{};
+  std::string profile_identity;
+  std::string evidence_identity;
+  std::string timing_evidence;
 };
 
 struct KirkDeviceConfig final {
@@ -44,6 +57,7 @@ struct KirkDeviceConfig final {
   std::string command7_timing_evidence;
   std::optional<std::uint64_t> command1_latency_cycles;
   std::string command1_timing_evidence;
+  std::optional<KirkCommand15CapturedProfile> command15_captured_profile{};
 };
 
 struct KirkTransactionReport final {
@@ -65,6 +79,9 @@ struct KirkTransactionReport final {
   std::string static_key_evidence_identity;
   std::string command7_key_sha256;
   std::string command1_key_sha256;
+  std::string captured_profile_identity;
+  std::string captured_evidence_identity;
+  std::string captured_seeded_state_identity;
 };
 
 struct KirkCommand8TransactionReport final {
@@ -82,6 +99,12 @@ struct KirkCommand8TransactionReport final {
 
 struct KirkDeviceDiagnosticState final {
   bool bound{};
+  bool command_valid{};
+  bool source_valid{};
+  bool destination_valid{};
+  std::uint32_t programmed_command{};
+  std::uint32_t programmed_source{};
+  std::uint32_t programmed_destination{};
   bool fatal_model_error{};
   std::uint32_t fatal_model_error_code{};
   std::uint32_t status_pattern{};
@@ -96,10 +119,22 @@ struct KirkDeviceDiagnosticState final {
   std::string static_key_profile_identity;
   std::string command7_key_sha256;
   std::string command1_key_sha256;
+  bool command15_captured_profile_configured{};
+  bool command15_captured_profile_consumed{};
+  std::string command15_captured_profile_identity;
+  std::string command15_captured_evidence_identity;
+  std::string command15_captured_input_sha256;
+  std::string command15_captured_output_sha256;
+  std::string command15_captured_seeded_state_identity;
 };
 
 // Narrow physical model of the reached 6.61 reboot KIRK command-1,
-// command-7, command-8, command-11, and command-17 MMIO transactions. uOFW maps CPU-visible registers as start 0x0c,
+// command-7, command-8, command-11, command-15, and command-17 MMIO
+// transactions. Command 15 defaults to the fail-closed start rejection; an
+// optional profile only replays one exact captured 28-byte service transaction
+// and records an opaque seeded-state identity. It is not a PRNG algorithm and
+// does not make later RNG-consuming KIRK commands supported.
+// uOFW maps CPU-visible registers as start 0x0c,
 // command 0x10, result 0x14, status/phase pattern 0x1c, ack 0x28, source 0x2c,
 // and destination 0x30. Reboot writes command, source, destination, then
 // start=1; on the normal path it waits for status bit 0, reads result, and
@@ -154,6 +189,9 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
     std::string static_key_evidence_identity;
     std::string command7_key_sha256;
     std::string command1_key_sha256;
+    std::string captured_profile_identity;
+    std::string captured_evidence_identity;
+    std::string captured_seeded_state_identity;
   };
 
   [[nodiscard]] bool reject(std::uint32_t physical_address,
@@ -167,7 +205,8 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                                          cpu::MemoryFault& fault) const;
   [[nodiscard]] bool dma_range(std::uint32_t physical_address,
                                std::uint32_t size,
-                               cpu::MemoryFault& fault) const;
+                               cpu::MemoryFault& fault,
+                               memory::DeviceDmaSpanKind span_kind = memory::DeviceDmaSpanKind::Read) const;
   [[nodiscard]] bool start_command(const cpu::CpuState& state,
                                    cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command8(const cpu::CpuState& state,
@@ -175,6 +214,8 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
   [[nodiscard]] bool start_command7(const cpu::CpuState& state,
                                     cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command11(const cpu::CpuState& state,
+                                     cpu::MemoryFault& fault);
+  [[nodiscard]] bool start_command15(const cpu::CpuState& state,
                                      cpu::MemoryFault& fault);
   [[nodiscard]] bool start_command17(const cpu::CpuState& state,
                                      cpu::MemoryFault& fault);
@@ -209,6 +250,8 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
   std::uint32_t status_pattern_{};
   bool fatal_model_error_{};
   std::uint32_t fatal_model_error_code_{};
+  bool command15_captured_profile_consumed_{};
+  std::string command15_captured_seeded_state_identity_;
   std::uint64_t next_transaction_id_{1U};
   std::optional<PendingCommand> pending_;
   std::optional<KirkTransactionReport> last_completed_;

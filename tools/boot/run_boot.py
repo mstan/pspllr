@@ -39,6 +39,7 @@ PREFIX_RECIPE = "01g-661-reboot-prefix-v2"
 MEMORY_PROTECTION_PROFILE = "stage3-01g-661-main-kernel-cf-v1"
 MEMORY_STARTUP_PROFILE = "sysmem-01g-no-extended-partitions-v1"
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
+BUS_CLOCK_PROFILE = "memlmd-01g-bus-clock-storage-v1"
 NMI_INIT_EVIDENCE = (
     "Actual 6.61 ExceptionMan PRX SHA256 "
     "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83; "
@@ -130,6 +131,13 @@ STATUS_IM_PROFILE_EVIDENCE = (
     "general Status hazard, Count/Compare, user or ME claim"
 )
 INTC_INIT_PROFILE = 'interruptman-01g-intc-init-v1'
+SYSTEM_TIME_INIT_PROFILE = 'interruptman-01g-systemtime-init-v1'
+SYSTIMER0_INIT_PREFIX_PROFILE = 'systimer0-01g-timer0-init-prefix-v2'
+SYSTIMER0_INIT_PROFILE = 'systimer0-01g-timer0-init-prefix-read-v3'
+SYSTIMER0_INIT_PROFILES = (SYSTIMER0_INIT_PREFIX_PROFILE, SYSTIMER0_INIT_PROFILE)
+SYSTIMER1_INIT_PROFILE = 'systimer1-01g-timer1-init-prefix-read-v1'
+SYSTIMER2_INIT_PROFILE = 'systimer2-01g-timer2-init-prefix-read-v1'
+SYSTIMER3_INIT_PROFILE = 'systimer3-01g-timer3-init-prefix-read-v1'
 INTC_INIT_EVIDENCE = 'source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim'
 
 MEMORY_STARTUP_EVIDENCE = (
@@ -671,7 +679,56 @@ def prepare_producer(output: Path, args: argparse.Namespace) -> Path:
     return manifest
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key in capture profile: {key}")
+        result[key] = value
+    return result
+
+
 def prepare(output: Path, args: argparse.Namespace) -> Path:
+    command15_capture = None
+    capture_path = getattr(args, "kirk_cmd15_profile", None)
+    if capture_path is not None:
+        if args.recipe != "reboot-producer" or args.module_input != "personalized":
+            raise ValueError("captured KIRK command 15 requires the personalized reboot-producer recipe")
+        capture_path = Path(capture_path).resolve(strict=True)
+        capture_bytes = capture_path.read_bytes()
+        command15_capture = json.loads(capture_bytes, object_pairs_hook=unique_json_object)
+        required = {"schema", "tuple_path", "tuple_sha256", "source", "destination",
+                    "latency_cycles", "profile_identity", "evidence", "timing_evidence"}
+        if not isinstance(command15_capture, dict) or not required <= command15_capture.keys():
+            raise ValueError("incomplete captured KIRK command-15 profile")
+        if command15_capture.get("schema") != "psprecomp.kirk-cmd15-captured-profile.v1":
+            raise ValueError("unsupported captured KIRK command-15 profile schema")
+        for key in ("tuple_path", "tuple_sha256", "profile_identity", "evidence", "timing_evidence"):
+            if not isinstance(command15_capture[key], str) or not command15_capture[key]:
+                raise ValueError(f"captured KIRK command-15 {key} must be a nonempty string")
+        tuple_path = (capture_path.parent / command15_capture["tuple_path"]).resolve(strict=True)
+        for input_path in (capture_path, tuple_path):
+            for name in ("handoff.txt", "handoff-recipe.json", "handoff-evidence.json",
+                         "run-identity.json", "last_run_report.json", "dispatch_misses.log"):
+                destination = output / name
+                if input_path == destination.resolve() or (destination.exists() and input_path.samefile(destination)):
+                    raise ValueError("captured KIRK command-15 input aliases a launcher output")
+        if tuple_path.stat().st_size != 56:
+            raise ValueError("captured KIRK command-15 tuple must contain exactly 56 bytes")
+        tuple_bytes = tuple_path.read_bytes()
+        if len(tuple_bytes) != 56 or hashlib.sha256(tuple_bytes).hexdigest() != command15_capture["tuple_sha256"]:
+            raise ValueError("captured KIRK command-15 tuple identity mismatch")
+        for key in ("source", "destination", "latency_cycles"):
+            value = command15_capture[key]
+            maximum = (1 << 64) - 1 if key == "latency_cycles" else 0xffffffff
+            if type(value) is not int or not 0 < value <= maximum:
+                raise ValueError(f"captured KIRK command-15 {key} is outside its unsigned range")
+        for key in ("profile_identity", "evidence", "timing_evidence"):
+            if not command15_capture[key]:
+                raise ValueError(f"captured KIRK command-15 {key} is required")
+            wire_string(command15_capture[key])
+        command15_capture.update(tuple_path=tuple_path.as_posix(),
+                                 capture_profile_sha256=hashlib.sha256(capture_bytes).hexdigest())
     static_path = getattr(args, "kirk_static_keys", None)
     static_profile = getattr(args, "kirk_static_profile", None)
     static_evidence = getattr(args, "kirk_static_evidence", None)
@@ -728,6 +785,19 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         window = {"path": path.as_posix(), "size": size,
                   "sha256": hashlib.sha256(data).hexdigest(),
                   "profile_identity": window_profile, "evidence": window_evidence}
+    scratch_profile = getattr(args, "boot_data_scratch_profile", None)
+    scratch_evidence = getattr(args, "boot_data_scratch_evidence", None)
+    scratch = None
+    if scratch_profile is not None or scratch_evidence is not None:
+        if (scratch_profile != "memlmd-01g-a00-guest-written-scratch-v1" or
+                not scratch_evidence or not scratch_evidence.strip() or window is None):
+            raise ValueError("boot data scratch requires the memlmd A00 profile, evidence, and a staged boot data window")
+        if window["size"] > 0xA00:
+            raise ValueError("boot data scratch must not overlap staged initial bytes")
+        wire_string(scratch_evidence)
+        scratch = {"offset": 0xA00, "size": 0x164,
+                   "profile_identity": scratch_profile, "evidence": scratch_evidence,
+                   "initial_bytes_known": False}
     count_profile = getattr(args, "count_clock_profile", None)
     count_seed_arg = getattr(args, "count_seed", None)
     count_seed_evidence = getattr(args, "count_seed_evidence", None)
@@ -751,6 +821,21 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     intc_init_profile = getattr(args, "intc_init_profile", None)
     if intc_init_profile not in (None, INTC_INIT_PROFILE):
         raise ValueError("unsupported INTC init profile")
+    system_time_init_profile = getattr(args, "system_time_init_profile", None)
+    if system_time_init_profile not in (None, SYSTEM_TIME_INIT_PROFILE):
+        raise ValueError("unsupported SystemTime initialization profile")
+    systimer0_init_profile = getattr(args, "systimer0_init_profile", None)
+    if systimer0_init_profile not in (None, *SYSTIMER0_INIT_PROFILES):
+        raise ValueError("unsupported SYSTIMER0 initialization profile")
+    systimer1_init_profile = getattr(args, "systimer1_init_profile", None)
+    if systimer1_init_profile not in (None, SYSTIMER1_INIT_PROFILE):
+        raise ValueError("unsupported SYSTIMER1 initialization profile")
+    systimer2_init_profile = getattr(args, "systimer2_init_profile", None)
+    if systimer2_init_profile not in (None, SYSTIMER2_INIT_PROFILE):
+        raise ValueError("unsupported SYSTIMER2 initialization profile")
+    systimer3_init_profile = getattr(args, "systimer3_init_profile", None)
+    if systimer3_init_profile not in (None, SYSTIMER3_INIT_PROFILE):
+        raise ValueError("unsupported SYSTIMER3 initialization profile")
     interrupt_control_profile = getattr(args, "interrupt_control_profile", None)
     if interrupt_control_profile not in (None, INTERRUPT_CONTROL_PROFILE):
         raise ValueError("unsupported interrupt-control profile")
@@ -797,6 +882,26 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             args.recipe != "reboot-producer" or args.module_input != "personalized" or
             ram_configuration is None):
         raise ValueError("--intc-init-profile requires personalized reboot-producer and --ram-configuration-seed")
+    if system_time_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None or intc_init_profile is None):
+        raise ValueError("--system-time-init-profile requires personalized reboot-producer, INTC init, and --ram-configuration-seed")
+    if systimer0_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None):
+        raise ValueError("--systimer0-init-profile requires personalized reboot-producer and --ram-configuration-seed")
+    if systimer1_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None or systimer0_init_profile != SYSTIMER0_INIT_PROFILE):
+        raise ValueError("--systimer1-init-profile requires personalized reboot-producer, --ram-configuration-seed, and SYSTIMER0 read profile")
+    if systimer2_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None or systimer1_init_profile != SYSTIMER1_INIT_PROFILE):
+        raise ValueError("--systimer2-init-profile requires personalized reboot-producer, --ram-configuration-seed, and SYSTIMER1 read profile")
+    if systimer3_init_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None or systimer2_init_profile != SYSTIMER2_INIT_PROFILE):
+        raise ValueError("--systimer3-init-profile requires personalized reboot-producer, --ram-configuration-seed, and SYSTIMER2 read profile")
     nmi_init_profile = getattr(args, "nmi_init_profile", None)
     if nmi_init_profile not in (None, NMI_INIT_PROFILE):
         raise ValueError("unsupported NMI initialization profile")
@@ -804,6 +909,19 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
             args.recipe != "reboot-producer" or args.module_input != "personalized" or
             ram_configuration is None):
         raise ValueError("--nmi-init-profile requires personalized reboot-producer and --ram-configuration-seed")
+    bus_clock_profile = getattr(args, "bus_clock_profile", None)
+    if bus_clock_profile not in (None, BUS_CLOCK_PROFILE):
+        raise ValueError("unsupported bus-clock profile")
+    bus_clock_arg = getattr(args, "bus_clock_seed", None)
+    bus_clock_seed = None if bus_clock_arg is None else check_u32(bus_clock_arg, "bus-clock-seed")
+    bus_clock_evidence = getattr(args, "bus_clock_evidence", None)
+    if any(item is not None for item in (bus_clock_profile, bus_clock_seed, bus_clock_evidence)) and (
+            bus_clock_profile != BUS_CLOCK_PROFILE or bus_clock_seed is None or not bus_clock_evidence):
+        raise ValueError("--bus-clock-profile, --bus-clock-seed, and --bus-clock-evidence must be supplied together")
+    if bus_clock_profile is not None and (
+            args.recipe != "reboot-producer" or args.module_input != "personalized" or
+            ram_configuration is None or nmi_init_profile != NMI_INIT_PROFILE):
+        raise ValueError("bus-clock profile requires personalized reboot-producer, --ram-configuration-seed, and NMI init")
     memory_protection_profile = getattr(args, "memory_protection_profile", None)
     if memory_protection_profile not in (None, MEMORY_PROTECTION_PROFILE):
         raise ValueError("unsupported memory protection profile")
@@ -915,6 +1033,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(nmi_init_profile=nmi_init_profile, nmi_init_evidence=NMI_INIT_EVIDENCE)
         write_json(evidence_path, record)
+    if bus_clock_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             (f"bus_clock {hex32(bus_clock_seed)} "
+                              f"{wire_string(bus_clock_evidence)}\n").encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(bus_clock_profile=bus_clock_profile,
+                      bus_clock_seed=hex32(bus_clock_seed),
+                      bus_clock_evidence=bus_clock_evidence)
+        write_json(evidence_path, record)
     if count_seed is not None:
         manifest.write_bytes(manifest.read_bytes() +
                              (f"count_clock {wire_string(COUNT_CLOCK_PROFILE)} {hex32(count_seed)} "
@@ -949,6 +1077,62 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         evidence_path = output / "handoff-evidence.json"
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record.update(intc_init_profile=intc_init_profile, intc_init_evidence=INTC_INIT_EVIDENCE)
+        write_json(evidence_path, record)
+    if system_time_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"system_time_init_profile {wire_string(system_time_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(system_time_init_profile=system_time_init_profile,
+                      system_time_init_evidence="canonical/Jpcsp trace startup writes only; no clock, alarm, or interrupt semantics")
+        write_json(evidence_path, record)
+    if systimer0_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"systimer0_init_profile {wire_string(systimer0_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        systimer0_evidence = (
+            "canonical replay reaches qualified Main/kernel SW 80000000 at BC500000 then SW ffffffff at BC500008 and BC50000C; "
+            "profile records only the three-store prefix, not reads/counter/rate/prescale semantics/interrupt behavior")
+        if systimer0_init_profile == SYSTIMER0_INIT_PROFILE:
+            systimer0_evidence = (
+                "canonical replay reaches qualified Main/kernel SYSTIMER0 timer0 initialization then LW BC500000; "
+                "PSP-1000 psprecomp-systimer0-poststore-read-v1 observed the exact store sequence, zero readback, and verified restoration; "
+                "profile admits one read only, not counter/rate/prescale semantics or interrupt behavior")
+        record.update(systimer0_init_profile=systimer0_init_profile,
+                      systimer0_init_evidence=systimer0_evidence)
+        write_json(evidence_path, record)
+    if systimer1_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"systimer1_init_profile {wire_string(systimer1_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(
+            systimer1_init_profile=systimer1_init_profile,
+            systimer1_init_evidence=(
+                "canonical replay reaches qualified Main/kernel SYSTIMER1 timer1 initialization after timer0; "
+                "PSP-1000 psprecomp-systimer1-poststore-read-v1 observed the exact store sequence, zero readback, and verified restoration; "
+                "profile admits one read only, not counter/rate/prescale semantics or interrupt behavior"))
+        write_json(evidence_path, record)
+    if systimer2_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"systimer2_init_profile {wire_string(systimer2_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(
+            systimer2_init_profile=systimer2_init_profile,
+            systimer2_init_evidence=(
+                "canonical replay reaches qualified Main/kernel SYSTIMER2 timer2 initialization after timer1; "
+                "PSP-1000 psprecomp-systimer2-poststore-read-v1 observed the exact store sequence, zero readback, and verified restoration; "
+                "profile admits one read only, not counter/rate/prescale semantics or interrupt behavior"))
+        write_json(evidence_path, record)
+    if systimer3_init_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"systimer3_init_profile {wire_string(systimer3_init_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(systimer3_init_profile=systimer3_init_profile,
+                      systimer3_init_evidence="PSP-1000 psprecomp-systimer3-poststore-read-v1 observed the exact prefix, zero readback, and verified restoration; profile admits one read only, not counter/rate/prescale or interrupt behavior")
         write_json(evidence_path, record)
     if interrupt_control_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1026,6 +1210,18 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record.update(memory_startup_profile=memory_startup_profile,
                       memory_startup_evidence=MEMORY_STARTUP_EVIDENCE)
         write_json(evidence_path, record)
+    if command15_capture is not None:
+        capture = command15_capture
+        evidence = capture['evidence'] + '; capture-profile SHA256 ' + capture['capture_profile_sha256']
+        line = (f"kirk_cmd15_capture {capture['latency_cycles']} {capture['source']} "
+                f"{capture['destination']} {capture['tuple_sha256']} "
+                f"{wire_string(capture['tuple_path'])} {wire_string(capture['profile_identity'])} "
+                f"{wire_string(evidence)} {wire_string(capture['timing_evidence'])}\n")
+        manifest.write_bytes(manifest.read_bytes() + line.encode('utf-8'))
+        evidence_path = output / 'handoff-evidence.json'
+        record = json.loads(evidence_path.read_text(encoding='utf-8'))
+        record['kirk_cmd15_capture'] = capture
+        write_json(evidence_path, record)
     if static is not None:
         line = (f"kirk_static_runtime {static['command7_latency_cycles']} "
                 f"{static['command1_latency_cycles']} 32 {static['sha256']} "
@@ -1044,6 +1240,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         evidence_path = output / "handoff-evidence.json"
         record = json.loads(evidence_path.read_text(encoding="utf-8"))
         record["boot_data_window"] = window
+        write_json(evidence_path, record)
+    if scratch is not None:
+        line = (f"boot_data_scratch {scratch['offset']} {scratch['size']} "
+                f"{wire_string(scratch['profile_identity'])} {wire_string(scratch['evidence'])}\n")
+        manifest.write_bytes(manifest.read_bytes() + line.encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["boot_data_scratch"] = scratch
         write_json(evidence_path, record)
     return manifest
 
@@ -1077,6 +1281,12 @@ def main() -> int:
                         help="opt in to measured Main K0 CACHE1B containing-line writeback-invalidate")
     parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
                         help="opt in to source-compatible ExceptionMan NMI clear-all initialization")
+    parser.add_argument("--bus-clock-profile", choices=[BUS_CLOCK_PROFILE],
+                        help="Admit source-backed memlmd BC100050 retained-storage semantics")
+    parser.add_argument("--bus-clock-seed", type=parse_int,
+                        help="Explicit BC100050 seed; not a reset-state claim")
+    parser.add_argument("--bus-clock-evidence",
+                        help="Provenance for the explicit BC100050 seed")
     parser.add_argument("--cp0-register24-seed", type=parse_int,
                         help="Explicit Main CP0 register 24 word; 0xec400000 matches live PSPLink evidence, not reset state")
     parser.add_argument("--ram-configuration-seed", type=parse_int,
@@ -1097,6 +1307,16 @@ def main() -> int:
                         help="Admit the ExceptionMan-owned Main COP0 control initialization profile")
     parser.add_argument("--intc-init-profile", choices=[INTC_INIT_PROFILE],
                         help="Admit firmware-owned InterruptMan INTC enable-bank disable initialization")
+    parser.add_argument("--system-time-init-profile", choices=[SYSTEM_TIME_INIT_PROFILE],
+                        help="Admit only the reached SystemTime startup writes")
+    parser.add_argument("--systimer0-init-profile", choices=SYSTIMER0_INIT_PROFILES,
+                        help="Admit the versioned canonical SYSTIMER0 initialization profile")
+    parser.add_argument("--systimer1-init-profile", choices=[SYSTIMER1_INIT_PROFILE],
+                        help="Admit the versioned canonical SYSTIMER1 initialization profile")
+    parser.add_argument("--systimer2-init-profile", choices=[SYSTIMER2_INIT_PROFILE],
+                        help="Admit the versioned canonical SYSTIMER2 initialization profile")
+    parser.add_argument("--systimer3-init-profile", choices=[SYSTIMER3_INIT_PROFILE],
+                        help="Admit the versioned canonical SYSTIMER3 initialization profile")
     parser.add_argument("--interrupt-control-profile", choices=[INTERRUPT_CONTROL_PROFILE],
                         help="Admit the InterruptMan-owned Main COP0 control14/control15 initialization profile")
     parser.add_argument("--status-im-profile", choices=[STATUS_IM_PROFILE],
@@ -1111,10 +1331,15 @@ def main() -> int:
                         help="Explicit 32-byte CMD7 seed43 / CMD1 keyslot2 bundle")
     parser.add_argument("--kirk-static-profile", help="Identity of the supplied KIRK key profile")
     parser.add_argument("--kirk-static-evidence", help="Provenance and assumptions of the KIRK keys")
+    parser.add_argument("--kirk-cmd15-profile", type=Path,
+                        help="Explicit single-use captured command-15 tuple profile; no general RNG model")
     parser.add_argument("--boot-data-window", type=Path,
                         help="Explicit post-IPL BFC data bytes; requires profile identity and evidence")
     parser.add_argument("--boot-data-profile", help="Identity of the supplied post-IPL data profile")
     parser.add_argument("--boot-data-evidence", help="Provenance and assumptions of the supplied data")
+    parser.add_argument("--boot-data-scratch-profile", choices=["memlmd-01g-a00-guest-written-scratch-v1"],
+                        help="Optional BFC00A00..BFC00B63 writable scratch; initially unknown bytes")
+    parser.add_argument("--boot-data-scratch-evidence", help="Source and limitations for the writable scratch extent")
     parser.add_argument("--budget", type=int, default=1000000)
     parser.add_argument("--prepare-only", action="store_true")
     parser.add_argument("--dips-lo", type=parse_int, default=0)
@@ -1153,7 +1378,9 @@ def main() -> int:
             "public_module_input": evidence.get("public_module_input"),
             "personalization": evidence.get("personalization"),
             "kirk_runtime": evidence.get("kirk_runtime"),
+            "kirk_cmd15_capture": evidence.get("kirk_cmd15_capture"),
             "boot_data_window": evidence.get("boot_data_window"),
+            "boot_data_scratch": evidence.get("boot_data_scratch"),
             "kirk_static_runtime": evidence.get("kirk_static_runtime"),
         }
         if "cache14_profile" in evidence:
@@ -1179,6 +1406,9 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "nmi_init_profile" in evidence:
             for key in ("nmi_init_profile", "nmi_init_evidence"):
+                run_identity[key] = evidence[key]
+        if "bus_clock_profile" in evidence:
+            for key in ("bus_clock_profile", "bus_clock_seed", "bus_clock_evidence"):
                 run_identity[key] = evidence[key]
         if "cp0_register24_seed" in evidence:
             for key in ("cp0_register24_seed", "cp0_register24_evidence"):

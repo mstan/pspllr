@@ -1,0 +1,140 @@
+{
+  "schema": "psprecomp.systimer1-pending-ack.root-review.v1",
+  "raw_sha256": "625d878053d24552032ce3425664b8aa0a54852d754ea39b1a43984742d177a4",
+  "manifest": {
+    "elf_sha256": "cff2d7b49e23b90845ad14a65c939e2ed48222722714f1da311413c44f1962d1",
+    "import_map_sha256": "a035b5eaa106f5c26f5c524fb774949bcd66898b34c776dd458eaf25072a9b5d",
+    "output_path": "host0:/psprecomp_systimer1_pending_ack_v2.bin",
+    "payload_version": "2",
+    "probe_id": "psprecomp-systimer1-pending-ack-v2",
+    "prx_sha256": "daeddef759b8eb830c80bc5afbb0cbca71465f43848e694b4fcf90ce96f6be0b",
+    "record_size_bytes": 808,
+    "schema": "psprecomp.systimer-pending-ack.manifest.v2",
+    "source_bundle_sha256": "85adfb885d3cf07372a2ed2a55de7a3a0d25411ba1c3866d6d51ed6487fc8f72",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "snapshots": {
+    "pre_start": {
+      "count_before": 1552356954,
+      "status": 558593,
+      "cause": 2415919136,
+      "latch": 1,
+      "pending": 0,
+      "enabled": 3891856863,
+      "count_after": 1552356992
+    },
+    "after_suspend": {
+      "count_before": 1552357322,
+      "status": 558592,
+      "cause": 2415919136,
+      "latch": 0,
+      "pending": 0,
+      "enabled": 3891856863,
+      "count_after": 1552357360
+    },
+    "pending": {
+      "count_before": 1552659444,
+      "status": 558592,
+      "cause": 2415920160,
+      "latch": 0,
+      "pending": 65536,
+      "enabled": 3891856863,
+      "count_after": 1552659482
+    },
+    "before_base": {
+      "count_before": 1552659672,
+      "status": 558592,
+      "cause": 2415920160,
+      "latch": 0,
+      "pending": 65536,
+      "enabled": 3891856863,
+      "count_after": 1552659710
+    },
+    "after_base": {
+      "count_before": 1552659835,
+      "status": 558592,
+      "cause": 2415920160,
+      "latch": 0,
+      "pending": 65536,
+      "enabled": 3891856863,
+      "count_after": 1552659872
+    },
+    "before_data": {
+      "count_before": 1552659987,
+      "status": 558592,
+      "cause": 2415920160,
+      "latch": 0,
+      "pending": 65536,
+      "enabled": 3891856863,
+      "count_after": 1552660024
+    },
+    "after_data": {
+      "count_before": 1552660141,
+      "status": 558592,
+      "cause": 2415919136,
+      "latch": 0,
+      "pending": 0,
+      "enabled": 3891856863,
+      "count_after": 1552660178
+    },
+    "before_restore": {
+      "count_before": 1552660396,
+      "status": 558592,
+      "cause": 2415919136,
+      "latch": 0,
+      "pending": 0,
+      "enabled": 3891856863,
+      "count_after": 1552660502
+    },
+    "after_restore": {
+      "count_before": 1552660535,
+      "status": 558593,
+      "cause": 2415919136,
+      "latch": 1,
+      "pending": 0,
+      "enabled": 3891856863,
+      "count_after": 1552660572
+    },
+    "callback": {
+      "count_before": 1552962598,
+      "status": 558593,
+      "cause": 268435456,
+      "latch": 1,
+      "pending": 0,
+      "enabled": 1644691471,
+      "count_after": 1552962636
+    },
+    "post_restore": {
+      "count_before": 1552963296,
+      "status": 558593,
+      "cause": 268435456,
+      "latch": 1,
+      "pending": 0,
+      "enabled": 3891791327,
+      "count_after": 1552963334
+    }
+  },
+  "base_read": {
+    "count_before": 1552659721,
+    "value": 16842661,
+    "count_after": 1552659826
+  },
+  "data_read": {
+    "count_before": 1552660096,
+    "value": 29425663,
+    "count_after": 1552660132
+  },
+  "poll_elapsed_count": 301425,
+  "callback_count": 1,
+  "callback_timer_count": 65846,
+  "cleanup_mask": 7,
+  "both_attempts_postflight_unchanged": true,
+  "rejected_first_raw_sha256": "3c810210fd417049f579ad571375cea4a8deb2d47dc8c5d871a9b232e3ee7797",
+  "limits": [
+    "SYSTIMER1 only",
+    "no precise timer frequency or reset epoch",
+    "no canonical runtime interrupt delivered",
+    "API Status/latch transition does not isolate raw MTIC semantics",
+    "later callback does not identify a unique recurrence mechanism"
+  ]
+}

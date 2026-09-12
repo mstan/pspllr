@@ -1,0 +1,51 @@
+{
+  "schema": "psprecomp.hardware.cp0-status-pending-timer.v1",
+  "date": "2026-09-08",
+  "profile": "PSP-1000 / 6.60 ME-1.6 / PSPLink 3.2.1",
+  "raw_record": {
+    "path": "../psp-probe-host/cp0-status-pending-timer-20260908-01/capture-01/raw-record.bin",
+    "size": 736,
+    "sha256": "9dd913e45b095658819cbd44615c8344c6f4f384ecf78092111e8a571b3b589d"
+  },
+  "observations": {
+    "temporary_compare_observed_timer_ip7": true,
+    "no_other_row_ip_bits": true,
+    "irq_latch_during_rows": "disabled",
+    "status_rows": [
+      {
+        "form": "MTC0 a0,Status no-op",
+        "input": "0x00088600",
+        "requested": "0x00088600",
+        "readback_0nop": "0x00088600"
+      },
+      {
+        "form": "InterruptMan IM init",
+        "input": "0x00088600",
+        "requested": "0x00080400",
+        "readback_0nop": "0x00080400"
+      },
+      {
+        "form": "InterruptMan IM enable",
+        "input": "0x00080400",
+        "requested": "0x00088400",
+        "readback_0nop": "0x00088400"
+      }
+    ],
+    "post_status_restore": "0x00088600",
+    "post_compare_restore": "0x00088600",
+    "post_latch_restore_status": "0x00088601",
+    "post_latch_restore_status_is_unresolved": true
+  },
+  "qualification": "The three exact Status data-write forms are admitted only with the Count/Compare and Status-IM profiles and an explicitly valid disabled interrupt latch. The capture does not qualify interrupt delivery, a generic Status write, Count/Compare equality or crossing behavior, or the post-MTIC Status bit-0 change.",
+  "canonical_replay": {
+    "report_sha256": "ca9e19e85e04b69579e4204900842da7cf4ccea878e4f7377ce15667c723419d",
+    "identity_sha256": "f987df6f27b9a9049866e79f84311fa15c96218450a7ac6ad9a0c6efb7e27e6c",
+    "frontier": {
+      "pc": "0x88025cbc",
+      "word": "0x40c36000",
+      "retired_instructions": 13800025,
+      "cycle": 14104509,
+      "detail": "CTC0 control index is outside the ExceptionMan init profile"
+    }
+  }
+}

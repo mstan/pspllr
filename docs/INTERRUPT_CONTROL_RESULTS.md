@@ -1,10 +1,7 @@
 # InterruptMan control-register initialization, 2026-09-07
 
-Status: source-compatible initialization implemented and under final validation
-in `beads-tud.17`. Two root public runs execute both guest writes and advance
-18,200 instructions to [INTC initialization](INTC_INIT_RESULTS.md). The five
-focused checks pass; full-suite and final-frontier checks cover all 87 current
-active tests. No XMB exists.
+Status: source-compatible control12/control14/control15/control16 storage is
+implemented and replayed in the canonical firmware path. No XMB exists.
 
 ## Actual firmware boundary
 
@@ -98,12 +95,27 @@ identity, and refusal of compiled execution while the new profile is bound.
 No host kernel-service implementation, stack allocation, register seed, or
 automatic stack switch is introduced.
 
-CFC0 control14/15, nonzero control15, control16/TCB behavior, user/ME/LL forms,
-reset state, write masks, hazard timing, interrupt/NMI delivery, and complete
-context switching remain unqualified. A writable hardware experiment is not
-needed for these first guest-owned initialization writes; any later behavior
-that depends on unknown readback or delivery semantics requires another
-evidence pass. The first-XMB goal remains open.
+CFC0 control14/15, nonzero control15, user/ME/LL forms, reset state, write
+masks, hazard timing, interrupt/NMI delivery, and complete context switching
+remain unqualified. A writable hardware experiment is not needed for these
+first guest-owned storage writes; any later behavior that depends on unknown
+readback or delivery semantics requires another evidence pass. The first-XMB
+goal remains open.
+
+## Control12 and control16 follow-on, 2026-09-08
+
+The canonical replay first reaches `CTC0 v1,control12` at `0x88025cbc` and
+then `CTC0 t9,control16` (`0x40d98000`) at `0x88040c54`. The latter stores
+`0x8804b7dc`; the source names control16 `COP0_CTRL_TCB`. The runtime keeps
+both as guest-written raw values with explicit validity and admits CFC0 only
+after its corresponding guest write. It does not infer a reset value, stack
+switch, interrupt delivery, or TCB layout.
+
+Native executor and checkpoint tests pass. The independently reproduced
+canonical report is `build-recovery/boot-count-timer-root-07/last_run_report.json`,
+SHA-256 `1811cebc84362738cce0d8fcaffff17c4b21bb42475a87d28f768dbe8f71f202`.
+It advances to the SystemTime MMIO frontier at `0x8803ce74`; the next access is
+outside this control-register result.
 
 ## Runtime validation checkpoint
 

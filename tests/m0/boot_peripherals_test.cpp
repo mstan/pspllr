@@ -1,6 +1,9 @@
 #include "boot_memory_controller.hpp"
+#include "boot_interrupt_controller.hpp"
 #include "boot_peripherals.hpp"
 #include "boot_system_control.hpp"
+#include "boot_systimer0.hpp"
+#include "boot_system_time.hpp"
 #include "kirk_device.hpp"
 #include "machine_memory.hpp"
 #include "scheduler.hpp"
@@ -12,6 +15,8 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -20,11 +25,42 @@ namespace pdev = psprecomp::devices;
 namespace pmem = psprecomp::memory;
 using psprecomp::crypto::AesBlock;
 
+static_assert(std::is_invocable_r_v<
+                  bool,
+                  decltype(&pmem::BootInterruptController::
+                               assert_systimer0_pending_source),
+                  pmem::BootInterruptController*, pcpu::MemoryFault&> &&
+                  !std::is_invocable_v<
+                      decltype(&pmem::BootInterruptController::
+                                   assert_systimer0_pending_source),
+                      pmem::BootInterruptController*,
+                      const pcpu::CpuState&, pcpu::MemoryFault&>,
+              "SYSTIMER0 source assertion is an internal device-state operation");
+static_assert(std::is_invocable_r_v<
+                  bool,
+                  decltype(&pmem::BootInterruptController::
+                               acknowledge_systimer0_pending_source),
+                  pmem::BootInterruptController*, pcpu::MemoryFault&> &&
+                  !std::is_invocable_v<
+                      decltype(&pmem::BootInterruptController::
+                                   acknowledge_systimer0_pending_source),
+                      pmem::BootInterruptController*,
+                      const pcpu::CpuState&, pcpu::MemoryFault&>,
+              "SYSTIMER0 acknowledgement is an internal device-state operation");
+
 constexpr std::uint32_t kKirk = 0xbde00000U;
 constexpr std::uint32_t kRamConfiguration = 0xbc100040U;
 constexpr std::uint32_t kUnknownBootPeripheral = 0xbc000000U;
 constexpr std::uint32_t kNmiAck = 0xbc100004U;
 constexpr std::uint32_t kNmiAckPhysical = 0x1c100004U;
+constexpr std::uint32_t kBusClock = 0xbc100050U;
+constexpr std::uint32_t kBusClockPhysical = 0x1c100050U;
+constexpr std::uint32_t kInterruptControllerPhysical = 0x1c300000U;
+constexpr std::uint32_t kSystemTimePhysical = 0x1c600000U;
+constexpr std::uint32_t kSystimer0Physical = 0x1c500000U;
+constexpr std::uint32_t kSystimer1Physical = 0x1c500010U;
+constexpr std::uint32_t kSystimer2Physical = 0x1c500020U;
+constexpr std::uint32_t kSystimer3Physical = 0x1c500030U;
 
 void require(const bool condition, const char* const message) {
   if (!condition) throw std::runtime_error(message);
@@ -75,14 +111,17 @@ struct Fixture final {
   pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
   pcpu::CpuState media{pcpu::CoreId::MediaEngine, 0x88000000U};
 
-  explicit Fixture(const bool route_nmi_ack = false) {
+  explicit Fixture(const bool route_nmi_ack = false,
+                   const bool route_bus_clock = false) {
     auto kirk_device = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
     kirk = kirk_device.get();
     auto ram_controller = std::make_unique<pmem::BootMemoryController>(0x101U);
     std::unique_ptr<pmem::BootPeripherals> boot_peripherals;
-    if (route_nmi_ack) {
+    if (route_nmi_ack || route_bus_clock) {
       auto system = std::make_unique<pmem::BootSystemControl>(
-          pmem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
+          route_bus_clock
+              ? pmem::BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g
+              : pmem::BootSystemControlProfile::ExceptionManNmiInitAck01g);
       system_control = system.get();
       boot_peripherals = std::make_unique<pmem::BootPeripherals>(
           std::move(kirk_device), std::move(ram_controller), false, false,
@@ -312,6 +351,616 @@ void nmi_ack_rejections_preserve_endpoint_state() {
           "disabled NMI acknowledgement endpoint changed state");
 }
 
+void bus_clock_profile_is_retained_qualified_and_routed() {
+  Fixture fixture(true, true);
+  require(fixture.system_control != nullptr,
+          "bus-clock endpoint was not retained for inspection");
+  require(load_word(*fixture.memory, fixture.main, kBusClock) == 0U,
+          "bus-clock endpoint did not expose its explicit seed");
+  const auto before = fixture.system_control->checkpoint();
+  store_word(*fixture.memory, fixture.main, kBusClock, 0x80U);
+  require(load_word(*fixture.memory, fixture.main, kBusClock) == 0x80U &&
+              fixture.system_control->bus_clock_mask() == 0x80U,
+          "bus-clock retained register did not preserve the memlmd RMW value");
+  require(fixture.system_control->checkpoint() != before,
+          "bus-clock write missing from endpoint checkpoint");
+
+  pmem::BootSystemControl endpoint(
+      pmem::BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g,
+      0x11223344U);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  pcpu::CpuState media{pcpu::CoreId::MediaEngine, 0x88000000U};
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0x55667788U;
+  const auto unchanged = endpoint.checkpoint();
+  require(!endpoint.read(main, kBusClockPhysical, 2U, value, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "partial bus-clock read was accepted or changed endpoint state");
+  require(!endpoint.write(media, kBusClockPhysical, 4U, 0x80U, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "Media Engine bus-clock write was accepted or changed endpoint state");
+  auto user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  require(!endpoint.write(user, kBusClockPhysical, 4U, 0x80U, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "User-mode bus-clock write was accepted or changed endpoint state");
+  main.ll_valid = true;
+  require(!endpoint.write(main, kBusClockPhysical, 4U, 0x80U, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "live-LL bus-clock write was accepted or changed endpoint state");
+  main.ll_valid = false;
+  require(!endpoint.write(main, kBusClockPhysical + 4U, 4U, 0x80U, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "neighbor bus-clock write was accepted or changed endpoint state");
+  require(!endpoint.write(main, kBusClockPhysical + 4U, 4U, 0xffffffffU, fault) &&
+              endpoint.checkpoint() == unchanged,
+          "neighbor bus-clock write was accepted as an NMI ack");
+}
+
+void system_time_init_is_exact_and_fail_closed() {
+  pmem::BootSystemTime endpoint(pmem::BootSystemTimeProfile::InterruptManInit01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 5U> writes{{
+      {0x0cU, 1U}, {0x08U, 0x30U}, {0x10U, 0U}, {0x04U, 0xf0000000U}, {0x00U, 0U}}};
+  for (std::size_t index = 0U; index < writes.size(); ++index) {
+    require(endpoint.write(main, kSystemTimePhysical + writes[index].first, 4U,
+                           writes[index].second, fault) && endpoint.valid(index) &&
+                endpoint.value(index) == writes[index].second,
+            "qualified SystemTime startup write was rejected or not retained");
+  }
+  const auto after_writes = endpoint.checkpoint();
+  std::uint32_t read_value = 0xa5a5a5a5U;
+  require(!endpoint.read(main, kSystemTimePhysical, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U && endpoint.checkpoint() == after_writes,
+          "SystemTime read escaped the startup-only boundary");
+  require(!endpoint.write(main, kSystemTimePhysical + 0x0cU, 4U, 2U, fault) &&
+              endpoint.checkpoint() == after_writes,
+          "SystemTime bad startup value mutated state");
+  require(!endpoint.write(main, kSystemTimePhysical + 0x0cU, 2U, 1U, fault) &&
+              endpoint.checkpoint() == after_writes,
+          "SystemTime narrow write mutated state");
+  pmem::BootSystemTime disabled;
+  require(!disabled.write(main, kSystemTimePhysical + 0x0cU, 4U, 1U, fault) &&
+              !disabled.valid(0U),
+          "profile-off SystemTime endpoint admitted a write");
+}
+
+void systimer0_unknown_mode_store_is_exact_and_fail_closed() {
+  pmem::BootSystimer0 endpoint(
+      pmem::BootSystimer0Profile::CanonicalInitPrefix01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  const auto initial = endpoint.checkpoint();
+
+  require(!endpoint.write(main, kSystimer0Physical + 8U, 4U, 0xffffffffU,
+                          fault) && endpoint.checkpoint() == initial,
+          "SYSTIMER0 accepted a prescale numerator before its data word");
+  require(!endpoint.write(main, kSystimer0Physical + 12U, 4U, 0xffffffffU,
+                          fault) && endpoint.checkpoint() == initial,
+          "SYSTIMER0 accepted a prescale denominator before its prefix");
+  std::uint32_t read_value = 0xa5a5a5a5U;
+  require(!endpoint.read(main, kSystimer0Physical, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U && endpoint.checkpoint() == initial,
+          "SYSTIMER0 data read escaped its initialization prefix");
+
+  require(endpoint.write(main, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              endpoint.unknown_mode_store_valid() && endpoint.checkpoint() != initial,
+          "canonical SYSTIMER0 unknown-mode store was rejected or not checkpointed");
+  require(endpoint.write(main, kSystimer0Physical + 8U, 4U, 0xffffffffU,
+                         fault) && endpoint.prescale_numerator_store_valid(),
+          "canonical SYSTIMER0 prescale-numerator store was rejected");
+  require(endpoint.write(main, kSystimer0Physical + 12U, 4U, 0xffffffffU,
+                         fault) && endpoint.prescale_denominator_store_valid(),
+          "canonical SYSTIMER0 prescale-denominator store was rejected");
+  const auto accepted = endpoint.checkpoint();
+
+  read_value = 0xa5a5a5a5U;
+  require(!endpoint.read(main, kSystimer0Physical, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U && endpoint.checkpoint() == accepted,
+          "SYSTIMER0 data read escaped the store-only boundary");
+  read_value = 0xa5a5a5a5U;
+  require(!endpoint.read(main, kSystimer0Physical + 4U, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U && endpoint.checkpoint() == accepted,
+          "SYSTIMER0 neighboring read escaped the canonical boundary");
+  require(!endpoint.write(main, kSystimer0Physical + 4U, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "SYSTIMER0 neighboring register mutated state");
+  require(!endpoint.write(main, kSystimer0Physical + 8U, 4U, 0U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "SYSTIMER0 incorrect prescale numerator mutated state");
+  require(!endpoint.write(main, kSystimer0Physical + 12U, 4U, 0U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "SYSTIMER0 incorrect prescale denominator mutated state");
+  require(!endpoint.write(main, kSystimer0Physical, 2U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "SYSTIMER0 narrow store mutated state");
+  require(!endpoint.write(main, kSystimer0Physical, 4U, 0U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "SYSTIMER0 nonzero store mutated state");
+  auto user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  require(!endpoint.write(user, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "User SYSTIMER0 zero store mutated state");
+  const pcpu::CpuState media{pcpu::CoreId::MediaEngine, 0x88000000U};
+  require(!endpoint.write(media, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == accepted,
+          "ME SYSTIMER0 zero store mutated state");
+  pmem::BootSystimer0 disabled;
+  const auto disabled_initial = disabled.checkpoint();
+  require(!disabled.write(main, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              !disabled.unknown_mode_store_valid() &&
+              disabled.checkpoint() == disabled_initial,
+          "profile-off SYSTIMER0 endpoint accepted a zero store");
+
+  pmem::BootSystimer0 poststore_read(
+      pmem::BootSystimer0Profile::CanonicalInitPrefixAndDataRead01g);
+  require(poststore_read.write(main, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              poststore_read.write(main, kSystimer0Physical + 8U, 4U, 0xffffffffU,
+                                   fault) &&
+              poststore_read.write(main, kSystimer0Physical + 12U, 4U,
+                                   0xffffffffU, fault),
+          "post-store SYSTIMER0 profile did not accept the exact initialization prefix");
+  const auto poststore_prefix = poststore_read.checkpoint();
+  const auto require_blocked_read = [&](const pcpu::CpuState& blocked,
+                                        const char* const message) {
+    read_value = 0xa5a5a5a5U;
+    require(!poststore_read.read(blocked, kSystimer0Physical, 4U, read_value, fault) &&
+                read_value == 0xa5a5a5a5U &&
+                poststore_read.checkpoint() == poststore_prefix,
+            message);
+  };
+  auto blocked = main;
+  blocked.interrupt_control_enabled = true;
+  require_blocked_read(blocked, "enabled-latch SYSTIMER0 read escaped the post-store profile");
+  blocked = main;
+  blocked.ll_valid = true;
+  require_blocked_read(blocked, "LL-valid SYSTIMER0 read escaped the post-store profile");
+  blocked = main;
+  blocked.pending_exception = true;
+  require_blocked_read(blocked, "pending-exception SYSTIMER0 read escaped the post-store profile");
+  blocked = main;
+  blocked.cop0.status |= 1U << 1U;
+  require_blocked_read(blocked, "EXL SYSTIMER0 read escaped the post-store profile");
+  blocked = main;
+  blocked.set_base_privilege(pcpu::PrivilegeMode::User);
+  require_blocked_read(blocked, "user SYSTIMER0 read escaped the post-store profile");
+  read_value = 0xa5a5a5a5U;
+  require(poststore_read.read(main, kSystimer0Physical, 4U, read_value, fault) &&
+              read_value == 0U && poststore_read.data_read_consumed(),
+          "observed post-store SYSTIMER0 data read was rejected or not checkpointed");
+  const auto poststore_consumed = poststore_read.checkpoint();
+  read_value = 0xa5a5a5a5U;
+  require(!poststore_read.read(main, kSystimer0Physical, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U &&
+              poststore_read.checkpoint() == poststore_consumed,
+          "SYSTIMER0 post-store profile admitted a second data read");
+  require(!poststore_read.write(main, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              poststore_read.checkpoint() == poststore_consumed,
+          "SYSTIMER0 post-store profile admitted a repeated initialization prefix");
+
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto routed_endpoint = std::make_unique<pmem::BootSystimer0>(
+      pmem::BootSystimer0Profile::CanonicalInitPrefix01g);
+  auto* const routed = routed_endpoint.get();
+  pmem::BootPeripherals router(std::move(kirk), std::move(ram), false, false,
+                               nullptr, nullptr, nullptr,
+                               std::move(routed_endpoint));
+  const auto router_initial = router.checkpoint();
+  require(!router.write(main, kSystimer0Physical + 4U, 4U, 0x80000000U, fault) &&
+              router.checkpoint() == router_initial,
+          "router admitted a noncanonical SYSTIMER0 register");
+  require(!router.write(main, kSystimer0Physical + 8U, 4U, 0xffffffffU, fault) &&
+              router.checkpoint() == router_initial,
+          "router admitted a SYSTIMER0 numerator before its data word");
+  require(!router.write(main, kSystimer0Physical + 12U, 4U, 0xffffffffU, fault) &&
+              router.checkpoint() == router_initial,
+          "router admitted a SYSTIMER0 denominator before its prefix");
+  require(router.write(main, kSystimer0Physical, 4U, 0x80000000U, fault) &&
+              routed->unknown_mode_store_valid() && router.checkpoint() != router_initial,
+          "router did not route the canonical SYSTIMER0 unknown-mode store");
+  require(router.write(main, kSystimer0Physical + 8U, 4U, 0xffffffffU, fault) &&
+              routed->prescale_numerator_store_valid(),
+          "router did not route the canonical SYSTIMER0 prescale numerator");
+  require(router.write(main, kSystimer0Physical + 12U, 4U, 0xffffffffU, fault) &&
+              routed->prescale_denominator_store_valid(),
+          "router did not route the canonical SYSTIMER0 prescale denominator");
+  read_value = 0xa5a5a5a5U;
+  require(!router.read(main, kSystimer0Physical, 4U, read_value, fault) &&
+              read_value == 0xa5a5a5a5U,
+          "router let SYSTIMER0 data read escape the store-only boundary");
+}
+
+void systimer1_poststore_read_is_exact_and_routed() {
+  pmem::BootSystimer1 endpoint(
+      pmem::BootSystimer1Profile::CanonicalInitPrefixAndDataRead01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  const auto initial = endpoint.checkpoint();
+  std::uint32_t value = 0xa5a5a5a5U;
+
+  require(!endpoint.write(main, kSystimer1Physical + 8U, 4U, 0xffffffffU,
+                          fault) && endpoint.checkpoint() == initial,
+          "SYSTIMER1 accepted a prescale numerator before its data word");
+  require(endpoint.write(main, kSystimer1Physical, 4U, 0x80000000U, fault) &&
+              endpoint.write(main, kSystimer1Physical + 8U, 4U, 0xffffffffU,
+                             fault) &&
+              endpoint.write(main, kSystimer1Physical + 12U, 4U, 0xffffffffU,
+                             fault),
+          "SYSTIMER1 rejected its exact source- and hardware-backed prefix");
+  const auto prefix = endpoint.checkpoint();
+
+  auto blocked = main;
+  blocked.interrupt_control_enabled = true;
+  require(!endpoint.read(blocked, kSystimer1Physical, 4U, value, fault) &&
+              value == 0xa5a5a5a5U && endpoint.checkpoint() == prefix,
+          "enabled interrupt latch admitted SYSTIMER1 data read");
+  value = 0xa5a5a5a5U;
+  require(endpoint.read(main, kSystimer1Physical, 4U, value, fault) &&
+              value == 0U && endpoint.data_read_consumed(),
+          "SYSTIMER1 did not admit its one observed zero data read");
+  const auto consumed = endpoint.checkpoint();
+  value = 0xa5a5a5a5U;
+  require(!endpoint.read(main, kSystimer1Physical, 4U, value, fault) &&
+              value == 0xa5a5a5a5U && endpoint.checkpoint() == consumed,
+          "SYSTIMER1 admitted a second data read");
+  require(!endpoint.write(main, kSystimer1Physical, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == consumed,
+          "SYSTIMER1 admitted a repeated initialization prefix");
+
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto routed_endpoint = std::make_unique<pmem::BootSystimer1>(
+      pmem::BootSystimer1Profile::CanonicalInitPrefixAndDataRead01g);
+  auto* const routed = routed_endpoint.get();
+  pmem::BootPeripherals router(std::move(kirk), std::move(ram), false, false,
+                               nullptr, nullptr, nullptr, nullptr,
+                               std::move(routed_endpoint));
+  const auto router_initial = router.checkpoint();
+  require(router.write(main, kSystimer1Physical, 4U, 0x80000000U, fault) &&
+              router.write(main, kSystimer1Physical + 8U, 4U, 0xffffffffU,
+                           fault) &&
+              router.write(main, kSystimer1Physical + 12U, 4U, 0xffffffffU,
+                           fault) && routed->prescale_denominator_store_valid(),
+          "router did not route SYSTIMER1's exact initialization prefix");
+  require(router.checkpoint() != router_initial,
+          "SYSTIMER1 routing state is absent from the composite checkpoint");
+  value = 0xa5a5a5a5U;
+  require(router.read(main, kSystimer1Physical, 4U, value, fault) && value == 0U &&
+              routed->data_read_consumed(),
+          "router did not route the SYSTIMER1 observed data read");
+  require(!router.write(main, kSystimer1Physical + 4U, 4U, 0x80000000U, fault),
+          "router admitted unsupported SYSTIMER1 register");
+}
+
+void systimer2_poststore_read_is_exact_and_routed() {
+  pmem::BootSystimer2 endpoint(
+      pmem::BootSystimer2Profile::CanonicalInitPrefixAndDataRead01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  const auto initial = endpoint.checkpoint();
+  std::uint32_t value = 0xa5a5a5a5U;
+
+  require(!endpoint.write(main, kSystimer2Physical + 12U, 4U, 0xffffffffU,
+                          fault) && endpoint.checkpoint() == initial,
+          "SYSTIMER2 accepted a prescale denominator before its data word");
+  require(endpoint.write(main, kSystimer2Physical, 4U, 0x80000000U, fault) &&
+              endpoint.write(main, kSystimer2Physical + 8U, 4U, 0xffffffffU,
+                             fault) &&
+              endpoint.write(main, kSystimer2Physical + 12U, 4U, 0xffffffffU,
+                             fault),
+          "SYSTIMER2 rejected its exact source- and hardware-backed prefix");
+  const auto prefix = endpoint.checkpoint();
+
+  auto blocked = main;
+  blocked.ll_valid = true;
+  require(!endpoint.read(blocked, kSystimer2Physical, 4U, value, fault) &&
+              value == 0xa5a5a5a5U && endpoint.checkpoint() == prefix,
+          "LL-valid state admitted SYSTIMER2 data read");
+  value = 0xa5a5a5a5U;
+  require(endpoint.read(main, kSystimer2Physical, 4U, value, fault) &&
+              value == 0U && endpoint.data_read_consumed(),
+          "SYSTIMER2 did not admit its one observed zero data read");
+  const auto consumed = endpoint.checkpoint();
+  require(!endpoint.write(main, kSystimer2Physical, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == consumed,
+          "SYSTIMER2 admitted a repeated initialization prefix");
+
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto routed_endpoint = std::make_unique<pmem::BootSystimer2>(
+      pmem::BootSystimer2Profile::CanonicalInitPrefixAndDataRead01g);
+  auto* const routed = routed_endpoint.get();
+  pmem::BootPeripherals router(std::move(kirk), std::move(ram), false, false,
+                               nullptr, nullptr, nullptr, nullptr, nullptr,
+                               std::move(routed_endpoint));
+  require(router.write(main, kSystimer2Physical, 4U, 0x80000000U, fault) &&
+              router.write(main, kSystimer2Physical + 8U, 4U, 0xffffffffU,
+                           fault) &&
+              router.write(main, kSystimer2Physical + 12U, 4U, 0xffffffffU,
+                           fault),
+          "router did not route SYSTIMER2's exact initialization prefix");
+  value = 0xa5a5a5a5U;
+  require(router.read(main, kSystimer2Physical, 4U, value, fault) && value == 0U &&
+              routed->data_read_consumed(),
+          "router did not route the SYSTIMER2 observed data read");
+  require(!router.write(main, kSystimer2Physical + 4U, 4U, 0x80000000U, fault),
+          "router admitted unsupported SYSTIMER2 register");
+}
+
+void systimer3_poststore_read_is_exact_and_routed() {
+  pmem::BootSystimer3 endpoint(
+      pmem::BootSystimer3Profile::CanonicalInitPrefixAndDataRead01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  const auto initial = endpoint.checkpoint();
+  std::uint32_t value = 0xa5a5a5a5U;
+
+  require(!endpoint.write(main, kSystimer3Physical + 12U, 4U, 0xffffffffU,
+                          fault) && endpoint.checkpoint() == initial,
+          "SYSTIMER3 accepted a prescale denominator before its data word");
+  require(endpoint.write(main, kSystimer3Physical, 4U, 0x80000000U, fault) &&
+              endpoint.write(main, kSystimer3Physical + 8U, 4U, 0xffffffffU,
+                             fault) &&
+              endpoint.write(main, kSystimer3Physical + 12U, 4U, 0xffffffffU,
+                             fault),
+          "SYSTIMER3 rejected its exact source- and hardware-backed prefix");
+  const auto prefix = endpoint.checkpoint();
+
+  auto blocked = main;
+  blocked.ll_valid = true;
+  require(!endpoint.read(blocked, kSystimer3Physical, 4U, value, fault) &&
+              value == 0xa5a5a5a5U && endpoint.checkpoint() == prefix,
+          "LL-valid state admitted SYSTIMER3 data read");
+  value = 0xa5a5a5a5U;
+  require(endpoint.read(main, kSystimer3Physical, 4U, value, fault) &&
+              value == 0U && endpoint.data_read_consumed(),
+          "SYSTIMER3 did not admit its one observed zero data read");
+  const auto consumed = endpoint.checkpoint();
+  require(!endpoint.write(main, kSystimer3Physical, 4U, 0x80000000U, fault) &&
+              endpoint.checkpoint() == consumed,
+          "SYSTIMER3 admitted a repeated initialization prefix");
+
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto routed_endpoint = std::make_unique<pmem::BootSystimer3>(
+      pmem::BootSystimer3Profile::CanonicalInitPrefixAndDataRead01g);
+  auto* const routed = routed_endpoint.get();
+  pmem::BootPeripherals router(std::move(kirk), std::move(ram), false, false,
+                               nullptr, nullptr, nullptr, nullptr, nullptr,
+                               nullptr, std::move(routed_endpoint));
+  require(router.write(main, kSystimer3Physical, 4U, 0x80000000U, fault) &&
+              router.write(main, kSystimer3Physical + 8U, 4U, 0xffffffffU,
+                           fault) &&
+              router.write(main, kSystimer3Physical + 12U, 4U, 0xffffffffU,
+                           fault),
+          "router did not route SYSTIMER3's exact initialization prefix");
+  value = 0xa5a5a5a5U;
+  require(router.read(main, kSystimer3Physical, 4U, value, fault) && value == 0U &&
+              routed->data_read_consumed(),
+          "router did not route the SYSTIMER3 observed data read");
+  require(!router.write(main, kSystimer3Physical + 4U, 4U, 0x80000000U, fault),
+          "router admitted unsupported SYSTIMER3 register");
+}
+
+void interrupt_controller_readback_and_systemtime_enable_are_exact() {
+  pmem::BootInterruptController endpoint(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+
+  std::uint32_t value = 0xdecafbadU;
+  const auto initial = endpoint.checkpoint();
+  require(!endpoint.read(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         value, fault) &&
+              value == 0xdecafbadU && endpoint.checkpoint() == initial,
+          "INTC readback before its startup write was accepted");
+
+  constexpr std::array<std::pair<std::uint32_t, std::uint32_t>, 3U> disables{{
+      {0x08U, 0x2000000fU}, {0x18U, 0U}, {0x28U, 0U}}};
+  for (const auto [offset, write] : disables) {
+    require(endpoint.write(main, kInterruptControllerPhysical + offset, 4U,
+                           write, fault),
+            "qualified INTC disable write was rejected");
+    value = 0xdecafbadU;
+    require(endpoint.read(main, kInterruptControllerPhysical + offset, 4U,
+                          value, fault) && value == 0U,
+            "qualified INTC disable readback was not zero");
+  }
+
+  const auto after_disables = endpoint.checkpoint();
+  require(!endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                          0x2008000eU, fault) &&
+              endpoint.checkpoint() == after_disables,
+          "unreached INTC enable mask mutated state");
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2008000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00080000U,
+          "reached SystemTime INTC enable was rejected or misrecorded");
+  value = 0xdecafbadU;
+  require(endpoint.read(main, kInterruptControllerPhysical + 0x08U, 4U,
+                        value, fault) && value == 0x00080000U,
+          "reached SystemTime INTC enable did not read back its logical mask");
+
+  const auto after_enable = endpoint.checkpoint();
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2008000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00080000U &&
+              endpoint.checkpoint() == after_enable,
+          "reached SystemTime INTC enable reassertion changed state or was rejected");
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2048000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00480000U,
+          "reached INTC follow-on enable was rejected or misrecorded");
+  const auto after_follow_on_enable = endpoint.checkpoint();
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2048000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00480000U &&
+              endpoint.checkpoint() == after_follow_on_enable,
+          "reached INTC follow-on enable reassertion changed state or was rejected");
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x20c8000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00c80000U,
+          "source-qualified INTC bank0 encoding was rejected or misrecorded");
+  const auto after_encoded_enable = endpoint.checkpoint();
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x20c8000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00c80000U &&
+              endpoint.checkpoint() == after_encoded_enable,
+          "source-qualified INTC bank0 encoding reassertion changed state");
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x21c8000fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x01c80000U,
+          "firmware-observed INTC bank0 bit 24 restore was rejected or misrecorded");
+  const auto after_bit24_enable = endpoint.checkpoint();
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x21c8000fU, fault) &&
+              endpoint.checkpoint() == after_bit24_enable,
+          "firmware-observed INTC bank0 bit 24 reassertion changed state");
+  require(!endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                          0x2208000fU, fault) &&
+              endpoint.checkpoint() == after_bit24_enable,
+          "INTC bank0 reserved bit was accepted");
+  require(!endpoint.write(main, kInterruptControllerPhysical + 0x08U, 2U,
+                          0x2008000fU, fault) &&
+              endpoint.checkpoint() == after_bit24_enable,
+          "narrow INTC enable write mutated state");
+}
+
+void systimer0_pending_source_is_masked_retained_and_acknowledged() {
+  pmem::BootInterruptController endpoint(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+
+  const auto initial = endpoint.checkpoint();
+  require(!endpoint.pending_mask_valid(0U) &&
+              !endpoint.systimer0_pending_source() &&
+              !endpoint.systimer0_delivery_candidate(),
+          "SYSTIMER0 source started with invented pending state");
+  require(!endpoint.acknowledge_systimer0_pending_source(fault) &&
+              endpoint.checkpoint() == initial,
+          "SYSTIMER0 ack without a pending source mutated state");
+  require(!endpoint.assert_systimer0_pending_source(fault) &&
+              endpoint.checkpoint() == initial,
+          "SYSTIMER0 source assertion before known bank0 init mutated state");
+
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2000000fU, fault),
+          "qualified INTC bank0 disable was rejected");
+  const auto disabled_bank0 = endpoint.checkpoint();
+  require(endpoint.assert_systimer0_pending_source(fault) &&
+              endpoint.pending_mask_valid(0U) &&
+              endpoint.pending_mask(0U) == 0x00008000U &&
+              endpoint.systimer0_pending_source() &&
+              !endpoint.systimer0_delivery_candidate() &&
+              endpoint.enabled_mask(0U) == 0U,
+          "SYSTIMER0 source did not remain pending while bank0 was masked");
+  require(endpoint.assert_systimer0_pending_source(fault) &&
+              endpoint.pending_mask(0U) == 0x00008000U,
+          "SYSTIMER0 duplicate source assertion changed the pending mask");
+  const auto pending_masked = endpoint.checkpoint();
+  require(pending_masked != disabled_bank0,
+          "SYSTIMER0 pending source was absent from checkpoint identity");
+
+  require(endpoint.write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                         0x2000800fU, fault) &&
+              endpoint.enabled_mask(0U) == 0x00008000U &&
+              endpoint.systimer0_delivery_candidate(),
+          "SYSTIMER0 pending source did not become a delivery candidate when bit 15 was enabled");
+  const auto delivery_candidate = endpoint.checkpoint();
+  require(endpoint.acknowledge_systimer0_pending_source(fault) &&
+              endpoint.pending_mask_valid(0U) &&
+              endpoint.pending_mask(0U) == 0U &&
+              !endpoint.systimer0_pending_source() &&
+              !endpoint.systimer0_delivery_candidate(),
+          "SYSTIMER0 acknowledgement did not clear only the pending source bit");
+  const auto acknowledged = endpoint.checkpoint();
+  require(acknowledged != delivery_candidate,
+          "SYSTIMER0 acknowledgement was absent from checkpoint identity");
+  require(!endpoint.acknowledge_systimer0_pending_source(fault) &&
+              endpoint.checkpoint() == acknowledged,
+          "SYSTIMER0 repeated acknowledgement mutated state");
+  require(endpoint.assert_systimer0_pending_source(fault) &&
+              endpoint.systimer0_pending_source(),
+          "CPU-independent SYSTIMER0 source assertion was rejected after ack");
+  require(endpoint.acknowledge_systimer0_pending_source(fault) &&
+              !endpoint.systimer0_pending_source(),
+          "CPU-independent SYSTIMER0 acknowledgement was rejected after reassert");
+
+  pmem::BootInterruptController disabled;
+  const auto disabled_initial = disabled.checkpoint();
+  require(!disabled.assert_systimer0_pending_source(fault) &&
+              disabled.checkpoint() == disabled_initial,
+          "profile-off SYSTIMER0 source assertion mutated state");
+}
+
+void systimer0_pending_source_mmio_acknowledgement_stays_fail_closed() {
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto intc_endpoint = std::make_unique<pmem::BootInterruptController>(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  auto* const intc = intc_endpoint.get();
+  pmem::BootPeripherals router(std::move(kirk), std::move(ram), false, false,
+                               nullptr, std::move(intc_endpoint));
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xa5a5a5a5U;
+
+  require(intc->write(main, kInterruptControllerPhysical + 0x08U, 4U,
+                      0x2000000fU, fault),
+          "test failed to initialize INTC bank0");
+  require(intc->assert_systimer0_pending_source(fault),
+          "test failed to seed SYSTIMER0 pending source");
+  const auto pending = router.checkpoint();
+  require(!router.read(main, kInterruptControllerPhysical + 0x04U, 4U,
+                       value, fault) &&
+              value == 0xa5a5a5a5U && router.checkpoint() == pending,
+          "SYSTIMER0 pending-source readback MMIO escaped its fail-closed boundary");
+  require(!router.write(main, kInterruptControllerPhysical + 0x00U, 4U,
+                        0x00008000U, fault) &&
+              intc->systimer0_pending_source() &&
+              router.checkpoint() == pending,
+          "SYSTIMER0 pending-source MMIO acknowledgement mutated state");
+  require(!router.write(main, kInterruptControllerPhysical + 0x00U, 2U,
+                        0x00008000U, fault) &&
+              intc->systimer0_pending_source() &&
+              router.checkpoint() == pending,
+          "SYSTIMER0 narrow MMIO acknowledgement mutated state");
+  require(!router.write(main, kInterruptControllerPhysical + 0x04U, 4U,
+                        0xffffffffU, fault) &&
+              intc->systimer0_pending_source() &&
+              router.checkpoint() == pending,
+          "SYSTIMER0 pending-source read register accepted a write");
+  require(intc->acknowledge_systimer0_pending_source(fault) &&
+              !intc->systimer0_pending_source() &&
+              router.checkpoint() != pending,
+          "explicit SYSTIMER0 acknowledgement scaffold failed");
+}
+
 void nmi_ack_routing_is_explicit_and_checkpointed() {
   pcpu::CooperativeScheduler default_scheduler;
   auto default_kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), default_scheduler);
@@ -404,6 +1053,15 @@ int main() {
     machine_memory_guards_precede_router();
     nmi_ack_profile_clears_pending_latch_without_readback();
     nmi_ack_rejections_preserve_endpoint_state();
+    bus_clock_profile_is_retained_qualified_and_routed();
+    system_time_init_is_exact_and_fail_closed();
+    systimer0_unknown_mode_store_is_exact_and_fail_closed();
+    systimer1_poststore_read_is_exact_and_routed();
+    systimer2_poststore_read_is_exact_and_routed();
+    systimer3_poststore_read_is_exact_and_routed();
+    interrupt_controller_readback_and_systemtime_enable_are_exact();
+    systimer0_pending_source_is_masked_retained_and_acknowledged();
+    systimer0_pending_source_mmio_acknowledgement_stays_fail_closed();
     nmi_ack_routing_is_explicit_and_checkpointed();
     checkpoint_identity_is_ordered_and_repeatable();
     constructor_rejects_missing_endpoint();

@@ -11,6 +11,7 @@ namespace psprecomp::memory {
 enum class BootSystemControlProfile : std::uint8_t {
   Unsupported,
   ExceptionManNmiInitAck01g,
+  ExceptionManNmiInitAckAndMemlmdBusClock01g,
 };
 
 // Bounded 01g system-control NMI acknowledgement endpoint. The reached 6.61
@@ -26,14 +27,20 @@ class BootSystemControl final : public MmioDevice {
  public:
   explicit BootSystemControl(
       const BootSystemControlProfile profile =
-          BootSystemControlProfile::Unsupported) noexcept
-      : profile_(profile) {}
+          BootSystemControlProfile::Unsupported,
+      const std::uint32_t bus_clock_seed = 0U) noexcept
+      : profile_(profile), bus_clock_mask_(bus_clock_seed) {}
 
   bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
             const std::uint32_t size, std::uint32_t& value,
             cpu::MemoryFault& fault) override {
-    static_cast<void>(state);
-    static_cast<void>(value);
+    if (physical_address == kBusClockPhysicalAddress && size == 4U &&
+        profile_ == BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g &&
+        qualified_main_kernel(state)) {
+      value = bus_clock_mask_;
+      fault = {};
+      return true;
+    }
     if (physical_address != kNmiAckPhysicalAddress || size != 4U) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
                "unimplemented system-control register or width"};
@@ -47,12 +54,25 @@ class BootSystemControl final : public MmioDevice {
   bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
              const std::uint32_t size, const std::uint32_t value,
              cpu::MemoryFault& fault) override {
-    if (physical_address != kNmiAckPhysicalAddress || size != 4U) {
+    if (size != 4U) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
                "unimplemented system-control register or width"};
       return false;
     }
-    if (profile_ != BootSystemControlProfile::ExceptionManNmiInitAck01g) {
+    if (physical_address == kBusClockPhysicalAddress && size == 4U &&
+        profile_ == BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g &&
+        qualified_main_kernel(state)) {
+      bus_clock_mask_ = value;
+      fault = {};
+      return true;
+    }
+    if (physical_address != kNmiAckPhysicalAddress) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "unimplemented system-control register or width"};
+      return false;
+    }
+    if (profile_ != BootSystemControlProfile::ExceptionManNmiInitAck01g &&
+        profile_ != BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
                "NMI acknowledgement profile is not enabled"};
       return false;
@@ -105,24 +125,36 @@ class BootSystemControl final : public MmioDevice {
     return ack_count_;
   }
 
+  [[nodiscard]] std::uint32_t bus_clock_mask() const noexcept { return bus_clock_mask_; }
+
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
     std::vector<std::uint8_t> bytes;
     bytes.insert(bytes.end(), {'S', 'Y', 'S', 'C', 'T', 'R', 'L'});
     bytes.push_back(1U);
     bytes.push_back(static_cast<std::uint8_t>(profile_));
-    if (profile_ == BootSystemControlProfile::ExceptionManNmiInitAck01g) {
+    if (profile_ == BootSystemControlProfile::ExceptionManNmiInitAck01g ||
+        profile_ == BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g) {
       bytes.push_back(pending_valid_ ? 1U : 0U);
       append_u32(bytes, pending_mask_);
       bytes.push_back(ack_valid_ ? 1U : 0U);
       append_u32(bytes, ack_count_);
       append_u32(bytes, last_ack_mask_);
+      if (profile_ == BootSystemControlProfile::ExceptionManNmiInitAckAndMemlmdBusClock01g) {
+        append_u32(bytes, bus_clock_mask_);
+      }
     }
     return bytes;
   }
 
  private:
   static constexpr std::uint32_t kNmiAckPhysicalAddress = 0x1c100004U;
+  static constexpr std::uint32_t kBusClockPhysicalAddress = 0x1c100050U;
   static constexpr std::uint32_t kQualifiedNmiInitAckMask = 0xffffffffU;
+
+  static bool qualified_main_kernel(const cpu::CpuState& state) noexcept {
+    return state.core == cpu::CoreId::Main &&
+           state.effective_privilege() == cpu::PrivilegeMode::Kernel && !state.ll_valid;
+  }
 
   static void append_u32(std::vector<std::uint8_t>& output,
                          std::uint32_t value) {
@@ -138,6 +170,7 @@ class BootSystemControl final : public MmioDevice {
   bool ack_valid_{};
   std::uint32_t ack_count_{};
   std::uint32_t last_ack_mask_{};
+  std::uint32_t bus_clock_mask_{};
 };
 
 }  // namespace psprecomp::memory

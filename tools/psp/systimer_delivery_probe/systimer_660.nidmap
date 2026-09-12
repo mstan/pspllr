@@ -1,0 +1,9 @@
+# The pinned PSPSDK import archive uses legacy SysTimerForKernel NIDs.  These
+# mappings are copied from uOFW's 6.60/6.61 `systimer` export table and are
+# applied to the linked ELF before PRX generation.
+@SysTimerForKernel
+0xC99073E3:0x893DEC1A
+0xC105CF38:0x93B952D1
+0x975D8E84:0xEEE11CA5
+0xA95143E2:0x4BC8C61C
+0x4A01F9D3:0x973104D0

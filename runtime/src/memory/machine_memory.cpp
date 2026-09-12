@@ -237,9 +237,12 @@ struct MachineMemory::Impl final {
 
   struct PostIplBootDataWindowState final {
     std::vector<std::uint8_t> bytes;
+    std::vector<std::uint8_t> valid;
     std::string profile_identity;
     std::string evidence_identity;
     crypto::Sha256Digest initial_bytes_digest;
+    std::uint32_t initial_size{};
+    std::optional<PostIplBootDataScratchRangeConfig> writable_scratch;
   };
 
   Impl(const machine::MachineProfile& profile,
@@ -299,9 +302,44 @@ struct MachineMemory::Impl final {
       throw std::invalid_argument(
           "post-IPL boot data window requires explicit profile and evidence identity");
     }
-    const auto initial_digest = crypto::sha256(config.initial_bytes);
-    return {std::move(config.initial_bytes), std::move(config.profile_identity),
-            std::move(config.evidence_identity), initial_digest};
+    const auto initial_size = config.initial_bytes.size();
+    std::size_t backing_size = initial_size;
+    if (config.writable_scratch.has_value()) {
+      const auto& scratch = *config.writable_scratch;
+      const auto scratch_end = static_cast<std::uint64_t>(scratch.offset) +
+          static_cast<std::uint64_t>(scratch.size);
+      if (scratch.offset != kPostIplMemlmdA00ScratchOffset ||
+          scratch.size != kPostIplMemlmdA00ScratchSize) {
+        throw std::invalid_argument(
+            "post-IPL writable scratch range is limited to memlmd hwbuff_A00");
+      }
+      if (scratch.profile_identity.empty() || scratch.evidence_identity.empty()) {
+        throw std::invalid_argument(
+            "post-IPL writable scratch range requires explicit profile and evidence identity");
+      }
+      if (scratch.offset < initial_size ||
+          scratch_end > kPostIplBootDataWindowMaximumExtent ||
+          scratch_end > profile.boot_rom_size_bytes()) {
+        throw std::invalid_argument(
+            "post-IPL writable scratch range exceeds the bounded BootRom profile extent");
+      }
+      backing_size = static_cast<std::size_t>(scratch_end);
+    }
+    std::vector<std::uint8_t> valid(backing_size, 0U);
+    std::fill(valid.begin(), valid.begin() +
+                                  static_cast<std::ptrdiff_t>(initial_size),
+              1U);
+    config.initial_bytes.resize(backing_size, 0U);
+    const auto initial_digest = crypto::sha256(
+        std::vector<std::uint8_t>(
+            config.initial_bytes.begin(),
+            config.initial_bytes.begin() +
+                static_cast<std::ptrdiff_t>(initial_size)));
+    return {std::move(config.initial_bytes), std::move(valid),
+            std::move(config.profile_identity),
+            std::move(config.evidence_identity), initial_digest,
+            static_cast<std::uint32_t>(initial_size),
+            std::move(config.writable_scratch)};
   }
 
   machine::AddressMap map;
@@ -484,14 +522,25 @@ struct MachineMemory::Impl final {
                "post-IPL boot data window is not configured"};
       return PostIplWindowRangeStatus::Rejected;
     }
-    const auto configured_end = window_begin +
-        static_cast<std::uint64_t>(post_ipl_boot_data_window->bytes.size());
-    if (end > configured_end) {
+    const auto window_offset = begin - window_begin;
+    const auto window_end_offset = end - window_begin;
+    const auto initial_end =
+        static_cast<std::uint64_t>(post_ipl_boot_data_window->initial_size);
+    const bool in_initial = window_end_offset <= initial_end;
+    bool in_scratch = false;
+    if (post_ipl_boot_data_window->writable_scratch.has_value()) {
+      const auto& scratch = *post_ipl_boot_data_window->writable_scratch;
+      const auto scratch_begin = static_cast<std::uint64_t>(scratch.offset);
+      const auto scratch_end = scratch_begin + scratch.size;
+      in_scratch = window_offset >= scratch_begin &&
+          window_end_offset <= scratch_end;
+    }
+    if (!in_initial && !in_scratch) {
       fault = {cpu::MemoryFaultKind::BusError, address,
-               "post-IPL boot data window access exceeds the configured byte extent"};
+               "post-IPL boot data window access is outside configured initial data and writable scratch"};
       return PostIplWindowRangeStatus::Rejected;
     }
-    offset = static_cast<std::uint32_t>(begin - window_begin);
+    offset = static_cast<std::uint32_t>(window_offset);
     return PostIplWindowRangeStatus::Accepted;
   }
 
@@ -567,23 +616,37 @@ struct MachineMemory::Impl final {
     return post_ipl_physical_range(first.physical_address, size, offset, fault);
   }
 
-  std::uint32_t post_ipl_read(const std::uint32_t offset,
-                              const std::uint32_t size) const {
-    const auto& bytes = post_ipl_boot_data_window->bytes;
-    std::uint32_t value = 0U;
-    for (std::uint32_t byte = 0U; byte < size; ++byte) {
-      value |= static_cast<std::uint32_t>(bytes[offset + byte])
-               << (byte * 8U);
+  bool post_ipl_range_known(const std::uint32_t offset,
+                            const std::uint32_t size) const noexcept {
+    const auto& valid = post_ipl_boot_data_window->valid;
+    if (static_cast<std::uint64_t>(offset) + size > valid.size()) {
+      return false;
     }
-    return value;
+    return std::all_of(valid.begin() + offset, valid.begin() + offset + size,
+                       [](const std::uint8_t byte) { return byte != 0U; });
+  }
+
+  bool post_ipl_read(const std::uint32_t offset, const std::uint32_t size,
+                     std::uint32_t& value) const {
+    if (!post_ipl_range_known(offset, size)) return false;
+    const auto& bytes = post_ipl_boot_data_window->bytes;
+    std::uint32_t observed = 0U;
+    for (std::uint32_t byte = 0U; byte < size; ++byte) {
+      observed |= static_cast<std::uint32_t>(bytes[offset + byte])
+                  << (byte * 8U);
+    }
+    value = observed;
+    return true;
   }
 
   void post_ipl_write(const std::uint32_t offset, const std::uint32_t value,
                       const std::uint32_t size) {
     auto& bytes = post_ipl_boot_data_window->bytes;
+    auto& valid = post_ipl_boot_data_window->valid;
     for (std::uint32_t byte = 0U; byte < size; ++byte) {
       bytes[offset + byte] =
           static_cast<std::uint8_t>(value >> (byte * 8U));
+      valid[offset + byte] = 1U;
     }
   }
 
@@ -2016,9 +2079,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE interaction with a live LL reservation is unqualified"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+    if (!state.interrupt_control_valid) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
-               "CACHE data writeback-invalidate requires an explicit disabled interrupt-control latch"};
+               "CACHE data writeback-invalidate requires an explicit interrupt-control latch"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
     if (!state.cop0.config_valid || state.cop0.config != 0x00000480U) {
@@ -2382,9 +2445,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
                "CACHE interaction with a live LL reservation is unqualified"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
-    if (!state.interrupt_control_valid || state.interrupt_control_enabled) {
+    if (!state.interrupt_control_valid) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
-               "CACHE instruction LRU-invalidate requires an explicit disabled interrupt-control latch"};
+               "CACHE instruction LRU-invalidate requires an explicit interrupt-control latch"};
       return cpu::MemoryCapabilityStatus::Rejected;
     }
     if (!state.cop0.config_valid ||
@@ -2795,6 +2858,18 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
                              const std::uint32_t virtual_address,
                              const std::uint32_t size, std::uint32_t& value,
                              cpu::MemoryFault& fault) {
+  if (impl_->post_ipl_boot_data_window.has_value()) {
+    std::uint32_t boot_offset = 0U;
+    cpu::MemoryFault preflight_fault{};
+    const auto boot_status = impl_->post_ipl_cpu_range(
+        state, virtual_address, size, boot_offset, preflight_fault);
+    if (boot_status == Impl::PostIplWindowRangeStatus::Accepted &&
+        !impl_->post_ipl_range_known(boot_offset, size)) {
+      fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+               "post-IPL boot data window read observes unknown writable scratch bytes"};
+      return false;
+    }
+  }
   if (!impl_->capturing_fetch) impl_->revoke_captured_fetch();
   (void)machine_privilege(state);
   fault = {};
@@ -2810,7 +2885,13 @@ bool MachineMemory::cpu_read(const cpu::CpuState& state,
                "instruction fetch from the post-IPL boot data window is unsupported"};
       return false;
     }
-    value = impl_->post_ipl_read(boot_offset, size);
+    std::uint32_t observed = 0U;
+    if (!impl_->post_ipl_read(boot_offset, size, observed)) {
+      fault = {cpu::MemoryFaultKind::BusError, virtual_address,
+               "post-IPL boot data window read observes unknown writable scratch bytes"};
+      return false;
+    }
+    value = observed;
     return true;
   }
   machine::AddressTranslation translation{};
@@ -3357,6 +3438,18 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
                                 std::uint32_t& value,
                                 cpu::MemoryFault& fault,
                                 const DeviceBusMaster master) const {
+  if (impl_->post_ipl_boot_data_window.has_value()) {
+    std::uint32_t boot_offset = 0U;
+    cpu::MemoryFault preflight_fault{};
+    const auto boot_status = impl_->post_ipl_physical_range(
+        physical_address, size, boot_offset, preflight_fault);
+    if (boot_status == Impl::PostIplWindowRangeStatus::Accepted &&
+        !impl_->post_ipl_range_known(boot_offset, size)) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "post-IPL boot data window read observes unknown writable scratch bytes"};
+      return false;
+    }
+  }
   impl_->revoke_captured_fetch();
   fault = {};
   std::uint32_t boot_offset = 0U;
@@ -3370,7 +3463,13 @@ bool MachineMemory::device_read(const std::uint32_t physical_address,
       return false;
     }
     impl_->revoke_dispatch();
-    value = impl_->post_ipl_read(boot_offset, size);
+    std::uint32_t observed = 0U;
+    if (!impl_->post_ipl_read(boot_offset, size, observed)) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "post-IPL boot data window read observes unknown writable scratch bytes"};
+      return false;
+    }
+    value = observed;
     return true;
   }
   std::uint32_t canonical = 0U;
@@ -3452,7 +3551,12 @@ bool MachineMemory::device_write_bytes(
   if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
     impl_->revoke_dispatch();
     auto& backing = impl_->post_ipl_boot_data_window->bytes;
+    auto& valid = impl_->post_ipl_boot_data_window->valid;
     std::copy(bytes.begin(), bytes.end(), backing.begin() + boot_offset);
+    std::fill(valid.begin() + boot_offset,
+              valid.begin() + boot_offset +
+                  static_cast<std::ptrdiff_t>(bytes.size()),
+              1U);
     return true;
   }
   std::uint32_t canonical = 0U;
@@ -3477,7 +3581,8 @@ bool MachineMemory::device_write_bytes(
 
 bool MachineMemory::device_dma_span_supported(
     const std::uint32_t physical_address, const std::uint32_t size,
-    cpu::MemoryFault& fault, const DeviceBusMaster master) const {
+    cpu::MemoryFault& fault, const DeviceBusMaster master,
+    const DeviceDmaSpanKind span_kind) const {
   fault = {};
   const auto begin = static_cast<std::uint64_t>(physical_address);
   const auto end = begin + static_cast<std::uint64_t>(size);
@@ -3492,7 +3597,15 @@ bool MachineMemory::device_dma_span_supported(
   std::uint32_t boot_offset = 0U;
   const auto boot_status = impl_->post_ipl_physical_range(
       physical_address, size, boot_offset, fault);
-  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) return true;
+  if (boot_status == Impl::PostIplWindowRangeStatus::Accepted) {
+    if (span_kind == DeviceDmaSpanKind::Read &&
+        !impl_->post_ipl_range_known(boot_offset, size)) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "device DMA span covers unknown post-IPL writable scratch bytes"};
+      return false;
+    }
+    return true;
+  }
   if (boot_status == Impl::PostIplWindowRangeStatus::Rejected) return false;
 
   const auto main_begin = static_cast<std::uint64_t>(kMainRamPhysicalBase);
@@ -3609,17 +3722,30 @@ CosimMemoryCheckpoint MachineMemory::cosim_checkpoint() const {
   if (impl_->post_ipl_boot_data_window.has_value()) {
     const auto& window = *impl_->post_ipl_boot_data_window;
     append_u32(result.control_state, 0x57444250U);
-    append_u32(result.control_state, 1U);
+    append_u32(result.control_state, 2U);
     append_u32(result.control_state, kPostIplBootDataWindowPhysicalBase);
-    append_u32(result.control_state,
-               static_cast<std::uint32_t>(window.bytes.size()));
+    append_u32(result.control_state, window.initial_size);
     append_string(result.control_state, window.profile_identity);
     append_string(result.control_state, window.evidence_identity);
     result.control_state.insert(result.control_state.end(),
                                 window.initial_bytes_digest.bytes.begin(),
                                 window.initial_bytes_digest.bytes.end());
+    if (window.writable_scratch.has_value()) {
+      const auto& scratch = *window.writable_scratch;
+      append_u32(result.control_state, 1U);
+      append_u32(result.control_state, scratch.offset);
+      append_u32(result.control_state, scratch.size);
+      append_string(result.control_state, scratch.profile_identity);
+      append_string(result.control_state, scratch.evidence_identity);
+    } else {
+      append_u32(result.control_state, 0U);
+    }
+    append_u32(result.control_state,
+               static_cast<std::uint32_t>(window.bytes.size()));
     result.control_state.insert(result.control_state.end(),
                                 window.bytes.begin(), window.bytes.end());
+    result.control_state.insert(result.control_state.end(),
+                                window.valid.begin(), window.valid.end());
   }
   if (impl_->mmio != nullptr) {
     const auto devices = impl_->mmio->checkpoint();
@@ -3712,8 +3838,28 @@ std::uint64_t MachineMemory::drain_and_snapshot() {
   }
   mix_u64(kPostIplBootDataDomain);
   if (impl_->post_ipl_boot_data_window.has_value()) {
-    mix_u64(impl_->post_ipl_boot_data_window->bytes.size());
-    for (const auto byte : impl_->post_ipl_boot_data_window->bytes) {
+    const auto& window = *impl_->post_ipl_boot_data_window;
+    mix_u64(window.initial_size);
+    if (window.writable_scratch.has_value()) {
+      mix_u64(1U);
+      mix_u64(window.writable_scratch->offset);
+      mix_u64(window.writable_scratch->size);
+      for (const auto byte : window.writable_scratch->profile_identity) {
+        mix_byte(static_cast<std::uint8_t>(byte));
+      }
+      mix_byte(0U);
+      for (const auto byte : window.writable_scratch->evidence_identity) {
+        mix_byte(static_cast<std::uint8_t>(byte));
+      }
+      mix_byte(0U);
+    } else {
+      mix_u64(0U);
+    }
+    mix_u64(window.bytes.size());
+    for (const auto byte : window.bytes) {
+      mix_byte(byte);
+    }
+    for (const auto byte : window.valid) {
       mix_byte(byte);
     }
   } else {

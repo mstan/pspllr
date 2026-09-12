@@ -5,7 +5,65 @@ evidence. **[PLAN.md](../PLAN.md) is the sole authoritative execution plan and
 burndown**; central Beads mirrors its queue. Earlier checkpoints below preserve
 regression evidence and do not define current priorities.
 
-## Latest checkpoint: InterruptMan Status IM profile reaches Count write (2026-09-08)
+## Current canonical command (2026-09-11)
+
+From the repository root, the independently repeated scratch-enabled run is:
+
+```powershell
+& 'C:\msys64\mingw64\bin\ninja.exe' -C build-step7-review psp-runtime
+& '.\build-step7-review\runtime\psp-runtime.exe' --handoff build-step7-review/boot-memlmd-scratch-01/handoff.txt --output-dir build-step7-review/boot-memlmd-scratch-replay --budget 30000000
+```
+
+This executes real firmware through 73 completed KIRK jobs, then rejects the
+firmware cache helper's `CACHE 0x1b` at PC `0x88000960`, targeting `0xbfc00a00`:
+20,647,417 instructions and 21,206,019 cycles. The two accepted reports and input
+hashes are recorded in [the integration record](reference-results/MEMLMD-SCRATCH-INTEGRATION-20260911.json).
+Exit code 1 at this canonical execution boundary is expected. There is no PSPRecomp XMB frame.
+
+The handoff adds one explicit, single-use hardware-captured command-15 tuple
+and the source-bounded A00..B63 writable scratch range. Its bytes begin unknown
+and become readable only after guest or device writes; the gap from 400..9ff
+stays unmapped. The public launcher accepts this through
+`-BootDataScratchProfile memlmd-01g-a00-guest-written-scratch-v1` and explicit
+`-BootDataScratchEvidence`, alongside the existing staged boot-data input.
+
+The command-15 [capture record](hardware-results/HW-KIRK-CMD15-CANONICAL-INPUT-20260911.md)
+documents physical input, output and opaque RNG-state limits. Recreating that
+profile uses `tools/psp/kirk_cmd15_seed_probe/prepare_captured_profile.py`; the
+public launcher accepts it through `-KirkCmd15Profile` / `--kirk-cmd15-profile`.
+Without this opt-in input the original command-15 start still rejects.
+
+For a fresh native build, use the foundation runtime configuration in
+`build-step7-review`, with native compiler/CMake/Ninja executables under
+`C:\msys64\mingw64\bin`. Preserve `build-recovery` as historical evidence; its
+stale build state is not the current validation build.
+
+The following sections are historical checkpoints, not the current frontier.
+
+## Historical root: enabled-latch CACHE1B reaches LoadCore CACHE4 (2026-09-08)
+
+The current replay admits the hardware-qualified CACHE1B form while the
+interrupt-control latch is valid and enabled. It stops at LoadCore
+`CACHE 0x04,0(v1)` (`0xbc640000`) at `0x8801e4ac`, with `v1=0`, after
+**18,261,208 retired instructions / 18,733,744 cycles**. The cache access is
+rejected before effects because selector 4 is still qualified only with a
+disabled latch. This is a Step 7 dependency; Step 7 remains 1/4 gates and no
+XMB frame exists.
+
+Reproduce the current checkpoint from the recorded handoff:
+
+```powershell
+.\build-recovery\runtime\psp-runtime.exe --handoff build-recovery\boot-count-timer-root-12\handoff.txt --output-dir build-recovery\boot-cache1b-enabled-root-13 --budget 30000000
+```
+
+The recorded handoff SHA-256 is
+`a876c0a07637719dd7102594901efeaa5b4a1d3674399a4f89a2adc969af1f90`; the
+report SHA-256 is
+`0003101f6df99bf77c6e90c834a6a8e6b141ba7ac753fc4319d4628d919b8252`.
+The hardware basis and limits are in
+[HW-CACHE1B-ENABLED-LATCH-20260908.md](hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md).
+
+## Historical checkpoint: InterruptMan Status IM profile reaches Count write (2026-09-08)
 
 The opt-in `interruptman-main-cp0-status-im-v1` profile is now the current
 Status checkpoint. It is bound to the accepted Status IM hardware evidence in

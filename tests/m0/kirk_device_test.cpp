@@ -200,10 +200,44 @@ pdev::KirkStaticKeyProfile static_key_profile(
           "OpenSSL synthetic CMD7/CMD1 key-profile evidence"};
 }
 
+std::array<std::uint8_t, 28U> array28(const std::vector<std::uint8_t>& input) {
+  require(input.size() == 28U, "command 15 fixture size");
+  std::array<std::uint8_t, 28U> result{};
+  std::copy(input.begin(), input.end(), result.begin());
+  return result;
+}
+
+std::vector<std::uint8_t> command15_input() {
+  return bytes("0123456789abcdefdbecfd0e1f30415263748596a7b8c9daebfc0d1e");
+}
+
+std::vector<std::uint8_t> command15_output() {
+  return bytes("0123456789abcdf05741d38b398af6c0f31a7b3f71123b21766f9938");
+}
+
+pdev::KirkCommand15CapturedProfile command15_captured_profile(
+    const std::uint32_t source = kSource,
+    const std::uint32_t destination = kDestination) {
+  pdev::KirkCommand15CapturedProfile profile;
+  profile.source = source;
+  profile.destination = destination;
+  profile.input = array28(command15_input());
+  profile.output = array28(command15_output());
+  profile.result = 0U;
+  profile.latency_cycles = 4U;
+  profile.profile_identity = "test-only-kirk-cmd15-captured-profile-v1";
+  profile.evidence_identity =
+      "synthetic unit fixture; never a production hardware capture";
+  profile.timing_evidence =
+      "test positive command 15 guest-time latency; hardware cycle timing unqualified";
+  return profile;
+}
+
 pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
                               const bool command11 = false,
                               const bool command17 = false,
-                              const bool static_commands = false) {
+                              const bool static_commands = false,
+                              const bool command15 = false) {
   pdev::KirkDeviceConfig result{
       block("00112233445566778899aabbccddeeff"),
       block("0f0e0d0c0b0a09080706050403020100"),
@@ -240,6 +274,11 @@ pdev::KirkDeviceConfig config(const std::uint64_t latency = 4U,
     result.command1_timing_evidence =
         "test positive command 1 guest-time latency; hardware cycle timing unqualified";
   }
+  if (command15) {
+    auto profile = command15_captured_profile();
+    profile.latency_cycles = latency;
+    result.command15_captured_profile = profile;
+  }
   return result;
 }
 
@@ -254,15 +293,31 @@ struct Fixture final {
                    const bool command11 = false,
                    const bool command17 = false,
                    const bool boot_data_window = false,
-                   const bool static_commands = false) {
+                   const bool static_commands = false,
+                   const bool command15 = false) {
     auto device = std::make_unique<pdev::KirkDevice>(
-        config(latency, command11, command17, static_commands), scheduler);
+        config(latency, command11, command17, static_commands, command15), scheduler);
+    install(std::move(device), boot_data_window);
+  }
+
+  explicit Fixture(pdev::KirkDeviceConfig custom_config,
+                   const bool boot_data_window = false, const bool scratch = false) {
+    auto device = std::make_unique<pdev::KirkDevice>(std::move(custom_config),
+                                                     scheduler);
+    install(std::move(device), boot_data_window, scratch);
+  }
+
+  void install(std::unique_ptr<pdev::KirkDevice> device,
+               const bool boot_data_window, const bool scratch = false) {
     kirk = device.get();
     const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(
-        boot_data_window ? pmem::kPostIplBootDataWindowMinimumReachedExtent : 0U);
+        scratch ? 0xb64U : (boot_data_window ? pmem::kPostIplBootDataWindowMinimumReachedExtent : 0U));
     if (boot_data_window) {
+      auto window = boot_data_window_config();
+      if (scratch) window.writable_scratch = pmem::PostIplBootDataScratchRangeConfig{
+          0xa00U, 0x164U, "test-only-memlmd-scratch", "synthetic DMA knownness test"};
       memory = std::make_unique<pmem::MachineMemory>(
-          profile, pmem::CacheProfile{}, boot_data_window_config(), std::move(device));
+          profile, pmem::CacheProfile{}, std::move(window), std::move(device));
     } else {
       memory = std::make_unique<pmem::MachineMemory>(profile, pmem::CacheProfile{},
                                                      std::move(device));
@@ -366,6 +421,13 @@ void start_command8_at(Fixture& fixture, const std::uint32_t source,
 void program_command11(Fixture& fixture, const std::uint32_t source = kSource,
                        const std::uint32_t destination = kDestination) {
   write_reg(*fixture.memory, fixture.main, 0x10U, 11U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, source);
+  write_reg(*fixture.memory, fixture.main, 0x30U, destination);
+}
+
+void program_command15(Fixture& fixture, const std::uint32_t source = kSource,
+                       const std::uint32_t destination = kDestination) {
+  write_reg(*fixture.memory, fixture.main, 0x10U, 15U);
   write_reg(*fixture.memory, fixture.main, 0x2cU, source);
   write_reg(*fixture.memory, fixture.main, 0x30U, destination);
 }
@@ -486,6 +548,28 @@ void constructor_requires_explicit_identity_and_latency() {
     rejected = true;
   }
   require(rejected, "missing initialized-interface profile accepted");
+
+  auto bad_command15 = config();
+  bad_command15.command15_captured_profile = command15_captured_profile();
+  bad_command15.command15_captured_profile->latency_cycles = 0U;
+  rejected = false;
+  try {
+    pdev::KirkDevice device(bad_command15, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "zero-latency command 15 captured profile accepted");
+
+  bad_command15 = config();
+  bad_command15.command15_captured_profile = command15_captured_profile();
+  bad_command15.command15_captured_profile->evidence_identity.clear();
+  rejected = false;
+  try {
+    pdev::KirkDevice device(bad_command15, scheduler);
+  } catch (const std::invalid_argument&) {
+    rejected = true;
+  }
+  require(rejected, "missing command 15 captured profile evidence accepted");
 }
 
 void completion_is_scheduled_and_atomic() {
@@ -554,6 +638,230 @@ void malformed_start_has_no_device_or_output_mutation() {
   require(before == after, "malformed start mutated device checkpoint");
   require(device_word(*fixture.memory, kDestination) == 0xababababU,
           "malformed start partially wrote destination");
+}
+
+void command15_programming_accepts_and_start_fails_closed_without_mutation() {
+  Fixture fixture;
+  const auto unprogrammed = fixture.kirk->diagnostic_state();
+  require(!unprogrammed.command_valid && !unprogrammed.source_valid &&
+              !unprogrammed.destination_valid,
+          "KIRK diagnostics fabricated initial programming");
+  const auto source = bytes(
+      "0123456789abcdeffedcba987654321000112233445566778899aabb");
+  const std::vector<std::uint8_t> destination(0x40U, 0xa5U);
+  install_bytes(*fixture.memory, kSource, source);
+  install_bytes(*fixture.memory, kDestination, destination);
+
+  program_command15(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->store(fixture.main, kKirk + 0x0cU, 1U, 4U, fault),
+          "command 15 start accepted without a captured trace profile");
+  require(fault.kind == pcpu::MemoryFaultKind::BusError &&
+              fault.address == kKirk + 0x0cU &&
+              fault.message == "exact captured command-15 trace profile required",
+          "command 15 start did not report the required fail-closed fault");
+  require(before == fixture.memory->cosim_checkpoint(),
+          "command 15 rejected start mutated device checkpoint");
+  require(read_bytes(*fixture.memory, kSource,
+                     static_cast<std::uint32_t>(source.size())) == source &&
+              read_bytes(*fixture.memory, kDestination,
+                         static_cast<std::uint32_t>(destination.size())) == destination,
+          "command 15 rejected start mutated DMA memory");
+  const auto state = fixture.kirk->diagnostic_state();
+  require(state.command_valid && state.programmed_command == 15U &&
+              state.source_valid && state.programmed_source == kSource &&
+              state.destination_valid && state.programmed_destination == kDestination,
+          "command 15 diagnostics lost the rejected transaction programming");
+  require(!state.pending && state.status_pattern == 0U && !state.result_valid &&
+              state.result == 0U && !state.fatal_model_error,
+          "command 15 rejected start changed pending, status, result, or fatal state");
+
+  fixture.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 1U,
+                                             timing, fixture.kirk);
+  require(summary.reason == pcpu::StopReason::NoRunnableCpu && summary.events == 0U,
+          "command 15 rejected start scheduled a completion event");
+}
+
+void kirk_dma_initializes_unknown_scratch_but_cannot_read_unknown_source() {
+  constexpr std::uint32_t scratch = 0x1fc00a00U;
+  Fixture fixture(config(), true, true);
+  install_bytes(*fixture.memory, kSource, command8_input());
+  program_command8(fixture);
+  write_reg(*fixture.memory, fixture.main, 0x30U, scratch);
+  pcpu::MemoryFault fault;
+  std::uint32_t sentinel = 0xaabbccddU;
+  require(!fixture.memory->device_read(scratch, 4U, sentinel, fault) && sentinel == 0xaabbccddU,
+          "scratch destination was readable before DMA initialization");
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+  require(!fixture.memory->device_read(scratch, 4U, sentinel, fault),
+          "pending DMA published scratch bytes early");
+  run_until_event(fixture);
+  require(read_bytes(*fixture.memory, scratch, 0xd0U) == plaintext_fixture(),
+          "scheduled DMA did not initialize unknown scratch output");
+  require(!fixture.memory->device_read(scratch + 0xd0U, 1U, sentinel, fault),
+          "DMA initialized a byte beyond its output span");
+  ack_completed(fixture);
+  // Address programming is storage, not a read. A partially initialized input
+  // header must still reject at start before scheduling or changing state.
+  write_reg(*fixture.memory, fixture.main, 0x2cU, scratch + 0x100U);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  const auto before = fixture.memory->cosim_checkpoint();
+  require(!try_write_reg(*fixture.memory, fixture.main, 0x0cU, 1U) &&
+              before == fixture.memory->cosim_checkpoint(),
+          "KIRK read uninitialized scratch source or changed state on rejection");
+}
+
+void captured_command15_schedules_exact_one_use_transaction() {
+  Fixture fixture(4U, false, false, false, false, true);
+  const auto input = command15_input();
+  const auto output = command15_output();
+  const std::vector<std::uint8_t> destination(0x40U, 0xa5U);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, destination);
+
+  program_command15(fixture);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+  auto state = fixture.kirk->diagnostic_state();
+  require(state.command15_captured_profile_configured &&
+              state.command15_captured_profile_consumed &&
+              state.command15_captured_profile_identity ==
+                  "test-only-kirk-cmd15-captured-profile-v1" &&
+              state.command15_captured_evidence_identity ==
+                  "synthetic unit fixture; never a production hardware capture" &&
+              state.command15_captured_input_sha256 ==
+                  "dceb8d94253207f096c7866f071512e61cf360cbf2f0c02b8508881d88a6984d" &&
+              state.command15_captured_output_sha256 ==
+                  "5187c26763d9eedea27c7c627afba27e04c00c0c7de9a5f1235edf69f19254dd" &&
+              state.pending && state.pending_command == 15U &&
+              state.pending_source == kSource &&
+              state.pending_destination == kDestination &&
+              state.command15_captured_seeded_state_identity.empty(),
+          "captured command 15 did not expose pending consumed profile state");
+  require(read_bytes(*fixture.memory, kDestination,
+                     static_cast<std::uint32_t>(destination.size())) == destination,
+          "captured command 15 mutated destination before deadline");
+
+  run_until_event(fixture);
+  state = fixture.kirk->diagnostic_state();
+  require(!state.pending &&
+              !state.command15_captured_seeded_state_identity.empty(),
+          "captured command 15 did not publish seeded-state identity after successful completion");
+  require(read_bytes(*fixture.memory, kDestination,
+                     static_cast<std::uint32_t>(output.size())) == output,
+          "captured command 15 did not write the captured output bytes");
+  require(read_reg(*fixture.memory, fixture.main, 0x1cU) == 1U,
+          "captured command 15 did not publish phase1 completion");
+  require(read_reg(*fixture.memory, fixture.main, 0x14U) == 0U,
+          "captured command 15 did not publish captured success result");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 15U &&
+              report->source == kSource && report->destination == kDestination &&
+              report->input_size == 28U && report->output_size == 28U &&
+              report->captured_profile_identity ==
+                  "test-only-kirk-cmd15-captured-profile-v1" &&
+              report->captured_evidence_identity ==
+                  "synthetic unit fixture; never a production hardware capture" &&
+              report->captured_seeded_state_identity ==
+                  state.command15_captured_seeded_state_identity,
+          "captured command 15 report did not bind tuple provenance");
+
+  ack_completed(fixture);
+  program_command15(fixture);
+  const auto before_duplicate = fixture.memory->cosim_checkpoint();
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->store(fixture.main, kKirk + 0x0cU, 1U, 4U, fault),
+          "captured command 15 profile accepted a duplicate start");
+  require(fault.kind == pcpu::MemoryFaultKind::BusError &&
+              fault.message == "KIRK command 15 captured trace profile already consumed" &&
+              before_duplicate == fixture.memory->cosim_checkpoint(),
+          "captured command 15 duplicate rejection mutated state or reported the wrong fault");
+}
+
+void captured_command15_mismatch_rejects_without_mutation_or_event() {
+  Fixture fixture(4U, false, false, false, false, true);
+  auto input = command15_input();
+  input[13] ^= 0xffU;
+  const std::vector<std::uint8_t> destination(0x40U, 0x5aU);
+  install_bytes(*fixture.memory, kSource, input);
+  install_bytes(*fixture.memory, kDestination, destination);
+
+  program_command15(fixture);
+  const auto before = fixture.memory->cosim_checkpoint();
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->store(fixture.main, kKirk + 0x0cU, 1U, 4U, fault),
+          "captured command 15 accepted a mismatched input tuple");
+  require(fault.kind == pcpu::MemoryFaultKind::BusError &&
+              fault.message == "KIRK command 15 captured profile input mismatch" &&
+              before == fixture.memory->cosim_checkpoint(),
+          "captured command 15 mismatch mutated state or reported wrong fault");
+  require(read_bytes(*fixture.memory, kDestination,
+                     static_cast<std::uint32_t>(destination.size())) == destination,
+          "captured command 15 mismatch mutated destination");
+  const auto state = fixture.kirk->diagnostic_state();
+  require(!state.pending && !state.command15_captured_profile_consumed &&
+              state.command15_captured_seeded_state_identity.empty(),
+          "captured command 15 mismatch consumed or seeded the profile");
+
+  fixture.main.runnable = false;
+  pcpu::Interpreter interpreter;
+  pcpu::InstructionTiming timing;
+  const auto summary = fixture.scheduler.run(fixture.main, fixture.media,
+                                             *fixture.memory, interpreter, 1U,
+                                             timing, fixture.kirk);
+  require(summary.reason == pcpu::StopReason::NoRunnableCpu &&
+              summary.events == 0U,
+          "captured command 15 mismatch scheduled an event");
+}
+
+void captured_command15_register_mismatch_rejects_without_mutation() {
+  Fixture fixture(4U, false, false, false, false, true);
+  install_bytes(*fixture.memory, kSource, command15_input());
+  const auto destination = command15_output();
+  install_bytes(*fixture.memory, kDestination, destination);
+  constexpr std::uint32_t kWrongDestination = kDestination + 0x100U;
+  install_bytes(*fixture.memory, kWrongDestination,
+                std::vector<std::uint8_t>(0x40U, 0xccU));
+  program_command15(fixture, kSource, kWrongDestination);
+  const auto before = fixture.memory->cosim_checkpoint();
+  pcpu::MemoryFault fault;
+  require(!fixture.memory->store(fixture.main, kKirk + 0x0cU, 1U, 4U, fault),
+          "captured command 15 accepted a mismatched destination register");
+  require(fault.kind == pcpu::MemoryFaultKind::BusError &&
+              fault.message == "KIRK command 15 captured profile register mismatch" &&
+              before == fixture.memory->cosim_checkpoint(),
+          "captured command 15 register mismatch mutated state");
+}
+
+void captured_command15_in_place_alias_uses_start_snapshot() {
+  auto custom = config();
+  custom.command15_captured_profile =
+      command15_captured_profile(kSource, kSource);
+  Fixture fixture(std::move(custom));
+  const auto input = command15_input();
+  const auto output = command15_output();
+  install_bytes(*fixture.memory, kSource, input);
+
+  program_command15(fixture, kSource, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+  auto mutated = input;
+  mutated[0] ^= 0xffU;
+  install_bytes(*fixture.memory, kSource, mutated);
+  require(read_bytes(*fixture.memory, kSource,
+                     static_cast<std::uint32_t>(mutated.size())) == mutated,
+          "failed to mutate in-place command 15 source after start");
+  run_until_event(fixture);
+  require(read_bytes(*fixture.memory, kSource,
+                     static_cast<std::uint32_t>(output.size())) == output,
+          "in-place captured command 15 did not use its start-time source snapshot");
+  const auto report = fixture.kirk->last_completed_transaction();
+  require(report.has_value() && report->command == 15U &&
+              report->source == kSource && report->destination == kSource,
+          "in-place captured command 15 report lost aliased source/destination");
 }
 
 void busy_and_unknown_transactions_reject_without_mutation() {
@@ -1417,6 +1725,17 @@ void static_key_profile_changes_checkpoint_without_serializing_raw_keys() {
           "KIRK checkpoint serialized raw static key bytes");
 }
 
+void checkpoint_discriminator_tracks_command15_layout() {
+  pcpu::CooperativeScheduler scheduler;
+  pdev::KirkDevice device(config(4U, false, false, false, true), scheduler);
+  const auto checkpoint = device.checkpoint();
+  const std::vector<std::uint8_t> expected{'K', 'I', 'R', 'K',
+                                           'D', 'E', 'V', '3'};
+  require(checkpoint.size() >= expected.size() &&
+              std::equal(expected.begin(), expected.end(), checkpoint.begin()),
+          "KIRK checkpoint discriminator did not advance to KIRKDEV3");
+}
+
 void binding_is_one_time() {
   pcpu::CooperativeScheduler scheduler;
   auto device = std::make_unique<pdev::KirkDevice>(config(), scheduler);
@@ -1587,6 +1906,42 @@ void dma_uses_physical_backing_without_cache_coherence_side_effects() {
           "KIRK completion implicitly invalidated a cached destination line");
 }
 
+void captured_command15_uses_physical_backing_without_cache_flush() {
+  Fixture fixture(4U, false, false, false, false, true);
+  const auto input = command15_input();
+  const auto output = command15_output();
+  constexpr std::uint32_t kStaleDestinationWord = 0x11111111U;
+  install_bytes(*fixture.memory, kSource, input);
+  for (std::uint32_t offset = 0U; offset < 0x40U; offset += 4U) {
+    pcpu::MemoryFault seed_fault;
+    require(fixture.memory->device_write(kDestination + offset,
+                                         kStaleDestinationWord, 4U,
+                                         seed_fault),
+            "seed command 15 destination backing");
+  }
+
+  pcpu::MemoryFault fault;
+  require(fixture.memory->store(fixture.main, kSource, 0xffffffffU, 4U, fault),
+          "cached dirty command 15 source store rejected");
+  std::uint32_t stale_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U,
+                               stale_destination, fault) &&
+              stale_destination == kStaleDestinationWord,
+          "failed to populate stale command 15 destination line");
+
+  program_command15(fixture);
+  write_reg(*fixture.memory, fixture.main, 0x0cU, 1U);
+  run_until_event(fixture);
+  require(read_bytes(*fixture.memory, kDestination,
+                     static_cast<std::uint32_t>(output.size())) == output,
+          "captured command 15 did not read the original physical source backing");
+  std::uint32_t cached_destination = 0U;
+  require(fixture.memory->load(fixture.main, kDestination, 4U,
+                               cached_destination, fault) &&
+              cached_destination == kStaleDestinationWord,
+          "captured command 15 implicitly invalidated a cached destination line");
+}
+
 void in_place_command8_uses_start_snapshot_and_preserves_remainder() {
   constexpr std::uint32_t kInPlace = 0x08014000U;
   Fixture fixture(5U);
@@ -1706,6 +2061,12 @@ int main() {
     constructor_requires_explicit_identity_and_latency();
     completion_is_scheduled_and_atomic();
     malformed_start_has_no_device_or_output_mutation();
+    command15_programming_accepts_and_start_fails_closed_without_mutation();
+    kirk_dma_initializes_unknown_scratch_but_cannot_read_unknown_source();
+    captured_command15_schedules_exact_one_use_transaction();
+    captured_command15_mismatch_rejects_without_mutation_or_event();
+    captured_command15_register_mismatch_rejects_without_mutation();
+    captured_command15_in_place_alias_uses_start_snapshot();
     busy_and_unknown_transactions_reject_without_mutation();
     invalid_dma_register_writes_reject_without_mutation();
     command11_config_is_optional_but_strict_when_present();
@@ -1735,6 +2096,7 @@ int main() {
     command1_unsupported_and_overflow_inputs_reject_before_scheduling();
     command7_and_command1_range_faults_reject_before_scheduling();
     static_key_profile_changes_checkpoint_without_serializing_raw_keys();
+    checkpoint_discriminator_tracks_command15_layout();
     binding_is_one_time();
     unbound_event_validation_rejects();
     wrong_event_rejected_before_removal();
@@ -1742,6 +2104,7 @@ int main() {
     event_scheduled_during_run_requires_hooks_before_delivery();
     deadline_overflow_rejects_without_checkpoint_or_event_mutation();
     dma_uses_physical_backing_without_cache_coherence_side_effects();
+    captured_command15_uses_physical_backing_without_cache_flush();
     in_place_command8_uses_start_snapshot_and_preserves_remainder();
     real_guest_poll_loop_completes_command8();
     pending_checkpoint_is_repeatable();

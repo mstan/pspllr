@@ -22,6 +22,14 @@ PSP_MODULE_INFO("psprecomp_c0pt",
 #define CP0PT_CAUSE_IP7 0x00008000u
 #define CP0PT_REBOOT_STATUS_MASK 0xFFBFFFF9u
 
+#define CP0PT_VALIDATION_MODULE_UID_INVALID 0x00000001u
+#define CP0PT_VALIDATION_ROW_COUNT_MISMATCH 0x00000002u
+#define CP0PT_VALIDATION_TAIL_MISMATCH 0x00000004u
+#define CP0PT_VALIDATION_FINAL_IRQ_MISMATCH 0x00000008u
+#define CP0PT_VALIDATION_POST_STATUS_RESTORE_MISMATCH 0x00000010u
+#define CP0PT_VALIDATION_FINAL_STATUS_MISMATCH 0x00000020u
+#define CP0PT_VALIDATION_FINAL_COMPARE_MISMATCH 0x00000040u
+
 #define CP0PT_HEADER_WORDS 81u
 #define CP0PT_ROW_WORDS 16u
 #define CP0PT_RECORD_SIZE_BYTES ((8u + 3u * 4u + 3u * 64u + CP0PT_HEADER_WORDS * 4u) + CP0PT_ROW_COUNT * CP0PT_ROW_WORDS * 4u + 8u)
@@ -149,15 +157,40 @@ static void initialize_record(void)
 
 static void validate_record_before_output(void)
 {
-    if (record.module_uid < 0) record.fatal_stage = 1u;
-    if (record.row_count != CP0PT_ROW_COUNT) record.fatal_stage = 2u;
-    if (record.record_size != sizeof(record) || record.end_magic != CP0PT_RECORD_END_MAGIC) record.fatal_stage = 3u;
-    if (record.final_irq != record.entry_irq) record.fatal_stage = 4u;
-    if (record.completed_phase >= 100u) {
-        if (record.post_status_restore_status != record.entry_status) record.fatal_stage = 5u;
-        if (record.final_status != record.entry_status) record.fatal_stage = 6u;
-        if (record.final_compare != record.entry_compare) record.fatal_stage = 7u;
+    uint32_t validation_flags = 0u;
+    uint32_t validation_fatal = 0u;
+    if (record.module_uid < 0) {
+        validation_flags |= CP0PT_VALIDATION_MODULE_UID_INVALID;
+        if (validation_fatal == 0u) validation_fatal = 1u;
     }
+    if (record.row_count != CP0PT_ROW_COUNT) {
+        validation_flags |= CP0PT_VALIDATION_ROW_COUNT_MISMATCH;
+        if (validation_fatal == 0u) validation_fatal = 2u;
+    }
+    if (record.record_size != sizeof(record) || record.end_magic != CP0PT_RECORD_END_MAGIC) {
+        validation_flags |= CP0PT_VALIDATION_TAIL_MISMATCH;
+        if (validation_fatal == 0u) validation_fatal = 3u;
+    }
+    if (record.final_irq != record.entry_irq) {
+        validation_flags |= CP0PT_VALIDATION_FINAL_IRQ_MISMATCH;
+        if (validation_fatal == 0u) validation_fatal = 4u;
+    }
+    if (record.completed_phase >= 100u) {
+        if (record.post_status_restore_status != record.entry_status) {
+            validation_flags |= CP0PT_VALIDATION_POST_STATUS_RESTORE_MISMATCH;
+            if (validation_fatal == 0u) validation_fatal = 5u;
+        }
+        if (record.final_status != record.entry_status) {
+            validation_flags |= CP0PT_VALIDATION_FINAL_STATUS_MISMATCH;
+            if (validation_fatal == 0u) validation_fatal = 6u;
+        }
+        if (record.final_compare != record.entry_compare) {
+            validation_flags |= CP0PT_VALIDATION_FINAL_COMPARE_MISMATCH;
+            if (validation_fatal == 0u) validation_fatal = 7u;
+        }
+    }
+    record.reserved[0] = validation_flags;
+    if (record.fatal_stage == 0u && validation_fatal != 0u) record.fatal_stage = validation_fatal;
 }
 
 static int write_record_file(void)
@@ -165,8 +198,6 @@ static int write_record_file(void)
     int descriptor;
     int written;
     int closed;
-    record.record_size = sizeof(record);
-    record.end_magic = CP0PT_RECORD_END_MAGIC;
     descriptor = sceIoOpen("host0:/psprecomp_cp0_status_pending_timer_v1.bin",
                            PSP_O_WRONLY | PSP_O_CREAT | PSP_O_EXCL, 0644);
     if (descriptor < 0) return descriptor;

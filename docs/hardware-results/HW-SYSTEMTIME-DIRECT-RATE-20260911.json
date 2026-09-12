@@ -1,0 +1,556 @@
+{
+  "busy_loop_address": "0x88072A50",
+  "completed_rows": 12,
+  "entry": {
+    "cause": "0x90000020",
+    "interrupt_latch": 1,
+    "status": "0x00088601"
+  },
+  "fatal_stage": 0,
+  "final": {
+    "cause": "0x10000000",
+    "interrupt_latch": 1,
+    "status": "0x00088601"
+  },
+  "frequency_start_end_mhz": {
+    "bus_end": 111,
+    "bus_start": 111,
+    "cpu_end": 222,
+    "cpu_start": 222
+  },
+  "host0_results_recorded_before_write": {
+    "close": -2147483647,
+    "open": 67499113,
+    "write": -2147483647
+  },
+  "interval_constants": {
+    "busy_iterations": [
+      1000,
+      10000
+    ],
+    "delay_microseconds": [
+      1000,
+      10000
+    ],
+    "kind_count": 4,
+    "repeat_count": 3,
+    "row_count": 12
+  },
+  "module_uid": "0x04083F5F",
+  "output_persistence": {
+    "qualified": false,
+    "reason": "raw record snapshot precedes sceIoWrite/sceIoClose results and module_start return"
+  },
+  "payload_version": 2,
+  "probe_id": "psprecomp-systemtime-rate-v2",
+  "rate_evidence": {
+    "claim": "direct 0xbc600000 deltas match SystemTimeWide microseconds across all repeated delay intervals within max(100 us, 5%)",
+    "observation_limits": [
+      "no reset epoch claim",
+      "no exact syscall or sampling latency claim",
+      "no alarm, acknowledgement, or interrupt-delivery claim",
+      "no exact clock rate or 1 MHz precision claim",
+      "not fitted from a single interval"
+    ],
+    "reasons": [],
+    "tolerance_policy": {
+      "floor_us": 100,
+      "maximum_allowed_difference_us": 501,
+      "relative_divisor": 20,
+      "relative_percent": 5,
+      "resolution_limit": "accepted direct/API differences are at most max(100 us, 5% of each API interval); exact clock rate and 1 MHz precision are not established"
+    },
+    "usable": true
+  },
+  "raw_hex": "505350535452303202000000020000006662356439323238343333346462373936636135306137633933343133386632346561616461656235366463663139653064326132643732356566303631373065326437366132326133396565383630373235373961343034393265366261653139386433633134643831313832386338623262643563356238323063346265663236376463613837316534353735366139353739643730353462356466313566303231356633626136336365326535616565323135626435666565666631625f3f0804000060bcde0000006f000000de0000006f00000004000000030000000c0000000c00000000000000102a0788502a0788e803000010270000e80300001027000069f4050401000080010000800186080020000090010000000186080000000010010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e8030000de0000006f0000002ffea2f200000000f0f0a88430fea2f213f1a884018608002000009001000000000000002605a98448fea2f24b05a98401860800200000900100000048fea2f200000000de0000006f00000000000000000000000000000001000000000000000100000010270000de0000006f00000049fea2f200000000d306a9844afea2f2f906a984018608002000009001000000000000006dcaa9842cffa2f2d1caa9840186080020000090010000002dffa2f200000000de0000006f000000000000000000000000000000020000000000000002000000e8030000de0000006f0000002effa2f2000000001dcca9842effa2f241cca98401860800200000900100000000000000d5faa9843703a3f2f8faa9840186080000000010010000003803a3f200000000de0000006f00000000000000000000000000000003000000000000000300000010270000de0000006f0000003903a3f2000000008cfca9843903a3f2b2fca984018608000000001001000000000000008138aa84612aa3f2a438aa84018608000000001001000000622aa3f200000000de0000006f000000000000000000000000000000000000000100000004000000e8030000de0000006f000000632aa3f200000000383aaa84632aa3f25e3aaa84018608000000001001000000000000000a4eaa847a2aa3f2304eaa840186080000000010010000007b2aa3f200000000de0000006f00000000000000000000000000000001000000010000000500000010270000de0000006f0000007c2aa3f2000000007e4faa847c2aa3f2a44faa84018608000000001001000000000000001813ab845f2ba3f23e13ab840186080000000010010000005f2ba3f200000000de0000006f000000000000000000000000000000020000000100000006000000e8030000de0000006f000000602ba3f2000000008e14ab84602ba3f2b414ab8401860800000000100100000000000000927fab84662fa3f2b77fab84018608000000001001000000682fa3f200000000de0000006f00000000000000000000000000000003000000010000000700000010270000de0000006f000000682fa3f200000000ad81ab84692fa3f2d381ab8401860800000000100100000000000000875aac849456a3f2ac5aac840186080000000010010000009556a3f200000000de0000006f000000000000000000000000000000000000000200000008000000e8030000de0000006f0000009656a3f200000000ee5cac849756a3f2145dac84018608000000001001000000000000004771ac84ae56a3f26c71ac84018608000000001001000000af56a3f200000000de0000006f00000000000000000000000000000001000000020000000900000010270000de0000006f000000b056a3f200000000b872ac84b056a3f2de72ac84018608000000001001000000000000005236ad849357a3f2b636ad840186080000000010010000009357a3f200000000de0000006f00000000000000000000000000000002000000020000000a000000e8030000de0000006f0000009457a3f2000000000038ad849557a3f22638ad8401860800000000100100000000000000eb55ad84945ba3f20e56ad84018608000000001001000000955ba3f200000000de0000006f00000000000000000000000000000003000000020000000b00000010270000de0000006f000000965ba3f200000000a257ad84965ba3f2c857ad84018608000000001001000000000000005af1ad84c782a3f27df1ad84018608000000001001000000c882a3f200000000de0000006f000000000000000000000000000000a40600005354523285d83522",
+  "raw_sha256": "3fd3889a02c869ef8d3bbf4823ce32d81786b5a2871ccdb7e78a35213f29877e",
+  "raw_size": 1700,
+  "read_address": "0xBC600000",
+  "rows": [
+    {
+      "api_system_after": 4070768200,
+      "api_system_before": 4070768175,
+      "api_system_delta_us": 25,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x90000020",
+        "count_after": "0x84A9054B",
+        "count_before": "0x84A90526",
+        "count_bracket_delta": 37,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A2FE48"
+      },
+      "direct_api_delta_difference": 1,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x90000020",
+        "count_after": "0x84A8F113",
+        "count_before": "0x84A8F0F0",
+        "count_bracket_delta": 35,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A2FE30"
+      },
+      "direct_count_bracket_deltas": [
+        35,
+        37
+      ],
+      "direct_systemtime_delta": 24,
+      "execution_ordinal": 0,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 0
+    },
+    {
+      "api_system_after": 4070768429,
+      "api_system_before": 4070768201,
+      "api_system_delta_us": 228,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x90000020",
+        "count_after": "0x84A9CAD1",
+        "count_before": "0x84A9CA6D",
+        "count_bracket_delta": 100,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A2FF2C"
+      },
+      "direct_api_delta_difference": 2,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x90000020",
+        "count_after": "0x84A906F9",
+        "count_before": "0x84A906D3",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A2FE4A"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        100
+      ],
+      "direct_systemtime_delta": 226,
+      "execution_ordinal": 1,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 0
+    },
+    {
+      "api_system_after": 4070769464,
+      "api_system_before": 4070768430,
+      "api_system_delta_us": 1034,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84A9FAF8",
+        "count_before": "0x84A9FAD5",
+        "count_bracket_delta": 35,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A30337"
+      },
+      "direct_api_delta_difference": 1,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x90000020",
+        "count_after": "0x84A9CC41",
+        "count_before": "0x84A9CC1D",
+        "count_bracket_delta": 36,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A2FF2E"
+      },
+      "direct_count_bracket_deltas": [
+        36,
+        35
+      ],
+      "direct_systemtime_delta": 1033,
+      "execution_ordinal": 2,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 0
+    },
+    {
+      "api_system_after": 4070779490,
+      "api_system_before": 4070769465,
+      "api_system_delta_us": 10025,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AA38A4",
+        "count_before": "0x84AA3881",
+        "count_bracket_delta": 35,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32A61"
+      },
+      "direct_api_delta_difference": 1,
+      "direct_api_tolerance_us": 501,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84A9FCB2",
+        "count_before": "0x84A9FC8C",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A30339"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        35
+      ],
+      "direct_systemtime_delta": 10024,
+      "execution_ordinal": 3,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 0
+    },
+    {
+      "api_system_after": 4070779515,
+      "api_system_before": 4070779491,
+      "api_system_delta_us": 24,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AA4E30",
+        "count_before": "0x84AA4E0A",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32A7A"
+      },
+      "direct_api_delta_difference": 1,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AA3A5E",
+        "count_before": "0x84AA3A38",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32A63"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        38
+      ],
+      "direct_systemtime_delta": 23,
+      "execution_ordinal": 4,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 1
+    },
+    {
+      "api_system_after": 4070779743,
+      "api_system_before": 4070779516,
+      "api_system_delta_us": 227,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AB133E",
+        "count_before": "0x84AB1318",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32B5F"
+      },
+      "direct_api_delta_difference": 0,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AA4FA4",
+        "count_before": "0x84AA4F7E",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32A7C"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        38
+      ],
+      "direct_systemtime_delta": 227,
+      "execution_ordinal": 5,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 1
+    },
+    {
+      "api_system_after": 4070780776,
+      "api_system_before": 4070779744,
+      "api_system_delta_us": 1032,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AB7FB7",
+        "count_before": "0x84AB7F92",
+        "count_bracket_delta": 37,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32F66"
+      },
+      "direct_api_delta_difference": 2,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AB14B4",
+        "count_before": "0x84AB148E",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32B60"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        37
+      ],
+      "direct_systemtime_delta": 1030,
+      "execution_ordinal": 6,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 1
+    },
+    {
+      "api_system_after": 4070790805,
+      "api_system_before": 4070780776,
+      "api_system_delta_us": 10029,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AC5AAC",
+        "count_before": "0x84AC5A87",
+        "count_bracket_delta": 37,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35694"
+      },
+      "direct_api_delta_difference": 2,
+      "direct_api_tolerance_us": 501,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AB81D3",
+        "count_before": "0x84AB81AD",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A32F69"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        37
+      ],
+      "direct_systemtime_delta": 10027,
+      "execution_ordinal": 7,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 1
+    },
+    {
+      "api_system_after": 4070790831,
+      "api_system_before": 4070790806,
+      "api_system_delta_us": 25,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AC716C",
+        "count_before": "0x84AC7147",
+        "count_bracket_delta": 37,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A356AE"
+      },
+      "direct_api_delta_difference": 2,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AC5D14",
+        "count_before": "0x84AC5CEE",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35697"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        37
+      ],
+      "direct_systemtime_delta": 23,
+      "execution_ordinal": 8,
+      "kind": 0,
+      "kind_name": "busy_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 2
+    },
+    {
+      "api_system_after": 4070791059,
+      "api_system_before": 4070790832,
+      "api_system_delta_us": 227,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AD36B6",
+        "count_before": "0x84AD3652",
+        "count_bracket_delta": 100,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35793"
+      },
+      "direct_api_delta_difference": 0,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AC72DE",
+        "count_before": "0x84AC72B8",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A356B0"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        100
+      ],
+      "direct_systemtime_delta": 227,
+      "execution_ordinal": 9,
+      "kind": 1,
+      "kind_name": "busy_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 2
+    },
+    {
+      "api_system_after": 4070792085,
+      "api_system_before": 4070791060,
+      "api_system_delta_us": 1025,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84AD560E",
+        "count_before": "0x84AD55EB",
+        "count_bracket_delta": 35,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35B94"
+      },
+      "direct_api_delta_difference": 2,
+      "direct_api_tolerance_us": 100,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AD3826",
+        "count_before": "0x84AD3800",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35795"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        35
+      ],
+      "direct_systemtime_delta": 1023,
+      "execution_ordinal": 10,
+      "kind": 2,
+      "kind_name": "delay_thread_1000",
+      "operation_status": 0,
+      "parameter": 1000,
+      "repeat_index": 2
+    },
+    {
+      "api_system_after": 4070802120,
+      "api_system_before": 4070792086,
+      "api_system_delta_us": 10034,
+      "bus_freq_after_mhz": 111,
+      "bus_freq_before_mhz": 111,
+      "cpu_freq_after_mhz": 222,
+      "cpu_freq_before_mhz": 222,
+      "direct_after": {
+        "cause": "0x10000000",
+        "count_after": "0x84ADF17D",
+        "count_before": "0x84ADF15A",
+        "count_bracket_delta": 35,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A382C7"
+      },
+      "direct_api_delta_difference": 1,
+      "direct_api_tolerance_us": 501,
+      "direct_before": {
+        "cause": "0x10000000",
+        "count_after": "0x84AD57C8",
+        "count_before": "0x84AD57A2",
+        "count_bracket_delta": 38,
+        "interrupt_latch": 1,
+        "status": "0x00088601",
+        "systemtime": "0xF2A35B96"
+      },
+      "direct_count_bracket_deltas": [
+        38,
+        35
+      ],
+      "direct_systemtime_delta": 10033,
+      "execution_ordinal": 11,
+      "kind": 3,
+      "kind_name": "delay_thread_10000",
+      "operation_status": 0,
+      "parameter": 10000,
+      "repeat_index": 2
+    }
+  ],
+  "sample_function_address": "0x88072A10",
+  "schema": "psprecomp.systemtime-read.normalized.v2",
+  "sequence_words_sha256": "e2d76a22a39ee86072579a40492e6bae198d3c14d811828c8b2bd5c5b820c4be",
+  "source_bundle_sha256": "fb5d92284334db796ca50a7c934138f24eaadaeb56dcf19e0d2a2d725ef06170",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

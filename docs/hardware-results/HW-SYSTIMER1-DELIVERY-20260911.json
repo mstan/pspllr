@@ -1,0 +1,108 @@
+{
+  "allocation_result": {
+    "attempted": true,
+    "raw": "0x00D48D3D",
+    "value": 13929789
+  },
+  "callback": {
+    "count": 1,
+    "first": {
+      "cause": "0x90000000",
+      "common": "0x88072FFC",
+      "interrupt_latch": 1,
+      "status": "0x00088601",
+      "timer_count": 65899,
+      "timer_id": {
+        "attempted": true,
+        "raw": "0x00D48D3D",
+        "value": 13929789
+      },
+      "unknown": 2282171364
+    },
+    "last": {
+      "cause": "0x90000000",
+      "common": "0x88072FFC",
+      "interrupt_latch": 1,
+      "status": "0x00088601",
+      "timer_count": 65899,
+      "timer_id": {
+        "attempted": true,
+        "raw": "0x00D48D3D",
+        "value": 13929789
+      },
+      "unknown": 2282171364
+    }
+  },
+  "cleanup": {
+    "attempted_mask": 7,
+    "clear_handler": {
+      "attempted": true,
+      "raw": "0x00000000",
+      "value": 0
+    },
+    "free": {
+      "attempted": true,
+      "raw": "0x00000000",
+      "value": 0
+    },
+    "stop": {
+      "attempted": true,
+      "raw": "0x00000000",
+      "value": 0
+    },
+    "succeeded_mask": 7
+  },
+  "cleanup_complete": true,
+  "compare_value": 65535,
+  "completed_phase": 7,
+  "delivery_observed": true,
+  "first_failure_result": {
+    "attempted": true,
+    "raw": "0x00000000",
+    "value": 0
+  },
+  "first_failure_stage": 0,
+  "import_map_sha256": "a035b5eaa106f5c26f5c524fb774949bcd66898b34c776dd458eaf25072a9b5d",
+  "limits": [
+    "callback Status, Cause, and interrupt-latch values are read-only context captured inside the firmware callback",
+    "callback Cause may already reflect firmware acknowledgement or handler-side state by the time the probe reads it",
+    "delivery_observed is false for structural errors, setup failures, callback timer/common mismatches, cleanup failures, repeated callbacks, non-SYSTIMER1 allocations, and incomplete host0 open evidence"
+  ],
+  "module_uid": "0x04083F37",
+  "output": {
+    "open_attempted": 1,
+    "open_result": {
+      "attempted": true,
+      "raw": "0x0405F441",
+      "value": 67499073
+    }
+  },
+  "probe_id": "psprecomp-systimer-delivery-v1",
+  "raw_hex": "50535053544430310100000004000000366665646638666230323763353462343839373439333632623235343337363063366636396430313335663030343364323564643730643666643864623764656130333562356561613130366635633236663563353234666237373439343962636436363839386233346337373664643435386561663235303732613962356466323637646361383731653435373536613935373964373035346235646631356630323135663362613633636532653561656532313562643566656566663162373f0804fc2f07883d8dd4003d8dd40001000000ffff000080841e000000000000000000010000003d8dd4006b010100fc2f0788e42b07880186080000000090010000003d8dd4006b010100fc2f0788e42b07880186080000000090010000000000000000000000000000000700000007000000070000000000000000000000010000000100000041f4050400000000000000000000000000000000000000000000000000000000000000005431bb2d8801000053545231",
+  "raw_sha256": "3cb7e626db9cd82ae6def8f2e9a424561de3dfb62b2b3099cb103ee21b076c62",
+  "raw_size": 392,
+  "record_address": "0x88072FFC",
+  "schema": "psprecomp.systimer-delivery.normalized.v1",
+  "set_handler_result": {
+    "attempted": true,
+    "raw": "0x00000000",
+    "value": 0
+  },
+  "source_bundle_sha256": "6fedf8fb027c54b489749362b2543760c6f69d0135f0043d25dd70d6fd8db7de",
+  "start_result": {
+    "attempted": true,
+    "raw": "0x00000000",
+    "value": 0
+  },
+  "status": "lossless_structural_decode_observations_uninterpreted",
+  "structural_errors": [],
+  "timer_id": {
+    "attempted": true,
+    "raw": "0x00D48D3D",
+    "value": 13929789
+  },
+  "timer_index": 1,
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b",
+  "wait_iterations": 2000000,
+  "wait_outcome": 1
+}

@@ -95,6 +95,9 @@ void test_exact_cpu_state_equality() {
   }, "cop0.interrupt_control_profile");
   differs([](auto& state) { state.cop0.sccode = 1U; }, "cop0.sccode");
   differs([](auto& state) { state.cop0.control9 = 1U; }, "cop0.control9");
+  differs([](auto& state) { state.cop0.control8 = 1U; }, "cop0.control8");
+  differs([](auto& state) { state.cop0.control8_valid = true; },
+          "cop0.control8_valid");
   differs([](auto& state) { state.cop0.control9_valid = true; },
           "cop0.control9_valid");
   differs([](auto& state) { state.cop0.control18 = 1U; }, "cop0.control18");
@@ -1579,6 +1582,37 @@ void test_cp0_state_and_exception_return() {
             exception_profile.pc == 0x88021440U,
         "ExceptionMan data register 25 write did not route non-BEV exception entry");
 
+  constexpr std::uint32_t exception_table_pc = transfer + 0x108U;
+  memory.put_word(exception_table_pc, cop0_control(true, 0U, 8U));
+  memory.put_word(exception_table_pc + 4U, cop0_control(false, 2U, 8U));
+  memory.put_word(exception_table_pc + 8U, cop0_control(true, 4U, 8U));
+  pcpu::CpuState exception_table_zero(pcpu::CoreId::Main, exception_table_pc);
+  exception_table_zero.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  check(interpreter.step(exception_table_zero, memory).status ==
+                pcpu::StepStatus::Retired &&
+            exception_table_zero.cop0.control8_valid &&
+            exception_table_zero.cop0.control8 == 0U,
+        "reached zero CTC0 control8 exception-table write was not retained");
+  exception_table_zero.write_gpr(2U, 0xccccccccU);
+  check(interpreter.step(exception_table_zero, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            exception_table_zero.fault.message.find("control 8 readback") !=
+                std::string::npos &&
+            exception_table_zero.read_gpr(2U) == 0xccccccccU,
+        "CFC0 control8 read escaped the reached initialization boundary");
+  pcpu::CpuState exception_table_nonzero(pcpu::CoreId::Main,
+                                         exception_table_pc + 8U);
+  exception_table_nonzero.cop0.exception_control_profile =
+      pcpu::Cop0ExceptionControlProfile::ExceptionManInit;
+  exception_table_nonzero.write_gpr(4U, 1U);
+  check(interpreter.step(exception_table_nonzero, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            exception_table_nonzero.fault.message.find("zero exception-table") !=
+                std::string::npos &&
+            !exception_table_nonzero.cop0.control8_valid,
+        "nonzero CTC0 control8 write was admitted");
+
   constexpr std::uint32_t exception_reject_pc = transfer + 0x110U;
   memory.put_word(exception_reject_pc, cop0_control(true, 4U, 25U));
   memory.put_word(exception_reject_pc + 4U, cop0_control(false, 2U, 25U));
@@ -1796,6 +1830,84 @@ void test_cp0_state_and_exception_return() {
                 std::string::npos &&
             interrupt_read_control15.read_gpr(2U) == 0xddddddddU,
         "CFC0 control15 readback escaped the InterruptMan startup boundary");
+  constexpr std::uint32_t control12_profile_pc = transfer + 0x1e0U;
+  memory.put_word(control12_profile_pc, cop0_control(true, 3U, 12U));
+  memory.put_word(control12_profile_pc + 4U, cop0_control(false, 2U, 12U));
+  memory.put_word(control12_profile_pc + 8U, cop0_control(true, 3U, 16U));
+  memory.put_word(control12_profile_pc + 12U, cop0_control(false, 2U, 16U));
+  pcpu::CpuState control12_profile(pcpu::CoreId::Main, control12_profile_pc);
+  control12_profile.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  control12_profile.interrupt_control_valid = true;
+  control12_profile.interrupt_control_enabled = false;
+  control12_profile.write_gpr(3U, 0x8802a720U);
+  check(interpreter.step(control12_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        control12_profile.cop0.control12_valid &&
+        control12_profile.cop0.control12 == 0x8802a720U &&
+        interpreter.step(control12_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        control12_profile.read_gpr(2U) == 0x8802a720U,
+        "InterruptMan control12 syscall-table storage/readback was not admitted");
+
+  control12_profile.pc = control12_profile_pc + 8U;
+  control12_profile.next_pc = control12_profile.pc + 4U;
+  control12_profile.write_gpr(3U, 0x8804b7dcU);
+  check(interpreter.step(control12_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        control12_profile.cop0.control16_valid &&
+        control12_profile.cop0.control16 == 0x8804b7dcU &&
+        interpreter.step(control12_profile, memory).status ==
+            pcpu::StepStatus::Retired &&
+        control12_profile.read_gpr(2U) == 0x8804b7dcU,
+        "InterruptMan control16 TCB storage/readback was not admitted");
+
+  pcpu::CpuState zero_control16(pcpu::CoreId::Main,
+                                control12_profile_pc + 8U);
+  zero_control16.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  zero_control16.interrupt_control_valid = true;
+  zero_control16.interrupt_control_enabled = false;
+  zero_control16.write_gpr(3U, 0U);
+  check(interpreter.step(zero_control16, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            zero_control16.fault.message.find("ThreadMan TCB pointers") !=
+                std::string::npos &&
+            !zero_control16.cop0.control16_valid,
+        "zero CTC0 control16 was admitted");
+
+  pcpu::CpuState unaligned_control16(zero_control16);
+  unaligned_control16.write_gpr(3U, 0x8804b7dfU);
+  check(interpreter.step(unaligned_control16, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            unaligned_control16.fault.message.find("ThreadMan TCB pointers") !=
+                std::string::npos &&
+            !unaligned_control16.cop0.control16_valid,
+        "unaligned CTC0 control16 was admitted");
+
+  pcpu::CpuState control12_read_before_write(pcpu::CoreId::Main,
+                                              control12_profile_pc + 4U);
+  control12_read_before_write.cop0.interrupt_control_profile =
+      pcpu::Cop0InterruptControlProfile::InterruptManInit;
+  control12_read_before_write.interrupt_control_valid = true;
+  control12_read_before_write.interrupt_control_enabled = false;
+  control12_read_before_write.write_gpr(2U, 0xaaaaaaaaU);
+  check(interpreter.step(control12_read_before_write, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            control12_read_before_write.fault.message.find("prior valid InterruptMan syscall-table write") !=
+                std::string::npos &&
+            control12_read_before_write.read_gpr(2U) == 0xaaaaaaaaU,
+        "CFC0 control12 before its guest write escaped the InterruptMan boundary");
+
+  pcpu::CpuState no_profile_control12(pcpu::CoreId::Main, control12_profile_pc);
+  no_profile_control12.write_gpr(3U, 0x8802a720U);
+  check(interpreter.step(no_profile_control12, memory).status ==
+                pcpu::StepStatus::Faulted &&
+            no_profile_control12.fault.message.find("interrupt-context latch") !=
+                std::string::npos &&
+            !no_profile_control12.cop0.control12_valid,
+        "profile-off control12 did not preserve the legacy generic diagnostic");
+
   pcpu::CpuState data_bank_read = interrupt_profile;
   data_bank_read.pc = interrupt_profile_pc + 16U;
   data_bank_read.next_pc = data_bank_read.pc + 4U;
@@ -2229,7 +2341,7 @@ void test_cp0_state_and_exception_return() {
   pcpu::CpuState with_ip(pcpu::CoreId::Main, status_pc);
   with_ip.cop0.cause = ip2;
   with_ip.write_gpr(2U, 0U);
-  reject_status(with_ip, "pending Cause.IP",
+  reject_status(with_ip, "pending effective Cause.IP",
                 "MTC0 Status with pending interrupt bits was admitted");
   pcpu::CpuState with_ksu(pcpu::CoreId::Main, status_pc);
   with_ksu.cop0.status = exl | ksu_user;
@@ -2262,6 +2374,127 @@ void test_cp0_state_and_exception_return() {
     state.write_gpr(3U, 0xccccccccU);
     return state;
   };
+
+  const auto pending_timer_status_state = [&](const std::uint32_t status,
+                                              const std::uint32_t requested) {
+    auto state = status_im_state(status, requested);
+    state.cop0.count_compare_profile =
+        pcpu::Cop0CountCompareProfile::InterruptManInit;
+    state.cop0.timer_pending_valid = false;
+    return state;
+  };
+
+  auto pending_timer_boot_noop = pending_timer_status_state(0U, 0U);
+  {
+    const auto before = pending_timer_boot_noop;
+    check(interpreter.step(pending_timer_boot_noop, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              pending_timer_boot_noop.cop0.status == before.cop0.status &&
+              !pending_timer_boot_noop.cop0.timer_pending_valid &&
+              !pending_timer_boot_noop.pending_exception &&
+              !pending_timer_boot_noop.cp0_status_readback_hazard,
+          "pending-timer Status no-op did not admit the reached boot form "
+          "without resolving timer state");
+  }
+
+  auto pending_timer_measured_noop =
+      pending_timer_status_state(0x00088600U, 0x00088600U);
+  {
+    const auto before = pending_timer_measured_noop;
+    check(interpreter.step(pending_timer_measured_noop, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              pending_timer_measured_noop.cop0.status == before.cop0.status &&
+              !pending_timer_measured_noop.cop0.timer_pending_valid &&
+              !pending_timer_measured_noop.pending_exception &&
+              !pending_timer_measured_noop.cp0_status_readback_hazard,
+          "measured pending-timer Status no-op changed Status or timer state");
+    check(interpreter.step(pending_timer_measured_noop, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              pending_timer_measured_noop.read_gpr(3U) == before.cop0.status,
+          "immediate MFC0 Status did not read back the pending-timer no-op "
+          "Status value");
+  }
+
+  auto pending_timer_im_init =
+      pending_timer_status_state(0x00000000U, 0x00000400U);
+  {
+    const auto before = pending_timer_im_init;
+    check(interpreter.step(pending_timer_im_init, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              pending_timer_im_init.cop0.status == 0x00000400U &&
+              !pending_timer_im_init.cop0.timer_pending_valid &&
+              !pending_timer_im_init.pending_exception &&
+              !pending_timer_im_init.cp0_status_readback_hazard &&
+              before.cop0.status == 0U,
+          "reached pending-timer InterruptMan IM-init form was not admitted "
+          "without resolving timer state");
+    check(interpreter.step(pending_timer_im_init, memory).status ==
+                  pcpu::StepStatus::Retired &&
+              pending_timer_im_init.read_gpr(3U) == 0x00000400U,
+          "immediate MFC0 Status did not read back pending-timer IM-init");
+  }
+
+  auto pending_timer_measured_im_init =
+      pending_timer_status_state(0x00088600U, 0x00080400U);
+  check(interpreter.step(pending_timer_measured_im_init, memory).status ==
+                pcpu::StepStatus::Retired &&
+            pending_timer_measured_im_init.cop0.status == 0x00080400U &&
+            !pending_timer_measured_im_init.cop0.timer_pending_valid &&
+            !pending_timer_measured_im_init.cp0_status_readback_hazard,
+        "measured pending-timer InterruptMan IM-init form changed timer "
+        "state or created a hazard");
+
+  auto pending_timer_im_enable =
+      pending_timer_status_state(0x00080400U, 0x00088400U);
+  check(interpreter.step(pending_timer_im_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            pending_timer_im_enable.cop0.status == 0x00088400U &&
+            !pending_timer_im_enable.cop0.timer_pending_valid &&
+            !pending_timer_im_enable.cp0_status_readback_hazard,
+        "measured pending-timer InterruptMan IM-enable form changed timer "
+        "state or created a hazard");
+
+  auto pending_timer_im_thread_enable =
+      pending_timer_status_state(0x00008400U, 0x00008600U);
+  check(interpreter.step(pending_timer_im_thread_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            pending_timer_im_thread_enable.cop0.status == 0x00008600U &&
+            !pending_timer_im_thread_enable.cop0.timer_pending_valid &&
+            !pending_timer_im_thread_enable.cp0_status_readback_hazard,
+        "hardware-qualified pending-timer InterruptMan IM1 enable form was "
+        "not admitted without inventing timer state");
+
+  auto pending_timer_broader_mutation =
+      pending_timer_status_state(0x00088600U, 0x00088601U);
+  reject_status(pending_timer_broader_mutation,
+                "cannot prove absent Cause.IP bits",
+                "pending-timer broader Status mutation was admitted without "
+                "measured coverage");
+  auto pending_timer_enabled_latch =
+      pending_timer_status_state(0x00088600U, 0x00088600U);
+  pending_timer_enabled_latch.interrupt_control_enabled = true;
+  reject_status(pending_timer_enabled_latch,
+                "cannot prove absent Cause.IP bits",
+                "pending-timer Status no-op bypassed the disabled latch guard");
+  auto pending_timer_missing_latch =
+      pending_timer_status_state(0x00088600U, 0x00088600U);
+  pending_timer_missing_latch.interrupt_control_valid = false;
+  reject_status(pending_timer_missing_latch,
+                "cannot prove absent Cause.IP bits",
+                "pending-timer Status no-op bypassed the explicit latch guard");
+  pcpu::CpuState pending_timer_without_status_profile(pcpu::CoreId::Main,
+                                                      status_pc);
+  pending_timer_without_status_profile.cop0.count_compare_profile =
+      pcpu::Cop0CountCompareProfile::InterruptManInit;
+  pending_timer_without_status_profile.cop0.timer_pending_valid = false;
+  pending_timer_without_status_profile.interrupt_control_valid = true;
+  pending_timer_without_status_profile.interrupt_control_enabled = false;
+  pending_timer_without_status_profile.write_gpr(2U, 0U);
+  reject_status(pending_timer_without_status_profile,
+                "cannot prove absent Cause.IP bits",
+                "pending-timer Status no-op was admitted without the Status "
+                "evidence profile");
+
   auto status_init = status_im_state(0x00080000U, 0x00080400U);
   check(interpreter.step(status_init, memory).status ==
                 pcpu::StepStatus::Retired &&
@@ -2292,6 +2525,17 @@ void test_cp0_state_and_exception_return() {
             status_enable.read_gpr(3U) == 0x00088400U,
         "immediate MFC0 Status did not observe the measured IM enable value");
 
+  auto thread_status_enable = status_im_state(0x00008400U, 0x00008600U);
+  check(interpreter.step(thread_status_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            thread_status_enable.cop0.status == 0x00008600U &&
+            !thread_status_enable.cp0_status_readback_hazard,
+        "InterruptMan Status IM1 enable form was not admitted exactly");
+  check(interpreter.step(thread_status_enable, memory).status ==
+                pcpu::StepStatus::Retired &&
+            thread_status_enable.read_gpr(3U) == 0x00008600U,
+        "immediate MFC0 Status did not observe the reached IM1 enable value");
+
   auto preserves_unrelated = status_im_state(0x30080020U, 0x30080420U);
   check(interpreter.step(preserves_unrelated, memory).status ==
                 pcpu::StepStatus::Retired &&
@@ -2305,6 +2549,9 @@ void test_cp0_state_and_exception_return() {
   im_without_profile.write_gpr(2U, 0x00000400U);
   reject_status(im_without_profile, "old & 0xffbffff9",
                 "Status IM write was admitted without the explicit profile");
+  auto im_unqualified_bit = status_im_state(0x00008400U, 0x00008500U);
+  reject_status(im_unqualified_bit, "broader Status writes remain open",
+                "unreached Status IM0 enable form was admitted");
   auto im_enabled_latch = status_im_state(0x00080000U, 0x00080400U);
   im_enabled_latch.interrupt_control_enabled = true;
   reject_status(im_enabled_latch, "disabled interrupt latch",
@@ -7047,6 +7294,7 @@ void test_count_compare_scheduler_unknown_and_deadline_behavior() {
         pcpu::Cop0CountCompareProfile::InterruptManInit;
     state.cop0.timer_pending_valid = false;
     state.cop0.status = kIe | kIm7;
+    state.count_active_cycles_valid = true;
     state.interrupt_control_valid = true;
     state.interrupt_control_enabled = true;
     check(!interpreter.interrupt_requested(state) &&
@@ -7056,8 +7304,9 @@ void test_count_compare_scheduler_unknown_and_deadline_behavior() {
     media_engine.runnable = false;
     pcpu::CooperativeScheduler scheduler;
     RecordingHooks hooks;
+    auto clock = test_count_clock();
     const auto result = scheduler.run(state, media_engine, memory, interpreter,
-                                      0U, timing, &hooks);
+                                      0U, timing, &hooks, nullptr, &clock);
     check(result.reason == pcpu::StopReason::CpuFault &&
               result.faulted_core == pcpu::CoreId::Main &&
               state.fault.kind == pcpu::FaultKind::InvalidCpuState &&
@@ -7074,6 +7323,7 @@ void test_count_compare_scheduler_unknown_and_deadline_behavior() {
     state.cop0.timer_pending_valid = false;
     state.cop0.cause = kIm7;
     state.cop0.status = kIe | kIm7;
+    state.count_active_cycles_valid = true;
     state.interrupt_control_valid = true;
     state.interrupt_control_enabled = true;
     state.cop0.exception_base = 0x8600U;
@@ -7083,8 +7333,9 @@ void test_count_compare_scheduler_unknown_and_deadline_behavior() {
     media_engine.runnable = false;
     pcpu::CooperativeScheduler scheduler;
     RecordingHooks hooks;
+    auto clock = test_count_clock();
     const auto result = scheduler.run(state, media_engine, memory, interpreter,
-                                      0U, timing, &hooks);
+                                      0U, timing, &hooks, nullptr, &clock);
     check(result.interrupts == 1U && state.pc == 0x8600U &&
               (state.cop0.cause & kIm7) != 0U,
           "known external IP7 did not admit or survive with timer unknown");

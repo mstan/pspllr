@@ -46,6 +46,27 @@ The hardware runs 6.60 ME-1.6; the guest firmware image is 6.61. Using this meas
 
 The following sections preserve why the focused probe was required; statements about missing evidence there refer to the older v3 capture, not the newly accepted experiment above.
 
+## Enabled-latch extension, 2026-09-08
+
+The focused enabled-latch V4 capture extends only the interrupt-latch part of
+the runtime admission: `CACHE 0x1B` is admitted when the latch is **explicitly
+valid**, whether it is disabled or enabled. The capture held the latch enabled
+through all six dirty-hit, clean-hit and miss rows at the reached `+0x2c` line
+offset. Every serialized Status/Cause/latch observation was identical:
+`Status=0x00088601`, `Cause=0x90000020`, latch `1`; the normalizer reported
+zero anomalies. Dirty hits wrote back and invalidated; clean hits and misses
+were classified as invalidate-or-no-fill.
+
+The accepted raw record is
+`../psp-probe-host/cache1b-enabled-latch-20260908-03/capture-01/psprecomp_cache1b_enabled_latch_v4.bin`
+(SHA-256 `a8db86d28d2fe118db2019f863a3acbbc2df99009c0307a913a89e1f60379963`).
+It was captured on the PSP-1000 6.60 ME environment via PSPLink 3.2.1; the
+exact probe UID unloaded, and version/module/memory baselines matched before
+and after. The V2/V3 candidate captures are rejected because their MFIC result
+was read through an unsafe destination/register observation sequence; they make
+no cache semantic claim. The V4 method, checksums and limits are recorded in
+[HW-CACHE1B-ENABLED-LATCH-20260908.md](hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md).
+
 ## Preserved CACHE1B-off canonical boundary
 
 The first unsupported instruction after the accepted CACHE8 tranche is in SysMem:

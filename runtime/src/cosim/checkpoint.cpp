@@ -103,6 +103,10 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.exception_control_profile";
   } else if (left.cop0.sccode != right.cop0.sccode) {
     result.field = prefix + ".cop0.sccode";
+  } else if (left.cop0.control8 != right.cop0.control8) {
+    result.field = prefix + ".cop0.control8";
+  } else if (left.cop0.control8_valid != right.cop0.control8_valid) {
+    result.field = prefix + ".cop0.control8_valid";
   } else if (left.cop0.control9 != right.cop0.control9) {
     result.field = prefix + ".cop0.control9";
   } else if (left.cop0.control9_valid != right.cop0.control9_valid) {
@@ -118,6 +122,10 @@ Comparison cpu_difference(const Checkpoint& interpreter,
   } else if (left.cop0.interrupt_control_profile !=
              right.cop0.interrupt_control_profile) {
     result.field = prefix + ".cop0.interrupt_control_profile";
+  } else if (left.cop0.control12 != right.cop0.control12) {
+    result.field = prefix + ".cop0.control12";
+  } else if (left.cop0.control12_valid != right.cop0.control12_valid) {
+    result.field = prefix + ".cop0.control12_valid";
   } else if (left.cop0.control14 != right.cop0.control14) {
     result.field = prefix + ".cop0.control14";
   } else if (left.cop0.control14_valid != right.cop0.control14_valid) {
@@ -126,6 +134,10 @@ Comparison cpu_difference(const Checkpoint& interpreter,
     result.field = prefix + ".cop0.control15";
   } else if (left.cop0.control15_valid != right.cop0.control15_valid) {
     result.field = prefix + ".cop0.control15_valid";
+  } else if (left.cop0.control16 != right.cop0.control16) {
+    result.field = prefix + ".cop0.control16";
+  } else if (left.cop0.control16_valid != right.cop0.control16_valid) {
+    result.field = prefix + ".cop0.control16_valid";
   } else if (left.cop0.interrupt_context != right.cop0.interrupt_context) {
     result.field = prefix + ".cop0.interrupt_context";
   } else if (left.cop0.count_compare_profile !=
