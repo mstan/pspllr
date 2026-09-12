@@ -52,7 +52,7 @@ def paths_alias(left, right):
     try:
         if left.exists() and right.exists() and os.path.samefile(left, right): return True
     except OSError:
-        pass
+        same_file_unknown = True
     return left.resolve(strict=False) == right.resolve(strict=False)
 
 def reject_output_alias(raw_path, manifest_path, output_path):

@@ -21,11 +21,11 @@ RECORD = struct.Struct("<8sII64s64s64s" + "I" * 150)
 
 
 class NormalizeError(ValueError):
-    pass
+    """Raw record could not be normalized; the raw bytes are preserved."""
 
 
 class OutputAliasError(NormalizeError):
-    pass
+    """Output path aliases an input path."""
 
 
 def checksum(data):
@@ -63,7 +63,7 @@ def paths_alias(left, right):
         if left.exists() and right.exists() and os.path.samefile(left, right):
             return True
     except OSError:
-        pass
+        same_file_unknown = True
     return left.resolve(strict=False) == right.resolve(strict=False)
 
 
@@ -157,7 +157,7 @@ def parse_record(data, manifest=None):
         # A raw record can still be decoded without its sidecar.  Keep the
         # observation available, but let qualification below reject claims
         # that lack the identity binding.
-        pass
+        manifest_valid = False
     elif not manifest_valid:
         errors.append("manifest must be a JSON object")
     else:
@@ -416,8 +416,8 @@ def main():
         if data is not None and args.output:
             try:
                 args.output.write_text(envelope, encoding="utf-8", newline="\n")
-            except OSError:
-                pass
+            except OSError as write_error:
+                print(f"failure envelope could not be written: {write_error}", file=sys.stderr)
         elif data is not None:
             print(envelope, end="")
         print(f"SYSTIMER pending-ack normalization failed: {exc}", file=sys.stderr)

@@ -11,6 +11,7 @@
 /tools/psp/*/*objdump*.txt
 /tools/psp/*/_mutated_manifest*.json
 /tools/psp/systimer_pending_ack_probe/test_systimer_pending_ack_lifecycle
+/tools/psp/cache1b_bfc_probe/test_cache1b_bfc_lifecycle
 
 # User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).
 /dumps/

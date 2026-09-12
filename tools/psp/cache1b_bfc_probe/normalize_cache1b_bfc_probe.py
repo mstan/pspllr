@@ -1,365 +1,562 @@
 #!/usr/bin/env python3
+"""Lossless normalizer for a raw CACHE1B BFC probe record.
+
+Structural failures never produce a repaired record: they produce a failure
+envelope that preserves the raw bytes verbatim.  Every hypothesis (a)-(h) is
+evaluated separately and reported by name, and the top-level classification is
+claimed only when all of them hold for every row.
+"""
+
 import argparse
 import hashlib
 import importlib.util
 import json
+import os
 import pathlib
 import struct
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-
-
-def load_build():
-    spec = importlib.util.spec_from_file_location("psprecomp_cache1b_bfc_build", HERE / "generate_build_id.py")
-    if spec is None or spec.loader is None:
-        raise RuntimeError("cannot load build id module")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-BUILD = load_build()
-MAGIC = b"PSPBFC01"
-END_MAGIC = 0x31424643
-HEADER = struct.Struct("<8sII64s64s64si" + "I" * 15)
-ROW = struct.Struct("<" + "I" * 324)
-TAIL = struct.Struct("<II")
-EXPECTED_SIZE = HEADER.size + BUILD.ROW_COUNT * ROW.size + TAIL.size
-CACHE_PHYS_MASK = 0x1FFFFFFF
-CACHE_INDEX_MASK = 0x00001FC0
-CACHE_LINE_BYTES = 64
-CACHE_WAY_DELTA = 0x2000
-LINE_WORD_COUNT = 16
-BFC_TARGET_LINE = 0xBFC00A00
-BFC_TARGET_A0 = 0xBFC00A40
-BFC_GUARD_LINE = 0xBFC00A40
-EXPECTED_PRECONDITION_FLAGS = 0x7F
-EXPECTED_RUNTIME_FLAGS = 0x3F
-MAINRAM_START = 0x88000000
-MAINRAM_END = 0x8A000000
-TAG_VALID_BIT = 0x00100000
-TAG_ADDR_MASK = 0x0007FFFF
-
-
-class NormalizeError(ValueError):
-    """The raw CACHE1B BFC probe record is malformed or unqualified."""
-
-
-def hex32(value: int) -> str:
-    return f"0x{value:08X}"
-
-
-def ascii_digest(raw: bytes, name: str) -> str:
-    try:
-        text = raw.decode("ascii")
-    except UnicodeDecodeError as error:
-        raise NormalizeError(f"{name} is not ASCII") from error
-    if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
-        raise NormalizeError(f"{name} is not lowercase SHA-256 hex")
-    return text
-
-
-def same_physical(a: int, b: int) -> bool:
-    return (a & CACHE_PHYS_MASK) == (b & CACHE_PHYS_MASK)
-
-
-def line_equal(left, right) -> bool:
-    return tuple(left) == tuple(right)
-
-
-def line_hex(words):
-    return [hex32(value) for value in words]
-
-
-def line_base(address: int) -> int:
-    return address & 0xFFFFFFC0
-
-
-def tag_phys(tag: int) -> int:
-    return ((tag & TAG_ADDR_MASK) << 13) & 0xFFFFFFFF
-
-
-def tag_line(tag: int, cache_index: int) -> int:
-    return tag_phys(tag) | (cache_index & 0x1FC0)
-
-
-def tag_valid(tag: int) -> bool:
-    return (tag & TAG_VALID_BIT) != 0
-
-
-def tag_is_allowed_initial(tag: int) -> bool:
-    if not tag_valid(tag):
-        return True
-    phys = tag_phys(tag)
-    return MAINRAM_START <= phys < MAINRAM_END
-
-
-SCALARS = (
-    "repeat_index", "execution_ordinal", "line_bytes", "cache_index",
-    "bfc_operand_a0", "bfc_line_uncached", "bfc_guard_uncached",
-    "a_cached", "a_uncached", "b_cached", "b_uncached",
-    "expected_way_delta", "entry_interrupt", "disabled_interrupt",
-    "restored_interrupt", "taglo_before", "taghi_before", "initial_taglo",
-    "initial_taghi", "initial_taglo_phys", "initial_taghi_phys",
-    "pre_target_taglo", "pre_target_taghi", "after_target_taglo",
-    "after_target_taghi", "after_cleanup_taglo", "after_cleanup_taghi",
-    "first_status_before", "first_cause_before", "first_interrupt_before",
-    "first_status_after", "first_cause_after", "first_interrupt_after",
-    "precondition_flags", "runtime_guard_flags", "fatal_stage",
+_spec = importlib.util.spec_from_file_location(
+    "psprecomp_c1b_build_id_normalize", HERE / "generate_build_id.py"
 )
-LINES = (
-    "seed_bfc", "guard_bfc", "seed_a", "seed_b", "dirty_a", "dirty_b",
-    "before_bfc", "before_guard_bfc", "before_a", "before_b",
-    "after_bfc", "after_guard_bfc", "after_a", "after_b",
+BUILD = importlib.util.module_from_spec(_spec)
+sys.modules["psprecomp_c1b_build_id_normalize"] = BUILD
+_spec.loader.exec_module(BUILD)
+
+LAYOUT = BUILD.LAYOUT
+RECORD_SIZE = BUILD.RECORD_SIZE_BYTES
+ROW_SIZE = BUILD.ROW_SIZE_BYTES
+ROW_COUNT = BUILD.ROW_COUNT
+CHECKSUM_OFFSET = LAYOUT["C1B_REC_STRUCTURAL_CHECKSUM"]
+LINE_WORDS = LAYOUT["C1B_LINE_WORDS"]
+LINE_MASK = LAYOUT["C1B_LINE_ADDRESS_MASK"]
+SET_INDEX_BITS = LAYOUT["C1B_SET_INDEX_BITS"]
+TAG_SHIFT = LAYOUT["C1B_TAG_ADDRESS_SHIFT"]
+STATE_SHIFT = LAYOUT["C1B_TAG_STATE_SHIFT"]
+STATE_MASK = LAYOUT["C1B_TAG_STATE_MASK"]
+
+CLASSIFICATION = "bfc_miss_no_fill_no_evict_no_writeback"
+
+RECORD_SCALARS = (
+    ("module_uid", "C1B_REC_MODULE_UID", True),
+    ("record_address", "C1B_REC_RECORD_ADDRESS", False),
+    ("buffer_base", "C1B_REC_BUFFER_BASE", False),
+    ("buffer_size", "C1B_REC_BUFFER_SIZE", False),
+    ("buffer_p", "C1B_REC_BUFFER_P", False),
+    ("buffer_end", "C1B_REC_BUFFER_END", False),
+    ("a_cached", "C1B_REC_A_CACHED", False),
+    ("b_cached", "C1B_REC_B_CACHED", False),
+    ("a_uncached", "C1B_REC_A_UNCACHED", False),
+    ("b_uncached", "C1B_REC_B_UNCACHED", False),
+    ("target_line", "C1B_REC_TARGET_LINE", False),
+    ("target_a0", "C1B_REC_TARGET_A0", False),
+    ("target_word", "C1B_REC_TARGET_WORD", False),
+    ("set_index_bits", "C1B_REC_SET_INDEX_BITS", False),
+    ("way_delta", "C1B_REC_WAY_DELTA", False),
+    ("line_bytes", "C1B_REC_LINE_BYTES", False),
+    ("expected_config", "C1B_REC_EXPECTED_CONFIG", False),
+    ("leaf_start", "C1B_REC_LEAF_START", False),
+    ("leaf_end", "C1B_REC_LEAF_END", False),
+    ("row_count", "C1B_REC_ROW_COUNT", False),
+    ("row_size", "C1B_REC_ROW_SIZE", False),
+    ("completed_rows", "C1B_REC_COMPLETED_ROWS", False),
+    ("fatal_stage", "C1B_REC_FATAL_STAGE", False),
+    ("fatal_row", "C1B_REC_FATAL_ROW", False),
+    ("restore_failed", "C1B_REC_RESTORE_FAILED", False),
+    ("host_io_skipped", "C1B_REC_HOST_IO_SKIPPED", False),
+    ("output_open_attempted", "C1B_REC_OUTPUT_OPEN_ATTEMPTED", False),
+    ("output_open_result", "C1B_REC_OUTPUT_OPEN_RESULT", True),
+    ("unload_permitted", "C1B_REC_UNLOAD_PERMITTED", False),
+)
+
+ROW_SCALARS = (
+    "a_cached", "b_cached", "a_uncached", "b_uncached", "row_index",
+    "set_index_bits", "target_line", "target_a0",
+    "entry_latch", "disabled_latch", "restored_latch",
+    "saved_taglo", "saved_taghi", "restored_taglo", "restored_taghi",
+    "config", "status_entry", "cause_entry",
+    "initial_tag_way0", "initial_tag_way1", "initial_line_way0",
+    "initial_line_way1", "initial_state_way0", "initial_state_way1",
+    "pre_tag_way0", "pre_tag_way1", "pre_line_way0", "pre_line_way1",
+    "pre_state_way0", "pre_state_way1", "pre_order",
+    "pre_target_status", "pre_target_cause", "pre_target_latch",
+    "post_target_status", "post_target_cause", "post_target_latch",
+    "post_target_cp0_taglo", "post_target_cp0_taghi",
+    "post_tag_way0", "post_tag_way1", "post_line_way0", "post_line_way1",
+    "post_state_way0", "post_state_way1", "post_same_as_pre",
+    "final_tag_way0", "final_tag_way1", "final_line_way0", "final_line_way1",
+    "final_state_way0", "final_state_way1",
+    "stage_flags", "observation_flags", "fatal_stage", "a0_after_target",
+    "host_restore_ok", "host_leaf_called", "host_reserved0", "host_reserved1",
+)
+
+ROW_ARRAYS = (
+    "seed_a", "seed_b", "dirty_a", "dirty_b",
+    "before_a", "before_b", "after_a", "after_b",
     "cached_final_a", "cached_final_b", "cleanup_a", "cleanup_b",
 )
 
+PATTERN_KINDS = {
+    "seed_a": LAYOUT["C1B_PATTERN_SEED_A"],
+    "seed_b": LAYOUT["C1B_PATTERN_SEED_B"],
+    "dirty_a": LAYOUT["C1B_PATTERN_DIRTY_A"],
+    "dirty_b": LAYOUT["C1B_PATTERN_DIRTY_B"],
+}
 
-def unpack_row(values):
-    row = dict(zip(SCALARS, values[:len(SCALARS)]))
-    index = len(SCALARS)
-    for name in LINES:
-        row[name] = tuple(values[index:index + LINE_WORD_COUNT])
-        index += LINE_WORD_COUNT
-    if index != len(values):
-        raise NormalizeError("row layout has trailing words")
+HYPOTHESIS_ANOMALIES = {
+    "a_pre_target_set_is_exactly_owned_ab": "pre_target_set_not_exactly_owned_ab",
+    "b_post_target_tags_identical": "post_target_tags_changed",
+    "c_backing_unchanged_across_target": "backing_changed_across_target",
+    "d_cached_peers_match_dirty": "cached_peers_do_not_match_dirty_patterns",
+    "e_cleanup_backing_matches_dirty": "cleanup_backing_does_not_match_dirty_patterns",
+    "f_context_unchanged_across_target": "context_changed_across_target",
+    "g_config_is_expected": "config_not_expected",
+    "h_restoration_verified": "restoration_not_verified",
+}
+
+
+class NormalizeError(ValueError):
+    """The raw record could not be normalized; the raw bytes are preserved."""
+
+
+class OutputAliasError(NormalizeError):
+    """The requested output path aliases an input path."""
+
+
+def checksum(data):
+    if len(data) != RECORD_SIZE:
+        raise NormalizeError("record size mismatch")
+    value = 2166136261
+    for index, byte in enumerate(data):
+        if CHECKSUM_OFFSET <= index < CHECKSUM_OFFSET + 4:
+            byte = 0
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def u32(data, offset):
+    return struct.unpack_from("<I", data, offset)[0]
+
+
+def s32(value):
+    return value - 0x100000000 if value & 0x80000000 else value
+
+
+def hx(value):
+    return f"0x{value & 0xFFFFFFFF:08X}"
+
+
+def paths_alias(left, right):
+    """True for the same path, an existing hard link, or a resolved alias."""
+    left = pathlib.Path(left)
+    right = pathlib.Path(right)
+    try:
+        if left.exists() and right.exists() and os.path.samefile(left, right):
+            return True
+    except OSError:
+        # samefile is unavailable for this pair; fall through to the textual
+        # comparison below, which is the conservative answer.
+        return left.resolve(strict=False) == right.resolve(strict=False)
+    return left.resolve(strict=False) == right.resolve(strict=False)
+
+
+def reject_output_alias(raw_path, manifest_path, output_path):
+    if output_path is None:
+        return
+    for label, source in (("raw", raw_path), ("manifest", manifest_path)):
+        if source is not None and paths_alias(output_path, source):
+            raise OutputAliasError(f"output aliases {label} input")
+
+
+def failure_envelope(data, error):
+    envelope = {
+        "schema": "psprecomp.cache1b-bfc-probe.normalization-failure.v3",
+        "probe_id": BUILD.PROBE_ID,
+        "normalization_status": "rejected",
+        "error": str(error),
+    }
+    if data is None:
+        envelope.update({"raw_sha256": None, "raw_size": None, "raw_hex": ""})
+    else:
+        envelope.update(
+            {
+                "raw_sha256": hashlib.sha256(data).hexdigest(),
+                "raw_size": len(data),
+                "raw_hex": data.hex(),
+            }
+        )
+    return envelope
+
+
+def ascii_digest(raw, label):
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError as error:
+        raise NormalizeError(f"{label} is not ASCII") from error
+    if len(text) != 64 or any(char not in "0123456789abcdef" for char in text):
+        raise NormalizeError(f"{label} is not a lowercase SHA-256 digest")
+    return text
+
+
+def decode_tag(tag):
+    return {
+        "tag": hx(tag),
+        "state": (tag >> STATE_SHIFT) & STATE_MASK,
+        "line": hx((((tag << TAG_SHIFT) & 0xFFFFFFFF) | SET_INDEX_BITS)),
+    }
+
+
+def parse_row(data, index):
+    base = LAYOUT["C1B_REC_ROWS"] + index * ROW_SIZE
+    row = {}
+    for name in ROW_SCALARS:
+        row[name] = u32(data, base + LAYOUT["C1B_ROW_" + name.upper()])
+    for name in ROW_ARRAYS:
+        offset = base + LAYOUT["C1B_ROW_" + name.upper()]
+        row[name] = list(struct.unpack_from(f"<{LINE_WORDS}I", data, offset))
     return row
 
 
-def expected_pattern(prefix: int, ordinal: int, salt: int) -> tuple[int, ...]:
-    return tuple((prefix ^ (ordinal << 8) ^ salt ^ index) & 0xFFFFFFFF for index in range(LINE_WORD_COUNT))
+def evaluate_row(row, index):
+    anomalies = []
+    a_line = row["a_cached"] & LINE_MASK
+    b_line = row["b_cached"] & LINE_MASK
 
+    def note(name):
+        anomalies.append(f"row{index}.{name}")
 
-def validate_patterns(row: dict, ordinal: int) -> None:
-    expected = {
-        "seed_bfc": expected_pattern(0xBFC10000, ordinal, 0xA0),
-        "guard_bfc": expected_pattern(0xBFC20000, ordinal, 0xA4),
-        "seed_a": expected_pattern(0x11110000, ordinal, 0xA0),
-        "seed_b": expected_pattern(0x22220000, ordinal, 0xB0),
-        "dirty_a": expected_pattern(0x33330000, ordinal, 0xA0),
-        "dirty_b": expected_pattern(0x44440000, ordinal, 0xB0),
+    # The leaf's own decoding is re-derived here so a forged or corrupted
+    # decoded field cannot carry a claim on its own.
+    decode_consistent = True
+    for prefix in ("initial", "pre", "post", "final"):
+        for way in (0, 1):
+            tag = row[f"{prefix}_tag_way{way}"]
+            expected = decode_tag(tag)
+            if row[f"{prefix}_state_way{way}"] != expected["state"]:
+                decode_consistent = False
+            if hx(row[f"{prefix}_line_way{way}"]) != expected["line"]:
+                decode_consistent = False
+    if not decode_consistent:
+        note("decoded_lines_inconsistent_with_tags")
+
+    patterns_canonical = True
+    for name, kind in PATTERN_KINDS.items():
+        expected = [BUILD.pattern(kind, row["row_index"], word) for word in range(LINE_WORDS)]
+        if row[name] != expected:
+            patterns_canonical = False
+    if not patterns_canonical:
+        note("patterns_not_canonical")
+
+    hypotheses = {}
+
+    hypotheses["a_pre_target_set_is_exactly_owned_ab"] = bool(
+        row["pre_state_way0"] != 0
+        and row["pre_state_way1"] != 0
+        and decode_consistent
+        and sorted((row["pre_line_way0"], row["pre_line_way1"])) == sorted((a_line, b_line))
+        and a_line != b_line
+        and (
+            (row["pre_order"] == LAYOUT["C1B_PRE_ORDER_A_THEN_B"]
+             and row["pre_line_way0"] == a_line and row["pre_line_way1"] == b_line)
+            or (row["pre_order"] == LAYOUT["C1B_PRE_ORDER_B_THEN_A"]
+                and row["pre_line_way0"] == b_line and row["pre_line_way1"] == a_line)
+        )
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_PRE_TAGS_OK"]) != 0
+    )
+
+    hypotheses["b_post_target_tags_identical"] = bool(
+        row["post_tag_way0"] == row["pre_tag_way0"]
+        and row["post_tag_way1"] == row["pre_tag_way1"]
+        and row["post_same_as_pre"] == 1
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_POST_TAGS"]) != 0
+    )
+
+    hypotheses["c_backing_unchanged_across_target"] = bool(
+        patterns_canonical
+        and row["before_a"] == row["seed_a"]
+        and row["before_b"] == row["seed_b"]
+        and row["after_a"] == row["seed_a"]
+        and row["after_b"] == row["seed_b"]
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_BEFORE_SNAPSHOT"]) != 0
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_AFTER_SNAPSHOT"]) != 0
+    )
+
+    hypotheses["d_cached_peers_match_dirty"] = bool(
+        patterns_canonical
+        and row["cached_final_a"] == row["dirty_a"]
+        and row["cached_final_b"] == row["dirty_b"]
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_CACHED_FINAL"]) != 0
+        and (row["observation_flags"] & LAYOUT["C1B_OBS_CACHED_FINAL_SKIPPED"]) == 0
+    )
+
+    hypotheses["e_cleanup_backing_matches_dirty"] = bool(
+        patterns_canonical
+        and row["cleanup_a"] == row["dirty_a"]
+        and row["cleanup_b"] == row["dirty_b"]
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_CLEANUP_SNAPSHOT"]) != 0
+    )
+
+    hypotheses["f_context_unchanged_across_target"] = bool(
+        row["pre_target_status"] == row["post_target_status"]
+        and row["pre_target_cause"] == row["post_target_cause"]
+        and row["pre_target_latch"] == row["post_target_latch"]
+        and row["pre_target_latch"] == 0
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_TARGET_EXECUTED"]) != 0
+    )
+
+    hypotheses["g_config_is_expected"] = bool(
+        row["config"] == LAYOUT["C1B_EXPECTED_CONFIG"]
+    )
+
+    hypotheses["h_restoration_verified"] = bool(
+        row["entry_latch"] == LAYOUT["C1B_EXPECTED_ENTRY_LATCH"]
+        and row["disabled_latch"] == 0
+        and row["restored_latch"] == row["entry_latch"]
+        and row["restored_taglo"] == row["saved_taglo"]
+        and row["restored_taghi"] == row["saved_taghi"]
+        and row["host_restore_ok"] == 1
+        and (row["stage_flags"] & LAYOUT["C1B_STAGE_RESTORED"]) != 0
+    )
+
+    for key, passed in hypotheses.items():
+        if not passed:
+            note(HYPOTHESIS_ANOMALIES[key])
+
+    if row["fatal_stage"] != 0:
+        note("leaf_fatal_stage_nonzero")
+    if row["host_leaf_called"] != 1:
+        note("leaf_not_called")
+    if row["a0_after_target"] != 0:
+        note("a0_not_cleared_after_target")
+    if row["stage_flags"] != LAYOUT["C1B_STAGE_ALL"]:
+        note("stage_flags_incomplete")
+    if row["target_line"] != LAYOUT["C1B_TARGET_LINE"] or row["target_a0"] != LAYOUT["C1B_TARGET_A0"]:
+        note("row_target_constants_mismatch")
+    if row["set_index_bits"] != SET_INDEX_BITS:
+        note("row_set_index_bits_mismatch")
+    if (row["a_cached"] & LAYOUT["C1B_SET_INDEX_MASK"]) != (
+        LAYOUT["C1B_TARGET_LINE"] & LAYOUT["C1B_SET_INDEX_MASK"]
+    ):
+        note("owned_lines_do_not_share_the_target_set")
+
+    observed = {
+        "initial_way0_resident": bool(
+            row["observation_flags"] & LAYOUT["C1B_OBS_INITIAL_WAY0_RESIDENT"]
+        ),
+        "initial_way1_resident": bool(
+            row["observation_flags"] & LAYOUT["C1B_OBS_INITIAL_WAY1_RESIDENT"]
+        ),
+        "pre_target_order_swapped": bool(
+            row["observation_flags"] & LAYOUT["C1B_OBS_PRE_ORDER_SWAPPED"]
+        ),
+        "cached_peer_reads_skipped": bool(
+            row["observation_flags"] & LAYOUT["C1B_OBS_CACHED_FINAL_SKIPPED"]
+        ),
     }
-    for name, values in expected.items():
-        if row[name] != values:
-            raise NormalizeError(f"row {ordinal} {name} pattern mismatch")
+
+    decoded = {
+        f"{prefix}_way{way}": decode_tag(row[f"{prefix}_tag_way{way}"])
+        for prefix in ("initial", "pre", "post", "final")
+        for way in (0, 1)
+    }
+
+    normalized = {
+        "row_index": row["row_index"],
+        "scalars": {
+            name: (s32(row[name]) if name == "module_uid" else hx(row[name]))
+            for name in ROW_SCALARS
+        },
+        "decoded_tags": decoded,
+        "lines": {name: [hx(word) for word in row[name]] for name in ROW_ARRAYS},
+        "hypotheses": hypotheses,
+        "observations": observed,
+        "anomalies": anomalies,
+        "decode_consistent": decode_consistent,
+        "patterns_canonical": patterns_canonical,
+    }
+    return normalized, anomalies, hypotheses
 
 
-def parse_record(data: bytes, manifest: dict | None = None) -> dict:
-    if len(data) != EXPECTED_SIZE:
-        raise NormalizeError(f"record size mismatch: expected {EXPECTED_SIZE}, got {len(data)}")
-    header = HEADER.unpack_from(data, 0)
-    (magic, schema_version, payload_version, source_digest_raw, sequence_digest_raw,
-     trace_digest_raw, module_uid, repeat_count, row_count, completed_rows,
-     fatal_stage, data_storage_cached, data_storage_end_cached, data_cached,
-     data_uncached, bfc_target_line, bfc_target_a0, critical_leaf_start,
-     critical_leaf_end, reserved0, reserved1, reserved2) = header
-    if magic != MAGIC:
-        raise NormalizeError(f"bad magic {magic!r}")
-    if schema_version != 1 or payload_version != BUILD.PAYLOAD_VERSION_NUMBER:
-        raise NormalizeError("schema or payload version mismatch")
-    if (repeat_count, row_count) != (BUILD.REPEATS, BUILD.ROW_COUNT):
-        raise NormalizeError("dimension mismatch")
-    if completed_rows != BUILD.ROW_COUNT or fatal_stage != 0:
-        raise NormalizeError(f"capture did not complete cleanly: completed={completed_rows} fatal={fatal_stage}")
-    if reserved0 or reserved1 or reserved2:
-        raise NormalizeError("reserved header words changed")
-    if bfc_target_line != BFC_TARGET_LINE or bfc_target_a0 != BFC_TARGET_A0:
-        raise NormalizeError("BFC target identity changed")
-    if not same_physical(data_cached, data_uncached):
-        raise NormalizeError("data buffer K0/K1 aliases disagree")
-    if (data_storage_cached & 0xE0000000) != 0x80000000 or (data_cached & 0xE0000000) != 0x80000000:
-        raise NormalizeError("data cached addresses are not K0")
-    if (data_uncached & 0xE0000000) != 0xA0000000:
-        raise NormalizeError("data uncached address is not K1")
-    if data_storage_end_cached - data_storage_cached != 65536:
-        raise NormalizeError("data storage extent mismatch")
-    if data_cached & 0x7FFF:
-        raise NormalizeError("data window is not 32 KiB aligned")
-    if not (data_storage_cached <= data_cached and data_cached + 0x2A00 + CACHE_LINE_BYTES <= data_storage_end_cached):
-        raise NormalizeError("chosen data window is outside owned storage")
-    if critical_leaf_end <= critical_leaf_start or critical_leaf_end - critical_leaf_start > 4096:
-        raise NormalizeError("critical leaf range is invalid")
+def parse_record(data, manifest=None):
+    if len(data) != RECORD_SIZE:
+        raise NormalizeError(
+            f"raw size mismatch: expected {RECORD_SIZE}, got {len(data)}"
+        )
 
-    source_digest = ascii_digest(source_digest_raw, "source bundle digest")
-    sequence_digest = ascii_digest(sequence_digest_raw, "sequence words digest")
-    trace_digest = ascii_digest(trace_digest_raw, "trace profile digest")
-    if manifest is not None:
-        for key, expected in (
-            ("schema", BUILD.SCHEMA),
-            ("probe_id", BUILD.PROBE_ID),
-            ("payload_version", BUILD.PAYLOAD_VERSION),
-            ("row_count", BUILD.ROW_COUNT),
-            ("record_size_bytes", EXPECTED_SIZE),
-            ("row_size_bytes", ROW.size),
-            ("source_bundle_sha256", source_digest),
-            ("sequence_words_sha256", sequence_digest),
-            ("trace_profile_sha256", trace_digest),
-        ):
-            if manifest.get(key) != expected:
-                raise NormalizeError(f"manifest {key} mismatch")
+    magic = data[LAYOUT["C1B_REC_MAGIC"]:LAYOUT["C1B_REC_MAGIC"] + LAYOUT["C1B_REC_MAGIC_BYTES"]]
+    if magic != BUILD.RECORD_MAGIC:
+        raise NormalizeError(f"record magic mismatch: {magic!r}")
+    if u32(data, LAYOUT["C1B_REC_RECORD_SIZE"]) != RECORD_SIZE:
+        raise NormalizeError("embedded record size mismatch")
+    if u32(data, LAYOUT["C1B_REC_END_MAGIC"]) != BUILD.END_MAGIC:
+        raise NormalizeError("record end magic mismatch")
+    if u32(data, LAYOUT["C1B_REC_SCHEMA_VERSION"]) != BUILD.SCHEMA_VERSION:
+        raise NormalizeError("record schema version mismatch")
+    if u32(data, LAYOUT["C1B_REC_PAYLOAD_VERSION"]) != BUILD.PAYLOAD_VERSION_NUMBER:
+        raise NormalizeError("record payload version mismatch")
+    reserved = struct.unpack_from(
+        f"<{LAYOUT['C1B_REC_RESERVED_WORDS']}I", data, LAYOUT["C1B_REC_RESERVED"]
+    )
+    if any(reserved):
+        raise NormalizeError("reserved record fields are nonzero")
+    stored_checksum = u32(data, CHECKSUM_OFFSET)
+    if checksum(data) != stored_checksum:
+        raise NormalizeError("structural checksum mismatch")
+
+    source_sha = ascii_digest(
+        data[LAYOUT["C1B_REC_SOURCE_BUNDLE_SHA256"]:
+             LAYOUT["C1B_REC_SOURCE_BUNDLE_SHA256"] + 64],
+        "source bundle digest",
+    )
+    sequence_sha = ascii_digest(
+        data[LAYOUT["C1B_REC_SEQUENCE_WORDS_SHA256"]:
+             LAYOUT["C1B_REC_SEQUENCE_WORDS_SHA256"] + 64],
+        "sequence words digest",
+    )
+    profile_sha = ascii_digest(
+        data[LAYOUT["C1B_REC_TRACE_PROFILE_SHA256"]:
+             LAYOUT["C1B_REC_TRACE_PROFILE_SHA256"] + 64],
+        "trace profile digest",
+    )
+
+    scalars = {}
+    for name, macro, signed in RECORD_SCALARS:
+        value = u32(data, LAYOUT[macro])
+        scalars[name] = s32(value) if signed else value
+
+    identity_errors = []
+    manifest_valid = isinstance(manifest, dict)
+    if manifest is None:
+        identity_errors.append("manifest required for a qualified claim")
+    elif not manifest_valid:
+        identity_errors.append("manifest must be a JSON object")
+    else:
+        expected = {
+            "schema": BUILD.SCHEMA,
+            "probe_id": BUILD.PROBE_ID,
+            "payload_version": BUILD.PAYLOAD_VERSION,
+            "row_count": ROW_COUNT,
+            "row_size_bytes": ROW_SIZE,
+            "record_size_bytes": RECORD_SIZE,
+            "output_path": BUILD.OUTPUT_PATH,
+            "source_bundle_sha256": source_sha,
+            "sequence_words_sha256": sequence_sha,
+            "trace_profile_sha256": profile_sha,
+        }
+        for key, value in expected.items():
+            if manifest.get(key) != value:
+                identity_errors.append(f"manifest {key} mismatch")
+    if sequence_sha != BUILD.sequence_digest():
+        identity_errors.append("embedded sequence digest does not match this source tree")
+
+    anomalies = []
+    if scalars["row_count"] != ROW_COUNT:
+        anomalies.append("record.row_count_mismatch")
+    if scalars["row_size"] != ROW_SIZE:
+        anomalies.append("record.row_size_mismatch")
+    if scalars["completed_rows"] != ROW_COUNT:
+        anomalies.append("record.completed_rows_less_than_row_count")
+    if scalars["fatal_stage"] != 0:
+        anomalies.append("record.fatal_stage_nonzero")
+    if scalars["restore_failed"] != 0:
+        anomalies.append("record.restore_failed")
+    if scalars["host_io_skipped"] != 0:
+        anomalies.append("record.host_io_skipped")
+    if scalars["target_line"] != LAYOUT["C1B_TARGET_LINE"]:
+        anomalies.append("record.target_line_mismatch")
+    if scalars["target_a0"] != LAYOUT["C1B_TARGET_A0"]:
+        anomalies.append("record.target_a0_mismatch")
+    if scalars["target_word"] != LAYOUT["C1B_TARGET_WORD"]:
+        anomalies.append("record.target_word_mismatch")
+    if scalars["module_uid"] < 0:
+        anomalies.append("record.module_uid_invalid")
+    if scalars["output_open_attempted"] != 1 or scalars["output_open_result"] < 0:
+        anomalies.append("record.output_open_not_successful")
+    if (scalars["b_cached"] - scalars["a_cached"]) & 0xFFFFFFFF != LAYOUT["C1B_WAY_DELTA"]:
+        anomalies.append("record.owned_line_way_delta_mismatch")
 
     rows = []
-    anomalies = []
-    offset = HEADER.size
-    for ordinal in range(BUILD.ROW_COUNT):
-        row = unpack_row(ROW.unpack_from(data, offset))
-        offset += ROW.size
-        if row["repeat_index"] != ordinal or row["execution_ordinal"] != ordinal:
-            raise NormalizeError(f"row {ordinal} coordinate mismatch")
-        if row["fatal_stage"] != 0:
-            raise NormalizeError(f"row {ordinal} fatal stage {row['fatal_stage']}")
-        if row["line_bytes"] != CACHE_LINE_BYTES or row["expected_way_delta"] != CACHE_WAY_DELTA:
-            raise NormalizeError(f"row {ordinal} cache geometry constants changed")
-        if row["cache_index"] != (BFC_TARGET_LINE & CACHE_INDEX_MASK):
-            raise NormalizeError(f"row {ordinal} target cache index changed")
-        if row["bfc_operand_a0"] != BFC_TARGET_A0 or row["bfc_line_uncached"] != BFC_TARGET_LINE:
-            raise NormalizeError(f"row {ordinal} BFC operand changed")
-        if row["bfc_guard_uncached"] != BFC_GUARD_LINE:
-            raise NormalizeError(f"row {ordinal} BFC guard line changed")
-        expected_a = data_cached + 0x0A00
-        expected_b = data_cached + 0x2A00
-        if (row["a_cached"], row["b_cached"]) != (expected_a, expected_b):
-            raise NormalizeError(f"row {ordinal} MainRAM target addresses drifted")
-        if not same_physical(row["a_cached"], row["a_uncached"]) or not same_physical(row["b_cached"], row["b_uncached"]):
-            raise NormalizeError(f"row {ordinal} MainRAM cached/uncached aliases disagree")
-        if (row["a_uncached"] & 0xE0000000) != 0xA0000000 or (row["b_uncached"] & 0xE0000000) != 0xA0000000:
-            raise NormalizeError(f"row {ordinal} MainRAM uncached aliases are not K1")
-        if ((row["a_cached"] ^ row["b_cached"]) & CACHE_INDEX_MASK) != 0:
-            raise NormalizeError(f"row {ordinal} A/B do not share target set")
-        if (row["a_cached"] & CACHE_INDEX_MASK) != (BFC_TARGET_LINE & CACHE_INDEX_MASK):
-            raise NormalizeError(f"row {ordinal} A/B are not in BFC target set")
-        validate_patterns(row, ordinal)
-        if row["precondition_flags"] != EXPECTED_PRECONDITION_FLAGS:
-            raise NormalizeError(f"row {ordinal} precondition flags mismatch")
-        if row["runtime_guard_flags"] != EXPECTED_RUNTIME_FLAGS:
-            raise NormalizeError(f"row {ordinal} runtime guard flags mismatch")
-        if row["entry_interrupt"] not in (0, 1) or row["disabled_interrupt"] != 0:
-            raise NormalizeError(f"row {ordinal} interrupt latch was not suspended")
-        if row["restored_interrupt"] != row["entry_interrupt"]:
-            raise NormalizeError(f"row {ordinal} interrupt latch did not restore")
-        if (row["first_status_before"], row["first_cause_before"], row["first_interrupt_before"]) != (
-                row["first_status_after"], row["first_cause_after"], row["first_interrupt_after"]):
-            raise NormalizeError(f"row {ordinal} Status/Cause/interrupt changed across CACHE1B")
-        if row["first_interrupt_before"] != 0 or row["first_interrupt_after"] != 0:
-            raise NormalizeError(f"row {ordinal} target CACHE1B did not run suspended")
-        if row["initial_taglo_phys"] != tag_phys(row["initial_taglo"]) or row["initial_taghi_phys"] != tag_phys(row["initial_taghi"]):
-            raise NormalizeError(f"row {ordinal} initial tag physical decode mismatch")
-        if not tag_is_allowed_initial(row["initial_taglo"]) or not tag_is_allowed_initial(row["initial_taghi"]):
-            raise NormalizeError(f"row {ordinal} initial tag scan allowed foreign valid tag")
+    hypothesis_totals = {key: True for key in HYPOTHESIS_ANOMALIES}
+    for index in range(ROW_COUNT):
+        row = parse_row(data, index)
+        normalized_row, row_anomalies, hypotheses = evaluate_row(row, index)
+        if row["row_index"] != index:
+            row_anomalies.append(f"row{index}.row_index_mismatch")
+            normalized_row["anomalies"] = row_anomalies
+        rows.append(normalized_row)
+        anomalies.extend(row_anomalies)
+        for key, passed in hypotheses.items():
+            hypothesis_totals[key] = hypothesis_totals[key] and passed
 
-        a_line = line_base(row["a_cached"])
-        b_line = line_base(row["b_cached"])
-        pre_phys = {tag_line(row["pre_target_taglo"], row["cache_index"]),
-                    tag_line(row["pre_target_taghi"], row["cache_index"])}
-        if pre_phys != {a_line, b_line}:
-            raise NormalizeError(f"row {ordinal} pre-target tags are not owned A/B")
-        after_phys = {tag_line(row["after_target_taglo"], row["cache_index"]),
-                      tag_line(row["after_target_taghi"], row["cache_index"])}
-        if after_phys != {a_line, b_line}:
-            anomalies.append({"row": ordinal, "kind": "target_set_tags_changed_after_bfc_cache1b"})
-        cleanup_phys = {tag_line(row["after_cleanup_taglo"], row["cache_index"]),
-                        tag_line(row["after_cleanup_taghi"], row["cache_index"])}
+    qualified = (
+        not anomalies
+        and not identity_errors
+        and all(hypothesis_totals.values())
+        and scalars["completed_rows"] == ROW_COUNT
+        and scalars["fatal_stage"] == 0
+    )
 
-        for name in ("before_bfc", "after_bfc"):
-            if not line_equal(row[name], row["seed_bfc"]):
-                anomalies.append({"row": ordinal, "kind": f"{name}_changed"})
-        for name in ("before_guard_bfc", "after_guard_bfc"):
-            if not line_equal(row[name], row["guard_bfc"]):
-                anomalies.append({"row": ordinal, "kind": f"{name}_changed"})
-        if not line_equal(row["before_a"], row["seed_a"]) or not line_equal(row["before_b"], row["seed_b"]):
-            anomalies.append({"row": ordinal, "kind": "owned_backing_precondition_changed"})
-        if not line_equal(row["after_a"], row["seed_a"]) or not line_equal(row["after_b"], row["seed_b"]):
-            anomalies.append({"row": ordinal, "kind": "owned_backing_changed_by_bfc_cache1b"})
-        if not line_equal(row["cached_final_a"], row["dirty_a"]) or not line_equal(row["cached_final_b"], row["dirty_b"]):
-            anomalies.append({"row": ordinal, "kind": "owned_cached_lines_not_retained_dirty"})
-        if not line_equal(row["cleanup_a"], row["dirty_a"]) or not line_equal(row["cleanup_b"], row["dirty_b"]):
-            anomalies.append({"row": ordinal, "kind": "owned_cleanup_missing_writeback"})
-
-        classification = "bfc_physical_miss_no_fill_no_peer_alias"
-        if anomalies:
-            classification = "unexpected"
-        rows.append({
-            "ordinal": ordinal,
-            "bfc_operand_a0": hex32(row["bfc_operand_a0"]),
-            "bfc_effective_line": hex32(row["bfc_line_uncached"]),
-            "a_cached": hex32(row["a_cached"]),
-            "b_cached": hex32(row["b_cached"]),
-            "initial_tags": {
-                "taglo": hex32(row["initial_taglo"]),
-                "taghi": hex32(row["initial_taghi"]),
-                "taglo_phys": hex32(row["initial_taglo_phys"]),
-                "taghi_phys": hex32(row["initial_taghi_phys"]),
-            },
-            "pre_target_tags": {
-                "taglo": hex32(row["pre_target_taglo"]),
-                "taghi": hex32(row["pre_target_taghi"]),
-            },
-            "after_target_tags": {
-                "taglo": hex32(row["after_target_taglo"]),
-                "taghi": hex32(row["after_target_taghi"]),
-            },
-            "after_cleanup_tag_phys": [hex32(value) for value in sorted(cleanup_phys)],
-            "before_bfc": line_hex(row["before_bfc"]),
-            "after_bfc": line_hex(row["after_bfc"]),
-            "cached_final_a": line_hex(row["cached_final_a"]),
-            "cached_final_b": line_hex(row["cached_final_b"]),
-            "cleanup_a": line_hex(row["cleanup_a"]),
-            "cleanup_b": line_hex(row["cleanup_b"]),
-            "classification": classification,
-            "entry_interrupt": hex32(row["entry_interrupt"]),
-            "restored_interrupt": hex32(row["restored_interrupt"]),
-            "status_cause_window": {
-                "status": hex32(row["first_status_before"]),
-                "cause": hex32(row["first_cause_before"]),
-                "interrupt": hex32(row["first_interrupt_before"]),
-            },
-            "taglo_before": hex32(row["taglo_before"]),
-            "taghi_before": hex32(row["taghi_before"]),
-        })
-
-    record_size, end_magic = TAIL.unpack_from(data, offset)
-    if record_size != EXPECTED_SIZE or end_magic != END_MAGIC:
-        raise NormalizeError("record tail mismatch")
     return {
+        "schema": "psprecomp.cache1b-bfc-probe.normalized.v3",
         "probe_id": BUILD.PROBE_ID,
-        "schema_version": schema_version,
-        "payload_version": payload_version,
-        "module_uid": hex32(module_uid & 0xFFFFFFFF),
-        "dimensions": {"repeats": BUILD.REPEATS, "row_count": BUILD.ROW_COUNT},
-        "data_buffer": {
-            "storage_cached": hex32(data_storage_cached),
-            "storage_end_cached": hex32(data_storage_end_cached),
-            "cached": hex32(data_cached),
-            "uncached": hex32(data_uncached),
+        "raw_sha256": hashlib.sha256(data).hexdigest(),
+        "raw_size": len(data),
+        "raw_hex": data.hex(),
+        "structural_checksum": hx(stored_checksum),
+        "source_bundle_sha256": source_sha,
+        "sequence_words_sha256": sequence_sha,
+        "trace_profile_sha256": profile_sha,
+        "identity_errors": identity_errors,
+        "record": {
+            name: (hx(value) if name not in ("row_count", "row_size", "completed_rows",
+                                             "fatal_stage", "fatal_row", "restore_failed",
+                                             "host_io_skipped", "output_open_attempted",
+                                             "unload_permitted", "module_uid",
+                                             "output_open_result")
+                   else value)
+            for name, value in scalars.items()
         },
-        "bfc_target": {"line": hex32(bfc_target_line), "a0": hex32(bfc_target_a0)},
-        "critical_leaf": {"start": hex32(critical_leaf_start), "end": hex32(critical_leaf_end)},
-        "digests": {
-            "raw_sha256": hashlib.sha256(data).hexdigest(),
-            "source_bundle_sha256": source_digest,
-            "sequence_words_sha256": sequence_digest,
-            "trace_profile_sha256": trace_digest,
-        },
-        "anomalies": anomalies,
         "rows": rows,
+        "hypotheses": hypothesis_totals,
+        "anomalies": anomalies,
+        "classification": CLASSIFICATION if qualified else None,
+        "classification_claimed": qualified,
+        "hardware_status": "raw record decoded; no claim is made beyond the listed hypotheses",
     }
 
 
-def main() -> int:
+def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("raw", type=pathlib.Path)
     parser.add_argument("--manifest", type=pathlib.Path)
     parser.add_argument("--output", type=pathlib.Path)
     args = parser.parse_args()
-    manifest = json.loads(args.manifest.read_text()) if args.manifest else None
-    parsed = parse_record(args.raw.read_bytes(), manifest)
-    text = json.dumps(parsed, indent=2, sort_keys=True) + "\n"
-    if args.output:
-        args.output.write_text(text, encoding="utf-8", newline="\n")
-    else:
-        print(text, end="")
+
+    data = None
+    try:
+        reject_output_alias(args.raw, args.manifest, args.output)
+        data = args.raw.read_bytes()
+        manifest = (
+            json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else None
+        )
+        normalized = parse_record(data, manifest)
+        text = json.dumps(normalized, indent=2, sort_keys=True) + "\n"
+        if args.output:
+            args.output.write_text(text, encoding="utf-8", newline="\n")
+        else:
+            print(text, end="")
+    except (OSError, UnicodeError, json.JSONDecodeError, NormalizeError) as error:
+        envelope = json.dumps(failure_envelope(data, error), indent=2, sort_keys=True) + "\n"
+        if data is not None and args.output and not isinstance(error, OutputAliasError):
+            try:
+                args.output.write_text(envelope, encoding="utf-8", newline="\n")
+            except OSError as write_error:
+                print(f"failure envelope could not be written: {write_error}", file=sys.stderr)
+        elif data is not None:
+            print(envelope, end="")
+        print(f"CACHE1B BFC normalization failed: {error}", file=sys.stderr)
+        return 2
     return 0
 
 
