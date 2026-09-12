@@ -1,12 +1,13 @@
 # Repository agent notes
 
-- Use Astra as orchestrator and adversarial reviewer. Delegate useful bounded
-  tasks to Terra-named GPT-5.5 subagents at high reasoning, per the user.
+- Follow the owner's current coordinator choice; the September 12 handoff is
+  to Fable. Older Astra/Terra assignments do not require those models to resume.
+- Work solo by default. Spawn, resume or delegate to subagents only when the
+  owner explicitly authorizes them for the current task. Previous-session
+  GPT-5.5/Luna comparisons are not continuing delegation authorization.
 - [PLAN.md](PLAN.md) is the sole authoritative execution plan and burndown.
   Mirror demonstrated progress in central Beads and the supporting gate checklist.
   Historical plans and deferred host-service harness work are not active queues.
-- Do not delegate work to Luna unless the user explicitly requests a new Luna
-  comparison or otherwise authorizes Luna for that task.
 - Treat delegated output as untrusted until it receives an independent,
   adversarial review against the plan of record and external evidence.
 - Reproduce reported tests locally and rerun the original rejection probes

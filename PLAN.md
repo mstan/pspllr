@@ -1,8 +1,15 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-09-11. **This is the sole execution plan and burndown.** Central
+Updated 2026-09-12. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns first-frame acceptance.
 Commands, hardware records and historical journals supply evidence, not competing priorities.
+
+**Fable transfer (2026-09-12):** implementation checkpoint `9c96cf5` is committed
+and pushed on `recovery/interpreter-firmware-boot`. The owner authorized packaging
+the current work and next steps for a new coordinator; this packaging does not
+resume implementation. Read the [context-free handoff](docs/handoffs/FABLE-STEP7-20260912.md)
+for local inputs, reproduction commands, unfinished work and review contracts.
+It is a checkpoint companion to this plan, not another execution queue.
 
 **Owner-requested pause (2026-09-11):** commit and push this checkpoint, then
 perform no further work until the owner authorizes resumption. All workers are
@@ -20,10 +27,10 @@ stop remains CACHE1B at BFC00A00, 20,647,417 instructions / 21,206,019 cycles.
 
 ## Goal and demonstrated position
 
-**Active execution focus: step 7, interrupts and timers.** Terra coordinates
-and adversarially reviews bounded GPT-5.5 high workers. The owner also authorized
-Luna xhigh comparisons this session; assess correctness and review rework on
-bounded tasks without duplicating healthy workers. No stubs or HLE; reach the
+**Execution focus when resumed: step 7, interrupts and timers.** The owner's
+designated coordinator takes over; work solo unless the owner authorizes
+subagents for the current task. Preserve adversarial review and independent
+validation. No stubs or HLE; reach the
 next canonical firmware failure and take only the demonstrated dependency
 needed to resolve it.
 
@@ -58,8 +65,9 @@ launcher tests pass. The profile-off canonical replay still rejects the original
 `SB` at `0x88058ce8`, after 20,643,520 instructions. The next cache admission
 requires evidence for this operand/physical tag behaviour; do not assume a no-op.
 `beads-tud.23.1` owns that reached dependency. A bounded direct BFC cache-only
-probe is being prepared with owned Main RAM controls; no BFC scalar access or
-unqualified foreign-line writeback is authorized by that experiment.
+probe draft is paused with owned Main RAM controls as its intended contract;
+no BFC scalar access or unqualified foreign-line writeback is authorized by
+that experiment.
 
 **Command 15 is past the critical path** for the captured canonical tuple
 (`beads-tud.25.6`, closed). The actual 28-byte physical input was all zero;
@@ -89,10 +97,10 @@ The corrected SYSTIMER1 pending/ack probe now physically observes INTC bit 16
 and Cause.IP2 asserting before the handler, both clearing after the timer-data
 read, and a later callback. Cleanup/unload and unchanged postflight checks pass.
 [Record, rejected first capture and limits](docs/hardware-results/HW-SYSTIMER1-PENDING-ACK-20260911.md).
-An API-level Status.IE/latch transition is being checked against raw instruction
+An API-level Status.IE/latch transition still requires raw instruction
 evidence before any CPU-model change. The first BFC cache probe candidate was
 rejected before hardware because its leaf violated the cache-only contract;
-the corrected candidate remains under preparation in `beads-tud.23.1`.
+the replacement remains incomplete and paused in `beads-tud.23.1`.
 
 ## Technical implementation burndown
 
@@ -118,6 +126,14 @@ dependencies may change the checklist; explain any denominator change.
 Newly reached interrupt-control and timer-delivery behavior is owned by Step 7.
 
 ## Next execution
+
+On owner-authorized resumption, reproduce the current canonical stop once, then
+finish and review the bounded CACHE1B BFC experiment (`beads-tud.23.1`) before
+any hardware load or runtime admission. The [handoff](docs/handoffs/FABLE-STEP7-20260912.md)
+records why the existing draft was rejected and the required replacement
+contract. Keep the separate MTIC/Status.IE uncertainty (`beads-tud.23.2`) explicit;
+then integrate only qualified timer behavior into actual guest delivery/return.
+Hardware captures alone do not complete the remaining three Step 7 gates.
 
 1. **Complete:** `beads-tud.29` executes the hardware-qualified pending-timer
    Status forms, Count write and Compare write without inventing initial timer
@@ -160,9 +176,9 @@ and has completion dependencies on the other concrete workstreams.
 
 ## Execution and fidelity rules
 
-- Terra coordinates and adversarially reviews bounded Terra workers. Independently
-  inspect their changes and reproduce their tests and original rejection probes
-  before accepting or committing delegated work.
+- Work solo by default, using the owner's designated coordinator. If delegation
+  is explicitly authorized, assign bounded independent work, inspect the actual
+  changes and reproduce tests and original rejection probes before acceptance.
 - Firmware owns exceptions, syscalls, threads, synchronization and module
   lifecycle. Preserve physical memory, cache aliases and bus-master visibility.
   Admit only behavior supported by evidence; record unresolved assumptions.

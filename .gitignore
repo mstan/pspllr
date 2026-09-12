@@ -2,6 +2,16 @@
 /refs/
 /tools/psp/m4a_fixtures/out/
 
+# Local PSP probe build/test products; preserve accepted evidence in docs.
+# Already tracked historical artifacts remain tracked.
+/tools/psp/*/build_id.h
+/tools/psp/*/exports.c
+/tools/psp/*/*.manifest.json
+/tools/psp/*/static-inspection.json
+/tools/psp/*/*objdump*.txt
+/tools/psp/*/_mutated_manifest*.json
+/tools/psp/systimer_pending_ack_probe/test_systimer_pending_ack_lifecycle
+
 # User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).
 /dumps/
 *.prx
