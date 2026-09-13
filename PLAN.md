@@ -23,8 +23,19 @@ enable in advance from the Jpcsp ordering trace and uofw source; model reached
 devices at the device level with source-backed programming models instead of
 one register per probe; batch hardware captures per enumerated group; and show
 in this plan that Step 7's open gates are blocked by Step 9 boot-path devices.
-The enumeration deliverable is `docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md`
-(in progress at the time of this update).
+The enumeration is committed as
+[BOOT-GAP-ENUMERATION-20260912.md](docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md).
+Its central finding: no further module boundary lies between the current stop
+and the Step 7 delivery gates. The first canonical interrupt is KIRK IRQ 24
+inside `sceMemlmd.module_start`, not a timer or vblank, and memlmd blocks on an
+event flag that only that interrupt's handler releases. The dependency queue is
+five groups: A KIRK async interface + IRQ output (`beads-tud.25.8`, blocking),
+B INTC pending/dispatch, delivery and return (`beads-tud.23.3`, passes Step 7
+gates 2 and 4), C SystemTime guest clock read (`beads-tud.23.4`, gate 3),
+D `0xBC200000` CPU/bus frequency device (`beads-tud.25.9`), E remaining cache
+selectors (`beads-tud.29.1`, reopens the Step 6 denominator when worked).
+MTIC/Status.IE (`beads-tud.23.2`) remains a hardware question that group B's
+delivery predicate depends on.
 
 ## Goal and demonstrated position
 
