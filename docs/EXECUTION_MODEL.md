@@ -311,7 +311,13 @@ VPR aliases and memory words participate; rejected transactions commit
 nothing. This yields 352,020 executable and 876 explicitly gated words.
 Byte-misalignment and memory-fault commit remain fail-closed rather than
 inventing guest exceptions. Reset, user-mode, ME, non-boolean MTIC, and
-pending-IRQ ordering also remain fail-closed.
+pending-IRQ ordering also remain fail-closed. `HW-MTIC-STATUS-IE-001`
+(2026-09-12) then measured that the MFIC/MTIC latch is CP0 Status bit 0 in
+both directions at zero instruction distance; under the opt-in
+`psp-1000-hw-mtic-status-ie-20260912` profile MTIC writes Status bit 0, MFIC
+reads it, and the separate latch fields become its mirror
+([MTIC_STATUS_IE_RESULTS.md](MTIC_STATUS_IE_RESULTS.md)). Without the
+profile the separate-latch model above is unchanged.
 Generic asynchronous interrupt admission is now a separate scheduler boundary,
 not an instruction. A complete same-cycle event batch settles Cause.IP first;
 then runnable Main and ME cores are sampled in stable order. Status.IE must be

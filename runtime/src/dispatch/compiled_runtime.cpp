@@ -96,6 +96,10 @@ struct PspCompiledRuntime::Impl final {
   bool pending_lo_valid{};
   bool pending_interrupt_control{};
   bool pending_interrupt_control_valid{};
+  // HW-MTIC-STATUS-IE-001: under the latch profile a staged MTIC also writes
+  // CP0 Status bit 0; it commits together with the latch mirror above.
+  bool pending_status_ie{};
+  bool pending_status_ie_valid{};
   bool pending_store{};
   bool store_leased{};
   std::uint32_t store_address{};
@@ -145,6 +149,8 @@ void discard_instruction(PspCompiledRuntime::Impl& runtime) noexcept {
   runtime.pending_lo_valid = false;
   runtime.pending_interrupt_control = false;
   runtime.pending_interrupt_control_valid = false;
+  runtime.pending_status_ie = false;
+  runtime.pending_status_ie_valid = false;
   runtime.pending_store = false;
   runtime.store_leased = false;
   runtime.store_address = 0U;
@@ -520,6 +526,11 @@ int commit_instruction(PspCompiledRuntime::Impl& runtime,
     runtime.state.interrupt_control_enabled =
         runtime.pending_interrupt_control;
   }
+  if (runtime.pending_status_ie_valid) {
+    runtime.state.cop0.status =
+        (runtime.state.cop0.status & ~1U) |
+        (runtime.pending_status_ie ? 1U : 0U);
+  }
   if (runtime.pending_fcr31_valid) {
     runtime.state.cop1.fcr31 = runtime.pending_fcr31;
   }
@@ -625,7 +636,8 @@ bool PspCompiledRuntime::quiescent_for_handoff() const noexcept {
          impl.pending_gpr_mask == 0U && impl.pending_fpr_mask == 0U &&
          !impl.pending_fcr31_valid && !impl.pending_cop0_control13_valid &&
          !impl.pending_hi_valid && !impl.pending_lo_valid &&
-         !impl.pending_interrupt_control_valid && !impl.pending_store &&
+         !impl.pending_interrupt_control_valid &&
+         !impl.pending_status_ie_valid && !impl.pending_store &&
          !impl.store_leased;
 }
 
@@ -1006,6 +1018,7 @@ int begin_instruction_impl(PspCompiledRuntime::Impl& impl,
   impl.pending_hi_valid = false;
   impl.pending_lo_valid = false;
   impl.pending_interrupt_control_valid = false;
+  impl.pending_status_ie_valid = false;
   impl.pending_store = false;
   initialize_exit(output);
   return 1;
@@ -1859,7 +1872,8 @@ extern "C" int psprecomp_compiled_execute_main_cop1_transport(
     if (impl.pending_gpr_mask != 0U || impl.pending_fpr_mask != 0U ||
         impl.pending_store || impl.pending_fcr31_valid ||
         impl.pending_hi_valid || impl.pending_lo_valid ||
-        impl.pending_interrupt_control_valid) {
+        impl.pending_interrupt_control_valid ||
+        impl.pending_status_ie_valid) {
       return fail(impl, *output,
                   PSPRECOMP_COMPILED_EXIT_PROTOCOL_VIOLATION);
     }
@@ -2479,14 +2493,29 @@ extern "C" int psprecomp_compiled_execute_main_interrupt_control(
     }
     const auto gpr =
         static_cast<std::uint8_t>((impl.raw_word >> 16U) & 31U);
+    // HW-MTIC-STATUS-IE-001: under the latch profile the latch is CP0 Status
+    // bit 0 and the separate latch fields are its mirror. The same rules as
+    // the interpreter apply: a mirror that disagrees with Status is a model
+    // inconsistency, mfic reads Status bit 0 without the MFC0 readback hazard,
+    // and mtic stages a Status bit-0 write alongside the mirror.
+    const bool latch_is_status_ie =
+        impl.state.cop0.interrupt_latch_profile ==
+        pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+    const bool status_ie = (impl.state.cop0.status & 1U) != 0U;
+    if (latch_is_status_ie && impl.state.interrupt_control_valid &&
+        impl.state.interrupt_control_enabled != status_ie) {
+      return fail(impl, *output, PSPRECOMP_COMPILED_EXIT_INVALID_CPU_STATE);
+    }
     if (impl.instruction->id == pallegrex::InstructionId::kMfic) {
-      if (!impl.state.interrupt_control_valid) {
+      if (!latch_is_status_ie && !impl.state.interrupt_control_valid) {
         return fail(impl, *output,
                     PSPRECOMP_COMPILED_EXIT_UNSUPPORTED_INSTRUCTION);
       }
       if (gpr != 0U) {
         impl.pending_gpr[gpr] =
-            impl.state.interrupt_control_enabled ? 1U : 0U;
+            latch_is_status_ie
+                ? (status_ie ? 1U : 0U)
+                : (impl.state.interrupt_control_enabled ? 1U : 0U);
         impl.pending_gpr_mask |= UINT32_C(1) << gpr;
       }
     } else {
@@ -2497,6 +2526,10 @@ extern "C" int psprecomp_compiled_execute_main_interrupt_control(
       }
       impl.pending_interrupt_control = value != 0U;
       impl.pending_interrupt_control_valid = true;
+      if (latch_is_status_ie) {
+        impl.pending_status_ie = value != 0U;
+        impl.pending_status_ie_valid = true;
+      }
     }
     return commit_instruction(impl, *output, RetirementShape::Linear, 0U);
   } catch (...) {

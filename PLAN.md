@@ -173,10 +173,13 @@ and Jpcsp agree on the bank layout), `Cause.IP2` from INTC pending & enable,
 entry at `EBase` through the real COP0 exception path, the interrupt-stack
 `CACHE 0x18` operand class, memlmd's handler, and `eret`; it passes Step 7
 gates 2 and 4 if the canonical replay delivers and returns from KIRK IRQ 24.
-`beads-tud.23.2` is measured: `Status.IE` is the latch. Admit that model in
-the runtime first (opt-in profile, profile-off control byte-identical), then
-build group B's delivery on `Status.IE` alone. Hardware captures alone do not
-complete the remaining three Step 7 gates.
+`beads-tud.23.2` is measured and admitted: `Status.IE` is the latch, under
+the opt-in profile `psp-1000-hw-mtic-status-ie-20260912`
+([results](docs/MTIC_STATUS_IE_RESULTS.md),
+[integration](docs/reference-results/MTIC-STATUS-IE-INTEGRATION-20260912.json));
+the canonical handoff is now `build-step7-review/boot-mtic-status-ie-hw-01/handoff.txt`
+and the honest stop is unchanged. Build group B's delivery on `Status.IE`
+alone. Hardware captures alone do not complete the remaining three Step 7 gates.
 
 1. **Complete:** `beads-tud.29` executes the hardware-qualified pending-timer
    Status forms, Count write and Compare write without inventing initial timer

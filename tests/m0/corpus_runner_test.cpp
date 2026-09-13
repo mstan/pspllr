@@ -186,6 +186,7 @@ void test_registered_fixtures() {
   expected_lsu_terminal.interrupt_control_enabled = true;
   expected_lsu_terminal.cop0 = {
       0x20000000U, 0U, pcpu::Cop0StatusProfile::Unsupported,
+      pcpu::Cop0InterruptLatchProfile::Unsupported,
       0U, 0U, 0U, 0U, 0U,
   };
   expected_lsu_terminal.cop1 = {};
@@ -316,6 +317,7 @@ void test_registered_fixtures() {
   expected_cpu_branch_terminal.interrupt_control_enabled = true;
   expected_cpu_branch_terminal.cop0 = {
       0x20000000U, 0U, pcpu::Cop0StatusProfile::Unsupported,
+      pcpu::Cop0InterruptLatchProfile::Unsupported,
       0U, 0U, 0U, 0U, 0U,
   };
   expected_cpu_branch_terminal.cop1 = {};

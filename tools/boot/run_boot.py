@@ -122,6 +122,29 @@ KIRK_ASYNC_EVIDENCE = (
     "exactly), but this model still treats the block as ungated because the reboot-era clock state is "
     "unmeasured - HW-KIRK-BUSCLOCK-001"
 )
+MTIC_STATUS_IE_PROFILE = "psp-1000-hw-mtic-status-ie-20260912"
+MTIC_STATUS_IE_RAW_SHA256 = "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc"
+MTIC_STATUS_IE_PRX_SHA256 = "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9"
+MTIC_STATUS_IE_EVIDENCE = (
+    "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 "
+    "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 "
+    "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a "
+    "PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three "
+    "operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, "
+    "clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved "
+    "Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never "
+    "written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; "
+    "under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; "
+    "every value was identical in the read immediately after the operation word and eight NOPs later, in "
+    "both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions "
+    "(108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: "
+    "MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads "
+    "Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard "
+    "applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read "
+    "value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, "
+    "eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain "
+    "unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open"
+)
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 COUNT_CLOCK_PROFILE_EVIDENCE = (
@@ -940,6 +963,9 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         raise ValueError("unsupported KIRK async interface profile")
     if kirk_async_profile is not None and intc_init_profile is None:
         raise ValueError("--kirk-async-profile requires --intc-init-profile")
+    mtic_status_ie_profile = getattr(args, "mtic_status_ie_profile", None)
+    if mtic_status_ie_profile not in (None, MTIC_STATUS_IE_PROFILE):
+        raise ValueError("unsupported MTIC/Status.IE latch profile")
     if intc_init_profile is not None and (
             args.recipe != "reboot-producer" or args.module_input != "personalized" or
             ram_configuration is None):
@@ -1107,6 +1133,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record["kirk_async_raw_sha256"] = KIRK_ASYNC_RAW_SHA256
         record["kirk_async_prx_sha256"] = KIRK_ASYNC_PRX_SHA256
         record["kirk_async_evidence"] = KIRK_ASYNC_EVIDENCE
+        write_json(evidence_path, record)
+    if mtic_status_ie_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"mtic_status_ie_profile {wire_string(mtic_status_ie_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["mtic_status_ie_profile"] = mtic_status_ie_profile
+        record["mtic_status_ie_raw_sha256"] = MTIC_STATUS_IE_RAW_SHA256
+        record["mtic_status_ie_prx_sha256"] = MTIC_STATUS_IE_PRX_SHA256
+        record["mtic_status_ie_evidence"] = MTIC_STATUS_IE_EVIDENCE
         write_json(evidence_path, record)
     if nmi_init_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1365,6 +1401,8 @@ def main() -> int:
                         help="opt in to the measured CACHE1B checked-miss class for staged memlmd A00 boot-data scratch lines; requires --cache1b-profile")
     parser.add_argument("--kirk-async-profile", choices=[KIRK_ASYNC_PROFILE],
                         help="opt in to the measured memlmd asynchronous KIRK command interface and its IRQ 24 output; requires --intc-init-profile")
+    parser.add_argument("--mtic-status-ie-profile", choices=[MTIC_STATUS_IE_PROFILE],
+                        help="opt in to the measured MFIC/MTIC latch being CP0 Status bit 0 (HW-MTIC-STATUS-IE-001)")
     parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
                         help="opt in to source-compatible ExceptionMan NMI clear-all initialization")
     parser.add_argument("--bus-clock-profile", choices=[BUS_CLOCK_PROFILE],
@@ -1497,6 +1535,10 @@ def main() -> int:
         if "kirk_async_profile" in evidence:
             for key in ("kirk_async_profile", "kirk_async_raw_sha256",
                         "kirk_async_prx_sha256", "kirk_async_evidence"):
+                run_identity[key] = evidence[key]
+        if "mtic_status_ie_profile" in evidence:
+            for key in ("mtic_status_ie_profile", "mtic_status_ie_raw_sha256",
+                        "mtic_status_ie_prx_sha256", "mtic_status_ie_evidence"):
                 run_identity[key] = evidence[key]
         if "nmi_init_profile" in evidence:
             for key in ("nmi_init_profile", "nmi_init_evidence"):

@@ -149,6 +149,27 @@ StepResult fault(CpuState& state, const FaultKind kind,
   return state.cop0.status_profile == Cop0StatusProfile::InterruptManImInit;
 }
 
+// HW-MTIC-STATUS-IE-001: the MFIC/MTIC latch is CP0 Status bit 0.
+[[nodiscard]] bool interrupt_latch_profile_enabled(
+    const CpuState& state) noexcept {
+  return state.cop0.interrupt_latch_profile ==
+         Cop0InterruptLatchProfile::StatusIeIsLatch;
+}
+
+// Under the latch profile the separate latch fields are a mirror of Status
+// bit 0. Every write path that changes either keeps them equal through this
+// helper, so a disagreement can only mean the model was bypassed.
+void mirror_interrupt_latch_from_status(CpuState& state) noexcept {
+  state.interrupt_control_valid = true;
+  state.interrupt_control_enabled = (state.cop0.status & 1U) != 0U;
+}
+
+[[nodiscard]] bool interrupt_latch_mirror_consistent(
+    const CpuState& state) noexcept {
+  return !state.interrupt_control_valid ||
+         state.interrupt_control_enabled == ((state.cop0.status & 1U) != 0U);
+}
+
 [[nodiscard]] bool count_compare_profile_enabled(
     const CpuState& state) noexcept {
   return cop0_count_compare_profile_enabled(state.cop0);
@@ -733,15 +754,30 @@ StepResult Interpreter::execute_fetched(
       }
       const auto gpr =
           static_cast<std::uint8_t>(decoded.operands[0].raw);
+      const bool latch_is_status_ie = interrupt_latch_profile_enabled(state);
+      if (latch_is_status_ie && !interrupt_latch_mirror_consistent(state)) {
+        return fault(
+            state, FaultKind::InvalidCpuState, word, state.pc,
+            "MFIC/MTIC under HW-MTIC-STATUS-IE-001 found the interrupt-control "
+            "mirror disagreeing with CP0 Status bit 0",
+            decoded.diagnostic);
+      }
       if (id == allegrex::InstructionId::kMfic) {
-        if (!state.interrupt_control_valid) {
-          return fault(
-              state, FaultKind::UnimplementedInstruction, word, state.pc,
-              "MFIC interrupt-control reset value is not hardware-pinned",
-              decoded.diagnostic);
+        if (latch_is_status_ie) {
+          // Measured: mfic reads Status bit 0, including at zero distance
+          // after an MTC0 Status that changed it (HW-MTIC-STATUS-IE-001 Q2b,
+          // Q2c). The MFC0 Status readback hazard therefore does not apply.
+          state.write_gpr(gpr, state.cop0.status & 1U);
+        } else {
+          if (!state.interrupt_control_valid) {
+            return fault(
+                state, FaultKind::UnimplementedInstruction, word, state.pc,
+                "MFIC interrupt-control reset value is not hardware-pinned",
+                decoded.diagnostic);
+          }
+          state.write_gpr(
+              gpr, state.interrupt_control_enabled ? 1U : 0U);
         }
-        state.write_gpr(
-            gpr, state.interrupt_control_enabled ? 1U : 0U);
       } else {
         const auto value = state.read_gpr(gpr);
         if (value > 1U) {
@@ -750,8 +786,16 @@ StepResult Interpreter::execute_fetched(
               "MTIC values outside the hardware-pinned 0/1 domain",
               decoded.diagnostic);
         }
-        state.interrupt_control_valid = true;
-        state.interrupt_control_enabled = value != 0U;
+        if (latch_is_status_ie) {
+          // Measured: mtic writes Status bit 0 with rt & 1, visible to the
+          // very next instruction (HW-MTIC-STATUS-IE-001 Q2a). Only bit 0
+          // moves; the write leaves no CP0 readback hazard.
+          state.cop0.status = (state.cop0.status & ~1U) | value;
+          mirror_interrupt_latch_from_status(state);
+        } else {
+          state.interrupt_control_valid = true;
+          state.interrupt_control_enabled = value != 0U;
+        }
       }
       linear_advance(state, old_next_pc);
       break;
@@ -1205,6 +1249,12 @@ StepResult Interpreter::execute_fetched(
         if (!im_profile_write) {
           state.cp0_status_readback_hazard =
               state.cp0_status_readback_hazard || requested != old_status;
+        }
+        if (interrupt_latch_profile_enabled(state)) {
+          // HW-MTIC-STATUS-IE-001 Q2b/Q2c: an MTC0 Status that changes bit 0
+          // is what mfic reads next. The admitted forms above never change
+          // bit 0 in the canonical path, so this is the mirror staying exact.
+          mirror_interrupt_latch_from_status(state);
         }
       } else if (id == allegrex::InstructionId::kMtc0TagLo ||
                  id == allegrex::InstructionId::kMtc0TagHi) {

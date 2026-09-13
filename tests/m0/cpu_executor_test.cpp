@@ -64,6 +64,10 @@ void test_exact_cpu_state_equality() {
   differs([](auto& state) {
     state.cop0.status_profile = pcpu::Cop0StatusProfile::InterruptManImInit;
   }, "cop0.status_profile");
+  differs([](auto& state) {
+    state.cop0.interrupt_latch_profile =
+        pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  }, "cop0.interrupt_latch_profile");
   differs([](auto& state) { state.cop0.config = 1U; }, "cop0.config");
   differs([](auto& state) { state.cop0.config_valid = true; },
           "cop0.config_valid");
@@ -1243,6 +1247,117 @@ void test_main_interrupt_control_family() {
             media.pc == media_before.pc &&
             !media.interrupt_control_valid,
         "Main-only HW-IRQ-002 evidence leaked into the Media Engine");
+}
+
+// HW-MTIC-STATUS-IE-001: under the opt-in latch profile the MFIC/MTIC latch is
+// CP0 Status bit 0. Without the profile the HW-IRQ-002 separate-latch model
+// above is unchanged.
+void test_main_interrupt_latch_profile_status_ie() {
+  constexpr std::uint32_t base = 0x3100U;
+  constexpr std::uint32_t ip2 = 1U << 10U;
+  constexpr std::uint32_t entry_status = 0x00088601U;  // CU0, IM7, IM2, IM1, IE
+  SparseMemory memory;
+  memory.map_zero(base, 0x40U);
+  memory.put_word(base + 0U, 0x70000026U);   // mtic zero,$0
+  memory.put_word(base + 4U, 0x40026000U);   // mfc0 v0,Status
+  memory.put_word(base + 8U, 0x70030024U);   // mfic v1,$0
+  memory.put_word(base + 12U, 0x70050026U);  // mtic a1,$0   (a1 == 1)
+  memory.put_word(base + 16U, 0x40066000U);  // mfc0 a2,Status
+  memory.put_word(base + 20U, 0x70070024U);  // mfic a3,$0
+  memory.put_word(base + 24U, 0x408E6000U);  // mtc0 t6,Status (reboot-mask form)
+  memory.put_word(base + 28U, 0x70080024U);  // mfic t0,$0
+  pcpu::Interpreter interpreter;
+
+  auto state = psp_process_main(base);
+  state.cop0.interrupt_latch_profile =
+      pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  state.cop0.status = entry_status;
+  state.cop0.cause = 0U;
+  state.write_gpr(5U, 1U);
+  state.write_gpr(14U, entry_status & 0xffbffff9U);
+  const auto requested_with_ip2 = [&](pcpu::CpuState& probe) {
+    probe.cop0.cause = ip2;
+    const bool requested = interpreter.interrupt_requested(probe);
+    probe.cop0.cause = 0U;
+    return requested;
+  };
+
+  check(requested_with_ip2(state) &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.cop0.status == (entry_status & ~1U) &&
+            state.interrupt_control_valid && !state.interrupt_control_enabled &&
+            !requested_with_ip2(state) &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(2U) == (entry_status & ~1U) &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(3U) == 0U &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.cop0.status == entry_status &&
+            state.interrupt_control_enabled && requested_with_ip2(state) &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(6U) == entry_status &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(7U) == 1U &&
+            state.pc == base + 24U,
+        "HW-MTIC-STATUS-IE-001 profile did not make MTIC write and MFIC read "
+        "CP0 Status bit 0");
+
+  // An admitted MTC0 Status keeps the mirror exact and leaves mfic readable.
+  check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.cop0.status == entry_status &&
+            state.interrupt_control_valid && state.interrupt_control_enabled &&
+            !state.cp0_status_readback_hazard &&
+            interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+            state.read_gpr(8U) == 1U &&
+            state.pc == base + 32U,
+        "HW-MTIC-STATUS-IE-001 profile lost the latch mirror across an "
+        "admitted MTC0 Status");
+
+  // mfic under the profile reads Status bit 0 even while the MFC0 Status
+  // readback hazard is set: hardware showed the value at zero distance.
+  auto hazard = psp_process_main(base + 8U);
+  hazard.cop0.interrupt_latch_profile =
+      pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  hazard.cop0.status = entry_status;
+  hazard.cp0_status_readback_hazard = true;
+  check(interpreter.step(hazard, memory).status == pcpu::StepStatus::Retired &&
+            hazard.read_gpr(3U) == 1U,
+        "HW-MTIC-STATUS-IE-001 mfic was blocked by the MFC0 Status hazard");
+
+  // Without a seeded latch Status bit 0 is the authority under the profile.
+  pcpu::CpuState unseeded(pcpu::CoreId::Main, base + 8U);
+  unseeded.cop0.interrupt_latch_profile =
+      pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  unseeded.cop0.status = entry_status;
+  check(!unseeded.interrupt_control_valid &&
+            interpreter.step(unseeded, memory).status == pcpu::StepStatus::Retired &&
+            unseeded.read_gpr(3U) == 1U,
+        "HW-MTIC-STATUS-IE-001 mfic did not read Status bit 0 without a latch seed");
+
+  // A mirror that disagrees with Status is a model inconsistency, not a guess.
+  auto mismatch = psp_process_main(base);
+  mismatch.cop0.interrupt_latch_profile =
+      pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  mismatch.cop0.status = entry_status & ~1U;  // IE clear, mirror says enabled
+  const auto mismatch_before = mismatch;
+  check(interpreter.step(mismatch, memory).status == pcpu::StepStatus::Faulted &&
+            mismatch.fault.kind == pcpu::FaultKind::InvalidCpuState &&
+            mismatch.pc == mismatch_before.pc &&
+            mismatch.cop0.status == mismatch_before.cop0.status &&
+            mismatch.interrupt_control_enabled,
+        "HW-MTIC-STATUS-IE-001 mirror mismatch was silently repaired");
+
+  // Profile off: the separate HW-IRQ-002 latch, Status bit 0 untouched.
+  auto separate = psp_process_main(base);
+  separate.cop0.status = entry_status;
+  check(interpreter.step(separate, memory).status == pcpu::StepStatus::Retired &&
+            separate.cop0.status == entry_status &&
+            !separate.interrupt_control_enabled &&
+            interpreter.step(separate, memory).status == pcpu::StepStatus::Retired &&
+            separate.read_gpr(2U) == entry_status &&
+            interpreter.step(separate, memory).status == pcpu::StepStatus::Retired &&
+            separate.read_gpr(3U) == 0U,
+        "the profile-off MTIC path changed Status bit 0");
 }
 
 void test_executable_inventory_and_address_exceptions() {
@@ -8102,6 +8217,7 @@ int main() {
     test_sync_ordering_barrier();
     test_cache_fail_closed_ordering();
     test_main_interrupt_control_family();
+    test_main_interrupt_latch_profile_status_ie();
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();

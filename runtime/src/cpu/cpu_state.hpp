@@ -55,6 +55,18 @@ enum class Cop0StatusProfile : std::uint8_t {
   InterruptManImInit,
 };
 
+// HW-MTIC-STATUS-IE-001 (docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md):
+// on PSP-1000 Main-core kernel execution, MFIC/MTIC rd=0 and CP0 Status bit 0
+// are one bit. `mtic rt,$0` writes Status.IE with rt & 1, `mfic` reads
+// Status.IE, and an MTC0 Status that changes bit 0 is seen by the very next
+// `mfic`. The opt-in profile makes the separate interrupt-control latch a
+// mirror of Status bit 0; without it the latch stays the independent
+// HW-IRQ-002 state and Status bit 0 is untouched by MTIC.
+enum class Cop0InterruptLatchProfile : std::uint8_t {
+  Unsupported,
+  StatusIeIsLatch,
+};
+
 enum class Cop0CountCompareProfile : std::uint8_t {
   Unsupported,
   InterruptManInit,
@@ -75,6 +87,12 @@ struct Cop0State final {
   // It qualifies only immediate data readback for those IM-only writes, not
   // Status hazards in general, IRQ delivery, or other Status fields.
   Cop0StatusProfile status_profile{Cop0StatusProfile::Unsupported};
+  // Measured coupling of the MFIC/MTIC latch to Status bit 0; see the enum.
+  // Under the profile every MTIC, MFIC and admitted MTC0 Status keeps
+  // interrupt_control_enabled equal to (status & 1), and a mismatch between
+  // the two is a fail-closed model inconsistency rather than a guess.
+  Cop0InterruptLatchProfile interrupt_latch_profile{
+      Cop0InterruptLatchProfile::Unsupported};
   std::uint32_t config{};
   bool config_valid{};
   std::uint32_t register24{};

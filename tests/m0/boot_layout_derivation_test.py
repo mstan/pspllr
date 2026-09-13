@@ -55,6 +55,17 @@ KIRK_ASYNC_EVIDENCE_MARKERS = (
     "same-interface generalization",
     "HW-KIRK-BUSCLOCK-001",
 )
+MTIC_STATUS_IE_PROFILE = "psp-1000-hw-mtic-status-ie-20260912"
+MTIC_STATUS_IE_RAW_SHA256 = "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc"
+MTIC_STATUS_IE_PRX_SHA256 = "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9"
+MTIC_STATUS_IE_EVIDENCE_MARKERS = (
+    "HW-MTIC-STATUS-IE-001",
+    MTIC_STATUS_IE_RAW_SHA256,
+    MTIC_STATUS_IE_PRX_SHA256,
+    "MFIC/MTIC rd=0 is CP0 Status bit 0",
+    "108/108 Status.IE == MFIC pairs",
+    "eret, pending-IP interaction",
+)
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
 BUS_CLOCK_PROFILE = "memlmd-01g-bus-clock-storage-v1"
 INTC_INIT_PROFILE = "interruptman-01g-intc-init-v1"
@@ -507,6 +518,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained CACHE1B BFC state")
             if "kirk_async_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained KIRK async interface state")
+            if "mtic_status_ie_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained MTIC/Status.IE latch state")
             if "nmi_init_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained NMI init state")
             if "bus_clock_profile" in evidence:
@@ -951,6 +964,69 @@ def main() -> int:
                     '"--kirk-async-profile", $KirkAsyncProfile' not in ps1 or
                     'throw "KirkAsyncProfile requires IntcInitProfile."' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward/guard -KirkAsyncProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-mtic-status-ie-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            common = [
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+            ]
+            prepared = run_boot_prepare(*common, "--mtic-status-ie-profile", MTIC_STATUS_IE_PROFILE)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            latch_lines = [line for line in manifest if line.startswith("mtic_status_ie_profile ")]
+            if latch_lines != [f'mtic_status_ie_profile "{MTIC_STATUS_IE_PROFILE}"']:
+                raise RuntimeError(f"launcher emitted unexpected MTIC/Status.IE manifest lines: {latch_lines!r}")
+            # The runtime refuses a latch seed that disagrees with Status bit 0,
+            # so the launcher's own seed pair must already agree.
+            status_lines = [line for line in manifest if line.startswith("status ")]
+            latch_seed_lines = [line for line in manifest if line.startswith("interrupt_control ")]
+            if len(status_lines) != 1 or len(latch_seed_lines) != 1:
+                raise RuntimeError("launcher manifest lacks a single status/interrupt_control seed pair")
+            status_seed = int(status_lines[0].split()[1], 16)
+            latch_seed = int(latch_seed_lines[0].split()[1], 0)
+            if (status_seed & 1) != latch_seed:
+                raise RuntimeError("launcher seeds Status bit 0 and the interrupt latch differently")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("mtic_status_ie_profile") != MTIC_STATUS_IE_PROFILE:
+                raise RuntimeError(f"launcher lost MTIC/Status.IE profile identity: {evidence!r}")
+            if evidence.get("mtic_status_ie_raw_sha256") != MTIC_STATUS_IE_RAW_SHA256:
+                raise RuntimeError(f"launcher lost MTIC/Status.IE raw evidence digest: {evidence!r}")
+            if evidence.get("mtic_status_ie_prx_sha256") != MTIC_STATUS_IE_PRX_SHA256:
+                raise RuntimeError(f"launcher lost MTIC/Status.IE probe PRX digest: {evidence!r}")
+            evidence_text = evidence.get("mtic_status_ie_evidence", "")
+            for marker in MTIC_STATUS_IE_EVIDENCE_MARKERS:
+                if marker not in evidence_text:
+                    raise RuntimeError(f"launcher MTIC/Status.IE evidence lacks {marker!r}")
+            boot_main = (ROOT / "runtime/src/boot/boot_main.cpp").read_text(encoding="utf-8")
+            marker = 'constexpr const char* kMticStatusIeEvidence = "'
+            start = boot_main.index(marker) + len(marker)
+            if boot_main[start:boot_main.index('";', start)] != evidence_text:
+                raise RuntimeError("launcher and runtime MTIC/Status.IE evidence literals diverged")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            for extra, message in [
+                (["--mtic-status-ie-profile", "unmeasured"], "invalid choice"),
+                (["--mtic-status-ie-profile", ""], "invalid choice"),
+                (["--mtic-status-ie-profile", "psp-1000-src-mtic-status-ie-20260912"], "invalid choice"),
+            ]:
+                rejected = run_boot_prepare("--output-dir", str(output_dir), *extra)
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid MTIC/Status.IE tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("MTIC/Status.IE rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-mtic-status-ie-20260912")]' not in ps1 or
+                    '[string]$MticStatusIeProfile' not in ps1 or
+                    '"--mtic-status-ie-profile", $MticStatusIeProfile' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward -MticStatusIeProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
             output_dir = Path(directory) / "boot"

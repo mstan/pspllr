@@ -464,6 +464,27 @@ void known_equal_and_register_injection_gate() {
                   "main.cop0.status_profile",
           "Status IM profile mismatch was absent from checkpoint reports");
 
+  pcosim::Protocol latch_profile_protocol;
+  pcpu::CpuState latch_profile_left(pcpu::CoreId::Main);
+  pcpu::CpuState latch_profile_right(latch_profile_left);
+  pcpu::CpuState latch_profile_left_me(pcpu::CoreId::MediaEngine);
+  pcpu::CpuState latch_profile_right_me(latch_profile_left_me);
+  latch_profile_right.cop0.interrupt_latch_profile =
+      pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  static_cast<void>(latch_profile_protocol.submit(
+      pcosim::Engine::Interpreter,
+      pcosim::make_checkpoint(0U, 0U, latch_profile_left,
+                              latch_profile_left_me, latch_left_memory)));
+  const auto latch_profile_difference = latch_profile_protocol.submit(
+      pcosim::Engine::Compiled,
+      pcosim::make_checkpoint(0U, 0U, latch_profile_right,
+                              latch_profile_right_me, latch_right_memory));
+  require(latch_profile_difference.kind ==
+                  pcosim::DifferenceKind::CpuField &&
+              latch_profile_difference.field ==
+                  "main.cop0.interrupt_latch_profile",
+          "MTIC/Status.IE latch profile mismatch was absent from checkpoint reports");
+
   const auto expect_count_compare_difference = [&](const auto& mutate,
                                                   const char* field,
                                                   const char* message) {

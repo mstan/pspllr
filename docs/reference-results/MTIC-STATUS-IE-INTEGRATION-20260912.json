@@ -1,0 +1,66 @@
+{
+  "schema": "psprecomp.mtic-status-ie.integration.v1",
+  "date": "2026-09-12",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_dirty": true,
+  "note": "validation performed before the implementation commit; runtime hash below identifies the binary used for the verification replays",
+  "hardware_record": "docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md",
+  "hardware_raw_sha256": "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc",
+  "probe_prx_sha256": "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9",
+  "profile": "psp-1000-hw-mtic-status-ie-20260912",
+  "handoff": {
+    "path": "build-step7-review/boot-mtic-status-ie-hw-01/handoff.txt",
+    "sha256": "943788e233532a26fdce6f89ee79b049416f0fa402eb520ad1b71b86ee8f7f33",
+    "derivation": "build-step7-review/boot-kirk-async-hw-01/handoff.txt plus one line: mtic_status_ie_profile \"psp-1000-hw-mtic-status-ie-20260912\""
+  },
+  "reports": [
+    {
+      "path": "build-step7-review/boot-mtic-status-ie-hw-01/last_run_report.json",
+      "sha256": "a3ffc41c2004dc1cc4e17677b2610ad836dfd1817bfffd1d448db79b85eb1b09"
+    },
+    {
+      "path": "build-step7-review/boot-mtic-status-ie-hw-02/last_run_report.json",
+      "sha256": "a3ffc41c2004dc1cc4e17677b2610ad836dfd1817bfffd1d448db79b85eb1b09"
+    }
+  ],
+  "retired_instructions": 20647468,
+  "cycles": 21206074,
+  "admitted_model": "mtic rt,$0 writes CP0 Status bit 0 with rt & 1; mfic reads Status bit 0 (no MFC0 readback hazard applies); an admitted MTC0 Status keeps the interrupt-control mirror equal to Status bit 0; a mirror/Status disagreement is a fail-closed InvalidCpuState fault; the handoff must seed interrupt_control equal to Status bit 0",
+  "next_failure": {
+    "pc": "0x88025e7c",
+    "cycle": 21206074,
+    "access": "interrupt",
+    "address": "0xbc300000",
+    "stop_reason": "guest_interrupt_delivery_required",
+    "detail": "guest interrupt delivery required: INTC bank0 pending 0x01000000 & enable 0x01c80000 = 0x01000000; delivery unsupported (beads-tud.23.3)",
+    "context": "same stop, same PC and same retired count as the KIRK admission; CP0 Status at the stop now reads 0x00008601 (IE set) where the profile-off run reads 0x00008600, matching the hardware value 0x00088601 behind an enabled latch"
+  },
+  "profile_on_vs_off_report_diff": {
+    "differing_leaves": 337,
+    "classes": [
+      "mtic_status_ie_profile / mtic_status_ie_evidence / main.cop0.interrupt_latch_profile / main.cop0.status_ie (present only with the profile)",
+      "manifest_sha256 (one added handoff line)",
+      "cop0.status bit 0 = 1 in the final state and in every trace sample taken while the latch was enabled (trace entries 21-94 and 127); 0x00008600 -> 0x00008601 and nothing else"
+    ],
+    "unchanged": "every GPR, every memory-visible field, every device state, the stop reason, PC, cycle and retired count"
+  },
+  "profile_off": {
+    "path": "build-step7-review/boot-mtic-status-ie-off-01/last_run_report.json",
+    "sha256": "7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11",
+    "note": "the unchanged KIRK handoff replayed on the new runtime is byte-identical to KIRK-ASYNC-IRQ-INTEGRATION-20260912 report 7bd90d16..."
+  },
+  "validation": [
+    "ninja full build with purity and stubs policy gates",
+    "ctest 35/35: kirk-*, boot-peripherals, cpu-executor (new latch-profile test), machine-memory, compiled-runtime, cosim-checkpoint (new profile field), corpus-runner, boot-runtime (two new profile tests), boot-layout-derivation (new launcher flag test), twelve frontier tests, source-policy",
+    "two profile-on replays byte-identical; profile-off control preserves the prior stop byte-for-byte",
+    "launcher (tools/boot/run_boot.py, run_boot.ps1) exposes --mtic-status-ie-profile with an evidence literal identical to the runtime's"
+  ],
+  "limits": [
+    "hardware measured mtic inputs 0/1 and Status writes differing in bit 0 only, with EXL = ERL = 0 and Cause.IP = 0; the model admits exactly that",
+    "delivery through Cause.IP2, EBase entry, the handler and eret are group B (beads-tud.23.3); the delivery predicate is now Status.IE && !EXL && !ERL && (Cause.IP & Status.IM) with the mirror equal to Status.IE",
+    "passes no Step 7 gate; the honest stop is unchanged",
+    "PSP-1000 6.60 vs guest 6.61 boundary open"
+  ],
+  "command": "& .\\build-step7-review\\runtime\\psp-runtime.exe --handoff build-step7-review/boot-mtic-status-ie-hw-01/handoff.txt --output-dir build-step7-review/boot-mtic-status-ie-hw-01 --budget 30000000",
+  "runtime_sha256": "45c143cbb2f5ef857de000a61d3e16dcb71bc5bae75826a9f67538c733c91e09"
+}

@@ -159,6 +159,8 @@ bool same_cpu_state(const CpuState& left, const CpuState& right) noexcept {
          left.cop0.status == right.cop0.status &&
          left.cop0.cause == right.cop0.cause &&
          left.cop0.status_profile == right.cop0.status_profile &&
+         left.cop0.interrupt_latch_profile ==
+             right.cop0.interrupt_latch_profile &&
          left.cop0.config == right.cop0.config &&
          left.cop0.config_valid == right.cop0.config_valid &&
          left.cop0.register24 == right.cop0.register24 &&

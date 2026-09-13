@@ -1840,6 +1840,87 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
 
+    MTIC_STATUS_IE_PROFILE = "psp-1000-hw-mtic-status-ie-20260912"
+
+    def test_mtic_status_ie_profile_makes_mtic_write_status_bit0(self) -> None:
+        # HW-MTIC-STATUS-IE-001: on hardware mtic writes CP0 Status bit 0 and
+        # mfic reads it. Without the profile the runtime keeps the separate
+        # HW-IRQ-002 latch and Status bit 0 does not move.
+        payload = guest_words(
+            0x34030001,  # ori v1,zero,1
+            0x70000026,  # mtic zero,$0
+            0x40046000,  # mfc0 a0,Status
+            0x70020024,  # mfic v0,$0
+            0x70030026,  # mtic v1,$0
+            0x40056000,  # mfc0 a1,Status
+            0x70060024,  # mfic a2,$0
+            0x00000000,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "mtic.bin", payload)
+            image = self.image_record(RAM_BASE, size, digest, "mtic.bin")
+            for enabled in (False, True):
+                extra = ['interrupt_control 1 "enabled latch seed matching Status bit 0"',
+                         f'stop_before 0x{RAM_BASE + 28:08x} "after the second mfic"']
+                if enabled:
+                    extra.append(f'mtic_status_ie_profile "{self.MTIC_STATUS_IE_PROFILE}"')
+                completed, output = self.invoke(
+                    root, self.manifest([image], status=0x00000001, extra=extra), 100)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["stop_reason"], "stop_before")
+                self.assertIsNone(report["first_failure"])
+                self.assertTrue(report["main"]["interrupt_control_enabled"])
+                self.assertEqual(report["main"]["gpr"][2], "0x00000000")  # mfic after mtic 0
+                self.assertEqual(report["main"]["gpr"][6], "0x00000001")  # mfic after mtic 1
+                self.assertEqual(report["main"]["cop0"]["status"], "0x00000001")
+                if enabled:
+                    self.assertEqual(report["mtic_status_ie_profile"], self.MTIC_STATUS_IE_PROFILE)
+                    for marker in ("HW-MTIC-STATUS-IE-001",
+                                   "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc",
+                                   "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9",
+                                   "MFIC/MTIC rd=0 is CP0 Status bit 0",
+                                   "108/108 Status.IE == MFIC pairs",
+                                   "eret, pending-IP interaction"):
+                        self.assertIn(marker, report["mtic_status_ie_evidence"])
+                    self.assertEqual(report["main"]["cop0"]["interrupt_latch_profile"],
+                                     self.MTIC_STATUS_IE_PROFILE)
+                    self.assertTrue(report["main"]["cop0"]["status_ie"])
+                    # Status bit 0 followed the two mtic writes.
+                    self.assertEqual(report["main"]["gpr"][4], "0x00000000")
+                    self.assertEqual(report["main"]["gpr"][5], "0x00000001")
+                else:
+                    self.assertNotIn("mtic_status_ie_profile", report)
+                    self.assertNotIn("mtic_status_ie_evidence", report)
+                    self.assertNotIn("interrupt_latch_profile", report["main"]["cop0"])
+                    self.assertNotIn("status_ie", report["main"]["cop0"])
+                    # The separate latch moved; Status bit 0 did not.
+                    self.assertEqual(report["main"]["gpr"][4], "0x00000001")
+                    self.assertEqual(report["main"]["gpr"][5], "0x00000001")
+
+    def test_mtic_status_ie_profile_requires_consistent_seed_and_exact_identity(self) -> None:
+        line = f'mtic_status_ie_profile "{self.MTIC_STATUS_IE_PROFILE}"'
+        cases = {
+            "missing-seed": ([line], "requires an explicit interrupt_control seed"),
+            "seed-disagrees-with-status": (
+                [line, 'interrupt_control 1 "enabled seed against Status bit 0 clear"'],
+                "equal status bit 0"),
+            "unknown-identity": (['mtic_status_ie_profile "unmeasured"'],
+                                 "unsupported mtic/status.ie latch profile"),
+            "duplicate": (['interrupt_control 0 "disabled seed"', line, line],
+                          "unknown or duplicate boot record"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            images = [self.image_record(RAM_BASE, size, digest)]
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertIn(message, completed.stderr.lower())
+
     def test_guest_copies_personalized_header_and_runs_in_place_kirk_dma(self) -> None:
         # Guest stages an unsigned command-8 header and copies the personalized
         # body through uncached RAM. Zero fixture XORs isolate the inverse CBC
