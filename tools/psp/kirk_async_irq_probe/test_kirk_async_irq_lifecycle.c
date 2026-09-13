@@ -53,6 +53,7 @@ struct MockState {
     uint32_t leaf_mode;
     uint32_t leaf_event_row;
     uint32_t leaf_fatal_stage;
+    uint32_t leaf_final_status;
 
     uint32_t leaf_calls;
     uint32_t dcache_calls;
@@ -85,6 +86,7 @@ static void reset_mock(void)
     mock.leaf_mode = LEAF_CLEAN;
     mock.leaf_event_row = 0u;
     mock.leaf_fatal_stage = (uint32_t)KAI_FATAL_POLL_TIMEOUT;
+    mock.leaf_final_status = 0u;
     memset((void *)&record, 0, sizeof(record));
     memset(owned_buffer, 0, sizeof(owned_buffer));
 }
@@ -213,7 +215,7 @@ static void fill_clean_row(volatile KirkAsyncIrqRow *row)
     row->end_async_written = 0u;
     row->recovery_ack_used = 0u;
     row->recovery_ack_value = 0u;
-    row->final_status_1c = 0u;
+    row->final_status_1c = mock.leaf_final_status;
     row->final_intc_raw = 0u;
     row->final_intc_masked = 0u;
     row->sample_valid_mask = 0u;
@@ -222,8 +224,12 @@ static void fill_clean_row(volatile KirkAsyncIrqRow *row)
             (uint32_t)KAI_STAGE_PRECONDITIONS_OK | (uint32_t)KAI_STAGE_COMMAND_WRITTEN |
             (uint32_t)KAI_STAGE_ADDRESSES_WRITTEN | (uint32_t)KAI_STAGE_STARTED |
             (uint32_t)KAI_STAGE_POLL_DONE | (uint32_t)KAI_STAGE_COMPLETE_SAMPLED |
-            (uint32_t)KAI_STAGE_FINAL_SAMPLED | (uint32_t)KAI_STAGE_IDLE_VERIFIED |
+            (uint32_t)KAI_STAGE_FINAL_SAMPLED |
+            (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED |
             (uint32_t)KAI_STAGE_RESTORED | (uint32_t)KAI_STAGE_RESTORED_SAMPLED;
+    if (mock.leaf_final_status == 0u) {
+        stage |= (uint32_t)KAI_STAGE_IDLE_VERIFIED;
+    }
 
     mock_sample(row, (uint32_t)KAI_SLOT_PRE, (uint32_t)KAI_SLOT_BIT_PRE,
                 0u, 0u, 0u, 0u, 0u, count - 0x40u);
@@ -298,12 +304,15 @@ void psprecomp_kirk_async_irq_leaf(volatile void *row_uncached)
         row->stage_flags &= ~(uint32_t)KAI_STAGE_RESTORED_SAMPLED;
         break;
     case LEAF_KIRK_NOT_IDLE:
-        row->stage_flags &= ~(uint32_t)KAI_STAGE_IDLE_VERIFIED;
-        row->final_status_1c = (uint32_t)KAI_KIRK_STATUS_PHASE1;
+        /* A status bit OUTSIDE the idle mask is what makes the state unsafe. */
+        row->stage_flags &= ~((uint32_t)KAI_STAGE_IDLE_VERIFIED |
+                              (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED);
+        row->final_status_1c = 0x22u;
         row->fatal_stage = (uint32_t)KAI_FATAL_KIRK_NOT_IDLE;
         break;
     case LEAF_PENDING_LEFT_SET:
-        row->stage_flags &= ~(uint32_t)KAI_STAGE_IDLE_VERIFIED;
+        row->stage_flags &= ~((uint32_t)KAI_STAGE_IDLE_VERIFIED |
+                              (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED);
         row->final_intc_raw = (uint32_t)KAI_KIRK_IRQ_BIT;
         row->fatal_stage = (uint32_t)KAI_FATAL_PENDING_LEFT_SET;
         break;
@@ -368,7 +377,7 @@ static void test_success_path(void)
     REQUIRE(mock.write_descriptor == mock.open_result);
     REQUIRE(mock.close_calls == 1u);
 
-    REQUIRE(memcmp(mock.written, "PSPKAI01", 8) == 0);
+    REQUIRE(memcmp(mock.written, "PSPKAI02", 8) == 0);
     REQUIRE(written_u32((uint32_t)KAI_REC_SCHEMA_VERSION) == (uint32_t)KAI_SCHEMA_VERSION);
     REQUIRE(written_u32((uint32_t)KAI_REC_PAYLOAD_VERSION) ==
             PSPRECOMP_KIRK_ASYNC_IRQ_PAYLOAD_VERSION_NUMBER);
@@ -726,6 +735,27 @@ static void test_close_failure_permits_unload(void)
     REQUIRE(module_stop(0u, (void *)0) == 0);
 }
 
+/*
+ * Hardware idles with 0xBDE0001C == KAI_STATUS_IDLE_MASK.  A row that ends
+ * with only that bit set is a SAFE state: it must not set kirk_left_non_idle
+ * and must not refuse unload.  Any bit outside the mask must do both.
+ */
+static void test_idle_mask_status_is_not_an_unsafe_state(void)
+{
+    reset_mock();
+    mock.leaf_final_status = (uint32_t)KAI_STATUS_IDLE_MASK;
+
+    REQUIRE(module_start(0u, (void *)0) == 0);
+    REQUIRE(mock.leaf_calls == (uint32_t)KAI_ROW_COUNT);
+    REQUIRE(written_u32((uint32_t)KAI_REC_KIRK_LEFT_NON_IDLE) == 0u);
+    REQUIRE(written_u32((uint32_t)KAI_REC_PENDING_LEFT_SET) == 0u);
+    REQUIRE(written_u32((uint32_t)KAI_REC_UNLOAD_PERMITTED) == 1u);
+    REQUIRE(record.rows[0].final_status_1c == (uint32_t)KAI_STATUS_IDLE_MASK);
+    REQUIRE((record.rows[0].stage_flags & (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED) != 0u);
+    REQUIRE((record.rows[0].stage_flags & (uint32_t)KAI_STAGE_IDLE_VERIFIED) == 0u);
+    REQUIRE(module_stop(0u, (void *)0) == 0);
+}
+
 static void test_guard_patterns_are_distinct(void)
 {
     uint32_t seen[KAI_GUARD_KIND_COUNT * KAI_LINE_WORDS];
@@ -755,6 +785,7 @@ int main(void)
     test_checksum_covers_every_field();
     test_fatal_row_still_writes_record();
     test_restore_failure_paths();
+    test_idle_mask_status_is_not_an_unsafe_state();
     test_kirk_left_non_idle_refuses_unload();
     test_pending_left_set_refuses_unload();
     test_guard_corruption_stops_the_run();

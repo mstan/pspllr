@@ -64,6 +64,20 @@
 #define KAI_KIRK_PHASE_START        1
 #define KAI_KIRK_RESULT_SUCCESS     0
 #define KAI_KIRK_STATUS_PHASE1      0x01
+
+/* Status bits that may be set while the device is quiescent.
+ *
+ * Measured, not assumed: HW-KIRK-ASYNC v1 (record sha256
+ * 6a390d3b3cd4d2355e62d4b2845e74dd4f3c901a1975f42d54847ab98b20fd8a, PSP-1000
+ * 6.60 ME at a PSPLink idle prompt) read 0xBDE0001C == 0x00000001 and
+ * 0xBDE00014 == 0x00000001 with INTC bank-0 bit 24 clear, before any KIRK
+ * write by this module.  PHASE1_FINISH therefore survives whatever the
+ * firmware last did, so "status == 0" is NOT the idle value - and 0 is also
+ * the value the firmware's own poll loop treats as busy
+ * (memlmd_02.c:1034 `while ((0x1C & 0x33) == 0)`).  Every precondition and
+ * safety test in this probe masks with this constant; every raw value is
+ * still recorded unmasked. */
+#define KAI_STATUS_IDLE_MASK        0x00000001
 #define KAI_SHA1_DIGEST_BYTES       20
 #define KAI_SHA1_DIGEST_WORDS       5
 
@@ -289,8 +303,8 @@
 #define KAI_REC_END_MAGIC               0x27BC
 #define KAI_REC_SIZE                    0x27C0
 
-#define KAI_RECORD_END_MAGIC            0x314B4149
-#define KAI_SCHEMA_VERSION              1
+#define KAI_RECORD_END_MAGIC            0x324B4149
+#define KAI_SCHEMA_VERSION              2
 
 /* ---------------------------------------------------------- status codes */
 
@@ -303,6 +317,7 @@
 #define KAI_FATAL_PRECHECK_STATUS       4
 #define KAI_FATAL_PRECHECK_PENDING      5
 #define KAI_FATAL_POLL_TIMEOUT          6
+/* "not idle" is evaluated against KAI_STATUS_IDLE_MASK, not against zero. */
 #define KAI_FATAL_KIRK_NOT_IDLE         7
 #define KAI_FATAL_PENDING_LEFT_SET      8
 
@@ -333,9 +348,13 @@
 #define KAI_STAGE_IDLE_VERIFIED         0x00004000
 #define KAI_STAGE_RESTORED              0x00008000
 #define KAI_STAGE_RESTORED_SAMPLED      0x00010000
-/* Stages every complete, idle-verified row must reach. */
-#define KAI_STAGE_REQUIRED              0x0001E1DF
-#define KAI_STAGE_ALL                   0x0001FFFF
+#define KAI_STAGE_SAFE_STATE_VERIFIED   0x00020000
+/* Stages every complete row must reach.  KAI_STAGE_IDLE_VERIFIED is NOT one
+ * of them: it is the strict observation "status read back as exactly 0", which
+ * hardware shows is not the quiescent state.  KAI_STAGE_SAFE_STATE_VERIFIED is
+ * the safety gate and masks with KAI_STATUS_IDLE_MASK. */
+#define KAI_STAGE_REQUIRED              0x0003A1DF
+#define KAI_STAGE_ALL                   0x0003FFFF
 
 /* Informational observations (recorded in KAI_ROW_OBSERVATION_FLAGS). */
 #define KAI_OBS_ARM_WRITTEN             0x00000001

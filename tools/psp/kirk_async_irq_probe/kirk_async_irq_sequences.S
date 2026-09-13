@@ -112,6 +112,16 @@
     and     \dst, \src, $at
     .endm
 
+/* Set \dst to the bits of the KIRK status word \src that are NOT permitted in
+ * a quiescent device.  Hardware reads 0xBDE0001C as 0x00000001 at an idle
+ * PSPLink prompt (see KAI_STATUS_IDLE_MASK), so a test against zero is wrong
+ * in both directions: 0 is the firmware's own "busy" value.  The mask word is
+ * pinned by the static inspector, so it cannot be widened silently. */
+    .macro kai_status_unsafe dst, src
+    addiu   $at, $zero, (-1 - KAI_STATUS_IDLE_MASK)
+    and     \dst, \src, $at
+    .endm
+
     .globl psprecomp_kirk_async_irq_leaf_start
     .globl psprecomp_kirk_async_irq_leaf_end
     .globl psprecomp_kirk_async_irq_leaf
@@ -173,9 +183,10 @@ psprecomp_kirk_async_irq_leaf:
     nop
 
     /* ---- step 2: preconditions that must hold BEFORE any KIRK write.
-     * KIRK must be idle (status 0) and IRQ 24 must not already be pending.
-     * Both are reads; neither branch below has performed a single store to
-     * the KIRK block. */
+     * KIRK must be quiescent - no status bit outside KAI_STATUS_IDLE_MASK -
+     * and IRQ 24 must not already be pending.  The raw status is recorded
+     * unmasked.  Both are reads; neither branch below has performed a single
+     * store to the KIRK block. */
     lw      $v0, KAI_KIRK_OFF_STATUS($t1)
     nop
     sw      $v0, KAI_ROW_PRECHECK_STATUS_1C($t0)
@@ -185,7 +196,8 @@ psprecomp_kirk_async_irq_leaf:
     lw      $a1, KAI_INTC_OFF_MASKED_PENDING($t2)
     nop
     sw      $a1, KAI_ROW_PRECHECK_INTC_MASKED($t0)
-    bnez    $v0, .Lfatal_precheck_status
+    kai_status_unsafe $a3, $v0
+    bnez    $a3, .Lfatal_precheck_status
     nop
     kai_irq_bit $a2, $v1
     bnez    $a2, .Lfatal_precheck_pending
@@ -385,11 +397,15 @@ psprecomp_kirk_async_irq_leaf:
 
     /* ---- step 10: recovery acknowledge.  The row's designed acknowledge may
      * deliberately be a non-matching mask; this step guarantees the row never
-     * leaves KIRK holding a status pattern, and it is recorded separately so
-     * it can never be mistaken for the designed acknowledge. */
+     * leaves KIRK holding an unacknowledged status pattern, and it is recorded
+     * separately so it can never be mistaken for the designed acknowledge.
+     * It triggers on a status bit outside KAI_STATUS_IDLE_MASK, not on any
+     * nonzero status: the quiescent device reads 0x01, so triggering on
+     * nonzero would fire an extra acknowledge on every single row. */
     lw      $v0, KAI_KIRK_OFF_STATUS($t1)
     nop
-    beqz    $v0, .Lno_recovery
+    kai_status_unsafe $v1, $v0
+    beqz    $v1, .Lno_recovery
     nop
     sw      $v0, KAI_ROW_RECOVERY_ACK_VALUE($t0)
     sw      $v0, KAI_KIRK_OFF_END_PROCESSING($t1)
@@ -418,11 +434,23 @@ psprecomp_kirk_async_irq_leaf:
     nop
     kai_obs KAI_OBS_PENDING_RAW_AT_FINAL
 .Lno_raw_at_final:
-    bnez    $v0, .Lnot_idle
+    /* Strict observation, kept because it is the interesting one: did the
+     * status read back as exactly zero?  This is recorded, never required. */
+    bnez    $v0, .Lskip_idle_flag
+    nop
+    bnez    $a2, .Lskip_idle_flag
+    nop
+    kai_flag KAI_STAGE_IDLE_VERIFIED
+.Lskip_idle_flag:
+    /* Safety gate: no status bit outside KAI_STATUS_IDLE_MASK, and the
+     * interrupt line clear.  This is what decides the fatal stage and, through
+     * it, whether the module will permit unload. */
+    kai_status_unsafe $v1, $v0
+    bnez    $v1, .Lnot_idle
     nop
     bnez    $a2, .Lpending_left
     nop
-    kai_flag KAI_STAGE_IDLE_VERIFIED
+    kai_flag KAI_STAGE_SAFE_STATE_VERIFIED
     b       .Lrestore
     nop
 

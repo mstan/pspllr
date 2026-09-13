@@ -134,15 +134,17 @@ def test_layout_is_self_consistent():
         LAYOUT["KAI_STAGE_PRECONDITIONS_OK"] | LAYOUT["KAI_STAGE_COMMAND_WRITTEN"] |
         LAYOUT["KAI_STAGE_ADDRESSES_WRITTEN"] | LAYOUT["KAI_STAGE_STARTED"] |
         LAYOUT["KAI_STAGE_POLL_DONE"] | LAYOUT["KAI_STAGE_COMPLETE_SAMPLED"] |
-        LAYOUT["KAI_STAGE_FINAL_SAMPLED"] | LAYOUT["KAI_STAGE_IDLE_VERIFIED"] |
+        LAYOUT["KAI_STAGE_FINAL_SAMPLED"] | LAYOUT["KAI_STAGE_SAFE_STATE_VERIFIED"] |
         LAYOUT["KAI_STAGE_RESTORED"] | LAYOUT["KAI_STAGE_RESTORED_SAMPLED"]
     )
     check(required == unconditional,
           f"KAI_STAGE_REQUIRED {required:#x} is not the unconditional stage set {unconditional:#x}")
+    check(required & LAYOUT["KAI_STAGE_IDLE_VERIFIED"] == 0,
+          "the strict status==0 observation must not be a required stage")
     conditional = (
         LAYOUT["KAI_STAGE_ARM_WRITTEN"] | LAYOUT["KAI_STAGE_ACK_FIXED"] |
         LAYOUT["KAI_STAGE_ACK_STATUS"] | LAYOUT["KAI_STAGE_END_ASYNC"] |
-        LAYOUT["KAI_STAGE_RECOVERY_ACK"]
+        LAYOUT["KAI_STAGE_RECOVERY_ACK"] | LAYOUT["KAI_STAGE_IDLE_VERIFIED"]
     )
     check(required & conditional == 0, "a conditional stage is marked required")
     check(LAYOUT["KAI_STAGE_ALL"] == required | conditional,
@@ -366,6 +368,27 @@ def test_leaf_mutations_are_rejected():
                     "a second KIRK base materialization",
                     "materialized more than once")
 
+    # --- the quiescent-status mask is pinned --------------------------------
+    mask_word = BUILD.STATUS_MASK_WORD
+    mask_sites = [i for i, word in enumerate(words) if word == mask_word]
+    check(len(mask_sites) == BUILD.STATUS_MASK_SITES,
+          f"expected {BUILD.STATUS_MASK_SITES} status-mask words, found {len(mask_sites)}")
+    check(mask_word == 0x2401FFFE,
+          f"the status mask word is 0x{mask_word:08X}, not addiu $at,$zero,-2")
+    for site in mask_sites:
+        # Widening the mask to ~0x33 would silently accept a busy/unacked
+        # device at the precondition and at the safety gate.
+        expect_rejected(mutate([(site, (0x09 << 26) | (1 << 16) | (0xFFCC & 0xFFFF))]),
+                        f"the quiescent-status mask widened at word {site}",
+                        "addiu_at_status_idle_mask")
+        # Narrowing it back to "status must be exactly zero" is equally a
+        # change to the reviewed contract.
+        expect_rejected(mutate([(site, (0x09 << 26) | (1 << 16) | 0xFFFF)]),
+                        f"the quiescent-status mask narrowed at word {site}",
+                        "addiu_at_status_idle_mask")
+    expect_rejected(mutate([(nop, mask_word)]),
+                    "a fourth status-mask site", "addiu_at_status_idle_mask")
+
     # --- forbidden instruction classes -------------------------------------
     expect_rejected(mutate([(nop, 0xC1020000)]), "injected LL", "forbidden LL")
     expect_rejected(mutate([(nop, 0xE1020000)]), "injected SC", "forbidden SC")
@@ -570,8 +593,10 @@ def put_sample_field(buffer, index, slot, position, value):
     put_u32(buffer, sample_offset(index, slot) + 4 * position, value)
 
 
-def build_golden_row(buffer, index, asserts_irq=True):
+def build_golden_row(buffer, index, asserts_irq=True, start_clears=True,
+                     ack_keeps_bit=False):
     kind = index % LAYOUT["KAI_ROW_KIND_COUNT"]
+    idle = LAYOUT["KAI_STATUS_IDLE_MASK"] if ack_keeps_bit else 0
     plan = BUILD.ROW_PLAN[kind]
     base_count = 0x00100000 + index * 0x1000
 
@@ -614,7 +639,7 @@ def build_golden_row(buffer, index, asserts_irq=True):
     put_row_u32(buffer, index, "KAI_ROW_END_ASYNC_WRITTEN", plan["end_async_enable"])
     put_row_u32(buffer, index, "KAI_ROW_RECOVERY_ACK_USED", 0)
     put_row_u32(buffer, index, "KAI_ROW_RECOVERY_ACK_VALUE", 0)
-    put_row_u32(buffer, index, "KAI_ROW_FINAL_STATUS_1C", 0)
+    put_row_u32(buffer, index, "KAI_ROW_FINAL_STATUS_1C", idle)
     put_row_u32(buffer, index, "KAI_ROW_FINAL_INTC_RAW", 0)
     put_row_u32(buffer, index, "KAI_ROW_FINAL_INTC_MASKED", 0)
     put_row_u32(buffer, index, "KAI_ROW_HOST_LEAF_CALLED", 1)
@@ -640,29 +665,38 @@ def build_golden_row(buffer, index, asserts_irq=True):
     if asserts_irq:
         observation |= LAYOUT["KAI_OBS_PENDING_RAW_AT_COMPLETE"]
         observation |= LAYOUT["KAI_OBS_PENDING_MSK_AT_COMPLETE"]
+    if idle == 0:
+        # The strict "status read back as exactly zero" observation.
+        stage |= LAYOUT["KAI_STAGE_IDLE_VERIFIED"]
     put_row_u32(buffer, index, "KAI_ROW_STAGE_FLAGS", stage)
     put_row_u32(buffer, index, "KAI_ROW_OBSERVATION_FLAGS", observation)
     put_row_u32(buffer, index, "KAI_ROW_FATAL_STAGE", LAYOUT["KAI_FATAL_NONE"])
     put_row_u32(buffer, index, "KAI_ROW_SAMPLE_VALID_MASK", 0)
 
-    put_sample(buffer, index, LAYOUT["KAI_SLOT_PRE"], 0, 0, 0, 0, 0, base_count - 0x40)
-    put_sample(buffer, index, LAYOUT["KAI_SLOT_STARTED"], 0, 0, 0, 0, 0, base_count + 0x30)
+    put_sample(buffer, index, LAYOUT["KAI_SLOT_PRE"],
+               LAYOUT["KAI_STATUS_IDLE_MASK"] if ack_keeps_bit else 0, 0, 0, 0, 0,
+               base_count - 0x40)
+    put_sample(buffer, index, LAYOUT["KAI_SLOT_STARTED"],
+               0 if start_clears else LAYOUT["KAI_KIRK_STATUS_PHASE1"],
+               0, 0, 0, 0, base_count + 0x30)
     put_sample(buffer, index, LAYOUT["KAI_SLOT_COMPLETE"],
                LAYOUT["KAI_KIRK_STATUS_PHASE1"], 0, pending, pending, 0, base_count + 0x430)
     if plan["ack_fixed_enable"]:
         cleared = plan["ack_fixed_value"] == LAYOUT["KAI_ACK_SUPERSET"]
         put_sample(buffer, index, LAYOUT["KAI_SLOT_ACK_FIXED"],
-                   0 if cleared else LAYOUT["KAI_KIRK_STATUS_PHASE1"], 0,
+                   idle if cleared else LAYOUT["KAI_KIRK_STATUS_PHASE1"], 0,
                    0 if cleared else pending, 0 if cleared else pending,
                    0, base_count + 0x440)
     if plan["ack_status_enable"]:
-        put_sample(buffer, index, LAYOUT["KAI_SLOT_ACK_STATUS"], 0, 0, 0, 0, 0,
+        put_sample(buffer, index, LAYOUT["KAI_SLOT_ACK_STATUS"], idle, 0, 0, 0, 0,
                    base_count + 0x450)
     if plan["end_async_enable"]:
-        put_sample(buffer, index, LAYOUT["KAI_SLOT_END_ASYNC"], 0, 0, 0, 0, 0,
+        put_sample(buffer, index, LAYOUT["KAI_SLOT_END_ASYNC"], idle, 0, 0, 0, 0,
                    base_count + 0x460)
-    put_sample(buffer, index, LAYOUT["KAI_SLOT_FINAL"], 0, 0, 0, 0, 0, base_count + 0x470)
-    put_sample(buffer, index, LAYOUT["KAI_SLOT_RESTORED"], 0, 0, 0, 0, 1, base_count + 0x480)
+    put_sample(buffer, index, LAYOUT["KAI_SLOT_FINAL"], idle, 0, 0, 0, 0,
+               base_count + 0x470)
+    put_sample(buffer, index, LAYOUT["KAI_SLOT_RESTORED"], idle, 0, 0, 0, 1,
+               base_count + 0x480)
 
     digest_words = list(struct.unpack("<5I", BUILD.expected_sha1()))
     poison = [BUILD.guard_word(LAYOUT["KAI_GUARD_DST_POISON"], word)
@@ -680,7 +714,8 @@ def build_golden_row(buffer, index, asserts_irq=True):
                       for word in range(LAYOUT["KAI_LINE_WORDS"])])
 
 
-def build_golden_record(manifest, asserting_kinds=None):
+def build_golden_record(manifest, asserting_kinds=None, start_clears=True,
+                        ack_keeps_bit=False, precheck_status=0):
     buffer = bytearray(LAYOUT["KAI_REC_SIZE"])
     buffer[0:8] = BUILD.RECORD_MAGIC
     put_u32(buffer, LAYOUT["KAI_REC_SCHEMA_VERSION"], BUILD.SCHEMA_VERSION)
@@ -741,7 +776,10 @@ def build_golden_record(manifest, asserting_kinds=None):
     for index in range(LAYOUT["KAI_ROW_COUNT"]):
         kind = index % LAYOUT["KAI_ROW_KIND_COUNT"]
         asserts = True if asserting_kinds is None else kind in asserting_kinds
-        build_golden_row(buffer, index, asserts_irq=asserts)
+        build_golden_row(buffer, index, asserts_irq=asserts,
+                         start_clears=start_clears, ack_keeps_bit=ack_keeps_bit)
+        if precheck_status:
+            put_row_u32(buffer, index, "KAI_ROW_PRECHECK_STATUS_1C", precheck_status)
 
     put_u32(buffer, LAYOUT["KAI_REC_RECORD_SIZE"], LAYOUT["KAI_REC_SIZE"])
     put_u32(buffer, LAYOUT["KAI_REC_END_MAGIC"], BUILD.END_MAGIC)
@@ -782,7 +820,10 @@ def expect_anomaly(manifest, golden, mutator, anomaly, label):
 
 def test_hypothesis_failures(manifest, golden):
     def break_preconditions(buffer):
-        put_row_u32(buffer, 0, "KAI_ROW_PRECHECK_STATUS_1C", 1)
+        # 0x02 is PHASE2_FINISH: outside KAI_STATUS_IDLE_MASK, so a device that
+        # reads it before any KIRK write is not quiescent.  0x01 alone is the
+        # measured idle value and is covered by its own test.
+        put_row_u32(buffer, 0, "KAI_ROW_PRECHECK_STATUS_1C", 0x02)
 
     expect_anomaly(manifest, golden, break_preconditions,
                    "row0.preconditions_not_met", "hypothesis h1")
@@ -820,10 +861,19 @@ def test_hypothesis_failures(manifest, golden):
                    "row5.conditional_writes_do_not_match_plan", "hypothesis h5")
 
     def break_idle(buffer):
-        put_row_u32(buffer, 0, "KAI_ROW_FINAL_STATUS_1C", 1)
+        put_row_u32(buffer, 0, "KAI_ROW_FINAL_STATUS_1C", 0x22)
 
     expect_anomaly(manifest, golden, break_idle,
-                   "row0.kirk_not_idle_at_restore", "hypothesis h6")
+                   "row0.kirk_not_in_a_safe_state_at_restore", "hypothesis h6")
+
+    def break_idle_pending(buffer):
+        put_row_u32(buffer, 1, "KAI_ROW_FINAL_INTC_RAW", IRQ_BIT)
+        put_row_u32(buffer, 1, "KAI_ROW_OBSERVATION_FLAGS",
+                    get_row_u32(buffer, 1, "KAI_ROW_OBSERVATION_FLAGS")
+                    | LAYOUT["KAI_OBS_PENDING_RAW_AT_FINAL"])
+
+    expect_anomaly(manifest, golden, break_idle_pending,
+                   "row1.kirk_not_in_a_safe_state_at_restore", "hypothesis h6 pending")
 
     def break_restore(buffer):
         put_row_u32(buffer, 6, "KAI_ROW_HOST_RESTORE_OK", 0)
@@ -990,6 +1040,95 @@ def test_findings_report_a_conditioned_answer(manifest):
           == "never_asserts", "a never-asserting record was not classified as such")
 
 
+def test_precondition_accepts_the_measured_idle_status(manifest):
+    """HW-KIRK-ASYNC v1 read 0xBDE0001C == 1 at an idle PSPLink prompt.  That
+    value must satisfy the precondition; any bit outside the idle mask must
+    not."""
+    idle = LAYOUT["KAI_STATUS_IDLE_MASK"]
+    check(idle == 0x00000001, f"the idle mask is {idle:#x}, not the measured 0x1")
+
+    accepted = build_golden_record(manifest, precheck_status=idle, ack_keeps_bit=True)
+    result = NORMALIZE.parse_record(bytes(accepted), manifest)
+    check(result["classification_claimed"] is True,
+          f"the measured idle status blocked the claim: {result['anomalies'][:6]}")
+
+    for bad in (0x02, 0x10, 0x11, 0x33, 0x20):
+        rejected = bytearray(build_golden_record(manifest, ack_keeps_bit=True))
+        put_row_u32(rejected, 0, "KAI_ROW_PRECHECK_STATUS_1C", bad)
+        reseal(rejected)
+        result = NORMALIZE.parse_record(bytes(rejected), manifest)
+        check("row0.preconditions_not_met" in result["anomalies"],
+              f"precheck status {bad:#x} was accepted")
+
+
+def test_ack_keeping_the_finished_bit_is_a_finding_not_a_failure(manifest):
+    """The device idles with PHASE1_FINISH set, so an acknowledge that leaves
+    0xBDE0001C at 1 must still qualify and must be reported as a verdict."""
+    record = build_golden_record(manifest, ack_keeps_bit=True)
+    result = NORMALIZE.parse_record(bytes(record), manifest)
+    check(result["classification_claimed"] is True,
+          f"a kept finished bit blocked the claim: {result['anomalies'][:6]}")
+    finding = result["findings"]["q7_end_processing_pattern"]["ack_leaves_status_finished_bit"]
+    check(finding["summary"] == "kept_finished_bit",
+          f"unexpected finished-bit summary {finding['summary']}")
+    check(len(finding["rows"]) == 5 * LAYOUT["KAI_REPEAT_COUNT"],
+          f"expected every status-acking row to be reported, got {len(finding['rows'])}")
+    check(all(entry["status_after"] == "0x00000001" for entry in finding["rows"]),
+          "the raw post-acknowledge status was not reported")
+    check(result["rows"][0]["observations"]["final_status_exactly_zero"] is False,
+          "the strict zero observation should be false when the bit is kept")
+    check(result["rows"][0]["observations"]["final_state_safe"] is True,
+          "the safety gate should still hold when only the idle-mask bit is set")
+
+    cleared = NORMALIZE.parse_record(bytes(build_golden_record(manifest)), manifest)
+    cleared_finding = (cleared["findings"]["q7_end_processing_pattern"]
+                       ["ack_leaves_status_finished_bit"])
+    check(cleared_finding["summary"] == "cleared_to_zero",
+          f"unexpected cleared summary {cleared_finding['summary']}")
+
+
+def test_start_not_clearing_status_is_reported_not_failed(manifest):
+    """If 0x0C = 1 does not clear the status, the poll exit is on a stale value.
+    The record must still qualify on digest-backed completion evidence, h14 must
+    read false, and every Q1/Q7/Q8 finding must be labelled ambiguous."""
+    record = build_golden_record(manifest, start_clears=False, ack_keeps_bit=True)
+    result = NORMALIZE.parse_record(bytes(record), manifest)
+    check(result["classification_claimed"] is True,
+          f"an ambiguous start blocked the claim: {result['anomalies'][:6]}")
+    check(result["hypotheses"]["h14_start_clears_status"] is False, "h14 should be false")
+    check(result["hypotheses"]["h15_completion_evidence_sufficient"] is True,
+          "h15 should hold on digest-backed evidence")
+    check(result["hypothesis_gates_the_claim"]["h14_start_clears_status"] is False,
+          "h14 must not gate the claim")
+    check(result["hypothesis_gates_the_claim"]["h15_completion_evidence_sufficient"] is True,
+          "h15 must gate the claim")
+    check(result["completion_timing"] == NORMALIZE.COMPLETION_AMBIGUOUS,
+          "the record-level completion timing is not ambiguous")
+    check(result["completion_timing_ambiguous_rows"] == list(range(LAYOUT["KAI_ROW_COUNT"])),
+          "every row should be flagged ambiguous")
+    findings = result["findings"]
+    check(findings["q1_irq_assertion_and_arm_pattern"]["conditioning"]
+          == NORMALIZE.COMPLETION_AMBIGUOUS,
+          "a conditioning conclusion was drawn from ambiguous samples")
+    for key in ("q1_irq_assertion_and_arm_pattern", "q7_end_processing_pattern",
+                "q8_polled_shape"):
+        check(findings[key]["completion_timing"] == NORMALIZE.COMPLETION_AMBIGUOUS,
+              f"{key} is not labelled ambiguous")
+    check(findings["q1_irq_assertion_and_arm_pattern"]["rows"]["firmware_0x33"][0]
+          ["started_status_1c"] == "0x00000001",
+          "the started-sample status is not reported alongside the finding")
+
+    # And with no digest to fall back on, the claim must be blocked outright.
+    broken = bytearray(record)
+    put_u32(broken, row_offset(0, "KAI_ROW_DEST_LINE"), 0xDEADBEEF)
+    reseal(broken)
+    blocked = NORMALIZE.parse_record(bytes(broken), manifest)
+    check(blocked["classification_claimed"] is False,
+          "an ambiguous start with no digest evidence still qualified")
+    check("row0.completion_evidence_insufficient" in blocked["anomalies"],
+          f"h15 did not fire: {blocked['anomalies'][:6]}")
+
+
 def test_findings_survive_a_blocked_claim(manifest, golden):
     buffer = bytearray(golden)
     put_row_u32(buffer, 0, "KAI_ROW_HOST_RESTORE_OK", 0)
@@ -1131,6 +1270,9 @@ def main():
     test_hypothesis_failures(manifest, golden)
     test_findings_are_reported_and_correct(manifest, golden)
     test_findings_report_a_conditioned_answer(manifest)
+    test_precondition_accepts_the_measured_idle_status(manifest)
+    test_ack_keeping_the_finished_bit_is_a_finding_not_a_failure(manifest)
+    test_start_not_clearing_status_is_reported_not_failed(manifest)
     test_findings_survive_a_blocked_claim(manifest, golden)
     test_structural_failures(golden)
     test_manifest_identity_blocks_the_claim(manifest, golden)

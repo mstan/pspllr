@@ -16,13 +16,13 @@ import re
 HERE = pathlib.Path(__file__).resolve().parent
 LAYOUT_HEADER = HERE / "kirk_async_irq_layout.h"
 
-SCHEMA = "psprecomp.kirk-async-irq-probe.manifest.v1"
-PROBE_ID = "psprecomp-kirk-async-irq-v1"
-PAYLOAD_VERSION = "1"
-PAYLOAD_VERSION_NUMBER = 1
-OUTPUT_PATH = "host0:/psprecomp_kirk_async_irq_v1.bin"
+SCHEMA = "psprecomp.kirk-async-irq-probe.manifest.v2"
+PROBE_ID = "psprecomp-kirk-async-irq-v2"
+PAYLOAD_VERSION = "2"
+PAYLOAD_VERSION_NUMBER = 2
+OUTPUT_PATH = "host0:/psprecomp_kirk_async_irq_v2.bin"
 MODULE_NAME = b"pspkirkasyncirq"
-RECORD_MAGIC = b"PSPKAI01"
+RECORD_MAGIC = b"PSPKAI02"
 LEAF_SYMBOL = "psprecomp_kirk_async_irq_leaf"
 
 _DEFINE = re.compile(r"^#define\s+(KAI_[A-Z0-9_]+)\s+(0[xX][0-9A-Fa-f]+|\d+)\s*$")
@@ -90,7 +90,18 @@ MMIO_RANGE_HIGH = 0xC0000000
 # Exact privileged/sensitive words the linked leaf must contain, with the exact
 # number of occurrences.  Any change to the measured sequence changes the
 # sequence digest and is rejected by the static inspector.
+# addiu $at,$zero,-(KAI_STATUS_IDLE_MASK + 1): the quiescent-status mask the
+# leaf tests the KIRK status word against, at the precondition, at the recovery
+# acknowledge and at the final safety gate.  Deriving the word here from the
+# layout constant means a silent widening of the mask in either the header or
+# the assembly changes the sequence digest and fails static inspection.
+STATUS_MASK_WORD = (
+    (0x09 << 26) | (0 << 21) | (1 << 16) | ((-1 - LAYOUT["KAI_STATUS_IDLE_MASK"]) & 0xFFFF)
+)
+STATUS_MASK_SITES = 3
+
 SEQUENCE_WORDS = {
+    "addiu_at_status_idle_mask": (STATUS_MASK_WORD, STATUS_MASK_SITES),
     "mfic_v0": (0x70020024, 11),
     "mfic_v1": (0x70030024, 1),
     "mtic_zero": (0x70000026, 1),

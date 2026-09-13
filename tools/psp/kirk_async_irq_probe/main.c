@@ -68,9 +68,9 @@ extern const unsigned char psprecomp_kirk_async_irq_leaf_start[];
 extern const unsigned char psprecomp_kirk_async_irq_leaf_end[];
 
 PSP_MODULE_INFO("pspkirkasyncirq",
-                PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD | PSP_MODULE_SINGLE_START, 1, 0);
+                PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD | PSP_MODULE_SINGLE_START, 2, 0);
 
-#define KAI_OUTPUT_PATH "host0:/psprecomp_kirk_async_irq_v1.bin"
+#define KAI_OUTPUT_PATH "host0:/psprecomp_kirk_async_irq_v2.bin"
 #define KAI_MODULE_STOP_REFUSE ((int)-1)
 #define KAI_RESULT_UNATTEMPTED ((int32_t)0x80000000)
 
@@ -632,7 +632,7 @@ static int32_t write_record(void)
 static void initialize_record(uint32_t record_address, uint32_t buffer_address)
 {
     static const unsigned char magic[KAI_REC_MAGIC_BYTES] = {
-        'P', 'S', 'P', 'K', 'A', 'I', '0', '1'};
+        'P', 'S', 'P', 'K', 'A', 'I', '0', '2'};
     static const unsigned char source_hash[KAI_REC_DIGEST_BYTES + 1] =
         PSPRECOMP_KIRK_ASYNC_IRQ_SOURCE_BUNDLE_SHA256;
     static const unsigned char sequence_hash[KAI_REC_DIGEST_BYTES + 1] =
@@ -822,8 +822,11 @@ int module_start(SceSize args, void *argp)
 
         rec->completed_rows = index + 1u;
 
-        if ((row->stage_flags & (uint32_t)KAI_STAGE_IDLE_VERIFIED) == 0u) {
-            if (row->final_status_1c != 0u) {
+        /* The safety gate, not the strict idle observation: a quiescent KIRK
+         * reads 0xBDE0001C as KAI_STATUS_IDLE_MASK, so "status != 0" is not
+         * an unsafe state.  See KAI_STATUS_IDLE_MASK for the measurement. */
+        if ((row->stage_flags & (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED) == 0u) {
+            if ((row->final_status_1c & ~(uint32_t)KAI_STATUS_IDLE_MASK) != 0u) {
                 lifetime_kirk_left_non_idle = 1u;
                 rec->kirk_left_non_idle = 1u;
             }

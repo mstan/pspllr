@@ -62,7 +62,7 @@ EXPECTED_IMPORT_FLAGS = {
     "ModuleMgrForUser": 0x4001,
 }
 EXPECTED_MODULE_ATTRIBUTES = 0x1006
-EXPECTED_MODULE_VERSION = 0x0100
+EXPECTED_MODULE_VERSION = 0x0200
 
 REG_NAMES = (
     "zero", "at", "v0", "v1", "a0", "a1", "a2", "a3",
@@ -860,7 +860,7 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
         )
 
     return {
-        "schema": "psprecomp.kirk-async-irq-probe.static-inspection.v1",
+        "schema": "psprecomp.kirk-async-irq-probe.static-inspection.v2",
         "probe_id": BUILD.PROBE_ID,
         "review_status": "static_inspection_passed_not_executed",
         "hardware_status": "never_run_on_hardware",

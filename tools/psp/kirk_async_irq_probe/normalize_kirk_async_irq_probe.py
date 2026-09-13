@@ -151,15 +151,27 @@ HYPOTHESIS_ANOMALIES = {
     "h3_required_stages_reached": "required_stages_not_reached",
     "h4_poll_ended_on_status": "poll_did_not_end_on_status",
     "h5_conditional_writes_match_plan": "conditional_writes_do_not_match_plan",
-    "h6_kirk_idle_at_restore": "kirk_not_idle_at_restore",
+    "h6_kirk_safe_at_restore": "kirk_not_in_a_safe_state_at_restore",
     "h7_latch_restored": "latch_not_restored",
     "h8_kirk_result_success": "kirk_result_not_success",
     "h9_digest_matches_expected": "digest_does_not_match_expected",
     "h10_guards_intact": "guard_lines_not_intact",
     "h11_samples_consistent": "samples_inconsistent_with_scalars",
     "h12_count_fences_consistent": "count_fences_inconsistent",
+    "h15_completion_evidence_sufficient": "completion_evidence_insufficient",
 }
 RECORD_HYPOTHESES = ("h13_repetitions_agree",)
+
+# Reported but NOT gating.  h14 is an answer about the device, not a statement
+# about the validity of the observation: hardware may legitimately leave
+# PHASE1_FINISH set through the start write, in which case the poll exits on a
+# stale value and the row's completion evidence falls back to the destination
+# digest and the result register - which is exactly what h15 requires.  Gating
+# on h14 would turn a hardware answer into a probe failure.
+REPORTED_ONLY_HYPOTHESES = ("h14_start_clears_status",)
+
+COMPLETION_UNAMBIGUOUS = "unambiguous"
+COMPLETION_AMBIGUOUS = "completion_timing_ambiguous"
 
 
 class NormalizeError(ValueError):
@@ -219,7 +231,7 @@ def reject_output_alias(raw_path, manifest_path, output_path):
 
 def failure_envelope(data, error):
     envelope = {
-        "schema": "psprecomp.kirk-async-irq-probe.normalization-failure.v1",
+        "schema": "psprecomp.kirk-async-irq-probe.normalization-failure.v2",
         "probe_id": BUILD.PROBE_ID,
         "normalization_status": "rejected",
         "error": str(error),
@@ -284,12 +296,13 @@ def evaluate_row(row, index, expected_sha1):
 
     hypotheses = {}
 
+    idle_mask = LAYOUT["KAI_STATUS_IDLE_MASK"]
     hypotheses["h1_preconditions_met"] = bool(
         row["entry_latch"] == LAYOUT["KAI_EXPECTED_ENTRY_LATCH"]
         and row["disabled_latch"] == 0
         and row["config"] == row["expected_config"]
         and row["config"] == LAYOUT["KAI_EXPECTED_CONFIG"]
-        and row["precheck_status_1c"] == 0
+        and (row["precheck_status_1c"] & ~idle_mask & 0xFFFFFFFF) == 0
         and not bit24(row["precheck_intc_raw"])
         and (stage & LAYOUT["KAI_STAGE_PRECONDITIONS_OK"]) != 0
     )
@@ -359,10 +372,10 @@ def evaluate_row(row, index, expected_sha1):
             matches = False
         hypotheses["h5_conditional_writes_match_plan"] = bool(matches)
 
-    hypotheses["h6_kirk_idle_at_restore"] = bool(
-        row["final_status_1c"] == 0
+    hypotheses["h6_kirk_safe_at_restore"] = bool(
+        (row["final_status_1c"] & ~idle_mask & 0xFFFFFFFF) == 0
         and not bit24(row["final_intc_raw"])
-        and (stage & LAYOUT["KAI_STAGE_IDLE_VERIFIED"]) != 0
+        and (stage & LAYOUT["KAI_STAGE_SAFE_STATE_VERIFIED"]) != 0
         and (stage & LAYOUT["KAI_STAGE_FINAL_SAMPLED"]) != 0
     )
 
@@ -429,7 +442,35 @@ def evaluate_row(row, index, expected_sha1):
         and started["count"] != 0
     )
 
+    # h14: did the 0x0C = 1 store clear the status word?  The `started` sample
+    # is taken immediately after that store and its sync.  If the status is
+    # still set there, the poll loop below it can exit on a stale value and the
+    # completion timing of every later sample in the row is unattributable.
+    started_status = started["status_1c"]
+    hypotheses["h14_start_clears_status"] = bool(
+        slot_taken(row, "started")
+        and started_status == 0
+        and (stage & LAYOUT["KAI_STAGE_STARTED"]) != 0
+    )
+
+    # h15: whichever way h14 went, the row must still carry evidence that KIRK
+    # really completed this row's command.  When the start cleared the status,
+    # the poll exit is itself that evidence; when it did not, the evidence is
+    # the destination digest plus a success result read after the poll.
+    digest_backed = bool(
+        hypotheses["h9_digest_matches_expected"]
+        and hypotheses["h8_kirk_result_success"]
+        and row["result_at_poll_exit"] == LAYOUT["KAI_KIRK_RESULT_SUCCESS"]
+        and (stage & LAYOUT["KAI_STAGE_POLL_DONE"]) != 0
+    )
+    hypotheses["h15_completion_evidence_sufficient"] = bool(
+        (hypotheses["h14_start_clears_status"] and hypotheses["h4_poll_ended_on_status"])
+        or digest_backed
+    )
+
     for key, passed in hypotheses.items():
+        if key in REPORTED_ONLY_HYPOTHESES:
+            continue
         if not passed:
             note(HYPOTHESIS_ANOMALIES[key])
 
@@ -465,11 +506,28 @@ def evaluate_row(row, index, expected_sha1):
         "poll_budget_count_exhausted": bool(
             row["observation_flags"] & LAYOUT["KAI_OBS_POLL_BUDGET_COUNT"]
         ),
+        # The strict observation: did the status read back as exactly zero at
+        # the end of the row?  Hardware idles at KAI_STATUS_IDLE_MASK, so this
+        # being false is expected and is not an anomaly.
+        "final_status_exactly_zero": bool(
+            row["stage_flags"] & LAYOUT["KAI_STAGE_IDLE_VERIFIED"]
+        ),
+        "final_state_safe": bool(
+            row["stage_flags"] & LAYOUT["KAI_STAGE_SAFE_STATE_VERIFIED"]
+        ),
     }
+
+    completion_timing = (
+        COMPLETION_UNAMBIGUOUS
+        if hypotheses["h14_start_clears_status"]
+        else COMPLETION_AMBIGUOUS
+    )
 
     normalized = {
         "row_index": row["row_index"],
         "row_kind": row["row_kind"],
+        "completion_timing": completion_timing,
+        "started_status_1c": hx(started_status),
         "row_kind_name": BUILD.ROW_KIND_NAMES[row["row_kind"]]
         if row["row_kind"] < ROW_KIND_COUNT
         else None,
@@ -538,7 +596,24 @@ def classify_ack(before, after):
     return f"{status_effect}/{pending_effect}"
 
 
-def derive_findings(rows, row_valid):
+def classify_status_after_ack(before, after):
+    """Name what the status word did across one acknowledge, without asserting
+    a mechanism.  The quiescent device reads KAI_STATUS_IDLE_MASK, so
+    "kept the finished bit" is a real and expected outcome, not an error."""
+    if before is None or after is None:
+        return "not_observed"
+    idle_mask = LAYOUT["KAI_STATUS_IDLE_MASK"]
+    status_after = int(after["status_1c"], 16)
+    if status_after == 0:
+        return "cleared_to_zero"
+    if status_after == idle_mask:
+        return "kept_finished_bit"
+    if (status_after & ~idle_mask & 0xFFFFFFFF) == 0:
+        return "kept_idle_mask_bits_only"
+    return f"other_{after['status_1c']}"
+
+
+def derive_findings(rows, row_valid, row_timing):
     """Answers to Q1, Q7 and Q8, plus the PSPLink-idle latency samples."""
     by_kind = {}
     for index, row in enumerate(rows):
@@ -551,6 +626,13 @@ def derive_findings(rows, row_valid):
         indexes = [index for kind in kinds for index, _ in kind_rows(kind)]
         return bool(indexes) and all(row_valid[index] for index in indexes)
 
+    def kind_timing(*kinds):
+        indexes = [index for kind in kinds for index, _ in kind_rows(kind)]
+        if not indexes or any(row_timing[index] == COMPLETION_AMBIGUOUS
+                              for index in indexes):
+            return COMPLETION_AMBIGUOUS
+        return COMPLETION_UNAMBIGUOUS
+
     def assertion_view(kind):
         entries = []
         for index, row in kind_rows(kind):
@@ -559,6 +641,9 @@ def derive_findings(rows, row_valid):
                 {
                     "row_index": index,
                     "repetition": row["repetition"],
+                    "completion_timing": row_timing[index],
+                    "started_status_1c": hx(sample_of(row, "started")["status_1c"])
+                    if slot_taken(row, "started") else None,
                     "arm_written": bool(row["arm_enable"]),
                     "arm_value": hx(row["arm_value"]),
                     "status_at_complete": steps["complete"]["status_1c"]
@@ -601,8 +686,13 @@ def derive_findings(rows, row_valid):
         "arm_absent_polled": asserted(polled),
         "arm_0x01": asserted(arm_one),
     }
+    q1_timing = kind_timing(firmware, arm_zero, arm_one, polled)
     values = [value for value in asserted_by_arm.values() if value is not None]
-    if len(values) != len(asserted_by_arm):
+    if q1_timing == COMPLETION_AMBIGUOUS:
+        # The samples may have been taken before KIRK finished, so no
+        # conditioning conclusion can be drawn from them at all.
+        conditioning = COMPLETION_AMBIGUOUS
+    elif len(values) != len(asserted_by_arm):
         conditioning = None
     elif all(values):
         conditioning = "asserts_regardless_of_arm_pattern"
@@ -619,15 +709,48 @@ def derive_findings(rows, row_valid):
                 {
                     "row_index": index,
                     "repetition": row["repetition"],
+                    "completion_timing": row_timing[index],
                     "written_value": label,
                     "before": steps[slot_before],
                     "after": steps[slot_after],
                     "effect": classify_ack(steps[slot_before], steps[slot_after]),
+                    "status_after_verdict": classify_status_after_ack(
+                        steps[slot_before], steps[slot_after]
+                    ),
                     "recovery_ack_used": bool(row["recovery_ack_used"]),
                     "recovery_ack_value": hx(row["recovery_ack_value"]),
                 }
             )
         return entries
+
+    def finished_bit_finding():
+        """Does the write-back-what-you-read acknowledge leave PHASE1_FINISH
+        set?  Reported, never judged: hardware idles with the bit set."""
+        entries = []
+        for index, row in enumerate(rows):
+            if not row["ack_status_enable"] or not slot_taken(row, "ack_status"):
+                continue
+            steps = row_transitions(row)
+            entries.append(
+                {
+                    "row_index": index,
+                    "row_kind": row["row_kind"],
+                    "row_kind_name": BUILD.ROW_KIND_NAMES[row["row_kind"]]
+                    if row["row_kind"] < ROW_KIND_COUNT else str(row["row_kind"]),
+                    "completion_timing": row_timing[index],
+                    "acknowledged_value": hx(row["ack_status_value"]),
+                    "status_before": steps["complete"]["status_1c"]
+                    if steps["complete"] else None,
+                    "status_after": steps["ack_status"]["status_1c"],
+                    "raw_pending_bit24_after": steps["ack_status"]["raw_pending_bit24"],
+                    "verdict": classify_status_after_ack(
+                        steps["complete"], steps["ack_status"]
+                    ),
+                }
+            )
+        verdicts = {entry["verdict"] for entry in entries}
+        summary = verdicts.pop() if len(verdicts) == 1 else None
+        return entries, summary
 
     latency = {}
     for kind, entries in sorted(by_kind.items()):
@@ -643,11 +766,14 @@ def derive_findings(rows, row_valid):
             for index, row in entries
         ]
 
+    finished_bit_rows, finished_bit_summary = finished_bit_finding()
+
     return {
         "q1_irq_assertion_and_arm_pattern": {
             "question": "Does KIRK assert INTC bank-0 bit 24 on phase completion, "
                         "and is that assertion conditioned on 0xBDE00020?",
             "rows_valid": kind_valid(firmware, arm_zero, arm_one, polled),
+            "completion_timing": q1_timing,
             "asserted_by_arm_pattern": asserted_by_arm,
             "conditioning": conditioning,
             "rows": {
@@ -662,6 +788,14 @@ def derive_findings(rows, row_valid):
                         "INTC pending bit for a matching, a non-matching and a "
                         "superset mask?",
             "rows_valid": kind_valid(firmware, partial, superset),
+            "completion_timing": kind_timing(firmware, partial, superset),
+            "ack_leaves_status_finished_bit": {
+                "question": "After writing back the status it read, does "
+                            "0xBDE0001C stay at PHASE1_FINISH, go to zero, or "
+                            "something else?",
+                "summary": finished_bit_summary,
+                "rows": finished_bit_rows,
+            },
             "matching_mask_equal_to_status": ack_finding(
                 firmware, "complete", "ack_status", "status_read_back"
             ),
@@ -679,6 +813,7 @@ def derive_findings(rows, row_valid):
             "question": "Does a polled completion with no arm pattern assert bit 24 "
                         "before the acknowledge, and does the acknowledge clear it?",
             "rows_valid": kind_valid(polled),
+            "completion_timing": kind_timing(polled),
             "assertion": assertion_view(polled),
             "acknowledge": ack_finding(polled, "complete", "ack_status", "status_read_back"),
         },
@@ -858,14 +993,23 @@ def parse_record(data, manifest=None):
     raw_rows = []
     normalized_rows = []
     row_valid = []
-    hypothesis_totals = {key: True for key in HYPOTHESIS_ANOMALIES}
+    row_timing = []
+    hypothesis_totals = {
+        key: True for key in list(HYPOTHESIS_ANOMALIES) + list(REPORTED_ONLY_HYPOTHESES)
+    }
     expected_sha1 = BUILD.expected_sha1()
     for index in range(ROW_COUNT):
         row = parse_row(data, index)
         normalized_row, row_anomalies, hypotheses = evaluate_row(row, index, expected_sha1)
         raw_rows.append(row)
         normalized_rows.append(normalized_row)
-        row_valid.append(all(hypotheses.values()) and not row_anomalies)
+        row_timing.append(normalized_row["completion_timing"])
+        gating = {
+            key: value
+            for key, value in hypotheses.items()
+            if key not in REPORTED_ONLY_HYPOTHESES
+        }
+        row_valid.append(all(gating.values()) and not row_anomalies)
         anomalies.extend(row_anomalies)
         for key, passed in hypotheses.items():
             hypothesis_totals[key] = hypothesis_totals[key] and passed
@@ -875,18 +1019,26 @@ def parse_record(data, manifest=None):
     if disagreements:
         anomalies.append("record.repetitions_disagree")
 
-    findings = derive_findings(raw_rows, row_valid)
+    findings = derive_findings(raw_rows, row_valid, row_timing)
+    ambiguous_rows = [
+        index for index, timing in enumerate(row_timing) if timing == COMPLETION_AMBIGUOUS
+    ]
 
+    gating_totals = {
+        key: value
+        for key, value in hypothesis_totals.items()
+        if key not in REPORTED_ONLY_HYPOTHESES
+    }
     qualified = (
         not anomalies
         and not identity_errors
-        and all(hypothesis_totals.values())
+        and all(gating_totals.values())
         and scalars["completed_rows"] == ROW_COUNT
         and scalars["fatal_stage"] == 0
     )
 
     return {
-        "schema": "psprecomp.kirk-async-irq-probe.normalized.v1",
+        "schema": "psprecomp.kirk-async-irq-probe.normalized.v2",
         "probe_id": BUILD.PROBE_ID,
         "raw_sha256": hashlib.sha256(data).hexdigest(),
         "raw_size": len(data),
@@ -904,13 +1056,24 @@ def parse_record(data, manifest=None):
         },
         "rows": normalized_rows,
         "hypotheses": hypothesis_totals,
+        "hypothesis_gates_the_claim": {
+            key: key not in REPORTED_ONLY_HYPOTHESES for key in hypothesis_totals
+        },
+        "completion_timing": (
+            COMPLETION_UNAMBIGUOUS if not ambiguous_rows else COMPLETION_AMBIGUOUS
+        ),
+        "completion_timing_ambiguous_rows": ambiguous_rows,
         "repetition_disagreements": disagreements,
         "anomalies": anomalies,
         "findings": findings,
         "classification": CLASSIFICATION if qualified else None,
         "classification_claimed": qualified,
         "hardware_status": "raw record decoded; the classification states only that "
-                           "the observation is valid, never what KIRK does",
+                           "the observation is valid, never what KIRK does. A claimed "
+                           "classification with completion_timing "
+                           "'completion_timing_ambiguous' means the record is sound but "
+                           "the per-sample timing of KIRK's completion cannot be "
+                           "attributed, so the Q1/Q7/Q8 findings are observations only.",
     }
 
 

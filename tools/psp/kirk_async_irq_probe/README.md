@@ -1,10 +1,39 @@
-# KIRK asynchronous-IRQ probe (`psprecomp-kirk-async-irq-v1`)
+# KIRK asynchronous-IRQ probe (`psprecomp-kirk-async-irq-v2`)
 
 **This package has never been run on PSP hardware.** It is a reviewed source
 and build package only. Nothing in this directory may be staged onto a device
 before a reviewer has checked the exact ELF and PRX SHA-256 values recorded in
 `psprecomp_kirk_async_irq.manifest.json` and `static-inspection.json` against a
 freshly rebuilt tree.
+
+## What v1 measured, and why v2 exists
+
+v1 ran once on a PSP-1000 / 6.60 ME at a PSPLink idle prompt (record SHA-256
+`6a390d3b3cd4d2355e62d4b2845e74dd4f3c901a1975f42d54847ab98b20fd8a`, 10176
+bytes). It stopped on row 0 at `KAI_FATAL_PRECHECK_STATUS` **before issuing a
+single KIRK store**, and that refusal is itself the first hardware fact this
+probe produced:
+
+| observed at the idle prompt, before any KIRK write | value |
+|---|---|
+| `0xBDE0001C` (`KIRK_GET_PROCESSING_STATUS_PATTERN`) | `0x00000001` |
+| `0xBDE00014` (`KIRK_GET_PROCESSING_RESULT`) | `0x00000001` |
+| `0xBC300004` / `0xBC300000` bit 24 | clear |
+| entry latch / suspended latch / `Config` | `1` / `0` / `0x00000480` |
+| restored latch | `1` |
+
+So **`PHASE1_FINISH` is set on a quiescent KIRK**, with the interrupt line
+clear. v1's "status must be exactly 0" precondition was wrong in both
+directions: `0` is not the idle value, and `0` is precisely what the firmware's
+own poll loop treats as *busy* (`memlmd_02.c:1034`,
+`while ((0x1C & 0x33) == 0)`). That loop can only work if the `0x0C = 1` start
+write clears the status - which is now something v2 measures
+(`h14_start_clears_status`) rather than assumes.
+
+Everything in v2 that differs from v1 follows from that one measurement; the
+leaf is otherwise word-for-word identical. `KAI_STATUS_IDLE_MASK` is the single
+constant the whole package tests against, and every raw value is still recorded
+unmasked.
 
 Owning issue: `beads-tud.25.8`, group A of
 [BOOT-GAP-ENUMERATION-20260912.md](../../../docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md)
@@ -24,6 +53,7 @@ as inert fields and asserts the MEMLMD interrupt unconditionally
 | Q1 | Does KIRK assert its interrupt line - INTC bank-0 bit 24, visible at raw-pending `0xBC300004` and masked-pending `0xBC300000` - on phase completion, and is that assertion conditioned on the pattern written to `0xBDE00020`? | Rows R0/R1/R2 issue the identical command with arm patterns `0x33`, `0`, `1`; row R5 writes no arm pattern at all. Bit 24 is sampled at every step of all four. |
 | Q7 | What does a write to `0xBDE00028` (`KIRK_SET_END_PROCESSING_PATTERN`) do to `0xBDE0001C` and to the INTC pending bit when the mask matches the status, when it is non-matching (`0x10` against a status of `0x01`), and when it is a superset (`0x33`)? | Rows R0 (matching), R3 (non-matching then matching) and R4 (superset only), each with a full sample before and after every acknowledge write. |
 | Q8 | Does a polled completion - no arm pattern written, the exact shape of the 01g polling path - assert bit 24 before the acknowledge, and does the acknowledge clear it? | Row R5, which writes neither `0x20` nor `0x24` and acknowledges by writing back the status it read, exactly `memlmd.c` `loc_00001930` (lines 2144-2160) and `memlmd_02.c:1034-1051`. |
+| Q1b | Does the `0x0C = 1` start write clear `0xBDE0001C`? | The `started` sample, taken immediately after that store and its `sync`. Reported as `h14_start_clears_status`; if it is false, every later sample in the row is timing-ambiguous and the findings say so. |
 | bonus | Completion latency. | CP0 Count is fenced immediately before and after the `0x0C = 1` store and again at poll exit. **This is a PSPLink-idle number, not a canonical one**, and the normalizer labels it `psplink_idle_not_canonical`. |
 
 ## The command: KIRK 0x0B (SHA-1)
@@ -84,21 +114,29 @@ This module does the same and records both forms
    rejected outright by the inspector - in the leaf and in the whole module -
    so Status, Count and Compare cannot be written. `mfc0` is restricted to
    Count (9), Status (12), Cause (13) and Config (16).
-4. **Preconditions before any KIRK write.** `0xBDE0001C == 0`,
+4. **Preconditions before any KIRK write.**
+   `(0xBDE0001C & ~KAI_STATUS_IDLE_MASK) == 0` - that is, no status bit outside
+   the one the quiescent device is measured to hold -
    `0xBC300004` bit 24 clear, `entry_latch == 1`, `Config == 0x00000480`. A
    failure records a distinct `fatal_stage` (1-5) and branches straight to the
    restore block, having issued no store to the KIRK block at all. The
    `0x1C == 0` precondition is also the check on the assumption that memlmd is
    idle at the PSPLink prompt: this module makes no `sceUtils*` and no memlmd
    call, so it cannot itself have left a job running.
-5. **The latch is restored only after KIRK is idle, or with a distinct fatal
+5. **The latch is restored only after KIRK is safe, or with a distinct fatal
    stage recorded.** After the row's designed acknowledge the leaf performs a
-   *recovery* acknowledge if `0x1C` is still nonzero, recorded separately as
-   `recovery_ack_used` so it can never be mistaken for the designed one. It
-   then reads `0x1C` and `0xBC300004` one last time: if both are clear it sets
-   `KAI_STAGE_IDLE_VERIFIED`, otherwise it records `KAI_FATAL_KIRK_NOT_IDLE`
-   (7) or `KAI_FATAL_PENDING_LEFT_SET` (8). **Either way it restores the
-   latch.** Leaving the machine with interrupts suspended by a module that then
+   *recovery* acknowledge if `0x1C` holds a bit outside `KAI_STATUS_IDLE_MASK`,
+   recorded separately as `recovery_ack_used` so it can never be mistaken for
+   the designed one. Gating the recovery on the masked value rather than on
+   "nonzero" matters: the quiescent device reads `0x01`, so a nonzero test
+   would fire an extra unplanned acknowledge on every single row. It then reads
+   `0x1C` and `0xBC300004` one last time and records two separate things: the
+   strict observation `KAI_STAGE_IDLE_VERIFIED` (status read back as exactly
+   zero - interesting, never required) and the safety gate
+   `KAI_STAGE_SAFE_STATE_VERIFIED` (no status bit outside the idle mask and the
+   line clear). Only the safety gate decides `KAI_FATAL_KIRK_NOT_IDLE` (7) /
+   `KAI_FATAL_PENDING_LEFT_SET` (8) and, through them, whether unload is
+   refused. **Either way it restores the latch.** Leaving the machine with interrupts suspended by a module that then
    refuses to unload is strictly worse than the residual path: with the latch
    restored and IRQ 24 pending, memlmd's handler runs with
    `operation == OP_IDLE` and takes its else-branch, which writes
@@ -175,10 +213,11 @@ The exact register sequence one row performs, in order:
     `sync`, sample slot `ack_status`.
 11. If an end-async pattern is planned: `sw end_async_value -> 0xBDE00024`,
     `sync`, sample slot `end_async`.
-12. Recovery: if `0x1C` is still nonzero, `sw that -> 0xBDE00028`, `sync`,
-    sample slot `recovery`.
+12. Recovery: if `(0x1C & ~KAI_STATUS_IDLE_MASK) != 0`,
+    `sw 0x1C -> 0xBDE00028`, `sync`, sample slot `recovery`.
 13. Sample slot `final`; read `0x1C`, `0xBC300004`, `0xBC300000`; set
-    `IDLE_VERIFIED` or a fatal stage.
+    `IDLE_VERIFIED` if the status is exactly zero, then set
+    `SAFE_STATE_VERIFIED` or a fatal stage from the masked test.
 14. `mtic entry_latch,$0`; `mfic` -> `restored_latch`; sample slot `restored`.
 
 A **sample** is eight lossless words: `0xBDE0001C`, `0xBDE00014`,
@@ -235,7 +274,7 @@ answer:
 | `h3_required_stages_reached` | every unconditional stage reached, no fatal stage, every unconditional sample slot taken |
 | `h4_poll_ended_on_status` | the poll ended because `0x1C` went nonzero, not on a budget |
 | `h5_conditional_writes_match_plan` | the row's conditional writes are exactly the ones its kind plans, and the stages, the written flags and the sample slots all agree |
-| `h6_kirk_idle_at_restore` | `0x1C == 0` and bit 24 clear before the latch was restored |
+| `h6_kirk_safe_at_restore` | no `0x1C` bit outside `KAI_STATUS_IDLE_MASK`, and bit 24 clear, before the latch was restored |
 | `h7_latch_restored` | the restored latch equals the entry latch |
 | `h8_kirk_result_success` | `0xBDE00014` read `0` |
 | `h9_digest_matches_expected` | the destination holds the host-computed SHA-1 and nothing past 20 bytes |
@@ -243,13 +282,36 @@ answer:
 | `h11_samples_consistent` | samples agree with the scalar duplicates and every untaken slot is all zero |
 | `h12_count_fences_consistent` | the recorded delta is the difference of the recorded fences |
 | `h13_repetitions_agree` | the answer-bearing observations are identical across the two repetitions |
+| `h15_completion_evidence_sufficient` | either the start cleared the status and the poll ended on it, or the destination digest and a success result back the completion |
+
+and one hypothesis that is **reported but does not gate the claim**:
+
+| name | statement |
+|---|---|
+| `h14_start_clears_status` | the `started` sample's `0x1C` is `0`, so the poll below it cannot exit on a stale value |
+
+`h14` is an answer about the device, not a statement about the validity of the
+observation. Hardware may legitimately leave `PHASE1_FINISH` set through the
+start write; gating on `h14` would turn that answer into a probe failure. What
+the claim does require is `h15`: whichever way `h14` went, the row must carry
+evidence that KIRK actually completed *this row's* command. The output carries
+`hypothesis_gates_the_claim` so a reader never has to infer which is which.
 
 The top-level classification `kirk_async_irq_observation_valid` is claimed only
-when **every** hypothesis holds for **every** row and the record carries no
-anomaly and no identity error.
+when every **gating** hypothesis holds for every row and the record carries no
+anomaly and no identity error. A claimed classification whose top-level
+`completion_timing` reads `completion_timing_ambiguous` means the record is
+sound but the per-sample timing of KIRK's completion cannot be attributed, so
+the Q1/Q7/Q8 findings are observations only - `conditioning` then reads
+`completion_timing_ambiguous` rather than naming a conclusion.
 
 **Findings** are the answers to Q1, Q7 and Q8, derived from the raw rows and
-reported whether or not the claim is made. Each finding carries `rows_valid`.
+reported whether or not the claim is made. Each finding carries `rows_valid`
+and `completion_timing`. `q7` additionally carries
+`ack_leaves_status_finished_bit`, which reports for every status-acknowledging
+row whether `0xBDE0001C` went to zero (`cleared_to_zero`), stayed at
+`PHASE1_FINISH` (`kept_finished_bit`), or did something else - a verdict, never
+a pass or a fail, because the measured idle state suggests the bit stays set.
 No hypothesis asserts an answer, so a surprising result - "the interrupt
 asserts regardless of the arm pattern", "a non-matching mask clears the status
 anyway" - is reported as a finding, not as a failure. The tests exercise this
@@ -298,8 +360,23 @@ whose answer is not known.
    recorded here as an assumption rather than a check.
 5. **memlmd is assumed idle.** This module makes no `sceUtils*` and no memlmd
    call, so it cannot itself start a job through the firmware. The runtime
-   check on the assumption that nothing else has one in flight is the
-   `0x1C == 0` precondition, evaluated before every row's first KIRK store.
+   check on the assumption that nothing else has one in flight is the masked
+   `0x1C` precondition, evaluated before every row's first KIRK store. That
+   check is now weaker than v1's by exactly one bit: a KIRK that has genuinely
+   finished a foreign phase 1 and has not yet been acknowledged reads `0x01`
+   and will be accepted. It has to be - `0x01` is the measured quiescent value
+   - and the cost is bounded: such a job's interrupt would already be pending,
+   which the INTC bit-24 precondition still rejects.
+6. **The start write may not clear the status.** If it does not
+   (`h14_start_clears_status` false), the poll exits on iteration 0 against a
+   stale value and every sample after it is taken at an unknown point relative
+   to KIRK's actual completion. The record still qualifies when the destination
+   digest and the result register back the completion (`h15`), but the Q1/Q7/Q8
+   findings are then labelled `completion_timing_ambiguous` and must not be
+   read as answers. **If v2 comes back ambiguous, the next probe has to fence
+   completion some other way** - for example by polling a second, longer
+   command and comparing, or by reading `0x14` before and after - rather than
+   by trusting the status transition.
 
 ## Unload policy
 
@@ -346,5 +423,7 @@ Machine profile: `docs/hardware-results/PSP-1000-660ME-20260728.profile.json`.
 * Confirm that no other KIRK user is active: the probe's own precondition
   (`0x1C == 0`) is the runtime check, but a PSPLink prompt with nothing else
   loaded is the intended state.
-* The output path `host0:/psprecomp_kirk_async_irq_v1.bin` is opened
-  `O_EXCL`; remove any previous file on the host first.
+* The output path `host0:/psprecomp_kirk_async_irq_v2.bin` is opened
+  `O_EXCL`; remove any previous file on the host first. The v1 file has a
+  different name and a different record magic (`PSPKAI01` vs `PSPKAI02`), so
+  the two can never be confused by the normalizer.
