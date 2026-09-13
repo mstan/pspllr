@@ -7,7 +7,7 @@ hardware questions and captured evidence; older checkpoints below are historical
 
 | Stable ID | Demonstrated position | Evidence / next qualification |
 |---|---|---|
-| HW-CACHE1B-BFC-001 | Unmeasured reached operand: CACHE1B at BFC00A00, latch enabled | Canonical PC88000960; existing CACHE1B captures cover K0 RAM only. Qualify BFC operand/tag behaviour without inventing scratch bytes. |
+| HW-CACHE1B-BFC-001 | Qualified: CACHE1B at BFC00A00 is a physical miss — no fill, no eviction, no writeback, no Status/Cause/latch change | [Record and limits](hardware-results/HW-CACHE1B-BFC-MISS-20260912.md); [normalized](hardware-results/HW-CACHE1B-BFC-MISS-20260912.json), [root review](hardware-results/HW-CACHE1B-BFC-MISS-20260912.root-review.json). Suspended latch and line BFC00A00 only; A40/A80/AC0 are a geometry inference, enabled latch a generalization of HW-CACHE1B-ENABLED-LATCH-20260908, no BFC hit measured, scratch byte knownness untouched. Clean unload, zero-line preflight/postflight diff. Passes no Step 7 gate by itself. |
 | HW-SYSTEMTIME-DIRECT-RATE-20260911 | Captured: 12 direct intervals differ 0–2 ticks from firmware microseconds | [Record and limits](hardware-results/HW-SYSTEMTIME-DIRECT-RATE-20260911.md); successful unload and unchanged postflight. |
 | HW-SYSTEMTIME-EPOCH-001 | Startup counter/prescaler/write effects remain unqualified | The live rate capture supplies no cold-reset epoch or effect of startup offset-0 write. |
 | HW-SYSTIMER1-PENDING-ACK-001 | Captured: pending bit 16 / Cause.IP2 assert, timer-data read clears both | [Record and limits](hardware-results/HW-SYSTIMER1-PENDING-ACK-20260911.md); corrected capture passed independent raw review and clean unload. |

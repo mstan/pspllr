@@ -1,0 +1,87 @@
+{
+  "schema": "psprecomp.cache1b-bfc.integration.v1",
+  "date": "2026-09-12",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_dirty": true,
+  "note": "validation performed before the implementation commit; the runtime and probe hashes below identify the exact binaries used",
+  "hardware_record": "docs/hardware-results/HW-CACHE1B-BFC-MISS-20260912.md",
+  "hardware_raw_sha256": "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9",
+  "probe_prx_sha256": "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060",
+  "profile": "psp-1000-hw-cache1b-bfc-miss-20260912",
+  "handoff": {
+    "path": "build-step7-review/boot-cache1b-bfc-01/handoff.txt",
+    "sha256": "64fb199fa4e396341c5baf5f40b13bf71446b7a9782608a571c9f4c38a5c3229",
+    "derivation": "build-step7-review/boot-memlmd-scratch-01/handoff.txt plus one line: cache1b_bfc_profile \"psp-1000-hw-cache1b-bfc-miss-20260912\""
+  },
+  "reports": [
+    {
+      "path": "build-step7-review/boot-cache1b-bfc-01/last_run_report.json",
+      "sha256": "89f4e1838f078e4598a2d0d3d4ce15d355239748476a22c5dc3e4efeac1bc47b"
+    },
+    {
+      "path": "build-step7-review/boot-cache1b-bfc-02/last_run_report.json",
+      "sha256": "89f4e1838f078e4598a2d0d3d4ce15d355239748476a22c5dc3e4efeac1bc47b"
+    }
+  ],
+  "retired_instructions": 20647459,
+  "cycles": 21206065,
+  "completed_kirk_jobs": 73,
+  "admitted_cache_words": [
+    {
+      "pc": "0x88000960",
+      "address": "0xbfc00a00",
+      "selector": "0x1b"
+    },
+    {
+      "pc": "0x88000960",
+      "address": "0xbfc00a40",
+      "selector": "0x1b"
+    },
+    {
+      "pc": "0x88000960",
+      "address": "0xbfc00a80",
+      "selector": "0x1b"
+    },
+    {
+      "pc": "0x88000960",
+      "address": "0xbfc00ac0",
+      "selector": "0x1b"
+    }
+  ],
+  "next_failure": {
+    "pc": "0x88059678",
+    "cycle": 21206064,
+    "word": "0xac350020",
+    "access": "store",
+    "address": "0xbde00020",
+    "detail": "unsupported KIRK MMIO register write",
+    "context": "memlmd has programmed KIRK command 8 with source and destination 0x1fc00a00 (the A00 scratch); the store is part of the command-8 unsign start sequence; owned by Step 9 devices, not Step 7"
+  },
+  "profile_off": {
+    "path": "build-step7-review/boot-cache1b-bfc-off-01/last_run_report.json",
+    "sha256": "b015a9375262ad93025a0ddef4ef4fb0bce03d89c7492edd25e3b581558742b9",
+    "retired_instructions": 20647417,
+    "next_failure": {
+      "pc": "0x88000960",
+      "word": "0xbc9bffc0",
+      "access": "cache",
+      "address": "0xbfc00a00",
+      "detail": "CACHE data writeback-invalidate admits only K0 Main RAM containing lines"
+    },
+    "sha_change_explanation": "identical to the prior canonical report 017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652 except the amended cache1b_evidence tail ('non-K0 operand forms remain unsupported' -> 'operand forms outside K0 Main RAM and the qualified BootRom memlmd A00 scratch class remain unsupported'); instruction count, cycle and first failure unchanged"
+  },
+  "validation": [
+    "ninja psp-runtime with purity and stubs policy gates",
+    "ctest psprecomp-machine-memory, psprecomp-boot-runtime, psprecomp-boot-layout-derivation passed (orchestrator rerun)",
+    "adversarial canaries: removing the policy check fails the memory test; corrupting a required evidence marker fails the launcher test",
+    "two profile-on replays byte-identical; profile-off control preserves the prior stop"
+  ],
+  "limits": [
+    "only line 0xBFC00A00 measured on hardware; A40/A80/AC0 admitted by containing-line set-index geometry inference",
+    "only suspended latch measured; enabled latch admitted by the same generalization as HW-CACHE1B-ENABLED-LATCH-20260908",
+    "no BFC hit, no other BFC operand, no scratch byte knownness change",
+    "passes no Step 7 gate"
+  ],
+  "command": "& .\\build-step7-review\\runtime\\psp-runtime.exe --handoff build-step7-review/boot-cache1b-bfc-01/handoff.txt --output-dir build-step7-review/boot-cache1b-bfc-replay --budget 30000000",
+  "runtime_sha256": "57dccb19633105bf27a9af124c0796cd8c37eeb6e72d71ae9173129d31f05d4d"
+}

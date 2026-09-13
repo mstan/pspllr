@@ -31,6 +31,8 @@ param(
     [string]$Cache1aProfile = "",
     [ValidateSet("", "psp-1000-hw-cache1b-20260907")]
     [string]$Cache1bProfile = "",
+    [ValidateSet("", "psp-1000-hw-cache1b-bfc-miss-20260912")]
+    [string]$Cache1bBfcProfile = "",
     [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
     [string]$NmiInitProfile = "",
     [ValidateSet("", "memlmd-01g-bus-clock-storage-v1")]
@@ -185,6 +187,12 @@ if (-not [string]::IsNullOrWhiteSpace($Cache1aProfile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($Cache1bProfile)) {
     $argsList += @("--cache1b-profile", $Cache1bProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Cache1bBfcProfile)) {
+    if ([string]::IsNullOrWhiteSpace($Cache1bProfile)) {
+        throw "Cache1bBfcProfile requires Cache1bProfile."
+    }
+    $argsList += @("--cache1b-bfc-profile", $Cache1bBfcProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($NmiInitProfile)) {
     $argsList += @("--nmi-init-profile", $NmiInitProfile)

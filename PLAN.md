@@ -4,26 +4,27 @@ Updated 2026-09-12. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns first-frame acceptance.
 Commands, hardware records and historical journals supply evidence, not competing priorities.
 
-**Fable transfer (2026-09-12):** implementation checkpoint `9c96cf5` is committed
-and pushed on `recovery/interpreter-firmware-boot`. The owner authorized packaging
-the current work and next steps for a new coordinator; this packaging does not
-resume implementation. Read the [context-free handoff](docs/handoffs/FABLE-STEP7-20260912.md)
-for local inputs, reproduction commands, unfinished work and review contracts.
-It is a checkpoint companion to this plan, not another execution queue.
+**Fable resumption (2026-09-12):** the owner authorized resumption with
+Opus subagents for bounded work under Fable's adversarial review. The rejected
+CACHE1B BFC probe draft was replaced, reviewed, run on the PSP-1000 and accepted
+([record](docs/hardware-results/HW-CACHE1B-BFC-MISS-20260912.md)); the runtime
+admits the four memlmd scratch lines as checked misses under the opt-in profile
+`psp-1000-hw-cache1b-bfc-miss-20260912`
+([integration](docs/reference-results/CACHE1B-BFC-INTEGRATION-20260912.json)).
+`beads-tud.23.1` is resolved. Step 7 stays **1/4 (25%)**: the capture and
+admission advance the boot 42 instructions to a Step 9 device stop and pass no
+Step 7 gate.
 
-**Owner-requested pause (2026-09-11):** commit and push this checkpoint, then
-perform no further work until the owner authorizes resumption. All workers are
-paused; the accepted SYSTIMER1 probe is unloaded. Step 7 stays **1/4 (25%)**.
-`beads-tud.23.1` has an unfinished, unreviewed cache-probe draft: `main.c` was
-partly rewritten, while assembly/parser/tests still contain the rejected
-candidate and disagree with its layout. **Do not build or load that draft.**
-The rejected complete candidate is preserved locally under
-`build-step7-review/rejected-cache1b-bfc-root-01`.
-`beads-tud.23.2` records the MTIC/Status.IE question; no dedicated probe or
-runtime change has started. The imported API source uses MFIC/MTIC, while the
-older Status IM entry record combines a pre-disable latch with a post-disable
-Status read. Confirm raw coupling before changing the CPU model. The canonical
-stop remains CACHE1B at BFC00A00, 20,647,417 instructions / 21,206,019 cycles.
+**Owner-authorized method change (2026-09-12):** the boot has been advancing one
+fail-closed stop at a time, each costing a full probe/review/admission cycle for
+tens of instructions. The owner approved four changes: enumerate every device
+and cache dependency between the current stop and the first firmware interrupt
+enable in advance from the Jpcsp ordering trace and uofw source; model reached
+devices at the device level with source-backed programming models instead of
+one register per probe; batch hardware captures per enumerated group; and show
+in this plan that Step 7's open gates are blocked by Step 9 boot-path devices.
+The enumeration deliverable is `docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md`
+(in progress at the time of this update).
 
 ## Goal and demonstrated position
 
@@ -51,12 +52,19 @@ Step 6 is complete. Step 7 retains the reached firmware-owned CP0/INTC state,
 SystemTime startup writes and all four qualified SysTimer initialization prefixes.
 It has not yet delivered or returned from an interrupt in canonical emulation.
 
-**Current stop:** the firmware cache helper at PC `0x88000960`, instruction
-`0xbc9bffc0` (`CACHE 0x1b,-64(a0)`), operating on the uncached scratch address
-`0xbfc00a00`. Two runs retire **20,647,417 instructions / 21,206,019 cycles**
-and complete **73 KIRK jobs**, with byte-identical report SHA-256
-`017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652`.
-[Integration and command](docs/reference-results/MEMLMD-SCRATCH-INTEGRATION-20260911.json).
+**Current stop:** memlmd at PC `0x88059678`, instruction `0xac350020`
+(`SW s5,0x20(at)`), storing to KIRK MMIO `0xbde00020` as part of the command-8
+unsign start sequence over the A00 scratch (`kirk_runtime.programmed` = command
+8, source/destination `0x1fc00a00`). Two runs retire **20,647,459 instructions /
+21,206,065 cycles** with **73 KIRK jobs** and byte-identical report SHA-256
+`89f4e1838f078e4598a2d0d3d4ce15d355239748476a22c5dc3e4efeac1bc47b`.
+[Integration and command](docs/reference-results/CACHE1B-BFC-INTEGRATION-20260912.json).
+The profile-off control still stops at the CACHE1B word (`0x88000960`,
+20,647,417 instructions); its report differs from the prior canonical record
+only in the amended `cache1b_evidence` tail. The previous stop is preserved in
+[MEMLMD-SCRATCH-INTEGRATION-20260911.json](docs/reference-results/MEMLMD-SCRATCH-INTEGRATION-20260911.json).
+This stop is a Step 9 device dependency: KIRK register `0x20` as memlmd's
+command-8 path uses it.
 
 `beads-tud.25.7` is complete: the source-backed A00..B63 scratch range now
 tracks byte knownness. Guest/device writes initialize bytes; unknown reads
@@ -64,10 +72,11 @@ reject, and the 400..9ff gap stays unmapped. Independent memory, DMA, boot and
 launcher tests pass. The profile-off canonical replay still rejects the original
 `SB` at `0x88058ce8`, after 20,643,520 instructions. The next cache admission
 requires evidence for this operand/physical tag behaviour; do not assume a no-op.
-`beads-tud.23.1` owns that reached dependency. A bounded direct BFC cache-only
-probe draft is paused with owned Main RAM controls as its intended contract;
-no BFC scalar access or unqualified foreign-line writeback is authorized by
-that experiment.
+`beads-tud.23.1` resolved that dependency on 2026-09-12: the reviewed
+cache-only probe measured `0xbfc00a00` as a physical miss with no fill,
+eviction, writeback or Status/Cause/latch change, and established that the
+Allegrex D-cache tag holds address bits 31..13 including segment bits. Lines
+A40/A80/AC0 and the enabled latch are stated inferences in the evidence string.
 
 **Command 15 is past the critical path** for the captured canonical tuple
 (`beads-tud.25.6`, closed). The actual 28-byte physical input was all zero;
@@ -98,9 +107,9 @@ and Cause.IP2 asserting before the handler, both clearing after the timer-data
 read, and a later callback. Cleanup/unload and unchanged postflight checks pass.
 [Record, rejected first capture and limits](docs/hardware-results/HW-SYSTIMER1-PENDING-ACK-20260911.md).
 An API-level Status.IE/latch transition still requires raw instruction
-evidence before any CPU-model change. The first BFC cache probe candidate was
-rejected before hardware because its leaf violated the cache-only contract;
-the replacement remains incomplete and paused in `beads-tud.23.1`.
+evidence before any CPU-model change (`beads-tud.23.2`; the BFC probe's
+suspended-latch Status `0x88600` sample is consistent with coupling but does
+not isolate it).
 
 ## Technical implementation burndown
 
@@ -127,13 +136,16 @@ Newly reached interrupt-control and timer-delivery behavior is owned by Step 7.
 
 ## Next execution
 
-On owner-authorized resumption, reproduce the current canonical stop once, then
-finish and review the bounded CACHE1B BFC experiment (`beads-tud.23.1`) before
-any hardware load or runtime admission. The [handoff](docs/handoffs/FABLE-STEP7-20260912.md)
-records why the existing draft was rejected and the required replacement
-contract. Keep the separate MTIC/Status.IE uncertainty (`beads-tud.23.2`) explicit;
-then integrate only qualified timer behavior into actual guest delivery/return.
-Hardware captures alone do not complete the remaining three Step 7 gates.
+Step 7's three open gates cannot pass until the canonical boot reaches
+InterruptMan's interrupt enable and a real timer delivery; every stop between
+here and there is a device or cache dependency owned by Step 9. Work the
+enumerated queue in `docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md`
+by device group, not by individual stop: build source-backed device-level
+models (starting with the KIRK register set as memlmd's command-8 path uses
+it), batch the hardware captures each group needs, and only then integrate
+timer source/mask/acknowledgement and guest delivery/return. Keep the MTIC /
+Status.IE question (`beads-tud.23.2`) explicit. Hardware captures alone do not
+complete the remaining three Step 7 gates.
 
 1. **Complete:** `beads-tud.29` executes the hardware-qualified pending-timer
    Status forms, Count write and Compare write without inventing initial timer
@@ -154,7 +166,7 @@ Hardware captures alone do not complete the remaining three Step 7 gates.
    corresponding SYSTIMER1, SYSTIMER2 and SYSTIMER3 write/read profiles are now
    hardware-qualified and accepted in the repeated root29 replay. The low-I/O
    sysreg `0xbc100050` now has a source-bounded retained-storage model; the
-   scratch extent dependency (`beads-tud.25.7`) and exact captured command-15 transaction are resolved. The next reached dependency is CACHE1B at the uncached BFC00A00 operand.
+   scratch extent dependency (`beads-tud.25.7`), the exact captured command-15 transaction and the CACHE1B BFC scratch operand (`beads-tud.23.1`) are resolved. The next reached dependency is the KIRK MMIO register write at `0xbde00020` in memlmd's command-8 start path.
    Do not generalize
    timer evidence across instances without source and hardware evidence. The
    `tools/psp/systimer_delivery_probe` payload v4 now measures the available,

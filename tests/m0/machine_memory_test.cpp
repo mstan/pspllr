@@ -130,6 +130,14 @@ pmem::CacheProfile data_writeback_invalidate_profile() {
   return profile;
 }
 
+pmem::CacheProfile data_writeback_invalidate_boot_scratch_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_data_writeback_invalidate =
+      pmem::CacheDataWritebackInvalidatePolicy::
+          ContainingLine01gWithBootDataScratchMiss;
+  return profile;
+}
+
 pmem::CacheProfile instruction_index_policy_profile() {
   auto profile = pinned_test_cache_profile();
   profile.main_instruction_index_policy =
@@ -2953,6 +2961,191 @@ void test_cache_data_writeback_invalidate_policy_observed_rows() {
   }
 }
 
+// HW-CACHE1B-BFC-001. The firmware D-cache writeback-invalidate loop issues
+// four CACHE 0x1B words against the staged memlmd A00 boot-data scratch
+// (0xbfc00a00/a40/a80/ac0). Hardware showed a pure miss for the measured line:
+// no fill, no eviction, no writeback, no tag or state change.
+void test_cache_data_writeback_invalidate_boot_data_scratch_miss() {
+  constexpr std::uint32_t kBootExtent =
+      pmem::kPostIplMemlmdA00ScratchOffset + pmem::kPostIplMemlmdA00ScratchSize;
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(kBootExtent);
+  constexpr std::uint32_t kScratchK1 =
+      0xbfc00000U + pmem::kPostIplMemlmdA00ScratchOffset;
+  // 0x1fc00a00 selects D-cache set 0x28. These two Main RAM lines are the two
+  // ways of that same set, mirroring the dirty owned peers held on hardware.
+  constexpr std::uint32_t way0 = pmem::kMainRamPhysicalBase + 0x0a00U;
+  constexpr std::uint32_t way1 = pmem::kMainRamPhysicalBase + 0x2a00U;
+  constexpr std::uint32_t seed0_base = 0x10100000U;
+  constexpr std::uint32_t seed1_base = 0x10200000U;
+  constexpr std::uint32_t dirty0_base = 0xa1000000U;
+  constexpr std::uint32_t dirty1_base = 0xb1000000U;
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xfeedfaceU;
+
+  pmem::MachineMemory memory(machine,
+                             data_writeback_invalidate_boot_scratch_profile(),
+                             boot_data_window_with_a00_scratch_config(),
+                             nullptr);
+  for (std::uint32_t i = 0U; i < 16U; ++i) {
+    write_device(memory, way0 + i * 4U, seed0_base + i);
+    write_device(memory, way1 + i * 4U, seed1_base + i);
+  }
+  for (std::uint32_t i = 0U; i < 16U; ++i) {
+    check(memory.cpu_write(main, k0_alias(way0 + i * 4U), dirty0_base + i, 4U,
+                           fault),
+          fault.message);
+    check(memory.cpu_write(main, k0_alias(way1 + i * 4U), dirty1_base + i, 4U,
+                           fault),
+          fault.message);
+  }
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data, kScratchK1, 4U, value,
+                         fault) &&
+            value == 0xfeedfaceU,
+        "staged A00 scratch bytes were known before the CACHE1B words");
+
+  const auto before = memory.cosim_checkpoint();
+  // The four containing lines the firmware loop touches, plus one within-line
+  // offset to pin containing-line selection rather than exact-base selection.
+  const std::uint32_t operands[] = {
+      kScratchK1,         kScratchK1 + 0x40U, kScratchK1 + 0x80U,
+      kScratchK1 + 0xc0U, kScratchK1 + 0x2cU,
+  };
+  for (const auto operand : operands) {
+    check(memory.execute_cache_instruction(main, 0x1bU, operand, fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+  }
+  const auto after = memory.cosim_checkpoint();
+  check(after.main_data_cache == before.main_data_cache &&
+            after.physical_ram == before.physical_ram,
+        "CACHE1B boot-data scratch miss changed data-cache or backing identity");
+  check(after == before,
+        "CACHE1B boot-data scratch miss changed observable memory identity");
+
+  value = 0xfeedfaceU;
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data, kScratchK1, 4U, value,
+                         fault) &&
+            value == 0xfeedfaceU,
+        "CACHE1B boot-data scratch miss marked scratch bytes known");
+  for (std::uint32_t i = 0U; i < 16U; ++i) {
+    check(read_data(memory, main, k0_alias(way0 + i * 4U)) == dirty0_base + i,
+          "CACHE1B boot-data scratch miss lost the dirty way-0 peer");
+    check(read_data(memory, main, k0_alias(way1 + i * 4U)) == dirty1_base + i,
+          "CACHE1B boot-data scratch miss lost the dirty way-1 peer");
+    check(read_device(memory, way0 + i * 4U) == seed0_base + i,
+          "CACHE1B boot-data scratch miss wrote back the way-0 peer");
+    check(read_device(memory, way1 + i * 4U) == seed1_base + i,
+          "CACHE1B boot-data scratch miss wrote back the way-1 peer");
+  }
+}
+
+void test_cache_data_writeback_invalidate_boot_data_scratch_rejections() {
+  constexpr std::uint32_t kBootExtent =
+      pmem::kPostIplMemlmdA00ScratchOffset + pmem::kPostIplMemlmdA00ScratchSize;
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(kBootExtent);
+  const auto bare_machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  constexpr std::uint32_t kScratchK1 =
+      0xbfc00000U + pmem::kPostIplMemlmdA00ScratchOffset;
+  const std::string k0_only =
+      "CACHE data writeback-invalidate admits only K0 Main RAM containing lines";
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+
+  const auto rejects = [&](pmem::MachineMemory& memory,
+                           const std::uint32_t address,
+                           const pcpu::MemoryFaultKind kind,
+                           const char* message) {
+    const auto before = memory.cosim_checkpoint();
+    fault = {};
+    check(memory.execute_cache_instruction(main, 0x1bU, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected,
+          "CACHE1B boot-data scratch guard admitted an unqualified operand");
+    check(fault.kind == kind, "CACHE1B rejection used an unexpected fault kind");
+    if (message != nullptr) {
+      check(fault.message == message,
+            "CACHE1B rejection changed the pinned diagnostic: " + fault.message);
+    }
+    check(memory.cosim_checkpoint() == before,
+          "CACHE1B rejection mutated observable memory identity");
+  };
+
+  // Profile off: the base CACHE1B admission keeps the exact K0 diagnostic.
+  pmem::MachineMemory profile_off(machine, data_writeback_invalidate_profile(),
+                                  boot_data_window_with_a00_scratch_config(),
+                                  nullptr);
+  rejects(profile_off, kScratchK1, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+  rejects(profile_off, kScratchK1 + 0xc0U, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+
+  pmem::MachineMemory admitted(machine,
+                               data_writeback_invalidate_boot_scratch_profile(),
+                               boot_data_window_with_a00_scratch_config(),
+                               nullptr);
+  // Inside the staged window, outside the writable scratch range.
+  rejects(admitted, 0xbfc00400U, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+  // Line 0x1fc00b40..0x1fc00b7f leaves the bounded BootRom profile extent.
+  rejects(admitted, 0xbfc00b40U, pcpu::MemoryFaultKind::AddressError, nullptr);
+  // K1 Main RAM alias stays outside the admitted class.
+  rejects(admitted, 0xa8000000U, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+  // K0 alias of the window is neither Main RAM nor the BootRom K1 class.
+  rejects(admitted, 0x9fc00a00U, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+
+  // Window staged without the writable scratch range.
+  pmem::MachineMemory no_scratch(
+      machine, data_writeback_invalidate_boot_scratch_profile(),
+      boot_data_window_config(), nullptr);
+  rejects(no_scratch, kScratchK1, pcpu::MemoryFaultKind::BusError,
+          k0_only.c_str());
+
+  // No boot data window staged at all: the operand does not translate.
+  pmem::MachineMemory no_window(
+      bare_machine, data_writeback_invalidate_boot_scratch_profile());
+  rejects(no_window, kScratchK1, pcpu::MemoryFaultKind::AddressError, nullptr);
+
+  // Every existing qualification stays required for the new class.
+  pcpu::CpuState user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState me = main;
+  me.core = pcpu::CoreId::MediaEngine;
+  pcpu::CpuState live_ll = main;
+  live_ll.ll_valid = true;
+  pcpu::CpuState no_latch = main;
+  no_latch.interrupt_control_valid = false;
+  pcpu::CpuState wrong_config = main;
+  wrong_config.cop0.config = 0x00000680U;
+  pcpu::CpuState nonzero_tag = main;
+  nonzero_tag.cop0.tag_hi = 1U;
+  const pcpu::CpuState* const unqualified[] = {&user, &me,           &live_ll,
+                                               &no_latch, &wrong_config,
+                                               &nonzero_tag};
+  const auto guarded = admitted.cosim_checkpoint();
+  for (const auto* const unqualified_state : unqualified) {
+    fault = {};
+    check(admitted.execute_cache_instruction(*unqualified_state, 0x1bU,
+                                             kScratchK1, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected,
+          "CACHE1B boot-data scratch class dropped an existing qualification");
+    check(admitted.cosim_checkpoint() == guarded,
+          "CACHE1B boot-data scratch rejection mutated memory identity");
+  }
+  pmem::CacheProfile bad_geometry =
+      data_writeback_invalidate_boot_scratch_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry,
+                                     boot_data_window_with_a00_scratch_config(),
+                                     nullptr);
+  rejects(wrong_geometry, kScratchK1, pcpu::MemoryFaultKind::BusError,
+          "CACHE data writeback-invalidate requires the pinned 01g 64-byte/128-set/2-way D-cache geometry");
+}
+
 void test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -4574,6 +4767,8 @@ int main() {
     test_cache_data_writeback_policy_rejections_and_checkpoint_identity();
     test_cache_data_writeback_invalidate_policy_observed_rows();
     test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity();
+    test_cache_data_writeback_invalidate_boot_data_scratch_miss();
+    test_cache_data_writeback_invalidate_boot_data_scratch_rejections();
     test_cache_instruction_index_policy_observed_rows();
     test_cache_instruction_index_policy_rejections_and_revocation();
     test_cache_instruction_lru_invalidate_policy_observed_rows();

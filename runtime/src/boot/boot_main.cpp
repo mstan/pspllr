@@ -280,6 +280,7 @@ struct Handoff final {
   std::string cache8_profile;
   std::string cache1a_profile;
   std::string cache1b_profile;
+  std::string cache1b_bfc_profile;
   std::string nmi_init_profile;
   std::optional<std::uint32_t> bus_clock_seed;
   std::string bus_clock_evidence;
@@ -447,6 +448,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1b_profile);
       if (result.cache1b_profile != "psp-1000-hw-cache1b-20260907") {
         throw std::runtime_error("unsupported CACHE1B hardware profile");
+      }
+    } else if (key == "cache1b_bfc_profile" && result.cache1b_bfc_profile.empty()) {
+      fields >> std::quoted(result.cache1b_bfc_profile);
+      if (result.cache1b_bfc_profile != "psp-1000-hw-cache1b-bfc-miss-20260912") {
+        throw std::runtime_error("unsupported CACHE1B boot-data scratch miss profile");
       }
     } else if (key == "intc_init_profile" && result.intc_init_profile.empty()) {
       fields >> std::quoted(result.intc_init_profile);
@@ -676,6 +682,10 @@ void read_handoff(const fs::path& path, Handoff& result) {
   if (result.profile.empty() || result.recipe.empty() || !have_entry ||
       !have_status || result.images.empty() || (result.entry & 3U) != 0U) {
     throw std::runtime_error("incomplete boot handoff or unaligned entry");
+  }
+  if (!result.cache1b_bfc_profile.empty() && result.cache1b_profile.empty()) {
+    throw std::runtime_error(
+        "CACHE1B boot-data scratch miss profile requires the base CACHE1B hardware profile");
   }
 }
 
@@ -1222,7 +1232,10 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.cache1b_profile.empty()) {
     cache_profile.main_data_writeback_invalidate =
-        mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g;
+        handoff.cache1b_bfc_profile.empty()
+            ? mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g
+            : mem::CacheDataWritebackInvalidatePolicy::
+                  ContainingLine01gWithBootDataScratchMiss;
   }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_scratch.has_value() && !handoff.boot_data_window.has_value()) {
@@ -1558,7 +1571,24 @@ int run(Handoff handoff, const fs::path& output,
               "zero TagLo/TagHi and pinned 01g 64-byte/128-set/2-way D-cache geometry: dirty hit writes back and invalidates so a later K0 read refills K1-poisoned backing; "
               "clean hit invalidates while preserving backing; miss does not fill; same-index and off-index cached final controls remain retained dirty; "
               "measured offsets 0/0x2c/0x3c, with containing-line behavior for other byte offsets as the explicit runtime generalization; replacement age, tag/data/lock state "
-              "and non-K0 operand forms remain unsupported; docs/CACHE1B_RESULTS.md\"";
+              "and operand forms outside K0 Main RAM and the qualified BootRom memlmd A00 scratch class remain unsupported; docs/CACHE1B_RESULTS.md\"";
+  }
+  if (!handoff.cache1b_bfc_profile.empty()) {
+    report << ",\"cache1b_bfc_profile\":" << json_string(handoff.cache1b_bfc_profile)
+           << ",\"cache1b_bfc_evidence\":\"HW-CACHE1B-BFC-001; raw SHA256 "
+              "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9; probe PRX SHA256 "
+              "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060; "
+              "PSP-1000 6.60 ME Main kernel CACHE 0x1B on a staged memlmd A00 boot-data scratch line is a checked miss: "
+              "with Config 0x480, zero TagLo/TagHi, no live LL, interrupt latch suspended (MTIC 0) and both ways of D-cache set 0x28 "
+              "holding dirty owned K0 Main RAM lines 0x88238A00/0x8823AA00, executing word 0xBC9BFFC0 with a0=0xBFC00A40 "
+              "(containing line 0xBFC00A00) left raw tags identical before and after (no fill, no eviction), left the K1 backing of both "
+              "peers unchanged (no writeback), kept cached peer reads returning the dirty data, and left Status 0x88600, Cause 0x90000020, "
+              "latch 0 and CP0 TagLo/TagHi zero unchanged across the word; the Allegrex D-cache tag holds address bits 31..13 including "
+              "segment bits with state in bits 19..20; only line 0xBFC00A00 was measured, so 0xBFC00A40/0xBFC00A80/0xBFC00AC0 are a "
+              "containing-line set-index geometry inference; only the suspended latch was measured, so admitting the canonical "
+              "valid-and-enabled latch is the same enabled-latch generalization already applied to the K0 CACHE1B admission per "
+              "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md; no claim is made for other BFC operands, for a resident BFC line, "
+              "or for boot-data scratch byte knownness\"";
   }
   if (interrupt_controller != nullptr) {
     report << ",\"intc_init_profile\":" << json_string(handoff.intc_init_profile)

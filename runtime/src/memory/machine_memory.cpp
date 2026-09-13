@@ -1029,6 +1029,67 @@ struct MachineMemory::Impl final {
     return false;
   }
 
+  // HW-CACHE1B-BFC-001 admits one additional CACHE 0x1B operand class: a
+  // containing line that lies wholly inside the staged memlmd A00 boot-data
+  // scratch, reached through K1. Hardware showed no fill, no eviction, no
+  // writeback and no tag or state change for that word.
+  bool qualified_boot_data_scratch_writeback_invalidate_line(
+      const machine::AddressTranslation& first,
+      const machine::AddressTranslation& last,
+      const std::uint32_t line_size) const noexcept {
+    if (main_data_writeback_invalidate !=
+        CacheDataWritebackInvalidatePolicy::
+            ContainingLine01gWithBootDataScratchMiss) {
+      return false;
+    }
+    if (first.segment != machine::VirtualSegment::K1 ||
+        last.segment != machine::VirtualSegment::K1 ||
+        first.cache_policy != machine::CachePolicy::Uncached ||
+        last.cache_policy != machine::CachePolicy::Uncached ||
+        first.region != machine::PhysicalRegion::BootRom ||
+        last.region != machine::PhysicalRegion::BootRom ||
+        last.physical_address != first.physical_address + (line_size - 1U)) {
+      return false;
+    }
+    if (!post_ipl_boot_data_window.has_value() ||
+        !post_ipl_boot_data_window->writable_scratch.has_value()) {
+      return false;
+    }
+    const auto& scratch = *post_ipl_boot_data_window->writable_scratch;
+    const auto scratch_base =
+        static_cast<std::uint64_t>(kPostIplBootDataWindowPhysicalBase) +
+        static_cast<std::uint64_t>(scratch.offset);
+    const auto scratch_end =
+        scratch_base + static_cast<std::uint64_t>(scratch.size);
+    const auto line_base = static_cast<std::uint64_t>(first.physical_address);
+    const auto line_end = line_base + static_cast<std::uint64_t>(line_size);
+    return line_base >= scratch_base && line_end <= scratch_end;
+  }
+
+  // The functional D-cache is tagged by physical line number and is filled
+  // only through Main RAM or VRAM backing, so a BootRom line can never be
+  // resident. The measured result is a miss, so assert that rather than
+  // assume it: a resident match would mean the admitted class no longer
+  // matches what hardware showed.
+  bool qualify_boot_data_scratch_writeback_invalidate_miss(
+      const std::uint32_t physical_line_base,
+      const std::uint32_t effective_address, cpu::MemoryFault& fault) const {
+    const auto& cache = main.data;
+    const auto line_number =
+        static_cast<std::size_t>(physical_line_base) / cache.geometry.line_size;
+    const auto set_index = line_number % cache.geometry.set_count;
+    const auto tag =
+        static_cast<std::uint32_t>(line_number / cache.geometry.set_count);
+    for (const auto& line : cache.sets[set_index]) {
+      if (line.valid && line.tag == tag) {
+        fault = {cpu::MemoryFaultKind::BusError, effective_address,
+                 "CACHE data writeback-invalidate boot data scratch line is resident; only the measured miss is qualified"};
+        return false;
+      }
+    }
+    return true;
+  }
+
   void execute_zero_tag_instruction_index(const std::uint32_t selector,
                                           const std::size_t set_index) {
     auto& cache = main.instruction;
@@ -2059,7 +2120,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
           CacheDataWritebackInvalidatePolicy::Unsupported) {
     fault = {};
     if (impl_->main_data_writeback_invalidate !=
-        CacheDataWritebackInvalidatePolicy::ContainingLine01g) {
+            CacheDataWritebackInvalidatePolicy::ContainingLine01g &&
+        impl_->main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithBootDataScratchMiss) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE data writeback-invalidate policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2124,6 +2188,21 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
       fault = {cpu::MemoryFaultKind::AddressError, error.address(),
                error.what()};
       return cpu::MemoryCapabilityStatus::Rejected;
+    }
+    if (impl_->qualified_boot_data_scratch_writeback_invalidate_line(
+            first, last, static_cast<std::uint32_t>(geometry.line_size))) {
+      const auto scratch_line_base = Impl::canonical_address(first);
+      if (!impl_->qualify_boot_data_scratch_writeback_invalidate_miss(
+              scratch_line_base, effective_address, fault)) {
+        return cpu::MemoryCapabilityStatus::Rejected;
+      }
+      if (!impl_->begin_runtime_access(effective_address, fault)) {
+        return cpu::MemoryCapabilityStatus::Rejected;
+      }
+      impl_->revoke_dispatch();
+      // Measured as a pure miss: no cache line, no backing byte and no scratch
+      // byte knownness is read or written here.
+      return cpu::MemoryCapabilityStatus::Success;
     }
     if (first.segment != machine::VirtualSegment::K0 ||
         last.segment != machine::VirtualSegment::K0 ||

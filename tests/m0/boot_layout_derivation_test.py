@@ -39,6 +39,9 @@ CACHE1A_PROFILE = "psp-1000-hw-cache1a-20260907"
 CACHE1A_RAW_SHA256 = "432f3083ec08ba6aeb90d06f5a8aa677928e0ddc9fdb7556078596da72d030d5"
 CACHE1B_PROFILE = "psp-1000-hw-cache1b-20260907"
 CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49f0fbe2"
+CACHE1B_BFC_PROFILE = "psp-1000-hw-cache1b-bfc-miss-20260912"
+CACHE1B_BFC_RAW_SHA256 = "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9"
+CACHE1B_BFC_PRX_SHA256 = "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060"
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
 BUS_CLOCK_PROFILE = "memlmd-01g-bus-clock-storage-v1"
 INTC_INIT_PROFILE = "interruptman-01g-intc-init-v1"
@@ -487,6 +490,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained CACHE1A state")
             if "cache1b_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE1B state")
+            if "cache1b_bfc_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained CACHE1B BFC state")
             if "nmi_init_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained NMI init state")
             if "bus_clock_profile" in evidence:
@@ -774,7 +779,8 @@ def main() -> int:
             evidence_text = evidence.get("cache1b_evidence", "")
             for required in ("HW-CACHE-01B-20260907", "docs/CACHE1B_RESULTS.md",
                              "Config0x480", "offsets 0/0x2c/0x3c",
-                             "non-K0 operand forms remain unsupported"):
+                             "operand forms outside K0 Main RAM and the qualified "
+                             "BootRom memlmd A00 scratch class remain unsupported"):
                 if required not in evidence_text:
                     raise RuntimeError("launcher CACHE1B evidence lost qualification boundary")
             before_manifest = (output_dir / "handoff.txt").read_bytes()
@@ -802,6 +808,70 @@ def main() -> int:
                     '[string]$Cache1bProfile' not in ps1 or
                     '"--cache1b-profile", $Cache1bProfile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -Cache1bProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-cache1b-bfc-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--cache1b-profile", CACHE1B_PROFILE,
+                "--cache1b-bfc-profile", CACHE1B_BFC_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            bfc_lines = [line for line in manifest if line.startswith("cache1b_bfc_profile ")]
+            expected_line = f'cache1b_bfc_profile "{CACHE1B_BFC_PROFILE}"'
+            if bfc_lines != [expected_line]:
+                raise RuntimeError(f"launcher emitted unexpected CACHE1B BFC manifest line: {bfc_lines!r}")
+            if [line for line in manifest if line.startswith("cache1b_profile ")] != [
+                    f'cache1b_profile "{CACHE1B_PROFILE}"']:
+                raise RuntimeError("launcher dropped the base CACHE1B manifest line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("cache1b_bfc_profile") != CACHE1B_BFC_PROFILE:
+                raise RuntimeError(f"launcher lost CACHE1B BFC profile identity: {evidence!r}")
+            if evidence.get("cache1b_bfc_raw_sha256") != CACHE1B_BFC_RAW_SHA256:
+                raise RuntimeError(f"launcher lost CACHE1B BFC raw evidence digest: {evidence!r}")
+            if evidence.get("cache1b_bfc_prx_sha256") != CACHE1B_BFC_PRX_SHA256:
+                raise RuntimeError(f"launcher lost CACHE1B BFC probe PRX digest: {evidence!r}")
+            evidence_text = evidence.get("cache1b_bfc_evidence", "")
+            for required in ("HW-CACHE1B-BFC-001", CACHE1B_BFC_RAW_SHA256, CACHE1B_BFC_PRX_SHA256,
+                             "containing-line set-index geometry inference",
+                             "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md",
+                             "boot-data scratch byte knownness"):
+                if required not in evidence_text:
+                    raise RuntimeError("launcher CACHE1B BFC evidence lost qualification boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--cache1b-bfc-profile", "unmeasured"], "invalid choice"),
+                (["--cache1b-bfc-profile", ""], "invalid choice"),
+                (["--cache1b-bfc-profile", CACHE1B_BFC_PROFILE],
+                 "--cache1b-bfc-profile requires --cache1b-profile"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid CACHE1B BFC tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("CACHE1B BFC rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-cache1b-bfc-miss-20260912")]' not in ps1 or
+                    '[string]$Cache1bBfcProfile' not in ps1 or
+                    '"--cache1b-bfc-profile", $Cache1bBfcProfile' not in ps1 or
+                    'throw "Cache1bBfcProfile requires Cache1bProfile."' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward/guard -Cache1bBfcProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
             output_dir = Path(directory) / "boot"

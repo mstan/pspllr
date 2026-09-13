@@ -170,6 +170,10 @@ enum class CacheDataWritebackPolicy : std::uint8_t {
 enum class CacheDataWritebackInvalidatePolicy : std::uint8_t {
   Unsupported,
   ContainingLine01g,
+  // Adds the separately measured HW-CACHE1B-BFC-001 operand class: a CACHE
+  // 0x1B whose containing line lies wholly inside the staged memlmd A00
+  // boot-data scratch is admitted as a checked miss that touches nothing.
+  ContainingLine01gWithBootDataScratchMiss,
 };
 
 enum class CacheInstructionIndexPolicy : std::uint8_t {

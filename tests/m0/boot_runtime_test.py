@@ -920,6 +920,92 @@ class BootRuntimeTests(unittest.TestCase):
                     self.assertNotIn("cache1b_profile", report)
                     self.assertNotIn("cache1b_evidence", report)
 
+    def test_cache1b_bfc_profile_admits_boot_data_scratch_lines_as_misses(self) -> None:
+        # HW-CACHE1B-BFC-001. sceKernelL1DcacheWritebackInvalidateRange issues
+        # four CACHE 0x1B words against the staged memlmd A00 boot-data
+        # scratch. Each is a checked miss: accepted, touching nothing.
+        payload = guest_words(
+            0x4080E000, 0x4080E800, 0x3C04BFC0, 0x34840A00,
+            0xBC9B0000, 0xBC9B0040, 0xBC9B0080, 0xBC9B00C0,
+            0x00000000,
+        )
+        profile = "psp-1000-hw-cache1b-20260907"
+        bfc_profile = "psp-1000-hw-cache1b-bfc-miss-20260912"
+        bfc_raw_sha256 = "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9"
+        bfc_prx_sha256 = "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060"
+        scratch = ('boot_data_scratch 0xa00 0x164 '
+                   '"memlmd-01g-a00-guest-written-scratch-v1" '
+                   '"uOFW memlmd unsign A14 copy, A00 header and 164-byte cleanup"')
+        lines = ("0xbfc00a00", "0xbfc00a40", "0xbfc00a80", "0xbfc00ac0")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            window_hash, window_size = self.write_image(
+                root, "bootdata.bin", self.boot_data_window_payload())
+            image = self.image_record(RAM_BASE, size, digest)
+            for enabled in (False, True):
+                extra = ['config 0x480 "explicit observed Main Config"',
+                         'interrupt_control 0 "explicit disabled IRQ latch"',
+                         self.boot_data_window_record(window_size, window_hash),
+                         scratch,
+                         f'cache1b_profile "{profile}"',
+                         f'stop_before 0x{RAM_BASE + 32:08x} "after the four scratch CACHE1B words"']
+                if enabled:
+                    extra.append(f'cache1b_bfc_profile "{bfc_profile}"')
+                completed, output = self.invoke(root, self.manifest([image], extra=extra), 64)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                cache = [a for t in report["trace"] for a in t["accesses"] if a["kind"] == "cache"]
+                if enabled:
+                    self.assertEqual(report["stop_reason"], "stop_before")
+                    self.assertEqual(report["retired_instructions"], 8)
+                    self.assertIsNone(report["first_failure"])
+                    self.assertEqual(report["cache1b_bfc_profile"], bfc_profile)
+                    for marker in (bfc_raw_sha256, bfc_prx_sha256, "HW-CACHE1B-BFC-001",
+                                   "containing-line set-index geometry inference",
+                                   "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md",
+                                   "boot-data scratch byte knownness"):
+                        self.assertIn(marker, report["cache1b_bfc_evidence"])
+                    self.assertIn(
+                        "operand forms outside K0 Main RAM and the qualified BootRom memlmd A00 scratch class",
+                        report["cache1b_evidence"])
+                    self.assertEqual([a["address"] for a in cache], list(lines))
+                    self.assertTrue(all(a["accepted"] for a in cache))
+                    self.assertEqual([a["value"] for a in cache], ["0x0000001b"] * 4)
+                    self.assertFalse(report["boot_data_scratch"]["initial_bytes_known"])
+                else:
+                    self.assertEqual(report["stop_reason"], "memory_access_rejected")
+                    self.assertEqual(report["retired_instructions"], 4)
+                    self.assertEqual(report["first_failure"]["pc"], f"0x{RAM_BASE + 16:08x}")
+                    self.assertEqual(report["first_failure"]["word"], "0xbc9b0000")
+                    self.assertEqual(report["first_failure"]["address"], "0xbfc00a00")
+                    self.assertEqual(
+                        report["first_failure"]["detail"],
+                        "CACHE data writeback-invalidate admits only K0 Main RAM containing lines")
+                    self.assertEqual([a["address"] for a in cache], [lines[0]])
+                    self.assertFalse(cache[0]["accepted"])
+                    self.assertNotIn("cache1b_bfc_profile", report)
+                    self.assertNotIn("cache1b_bfc_evidence", report)
+
+    def test_cache1b_bfc_profile_requires_base_cache1b_and_exact_identity(self) -> None:
+        bfc = 'cache1b_bfc_profile "psp-1000-hw-cache1b-bfc-miss-20260912"'
+        base = 'cache1b_profile "psp-1000-hw-cache1b-20260907"'
+        cases = {
+            "missing-base": ([bfc], "requires the base cache1b hardware profile"),
+            "unknown-identity": ([base, 'cache1b_bfc_profile "unmeasured"'],
+                                 "unsupported cache1b boot-data scratch miss profile"),
+            "duplicate": ([base, bfc, bfc], "unknown or duplicate boot record"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            images = [self.image_record(RAM_BASE, size, digest)]
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertIn(message, completed.stderr.lower())
+
     def test_cache8_profile_invalidates_hit_k0_instruction_line(self) -> None:
         target = 0x88001000
         old_addiu = 0x24420001

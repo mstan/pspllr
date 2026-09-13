@@ -1,0 +1,299 @@
+{
+  "schema": "psprecomp.hardware-cache1b-bfc-root-review.v1",
+  "identity": "HW-CACHE1B-BFC-MISS-20260912",
+  "register_entry": "HW-CACHE1B-BFC-001",
+  "owning_issue": "beads-tud.23.1",
+  "capture_package": "../psp-probe-host/step7-20260912-01",
+  "raw_sha256": "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9",
+  "raw_size": 2432,
+  "normalized_sha256": "cc0cd89718938669a08e62daf007f5e99a1b52275e92ce7c342d2db0427379f5",
+  "module_uid": "0x0405EF1D",
+  "module_name": "pspc1bbfcmiss",
+  "module_base": "0x88230900",
+  "critical_leaf": {
+    "start": "0x88230F9C",
+    "end": "0x8823188C"
+  },
+  "linked_leaf": {
+    "address": "0x0000069C",
+    "cache1b_word": "0xBC9BFFC0",
+    "sha256": "2bde5abdc0e3353d36c5caf7eb8acbddc409c7a52f019ecdbe3ec795592583de",
+    "size": 2288,
+    "tuple_key": "critical_leaf_exact",
+    "word_count": 572,
+    "bfc_materialization_index": 315,
+    "target_word_index": 317,
+    "a0_cleared_index": 319,
+    "cache_operation_counts": {
+      "0x10": 4,
+      "0x1B": 2
+    },
+    "bfc_cache_operations": 1,
+    "bfc_cleanup_operations": 0,
+    "scalar_bfc_access": false,
+    "ll_sc_anywhere": false,
+    "global_cache_flush": false,
+    "cop0_writes_restricted_to_taglo_taghi": true
+  },
+  "data_buffer": {
+    "buffer_base_cached": "0x88231C40",
+    "buffer_end_cached": "0x88241C40",
+    "buffer_size": "0x00010000",
+    "aligned_p_cached": "0x88238000",
+    "a_cached": "0x88238A00",
+    "a_uncached": "0xA8238A00",
+    "b_cached": "0x8823AA00",
+    "b_uncached": "0xA823AA00",
+    "record_cached": "0x88241C40",
+    "set_index_bits": "0x00000A00",
+    "line_bytes": "0x00000040",
+    "way_delta": "0x00002000",
+    "target_line": "0xBFC00A00",
+    "target_a0": "0xBFC00A40"
+  },
+  "manifest": {
+    "elf_sha256": "fb00ab6b5d0798bd3e1fc7d99d17713cab498ec1ef8ada607938813fa0000cc0",
+    "output_path": "host0:/psprecomp_cache1b_bfc_miss_v3.bin",
+    "payload_version": "3",
+    "probe_id": "psprecomp-cache1b-bfc-miss-v3",
+    "prx_sha256": "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060",
+    "record_size_bytes": 2432,
+    "row_count": 2,
+    "row_size_bytes": 1008,
+    "schema": "psprecomp.cache1b-bfc-probe.manifest.v3",
+    "sequence_words_sha256": "5f53d19220787957630604d1c53591270dbe280a26f65cf48a5b66842ef3af40",
+    "source_bundle_sha256": "52f3254704592baeb843030622ec34f3d483e31d5593374ddf7debeff8a9c62d",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "rows": 2,
+  "completed_rows": 2,
+  "fatal_row": 0,
+  "fatal_stage": 0,
+  "stage_flags": "0x0007FFFF",
+  "structural_checksum": "0x0F14BBF6",
+  "observed_pattern_words_independently_checked": 256,
+  "recorded_written_pattern_words": 128,
+  "physical_result": "bfc_miss_no_fill_no_evict_no_writeback: at 0xBFC00A00 with the latch suspended, Config 0x480 and CP0 TagLo/TagHi zero, the reached word 0xbc9bffc0 with a0=0xbfc00a40 does not fill the set, does not evict either owned way of set 0x28, does not write back either owned dirty peer, and leaves Status 0x00088600, Cause 0x90000020, the interrupt latch and CP0 TagLo/TagHi unchanged",
+  "tag_format": {
+    "line_expression": "((tag & 0x7ffff) << 13) | set_index_bits",
+    "tag_bits": "0..18 carry address bits 31..13 including the segment bits",
+    "state_bits": "19..20",
+    "states": {
+      "0": "invalid",
+      "1": "valid-clean",
+      "3": "valid-dirty"
+    },
+    "corroborated_by": [
+      "row 0 initial way0 tag 0x001C404D decodes to 0x8809AA00 state 3 (pre-existing kernel resident the probe did not place)",
+      "row 0 initial way1 tag 0x000C40F1 decodes to 0x881E2A00 state 1 (pre-existing kernel resident the probe did not place)",
+      "row 1 initial ways both state 0, exactly the invalid set row 0 cleanup left behind",
+      "lines written through K0 read back state 3; lines hit-writeback-invalidated read back state 0"
+    ],
+    "source_of_decode": "uofw sceKernelL1DcacheProbe / sceKernelDcacheWritebackInvalidateRange; treated as an assumption, with a pre-target mismatch defined as FATAL_PRE_TARGET_TAGS rather than a result"
+  },
+  "scope": [
+    "PSP-1000 / 6.60 ME-1.6 profile (docs/hardware-results/PSP-1000-660ME-20260728.profile.json); Main kernel K0 context; interrupt latch suspended for the whole leaf; CP0 TagLo/TagHi explicitly zero at the measured word; Config 0x480 read and required at entry",
+    "exactly one measured line, 0xBFC00A00, with the exact reached operand shape a0=0xbfc00a40 and word 0xbc9bffc0; 0xBFC00A40, 0xBFC00A80 and 0xBFC00AC0 are a containing-line geometry inference, not measured, and each selects a different set",
+    "only the suspended-latch case is measured; the enabled-latch reached context is a generalization by the same argument accepted in HW-CACHE1B-ENABLED-LATCH-20260908, not a direct BFC enabled-latch measurement",
+    "no BFC cache hit is constructed anywhere; behaviour of selector 0x1B against a resident BFC line remains entirely unmeasured",
+    "the LL reservation cannot be read architecturally; LL/SC is excluded from the leaf and the inherited no-LL assumption is unchanged by this capture",
+    "no scalar BFC load or store is performed, so memlmd scratch byte knownness (A00..B63) is untouched and the unmapped 400..9ff gap is unaffected; this record grants no permission to read backing bytes that should stay unknown",
+    "status_entry 0x00088600 is sampled after mtic $zero,$0; it is consistent with but does not isolate MTIC / Status.IE coupling, which remains beads-tud.23.2",
+    "64-byte / 128-set / two-way geometry and Config 0x480 are pinned profile inputs used to place the owned peers in set 0x28",
+    "replacement age, invalid-line byte retention, cache locks, other privilege/core/alias/geometry forms, DMA and bare/K1/user/ME variants remain unmeasured",
+    "probe hardware is 6.60 ME 1.6 while the guest firmware under replay is 6.61; that compatibility boundary is not resolved by this capture"
+  ],
+  "validation": {
+    "raw_sha256_recomputed_from_capture": true,
+    "raw_size_matches_manifest_record_size": true,
+    "normalizer_rerun_byte_identical": true,
+    "normalizer_claim_conditions_met": "completed_rows == row_count == 2, fatal_stage == 0, hypotheses a-h true for every row and overall",
+    "anomalies": 0,
+    "identity_errors": 0,
+    "decode_consistent_all_rows": true,
+    "patterns_canonical_all_rows": true,
+    "frozen_source_matches_repository_commit": "24dcf82 (main.c, cache1b_bfc_sequences.S, cache1b_bfc_layout.h, Makefile, README.md hash-compared byte-identical)",
+    "elf_prx_hashes_match_manifest_and_static_inspection": true,
+    "leaf_words_sha256_matches_static_inspection": true,
+    "preflight_vs_post_unload_modlist_diff_lines": 0,
+    "preflight_vs_post_unload_meminfo_diff_lines": 0,
+    "kernel_partition_free_returned_exactly": "333568/302080 -> 260608/229120 while loaded -> 333568/302080 after unload",
+    "user_partition_free_unchanged": 25149440,
+    "stop_unload_status": "0x00000000",
+    "restore_failed": 0,
+    "host_io_skipped": 0,
+    "unload_permitted": 1,
+    "output_open_attempted": 1,
+    "output_open_result": "0x04058A67",
+    "all_stderr_logs_empty": true,
+    "baseline_restored": true,
+    "not_performed_in_this_review": [
+      "the PSP ELF/PRX were not rebuilt from source in this review; artifact identity was checked by hash against the manifest and static-inspection record, not by reproducing the build",
+      "make clean all inspect test was not re-executed in this review",
+      "no runtime admission, runtime test or canonical replay was run; this record passes no Step 7 gate"
+    ],
+    "preflight_and_post_unload_log_sha256_identical": {
+      "modlist": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4",
+      "meminfo": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "version": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    "device_profile_sha256_matches_manifest_trace_profile": true
+  },
+  "artifacts": [
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-raw.bin",
+      "size": 2432,
+      "sha256": "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-normalized.json",
+      "size": 25205,
+      "sha256": "cc0cd89718938669a08e62daf007f5e99a1b52275e92ce7c342d2db0427379f5"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/main.c",
+      "size": 26743,
+      "sha256": "71ca0ef5065f3aa974fa59b3b033bc2de496e84c373ef54d1809351a3638de4d"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/cache1b_bfc_sequences.S",
+      "size": 15024,
+      "sha256": "02bfcb1fb18986febfc49ed74c10b0d06447ac7416ed461b7249730d429b98cd"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/cache1b_bfc_layout.h",
+      "size": 11644,
+      "sha256": "198fe7acaa2da925b8b123194cfceb57818c44226309e097e9f0b846da968fed"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/Makefile",
+      "size": 2598,
+      "sha256": "a109fdff24119b7501bfba113003c943364ef3b06f29e7b2f92d6b3d21a6f6bc"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/exports.exp",
+      "size": 187,
+      "sha256": "e65268d2632dfe79f7c55da644ea9d61f44a627324dae0ac915733cbdbf4030b"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/README.md",
+      "size": 11189,
+      "sha256": "b30de145493708780a9b36df1e12850e6bcdf153298e43ae0e501dd7be47119e"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/generate_build_id.py",
+      "size": 6742,
+      "sha256": "d0486b00bd77db830c525221dc7b73bc954106ef195490047bfe39c94d459082"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/inspect_cache1b_bfc_probe.py",
+      "size": 24949,
+      "sha256": "3ab872f32725b01082104ea40d6a5254c2b9eddaf4c772c8e2042e74ec38e0e8"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/normalize_cache1b_bfc_probe.py",
+      "size": 22331,
+      "sha256": "78db48732400854807624ddab58f6ca906e6718715adc2f46f1981e5be00da83"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/test_cache1b_bfc_probe.py",
+      "size": 33558,
+      "sha256": "052dc1344a04aaa9f56f331ac426510bcb3f8b02bb9af867e6df70e8d9108346"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/test_cache1b_bfc_lifecycle.c",
+      "size": 22800,
+      "sha256": "60b6d3035b62f0db8a141a337726c6dfc3e731d1e7a665870208b7f2216214ba"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/build_id.h",
+      "size": 545,
+      "sha256": "a398d94293465e4fb504d7d6e3dc36ee37fe69d9b2f417db5cdd44300a435c1a"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/psprecomp_cache1b_bfc.elf",
+      "size": 9404,
+      "sha256": "fb00ab6b5d0798bd3e1fc7d99d17713cab498ec1ef8ada607938813fa0000cc0"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/psprecomp_cache1b_bfc.prx",
+      "size": 6890,
+      "sha256": "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/psprecomp_cache1b_bfc.manifest.json",
+      "size": 716,
+      "sha256": "658edaaa592b3326ebdf362f78d1f5a7faf6c68144f0df69080544a7de7e097a"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/tools/psp/cache1b_bfc_probe/static-inspection.json",
+      "size": 2899,
+      "sha256": "93e7e416cc3b3d8b46ef39c62630944f50a3b2abe95362a376efd3b86b6dd148"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-preflight-ver.stdout.log",
+      "size": 16,
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-preflight-modlist.stdout.log",
+      "size": 2607,
+      "sha256": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-preflight-meminfo.stdout.log",
+      "size": 508,
+      "sha256": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-preflight-ls.stdout.log",
+      "size": 172,
+      "sha256": "d4123442e65cd7587ed3f08cc1c2ad62de7e42cd19ae28d7630251420a11cb28"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-load.stdout.log",
+      "size": 81,
+      "sha256": "26eed6b10081179b812f7afe38fe2dc72b58b48441223d86f66b0a4ba83b80a5"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-post-ls.stdout.log",
+      "size": 244,
+      "sha256": "4f4a1bff8ac49dddbd489060a1833ed2b506d647ee260f734bd723dd143174ee"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-postflight-ver.stdout.log",
+      "size": 16,
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-postflight-modlist.stdout.log",
+      "size": 2657,
+      "sha256": "45d29492db1a1ed282fd40e19949832f5164bfd5cd9c6fd6e77e4ecbbce9b869"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-postflight-meminfo.stdout.log",
+      "size": 508,
+      "sha256": "a274a474c6c5d493f26d508376a7c062df15d8d085a515cfab69edc6e8e42db8"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-stop-unload.stdout.log",
+      "size": 60,
+      "sha256": "2b958a17edc8646e2d80cb46dac1495d8ed96b42eab6ce31b3880bf11f813b35"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-unloaded-meminfo.stdout.log",
+      "size": 508,
+      "sha256": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-unloaded-modlist.stdout.log",
+      "size": 2607,
+      "sha256": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/cache1b-bfc-source/docs/hardware-results/PSP-1000-660ME-20260728.profile.json",
+      "size": 3465,
+      "sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+    }
+  ]
+}
