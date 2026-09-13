@@ -1,6 +1,7 @@
 #pragma once
 
 #include "aes128.hpp"
+#include "device_interrupt_sink.hpp"
 #include "interpreter.hpp"
 #include "kirk_personalization.hpp"
 #include "kirk_private.hpp"
@@ -20,6 +21,41 @@ namespace psprecomp::devices {
 constexpr std::uint32_t kKirkMmioPhysicalBase = 0x1de00000U;
 constexpr std::uint32_t kKirkCompleteEventKind = 0x4b433038U;
 constexpr std::uint32_t kKirkCommand8CompleteEventKind = kKirkCompleteEventKind;
+
+// refs/uofw/include/common/hardware.h:88-90.
+constexpr std::uint32_t kKirkStatusPhase1Finish = 0x01U;
+constexpr std::uint32_t kKirkStatusPhase2Finish = 0x02U;
+constexpr std::uint32_t kKirkStatusNeedPhase2 = 0x10U;
+
+// memlmd_02.c:34 KIRK_INTERRUPT 0x18; INTC bank 0 bit 24.
+constexpr std::size_t kKirkInterruptBank = 0U;
+constexpr std::uint32_t kKirkInterruptSourceBit = 1U << 24U;
+
+// Opt-in model of the asynchronous KIRK command interface as memlmd command 8
+// uses it: the 0x20/0x24 async processing patterns, the 0x08 error clear, the
+// phase-2 dispatch shape, the status bit field, and the phase-completion
+// interrupt output. Present only when the boot handoff selects it; when absent
+// the device behaves exactly as it did before the async model existed.
+//
+// The three behaviours that were unqualified when this model was first written
+// are now measured on a PSP-1000 (HW-KIRK-ASYNC-IRQ-001), so the profile has no
+// policy knobs: starting clears the status, completion raises IRQ 24 exactly
+// when (status & arm_pattern) != 0, and 0x28 clears the written bits with the
+// interrupt line following the same predicate.
+struct KirkAsyncInterfaceProfile final {
+  std::string profile_identity;
+  std::string evidence_identity;
+};
+
+// Where the async state machine stands between 0x20 and 0x24. Only meaningful
+// when the async interface profile is configured.
+enum class KirkAsyncStage : std::uint8_t {
+  Idle,
+  Armed,
+  Started,
+  Completed,
+  Acknowledged,
+};
 
 struct KirkStaticKeyProfile final {
   crypto::AesBlock command7_seed43_key{};
@@ -58,6 +94,7 @@ struct KirkDeviceConfig final {
   std::optional<std::uint64_t> command1_latency_cycles;
   std::string command1_timing_evidence;
   std::optional<KirkCommand15CapturedProfile> command15_captured_profile{};
+  std::optional<KirkAsyncInterfaceProfile> async_interface{};
 };
 
 struct KirkTransactionReport final {
@@ -126,6 +163,17 @@ struct KirkDeviceDiagnosticState final {
   std::string command15_captured_input_sha256;
   std::string command15_captured_output_sha256;
   std::string command15_captured_seeded_state_identity;
+  bool async_interface_configured{};
+  std::string async_profile_identity;
+  std::string async_evidence_identity;
+  KirkAsyncStage async_stage{KirkAsyncStage::Idle};
+  bool arm_pattern_valid{};
+  std::uint32_t arm_pattern{};
+  std::uint32_t last_completion_status{};
+  bool interrupt_line_asserted{};
+  bool interrupt_sink_bound{};
+  std::uint32_t error_signal{};
+  bool error_signal_valid{};
 };
 
 // Narrow physical model of the reached 6.61 reboot KIRK command-1,
@@ -146,6 +194,13 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
                       cpu::CooperativeScheduler& scheduler);
 
   void bind_memory(memory::MachineMemory& memory) override;
+
+  // One-time attachment of the interrupt output. The sink owns the pending
+  // latch; the device owns only the line state. Attaching twice, or attaching
+  // without the async interface profile, is a configuration error.
+  void bind_interrupt_sink(memory::DeviceInterruptSink& sink);
+
+  [[nodiscard]] bool interrupt_line_asserted() const noexcept;
 
   [[nodiscard]] const KirkDeviceConfig& config() const noexcept;
   [[nodiscard]] const std::string& mesh_digest() const noexcept;
@@ -232,6 +287,22 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
       std::string command7_key_sha256, std::string command1_key_sha256,
       cpu::MemoryFault& fault);
   void complete_pending_command() noexcept;
+  [[nodiscard]] bool async_interface_enabled() const noexcept;
+  [[nodiscard]] bool write_init_async_pattern(std::uint32_t physical_address,
+                                              std::uint32_t value,
+                                              cpu::MemoryFault& fault);
+  [[nodiscard]] bool write_end_async_pattern(std::uint32_t physical_address,
+                                             std::uint32_t value,
+                                             cpu::MemoryFault& fault);
+  [[nodiscard]] bool write_error_register(std::uint32_t physical_address,
+                                          std::uint32_t value,
+                                          cpu::MemoryFault& fault);
+  [[nodiscard]] bool write_command_end(std::uint32_t physical_address,
+                                       std::uint32_t value,
+                                       cpu::MemoryFault& fault);
+  [[nodiscard]] bool model_stop_latched(std::uint32_t physical_address,
+                                        cpu::MemoryFault& fault) const noexcept;
+  void update_interrupt_line() noexcept;
 
   KirkDeviceConfig config_;
   cpu::CooperativeScheduler& scheduler_;
@@ -255,6 +326,18 @@ class KirkDevice final : public memory::MmioDevice, public cpu::SchedulerHooks {
   std::uint64_t next_transaction_id_{1U};
   std::optional<PendingCommand> pending_;
   std::optional<KirkTransactionReport> last_completed_;
+  memory::DeviceInterruptSink* interrupt_sink_{};
+  KirkAsyncStage async_stage_{KirkAsyncStage::Idle};
+  std::uint32_t arm_pattern_{};
+  bool arm_pattern_valid_{};
+  std::uint32_t last_completion_status_{};
+  bool interrupt_line_{};
+  // A scheduled completion has no fault channel (deliver_event is void and
+  // noexcept), so a rejected interrupt-sink update is latched here and reported
+  // on the next KIRK register access.
+  bool interrupt_sink_error_{};
+  std::uint32_t error_signal_{};
+  bool error_signal_valid_{};
 };
 
 }  // namespace psprecomp::devices

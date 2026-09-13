@@ -13,10 +13,15 @@
 
 namespace psprecomp::devices {
 namespace {
+// Complete CPU-visible register map: refs/uofw/src/kd/memlmd/memlmd_02.c:16-26
+// (names) with refs/uofw/include/common/hardware.h:61-95 (partial, bit values).
+constexpr std::uint32_t kRegisterError = 0x08U;
 constexpr std::uint32_t kRegisterStart = 0x0cU;
 constexpr std::uint32_t kRegisterCommand = 0x10U;
 constexpr std::uint32_t kRegisterResult = 0x14U;
 constexpr std::uint32_t kRegisterStatusPattern = 0x1cU;
+constexpr std::uint32_t kRegisterInitAsyncPattern = 0x20U;
+constexpr std::uint32_t kRegisterEndAsyncPattern = 0x24U;
 constexpr std::uint32_t kRegisterCommandEnd = 0x28U;
 constexpr std::uint32_t kRegisterSource = 0x2cU;
 constexpr std::uint32_t kRegisterDestination = 0x30U;
@@ -27,7 +32,17 @@ constexpr std::uint32_t kCommand11 = 11U;
 constexpr std::uint32_t kCommand15 = 15U;
 constexpr std::uint32_t kCommand17 = 17U;
 constexpr std::uint32_t kStartPhase1 = 1U;
-constexpr std::uint32_t kPhase1Finished = 1U;
+constexpr std::uint32_t kStartPhase2 = 2U;
+constexpr std::uint32_t kPhase1Finished = kKirkStatusPhase1Finish;
+// memlmd.c:2241 (`s5 = 51`) / memlmd_02.c:1089 arm 0x33 for phase 1;
+// memlmd.c:2289 (`s1 = 2`) / memlmd_02.c:1107 arm 2 for phase 2.
+constexpr std::uint32_t kArmPatternPhase1 = 0x33U;
+constexpr std::uint32_t kArmPatternPhase2 = 0x02U;
+constexpr std::uint32_t kErrorClearValue = 1U;
+constexpr const char* kUnsupportedRegisterWrite =
+    "unsupported KIRK MMIO register write";
+constexpr const char* kInterruptSinkRejected =
+    "KIRK interrupt output could not reach the INTC bank0 source latch";
 constexpr std::uint32_t kOperationSuccess = 0U;
 constexpr std::uint32_t kCommand8InputSize = 0xe4U;
 constexpr std::uint32_t kCommand8OutputSize = 0xd0U;
@@ -202,6 +217,12 @@ KirkDevice::KirkDevice(KirkDeviceConfig config,
           "KIRK command 15 captured profile requires success, positive latency and explicit provenance");
     }
   }
+  if (config_.async_interface.has_value() &&
+      (config_.async_interface->profile_identity.empty() ||
+       config_.async_interface->evidence_identity.empty())) {
+    throw std::invalid_argument(
+        "KIRK async interface profile requires profile and evidence identity");
+  }
 }
 
 void KirkDevice::bind_memory(memory::MachineMemory& memory) {
@@ -209,6 +230,25 @@ void KirkDevice::bind_memory(memory::MachineMemory& memory) {
     throw std::logic_error("KIRK device cannot be rebound to another MachineMemory");
   }
   memory_ = &memory;
+}
+
+void KirkDevice::bind_interrupt_sink(memory::DeviceInterruptSink& sink) {
+  if (!config_.async_interface.has_value()) {
+    throw std::logic_error(
+        "KIRK interrupt output requires the async interface profile");
+  }
+  if (interrupt_sink_ != nullptr && interrupt_sink_ != &sink) {
+    throw std::logic_error("KIRK device cannot be rebound to another interrupt sink");
+  }
+  interrupt_sink_ = &sink;
+}
+
+bool KirkDevice::interrupt_line_asserted() const noexcept {
+  return interrupt_line_;
+}
+
+bool KirkDevice::async_interface_enabled() const noexcept {
+  return config_.async_interface.has_value();
 }
 
 const KirkDeviceConfig& KirkDevice::config() const noexcept { return config_; }
@@ -257,6 +297,20 @@ KirkDeviceDiagnosticState KirkDevice::diagnostic_state() const noexcept {
   }
   state.command15_captured_seeded_state_identity =
       command15_captured_seeded_state_identity_;
+  state.async_interface_configured = config_.async_interface.has_value();
+  if (config_.async_interface.has_value()) {
+    const auto& async = *config_.async_interface;
+    state.async_profile_identity = async.profile_identity;
+    state.async_evidence_identity = async.evidence_identity;
+  }
+  state.async_stage = async_stage_;
+  state.arm_pattern_valid = arm_pattern_valid_;
+  state.arm_pattern = arm_pattern_;
+  state.last_completion_status = last_completion_status_;
+  state.interrupt_line_asserted = interrupt_line_;
+  state.interrupt_sink_bound = interrupt_sink_ != nullptr;
+  state.error_signal = error_signal_;
+  state.error_signal_valid = error_signal_valid_;
   return state;
 }
 
@@ -339,6 +393,7 @@ bool KirkDevice::read(const cpu::CpuState&, const std::uint32_t physical_address
     return reject(physical_address,
                   "KIRK is latched in a fatal host-model error", fault);
   }
+  if (!model_stop_latched(physical_address, fault)) return false;
   if (size != 4U) {
     return reject(physical_address, "KIRK MMIO accepts only 32-bit reads", fault);
   }
@@ -371,6 +426,7 @@ bool KirkDevice::write(const cpu::CpuState& state,
     return reject(physical_address,
                   "KIRK is latched in a fatal host-model error", fault);
   }
+  if (!model_stop_latched(physical_address, fault)) return false;
   if (size != 4U) {
     return reject(physical_address, "KIRK MMIO accepts only 32-bit writes", fault);
   }
@@ -402,24 +458,204 @@ bool KirkDevice::write(const cpu::CpuState& state,
       return true;
     case kRegisterStart:
       if (!can_accept_programming_write(physical_address, fault)) return false;
+      if (value == kStartPhase2) {
+        // memlmd.c:2288-2296 / memlmd_02.c:1105-1109 only take the phase-2
+        // branch when the completed status carried NEEDPHASE2. The dispatch
+        // shape is source-backed; what phase 2 computes is not modelled.
+        if (!async_interface_enabled()) {
+          return reject(physical_address, "unsupported KIRK start phase", fault);
+        }
+        if ((last_completion_status_ & kKirkStatusNeedPhase2) == 0U) {
+          return reject(physical_address,
+                        "KIRK phase 2 start requires a completed status with "
+                        "NEEDPHASE2 (0x10); the model never produces it "
+                        "(hardware capture required)",
+                        fault);
+        }
+        return reject(physical_address,
+                      "KIRK phase 2 computation is unmodelled (hardware capture "
+                      "required)",
+                      fault);
+      }
       if (value != kStartPhase1) {
         return reject(physical_address, "unsupported KIRK start phase", fault);
       }
-      return start_command(state, fault);
-    case kRegisterCommandEnd:
-      if (pending_.has_value()) {
-        return reject(physical_address, "KIRK ack while command is pending", fault);
+      if (!start_command(state, fault)) return false;
+      if (async_interface_enabled()) {
+        // HW-KIRK-ASYNC-IRQ-001 h14: every measured row sampled 0x1C == 0
+        // between the start write and the completion.
+        status_pattern_ = 0U;
+        result_valid_ = false;
+        update_interrupt_line();
+        if (async_stage_ == KirkAsyncStage::Armed) {
+          async_stage_ = KirkAsyncStage::Started;
+        }
       }
-      if (status_pattern_ != kPhase1Finished || value != status_pattern_) {
-        return reject(physical_address,
-                      "KIRK ack requires the completed phase pattern", fault);
-      }
-      status_pattern_ = 0U;
-      result_valid_ = false;
       return true;
+    case kRegisterError:
+      return write_error_register(physical_address, value, fault);
+    case kRegisterInitAsyncPattern:
+      return write_init_async_pattern(physical_address, value, fault);
+    case kRegisterEndAsyncPattern:
+      return write_end_async_pattern(physical_address, value, fault);
+    case kRegisterCommandEnd:
+      return write_command_end(physical_address, value, fault);
     default:
-      return reject(physical_address, "unsupported KIRK MMIO register write", fault);
+      return reject(physical_address, kUnsupportedRegisterWrite, fault);
   }
+}
+
+// Deferred fail-closed latch. A scheduled completion has no fault channel of
+// its own, so a rejected interrupt-sink update is reported on the next KIRK
+// register access. On every memlmd path that access is the immediately
+// following 0x1C status read (polling, memlmd.c:2126-2130) or 0x14 result read
+// (interrupt handler, memlmd_02.c:858).
+bool KirkDevice::model_stop_latched(const std::uint32_t physical_address,
+                                    cpu::MemoryFault& fault) const noexcept {
+  if (interrupt_sink_error_) {
+    return reject(physical_address, kInterruptSinkRejected, fault);
+  }
+  return true;
+}
+
+// KIRK_SET_INCOMPLETE_PROCESSING_ERROR, memlmd_02.c:16. Written only on failure
+// paths (memlmd_02.c:1053, :1100, :1119; memlmd.c:2318-2319, :2192-2194,
+// :2211-2213). The resume-path reset idiom at memlmd.c:1875-1883 writes it with
+// no completed command and then reads it back; neither is admitted here.
+bool KirkDevice::write_error_register(const std::uint32_t physical_address,
+                                      const std::uint32_t value,
+                                      cpu::MemoryFault& fault) {
+  if (!async_interface_enabled()) {
+    return reject(physical_address, kUnsupportedRegisterWrite, fault);
+  }
+  if (value != kErrorClearValue) {
+    return reject(physical_address,
+                  "KIRK incomplete-processing error register admits only the "
+                  "source-observed value 1",
+                  fault);
+  }
+  if (!last_completed_.has_value() || last_completed_->result == kOperationSuccess) {
+    return reject(physical_address,
+                  "KIRK error clear requires a completed command with a nonzero "
+                  "result",
+                  fault);
+  }
+  error_signal_ = value;
+  error_signal_valid_ = true;
+  return true;
+}
+
+// KIRK_SET_INIT_ASYNC_PROCESSING_PATTERN, memlmd_02.c:22. The firmware arms it
+// after command/source/destination and before the phase-1 start
+// (memlmd.c:2242-2252; memlmd_02.c:1085-1090), and again with 2 before a
+// phase-2 start (memlmd.c:2292-2296; memlmd_02.c:1106-1109).
+bool KirkDevice::write_init_async_pattern(const std::uint32_t physical_address,
+                                          const std::uint32_t value,
+                                          cpu::MemoryFault& fault) {
+  if (!async_interface_enabled()) {
+    return reject(physical_address, kUnsupportedRegisterWrite, fault);
+  }
+  if (!can_accept_programming_write(physical_address, fault)) return false;
+  if (async_stage_ != KirkAsyncStage::Idle || arm_pattern_valid_) {
+    return reject(physical_address,
+                  "KIRK init async processing pattern requires an idle, unarmed "
+                  "command interface",
+                  fault);
+  }
+  if (value != kArmPatternPhase1 && value != kArmPatternPhase2) {
+    return reject(physical_address,
+                  "KIRK init async processing pattern admits only the "
+                  "source-observed 0x33 and 2",
+                  fault);
+  }
+  arm_pattern_ = value;
+  arm_pattern_valid_ = true;
+  async_stage_ = KirkAsyncStage::Armed;
+  update_interrupt_line();
+  return true;
+}
+
+// KIRK_SET_END_ASYNC_PROCESSING_PATTERN, memlmd_02.c:23. Written only after the
+// wait returns, with the same word that was armed (memlmd.c:2263-2265,
+// :2307-2309; memlmd_02.c:1097, :1113). By then the interrupt handler has
+// already read the result and status and acknowledged through 0x28
+// (memlmd_02.c:858-861).
+bool KirkDevice::write_end_async_pattern(const std::uint32_t physical_address,
+                                         const std::uint32_t value,
+                                         cpu::MemoryFault& fault) {
+  if (!async_interface_enabled()) {
+    return reject(physical_address, kUnsupportedRegisterWrite, fault);
+  }
+  if (pending_.has_value()) {
+    return reject(physical_address,
+                  "KIRK end async processing pattern while a command is pending",
+                  fault);
+  }
+  if (async_stage_ != KirkAsyncStage::Acknowledged || !arm_pattern_valid_) {
+    return reject(physical_address,
+                  "KIRK end async processing pattern requires a completed and "
+                  "acknowledged asynchronous command",
+                  fault);
+  }
+  if (value != arm_pattern_) {
+    return reject(physical_address,
+                  "KIRK end async processing pattern must repeat the armed "
+                  "pattern",
+                  fault);
+  }
+  // Measured as inert: with the status already acknowledged, writing 0x33, 0 or
+  // 1 to 0x24 left the status, the INTC pending bits and Cause unchanged. The
+  // model keeps the source-backed order and value check and treats the write as
+  // the point where the interface returns to idle.
+  arm_pattern_ = 0U;
+  arm_pattern_valid_ = false;
+  async_stage_ = KirkAsyncStage::Idle;
+  update_interrupt_line();
+  return true;
+}
+
+// KIRK_SET_END_PROCESSING_PATTERN, memlmd_02.c:24. Written with the word just
+// read from the status register on every exit path of the 01g polling helper
+// (memlmd.c:2144-2149) and from the interrupt handler (memlmd_02.c:858-861;
+// memlmd.c:1771-1783).
+bool KirkDevice::write_command_end(const std::uint32_t physical_address,
+                                   const std::uint32_t value,
+                                   cpu::MemoryFault& fault) {
+  if (pending_.has_value()) {
+    return reject(physical_address, "KIRK ack while command is pending", fault);
+  }
+  if (!async_interface_enabled()) {
+    if (status_pattern_ != kPhase1Finished || value != status_pattern_) {
+      return reject(physical_address,
+                    "KIRK ack requires the completed phase pattern", fault);
+    }
+    status_pattern_ = 0U;
+    result_valid_ = false;
+    return true;
+  }
+  // HW-KIRK-ASYNC-IRQ-001 Q7: the acknowledgement is bitwise. Writing 0x10
+  // while the status is 0x01 left the status at 0x01 and the INTC bit 24
+  // pending; writing the status back, or the superset 0x33, cleared both. The
+  // "ack requires an exact match" reading is disproved.
+  if (status_pattern_ == 0U) {
+    return reject(physical_address,
+                  "KIRK ack requires the completed phase pattern", fault);
+  }
+  if (value == 0U) {
+    return reject(physical_address,
+                  "KIRK ack requires a nonzero acknowledgement mask", fault);
+  }
+  status_pattern_ &= ~value;
+  if (status_pattern_ == 0U) {
+    result_valid_ = false;
+    if (async_stage_ == KirkAsyncStage::Completed) {
+      async_stage_ = KirkAsyncStage::Acknowledged;
+    }
+  }
+  // The line follows the same predicate after every acknowledgement, so a
+  // non-overlapping mask leaves it asserted and a clearing one drops it.
+  update_interrupt_line();
+  return true;
 }
 
 bool KirkDevice::start_command(const cpu::CpuState& state,
@@ -854,10 +1090,44 @@ void KirkDevice::complete_pending_command() noexcept {
     result_valid_ = true;
     status_pattern_ = kPhase1Finished;
     pending_.reset();
+    if (async_interface_enabled()) {
+      last_completion_status_ = status_pattern_;
+      if (async_stage_ == KirkAsyncStage::Started) {
+        async_stage_ = KirkAsyncStage::Completed;
+      }
+      update_interrupt_line();
+    }
   } else {
     fatal_model_error_ = true;
     fatal_model_error_code_ = static_cast<std::uint32_t>(fault.kind) + 1U;
   }
+}
+
+// HW-KIRK-ASYNC-IRQ-001 Q1. IRQ 24 is asserted exactly when
+// (status & init-async-processing-pattern) != 0, measured across four armed
+// shapes: 0x33 asserts, 0x01 asserts, 0x00 does not, and the polled shape that
+// never writes 0x20 does not. The predicate is level-like — it is re-evaluated
+// after every 0x28 write, so an acknowledgement that clears no overlapping bit
+// leaves the line up. This also resolves Q8: 01g's polling helper
+// (memlmd.c:2082-2204) never arms 0x20, so the InitSys self-test raises no
+// interrupt and PSPRecomp's earlier polled KIRK jobs did not silently diverge.
+void KirkDevice::update_interrupt_line() noexcept {
+  const bool desired =
+      arm_pattern_valid_ && (status_pattern_ & arm_pattern_) != 0U;
+  if (desired == interrupt_line_) return;
+  if (interrupt_sink_ != nullptr) {
+    cpu::MemoryFault fault;
+    const bool ok =
+        desired ? interrupt_sink_->assert_interrupt_source(
+                      kKirkInterruptBank, kKirkInterruptSourceBit, fault)
+                : interrupt_sink_->acknowledge_interrupt_source(
+                      kKirkInterruptBank, kKirkInterruptSourceBit, fault);
+    if (!ok) {
+      interrupt_sink_error_ = true;
+      return;
+    }
+  }
+  interrupt_line_ = desired;
 }
 
 std::vector<std::uint8_t> KirkDevice::checkpoint() const {
@@ -964,6 +1234,26 @@ std::vector<std::uint8_t> KirkDevice::checkpoint() const {
     append_string(output, last_completed_->captured_profile_identity);
     append_string(output, last_completed_->captured_evidence_identity);
     append_string(output, last_completed_->captured_seeded_state_identity);
+  }
+  // Appended only when the opt-in async interface profile is configured, so a
+  // run without it serializes byte-for-byte what it serialized before the async
+  // model existed. Without the profile none of this state can change: 0x20,
+  // 0x24 and 0x08 reject, no interrupt line exists, and the stage never leaves
+  // Idle.
+  if (config_.async_interface.has_value()) {
+    const auto& async = *config_.async_interface;
+    output.insert(output.end(), {'K', 'I', 'R', 'K', 'A', 'S', 'Y', '2'});
+    append_string(output, async.profile_identity);
+    append_string(output, async.evidence_identity);
+    append_u8(output, static_cast<std::uint8_t>(async_stage_));
+    append_u8(output, arm_pattern_valid_ ? 1U : 0U);
+    append_u32(output, arm_pattern_);
+    append_u32(output, last_completion_status_);
+    append_u8(output, interrupt_line_ ? 1U : 0U);
+    append_u8(output, interrupt_sink_ != nullptr ? 1U : 0U);
+    append_u8(output, interrupt_sink_error_ ? 1U : 0U);
+    append_u8(output, error_signal_valid_ ? 1U : 0U);
+    append_u32(output, error_signal_);
   }
   return output;
 }

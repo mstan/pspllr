@@ -29,7 +29,7 @@ Its central finding: no further module boundary lies between the current stop
 and the Step 7 delivery gates. The first canonical interrupt is KIRK IRQ 24
 inside `sceMemlmd.module_start`, not a timer or vblank, and memlmd blocks on an
 event flag that only that interrupt's handler releases. The dependency queue is
-five groups: A KIRK async interface + IRQ output (`beads-tud.25.8`, blocking),
+five groups: A KIRK async interface + IRQ output (`beads-tud.25.8`, **resolved 2026-09-12**),
 B INTC pending/dispatch, delivery and return (`beads-tud.23.3`, passes Step 7
 gates 2 and 4), C SystemTime guest clock read (`beads-tud.23.4`, gate 3),
 D `0xBC200000` CPU/bus frequency device (`beads-tud.25.9`), E remaining cache
@@ -63,19 +63,30 @@ Step 6 is complete. Step 7 retains the reached firmware-owned CP0/INTC state,
 SystemTime startup writes and all four qualified SysTimer initialization prefixes.
 It has not yet delivered or returned from an interrupt in canonical emulation.
 
-**Current stop:** memlmd at PC `0x88059678`, instruction `0xac350020`
-(`SW s5,0x20(at)`), storing to KIRK MMIO `0xbde00020` as part of the command-8
-unsign start sequence over the A00 scratch (`kirk_runtime.programmed` = command
-8, source/destination `0x1fc00a00`). Two runs retire **20,647,459 instructions /
-21,206,065 cycles** with **73 KIRK jobs** and byte-identical report SHA-256
-`89f4e1838f078e4598a2d0d3d4ce15d355239748476a22c5dc3e4efeac1bc47b`.
-[Integration and command](docs/reference-results/CACHE1B-BFC-INTEGRATION-20260912.json).
-The profile-off control still stops at the CACHE1B word (`0x88000960`,
-20,647,417 instructions); its report differs from the prior canonical record
-only in the amended `cache1b_evidence` tail. The previous stop is preserved in
-[MEMLMD-SCRATCH-INTEGRATION-20260911.json](docs/reference-results/MEMLMD-SCRATCH-INTEGRATION-20260911.json).
-This stop is a Step 9 device dependency: KIRK register `0x20` as memlmd's
-command-8 path uses it.
+**Current stop:** the first canonical guest interrupt. With group A admitted
+(`psp-1000-hw-kirk-async-irq-20260912`), memlmd's command-8 job completes and
+KIRK asserts INTC bank-0 bit 24; when `sceKernelCpuResumeIntrWithSync` re-enables
+the latch at PC `0x88025e7c` the runtime stops with
+`guest_interrupt_delivery_required` (pending `0x01000000` & enable `0x01c80000`).
+Two runs retire **20,647,468 instructions / 21,206,074 cycles** with **74 KIRK
+jobs** and byte-identical report SHA-256
+`7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11`.
+[Integration and command](docs/reference-results/KIRK-ASYNC-IRQ-INTEGRATION-20260912.json).
+The profile-off control still stops at the KIRK `0xbde00020` store (`0x88059678`,
+20,647,459 instructions, SHA `89f4e183…`), preserved in
+[CACHE1B-BFC-INTEGRATION-20260912.json](docs/reference-results/CACHE1B-BFC-INTEGRATION-20260912.json).
+This stop is Step 7 group B (`beads-tud.23.3`): INTC pending/dispatch, guest
+handler entry through the real COP0 exception path, and `eret` return.
+
+**Group A resolved (2026-09-12, `beads-tud.25.8`).** Three probe runs on the
+PSP-1000 ([record](docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md))
+established: start clears KIRK status; completion sets `0x01`; IRQ 24 asserts
+iff `(status & arm pattern at 0x20) != 0` (arm `0x33`/`0x01` assert, arm `0`
+and the polled no-arm path do not, so memlmd's InitSys self-test raised no
+interrupt); the `0x28` acknowledge is a bitwise clear that drops the line; and
+the KIRK register block is clock-gated by sysreg `0xBC100050` bit 7 (memlmd
+wraps every command in that RMW). The runtime models the block ungated because
+the reboot-era clock state is unmeasured (`HW-KIRK-BUSCLOCK-001`).
 
 `beads-tud.25.7` is complete: the source-backed A00..B63 scratch range now
 tracks byte knownness. Guest/device writes initialize bytes; unknown reads
@@ -151,10 +162,13 @@ Step 7's three open gates cannot pass until the canonical boot reaches
 InterruptMan's interrupt enable and a real timer delivery; every stop between
 here and there is a device or cache dependency owned by Step 9. Work the
 enumerated queue in `docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md`
-by device group, not by individual stop: build source-backed device-level
-models (starting with the KIRK register set as memlmd's command-8 path uses
-it), batch the hardware captures each group needs, and only then integrate
-timer source/mask/acknowledgement and guest delivery/return. Keep the MTIC /
+by device group, not by individual stop. Group A (KIRK) is done. Group B is
+next: a source-backed INTC pending/dispatch model (uofw `interruptman/start.S`
+and Jpcsp agree on the bank layout), `Cause.IP2` from INTC pending & enable,
+entry at `EBase` through the real COP0 exception path, the interrupt-stack
+`CACHE 0x18` operand class, memlmd's handler, and `eret`; it passes Step 7
+gates 2 and 4 if the canonical replay delivers and returns from KIRK IRQ 24.
+Resolve or explicitly condition on `beads-tud.23.2` first. Keep the MTIC /
 Status.IE question (`beads-tud.23.2`) explicit. Hardware captures alone do not
 complete the remaining three Step 7 gates.
 
@@ -177,7 +191,7 @@ complete the remaining three Step 7 gates.
    corresponding SYSTIMER1, SYSTIMER2 and SYSTIMER3 write/read profiles are now
    hardware-qualified and accepted in the repeated root29 replay. The low-I/O
    sysreg `0xbc100050` now has a source-bounded retained-storage model; the
-   scratch extent dependency (`beads-tud.25.7`), the exact captured command-15 transaction and the CACHE1B BFC scratch operand (`beads-tud.23.1`) are resolved. The next reached dependency is the KIRK MMIO register write at `0xbde00020` in memlmd's command-8 start path.
+   scratch extent dependency (`beads-tud.25.7`), the exact captured command-15 transaction and the CACHE1B BFC scratch operand (`beads-tud.23.1`) are resolved. The KIRK asynchronous interface (`beads-tud.25.8`) is hardware-qualified; the next reached dependency is guest interrupt delivery itself (`beads-tud.23.3`).
    Do not generalize
    timer evidence across instances without source and hardware evidence. The
    `tools/psp/systimer_delivery_probe` payload v4 now measures the available,

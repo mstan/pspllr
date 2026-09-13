@@ -33,6 +33,8 @@ param(
     [string]$Cache1bProfile = "",
     [ValidateSet("", "psp-1000-hw-cache1b-bfc-miss-20260912")]
     [string]$Cache1bBfcProfile = "",
+    [ValidateSet("", "psp-1000-hw-kirk-async-irq-20260912")]
+    [string]$KirkAsyncProfile = "",
     [ValidateSet("", "exceptionman-01g-nmi-init-ack-v1")]
     [string]$NmiInitProfile = "",
     [ValidateSet("", "memlmd-01g-bus-clock-storage-v1")]
@@ -193,6 +195,12 @@ if (-not [string]::IsNullOrWhiteSpace($Cache1bBfcProfile)) {
         throw "Cache1bBfcProfile requires Cache1bProfile."
     }
     $argsList += @("--cache1b-bfc-profile", $Cache1bBfcProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($KirkAsyncProfile)) {
+    if ([string]::IsNullOrWhiteSpace($IntcInitProfile)) {
+        throw "KirkAsyncProfile requires IntcInitProfile."
+    }
+    $argsList += @("--kirk-async-profile", $KirkAsyncProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($NmiInitProfile)) {
     $argsList += @("--nmi-init-profile", $NmiInitProfile)

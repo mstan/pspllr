@@ -1,0 +1,66 @@
+{
+  "schema": "psprecomp.kirk-async-irq.integration.v1",
+  "date": "2026-09-12",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_dirty": true,
+  "note": "validation performed before the implementation commit; runtime hash below identifies the binary used by the orchestrator's verification replays",
+  "hardware_record": "docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md",
+  "hardware_raw_sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec",
+  "probe_prx_sha256": "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c",
+  "profile": "psp-1000-hw-kirk-async-irq-20260912",
+  "handoff": {
+    "path": "build-step7-review/boot-kirk-async-hw-01/handoff.txt",
+    "sha256": "b6701186fccfb4d4571c4885a87a420d35a1fe5ad1bc2c7371dbfe9e15cace9c",
+    "derivation": "build-step7-review/boot-cache1b-bfc-01/handoff.txt plus one line: kirk_async_profile \"psp-1000-hw-kirk-async-irq-20260912\""
+  },
+  "reports": [
+    {
+      "path": "build-step7-review/boot-kirk-async-hw-01/last_run_report.json",
+      "sha256": "7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11"
+    },
+    {
+      "path": "build-step7-review/boot-kirk-async-hw-02/last_run_report.json",
+      "sha256": "7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11"
+    }
+  ],
+  "retired_instructions": 20647468,
+  "cycles": 21206074,
+  "completed_kirk_jobs": 74,
+  "admitted_sequence": "memlmd SemaphoreAsync command 8: 0xBDE00010=8, 0x2C/0x30=0x1fc00a00, 0xBDE00020=0x33 at PC 0x88059678, 0xBDE0000C=1 at PC 0x88059684; completion sets status 0x01 and asserts INTC bank-0 bit 24 because (status & arm pattern) != 0",
+  "next_failure": {
+    "pc": "0x88025e7c",
+    "cycle": 21206074,
+    "access": "interrupt",
+    "address": "0xbc300000",
+    "stop_reason": "guest_interrupt_delivery_required",
+    "detail": "guest interrupt delivery required: INTC bank0 pending 0x01000000 & enable 0x01c80000 = 0x01000000; delivery unsupported (beads-tud.23.3)",
+    "context": "sceKernelCpuResumeIntrWithSync re-enables the latch with the KIRK interrupt pending and enabled; the first canonical guest interrupt is KIRK IRQ 24 inside sceMemlmd.module_start; owned by Step 7 group B"
+  },
+  "profile_off": {
+    "path": "build-step7-review/boot-kirk-async-hw-off-01/last_run_report.json",
+    "sha256": "89f4e1838f078e4598a2d0d3d4ce15d355239748476a22c5dc3e4efeac1bc47b",
+    "retired_instructions": 20647459,
+    "next_failure": {
+      "pc": "0x88059678",
+      "word": "0xac350020",
+      "access": "store",
+      "address": "0xbde00020",
+      "detail": "unsupported KIRK MMIO register write"
+    }
+  },
+  "validation": [
+    "ninja full build with purity and stubs policy gates",
+    "ctest: kirk-device, kirk-sha1/ecdsa/static/private/personalization, boot-peripherals, machine-memory, boot-runtime, boot-layout-derivation, eight exceptionman-control frontier tests, cache26 frontier, source-policy stubs/purity/self-test (agent run) and orchestrator rerun",
+    "two profile-on replays byte-identical; profile-off control preserves the prior stop byte-for-byte",
+    "two stale frontier evidence assertions (control8 clause from 9c96cf5; cache1b evidence tail from d9c145a) synced to the runtime literals"
+  ],
+  "limits": [
+    "hardware measured SHA-1 command 0x0B; command 8 uses the same register interface (memlmd single code path) as a stated inference",
+    "hardware measured with the CPU latch suspended: INTC pending and Cause.IP2 only; guest delivery is not measured or modelled (group B)",
+    "phase 2, NEEDPHASE2 and error status bits remain unmeasured and rejected",
+    "KIRK block is clock-gated by sysreg 0xBC100050 bit 7 on hardware; the model stays ungated because the reboot-era clock state is unmeasured (HW-KIRK-BUSCLOCK-001)",
+    "passes no Step 7 gate; Step 9 gate count unchanged"
+  ],
+  "command": "& .\\build-step7-review\\runtime\\psp-runtime.exe --handoff build-step7-review/boot-kirk-async-hw-01/handoff.txt --output-dir build-step7-review/boot-kirk-async-hw-replay --budget 30000000",
+  "runtime_sha256": "1ed40cf7397414774615ddecf2853b472e0b25558ba4487114cb0ecaa46ec79b"
+}

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "device_interrupt_sink.hpp"
 #include "mmio_device.hpp"
 
 #include <array>
@@ -26,7 +27,18 @@ enum class BootInterruptControllerProfile : std::uint8_t {
 // source bit and clear it through an explicit acknowledgement scaffold. It does
 // not claim reset values, reserved-bit readback, partial masks, interrupt
 // delivery, or other INTC registers.
-class BootInterruptController final : public MmioDevice {
+//
+// memlmd's KIRK interrupt is source-pinned to interrupt 24
+// (refs/uofw/src/kd/memlmd/memlmd_02.c:34 `#define KIRK_INTERRUPT 0x18`;
+// registered and enabled in InitSys at memlmd_02.c:959-962, memlmd.c:1884-1885),
+// and the recorded reference trace reads `0x01000000` back from bank 0 at the
+// dispatcher (BOOT-GAP-ENUMERATION-20260912.md section 2.2). This endpoint
+// retains bank-0 bit 24 in the same raw-pending latch as SYSTIMER0, so a
+// device-level interrupt output has somewhere to land. Reading the pending
+// banks back (`0xBC300000/04/10/14/20/24`) is a separate admission and is still
+// rejected here.
+class BootInterruptController final : public MmioDevice,
+                                      public DeviceInterruptSink {
  public:
   explicit BootInterruptController(
       const BootInterruptControllerProfile profile =
@@ -95,6 +107,46 @@ class BootInterruptController final : public MmioDevice {
     pending_valid_[0] = true;
     fault = {};
     return true;
+  }
+
+  // DeviceInterruptSink. Fail-closed for every bank and source bit this
+  // endpoint does not model; the admitted set is exactly bank 0 bit 15
+  // (SYSTIMER0) and bank 0 bit 24 (memlmd KIRK).
+  [[nodiscard]] bool assert_interrupt_source(
+      const std::size_t bank, const std::uint32_t source_bit,
+      cpu::MemoryFault& fault) noexcept override {
+    if (!modelled_source(bank, source_bit, kBank0PendingReadOffset, fault)) {
+      return false;
+    }
+    pending_masks_[bank] |= source_bit;
+    pending_valid_[bank] = true;
+    fault = {};
+    return true;
+  }
+
+  [[nodiscard]] bool acknowledge_interrupt_source(
+      const std::size_t bank, const std::uint32_t source_bit,
+      cpu::MemoryFault& fault) noexcept override {
+    if (!modelled_source(bank, source_bit, kBank0PendingAckOffset, fault)) {
+      return false;
+    }
+    if ((pending_masks_[bank] & source_bit) == 0U) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + kBank0PendingAckOffset,
+               "INTC source acknowledgement requires its pending source bit"};
+      return false;
+    }
+    pending_masks_[bank] &= ~source_bit;
+    pending_valid_[bank] = true;
+    fault = {};
+    return true;
+  }
+
+  [[nodiscard]] std::uint32_t masked_pending(
+      const std::size_t bank) const noexcept override {
+    if (bank >= kRegisterCount) return 0U;
+    if (!pending_valid_[bank] || !enabled_valid_[bank]) return 0U;
+    return pending_masks_[bank] & enabled_masks_[bank];
   }
 
   bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
@@ -176,6 +228,20 @@ class BootInterruptController final : public MmioDevice {
            (enabled_masks_[0] & kSystimer0PendingSourceBit) != 0U;
   }
 
+  [[nodiscard]] bool kirk_pending_source() const noexcept {
+    return pending_valid_[0] &&
+           (pending_masks_[0] & kKirkPendingSourceBit) != 0U;
+  }
+
+  [[nodiscard]] bool kirk_delivery_candidate() const noexcept {
+    return kirk_pending_source() && enabled_valid_[0] &&
+           (enabled_masks_[0] & kKirkPendingSourceBit) != 0U;
+  }
+
+  static constexpr std::uint32_t kirk_pending_source_bit() noexcept {
+    return kKirkPendingSourceBit;
+  }
+
   [[nodiscard]] std::vector<std::uint8_t> checkpoint() const override {
     std::vector<std::uint8_t> bytes;
     bytes.insert(bytes.end(), {'I', 'N', 'T', 'C', 'T', 'R', 'L'});
@@ -204,10 +270,39 @@ class BootInterruptController final : public MmioDevice {
   static constexpr std::uint32_t kBank0PendingAckOffset = 0x00U;
   static constexpr std::uint32_t kBank0PendingReadOffset = 0x04U;
   static constexpr std::uint32_t kSystimer0PendingSourceBit = 1U << 15U;
+  // memlmd_02.c:34 `#define KIRK_INTERRUPT 0x18` (= 24).
+  static constexpr std::uint32_t kKirkPendingSourceBit = 1U << 24U;
+  static constexpr std::uint32_t kModelledPendingSourceMask =
+      kSystimer0PendingSourceBit | kKirkPendingSourceBit;
   // uOFW sub_10A8 restores bank 0 as its guest-held state OR 0x2000000f.
   // The canonical path has observed the guest-held bits in 4..24.
   static constexpr std::uint32_t kBank0EnableRequiredBits = 0x2000000fU;
   static constexpr std::uint32_t kBank0EnableVariableMask = 0x01fffff0U;
+
+  bool modelled_source(const std::size_t bank, const std::uint32_t source_bit,
+                       const std::uint32_t fault_offset,
+                       cpu::MemoryFault& fault) const noexcept {
+    if (profile_ != BootInterruptControllerProfile::InterruptManInit01g) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + fault_offset,
+               "InterruptMan INTC init profile is not enabled"};
+      return false;
+    }
+    if (bank != 0U || source_bit == 0U ||
+        (source_bit & ~kModelledPendingSourceMask) != 0U) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + fault_offset,
+               "unmodelled INTC bank or interrupt source bit"};
+      return false;
+    }
+    if (!bank_valid_[bank] || !enabled_valid_[bank]) {
+      fault = {cpu::MemoryFaultKind::BusError,
+               kInterruptControllerPhysicalBase + fault_offset,
+               "INTC source latch requires known bank initialization"};
+      return false;
+    }
+    return true;
+  }
 
   static bool is_reached_register(const std::uint32_t physical_address) noexcept {
     for (const auto offset : kRegisterOffsets) {

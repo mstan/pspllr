@@ -90,6 +90,38 @@ CACHE1B_BFC_EVIDENCE = (
     "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md; no claim is made for other BFC operands, for a resident BFC line, "
     "or for boot-data scratch byte knownness"
 )
+KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
+KIRK_ASYNC_RAW_SHA256 = "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
+KIRK_ASYNC_PRX_SHA256 = "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
+KIRK_ASYNC_EVIDENCE = (
+    "HW-KIRK-ASYNC-IRQ-001; record docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md; raw SHA256 "
+    "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec; probe PRX SHA256 "
+    "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c; PSP-1000 6.60 ME Main kernel, "
+    "interrupt latch suspended, KIRK bus clock enabled through 0xBC100050 |= 0x80, 12 rows, zero "
+    "anomalies, unambiguous completion timing, all 17 hypotheses true, clean unload with identical "
+    "preflight/postflight meminfo and modlist. Measured: writing 1 to 0xBDE0000C clears 0xBDE0001C to 0 "
+    "until completion, which publishes status 0x01 (PHASE1_FINISH) and result 0; INTC bank-0 raw and "
+    "masked pending bit 24 with Cause.IP2 (Cause 0x90000420) assert at completion exactly when (status & "
+    "0xBDE00020 arm pattern) != 0 (arm 0x33 asserts, arm 0x01 asserts, arm 0x00 does not, and the polled "
+    "shape that never writes 0x20 does not); 0xBDE00028 is a bitwise clear (status &= ~written) with the "
+    "line following the same predicate - writing 0x10 while the status is 0x01 left status 0x01 and the "
+    "pending bit set, then writing 0x01 cleared both, and writing the superset 0x33 cleared both; "
+    "0xBDE00024 after the acknowledgement was inert for 0x33, 0 and 1. This disproves the exact-match "
+    "acknowledgement reading and resolves BOOT-GAP-ENUMERATION-20260912.md Q1, Q7 and Q8: the polled "
+    "InitSys self-test raises no interrupt, so the earlier polled KIRK jobs did not silently diverge. "
+    "Register names are refs/uofw/src/kd/memlmd/memlmd_02.c:16-26, the 01g control flow is "
+    "memlmd.c:2206-2333 (async) and memlmd.c:2082-2204 (polling, which acknowledges on every exit path), "
+    "status bits are refs/uofw/include/common/hardware.h:88-90 and the interrupt source is memlmd_02.c:34"
+    " KIRK_INTERRUPT 0x18. Limits: the capture used SHA-1 command 0x0B with a 64-byte input and verified "
+    "digest; applying the same semantics to command 8 is an explicit same-interface generalization, "
+    "inferred from memlmd driving every command through one register sequence (memlmd.c:2206-2333 takes "
+    "the command only as an argument), not measured per command. Phase-2 computation, the 0x1C error bits"
+    " 0x20/0x22 and the 0x08 readback remain unmodelled. The same session measured that the whole KIRK "
+    "block is clock-gated by 0xBC100050 bit 7 (with the clock off, writes are inert and reads return "
+    "latched values; the register read 0x0000DE1D at idle and 0x0000DE9D with the KIRK bit set, restored "
+    "exactly), but this model still treats the block as ungated because the reboot-era clock state is "
+    "unmeasured - HW-KIRK-BUSCLOCK-001"
+)
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 COUNT_CLOCK_PROFILE_EVIDENCE = (
@@ -903,6 +935,11 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         raise ValueError("unsupported CACHE1B boot-data scratch miss profile")
     if cache1b_bfc_profile is not None and cache1b_profile is None:
         raise ValueError("--cache1b-bfc-profile requires --cache1b-profile")
+    kirk_async_profile = getattr(args, "kirk_async_profile", None)
+    if kirk_async_profile not in (None, KIRK_ASYNC_PROFILE):
+        raise ValueError("unsupported KIRK async interface profile")
+    if kirk_async_profile is not None and intc_init_profile is None:
+        raise ValueError("--kirk-async-profile requires --intc-init-profile")
     if intc_init_profile is not None and (
             args.recipe != "reboot-producer" or args.module_input != "personalized" or
             ram_configuration is None):
@@ -1060,6 +1097,16 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record["cache1b_bfc_raw_sha256"] = CACHE1B_BFC_RAW_SHA256
         record["cache1b_bfc_prx_sha256"] = CACHE1B_BFC_PRX_SHA256
         record["cache1b_bfc_evidence"] = CACHE1B_BFC_EVIDENCE
+        write_json(evidence_path, record)
+    if kirk_async_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"kirk_async_profile {wire_string(kirk_async_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["kirk_async_profile"] = kirk_async_profile
+        record["kirk_async_raw_sha256"] = KIRK_ASYNC_RAW_SHA256
+        record["kirk_async_prx_sha256"] = KIRK_ASYNC_PRX_SHA256
+        record["kirk_async_evidence"] = KIRK_ASYNC_EVIDENCE
         write_json(evidence_path, record)
     if nmi_init_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1316,6 +1363,8 @@ def main() -> int:
                         help="opt in to measured Main K0 CACHE1B containing-line writeback-invalidate")
     parser.add_argument("--cache1b-bfc-profile", choices=[CACHE1B_BFC_PROFILE],
                         help="opt in to the measured CACHE1B checked-miss class for staged memlmd A00 boot-data scratch lines; requires --cache1b-profile")
+    parser.add_argument("--kirk-async-profile", choices=[KIRK_ASYNC_PROFILE],
+                        help="opt in to the measured memlmd asynchronous KIRK command interface and its IRQ 24 output; requires --intc-init-profile")
     parser.add_argument("--nmi-init-profile", choices=[NMI_INIT_PROFILE],
                         help="opt in to source-compatible ExceptionMan NMI clear-all initialization")
     parser.add_argument("--bus-clock-profile", choices=[BUS_CLOCK_PROFILE],
@@ -1444,6 +1493,10 @@ def main() -> int:
         if "cache1b_bfc_profile" in evidence:
             for key in ("cache1b_bfc_profile", "cache1b_bfc_raw_sha256",
                         "cache1b_bfc_prx_sha256", "cache1b_bfc_evidence"):
+                run_identity[key] = evidence[key]
+        if "kirk_async_profile" in evidence:
+            for key in ("kirk_async_profile", "kirk_async_raw_sha256",
+                        "kirk_async_prx_sha256", "kirk_async_evidence"):
                 run_identity[key] = evidence[key]
         if "nmi_init_profile" in evidence:
             for key in ("nmi_init_profile", "nmi_init_evidence"):

@@ -1,0 +1,699 @@
+{
+  "schema": "psprecomp.hardware-kirk-async-irq-root-review.v1",
+  "identity": "HW-KIRK-ASYNC-IRQ-20260912",
+  "register_entry": "HW-KIRK-ASYNC-IRQ-001",
+  "owning_issue": "beads-tud.25.8",
+  "capture_package": "../psp-probe-host/step7-20260912-01",
+  "raw_sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec",
+  "raw_size": 10304,
+  "normalized_sha256": "45637e1fa755f1d668cec5c4b29e23d51851ba098f5a85ea28b8b31638085697",
+  "module_uid": "0x04083F5F",
+  "module_name": "pspkirkasyncirq",
+  "module_base": "0x88230900",
+  "record_address": "0x88232540",
+  "critical_leaf": {
+    "start": "0x882313CC",
+    "end": "0x88231F24"
+  },
+  "linked_leaf": {
+    "address": "0x00000ACC",
+    "word_count": 726,
+    "sha256": "108d34c6dfa72773601df8947bf491bcce6ad2df901437aa3a5dfe0f90728322",
+    "sequence_words_sha256": "5df1478115a262063a4c1cd4fa03d3fd634f29a2fba5b4f2a053533f2f833850",
+    "registers": {
+      "entry_latch": "$t5",
+      "intc_base": "$t2",
+      "kirk_base": "$t1",
+      "row_pointer": "$t0",
+      "saved_ra": "$t9",
+      "sysreg_base": "$t7"
+    },
+    "mmio_store_addresses": [
+      "0xBC100050",
+      "0xBDE0000C",
+      "0xBDE00010",
+      "0xBDE00020",
+      "0xBDE00024",
+      "0xBDE00028",
+      "0xBDE0002C",
+      "0xBDE00030"
+    ],
+    "mmio_load_addresses": [
+      "0xBC100050",
+      "0xBC300000",
+      "0xBC300004",
+      "0xBDE00014",
+      "0xBDE0001C"
+    ],
+    "mmio_store_site_counts": {
+      "0xBC100050": 2,
+      "0xBDE0000C": 1,
+      "0xBDE00010": 1,
+      "0xBDE00020": 1,
+      "0xBDE00024": 1,
+      "0xBDE00028": 3,
+      "0xBDE0002C": 1,
+      "0xBDE00030": 1
+    },
+    "intc_stores": 0,
+    "busclock_window": {
+      "enable_readback_index": 65,
+      "enable_store_index": 60,
+      "intc_loads_after_restore": 2,
+      "kirk_accesses_inside": 32,
+      "kirk_loads_after_restore": 2,
+      "restore_readback_index": 658,
+      "restore_store_index": 656,
+      "save_read_index": 56
+    },
+    "latch_window": {
+      "restore_index": 674,
+      "suspend_index": 30
+    },
+    "mtc0_anywhere": false,
+    "cache_op_in_leaf": false,
+    "ll_sc_anywhere": false,
+    "call_in_leaf": false
+  },
+  "buffers": {
+    "buffer_base": "0x88232380",
+    "buffer_size": "0x000001C0",
+    "src_guard_pre_base": "0x88232380",
+    "src_data_base": "0x882323C0",
+    "src_data_phys": "0x082323C0",
+    "src_guard_post_base": "0x88232440",
+    "dst_guard_pre_base": "0x88232480",
+    "dst_data_base": "0x882324C0",
+    "dst_data_phys": "0x082324C0",
+    "dst_guard_post_base": "0x88232500",
+    "input_bytes": 64,
+    "input_total_bytes": 68,
+    "addresses_programmed_to_kirk": "physical, 0x1FFFFFFF-masked, matching memlmd_02.c:1023-1024 and :1084-1085"
+  },
+  "device_registers": {
+    "kirk_base": "0xBDE00000",
+    "intc_base": "0xBC300000",
+    "sysreg_busclock_addr": "0xBC100050",
+    "busclock_kirk_bit": "0x00000080",
+    "kirk_irq": 24,
+    "kirk_irq_bit": "0x01000000",
+    "kirk_command": 11,
+    "expected_config": "0x00000480"
+  },
+  "manifest": {
+    "elf_sha256": "a98c0d537b976a08c910c1bd43c6af303abd2f7f436c90f2ec29950b4c995a52",
+    "expected_sha1": "d6808e1584d46084341ce60b21ec57765a77109f",
+    "output_path": "host0:/psprecomp_kirk_async_irq_v3.bin",
+    "payload_version": "3",
+    "probe_id": "psprecomp-kirk-async-irq-v3",
+    "prx_sha256": "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c",
+    "record_size_bytes": 10304,
+    "repeat_count": 2,
+    "row_count": 12,
+    "row_kind_count": 6,
+    "row_size_bytes": 820,
+    "schema": "psprecomp.kirk-async-irq-probe.manifest.v3",
+    "sequence_words_sha256": "5df1478115a262063a4c1cd4fa03d3fd634f29a2fba5b4f2a053533f2f833850",
+    "source_bundle_sha256": "88ff117ed0884097e447c107945b3275f8ad0f0b3ec2bb75c585630d0d8faed6",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "rows": 12,
+  "completed_rows": 12,
+  "repeat_count": 2,
+  "row_size_bytes": 820,
+  "fatal_row": 0,
+  "fatal_stage": 0,
+  "stage_flags": "0x000FEDFF",
+  "structural_checksum": "0xC3118921",
+  "classification": "kirk_async_irq_observation_valid",
+  "classification_claimed": true,
+  "completion_timing": "unambiguous",
+  "expected_sha1_independently_recomputed": "d6808e1584d46084341ce60b21ec57765a77109f",
+  "digest_rows_verified": 12,
+  "physical_result": "kirk_async_irq_conditioned_on_arm_pattern_ack_is_bitwise: for KIRK command 0x0B over a 64-byte owned Main RAM block at physical 0x082323C0 into 0x082324C0, with the CPU interrupt latch suspended, Config 0x480 and KIRK_BUS_CLOCK taken and restored by the probe, the 0x0C=1 start leaves 0xBDE0001C at 0, completion sets it to 0x01 with 0xBDE00014 = 0 and the expected SHA-1 in the destination, INTC bank-0 bit 24 (raw 0xBC300004 and masked 0xBC300000) and Cause.IP2 assert if and only if (status & 0xBDE00020 arm pattern) != 0 - arm 0x33 and 0x01 assert, arm 0x00 and no-arm-written do not - a 0xBDE00028 write acts bitwise (0x10 against status 0x01 is a complete no-op with the line still asserted; 0x01 and the superset 0x33 clear the status to zero and drop the line), and a subsequent 0xBDE00024 write has no observable effect on 0x1C, 0x14, either INTC bank-0 word or Cause",
+  "findings": {
+    "q1_conditioning": "conditioned_on_arm_pattern",
+    "q1_asserted_by_arm_pattern": {
+      "arm_0x00": false,
+      "arm_0x01": true,
+      "arm_0x33": true,
+      "arm_absent_polled": false
+    },
+    "q7_non_matching_mask_0x10_effect": "status_unchanged/pending_still_set",
+    "q7_matching_mask_effect": "status_cleared/pending_cleared",
+    "q7_superset_mask_0x33_effect": "status_cleared/pending_cleared",
+    "q7_ack_leaves_status_finished_bit": "cleared_to_zero",
+    "q8_polled_assertion": "no_interrupt_asserted_before_acknowledge",
+    "q8_polled_acknowledge_effect": "status_cleared/pending_still_clear",
+    "q8_verdict": "resolved - a polled completion with no arm pattern raises no interrupt, so there was no earlier PSPRecomp divergence at the InitSys self-test",
+    "end_async_0x24_effect": "no_observable_effect_after_acknowledge",
+    "bus_clock_before": "0x0000DE1D",
+    "bus_clock_enabled_readback": "0x0000DE9D",
+    "bus_clock_restored_readback": "0x0000DE1D",
+    "bus_clock_kirk_bit_set_at_entry": false,
+    "quiescent_status_1c_with_clock_on": "0x00000000",
+    "quiescent_result_14_with_clock_on": "0x00000000",
+    "post_restore_status_1c_clock_off": "0x00000000",
+    "post_restore_result_14_clock_off": "0x00000000",
+    "gated_block_behaviour_from_v2": "writes inert, 0x1C latched at 0x00000001, 0x14 = 0x00000001 (KIRK_NOT_ENABLED), no DMA, no interrupt",
+    "latency_count_delta_min": 3512,
+    "latency_count_delta_max": 3684,
+    "latency_poll_iterations_min": 78,
+    "latency_poll_iterations_max": 88,
+    "latency_context": "psplink_idle_not_canonical"
+  },
+  "per_row_kind": {
+    "firmware": {
+      "row_indexes": [
+        0,
+        6
+      ],
+      "arm_written": true,
+      "arm_value": "0x00000033",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x01000000",
+      "intc_masked_at_complete": "0x01000000",
+      "cause_at_complete": "0x90000420",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": null,
+      "status_after_ack_fixed": null,
+      "intc_raw_after_ack_fixed": null,
+      "ack_status_value": "0x00000001",
+      "status_after_ack_status": "0x00000000",
+      "intc_raw_after_ack_status": "0x00000000",
+      "end_async_value": "0x00000033",
+      "status_after_end_async": "0x00000000",
+      "intc_raw_after_end_async": "0x00000000",
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3684,
+        3520
+      ],
+      "poll_iterations": [
+        78,
+        88
+      ],
+      "repetitions_identical": true
+    },
+    "arm_zero": {
+      "row_indexes": [
+        1,
+        7
+      ],
+      "arm_written": true,
+      "arm_value": "0x00000000",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x00000000",
+      "intc_masked_at_complete": "0x00000000",
+      "cause_at_complete": "0x90000020",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": null,
+      "status_after_ack_fixed": null,
+      "intc_raw_after_ack_fixed": null,
+      "ack_status_value": "0x00000001",
+      "status_after_ack_status": "0x00000000",
+      "intc_raw_after_ack_status": "0x00000000",
+      "end_async_value": "0x00000000",
+      "status_after_end_async": "0x00000000",
+      "intc_raw_after_end_async": "0x00000000",
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3520,
+        3526
+      ],
+      "poll_iterations": [
+        88,
+        88
+      ],
+      "repetitions_identical": true
+    },
+    "arm_one": {
+      "row_indexes": [
+        2,
+        8
+      ],
+      "arm_written": true,
+      "arm_value": "0x00000001",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x01000000",
+      "intc_masked_at_complete": "0x01000000",
+      "cause_at_complete": "0x90000420",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": null,
+      "status_after_ack_fixed": null,
+      "intc_raw_after_ack_fixed": null,
+      "ack_status_value": "0x00000001",
+      "status_after_ack_status": "0x00000000",
+      "intc_raw_after_ack_status": "0x00000000",
+      "end_async_value": "0x00000001",
+      "status_after_end_async": "0x00000000",
+      "intc_raw_after_end_async": "0x00000000",
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3566,
+        3544
+      ],
+      "poll_iterations": [
+        88,
+        88
+      ],
+      "repetitions_identical": true
+    },
+    "partial_ack": {
+      "row_indexes": [
+        3,
+        9
+      ],
+      "arm_written": true,
+      "arm_value": "0x00000033",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x01000000",
+      "intc_masked_at_complete": "0x01000000",
+      "cause_at_complete": "0x90000420",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": "0x00000010",
+      "status_after_ack_fixed": "0x00000001",
+      "intc_raw_after_ack_fixed": "0x01000000",
+      "ack_status_value": "0x00000001",
+      "status_after_ack_status": "0x00000000",
+      "intc_raw_after_ack_status": "0x00000000",
+      "end_async_value": "0x00000033",
+      "status_after_end_async": "0x00000000",
+      "intc_raw_after_end_async": "0x00000000",
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3576,
+        3536
+      ],
+      "poll_iterations": [
+        88,
+        88
+      ],
+      "repetitions_identical": true
+    },
+    "superset_ack": {
+      "row_indexes": [
+        4,
+        10
+      ],
+      "arm_written": true,
+      "arm_value": "0x00000033",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x01000000",
+      "intc_masked_at_complete": "0x01000000",
+      "cause_at_complete": "0x90000420",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": "0x00000033",
+      "status_after_ack_fixed": "0x00000000",
+      "intc_raw_after_ack_fixed": "0x00000000",
+      "ack_status_value": null,
+      "status_after_ack_status": null,
+      "intc_raw_after_ack_status": null,
+      "end_async_value": "0x00000033",
+      "status_after_end_async": "0x00000000",
+      "intc_raw_after_end_async": "0x00000000",
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3542,
+        3512
+      ],
+      "poll_iterations": [
+        88,
+        87
+      ],
+      "repetitions_identical": true
+    },
+    "polled": {
+      "row_indexes": [
+        5,
+        11
+      ],
+      "arm_written": false,
+      "arm_value": "0x00000000",
+      "precheck_status_1c": "0x00000000",
+      "started_status_1c": "0x00000000",
+      "status_at_complete": "0x00000001",
+      "result_14_at_complete": "0x00000000",
+      "intc_raw_at_complete": "0x00000000",
+      "intc_masked_at_complete": "0x00000000",
+      "cause_at_complete": "0x90000020",
+      "cp0_status_at_complete": "0x00088600",
+      "ack_fixed_value": null,
+      "status_after_ack_fixed": null,
+      "intc_raw_after_ack_fixed": null,
+      "ack_status_value": "0x00000001",
+      "status_after_ack_status": "0x00000000",
+      "intc_raw_after_ack_status": "0x00000000",
+      "end_async_value": null,
+      "status_after_end_async": null,
+      "intc_raw_after_end_async": null,
+      "final_status_1c": "0x00000000",
+      "final_intc_raw": "0x00000000",
+      "final_intc_masked": "0x00000000",
+      "restored_status_1c": "0x00000000",
+      "restored_result_14": "0x00000000",
+      "result_at_poll_exit": "0x00000000",
+      "host_digest_ok": "0x00000001",
+      "recovery_ack_used": false,
+      "count_delta_ticks": [
+        3518,
+        3520
+      ],
+      "poll_iterations": [
+        87,
+        88
+      ],
+      "repetitions_identical": true
+    }
+  },
+  "run_history": [
+    {
+      "run": "v1",
+      "probe_id": "psprecomp-kirk-async-irq",
+      "commit": "6916afb",
+      "raw_sha256": "6a390d3b3cd4d2355e62d4b2845e74dd4f3c901a1975f42d54847ab98b20fd8a",
+      "raw_size": 10176,
+      "normalized_sha256": "c44a4afc8b2796938d575fefdeaa9231fe9ca64acd1751c453ae701bc02f4704",
+      "frozen_source": "kirk-async-source/tools/psp/kirk_async_irq_probe",
+      "module_uid": "0x04083F35",
+      "outcome": "refused at precheck - row 0 fatal_stage 4 (KAI_FATAL_PRECHECK_STATUS) before any KIRK store; module_start returned nonzero, the kernel auto-unloaded, ldstart reported 0x800200D2",
+      "observed": {
+        "precheck_status_1c": "0x00000001",
+        "precheck_intc_raw_bit24": "clear",
+        "restored_sample_status_1c": "0x00000001",
+        "restored_sample_result_14": "0x00000001",
+        "entry_latch": "0x00000001",
+        "disabled_latch": "0x00000000",
+        "restored_latch": "0x00000001",
+        "config": "0x00000480",
+        "note": "the restored slot is the only sample slot taken; every other slot is untaken and all zero, because the leaf branched to the restore block before the pre sample"
+      },
+      "disproved": "the precondition that KIRK status 0 is the idle value; 0 is what memlmd_02.c:1034 treats as busy"
+    },
+    {
+      "run": "v2",
+      "probe_id": "psprecomp-kirk-async-irq-v2",
+      "commit": "4a1be48",
+      "raw_sha256": "ad451236c980c41b4a17ac2d82e8e8fe0fa1be5541f3a4eecdfbdc07df0a5003",
+      "raw_size": 10176,
+      "normalized_sha256": "beff94a5fa57a716fe93dab9329d92c4c0c589e63b7a785fbb11397389f0baf6",
+      "frozen_source": "kirk-async-v2-source/tools/psp/kirk_async_irq_probe",
+      "module_uid": "0x04083F49",
+      "outcome": "12 of 12 rows completed with fatal_stage 0 and a clean stop/unload, but the register block was inert; the claim was refused with h8, h9, h14 and h15 false and every row completion_timing_ambiguous",
+      "observed": {
+        "status_1c_every_sample": "0x00000001",
+        "result_14_every_sample": "0x00000001 (KIRK_NOT_ENABLED)",
+        "poll_iterations": 0,
+        "destination": "poison intact, digest never written",
+        "intc_raw_bit24": "never set"
+      },
+      "disproved": "the theory that the KIRK registers respond at idle; the block is clock-gated by 0xBC100050 bit 0x80 - memlmd.c:1791-1799 with wrapper sites :2345, :2358, :2371, :2384, and memlmd_02.c:29-34 and :872-949"
+    },
+    {
+      "run": "v3",
+      "probe_id": "psprecomp-kirk-async-irq-v3",
+      "commit": "7a2f3eb",
+      "raw_sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec",
+      "raw_size": 10304,
+      "normalized_sha256": "45637e1fa755f1d668cec5c4b29e23d51851ba098f5a85ea28b8b31638085697",
+      "frozen_source": "kirk-async-v3-source/tools/psp/kirk_async_irq_probe",
+      "module_uid": "0x04083F5F",
+      "outcome": "accepted - classification kirk_async_irq_observation_valid claimed, completion_timing unambiguous, 12 of 12 rows, fatal_stage 0, zero anomalies, zero identity errors, zero repetition disagreements",
+      "disproved": "the v1 reading that 0x01 is KIRK's quiescent status; with the clock on the quiescent 0x1C and 0x14 both read 0x00000000, and after the clock is put back off the block returns those retained values rather than 0x01"
+    }
+  ],
+  "scope": [
+    "PSP-1000 / 6.60 ME-1.6 profile (docs/hardware-results/PSP-1000-660ME-20260728.profile.json), PSPLink v3.2.1, Main kernel K0 context, CPU interrupt latch suspended for the whole register sequence, Config 0x00000480, CP0 Status 0x00088600 in every pre-restore sample",
+    "exactly one KIRK command, 0x0B (SHA-1), over one 64-byte owned Main RAM input at physical 0x082323C0 into one owned 64-byte destination at physical 0x082324C0; twelve rows, six kinds, two repetitions",
+    "applying these semantics to command 8 - the command the canonical boot issues at 0x88059678 - is a same-interface inference, not a measurement: memlmd drives every command through one code path (memlmd_02.c:1023-1051, :1084-1117) and nothing in the register interface is per-command",
+    "the interrupt LINE was measured (INTC raw 0xBC300004, masked 0xBC300000, and Cause.IP2); DELIVERY was not, because the latch was suspended throughout, so nothing here covers EBase entry, the dispatcher, the handler or eret",
+    "the started sample shows 0x1C == 0, but the precheck also read 0, so the record does not independently demonstrate that the start write CLEARS an already-set status bit; it demonstrates only that the status is 0 when the poll begins and 0x01 when it ends",
+    "phase 2, 0x0C = 2, NEEDPHASE2 (0x10) and the error bits (0x22) are unmeasured; no row produced a status outside {0x00000000, 0x00000001}",
+    "0xBDE00008 (SET/GET_INCOMPLETE_PROCESSING_ERROR) was never written or read",
+    "acknowledge masks other than 0x01, 0x10 and 0x33 are unmeasured, and all three were issued only against a status of 0x01",
+    "the reset and pre-kernel-handoff value of 0xBC100050 bit 7 is unmeasured; the probe found the bit clear at a PSPLink idle prompt and restored the exact value it read (HW-KIRK-BUSCLOCK-001)",
+    "the Count deltas are not calibrated to time and are labelled psplink_idle_not_canonical; no clock-frequency claim is made",
+    "DMA into non-owned memory and cached-alias visibility after a KIRK write are untouched (enumeration Q5); all buffers were owned, 64-byte aligned, written back once and thereafter accessed only through K1",
+    "0xBDE00000 and 0xBDE00004 (signature, version) were never read",
+    "the device is PSP-1000 / 6.60 ME 1.6 while the guest profile is 01g / 6.61; nothing here establishes that the asynchronous KIRK interface is identical across that boundary"
+  ],
+  "validation": {
+    "raw_sha256_recomputed_from_capture": true,
+    "raw_size_matches_manifest_record_size": true,
+    "normalizer_rerun_byte_identical": true,
+    "normalizer_rerun_sha256": "45637e1fa755f1d668cec5c4b29e23d51851ba098f5a85ea28b8b31638085697",
+    "committed_json_is_byte_copy_of_normalized_output": true,
+    "normalizer_claim_conditions_met": "completed_rows == row_count == 12, fatal_stage == 0, every GATING hypothesis true for every row and overall; h14_start_clears_status is reported but does not gate the claim (hypothesis_gates_the_claim.h14_start_clears_status is false) and was true for all 12 rows anyway",
+    "anomalies": 0,
+    "identity_errors": 0,
+    "repetition_disagreements": 0,
+    "completion_timing_ambiguous_rows": 0,
+    "expected_sha1_recomputed_independently_from_layout_pattern": true,
+    "destination_digest_matches_in_all_rows": true,
+    "guards_intact_all_rows": true,
+    "latch_suspended_throughout_all_rows": true,
+    "busclock_restored_exactly_all_rows": true,
+    "repetition_answer_fields_compared_pairwise_in_this_review": true,
+    "frozen_source_matches_repository_commit": "6916afb (v1), 4a1be48 (v2), 7a2f3eb (v3): main.c, kirk_async_irq_sequences.S, kirk_async_irq_layout.h, Makefile and README.md hash-compared byte-identical against each run's frozen copy",
+    "elf_prx_hashes_match_manifest_and_static_inspection": true,
+    "served_prx_matches_frozen_source_prx": true,
+    "served_bin_matches_captured_raw_record": true,
+    "leaf_words_sha256_recomputed_from_elf": "108d34c6dfa72773601df8947bf491bcce6ad2df901437aa3a5dfe0f90728322 - recomputed in this review from the ELF symbol psprecomp_kirk_async_irq_leaf (vaddr 0x00000ACC, size 2904 bytes = 726 words, .text file offset 0x100); matches static-inspection.json leaf.sha256",
+    "module_base_derived_from_record": "0x88230900 = leaf_start 0x882313CC - link address 0x00000ACC; leaf_end 0x88231F24 - 0x88230900 = 0x1624 = the psprecomp_kirk_async_irq_leaf_end symbol",
+    "preflight_vs_post_unload_modlist_diff_lines": 0,
+    "preflight_vs_post_unload_meminfo_diff_lines": 0,
+    "kernel_partition_free_returned_exactly": "333568/302080 -> 315904/284416 while loaded -> 333568/302080 after unload",
+    "user_partition_free_unchanged": 25149440,
+    "modlist_delta_while_loaded": "49 -> 50 modules, the single added line being 'UID: 0x04083F5F Attr: 0006 - Name: pspkirkasyncirq'",
+    "stop_unload_status": "0x00000000",
+    "load_uid_matches_record_module_uid": true,
+    "restore_failed": 0,
+    "busclock_restore_failed": 0,
+    "guard_failed": 0,
+    "kirk_left_non_idle": 0,
+    "pending_left_set": 0,
+    "host_io_skipped": 0,
+    "unload_permitted": 1,
+    "output_open_attempted": 1,
+    "output_open_result": "0x0405FA69",
+    "all_stderr_logs_empty": true,
+    "stderr_logs_checked": 28,
+    "baseline_restored": true,
+    "device_profile_sha256_matches_manifest_trace_profile": true,
+    "preflight_and_post_unload_log_sha256_identical": {
+      "modlist": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4",
+      "meminfo": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "version": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484"
+    },
+    "not_performed_in_this_review": [
+      "the PSP ELF/PRX were not rebuilt from source in this review; artifact identity was checked by hash against the manifest and static-inspection record, not by reproducing the build",
+      "make clean all inspect test was not re-executed in this review",
+      "the static inspector was not re-run over the linked ELF/PRX; static-inspection.json was read as committed and hash-pinned",
+      "no v1 or v2 re-capture was attempted; their records were read as committed and their normalized outputs were not re-derived",
+      "there is no kirk3-preflight-ver and no kirk2 version log in the evidence root, so the PSPLink version identity for v3 rests on kirk3-postflight-ver being byte-identical to v1's kirk-preflight-ver"
+    ]
+  },
+  "gate_status": "This record passes no Step 7 gate by itself. It supplies the single hardware confirmation group A was waiting on (Q1) plus Q7 and Q8. Acceptance for beads-tud.25.8 additionally requires the runtime admission of 0xBDE00020 and 0xBDE00024, a KIRK interrupt output in KIRK_DEVICE.md and the device model, bounded tests with an unchanged rejection outside the admitted profile, and a repeated canonical replay showing the next honest failure. HW-KIRK-BUSCLOCK-001 remains open.",
+  "artifacts": [
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-raw.bin",
+      "size": 10176,
+      "sha256": "6a390d3b3cd4d2355e62d4b2845e74dd4f3c901a1975f42d54847ab98b20fd8a"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-normalized.json",
+      "size": 147878,
+      "sha256": "c44a4afc8b2796938d575fefdeaa9231fe9ca64acd1751c453ae701bc02f4704"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v2-raw.bin",
+      "size": 10176,
+      "sha256": "ad451236c980c41b4a17ac2d82e8e8fe0fa1be5541f3a4eecdfbdc07df0a5003"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v2-normalized.json",
+      "size": 155857,
+      "sha256": "beff94a5fa57a716fe93dab9329d92c4c0c589e63b7a785fbb11397389f0baf6"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-raw.bin",
+      "size": 10304,
+      "sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-normalized.json",
+      "size": 161105,
+      "sha256": "45637e1fa755f1d668cec5c4b29e23d51851ba098f5a85ea28b8b31638085697"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/served/psprecomp_kirk_async_irq.prx",
+      "size": 9194,
+      "sha256": "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/served/psprecomp_kirk_async_irq_v3.bin",
+      "size": 10304,
+      "sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-served-preserved/psprecomp_kirk_async_irq.prx",
+      "size": 9194,
+      "sha256": "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-served-preserved/psprecomp_kirk_async_irq_v3.bin",
+      "size": 10304,
+      "sha256": "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/freeze-kirk-async.ps1",
+      "size": 2192,
+      "sha256": "17d9686f32b9e29975df5110fbaa72d032dd1820a9da0f88c66e0216e42c3056"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/run-pspsh.ps1",
+      "size": 1211,
+      "sha256": "ff22e51bfac39a5719f06e47c5999c3158a69787d17a8020bb5d0c89df13c4b4"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/main.c",
+      "size": 37470,
+      "sha256": "55ad973ab42452e18a4ee123f64f6f6540ed9104b8fd48e4e6c1f5b5955c1568"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/kirk_async_irq_sequences.S",
+      "size": 21699,
+      "sha256": "6324686d81725c69d82df08b950ffac7b2dbcf0119d387bab6823a0a20838bd8"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/kirk_async_irq_layout.h",
+      "size": 20853,
+      "sha256": "c7e2be42ee3b8676eb5498151afe5242c8b15446208f657e043ea378085b1609"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/Makefile",
+      "size": 2655,
+      "sha256": "726b5d45d654b9a01518ca9d7c40b78b3ec4055a03b19d048c14d6519e1fa2b4"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/README.md",
+      "size": 31472,
+      "sha256": "5f1a86b31ddce707ea5ef88857a635adebbac8daad9c5d253216e399c09e48be"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/psprecomp_kirk_async_irq.manifest.json",
+      "size": 823,
+      "sha256": "41a9c009cde2c681426331b49b1978f5a96dd1c2e3a62e973e887524a630d59d"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/static-inspection.json",
+      "size": 14540,
+      "sha256": "abb653a88eca7f44fe21205958ff497e6e3fc24cdb3d9858e0e1fea945929ce3"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/psprecomp_kirk_async_irq.elf",
+      "size": 12028,
+      "sha256": "a98c0d537b976a08c910c1bd43c6af303abd2f7f436c90f2ec29950b4c995a52"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/psprecomp_kirk_async_irq.prx",
+      "size": 9194,
+      "sha256": "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/psprecomp_kirk_async_irq.objdump.txt",
+      "size": 45157,
+      "sha256": "79df60e87f2ff407c6de13350da1e5dd4f0d12ba1d6e5b38905c9251e658cc1f"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/normalize_kirk_async_irq_probe.py",
+      "size": 50870,
+      "sha256": "752b6f97eaa3e08931853fc1ea39da508324d57f11dbecc5ca1df0fed3374705"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/inspect_kirk_async_irq_probe.py",
+      "size": 39346,
+      "sha256": "5975dd29570e0e98a20f6d213f87c09ef60ee9cd921260741a0fbc2059c855b7"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/generate_build_id.py",
+      "size": 12760,
+      "sha256": "9218d9860a9a6c677364d5808f61fcdd4857309860ff5c367d1de4829f789692"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/test_kirk_async_irq_probe.py",
+      "size": 71921,
+      "sha256": "f2e9e39917544492b2a4c53735d5fc0bac315a3f36fdc8006633d4282ba35061"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/test_kirk_async_irq_lifecycle.c",
+      "size": 32365,
+      "sha256": "299725a7233efa9d72cb2290e3c1eada6a803cd103801abc186bdf2f1fdafa80"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/build_id.h",
+      "size": 729,
+      "sha256": "ab7fad6b76f4541e1d527d8218e2b1033e7fa0053733a449b8898fb73e26c8f3"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/tools/psp/kirk_async_irq_probe/exports.c",
+      "size": 534,
+      "sha256": "f0c4e3e2e602823cd7722aba5aefbda257a0cdc2ac6ebc8ca8e839f04ee0f2ba"
+    },
+    {
+      "path": "psp-probe-host/step7-20260912-01/kirk-async-v3-source/docs/hardware-results/PSP-1000-660ME-20260728.profile.json",
+      "size": 3465,
+      "sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+    }
+  ]
+}

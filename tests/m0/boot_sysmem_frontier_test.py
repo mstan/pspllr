@@ -54,14 +54,12 @@ EXCEPTION_CONTROL_IDENTITY_EVIDENCE = (
     "consistency only, not reset or write-hazard measurement; no NMI behavior claim"
 )
 EXCEPTION_CONTROL_REPORT_EVIDENCE = (
-    "source-backed firmware-written Main control25 profiler-disable, control9 "
-    "NMI-handler, control18 NMI-table and data25 exception-entry storage; "
-    "actual 6.61 ExceptionMan SHA256 "
-    "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83 "
-    "and uOFW ExceptionMan ownership; live PSPLink bank-separation consistency "
-    "snapshot SHA256 a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; "
-    "validity established by guest writes, no reset seeds; write hazards, full "
-    "profiler and NMI behavior remain unqualified"
+    "source-backed firmware-written Main control8 exception-table clear, control25 profiler-disable,"
+    " control9 NMI-handler, control18 NMI-table and data25 exception-entry storage; actual 6.61 "
+    "ExceptionMan SHA256 0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83 and uOFW "
+    "ExceptionMan ownership; live PSPLink bank-separation consistency snapshot SHA256 "
+    "a23c5679de1976b41586f02308329389c2ec913bea5bc511bc4dbcdeeb0d340c; validity established by guest"
+    " writes, no reset seeds; write hazards, full profiler and NMI behavior remain unqualified"
 )
 EXCEPTIONMAN_SHA256 = "0565eb11300b53f2c75c92bb5dc76f5e9a398605bcacd5652ca779ca530adf83"
 EXCEPTIONMAN_FILE_PC_BIAS = 0x88021340
@@ -777,7 +775,9 @@ def main() -> int:
                                             assert "HW-CACHE-01B-20260907" in record["cache1b_evidence"]
                                             assert "Config0x480 D-cache span0x4000" in record["cache1b_evidence"]
                                             assert "measured offsets 0/0x2c/0x3c" in record["cache1b_evidence"]
-                                            assert "non-K0 operand forms remain unsupported" in record["cache1b_evidence"]
+                                            assert ("operand forms outside K0 Main RAM and the qualified "
+                                                    "BootRom memlmd A00 scratch class remain unsupported"
+                                                    ) in record["cache1b_evidence"]
                                             if interrupt_control_enabled:
                                                 assert record["interrupt_control_profile"] == INTERRUPT_CONTROL_PROFILE
                                                 assert INTERRUPTMAN_SHA256 in record["interrupt_control_profile_evidence"]
@@ -927,7 +927,9 @@ def main() -> int:
                             assert "HW-CACHE-01B-20260907" in report["cache1b_evidence"]
                             assert "Config0x480 D-cache span0x4000" in report["cache1b_evidence"]
                             assert "measured offsets 0/0x2c/0x3c" in report["cache1b_evidence"]
-                            assert "non-K0 operand forms remain unsupported" in report["cache1b_evidence"]
+                            assert ("operand forms outside K0 Main RAM and the qualified "
+                                    "BootRom memlmd A00 scratch class remain unsupported"
+                                    ) in report["cache1b_evidence"]
                         else:
                             assert "cache1b_profile" not in report
                     else:

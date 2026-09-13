@@ -1,3 +1,4 @@
+#include "boot_interrupt_controller.hpp"
 #include "interpreter.hpp"
 #include "kirk_device.hpp"
 #include "machine_memory.hpp"
@@ -2043,6 +2044,372 @@ void real_guest_poll_loop_completes_command8() {
           "guest-run KIRK output mismatch");
 }
 
+// ---------------------------------------------------------------------------
+// memlmd asynchronous KIRK command interface (group A, beads-tud.25.8).
+// Register order and values are memlmd.c:2242-2265 (01g async transport) with
+// memlmd_02.c:16-26 for the names and hardware.h:88-90 for the status bits.
+// ---------------------------------------------------------------------------
+
+constexpr std::uint32_t kRegisterError = 0x08U;
+constexpr std::uint32_t kRegisterStart = 0x0cU;
+constexpr std::uint32_t kRegisterCommand = 0x10U;
+constexpr std::uint32_t kRegisterResult = 0x14U;
+constexpr std::uint32_t kRegisterStatus = 0x1cU;
+constexpr std::uint32_t kRegisterInitAsync = 0x20U;
+constexpr std::uint32_t kRegisterEndAsync = 0x24U;
+constexpr std::uint32_t kRegisterCommandEnd = 0x28U;
+constexpr std::uint32_t kArmPhase1 = 0x33U;
+constexpr std::uint32_t kIntcBank0Enable = 0x1c300008U;
+constexpr std::uint32_t kKirkSourceBit = 0x01000000U;
+constexpr const char* kMeasuredProfile = "psp-1000-hw-kirk-async-irq-20260912";
+
+pdev::KirkDeviceConfig async_config(const bool command11 = false,
+                                    const char* const identity = kMeasuredProfile) {
+  auto result = config(4U, command11);
+  pdev::KirkAsyncInterfaceProfile async;
+  async.profile_identity = identity;
+  async.evidence_identity =
+      "unit fixture standing in for HW-KIRK-ASYNC-IRQ-001; measured start-clears-"
+      "status, (status & arm) != 0 interrupt predicate and bitwise acknowledge";
+  result.async_interface = std::move(async);
+  return result;
+}
+
+// A real INTC endpoint in its qualified state, initialized exactly the way
+// InterruptMan does it on the canonical path (BC300008 = 0x21c8000f, which
+// carries bit 24 inside the variable mask).
+struct IntcEndpoint final {
+  pmem::BootInterruptController controller{
+      pmem::BootInterruptControllerProfile::InterruptManInit01g};
+  pcpu::CpuState state{pcpu::CoreId::Main, 0x88000000U};
+
+  IntcEndpoint() {
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = false;
+    pcpu::MemoryFault fault;
+    require(controller.write(state, kIntcBank0Enable, 4U, 0x21c8000fU, fault),
+            "qualified INTC bank0 enable write was rejected");
+    require(controller.enabled_mask(0U) == 0x01c80000U,
+            "INTC bank0 enable mask did not carry IRQ 24");
+  }
+};
+
+std::string rejection_detail(pmem::MachineMemory& memory, pcpu::CpuState& state,
+                             const std::uint32_t offset, const bool store,
+                             const std::uint32_t value = 0U) {
+  pcpu::MemoryFault fault;
+  std::uint32_t read_value = 0U;
+  const bool accepted =
+      store ? memory.store(state, kKirk + offset, value, 4U, fault)
+            : memory.load(state, kKirk + offset, 4U, read_value, fault);
+  require(!accepted, "expected a rejected KIRK access");
+  return fault.message;
+}
+
+void program_command8_async(Fixture& fixture,
+                            const std::uint32_t arm = kArmPhase1) {
+  install_input(*fixture.memory);
+  write_reg(*fixture.memory, fixture.main, kRegisterCommand, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  write_reg(*fixture.memory, fixture.main, kRegisterInitAsync, arm);
+  write_reg(*fixture.memory, fixture.main, kRegisterStart, 1U);
+}
+
+void program_command8_polling(Fixture& fixture) {
+  install_input(*fixture.memory);
+  write_reg(*fixture.memory, fixture.main, kRegisterCommand, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  write_reg(*fixture.memory, fixture.main, kRegisterStart, 1U);
+}
+
+void async_registers_stay_rejected_without_the_profile() {
+  Fixture fixture;
+  install_input(*fixture.memory);
+  // The firmware reaches 0x20 only after command, source and destination.
+  write_reg(*fixture.memory, fixture.main, kRegisterCommand, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  for (const auto offset : {kRegisterError, kRegisterInitAsync, kRegisterEndAsync}) {
+    const auto initial = fixture.memory->cosim_checkpoint();
+    require(rejection_detail(*fixture.memory, fixture.main, offset, true, 0x33U) ==
+                "unsupported KIRK MMIO register write",
+            "async register write changed its pre-profile rejection message");
+    require(fixture.memory->cosim_checkpoint() == initial,
+            "rejected async register write mutated a profile-off device");
+  }
+  const auto before_phase2 = fixture.memory->cosim_checkpoint();
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterStart, true, 2U) ==
+              "unsupported KIRK start phase",
+          "phase 2 start changed its pre-profile rejection message");
+  require(fixture.memory->cosim_checkpoint() == before_phase2,
+          "rejected phase 2 start mutated a profile-off device");
+
+  Fixture plain;
+  Fixture async(async_config());
+  const auto async_checkpoint = async.kirk->checkpoint();
+  const auto off_checkpoint = plain.kirk->checkpoint();
+  require(async_checkpoint.size() > off_checkpoint.size() &&
+              std::equal(off_checkpoint.begin(), off_checkpoint.end(),
+                         async_checkpoint.begin()),
+          "async profile state is not a pure suffix of the profile-off checkpoint");
+}
+
+// HW-KIRK-ASYNC-IRQ-001 h14: every measured row sampled 0x1C == 0 between the
+// start write and the completion, and the completion published 0x01 with
+// result 0.
+void start_clears_the_status_pattern_until_completion() {
+  Fixture fixture(async_config());
+  IntcEndpoint intc;
+  fixture.kirk->bind_interrupt_sink(intc.controller);
+  program_command8_async(fixture);
+  require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 0U,
+          "started async command published a status before completion");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterResult, false) ==
+              "KIRK command result is valid only after completed phase1",
+          "started async command published a result before completion");
+  require(!fixture.kirk->interrupt_line_asserted() &&
+              intc.controller.pending_mask(0U) == 0U,
+          "started async command asserted IRQ 24 before completion");
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 1U &&
+              read_reg(*fixture.memory, fixture.main, kRegisterResult) == 0U,
+          "completed async command did not publish status 0x01 and result 0");
+}
+
+void measured_async_sequence_asserts_and_clears_intc_bit24() {
+  Fixture fixture(async_config());
+  IntcEndpoint intc;
+  fixture.kirk->bind_interrupt_sink(intc.controller);
+  program_command8_async(fixture);
+  const auto armed = fixture.kirk->diagnostic_state();
+  require(armed.arm_pattern_valid && armed.arm_pattern == kArmPhase1 &&
+              armed.async_stage == pdev::KirkAsyncStage::Started,
+          "async arm did not reach the started stage");
+  run_until_event(fixture);
+  require(fixture.kirk->interrupt_line_asserted() &&
+              intc.controller.pending_mask(0U) == kKirkSourceBit &&
+              intc.controller.masked_pending(0U) == kKirkSourceBit &&
+              intc.controller.kirk_delivery_candidate(),
+          "completion did not raise INTC bank0 bit 24 with arm 0x33");
+  write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 1U);
+  require(!fixture.kirk->interrupt_line_asserted() &&
+              intc.controller.pending_mask(0U) == 0U &&
+              read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 0U,
+          "acknowledging the status did not clear it and drop the line");
+  const auto acked = fixture.kirk->diagnostic_state();
+  require(acked.async_stage == pdev::KirkAsyncStage::Acknowledged &&
+              acked.arm_pattern_valid && acked.arm_pattern == kArmPhase1,
+          "acknowledged async command lost its armed pattern");
+  write_reg(*fixture.memory, fixture.main, kRegisterEndAsync, kArmPhase1);
+  const auto ended = fixture.kirk->diagnostic_state();
+  require(ended.async_stage == pdev::KirkAsyncStage::Idle &&
+              !ended.arm_pattern_valid && ended.arm_pattern == 0U &&
+              !ended.interrupt_line_asserted,
+          "end async processing pattern did not return the interface to idle");
+}
+
+// HW-KIRK-ASYNC-IRQ-001 Q1/Q8: the line is (status & arm) != 0. The probe armed
+// 0x33 and 0x01 (both assert), 0x00 (does not) and the polled shape with no
+// 0x20 write at all (does not). The model admits only the two words the
+// firmware writes to 0x20, so the non-overlapping case is exercised with the
+// phase-2 arm 2 against the phase-1 status 0x01.
+void irq_assertion_follows_status_and_arm_pattern() {
+  {
+    Fixture fixture(async_config());
+    IntcEndpoint intc;
+    fixture.kirk->bind_interrupt_sink(intc.controller);
+    program_command8_async(fixture, 0x02U);
+    run_until_event(fixture);
+    require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 1U,
+            "non-overlapping arm changed the published status");
+    require(!fixture.kirk->interrupt_line_asserted() &&
+                intc.controller.pending_mask(0U) == 0U,
+            "arm 2 asserted IRQ 24 against status 0x01");
+    write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 1U);
+    require(!fixture.kirk->interrupt_line_asserted(),
+            "acknowledging a never-asserted line raised it");
+  }
+  {
+    Fixture fixture(async_config());
+    IntcEndpoint intc;
+    fixture.kirk->bind_interrupt_sink(intc.controller);
+    program_command8_polling(fixture);
+    run_until_event(fixture);
+    require(!fixture.kirk->interrupt_line_asserted() &&
+                intc.controller.pending_mask(0U) == 0U,
+            "an unarmed polled completion asserted IRQ 24");
+    require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 1U,
+            "unarmed polled completion did not publish its status");
+    ack_completed(fixture);
+    require(intc.controller.pending_mask(0U) == 0U,
+            "polled acknowledgement disturbed the INTC latch");
+  }
+}
+
+// HW-KIRK-ASYNC-IRQ-001 Q7: 0x28 is a bitwise clear and the line follows the
+// same predicate, so a mask that shares no bit with the status is admitted and
+// changes nothing.
+void bitwise_acknowledge_cases_are_pinned() {
+  {
+    Fixture fixture(async_config());
+    IntcEndpoint intc;
+    fixture.kirk->bind_interrupt_sink(intc.controller);
+    program_command8_async(fixture);
+    run_until_event(fixture);
+    write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 0x10U);
+    require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 1U &&
+                read_reg(*fixture.memory, fixture.main, kRegisterResult) == 0U &&
+                fixture.kirk->interrupt_line_asserted() &&
+                intc.controller.pending_mask(0U) == kKirkSourceBit &&
+                fixture.kirk->diagnostic_state().async_stage ==
+                    pdev::KirkAsyncStage::Completed,
+            "acknowledging 0x10 against status 0x01 changed something");
+    require(rejection_detail(*fixture.memory, fixture.main, kRegisterCommandEnd,
+                             true, 0U) ==
+                "KIRK ack requires a nonzero acknowledgement mask",
+            "an empty acknowledgement mask was admitted");
+    write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 0x01U);
+    require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 0U &&
+                !fixture.kirk->interrupt_line_asserted() &&
+                intc.controller.pending_mask(0U) == 0U &&
+                fixture.kirk->diagnostic_state().async_stage ==
+                    pdev::KirkAsyncStage::Acknowledged,
+            "acknowledging the status did not clear status, line and stage");
+    require(rejection_detail(*fixture.memory, fixture.main, kRegisterCommandEnd,
+                             true, 1U) ==
+                "KIRK ack requires the completed phase pattern",
+            "ack of an already-cleared status was admitted");
+  }
+  {
+    Fixture fixture(async_config());
+    IntcEndpoint intc;
+    fixture.kirk->bind_interrupt_sink(intc.controller);
+    program_command8_async(fixture);
+    run_until_event(fixture);
+    write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 0x33U);
+    require(read_reg(*fixture.memory, fixture.main, kRegisterStatus) == 0U &&
+                !fixture.kirk->interrupt_line_asserted() &&
+                intc.controller.pending_mask(0U) == 0U,
+            "the superset mask 0x33 did not clear status, line and pending");
+  }
+}
+
+void async_order_violations_reject_without_mutation() {
+  Fixture fixture(async_config());
+  IntcEndpoint intc;
+  fixture.kirk->bind_interrupt_sink(intc.controller);
+  install_input(*fixture.memory);
+  write_reg(*fixture.memory, fixture.main, kRegisterCommand, 8U);
+  write_reg(*fixture.memory, fixture.main, 0x2cU, kSource);
+  write_reg(*fixture.memory, fixture.main, 0x30U, kDestination);
+  auto initial = fixture.memory->cosim_checkpoint();
+
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterEndAsync, true,
+                           kArmPhase1) ==
+              "KIRK end async processing pattern requires a completed and "
+              "acknowledged asynchronous command",
+          "end async pattern was admitted before any arm");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterInitAsync, true,
+                           1U) ==
+              "KIRK init async processing pattern admits only the "
+              "source-observed 0x33 and 2",
+          "init async pattern admitted an unobserved value");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterStart, true, 2U) ==
+              "KIRK phase 2 start requires a completed status with NEEDPHASE2 "
+              "(0x10); the model never produces it (hardware capture required)",
+          "phase 2 start was admitted without NEEDPHASE2");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterError, true, 1U) ==
+              "KIRK error clear requires a completed command with a nonzero result",
+          "error clear was admitted without a failed command");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterError, true, 2U) ==
+              "KIRK incomplete-processing error register admits only the "
+              "source-observed value 1",
+          "error register admitted a value the firmware never writes");
+  require(fixture.memory->cosim_checkpoint() == initial,
+          "rejected async ordering writes mutated device state");
+
+  write_reg(*fixture.memory, fixture.main, kRegisterInitAsync, kArmPhase1);
+  initial = fixture.memory->cosim_checkpoint();
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterInitAsync, true,
+                           kArmPhase1) ==
+              "KIRK init async processing pattern requires an idle, unarmed "
+              "command interface",
+          "init async pattern was admitted twice");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterEndAsync, true,
+                           kArmPhase1) ==
+              "KIRK end async processing pattern requires a completed and "
+              "acknowledged asynchronous command",
+          "end async pattern was admitted before the command started");
+  require(fixture.memory->cosim_checkpoint() == initial,
+          "rejected re-arm mutated device state");
+
+  write_reg(*fixture.memory, fixture.main, kRegisterStart, 1U);
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterEndAsync, true,
+                           kArmPhase1) ==
+              "KIRK end async processing pattern while a command is pending",
+          "end async pattern was admitted while a command was pending");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterCommandEnd, true,
+                           1U) == "KIRK ack while command is pending",
+          "acknowledgement was admitted while a command was pending");
+  run_until_event(fixture);
+  write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 1U);
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterEndAsync, true,
+                           2U) ==
+              "KIRK end async processing pattern must repeat the armed pattern",
+          "end async pattern accepted a word other than the armed one");
+  write_reg(*fixture.memory, fixture.main, kRegisterEndAsync, kArmPhase1);
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterEndAsync, true,
+                           kArmPhase1) ==
+              "KIRK end async processing pattern requires a completed and "
+              "acknowledged asynchronous command",
+          "end async pattern was admitted twice");
+}
+
+void error_clear_admits_only_the_post_failure_write() {
+  Fixture fixture(async_config(true));
+  IntcEndpoint intc;
+  fixture.kirk->bind_interrupt_sink(intc.controller);
+  const std::vector<std::uint8_t> input{0U, 0U, 0U, 0U};
+  install_bytes(*fixture.memory, kSource, input);
+  start_command11_at(fixture, kSource, kDestination);
+  run_until_event(fixture);
+  require(read_reg(*fixture.memory, fixture.main, kRegisterResult) == 0x10U,
+          "zero-size command 11 did not publish a nonzero result");
+  write_reg(*fixture.memory, fixture.main, kRegisterCommandEnd, 1U);
+  write_reg(*fixture.memory, fixture.main, kRegisterError, 1U);
+  const auto state = fixture.kirk->diagnostic_state();
+  require(state.error_signal_valid && state.error_signal == 1U,
+          "admitted error clear was not recorded");
+  require(rejection_detail(*fixture.memory, fixture.main, kRegisterError, false) ==
+              "unsupported KIRK MMIO register read",
+          "error register readback was admitted");
+}
+
+void async_checkpoints_are_deterministic_and_identity_sensitive() {
+  Fixture left(async_config());
+  Fixture right(async_config());
+  IntcEndpoint left_intc;
+  IntcEndpoint right_intc;
+  left.kirk->bind_interrupt_sink(left_intc.controller);
+  right.kirk->bind_interrupt_sink(right_intc.controller);
+  program_command8_async(left);
+  program_command8_async(right);
+  require(left.memory->cosim_checkpoint() == right.memory->cosim_checkpoint(),
+          "equivalent armed async checkpoints diverged");
+  run_until_event(left);
+  run_until_event(right);
+  require(left.memory->cosim_checkpoint() == right.memory->cosim_checkpoint(),
+          "equivalent completed async checkpoints diverged");
+  require(left_intc.controller.checkpoint() == right_intc.controller.checkpoint(),
+          "equivalent INTC source latches diverged");
+
+  Fixture other(async_config(false, "test-only-other-kirk-async-identity-v1"));
+  require(left.kirk->checkpoint() != other.kirk->checkpoint(),
+          "async profile identity is missing from the device checkpoint");
+}
+
 void pending_checkpoint_is_repeatable() {
   Fixture left;
   Fixture right;
@@ -2108,6 +2475,14 @@ int main() {
     in_place_command8_uses_start_snapshot_and_preserves_remainder();
     real_guest_poll_loop_completes_command8();
     pending_checkpoint_is_repeatable();
+    async_registers_stay_rejected_without_the_profile();
+    start_clears_the_status_pattern_until_completion();
+    measured_async_sequence_asserts_and_clears_intc_bit24();
+    irq_assertion_follows_status_and_arm_pattern();
+    bitwise_acknowledge_cases_are_pinned();
+    async_order_violations_reject_without_mutation();
+    error_clear_admits_only_the_post_failure_write();
+    async_checkpoints_are_deterministic_and_identity_sensitive();
     std::cout << "KIRK command 8/11 device tests passed\n";
     return 0;
   } catch (const std::exception& error) {

@@ -42,6 +42,19 @@ CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49
 CACHE1B_BFC_PROFILE = "psp-1000-hw-cache1b-bfc-miss-20260912"
 CACHE1B_BFC_RAW_SHA256 = "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9"
 CACHE1B_BFC_PRX_SHA256 = "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060"
+KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
+KIRK_ASYNC_RAW_SHA256 = "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
+KIRK_ASYNC_PRX_SHA256 = "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
+KIRK_ASYNC_EVIDENCE_MARKERS = (
+    "HW-KIRK-ASYNC-IRQ-001",
+    KIRK_ASYNC_RAW_SHA256,
+    KIRK_ASYNC_PRX_SHA256,
+    "(status & 0xBDE00020 arm pattern) != 0",
+    "bitwise clear (status &= ~written)",
+    "refs/uofw/src/kd/memlmd/memlmd_02.c:16-26",
+    "same-interface generalization",
+    "HW-KIRK-BUSCLOCK-001",
+)
 NMI_INIT_PROFILE = "exceptionman-01g-nmi-init-ack-v1"
 BUS_CLOCK_PROFILE = "memlmd-01g-bus-clock-storage-v1"
 INTC_INIT_PROFILE = "interruptman-01g-intc-init-v1"
@@ -492,6 +505,8 @@ def main() -> int:
                 raise RuntimeError("default launcher evidence gained CACHE1B state")
             if "cache1b_bfc_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained CACHE1B BFC state")
+            if "kirk_async_profile" in evidence:
+                raise RuntimeError("default launcher evidence gained KIRK async interface state")
             if "nmi_init_profile" in evidence:
                 raise RuntimeError("default launcher evidence gained NMI init state")
             if "bus_clock_profile" in evidence:
@@ -872,6 +887,70 @@ def main() -> int:
                     '"--cache1b-bfc-profile", $Cache1bBfcProfile' not in ps1 or
                     'throw "Cache1bBfcProfile requires Cache1bProfile."' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward/guard -Cache1bBfcProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-kirk-async-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            common = [
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--intc-init-profile", INTC_INIT_PROFILE,
+            ]
+            prepared = run_boot_prepare(*common, "--kirk-async-profile", KIRK_ASYNC_PROFILE)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            async_lines = [line for line in manifest if line.startswith("kirk_async_profile ")]
+            if async_lines != [f'kirk_async_profile "{KIRK_ASYNC_PROFILE}"']:
+                raise RuntimeError(f"launcher emitted unexpected KIRK async manifest lines: {async_lines!r}")
+            if [line for line in manifest if line.startswith("intc_init_profile ")] != [
+                    f'intc_init_profile "{INTC_INIT_PROFILE}"']:
+                raise RuntimeError("launcher dropped the required INTC init manifest line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("kirk_async_profile") != KIRK_ASYNC_PROFILE:
+                raise RuntimeError(f"launcher lost KIRK async profile identity: {evidence!r}")
+            if evidence.get("kirk_async_raw_sha256") != KIRK_ASYNC_RAW_SHA256:
+                raise RuntimeError(f"launcher lost KIRK async raw evidence digest: {evidence!r}")
+            if evidence.get("kirk_async_prx_sha256") != KIRK_ASYNC_PRX_SHA256:
+                raise RuntimeError(f"launcher lost KIRK async probe PRX digest: {evidence!r}")
+            evidence_text = evidence.get("kirk_async_evidence", "")
+            for required in KIRK_ASYNC_EVIDENCE_MARKERS:
+                if required not in evidence_text:
+                    raise RuntimeError("launcher KIRK async evidence lost qualification boundary")
+            # The runtime and the launcher must carry the same evidence literal.
+            boot_main = (ROOT / "runtime/src/boot/boot_main.cpp").read_text(encoding="utf-8")
+            marker = 'constexpr const char* kKirkAsyncEvidence = "'
+            start = boot_main.index(marker) + len(marker)
+            if boot_main[start:boot_main.index('";', start)] != evidence_text:
+                raise RuntimeError("launcher and runtime KIRK async evidence literals diverged")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--kirk-async-profile", "unmeasured"], "invalid choice"),
+                (["--kirk-async-profile", ""], "invalid choice"),
+                (["--kirk-async-profile", "psp-1000-src-kirk-async-20260912"], "invalid choice"),
+                (["--recipe", "reboot-producer", "--module-input", "personalized",
+                  "--kirk-latency-cycles", "7", "--ram-configuration-seed", "0x30000001",
+                  "--kirk-async-profile", KIRK_ASYNC_PROFILE],
+                 "--kirk-async-profile requires --intc-init-profile"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare("--output-dir", str(output_dir), *extra)
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid KIRK async tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("KIRK async rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "psp-1000-hw-kirk-async-irq-20260912")]' not in ps1 or
+                    '[string]$KirkAsyncProfile' not in ps1 or
+                    '"--kirk-async-profile", $KirkAsyncProfile' not in ps1 or
+                    'throw "KirkAsyncProfile requires IntcInitProfile."' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward/guard -KirkAsyncProfile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-exception-control-launcher-") as directory:
             output_dir = Path(directory) / "boot"

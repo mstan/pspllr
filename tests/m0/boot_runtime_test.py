@@ -1700,6 +1700,146 @@ class BootRuntimeTests(unittest.TestCase):
             self.assertEqual((root / 'code.bin').read_bytes(), bytes(code))
             self.assertEqual((root / 'wrapped.bin').read_bytes(), bytes(raw))
 
+    KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
+
+    def _kirk_async_fixture(self, root: Path):
+        # INTC bank0 enable carrying IRQ 24 (0x21c8000f is the canonical
+        # sub_1030 encoding with the guest-held bits), then the memlmd async
+        # register order from memlmd.c:2242-2252: command, source, destination,
+        # 0x20 arm 0x33, 0x0c start 1. The polling tail stands in for the
+        # interrupt handler: status, result, 0x28 ack, then 0x24 end-async.
+        intc = [0x3C01BC30, 0x3C0221C8, 0x3442000F,
+                0xAC220008, 0xAC200018, 0xAC200028]
+        stage = [
+            0x3C08A800, 0x35081000, 0x3C09A800, 0x35292000,
+            0x240A0005, 0xAD2A0000, 0xAD200004, 0xAD200008,
+            0x240A0100, 0xAD2A000C, 0x240A00D0, 0xAD2A0010,
+            0x250A0080, 0x252B0014, 0x240C0034,
+            0x8D4D0000, 0xAD6D0000, 0x254A0004, 0x256B0004,
+            0x258CFFFF, 0x1580FFFA, 0x00000000,
+        ]
+        program = [0x3C0EBDE0, 0x240F0008, 0xADCF0010, 0x3C0F0800,
+                   0x35EF2000, 0xADCF002C, 0xADCF0030]
+        arm = [0x240F0033, 0xADCF0020]
+        start = [0x240F0001, 0xADCF000C]
+        tail = [0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
+                0x8DD20014, 0xADD00028, 0x240F0033, 0xADCF0024,
+                0x8D330000, 0x8D3400CC]
+        words = intc + stage + program + arm + start + tail
+        arm_store_pc = RAM_BASE + 4 * (len(intc) + len(stage) + len(program) + 1)
+        poll_load_pc = RAM_BASE + 4 * (len(words) - len(tail))
+        ack_store_pc = poll_load_pc + 4 * 5
+        code = guest_words(*words) + bytes(0x400 - 4 * len(words))
+        raw = bytearray((11 + 13 * i) & 255 for i in range(384))
+        raw[:4] = b'~PSP'
+        code_hash, code_size = self.write_image(root, 'kirk-async.bin', code)
+        raw_hash, raw_size = self.write_image(root, 'kirk-async-wrapped.bin', bytes(raw))
+        images = [self.image_record(RAM_BASE, code_size, code_hash, 'kirk-async.bin'),
+                  self.image_record(RAM_BASE + 0x1000, raw_size, raw_hash, 'kirk-async-wrapped.bin')
+                  .replace('image ', 'personalized_image ', 1)]
+        base = [
+            (f'personalization 00112233445566778899aabbccddeeff '
+             f'0f0e0d0c0b0a09080706050403020100 {code_hash} 0x100 0x110 '
+             '"synthetic CLI fixture; zero XORs from verified code image"'),
+            'kirk_runtime 7 "explicit functional test latency" "explicit initialized idle test state"',
+            'ram_configuration 0x30000001 "explicit current-state fixture; not reset"',
+            'interrupt_control 0 "explicit disabled IRQ latch"',
+            'intc_init_profile "interruptman-01g-intc-init-v1"',
+            f'stop_before 0x{RAM_BASE + 4 * len(words):08x} "guest completed the async KIRK sequence"',
+        ]
+        return images, base, arm_store_pc, poll_load_pc, ack_store_pc
+
+    def test_kirk_async_profile_admits_the_memlmd_async_register_sequence(self) -> None:
+        # Group A, HW-KIRK-ASYNC-IRQ-001. Without the profile the 0x20 arm write
+        # is the model boundary; with it the whole measured sequence runs: arm,
+        # start (status cleared), completion (status 0x01, IRQ 24 raised because
+        # 0x01 & 0x33 != 0), bitwise acknowledge, end-async.
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, base, arm_store_pc, _, _ = self._kirk_async_fixture(root)
+            for enabled in (False, True):
+                extra = list(base)
+                if enabled:
+                    extra.append(f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"')
+                completed, output = self.invoke(root, self.manifest(images, extra=extra), 4000)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+                if enabled:
+                    self.assertEqual(report['stop_reason'], 'stop_before')
+                    self.assertIsNone(report['first_failure'])
+                    self.assertEqual(report['kirk_async_profile'], self.KIRK_ASYNC_PROFILE)
+                    for marker in ("HW-KIRK-ASYNC-IRQ-001",
+                                   "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec",
+                                   "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c",
+                                   "(status & 0xBDE00020 arm pattern) != 0",
+                                   "bitwise clear (status &= ~written)",
+                                   "same-interface generalization",
+                                   "HW-KIRK-BUSCLOCK-001"):
+                        self.assertIn(marker, report['kirk_async_evidence'])
+                    async_state = report['kirk_runtime']['async_interface']
+                    self.assertEqual(async_state['irq_assert_predicate'],
+                                     '(status & init_async_processing_pattern) != 0')
+                    self.assertEqual(async_state['acknowledge_semantics'],
+                                     'bitwise clear; status &= ~written')
+                    self.assertEqual(async_state['stage'], 'idle')
+                    self.assertIsNone(async_state['arm_pattern'])
+                    self.assertFalse(async_state['interrupt_line_asserted'])
+                    self.assertTrue(async_state['interrupt_sink_bound'])
+                    self.assertEqual(async_state['interrupt_source_bit'], '0x01000000')
+                    self.assertEqual(report['intc_init_banks'][0]['enabled_mask'], '0x01c80000')
+                    self.assertEqual(report['intc_init_banks'][0]['pending_mask'], '0x00000000')
+                    self.assertEqual(report['intc_init_banks'][0]['masked_pending'], '0x00000000')
+                else:
+                    self.assertEqual(report['stop_reason'], 'memory_access_rejected')
+                    self.assertNotIn('kirk_async_profile', report)
+                    self.assertNotIn('kirk_async_evidence', report)
+                    self.assertNotIn('async_interface', report['kirk_runtime'])
+                    self.assertEqual(report['first_failure']['pc'], f'0x{arm_store_pc:08x}')
+                    self.assertEqual(report['first_failure']['address'], '0xbde00020')
+                    self.assertEqual(report['first_failure']['access'], 'store')
+                    self.assertEqual(report['first_failure']['detail'],
+                                     'unsupported KIRK MMIO register write')
+                    self.assertNotIn('pending_mask', report['intc_init_banks'][0])
+
+    def test_kirk_async_completion_retains_intc_bit24_until_acknowledged(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, base, _, _, ack_store_pc = self._kirk_async_fixture(root)
+            extra = [line for line in base if not line.startswith('stop_before ')]
+            extra += [f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"',
+                      f'stop_before 0x{ack_store_pc:08x} "before the guest acknowledges 0x28"']
+            completed, output = self.invoke(root, self.manifest(images, extra=extra), 4000)
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+            report = json.loads((output / 'last_run_report.json').read_text(encoding='utf-8'))
+            self.assertEqual(report['stop_reason'], 'stop_before')
+            async_state = report['kirk_runtime']['async_interface']
+            self.assertTrue(async_state['interrupt_line_asserted'])
+            self.assertEqual(async_state['stage'], 'completed')
+            self.assertEqual(async_state['arm_pattern'], '0x00000033')
+            self.assertEqual(report['intc_init_banks'][0]['pending_mask'], '0x01000000')
+            self.assertEqual(report['intc_init_banks'][0]['masked_pending'], '0x01000000')
+
+    def test_kirk_async_profile_requires_intc_and_exact_identity(self) -> None:
+        async_line = f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"'
+        intc = 'intc_init_profile "interruptman-01g-intc-init-v1"'
+        cases = {
+            "missing-intc": ([async_line], "requires the interruptman intc init profile"),
+            "unknown-identity": ([intc, 'kirk_async_profile "unmeasured"'],
+                                 "unsupported kirk async interface profile"),
+            "superseded-src-identity": ([intc, 'kirk_async_profile "psp-1000-src-kirk-async-20260912"'],
+                                        "unsupported kirk async interface profile"),
+            "duplicate": ([intc, async_line, async_line], "unknown or duplicate boot record"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            images = [self.image_record(RAM_BASE, size, digest)]
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertIn(message, completed.stderr.lower())
+
     def test_guest_copies_personalized_header_and_runs_in_place_kirk_dma(self) -> None:
         # Guest stages an unsigned command-8 header and copies the personalized
         # body through uncached RAM. Zero fixture XORs isolate the inverse CBC

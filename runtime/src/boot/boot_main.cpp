@@ -87,6 +87,8 @@ constexpr const char* kStatusImEvidence =
     "no pending exception/IP and an explicit disabled IRQ latch; no IRQ delivery, "
     "general Status hazard, Count/Compare, user or ME claim";
 
+constexpr const char* kKirkAsyncProfile = "psp-1000-hw-kirk-async-irq-20260912";
+constexpr const char* kKirkAsyncEvidence = "HW-KIRK-ASYNC-IRQ-001; record docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md; raw SHA256 6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec; probe PRX SHA256 abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c; PSP-1000 6.60 ME Main kernel, interrupt latch suspended, KIRK bus clock enabled through 0xBC100050 |= 0x80, 12 rows, zero anomalies, unambiguous completion timing, all 17 hypotheses true, clean unload with identical preflight/postflight meminfo and modlist. Measured: writing 1 to 0xBDE0000C clears 0xBDE0001C to 0 until completion, which publishes status 0x01 (PHASE1_FINISH) and result 0; INTC bank-0 raw and masked pending bit 24 with Cause.IP2 (Cause 0x90000420) assert at completion exactly when (status & 0xBDE00020 arm pattern) != 0 (arm 0x33 asserts, arm 0x01 asserts, arm 0x00 does not, and the polled shape that never writes 0x20 does not); 0xBDE00028 is a bitwise clear (status &= ~written) with the line following the same predicate - writing 0x10 while the status is 0x01 left status 0x01 and the pending bit set, then writing 0x01 cleared both, and writing the superset 0x33 cleared both; 0xBDE00024 after the acknowledgement was inert for 0x33, 0 and 1. This disproves the exact-match acknowledgement reading and resolves BOOT-GAP-ENUMERATION-20260912.md Q1, Q7 and Q8: the polled InitSys self-test raises no interrupt, so the earlier polled KIRK jobs did not silently diverge. Register names are refs/uofw/src/kd/memlmd/memlmd_02.c:16-26, the 01g control flow is memlmd.c:2206-2333 (async) and memlmd.c:2082-2204 (polling, which acknowledges on every exit path), status bits are refs/uofw/include/common/hardware.h:88-90 and the interrupt source is memlmd_02.c:34 KIRK_INTERRUPT 0x18. Limits: the capture used SHA-1 command 0x0B with a 64-byte input and verified digest; applying the same semantics to command 8 is an explicit same-interface generalization, inferred from memlmd driving every command through one register sequence (memlmd.c:2206-2333 takes the command only as an argument), not measured per command. Phase-2 computation, the 0x1C error bits 0x20/0x22 and the 0x08 readback remain unmodelled. The same session measured that the whole KIRK block is clock-gated by 0xBC100050 bit 7 (with the clock off, writes are inert and reads return latched values; the register read 0x0000DE1D at idle and 0x0000DE9D with the KIRK bit set, restored exactly), but this model still treats the block as ungated because the reboot-era clock state is unmeasured - HW-KIRK-BUSCLOCK-001";
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
 constexpr const char* kSystemTimeInitProfile = "interruptman-01g-systemtime-init-v1";
@@ -114,10 +116,14 @@ std::string json_string(const std::string& value) {
   return out.str();
 }
 
-std::string hex32(const std::uint32_t value) {
+std::string plain_hex32(const std::uint32_t value) {
   std::ostringstream out;
   out << "0x" << std::hex << std::setw(8) << std::setfill('0') << value;
-  return json_string(out.str());
+  return out.str();
+}
+
+std::string hex32(const std::uint32_t value) {
+  return json_string(plain_hex32(value));
 }
 
 std::uint64_t number(const std::string& value, const std::uint64_t maximum) {
@@ -281,6 +287,7 @@ struct Handoff final {
   std::string cache1a_profile;
   std::string cache1b_profile;
   std::string cache1b_bfc_profile;
+  std::string kirk_async_profile;
   std::string nmi_init_profile;
   std::optional<std::uint32_t> bus_clock_seed;
   std::string bus_clock_evidence;
@@ -453,6 +460,11 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1b_bfc_profile);
       if (result.cache1b_bfc_profile != "psp-1000-hw-cache1b-bfc-miss-20260912") {
         throw std::runtime_error("unsupported CACHE1B boot-data scratch miss profile");
+      }
+    } else if (key == "kirk_async_profile" && result.kirk_async_profile.empty()) {
+      fields >> std::quoted(result.kirk_async_profile);
+      if (result.kirk_async_profile != kKirkAsyncProfile) {
+        throw std::runtime_error("unsupported KIRK async interface profile");
       }
     } else if (key == "intc_init_profile" && result.intc_init_profile.empty()) {
       fields >> std::quoted(result.intc_init_profile);
@@ -686,6 +698,10 @@ void read_handoff(const fs::path& path, Handoff& result) {
   if (!result.cache1b_bfc_profile.empty() && result.cache1b_profile.empty()) {
     throw std::runtime_error(
         "CACHE1B boot-data scratch miss profile requires the base CACHE1B hardware profile");
+  }
+  if (!result.kirk_async_profile.empty() && result.intc_init_profile.empty()) {
+    throw std::runtime_error(
+        "KIRK async interface profile requires the InterruptMan INTC init profile");
   }
 }
 
@@ -964,6 +980,9 @@ int run(Handoff handoff, const fs::path& output,
   if (handoff.kirk_command15_capture.has_value() && !handoff.kirk_runtime.has_value()) {
     throw std::runtime_error("KIRK captured command 15 requires the initialized KIRK runtime");
   }
+  if (!handoff.kirk_async_profile.empty() && !handoff.kirk_runtime.has_value()) {
+    throw std::runtime_error("KIRK async interface profile requires the initialized KIRK runtime");
+  }
   cpu::CooperativeScheduler scheduler;
   if (!handoff.memory_protection_profile.empty() && !handoff.ram_configuration.has_value()) {
     throw std::runtime_error("memory protection profile requires explicit RAM configuration");
@@ -1177,8 +1196,21 @@ int run(Handoff handoff, const fs::path& output,
       config.command7_timing_evidence = input.timing_evidence;
       config.command1_timing_evidence = input.timing_evidence;
     }
+    if (!handoff.kirk_async_profile.empty()) {
+      psprecomp::devices::KirkAsyncInterfaceProfile async;
+      async.profile_identity = handoff.kirk_async_profile;
+      async.evidence_identity = kKirkAsyncEvidence;
+      config.async_interface = std::move(async);
+    }
     auto device = std::make_unique<psprecomp::devices::KirkDevice>(std::move(config), scheduler);
     kirk = device.get();
+    if (!handoff.kirk_async_profile.empty()) {
+      if (interrupt_controller == nullptr) {
+        throw std::runtime_error(
+            "KIRK async interface profile requires the INTC endpoint for its interrupt output");
+      }
+      device->bind_interrupt_sink(*interrupt_controller);
+    }
     peripherals = std::move(device);
   }
   if (handoff.ram_configuration.has_value()) {
@@ -1451,6 +1483,25 @@ int run(Handoff handoff, const fs::path& output,
       detail = "scheduler could not retire the next instruction";
       break;
     }
+    // A device has raised its interrupt line into a bank whose guest enable is
+    // set, and the guest interrupt latch is restored. Hardware would take the
+    // interrupt at this instruction boundary. Delivery from INTC through
+    // Cause.IP2 is not modelled, so stop here instead of retiring past it.
+    if (kirk != nullptr && interrupt_controller != nullptr &&
+        kirk->interrupt_line_asserted() && main.interrupt_control_valid &&
+        main.interrupt_control_enabled) {
+      const auto pending = interrupt_controller->pending_mask(0U);
+      const auto enable = interrupt_controller->enabled_mask(0U);
+      const auto masked = interrupt_controller->masked_pending(0U);
+      if (masked != 0U) {
+        reason = "guest_interrupt_delivery_required";
+        detail = "guest interrupt delivery required: INTC bank0 pending " +
+                 plain_hex32(pending) + " & enable " + plain_hex32(enable) +
+                 " = " + plain_hex32(masked) +
+                 "; delivery unsupported (beads-tud.23.3)";
+        break;
+      }
+    }
   }
   const auto checkpoint = memory.cosim_checkpoint();
   std::ostringstream report;
@@ -1573,6 +1624,10 @@ int run(Handoff handoff, const fs::path& output,
               "measured offsets 0/0x2c/0x3c, with containing-line behavior for other byte offsets as the explicit runtime generalization; replacement age, tag/data/lock state "
               "and operand forms outside K0 Main RAM and the qualified BootRom memlmd A00 scratch class remain unsupported; docs/CACHE1B_RESULTS.md\"";
   }
+  if (!handoff.kirk_async_profile.empty()) {
+    report << ",\"kirk_async_profile\":" << json_string(handoff.kirk_async_profile)
+           << ",\"kirk_async_evidence\":" << json_string(kKirkAsyncEvidence);
+  }
   if (!handoff.cache1b_bfc_profile.empty()) {
     report << ",\"cache1b_bfc_profile\":" << json_string(handoff.cache1b_bfc_profile)
            << ",\"cache1b_bfc_evidence\":\"HW-CACHE1B-BFC-001; raw SHA256 "
@@ -1604,7 +1659,20 @@ int run(Handoff handoff, const fs::path& output,
              << (valid ? hex32(interrupt_controller->last_write(index)) : "null")
              << ",\"enabled_mask\":"
              << (interrupt_controller->enabled_mask_valid(index)
-                     ? hex32(interrupt_controller->enabled_mask(index)) : "null") << '}';
+                     ? hex32(interrupt_controller->enabled_mask(index)) : "null");
+      // The raw-pending latch and its masked projection exist so a device
+      // interrupt output has somewhere to land. Reading them back through
+      // 0xBC300000/04/10/14/20/24 is a separate admission and is still
+      // rejected. Reported only under the opt-in profile that can raise a
+      // source, so a run without it is byte-identical.
+      if (!handoff.kirk_async_profile.empty()) {
+        report << ",\"pending_mask\":"
+               << (interrupt_controller->pending_mask_valid(index)
+                       ? hex32(interrupt_controller->pending_mask(index)) : "null")
+               << ",\"masked_pending\":"
+               << hex32(interrupt_controller->masked_pending(index));
+      }
+      report << '}';
     }
     report << ']';
   }
@@ -1756,6 +1824,13 @@ int run(Handoff handoff, const fs::path& output,
       }
     }
     report << '}';
+  } else if (reason == "guest_interrupt_delivery_required") {
+    // No access was rejected: the model stopped at the instruction boundary
+    // where hardware would have vectored. Report the boundary PC and the INTC
+    // bank-0 masked-pending register the guest dispatcher would have read.
+    report << "{\"pc\":" << hex32(main.pc) << ",\"cycle\":" << scheduler.cycle()
+           << ",\"access\":\"interrupt\",\"address\":" << hex32(0xbc300000U)
+           << ",\"detail\":" << json_string(detail) << '}';
   } else {
     report << "null";
   }
@@ -1907,7 +1982,38 @@ int run(Handoff handoff, const fs::path& output,
     } else {
       report << "null";
     }
-    report << "},\"last_completed_command8\":";
+    report << '}';
+    if (state.async_interface_configured) {
+      static const auto stage_name = [](const psprecomp::devices::KirkAsyncStage stage) {
+        switch (stage) {
+          case psprecomp::devices::KirkAsyncStage::Armed: return "armed";
+          case psprecomp::devices::KirkAsyncStage::Started: return "started";
+          case psprecomp::devices::KirkAsyncStage::Completed: return "completed";
+          case psprecomp::devices::KirkAsyncStage::Acknowledged: return "acknowledged";
+          case psprecomp::devices::KirkAsyncStage::Idle: break;
+        }
+        return "idle";
+      };
+      report << ",\"async_interface\":{\"profile_identity\":"
+             << json_string(state.async_profile_identity)
+             << ",\"irq_assert_predicate\":"
+             << "\"(status & init_async_processing_pattern) != 0\""
+             << ",\"acknowledge_semantics\":\"bitwise clear; status &= ~written\""
+             << ",\"stage\":" << json_string(stage_name(state.async_stage))
+             << ",\"arm_pattern\":"
+             << (state.arm_pattern_valid ? hex32(state.arm_pattern) : "null")
+             << ",\"last_completion_status\":" << state.last_completion_status
+             << ",\"interrupt_source_bit\":"
+             << hex32(psprecomp::devices::kKirkInterruptSourceBit)
+             << ",\"interrupt_line_asserted\":"
+             << (state.interrupt_line_asserted ? "true" : "false")
+             << ",\"interrupt_sink_bound\":"
+             << (state.interrupt_sink_bound ? "true" : "false")
+             << ",\"error_signal\":"
+             << (state.error_signal_valid ? std::to_string(state.error_signal) : "null")
+             << '}';
+    }
+    report << ",\"last_completed_command8\":";
     const auto transaction = kirk->last_completed_command8();
     if (transaction.has_value()) {
       report << "{\"transaction_id\":" << transaction->transaction_id
