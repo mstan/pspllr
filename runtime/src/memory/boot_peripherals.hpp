@@ -27,7 +27,8 @@ class BootPeripherals final : public MmioDevice {
                   std::unique_ptr<MmioDevice> systimer0 = nullptr,
                   std::unique_ptr<MmioDevice> systimer1 = nullptr,
                   std::unique_ptr<MmioDevice> systimer2 = nullptr,
-                  std::unique_ptr<MmioDevice> systimer3 = nullptr)
+                  std::unique_ptr<MmioDevice> systimer3 = nullptr,
+                  const bool route_interrupt_pending_registers = false)
       : kirk_(std::move(kirk)),
         ram_controller_(std::move(ram_controller)),
         system_control_(std::move(system_control)),
@@ -38,7 +39,8 @@ class BootPeripherals final : public MmioDevice {
         systimer2_(std::move(systimer2)),
         systimer3_(std::move(systimer3)),
         route_ram_protection_registers_(route_ram_protection_registers),
-        route_ram_startup_registers_(route_ram_startup_registers) {
+        route_ram_startup_registers_(route_ram_startup_registers),
+        route_interrupt_pending_registers_(route_interrupt_pending_registers) {
     if (kirk_ == nullptr || ram_controller_ == nullptr) {
       throw std::invalid_argument("boot peripherals require KIRK and RAM controller endpoints");
     }
@@ -287,9 +289,20 @@ class BootPeripherals final : public MmioDevice {
   bool is_interrupt_controller_register(
       const std::uint32_t physical_address) const noexcept {
     if (interrupt_controller_ == nullptr) return false;
-    return physical_address == kInterruptControllerPhysicalBase + 0x08U ||
-           physical_address == kInterruptControllerPhysicalBase + 0x18U ||
-           physical_address == kInterruptControllerPhysicalBase + 0x28U;
+    if (physical_address == kInterruptControllerPhysicalBase + 0x08U ||
+        physical_address == kInterruptControllerPhysicalBase + 0x18U ||
+        physical_address == kInterruptControllerPhysicalBase + 0x28U) {
+      return true;
+    }
+    // Group B: the dispatcher's masked pending words and the bank-0 raw
+    // pending word route to the endpoint only under the dispatch profile, so
+    // a profile-off run keeps its original "unsupported boot peripheral
+    // register" rejection byte for byte.
+    return route_interrupt_pending_registers_ &&
+           (physical_address == kInterruptControllerPhysicalBase + 0x00U ||
+            physical_address == kInterruptControllerPhysicalBase + 0x04U ||
+            physical_address == kInterruptControllerPhysicalBase + 0x10U ||
+            physical_address == kInterruptControllerPhysicalBase + 0x20U);
   }
 
   bool is_system_time_register(const std::uint32_t physical_address) const noexcept {
@@ -369,6 +382,7 @@ class BootPeripherals final : public MmioDevice {
   std::unique_ptr<MmioDevice> systimer3_;
   bool route_ram_protection_registers_{};
   bool route_ram_startup_registers_{};
+  bool route_interrupt_pending_registers_{};
 };
 
 }  // namespace psprecomp::memory

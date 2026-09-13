@@ -72,6 +72,18 @@ enum class Cop0CountCompareProfile : std::uint8_t {
   InterruptManInit,
 };
 
+// Group B (beads-tud.23.3): the source-backed 01g ExceptionMan/InterruptMan
+// interrupt dispatch path. Under this profile the COP0 control registers the
+// exception vector and intrExcepHandler use as context storage (0 EPC, 2
+// Status, 3 Cause, 4/5 v0/v1, 8 context frame pointer, 23) are plain
+// firmware-owned storage, the three MTC0 Status forms the handler issues are
+// admitted, INTC masked/raw pending reads are admitted, and INTC masked
+// pending is mirrored into Cause.IP2 at every scheduler boundary.
+enum class Cop0InterruptDispatchProfile : std::uint8_t {
+  Unsupported,
+  InterruptMan01g,
+};
+
 inline constexpr std::uint32_t kCop0CauseInterruptPendingMask = 0x0000ff00U;
 inline constexpr std::uint32_t kCop0CauseTimerInterruptPending = 0x00008000U;
 
@@ -164,6 +176,26 @@ struct Cop0State final {
   bool timer_pending{};
   bool timer_deadline_valid{};
   std::uint64_t timer_deadline_active_cycle{};
+  // Interrupt dispatch context storage (see Cop0InterruptDispatchProfile).
+  // refs/uofw/src/kd/exceptionman/excep.S:40-58 writes control 4/5 (v0/v1),
+  // 3 (Cause), 2 (Status) and 0 (EPC) on every exception entry;
+  // refs/uofw/src/kd/interruptman/start.S:34-120 and :719-780 read and
+  // restore them and write control 8 with the interrupt context frame and
+  // control 23. Each is valid only after a guest write or an explicit seed.
+  Cop0InterruptDispatchProfile interrupt_dispatch_profile{
+      Cop0InterruptDispatchProfile::Unsupported};
+  std::uint32_t control0{};
+  bool control0_valid{};
+  std::uint32_t control2{};
+  bool control2_valid{};
+  std::uint32_t control3{};
+  bool control3_valid{};
+  std::uint32_t control4{};
+  bool control4_valid{};
+  std::uint32_t control5{};
+  bool control5_valid{};
+  std::uint32_t control23{};
+  bool control23_valid{};
 };
 
 [[nodiscard]] bool cop0_count_compare_profile_enabled(

@@ -40,14 +40,29 @@ enum class BootInterruptControllerProfile : std::uint8_t {
 class BootInterruptController final : public MmioDevice,
                                       public DeviceInterruptSink {
  public:
+  // `dispatch_reads` is the group B (beads-tud.23.3) admission of the pending
+  // registers the InterruptMan dispatcher reads: masked pending at +0x00 /
+  // +0x10 / +0x20 (uofw interruptman/start.S:106,120-122; the recorded
+  // external reference INTC handler reads "triggered AND enabled" there) and
+  // the bank-0 raw pending word at +0x04 (start.S:1278-1290; reference
+  // handler: "triggered"). The
+  // content is produced by this endpoint's own source latch, so the reads are
+  // a source-backed model, not a hardware capture.
   explicit BootInterruptController(
       const BootInterruptControllerProfile profile =
-          BootInterruptControllerProfile::Unsupported) noexcept
-      : profile_(profile) {}
+          BootInterruptControllerProfile::Unsupported,
+      const bool dispatch_reads = false) noexcept
+      : profile_(profile), dispatch_reads_(dispatch_reads) {}
 
   bool read(const cpu::CpuState& state, const std::uint32_t physical_address,
             const std::uint32_t size, std::uint32_t& value,
             cpu::MemoryFault& fault) override {
+    std::size_t bank = 0U;
+    bool raw = false;
+    if (dispatch_reads_ &&
+        pending_register_index(physical_address, size, bank, raw)) {
+      return read_pending(state, physical_address, bank, raw, value, fault);
+    }
     std::size_t index = 0U;
     if (!register_index(physical_address, size, index)) {
       fault = {cpu::MemoryFaultKind::BusError, physical_address,
@@ -148,6 +163,20 @@ class BootInterruptController final : public MmioDevice,
     if (!pending_valid_[bank] || !enabled_valid_[bank]) return 0U;
     return pending_masks_[bank] & enabled_masks_[bank];
   }
+
+  // The interrupt request line the INTC presents to the CPU: any bank with a
+  // pending source whose enable is set (the recorded external reference
+  // handler's trigger predicate). Only the modelled sources can be
+  // pending, so an unknown pending latch contributes nothing here; the read
+  // path below stays fail-closed for the guest-visible word.
+  [[nodiscard]] bool any_masked_pending() const noexcept {
+    for (std::size_t bank = 0U; bank < kRegisterCount; ++bank) {
+      if (masked_pending(bank) != 0U) return true;
+    }
+    return false;
+  }
+
+  [[nodiscard]] bool dispatch_reads() const noexcept { return dispatch_reads_; }
 
   bool write(const cpu::CpuState& state, const std::uint32_t physical_address,
              const std::uint32_t size, const std::uint32_t value,
@@ -257,10 +286,105 @@ class BootInterruptController final : public MmioDevice,
         append_u32(bytes, pending_masks_[index]);
       }
     }
+    if (dispatch_reads_) {
+      bytes.insert(bytes.end(), {'D', 'I', 'S', 'P'});
+    }
     return bytes;
   }
 
  private:
+  static constexpr std::uint32_t kBankStride = 0x10U;
+  static constexpr std::uint32_t kMaskedPendingOffset = 0x00U;
+  static constexpr std::uint32_t kRawPendingOffset = 0x04U;
+
+  // Masked pending at +0x00/+0x10/+0x20 for banks 0..2; raw pending at +0x04
+  // for bank 0 only (banks 1 and 2 have no modelled source, and their raw
+  // words are reached only by the INTC suspend/restore helpers, not by the
+  // dispatcher).
+  static bool pending_register_index(const std::uint32_t physical_address,
+                                     const std::uint32_t size,
+                                     std::size_t& bank, bool& raw) noexcept {
+    if (size != 4U) return false;
+    for (std::size_t candidate = 0U; candidate < kRegisterCount; ++candidate) {
+      const auto base = kInterruptControllerPhysicalBase +
+                        static_cast<std::uint32_t>(candidate) * kBankStride;
+      if (physical_address == base + kMaskedPendingOffset) {
+        bank = candidate;
+        raw = false;
+        return true;
+      }
+      if (candidate == 0U && physical_address == base + kRawPendingOffset) {
+        bank = candidate;
+        raw = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The dispatcher reads pending state with interrupts undeliverable: either
+  // the latch (Status.IE) is disabled - start.S:70-80 clears it before the
+  // reads at :106,120-122 - or EXL/ERL is set. A live LL reservation held by
+  // the interrupted code is not a precondition for an MMIO read.
+  static bool qualified_main_kernel_interrupts_undeliverable(
+      const cpu::CpuState& state) noexcept {
+    constexpr std::uint32_t kExceptionOrErrorLevel = (1U << 1U) | (1U << 2U);
+    if (state.core != cpu::CoreId::Main ||
+        state.effective_privilege() != cpu::PrivilegeMode::Kernel) {
+      return false;
+    }
+    const bool latch_disabled =
+        state.interrupt_control_valid && !state.interrupt_control_enabled;
+    return latch_disabled ||
+           (state.cop0.status & kExceptionOrErrorLevel) != 0U;
+  }
+
+  bool read_pending(const cpu::CpuState& state,
+                    const std::uint32_t physical_address,
+                    const std::size_t bank, const bool raw,
+                    std::uint32_t& value, cpu::MemoryFault& fault) noexcept {
+    if (profile_ != BootInterruptControllerProfile::InterruptManInit01g) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "InterruptMan INTC init profile is not enabled"};
+      return false;
+    }
+    if (!qualified_main_kernel_interrupts_undeliverable(state)) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "INTC pending readback requires Main kernel execution with interrupts undeliverable (latch disabled or EXL/ERL set)"};
+      return false;
+    }
+    if (!bank_valid_[bank] || !enabled_valid_[bank]) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "INTC pending readback requires the bank's prior qualified enable initialization"};
+      return false;
+    }
+    if (raw) {
+      if (!pending_valid_[bank]) {
+        fault = {cpu::MemoryFaultKind::BusError, physical_address,
+                 "INTC raw pending readback requires a known pending latch; the reset value is not claimed"};
+        return false;
+      }
+      value = pending_masks_[bank];
+      fault = {};
+      return true;
+    }
+    // A bank whose enable mask is zero reads zero whatever its raw pending
+    // state; otherwise the latch itself must be known.
+    if (enabled_masks_[bank] == 0U) {
+      value = 0U;
+      fault = {};
+      return true;
+    }
+    if (!pending_valid_[bank]) {
+      fault = {cpu::MemoryFaultKind::BusError, physical_address,
+               "INTC masked pending readback requires a known pending latch for an enabled bank"};
+      return false;
+    }
+    value = pending_masks_[bank] & enabled_masks_[bank];
+    fault = {};
+    return true;
+  }
+
   static constexpr std::uint32_t kInterruptControllerPhysicalBase = 0x1c300000U;
   static constexpr std::size_t kRegisterCount = 3U;
   static constexpr std::array<std::uint32_t, kRegisterCount> kRegisterOffsets{
@@ -346,6 +470,7 @@ class BootInterruptController final : public MmioDevice,
   }
 
   BootInterruptControllerProfile profile_{};
+  bool dispatch_reads_{};
   std::array<std::uint32_t, kRegisterCount> last_writes_{};
   std::array<bool, kRegisterCount> bank_valid_{};
   std::array<std::uint32_t, kRegisterCount> enabled_masks_{};

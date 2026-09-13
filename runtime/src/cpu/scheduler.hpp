@@ -89,6 +89,16 @@ class SchedulerHooks {
   }
   virtual void deliver_event(const ScheduledEvent& event, CpuState& main,
                              CpuState& media_engine) noexcept = 0;
+  // Called at every service boundary after due events have been delivered and
+  // before interrupt eligibility is evaluated. Device models that drive an
+  // external interrupt request line mirror it into CP0 Cause.IP here, so
+  // admission sees the line as it stands at this boundary and never a stale
+  // sample. The default observes nothing.
+  virtual void observe_boundary(CpuState& main,
+                                CpuState& media_engine) noexcept {
+    static_cast<void>(main);
+    static_cast<void>(media_engine);
+  }
 };
 
 enum class InstructionTimingProfile : std::uint8_t {

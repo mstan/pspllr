@@ -149,6 +149,23 @@ StepResult fault(CpuState& state, const FaultKind kind,
   return state.cop0.status_profile == Cop0StatusProfile::InterruptManImInit;
 }
 
+// Group B: the 01g ExceptionMan/InterruptMan interrupt dispatch path.
+[[nodiscard]] bool interrupt_dispatch_profile_enabled(
+    const CpuState& state) noexcept {
+  return state.cop0.interrupt_dispatch_profile ==
+         Cop0InterruptDispatchProfile::InterruptMan01g;
+}
+
+// Control indices the dispatch profile treats as firmware-owned context
+// storage: excep.S:40-58 writes 4, 5, 3, 2, 0 on every exception entry and
+// intrExcepHandler (start.S:34-120, :719-780) reads them back, saves and
+// restores 23, and writes the interrupt context frame pointer to 8.
+[[nodiscard]] bool dispatch_context_control_index(
+    const std::uint8_t control_index) noexcept {
+  return control_index == 0U || control_index == 2U || control_index == 3U ||
+         control_index == 4U || control_index == 5U || control_index == 23U;
+}
+
 // HW-MTIC-STATUS-IE-001: the MFIC/MTIC latch is CP0 Status bit 0.
 [[nodiscard]] bool interrupt_latch_profile_enabled(
     const CpuState& state) noexcept {
@@ -1174,6 +1191,47 @@ StepResult Interpreter::execute_fetched(
         constexpr std::uint32_t kStatusIm7 = 0x00008000U;
         const bool reboot_mask_write =
             requested == (old_status & kRebootStatusMask);
+        // Group B interrupt-context Status forms (start.S:70-80, :751-754;
+        // start.S:733-741 with intrExcepHandler2 at :719-725):
+        //   entry:   Status := old | CU1        (0x20000000, before cfc1/ctc1)
+        //   entry:   Status := old & 0x0FFFFFE0 (clear IE, EXL, ERL, KSU, CU)
+        //   return:  Status := control2         (the word saved by excep.S,
+        //                                        merged at start.S:751-754)
+        // Bit 0 and the IM byte are measured immediately readable
+        // (HW-MTIC-STATUS-IE-001, HW-CP0-STATUS-IM-20260908); the remaining
+        // fields follow the same write path and are a stated inference, so
+        // these forms raise no readback hazard.
+        //   restore: Status := merge(control2, old) [| CU1] [| EXL]
+        //            where merge keeps control2 everywhere except the IM byte
+        //            and bit 19, which may come from either control2 or the
+        //            current Status (the xor/ins/ins/xor idiom at
+        //            start.S:400-405 and :751-754, then `| 0x20000000` at
+        //            :408-409 and `ori 0x2` before the ERET at :455-456).
+        constexpr std::uint32_t kStatusCu1 = 0x20000000U;
+        constexpr std::uint32_t kInterruptContextClearMask = 0x0FFFFFE0U;
+        constexpr std::uint32_t kStatusMergeMask = 0x0008FF00U;
+        constexpr std::uint32_t kStatusExl = 0x00000002U;
+        const bool dispatch_profile = interrupt_dispatch_profile_enabled(state);
+        bool dispatch_restore = false;
+        if (dispatch_profile && state.cop0.control2_valid) {
+          constexpr std::uint32_t kFreeBits =
+              kStatusMergeMask | kStatusCu1 | kStatusExl;
+          const auto saved = state.cop0.control2;
+          const bool base_matches =
+              (requested & ~kFreeBits) == (saved & ~kFreeBits);
+          const bool merge_matches =
+              (requested & kStatusMergeMask) == (saved & kStatusMergeMask) ||
+              (requested & kStatusMergeMask) == (old_status & kStatusMergeMask);
+          const bool exl_matches =
+              (requested & kStatusExl) == (saved & kStatusExl) ||
+              (requested & kStatusExl) != 0U;
+          dispatch_restore = base_matches && merge_matches && exl_matches;
+        }
+        const bool dispatch_write =
+            dispatch_profile &&
+            (requested == (old_status | kStatusCu1) ||
+             requested == (old_status & kInterruptContextClearMask) ||
+             dispatch_restore);
         const bool im_init_request =
             requested == ((old_status & ~kStatusImMask) | kStatusIm2);
         const auto im_or_bits = requested & ~old_status;
@@ -1193,13 +1251,17 @@ StepResult Interpreter::execute_fetched(
             !state.interrupt_control_enabled &&
             (status_noop_write || im_init_request || im_thread_enable_request ||
              im_timer_enable_request);
-        if (!effective_cause.has_value() && !pending_timer_status_im_form) {
+        if (!dispatch_write && !effective_cause.has_value() &&
+            !pending_timer_status_im_form) {
           return fault(state, FaultKind::UnimplementedInstruction, word,
                        state.pc,
                        "MTC0 Status cannot prove absent Cause.IP bits because CP0 timer pending state is unknown",
                        decoded.diagnostic);
         }
-        if (effective_cause.has_value() &&
+        // The dispatch forms execute inside the interrupt handler with the
+        // source still pending in Cause.IP2 until the handler acknowledges it
+        // (memlmd_02.c:855-869), so the pending-IP rejection does not apply.
+        if (!dispatch_write && effective_cause.has_value() &&
             (*effective_cause & kInterruptPendingMask) != 0U) {
           return fault(state, FaultKind::UnimplementedInstruction, word,
                        state.pc,
@@ -1229,7 +1291,7 @@ StepResult Interpreter::execute_fetched(
           }
           im_profile_write = true;
         }
-        if (!reboot_mask_write && !im_profile_write) {
+        if (!reboot_mask_write && !im_profile_write && !dispatch_write) {
           const char* const message =
               status_im_profile_enabled(state)
                   ? "MTC0 Status request is outside the qualified reboot-mask "
@@ -1246,7 +1308,7 @@ StepResult Interpreter::execute_fetched(
         state.cop0.status = requested;
         state.pending_exception =
             (requested & (kExceptionLevel | kErrorLevel)) != 0U;
-        if (!im_profile_write) {
+        if (!im_profile_write && !dispatch_write) {
           state.cp0_status_readback_hazard =
               state.cp0_status_readback_hazard || requested != old_status;
         }
@@ -1372,6 +1434,50 @@ StepResult Interpreter::execute_fetched(
       constexpr std::uint32_t kCoprocessor0Usable = 1U << 28U;
       const auto control_index =
           static_cast<std::uint8_t>(decoded.operands[1].raw);
+      const bool dispatch_read = id == allegrex::InstructionId::kCfc0;
+      if (interrupt_dispatch_profile_enabled(state) &&
+          (dispatch_context_control_index(control_index) ||
+           control_index == 8U || (control_index == 14U && dispatch_read))) {
+        // Exception-path context storage. These run with EXL set and possibly
+        // with a live LL reservation held by the interrupted code, so neither
+        // is a precondition; only the Main core in kernel mode is.
+        if (state.core != CoreId::Main) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "interrupt dispatch context registers are qualified only for the Main core");
+        }
+        if (state.effective_privilege() != PrivilegeMode::Kernel) {
+          return fault_exception_control_profile(
+              state, word, decoded.diagnostic,
+              "interrupt dispatch context registers require effective kernel privilege");
+        }
+        const auto gpr = static_cast<std::uint8_t>(decoded.operands[0].raw);
+        std::uint32_t* storage = nullptr;
+        bool* valid = nullptr;
+        switch (control_index) {
+          case 0U: storage = &state.cop0.control0; valid = &state.cop0.control0_valid; break;
+          case 2U: storage = &state.cop0.control2; valid = &state.cop0.control2_valid; break;
+          case 3U: storage = &state.cop0.control3; valid = &state.cop0.control3_valid; break;
+          case 4U: storage = &state.cop0.control4; valid = &state.cop0.control4_valid; break;
+          case 5U: storage = &state.cop0.control5; valid = &state.cop0.control5_valid; break;
+          case 8U: storage = &state.cop0.control8; valid = &state.cop0.control8_valid; break;
+          case 14U: storage = &state.cop0.control14; valid = &state.cop0.control14_valid; break;
+          default: storage = &state.cop0.control23; valid = &state.cop0.control23_valid; break;
+        }
+        if (dispatch_read) {
+          if (!*valid) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CFC0 of an interrupt dispatch context register requires a prior guest write or explicit seed; reset values are not claimed");
+          }
+          state.write_gpr(gpr, *storage);
+        } else {
+          *storage = state.read_gpr(gpr);
+          *valid = true;
+        }
+        linear_advance(state, old_next_pc);
+        break;
+      }
       if ((control_index == 12U || control_index == 14U || control_index == 15U ||
            control_index == 16U) &&
           interrupt_control_profile_enabled(state)) {
@@ -2883,11 +2989,23 @@ StepResult Interpreter::execute_fetched(
     }
     case allegrex::InstructionId::kJr:
     case allegrex::InstructionId::kJalr: {
-      const auto destination = state.read_gpr(
+      auto destination = state.read_gpr(
           static_cast<std::uint8_t>(decoded.operands[0].raw));
       if (id == allegrex::InstructionId::kJalr) {
         state.write_gpr(static_cast<std::uint8_t>(decoded.operands[1].raw),
                         old_next_pc + 4U);
+      }
+      // InterruptMan stores each handler as `func | flags` in bits 1:0
+      // (refs/uofw/src/kd/interruptman/interruptman.c:220-224) and its
+      // dispatcher JALRs that word unmasked on every interrupt
+      // (start.S:299-306), so the Allegrex must ignore the low two bits of a
+      // register jump target; the recorded external reference emulator masks
+      // them for the same reason. Admitted only under the dispatch profile;
+      // outside it a misaligned target still raises the strict AdEL on fetch.
+      // Whether the low bits survive into PC (EPC/link of a nested exception)
+      // is unmeasured (HW-CPU-JR-LOWBITS-001); the aligned PC is the model.
+      if (interrupt_dispatch_profile_enabled(state)) {
+        destination &= ~3U;
       }
       delayed_transfer(state, current_pc, old_next_pc, destination);
       break;

@@ -91,6 +91,8 @@ constexpr const char* kKirkAsyncProfile = "psp-1000-hw-kirk-async-irq-20260912";
 constexpr const char* kKirkAsyncEvidence = "HW-KIRK-ASYNC-IRQ-001; record docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md; raw SHA256 6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec; probe PRX SHA256 abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c; PSP-1000 6.60 ME Main kernel, interrupt latch suspended, KIRK bus clock enabled through 0xBC100050 |= 0x80, 12 rows, zero anomalies, unambiguous completion timing, all 17 hypotheses true, clean unload with identical preflight/postflight meminfo and modlist. Measured: writing 1 to 0xBDE0000C clears 0xBDE0001C to 0 until completion, which publishes status 0x01 (PHASE1_FINISH) and result 0; INTC bank-0 raw and masked pending bit 24 with Cause.IP2 (Cause 0x90000420) assert at completion exactly when (status & 0xBDE00020 arm pattern) != 0 (arm 0x33 asserts, arm 0x01 asserts, arm 0x00 does not, and the polled shape that never writes 0x20 does not); 0xBDE00028 is a bitwise clear (status &= ~written) with the line following the same predicate - writing 0x10 while the status is 0x01 left status 0x01 and the pending bit set, then writing 0x01 cleared both, and writing the superset 0x33 cleared both; 0xBDE00024 after the acknowledgement was inert for 0x33, 0 and 1. This disproves the exact-match acknowledgement reading and resolves BOOT-GAP-ENUMERATION-20260912.md Q1, Q7 and Q8: the polled InitSys self-test raises no interrupt, so the earlier polled KIRK jobs did not silently diverge. Register names are refs/uofw/src/kd/memlmd/memlmd_02.c:16-26, the 01g control flow is memlmd.c:2206-2333 (async) and memlmd.c:2082-2204 (polling, which acknowledges on every exit path), status bits are refs/uofw/include/common/hardware.h:88-90 and the interrupt source is memlmd_02.c:34 KIRK_INTERRUPT 0x18. Limits: the capture used SHA-1 command 0x0B with a 64-byte input and verified digest; applying the same semantics to command 8 is an explicit same-interface generalization, inferred from memlmd driving every command through one register sequence (memlmd.c:2206-2333 takes the command only as an argument), not measured per command. Phase-2 computation, the 0x1C error bits 0x20/0x22 and the 0x08 readback remain unmodelled. The same session measured that the whole KIRK block is clock-gated by 0xBC100050 bit 7 (with the clock off, writes are inert and reads return latched values; the register read 0x0000DE1D at idle and 0x0000DE9D with the KIRK bit set, restored exactly), but this model still treats the block as ungated because the reboot-era clock state is unmeasured - HW-KIRK-BUSCLOCK-001";
 constexpr const char* kMticStatusIeProfile = "psp-1000-hw-mtic-status-ie-20260912";
 constexpr const char* kMticStatusIeEvidence = "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; every value was identical in the read immediately after the operation word and eight NOPs later, in both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions (108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open";
+constexpr const char* kInterruptDispatchProfile = "interruptman-01g-interrupt-dispatch-v1";
+constexpr const char* kInterruptDispatchEvidence = "Group B (beads-tud.23.3), source-backed 01g ExceptionMan/InterruptMan interrupt dispatch model; no hardware capture of delivery exists. INTC bank layout established twice independently: refs/uofw/src/kd/interruptman/start.S:106,120-122 (dispatcher reads masked pending at +0x00/+0x10/+0x20), :1278-1290 (raw pending at +0x04/+0x14/+0x24), :1293-1305 (enable at +0x08/+0x18/+0x28) and the recorded external reference INTC handler (+0x00/10/20 = triggered AND enabled, +0x04/14/24 = triggered, +0x08/18/28 = enabled; docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md section 3.2); the CPU interrupt request line is any bank with (pending & enable) != 0 (same reference handler), mirrored into CP0 Cause.IP2 at every scheduler boundary; the pending content is produced by this runtime's own device models (KIRK IRQ 24 under HW-KIRK-ASYNC-IRQ-001), so no reset or foreign-device pending value is claimed and unknown latches fail closed. Entry: CP0 exception entry at EBase with ExcCode 0 (interrupt) into refs/uofw/src/kd/exceptionman/excep.S:40-58, which stores v0/v1/Cause/Status/EPC into COP0 control 4/5/3/2/0 and dispatches through ExcepManCB; refs/uofw/src/kd/interruptman/start.S:34-120 (intrExcepHandler) reads control 13/14/4/5/2/3/0/23, issues CACHE 0x18 on the kernel interrupt stack, writes Status := old | 0x20000000 then Status := old & 0x0FFFFFE0 (start.S:70-80), stores the context frame in control 8 (:81), reads the INTC enable and masked pending banks and calls the registered handler with the latch re-enabled (:299-306); return at start.S:719-780 restores INTC enables, control 3/0/23/2/4/5 and Status := old | 0x20000000, and intrExcepHandler2 (:706-725) restores EPC and Status from control 0/2 before eret. Admitted under this profile: control 0/2/3/4/5/23 as plain firmware-owned storage valid after a guest write or explicit seed, control 8 as the interrupt context frame pointer, CFC0 control 14, the Status forms above and the context-restore family Status := merge(control2, old) optionally | 0x20000000 and | EXL, where merge keeps the exception-entry word saved in control 2 except that the IM byte and bit 19 may come from the current Status (start.S:400-409 and :455-456 in InterruptManagerForKernel_551097F2, :751-754 at the dispatcher return), all without a readback hazard (bit 0 and the IM byte are measured immediately readable by HW-MTIC-STATUS-IE-001 and HW-CP0-STATUS-IM-20260908; the remaining fields are a stated same-path inference), INTC masked pending reads for banks 0-2 and raw pending for bank 0 while interrupts are undeliverable (latch disabled or EXL/ERL), and register jump targets with bits 1:0 set fetching from the word-aligned address (InterruptMan stores each handler as func | flags, interruptman.c:220-224, and JALRs it unmasked at start.S:299-306; the recorded external reference emulator masks the same bits; the PC value the low bits would leave in EPC or a link register is unmeasured, HW-CPU-JR-LOWBITS-001). Requires the INTC init, ExceptionMan, InterruptMan and MTIC/Status.IE profiles. Limits: ExcCode 0 only; nested interrupts, the syscall path, software and timer IP bits, INTC pending acknowledgement writes at +0x00, banks 1/2 raw pending, reset values of every control register, priority and edge/level semantics remain unqualified";
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
 constexpr const char* kIntcInitEvidence = "source-compatible InterruptMan enable-bank disable initialization; actual 6.61 PRX SHA256 0b715829dc182a473375be2f8fe2a0e1120aaf037a1b13fcf653aa18d9ff2c5f; docs/INTC_INIT_RESULTS.md; guest writes BC300008=2000000f, BC300018=0, BC300028=0 establish per-bank validity and functional disabled enables; initial state unknown; Main kernel, no LL, valid disabled IRQ latch, no pending exception or EXL/ERL at access; no reset, reserved-bit readback, other values, pending/acknowledgement or interrupt delivery claim";
 constexpr const char* kSystemTimeInitProfile = "interruptman-01g-systemtime-init-v1";
@@ -291,6 +293,9 @@ struct Handoff final {
   std::string cache1b_bfc_profile;
   std::string kirk_async_profile;
   std::string mtic_status_ie_profile;
+  std::string interrupt_dispatch_profile;
+  std::optional<std::uint32_t> cp0_control23;
+  std::string cp0_control23_evidence;
   std::string nmi_init_profile;
   std::optional<std::uint32_t> bus_clock_seed;
   std::string bus_clock_evidence;
@@ -473,6 +478,18 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.mtic_status_ie_profile);
       if (result.mtic_status_ie_profile != kMticStatusIeProfile) {
         throw std::runtime_error("unsupported MTIC/Status.IE latch profile");
+      }
+    } else if (key == "interrupt_dispatch_profile" && result.interrupt_dispatch_profile.empty()) {
+      fields >> std::quoted(result.interrupt_dispatch_profile);
+      if (result.interrupt_dispatch_profile != kInterruptDispatchProfile) {
+        throw std::runtime_error("unsupported interrupt dispatch profile");
+      }
+    } else if (key == "cp0_control23" && !result.cp0_control23.has_value()) {
+      std::string value;
+      fields >> value >> std::quoted(result.cp0_control23_evidence);
+      result.cp0_control23 = word(value);
+      if (result.cp0_control23_evidence.empty()) {
+        throw std::runtime_error("missing COP0 control 23 seed evidence");
       }
     } else if (key == "intc_init_profile" && result.intc_init_profile.empty()) {
       fields >> std::quoted(result.intc_init_profile);
@@ -724,6 +741,28 @@ void read_handoff(const fs::path& path, Handoff& result) {
           "MTIC/Status.IE latch profile requires the interrupt_control seed to equal Status bit 0");
     }
   }
+  if (!result.interrupt_dispatch_profile.empty()) {
+    if (result.intc_init_profile.empty()) {
+      throw std::runtime_error(
+          "interrupt dispatch profile requires the InterruptMan INTC init profile");
+    }
+    if (result.exception_control_profile.empty()) {
+      throw std::runtime_error(
+          "interrupt dispatch profile requires the ExceptionMan COP0 init profile");
+    }
+    if (result.interrupt_control_profile.empty()) {
+      throw std::runtime_error(
+          "interrupt dispatch profile requires the InterruptMan COP0 init profile");
+    }
+    if (result.mtic_status_ie_profile.empty()) {
+      throw std::runtime_error(
+          "interrupt dispatch profile requires the MTIC/Status.IE latch profile for its delivery predicate");
+    }
+  }
+  if (result.cp0_control23.has_value() && result.interrupt_dispatch_profile.empty()) {
+    throw std::runtime_error(
+        "COP0 control 23 seed is consumed only by the interrupt dispatch profile");
+  }
 }
 
 struct Access final {
@@ -873,6 +912,22 @@ void cpu_json(std::ostream& out, const cpu::CpuState& state) {
     out << ",\"interrupt_latch_profile\":" << json_string(kMticStatusIeProfile)
         << ",\"status_ie\":" << ((state.cop0.status & 1U) != 0U ? "true" : "false");
   }
+  if (state.cop0.interrupt_dispatch_profile ==
+      cpu::Cop0InterruptDispatchProfile::InterruptMan01g) {
+    out << ",\"interrupt_dispatch_profile\":" << json_string(kInterruptDispatchProfile)
+        << ",\"control0\":" << hex32(state.cop0.control0)
+        << ",\"control0_valid\":" << (state.cop0.control0_valid ? "true" : "false")
+        << ",\"control2\":" << hex32(state.cop0.control2)
+        << ",\"control2_valid\":" << (state.cop0.control2_valid ? "true" : "false")
+        << ",\"control3\":" << hex32(state.cop0.control3)
+        << ",\"control3_valid\":" << (state.cop0.control3_valid ? "true" : "false")
+        << ",\"control4\":" << hex32(state.cop0.control4)
+        << ",\"control4_valid\":" << (state.cop0.control4_valid ? "true" : "false")
+        << ",\"control5\":" << hex32(state.cop0.control5)
+        << ",\"control5_valid\":" << (state.cop0.control5_valid ? "true" : "false")
+        << ",\"control23\":" << hex32(state.cop0.control23)
+        << ",\"control23_valid\":" << (state.cop0.control23_valid ? "true" : "false");
+  }
   if (state.cop0.exception_control_profile == cpu::Cop0ExceptionControlProfile::ExceptionManInit) {
     out << ",\"exception_control_profile\":" << json_string(kExceptionControlProfile)
         << ",\"exception_base_valid\":" << (state.cop0.exception_base_valid ? "true" : "false")
@@ -973,6 +1028,57 @@ struct Trace final {
   std::vector<Access> accesses;
 };
 
+// Composite scheduler hooks for the boot run. Device event hooks forward to
+// the KIRK device exactly as before; under the interrupt dispatch profile the
+// INTC request line is additionally mirrored into Cause.IP2 at every service
+// boundary and interrupt admission barriers on the Main core are accepted.
+// With the profile off this behaves byte for byte like passing the KIRK
+// device itself.
+class BootDispatchHooks final : public cpu::SchedulerHooks {
+ public:
+  BootDispatchHooks(cpu::SchedulerHooks* const device,
+                    mem::BootInterruptController* const interrupt_controller,
+                    const bool mirror_request_line) noexcept
+      : device_(device),
+        interrupt_controller_(interrupt_controller),
+        mirror_request_line_(mirror_request_line) {}
+
+  [[nodiscard]] bool before_barrier(const cpu::BarrierReason reason,
+                                    const cpu::CoreId from, const cpu::CoreId to,
+                                    const std::uint64_t cycle) noexcept override {
+    if (reason == cpu::BarrierReason::InterruptAdmission) {
+      return mirror_request_line_ && from == cpu::CoreId::Main &&
+             to == cpu::CoreId::Main;
+    }
+    return device_ != nullptr && device_->before_barrier(reason, from, to, cycle);
+  }
+
+  [[nodiscard]] bool before_event_delivery(
+      const cpu::ScheduledEvent& event) noexcept override {
+    return device_ != nullptr && device_->before_event_delivery(event);
+  }
+
+  void deliver_event(const cpu::ScheduledEvent& event, cpu::CpuState& main,
+                     cpu::CpuState& media_engine) noexcept override {
+    if (device_ != nullptr) device_->deliver_event(event, main, media_engine);
+  }
+
+  void observe_boundary(cpu::CpuState& main, cpu::CpuState&) noexcept override {
+    if (!mirror_request_line_ || interrupt_controller_ == nullptr) return;
+    constexpr std::uint32_t kCauseIp2 = 1U << 10U;
+    if (interrupt_controller_->any_masked_pending()) {
+      main.cop0.cause |= kCauseIp2;
+    } else {
+      main.cop0.cause &= ~kCauseIp2;
+    }
+  }
+
+ private:
+  cpu::SchedulerHooks* device_{};
+  mem::BootInterruptController* interrupt_controller_{};
+  bool mirror_request_line_{};
+};
+
 void write_text(const fs::path& path, const std::string& text) {
   std::ofstream out(path, std::ios::binary | std::ios::trunc);
   if (!out) throw std::runtime_error("cannot create report: " + path.u8string());
@@ -1036,6 +1142,14 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.mtic_status_ie_profile.empty()) {
     main.cop0.interrupt_latch_profile =
         cpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+  }
+  if (!handoff.interrupt_dispatch_profile.empty()) {
+    main.cop0.interrupt_dispatch_profile =
+        cpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  }
+  if (handoff.cp0_control23.has_value()) {
+    main.cop0.control23 = *handoff.cp0_control23;
+    main.cop0.control23_valid = true;
   }
   if (handoff.config.has_value()) {
     main.cop0.config = *handoff.config;
@@ -1128,7 +1242,8 @@ int run(Handoff handoff, const fs::path& output,
       throw std::runtime_error("INTC initialization profile requires composed KIRK and RAM controller endpoints");
     }
     interrupt_controller_owner = std::make_unique<mem::BootInterruptController>(
-        mem::BootInterruptControllerProfile::InterruptManInit01g);
+        mem::BootInterruptControllerProfile::InterruptManInit01g,
+        !handoff.interrupt_dispatch_profile.empty());
     interrupt_controller = interrupt_controller_owner.get();
   }
   mem::BootSystemTime* system_time = nullptr;
@@ -1260,7 +1375,8 @@ int run(Handoff handoff, const fs::path& output,
           !handoff.memory_startup_profile.empty(), std::move(system_control_owner),
           std::move(interrupt_controller_owner), std::move(system_time_owner),
           std::move(systimer0_owner), std::move(systimer1_owner),
-          std::move(systimer2_owner), std::move(systimer3_owner));
+          std::move(systimer2_owner), std::move(systimer3_owner),
+          !handoff.interrupt_dispatch_profile.empty());
     } else {
       peripherals = std::move(controller);
     }
@@ -1475,6 +1591,12 @@ int run(Handoff handoff, const fs::path& output,
                           ? cpu::InstructionTiming::main_active_count_leaf_loop()
                           : cpu::InstructionTiming::fixed_one();
   std::deque<Trace> trace;
+  BootDispatchHooks dispatch_hooks(kirk, interrupt_controller,
+                                   !handoff.interrupt_dispatch_profile.empty());
+  cpu::SchedulerHooks* const scheduler_hooks =
+      (kirk != nullptr || !handoff.interrupt_dispatch_profile.empty())
+          ? static_cast<cpu::SchedulerHooks*>(&dispatch_hooks)
+          : nullptr;
   std::size_t retired = 0U;
   std::uint64_t attempts = 0U;
   std::size_t delivered_events = 0U;
@@ -1491,7 +1613,7 @@ int run(Handoff handoff, const fs::path& output,
     record.before = main;
     observed.accesses.clear();
     const auto summary = scheduler.run(main, me, observed, interpreter, 1U,
-                                       timing, kirk, nullptr,
+                                       timing, scheduler_hooks, nullptr,
                                        count_clock ? &*count_clock : nullptr);
     retired += summary.instructions;
     delivered_events += summary.events;
@@ -1517,7 +1639,8 @@ int run(Handoff handoff, const fs::path& output,
     // set, and the guest interrupt latch is restored. Hardware would take the
     // interrupt at this instruction boundary. Delivery from INTC through
     // Cause.IP2 is not modelled, so stop here instead of retiring past it.
-    if (kirk != nullptr && interrupt_controller != nullptr &&
+    if (handoff.interrupt_dispatch_profile.empty() && kirk != nullptr &&
+        interrupt_controller != nullptr &&
         kirk->interrupt_line_asserted() && main.interrupt_control_valid &&
         main.interrupt_control_enabled) {
       const auto pending = interrupt_controller->pending_mask(0U);
@@ -1661,6 +1784,14 @@ int run(Handoff handoff, const fs::path& output,
   if (!handoff.mtic_status_ie_profile.empty()) {
     report << ",\"mtic_status_ie_profile\":" << json_string(handoff.mtic_status_ie_profile)
            << ",\"mtic_status_ie_evidence\":" << json_string(kMticStatusIeEvidence);
+  }
+  if (!handoff.interrupt_dispatch_profile.empty()) {
+    report << ",\"interrupt_dispatch_profile\":" << json_string(handoff.interrupt_dispatch_profile)
+           << ",\"interrupt_dispatch_evidence\":" << json_string(kInterruptDispatchEvidence);
+  }
+  if (handoff.cp0_control23.has_value()) {
+    report << ",\"cp0_control23_seed\":" << hex32(*handoff.cp0_control23)
+           << ",\"cp0_control23_evidence\":" << json_string(handoff.cp0_control23_evidence);
   }
   if (!handoff.cache1b_bfc_profile.empty()) {
     report << ",\"cache1b_bfc_profile\":" << json_string(handoff.cache1b_bfc_profile)

@@ -385,6 +385,7 @@ RunSummary CooperativeScheduler::run(CpuState& main, CpuState& media_engine,
   const auto service_boundary = [&]() {
     if (!deliver_due()) return false;
     if (!materialize_count_timer()) return false;
+    if (hooks != nullptr) hooks->observe_boundary(main, media_engine);
     validate_cpu_privilege();
     return admit_interrupts();
   };
