@@ -1,0 +1,6557 @@
+{
+ "schema": "psprecomp.boot-gap-enumeration.v1",
+ "date": "2026-09-12",
+ "title": "Device/MMIO and cache dependency enumeration from the current canonical stop to the first real interrupt",
+ "companion_markdown": "docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md",
+ "status": "enumeration and evidence-class plan; authorizes no admission",
+ "anchor": {
+  "pc": "0x88059678",
+  "word": "0xac350020",
+  "disassembly": "SW s5, 0x20(at)",
+  "access": "store",
+  "address": "0xbde00020",
+  "value": "0x00000033",
+  "reject_detail": "unsupported KIRK MMIO register write",
+  "retired_instructions": 20647459,
+  "cycle": 21206065,
+  "completed_kirk_jobs": 73,
+  "status": "0x00008600",
+  "status_ie": 0,
+  "interrupt_control_enabled": true,
+  "cause": "0x0000001c",
+  "cause_exccode": 7,
+  "cause_exccode_name": "data bus error",
+  "epc": "0x88059678",
+  "ebase": "0x88021440",
+  "report": "F:/Projects/psprecomp/psprecomp/build-step7-review/boot-cache1b-bfc-01/last_run_report.json",
+  "profile_off_control": {
+   "pc": "0x88000960",
+   "word": "0xbc9bffc0",
+   "disassembly": "CACHE 0x1b, -64(a0)",
+   "address": "0xbfc00a00",
+   "retired_instructions": 20647417,
+   "report": "F:/Projects/psprecomp/psprecomp/build-step7-review/boot-memlmd-scratch-01/last_run_report.json"
+  }
+ },
+ "memlmd_image_base": {
+  "reboot_address": "0x88057C00",
+  "derivation": "0x88058FB8 (Jpcsp module_start) minus uofw offset 0x13B8; text and data contiguous",
+  "confirmations": [
+   {
+    "uofw_offset": "0x13B8",
+    "symbol": "module_start",
+    "uofw": "refs/uofw/src/kd/memlmd/memlmd.c:1716",
+    "reboot_address": "0x88058FB8",
+    "evidence": "jpcsp firmware_module_entry seq 170"
+   },
+   {
+    "uofw_offset": "0x1418",
+    "symbol": "InterruptHandler",
+    "uofw": "refs/uofw/src/kd/memlmd/memlmd_02.c:855",
+    "reboot_address": "0x88059018",
+    "evidence": "registered at memlmd.c:1963 with a2 = 0 + 5144"
+   },
+   {
+    "uofw_offset": "0x1498",
+    "symbol": "BusClock / sub_00001498",
+    "uofw": "refs/uofw/src/kd/memlmd/memlmd_02.c:872",
+    "reboot_address": "0x88059098",
+    "evidence": "psprecomp trace 20647347-20647355, 0xBC100050 |= 0x80"
+   },
+   {
+    "uofw_offset": "0x19E0",
+    "symbol": "SemaphoreAsync / sub_000019E0",
+    "uofw": "refs/uofw/src/kd/memlmd/memlmd_02.c:1062",
+    "reboot_address": "0x880595E0",
+    "evidence": "psprecomp trace 20647381 word 0x27bdffe0"
+   },
+   {
+    "uofw_offset": "0x271C",
+    "symbol": "system struct",
+    "uofw": "refs/uofw/src/kd/memlmd/memlmd_02.c:60-66",
+    "reboot_address": "0x8805A31C",
+    "evidence": "psprecomp trace 20647452 stores 1 to 0x8805a31c"
+   }
+  ],
+  "derived_symbols": {
+   "selftest_buffer": "0x8805A300",
+   "system.operation": "0x8805A31C",
+   "system.utils_flag": "0x8805A324",
+   "system.result": "0x8805A328",
+   "system.status_pattern": "0x8805A32C"
+  },
+  "corroboration": "report kirk_runtime.last_completed_transaction: command 15, input_size 28, source=destination=0x0805a300, all-zero input == InitSys self-test at memlmd_02.c:996-1002"
+ },
+ "status_ie_question": {
+  "finding": "Allegrex MFIC/MTIC operate on Status bit 0 (IE); MTIC 1 already happened before the current stop",
+  "evidence_class": "source-backed inference + GPL oracle; NOT a hardware capture",
+  "beads": "beads-tud.23.2",
+  "citations": [
+   "refs/uofw/include/common/common.S:44 (INTR_CTRL_STATE)",
+   "refs/uofw/src/kd/interruptman/end.S:6-9 (sceKernelCpuSuspendIntr: mfic/mtic)",
+   "refs/uofw/src/kd/interruptman/end.S:21-27 (sceKernelCpuResumeIntrWithSync/ResumeIntr)",
+   "refs/uofw/src/kd/interruptman/end.S:38-41 (ins $t6,$0,0,1 ; mtc0 $t6,$12 around the handler call)",
+   "refs/uofw/src/kd/interruptman/interruptman.c:1036-1041 (sceKernelCpuEnableIntr = mtic 1)",
+   "jpcsp source src/jpcsp/Allegrex/Instructions.java:752-760 (MFIC reads STATUS_IE)",
+   "jpcsp source src/jpcsp/Allegrex/Instructions.java:771-790 (MTIC sets interruptsEnabled)"
+  ],
+  "psprecomp_divergence": "runtime keeps a separate interrupt_control latch; main.cop0.status bit0 = 0 while interrupt_control_enabled = true",
+  "already_enabled_evidence": "report trace tail: interrupt_control_enabled toggles true/false/true at sequences 20647331, 20647337, 20647361, 20647435",
+  "uofw_gap": "the exact instruction cannot be cited: kd/threadman has no .S file, threadman.c:6 still carries the TODO bootstart marker, sceKernelStartThread (threadman.c:2415-2418) is empty, 258 'TODO: Reverse function' markers, and sceKernelCpuEnableIntr has no caller in the tree"
+ },
+ "first_interrupt": {
+  "source": "KIRK / memlmd",
+  "intc_bit": 24,
+  "uofw_name": "KIRK_INTERRUPT 0x18",
+  "uofw_citation": "refs/uofw/src/kd/memlmd/memlmd_02.c:34",
+  "registered_at": "refs/uofw/src/kd/memlmd/memlmd_02.c:959 (sceKernelRegisterIntrHandler(KIRK_INTERRUPT, 1, &InterruptHandler, &system, 0))",
+  "enabled_at": "refs/uofw/src/kd/memlmd/memlmd_02.c:962 (sceKernelEnableIntr(KIRK_INTERRUPT))",
+  "jpcsp_evidence": "trace.jsonl seq 171, all three runs: read 32 0xBC300000 @pc 0x88022E74 = 0x01000000",
+  "psprecomp_evidence": "report intc_init_banks[0].enabled_mask = 0x01c80000 (bits 19 THREAD0, 22 DMA0, 23 DMA1, 24 MEMLMD)",
+  "supersedes": "PLAN.md working assumption that the first delivery is a SysTimer or vblank interrupt; no timer bit (15-18) and no vblank bit (30) is enabled at this point"
+ },
+ "ordered_path_to_step7_gate": [
+  {
+   "n": 0,
+   "step": "sceMemlmd.module_start (already entered)",
+   "reboot_address": "0x88058FB8",
+   "uofw": "memlmd.c:1716; memlmd_02.c:811-814",
+   "jpcsp": "firmware_module_entry seq 170"
+  },
+  {
+   "n": 1,
+   "step": "InitSys: register+enable IRQ 24, create sema and event flag, self-test KIRK cmd 0xF by polling",
+   "reboot_address": "0x880592DC",
+   "uofw": "memlmd_02.c:954-1006",
+   "jpcsp": "-"
+  },
+  {
+   "n": 2,
+   "step": "sceKernelDcacheWritebackInvalidateRange over the A00 scratch (CACHE 0x1b x4)",
+   "reboot_address": "0x88000930-0x88000968",
+   "uofw": "sysmem/start.S:689-703; called at memlmd_02.c:1074",
+   "jpcsp": "-"
+  },
+  {
+   "n": 3,
+   "step": "CURRENT STOP: KIRK_SET_INIT_ASYNC_PROCESSING_PATTERN(0x33)",
+   "reboot_address": "0x88059678",
+   "uofw": "memlmd_02.c:22,1089",
+   "jpcsp": "mmio_first seq 174"
+  },
+  {
+   "n": 4,
+   "step": "KIRK_SET_PROCESSING_PHASE(1)",
+   "reboot_address": "0x8805967C+",
+   "uofw": "memlmd_02.c:18,1090",
+   "jpcsp": "write:32:0xBDE0000C count 601"
+  },
+  {
+   "n": 5,
+   "step": "sceKernelCpuResumeIntrWithSync",
+   "reboot_address": "0x88025e6c",
+   "uofw": "interruptman/end.S:21-27",
+   "jpcsp": "-"
+  },
+  {
+   "n": 6,
+   "step": "sceKernelWaitEventFlag(utils_flag,1,0x21,0,0) - blocks",
+   "reboot_address": "ThreadMan",
+   "uofw": "memlmd_02.c:1094; NID 0x402FCF22",
+   "jpcsp": "-"
+  },
+  {
+   "n": 7,
+   "step": "ThreadMan dispatches another thread (conditional, see open question Q3)",
+   "reboot_address": "ThreadMan",
+   "uofw": "-",
+   "jpcsp": "-"
+  },
+  {
+   "n": 8,
+   "step": "KIRK phase 1 completes and asserts IRQ 24",
+   "reboot_address": "device",
+   "uofw": "not in uofw",
+   "jpcsp": "MMIOHandlerKirk.java:547-555"
+  },
+  {
+   "n": 9,
+   "step": "INTC raises Cause.IP2; CPU vectors to EBase 0x88021440",
+   "reboot_address": "0x88021440",
+   "uofw": "exceptionman/excep.S:3-11",
+   "jpcsp": "MMIOHandlerInterruptMan.java:136-138"
+  },
+  {
+   "n": 10,
+   "step": "intrExcepHandler entry, cfc0 $v0,$13 nesting check",
+   "reboot_address": "-",
+   "uofw": "interruptman/start.S:34-42",
+   "jpcsp": "-"
+  },
+  {
+   "n": 11,
+   "step": "context save prologue: CACHE 0x18 on kernel interrupt-stack lines",
+   "reboot_address": "-",
+   "uofw": "interruptman/start.S:43-45,94,501-502,544,789",
+   "jpcsp": "-"
+  },
+  {
+   "n": 12,
+   "step": "dispatcher scans three masked-pending INTC banks",
+   "reboot_address": "0x88022E74/78/7C",
+   "uofw": "interruptman/start.S:106,120-122",
+   "jpcsp": "mmio_first seq 171,172,173 at exactly those PCs"
+  },
+  {
+   "n": 13,
+   "step": "memlmd InterruptHandler runs",
+   "reboot_address": "0x88059018",
+   "uofw": "memlmd_02.c:855-869",
+   "jpcsp": "-"
+  },
+  {
+   "n": 14,
+   "step": "handler reads 0xBDE00014 and 0xBDE0001C, writes KIRK_SET_END_PROCESSING_PATTERN(status), sync",
+   "reboot_address": "0x88059018+",
+   "uofw": "memlmd_02.c:858-862",
+   "jpcsp": "read 0xBDE00014 count 599; write 0xBDE00028 count 602"
+  },
+  {
+   "n": 15,
+   "step": "handler calls sceKernelSetEventFlag(utils_flag,1)",
+   "reboot_address": "ThreadMan",
+   "uofw": "memlmd_02.c:863; NID 0x1FB15A32",
+   "jpcsp": "-"
+  },
+  {
+   "n": 16,
+   "step": "InterruptMan restores context and returns with eret",
+   "reboot_address": "-",
+   "uofw": "interruptman/start.S:1261-1265",
+   "jpcsp": "-"
+  },
+  {
+   "n": 17,
+   "step": "ThreadMan re-dispatches memlmd; WaitEventFlag returns",
+   "reboot_address": "ThreadMan",
+   "uofw": "-",
+   "jpcsp": "-"
+  },
+  {
+   "n": 18,
+   "step": "KIRK_SET_END_ASYNC_PROCESSING_PATTERN(0x33)",
+   "reboot_address": "0x880596B0",
+   "uofw": "memlmd_02.c:23,1097",
+   "jpcsp": "mmio_first seq 175"
+  },
+  {
+   "n": 19,
+   "step": "conditional phase 2 (status & 0x10): 0x20=2, 0x0C=2, wait, 0x24=2",
+   "reboot_address": "0x880596C0+",
+   "uofw": "memlmd_02.c:1105-1121",
+   "jpcsp": "-"
+  },
+  {
+   "n": 20,
+   "step": "SystemTime counter read",
+   "reboot_address": "0x8803D4F4",
+   "uofw": "-",
+   "jpcsp": "mmio_first seq 176"
+  },
+  {
+   "n": 21,
+   "step": "CPU/bus-frequency RMW",
+   "reboot_address": "0x8802E858 / 0x8802E85C",
+   "uofw": "-",
+   "jpcsp": "mmio_first seq 177,178"
+  },
+  {
+   "n": 22,
+   "step": "sceModuleManager.module_bootstart",
+   "reboot_address": "0x8805F448",
+   "uofw": "-",
+   "jpcsp": "firmware_module_entry seq 179"
+  },
+  {
+   "n": 23,
+   "step": "sceInit.module_bootstart",
+   "reboot_address": "0x8806794C",
+   "uofw": "-",
+   "jpcsp": "firmware_module_entry seq 180"
+  },
+  {
+   "n": 24,
+   "step": "sceLoadExec.module_bootstart",
+   "reboot_address": "0x8806A9A0",
+   "uofw": "-",
+   "jpcsp": "firmware_module_entry seq 181"
+  },
+  {
+   "n": 25,
+   "step": "sceLowIO_Driver.module_start (first module past the window)",
+   "reboot_address": "0x88076E30",
+   "uofw": "-",
+   "jpcsp": "firmware_module_entry seq 182"
+  }
+ ],
+ "ordered_path_note": "Steps 3-18 all occur inside sceMemlmd.module_start. The Step 7 gates are decided without crossing any further module boundary.",
+ "dependencies": [
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE00020",
+   "offset": "0x20",
+   "ops": [
+    "write"
+   ],
+   "uofw_name": "KIRK_SET_INIT_ASYNC_PROCESSING_PATTERN",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:22",
+   "first_touching_module": "sceMemlmd",
+   "first_touching_function": "SemaphoreAsync (memlmd_02.c:1062) / sub_000019E0 (memlmd.c:2206)",
+   "first_pc": "0x88059678",
+   "values_written": [
+    "0x33",
+    "0x2"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 455,
+    "qualification-d-02": 455,
+    "qualification-d-03": 455
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:421 (default case)",
+   "evidence_class": "source-backed model + one hardware confirmation",
+   "justification": "name, write order and the two boot-path values are source-backed; whether IRQ assertion is conditioned on status & pattern is not, and Jpcsp models the register as inert",
+   "in_window": true,
+   "step": 9,
+   "blocking": true
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE00024",
+   "offset": "0x24",
+   "ops": [
+    "write"
+   ],
+   "uofw_name": "KIRK_SET_END_ASYNC_PROCESSING_PATTERN",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:23",
+   "first_touching_module": "sceMemlmd",
+   "first_touching_function": "SemaphoreAsync (memlmd_02.c:1097)",
+   "first_pc": "0x880596B0",
+   "values_written": [
+    "0x33",
+    "0x2"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 455,
+    "qualification-d-02": 455,
+    "qualification-d-03": 455
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:421 (default case)",
+   "evidence_class": "source-backed model",
+   "justification": "written only after the wait completes, mirroring the arm mask; same source map",
+   "in_window": true,
+   "step": 9,
+   "blocking": true
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE0000C",
+   "offset": "0x0C",
+   "ops": [
+    "write"
+   ],
+   "uofw_name": "KIRK_SET_PROCESSING_PHASE / HW_KIRK_START",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:18; refs/uofw/include/common/hardware.h:64-66",
+   "first_touching_module": "sceMemlmd",
+   "first_touching_function": "SemaphoreAsync (memlmd_02.c:1090, :1109)",
+   "first_pc": "0x0400356C (IPL) / memlmd on this path",
+   "values_written": [
+    "1",
+    "2"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 601,
+    "qualification-d-02": 601,
+    "qualification-d-03": 601
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "partial: only value 1 admitted",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:403-408",
+   "evidence_class": "source-backed for dispatch shape; hardware capture for what phase 2 computes",
+   "justification": "phase 2 is reached only when status bit 0x10 (NEEDPHASE2) is set, which the current model can never produce",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE0001C",
+   "offset": "0x1C",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "KIRK_GET_PROCESSING_STATUS_PATTERN / HW_KIRK_STATUS",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:21; refs/uofw/include/common/hardware.h:87-90",
+   "first_touching_module": "IPL then sceMemlmd",
+   "first_touching_function": "InterruptHandler (memlmd_02.c:860), Semaphore (memlmd_02.c:1034)",
+   "first_pc": "0x04003570",
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": 88564,
+    "qualification-d-02": 88130,
+    "qualification-d-03": 75000
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "partial: readable, but the model only ever produces pattern 1",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:357-359",
+   "evidence_class": "hardware capture for the error bits",
+   "justification": "firmware tests & 0x33, & 0x22, & 0x10, & 0x2 (memlmd_02.c:1034-1051, :1099-1117); states 0x20/0x22/0x10 are unreachable in the current model",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE00028",
+   "offset": "0x28",
+   "ops": [
+    "write"
+   ],
+   "uofw_name": "KIRK_SET_END_PROCESSING_PATTERN / HW_KIRK_COMMAND_END",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:24; refs/uofw/include/common/hardware.h:93",
+   "first_touching_module": "IPL then sceMemlmd",
+   "first_touching_function": "InterruptHandler (memlmd_02.c:861)",
+   "first_pc": "0x04003584",
+   "values_written": [
+    "the status word just read"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 602,
+    "qualification-d-02": 602,
+    "qualification-d-03": 602
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "partial: requires status_pattern_ == 1 and value == 1",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:410-419",
+   "evidence_class": "source-backed for the write-back-what-you-read idiom; hardware capture for partial-mask clearing",
+   "justification": "an ack of 0x11 or 0x33 currently rejects",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "0xBDE00008",
+   "offset": "0x08",
+   "ops": [
+    "write",
+    "read"
+   ],
+   "uofw_name": "KIRK_SET/GET_INCOMPLETE_PROCESSING_ERROR / HW_KIRK_ERROR",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:16-17; refs/uofw/include/common/hardware.h:63",
+   "first_touching_module": "sceMemlmd",
+   "first_touching_function": "Semaphore/SemaphoreAsync error paths (memlmd_02.c:1053, :1100, :1119)",
+   "first_pc": null,
+   "values_written": [
+    "1"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": null,
+    "qualification-d-02": null,
+    "qualification-d-03": null
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/devices/kirk_device.cpp:421 (default case)",
+   "evidence_class": "source-backed; fail-closed acceptable",
+   "justification": "reached only on a failing command; never first-touched in any 75 s Jpcsp run",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "KIRK",
+   "device": "KIRK crypto engine",
+   "physical_base": "0x1DE00000",
+   "virtual_base": "0xBDE00000",
+   "jpcsp_handler": "MMIOHandlerKirk",
+   "address": "(no register)",
+   "offset": null,
+   "ops": [
+    "interrupt"
+   ],
+   "uofw_name": "KIRK_INTERRUPT 0x18 (INTC bit 24)",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:34,959,962",
+   "first_touching_module": "sceMemlmd",
+   "first_touching_function": "InitSys self-test already triggers it on hardware",
+   "first_pc": null,
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": null,
+    "qualification-d-02": null,
+    "qualification-d-03": null
+   },
+   "source_backed_model": false,
+   "runtime_coverage": "rejected: the KIRK device has no interrupt output",
+   "runtime_citation": "docs/KIRK_DEVICE.md ('unrelated interrupt admission rejects')",
+   "evidence_class": "hardware capture, batched with 0xBDE00020",
+   "justification": "the load-bearing item; without it the WaitEventFlag at memlmd_02.c:1094 can never complete",
+   "in_window": true,
+   "step": 7,
+   "blocking": true
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300000",
+   "offset": "0x00",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "bank 0 masked pending (IRQ 0-31)",
+   "uofw_source": "refs/uofw/src/kd/interruptman/start.S:106,120",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "intrExcepHandler dispatcher",
+   "first_pc": "0x88022E74",
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": 20236,
+    "qualification-d-02": 23461,
+    "qualification-d-03": 22667
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected: kRegisterOffsets{0x08,0x18,0x28} only",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:200-201,221-231",
+   "evidence_class": "source-backed inference",
+   "justification": "uofw start.S and Jpcsp MMIOHandlerInterruptMan.java:208-218 agree independently; the content is produced by our own device models",
+   "in_window": true,
+   "step": 7,
+   "blocking": true
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300010",
+   "offset": "0x10",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "bank 1 masked pending (IRQ 32-63)",
+   "uofw_source": "refs/uofw/src/kd/interruptman/start.S:121",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "intrExcepHandler dispatcher",
+   "first_pc": "0x88022E78",
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": 20216,
+    "qualification-d-02": 23352,
+    "qualification-d-03": 22557
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:200-201",
+   "evidence_class": "source-backed inference",
+   "justification": "same dispatcher instruction triple",
+   "in_window": true,
+   "step": 7,
+   "blocking": true
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300020",
+   "offset": "0x20",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "bank 2 masked pending (IRQ 64-67)",
+   "uofw_source": "refs/uofw/src/kd/interruptman/start.S:122",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "intrExcepHandler dispatcher",
+   "first_pc": "0x88022E7C",
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": 20216,
+    "qualification-d-02": 23352,
+    "qualification-d-03": 22557
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:200-201",
+   "evidence_class": "source-backed inference",
+   "justification": "same dispatcher instruction triple",
+   "in_window": true,
+   "step": 7,
+   "blocking": true
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300004 / 0xBC300014 / 0xBC300024",
+   "offset": "0x04/0x14/0x24",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "bank 0/1/2 raw pending",
+   "uofw_source": "refs/uofw/src/kd/interruptman/start.S:1278-1290 (sub_1050)",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "sub_1050 INTC state save",
+   "first_pc": null,
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": null,
+    "qualification-d-02": null,
+    "qualification-d-03": null
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:200-201",
+   "evidence_class": "source-backed inference",
+   "justification": "not first-touched in any 75 s run; reached on INTC suspend/restore",
+   "in_window": false,
+   "step": 7,
+   "blocking": false
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300008",
+   "offset": "0x08",
+   "ops": [
+    "read",
+    "write"
+   ],
+   "uofw_name": "bank 0 enable",
+   "uofw_source": "refs/uofw/src/kd/interruptman/start.S:1269-1277 (sub_1030), :1306-1324 (sub_10A8)",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "IntrManInit -> sub_1030",
+   "first_pc": "0x88023D3C (write 0x2000000F) / 0x88023D84 (read)",
+   "values_written": [
+    "0x2000000F",
+    "0x2000000F | enable bits"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 41278,
+    "qualification-d-02": 158056,
+    "qualification-d-03": 157800
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "admitted",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:119-133",
+   "evidence_class": "already admitted",
+   "justification": "sceKernelEnableIntr(24) sets bit 24, inside kBank0EnableVariableMask 0x01fffff0",
+   "in_window": true,
+   "step": 7,
+   "blocking": false
+  },
+  {
+   "group": "INTC",
+   "device": "Interrupt controller",
+   "physical_base": "0x1C300000",
+   "virtual_base": "0xBC300000",
+   "jpcsp_handler": "MMIOHandlerProxyOnCpu",
+   "address": "0xBC300000",
+   "offset": "0x00",
+   "ops": [
+    "write"
+   ],
+   "uofw_name": "device ack class (Jpcsp clears only VBLANK/MECODEC/ATA/I2C)",
+   "uofw_source": "not found in uofw",
+   "first_touching_module": "sceInterruptManager",
+   "first_touching_function": "dispatcher",
+   "first_pc": "0x88022F6C",
+   "values_written": [
+    "0x40000000"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 3882,
+    "qualification-d-02": 4123,
+    "qualification-d-03": 3920
+   },
+   "source_backed_model": false,
+   "runtime_coverage": "rejected",
+   "runtime_citation": "runtime/src/memory/boot_interrupt_controller.hpp:200-201",
+   "evidence_class": "hardware capture",
+   "justification": "out of window: first reached after Display starts; record now, model later",
+   "in_window": false,
+   "step": 7,
+   "blocking": false
+  },
+  {
+   "group": "SystemTime",
+   "device": "SystemTime counter",
+   "physical_base": "0x1C600000",
+   "virtual_base": "0xBC600000",
+   "jpcsp_handler": "MMIOHandlerSystemTime",
+   "address": "0xBC600000",
+   "offset": "0x00",
+   "ops": [
+    "read"
+   ],
+   "uofw_name": "free-running microsecond counter",
+   "uofw_source": "not directly named in uofw; consumed through ThreadMan",
+   "first_touching_module": "sceThreadManager",
+   "first_touching_function": "guest clock read",
+   "first_pc": "0x8803D4F4",
+   "values_written": [],
+   "jpcsp_counts": {
+    "qualification-d-01": 139799,
+    "qualification-d-02": 130438,
+    "qualification-d-03": 109686
+   },
+   "source_backed_model": false,
+   "runtime_coverage": "rejected for reads (write-only device)",
+   "runtime_citation": "runtime/src/memory/boot_system_time.hpp ('SystemTime reads are not yet qualified')",
+   "evidence_class": "hardware capture, partially held",
+   "justification": "HW-SYSTEMTIME-READ-20260908 and HW-SYSTEMTIME-DIRECT-RATE-20260911 hold monotonicity and rate; HW-SYSTEMTIME-EPOCH-001 (startup-write/epoch effect) is open",
+   "in_window": true,
+   "step": 7,
+   "blocking": false
+  },
+  {
+   "group": "CpuBusFrequency",
+   "device": "CPU/bus clock ratio",
+   "physical_base": "0x1C200000",
+   "virtual_base": "0xBC200000",
+   "jpcsp_handler": "MMIOHandlerCpuBusFrequency",
+   "address": "0xBC200000",
+   "offset": "0x00",
+   "ops": [
+    "read",
+    "write"
+   ],
+   "uofw_name": "not defined in uofw",
+   "uofw_source": "none found",
+   "first_touching_module": "sceMemlmd window (kernel helper at 0x8802E858)",
+   "first_touching_function": "read-modify-write",
+   "first_pc": "0x8802E858 (read) / 0x8802E85C (write)",
+   "values_written": [
+    "0x00010100"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 92729,
+    "qualification-d-02": 208454,
+    "qualification-d-03": 196263
+   },
+   "source_backed_model": false,
+   "runtime_coverage": "no device claims 0x1c200000 at all",
+   "runtime_citation": "runtime/src/memory/boot_peripherals.hpp:235-261 (address not present)",
+   "evidence_class": "hardware capture",
+   "justification": "latent stop, two first-touches after the KIRK write in the same memlmd window (Jpcsp seq 177/178)",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "CpuBusFrequency",
+   "device": "CPU/bus clock ratio",
+   "physical_base": "0x1C200004",
+   "virtual_base": "0xBC200004",
+   "jpcsp_handler": "MMIOHandlerCpuBusFrequency",
+   "address": "0xBC200004",
+   "offset": "0x04",
+   "ops": [
+    "read",
+    "write"
+   ],
+   "uofw_name": "not defined in uofw",
+   "uofw_source": "none found",
+   "first_touching_module": "sceLowIO_Driver",
+   "first_touching_function": "unknown",
+   "first_pc": "0x880784C8 (read) / 0x88301BC8 (write)",
+   "values_written": [
+    "0x01FF01FF"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 35,
+    "qualification-d-02": 55379,
+    "qualification-d-03": 56004
+   },
+   "source_backed_model": false,
+   "runtime_coverage": "no device",
+   "runtime_citation": "runtime/src/memory/boot_peripherals.hpp:235-261 (address not present)",
+   "evidence_class": "hardware capture",
+   "justification": "out of window (LowIO); record only",
+   "in_window": false,
+   "step": 9,
+   "blocking": false
+  },
+  {
+   "group": "SystemControl",
+   "device": "sysreg bus clock",
+   "physical_base": "0x1C100050",
+   "virtual_base": "0xBC100050",
+   "jpcsp_handler": "MMIOHandlerSystemControl",
+   "address": "0xBC100050",
+   "offset": "0x50",
+   "ops": [
+    "read",
+    "write"
+   ],
+   "uofw_name": "SYSCONF_GET/SET_BUS_CLOCK_MASK; KIRK_BUS_CLOCK = 1 << 7",
+   "uofw_source": "refs/uofw/src/kd/memlmd/memlmd_02.c:29-33,872-887; refs/uofw/src/kd/lowio/sysreg_driver.c:190-244",
+   "first_touching_module": "IPL, then sceMemlmd BusClock()",
+   "first_touching_function": "BusClock(KIRK_BUS_CLOCK, BUS_ENABLE)",
+   "first_pc": "0x040EC004 (IPL) / 0x880590bc-0x880590d8 (memlmd)",
+   "values_written": [
+    "0x00000080"
+   ],
+   "jpcsp_counts": {
+    "qualification-d-01": 20955,
+    "qualification-d-02": 22965,
+    "qualification-d-03": 22359
+   },
+   "source_backed_model": true,
+   "runtime_coverage": "admitted",
+   "runtime_citation": "runtime/src/memory/boot_system_control.hpp:151 (bus_clock_profile, mask 0x00000080)",
+   "evidence_class": "already admitted",
+   "justification": "executed by PSPRecomp at trace sequence 20647355",
+   "in_window": true,
+   "step": 9,
+   "blocking": false
+  }
+ ],
+ "cache_dependencies": [
+  {
+   "selector": "0x00",
+   "operation": "I-cache index load tag",
+   "emitters": [
+    "sysmem/start.S:1228 sceKernelL1IcacheInvalidateRange (>=4KiB path)",
+    "sysmem/start.S:1299 sceKernelL1IcacheProbe",
+    "sysmem/start.S:1334 sceKernelIcacheReadTagForUser",
+    "sysmem/start.S:1351 sceKernelIcacheReadTag"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "also requires CP0 TagLo/TagHi readback, which the interpreter rejects today",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x01",
+   "operation": "I-cache index store tag, way 0",
+   "emitters": [
+    "sysmem/start.S:1165 sceKernelL1IcacheInvalidateAll",
+    "ipl/ipl.c:100",
+    "me_wrapper/init.S:48"
+   ],
+   "runtime_coverage": "admitted (icache_index_profile)",
+   "evidence_class": "held (HW-ICACHE-002-20260906)",
+   "justification": "-",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x02",
+   "operation": "I-cache index load data",
+   "emitters": [
+    "sysmem/start.S:1341 sceKernelIcacheReadTagForUser",
+    "sysmem/start.S:1354 sceKernelIcacheReadTag"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "diagnostic API, unlikely on the boot path",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x03",
+   "operation": "I-cache index store tag, way 1",
+   "emitters": [
+    "sysmem/start.S:1167 sceKernelL1IcacheInvalidateAll",
+    "ipl/ipl.c:101"
+   ],
+   "runtime_coverage": "admitted (icache_index_profile)",
+   "evidence_class": "held",
+   "justification": "-",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x04",
+   "operation": "I-cache index / LRU invalidate",
+   "emitters": [
+    "loadcore/cache.S:54-55 sceKernelIcacheClearAll (twice per iteration)"
+   ],
+   "runtime_coverage": "admitted (cache4_profile)",
+   "evidence_class": "held",
+   "justification": "-",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x08",
+   "operation": "I-cache hit invalidate",
+   "emitters": [
+    "sysmem/start.S:1215,1239,1252 sceKernelL1IcacheInvalidateRange",
+    "interruptman/end.S:102,106,110,119",
+    "interruptman/start.S:621,939,943,947,956",
+    "interruptman/interruptman.c:511,514"
+   ],
+   "runtime_coverage": "admitted (cache8_profile)",
+   "evidence_class": "held",
+   "justification": "SMC patch idiom paired with 0x1B",
+   "in_window": true,
+   "step": 6
+  },
+  {
+   "selector": "0x10",
+   "operation": "D-cache index load tag",
+   "emitters": [
+    "sysmem/start.S:452 sceKernelL1DcacheWritebackAll",
+    "sysmem/start.S:636 ...WritebackRange",
+    "sysmem/start.S:725 ...WritebackInvalidateRange",
+    "sysmem/start.S:813 ...InvalidateRange",
+    "sysmem/start.S:870,910 sceKernelDcachePurgeRange",
+    "sysmem/start.S:974 sceKernelL1DcacheProbe",
+    "sysmem/start.S:1010,1027 sceKernelDcacheReadTag(ForUser)",
+    "sysmem/start.S:1073 sceKernelL1DcacheProbeRange"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "used by every large-range and *All D-cache routine; needs TagLo/TagHi readback",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x11",
+   "operation": "D-cache index store tag, way 0",
+   "emitters": [
+    "sysmem/start.S:567 sceKernelL1DcacheInvalidateAll",
+    "sysmem/start.S:886,939 sceKernelDcachePurgeRange",
+    "ipl/ipl.c:114",
+    "me_wrapper/init.S:55"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "same probe shape as HW-ICACHE-002-20260906, D-cache side",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x12",
+   "operation": "D-cache index load data",
+   "emitters": [
+    "sysmem/start.S:1017,1030 sceKernelDcacheReadTag(ForUser)"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "diagnostic API",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x13",
+   "operation": "D-cache index store tag, way 1",
+   "emitters": [
+    "sysmem/start.S:569 sceKernelL1DcacheInvalidateAll",
+    "ipl/ipl.c:115"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "batch with 0x11",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x14",
+   "operation": "D-cache index writeback-invalidate",
+   "emitters": [
+    "sysmem/start.S:520,523 sceKernelL1DcacheWritebackInvalidateAll",
+    "sysmem/start.S:1772-1773 sub_15E8",
+    "loadcore/cache.S:27-28"
+   ],
+   "runtime_coverage": "admitted (cache14_profile)",
+   "evidence_class": "held",
+   "justification": "reached via memlmd skip_size_check path (memlmd_02.c:1024,1077)",
+   "in_window": true,
+   "step": 6
+  },
+  {
+   "selector": "0x18",
+   "operation": "D-cache create dirty exclusive",
+   "emitters": [
+    "interruptman/start.S:43-45 intrExcepHandler prologue (52($sp), 64($sp), 128($sp))",
+    "interruptman/start.S:94,501-502,544,789",
+    "sysmem/start.S:2627 sceKernelDeflateDecompress",
+    "loadexec/kl4e.S:450",
+    "sysmem/memory.c:1851"
+   ],
+   "runtime_coverage": "admitted selector (cache18_profile, RetainSelectedLine01g); operand class unconfirmed",
+   "evidence_class": "held selector; confirm the admitted predicate covers $sp-relative kernel-stack lines",
+   "justification": "sits directly in the interrupt-entry prologue; if the predicate does not cover it, group B stops on its first delivery",
+   "in_window": true,
+   "step": 7
+  },
+  {
+   "selector": "0x19",
+   "operation": "D-cache hit invalidate (no writeback)",
+   "emitters": [
+    "sysmem/start.S:791,821,828 sceKernelL1DcacheInvalidateRange"
+   ],
+   "runtime_coverage": "not implemented",
+   "evidence_class": "hardware capture",
+   "justification": "adjacent to the held 0x1A/0x1B captures; cheap to batch with them",
+   "in_window": false,
+   "step": 6
+  },
+  {
+   "selector": "0x1A",
+   "operation": "D-cache hit writeback",
+   "emitters": [
+    "sysmem/start.S:465,472 sceKernelL1DcacheWritebackAll",
+    "sysmem/start.S:611,644,651 ...WritebackRange",
+    "interruptman/start.S:622",
+    "interruptman/interruptman.c:510,513,1020",
+    "exceptionman/exceptions.c:254"
+   ],
+   "runtime_coverage": "admitted (cache1a_profile)",
+   "evidence_class": "held",
+   "justification": "-",
+   "in_window": true,
+   "step": 6
+  },
+  {
+   "selector": "0x1B",
+   "operation": "D-cache hit writeback-invalidate",
+   "emitters": [
+    "sysmem/start.S:700,733,740 sceKernelL1DcacheWritebackInvalidateRange (executed by PSPRecomp at 0x88000930-0x88000968)",
+    "interruptman/end.S:101,105,109,118",
+    "interruptman/start.S:938,942,946,955"
+   ],
+   "runtime_coverage": "admitted (cache1b_profile + cache1b_bfc_profile)",
+   "evidence_class": "held",
+   "justification": "called at memlmd_02.c:1068-1074 immediately before the KIRK arm",
+   "in_window": true,
+   "step": 6
+  }
+ ],
+ "batching": [
+  {
+   "id": "A",
+   "name": "KIRK asynchronous command interface as memlmd command 8 uses it",
+   "items": [
+    "0xBDE00020 arm pattern",
+    "0xBDE00024 end-async pattern",
+    "0xBDE0000C phase 2",
+    "0xBDE0001C error/NEEDPHASE2 bits",
+    "0xBDE00028 non-1 ack",
+    "0xBDE00008 error clear",
+    "KIRK IRQ-24 output"
+   ],
+   "item_count": 7,
+   "step": 9,
+   "unblocks_step": 7,
+   "blocking": true,
+   "evidence_plan": "device-level source-backed model from memlmd_02.c:16-26 plus ONE hardware session (issue a command through sceUtilsBufferCopyWithRange, sample 0x1C/0x28 and INTC bit 24 around it)",
+   "settles": [
+    "Q1",
+    "Q7"
+   ],
+   "doc_change_required": "docs/KIRK_DEVICE.md currently states 'unrelated interrupt admission rejects'; the device needs an interrupt output"
+  },
+  {
+   "id": "B",
+   "name": "INTC pending/dispatch, delivery and return",
+   "items": [
+    "0xBC300000/10/20 masked-pending reads",
+    "0xBC300004/14/24 raw-pending reads",
+    "Cause.IP2 assertion from INTC",
+    "MTIC / Status.IE coupling",
+    "interrupt entry at EBase",
+    "eret return path",
+    "CACHE 0x18 operand class on the interrupt stack",
+    "first ThreadMan context switch (conditional)"
+   ],
+   "item_count": 8,
+   "step": 7,
+   "unblocks_step": 8,
+   "blocking": true,
+   "evidence_plan": "source-backed model (uofw interruptman/start.S and Jpcsp MMIOHandlerInterruptMan agree independently); ONE hardware item, beads-tud.23.2",
+   "settles": [
+    "Q2",
+    "Q3",
+    "Q4"
+   ],
+   "passes_gates": [
+    "Step 7 gate 2 (assert/mask/acknowledge/deliver)",
+    "Step 7 gate 4 (return with correct CPU state)"
+   ]
+  },
+  {
+   "id": "C",
+   "name": "SystemTime guest clock read",
+   "items": [
+    "0xBC600000 read",
+    "epoch / startup-write effect"
+   ],
+   "item_count": 2,
+   "step": 7,
+   "blocking": false,
+   "evidence_plan": "HW-SYSTEMTIME-READ-20260908 and HW-SYSTEMTIME-DIRECT-RATE-20260911 already held; only HW-SYSTEMTIME-EPOCH-001 remains",
+   "passes_gates": [
+    "Step 7 gate 3 (deadlines and reached clock controls use the guest clock)"
+   ]
+  },
+  {
+   "id": "D",
+   "name": "CPU/bus frequency 0xBC200000",
+   "items": [
+    "0xBC200000 read",
+    "0xBC200000 write 0x00010100",
+    "0xBC200004"
+   ],
+   "item_count": 3,
+   "step": 9,
+   "blocking": false,
+   "evidence_plan": "entirely a hardware capture; no uofw definition exists and no BootPeripherals predicate claims 0x1c200000",
+   "settles": [
+    "Q6"
+   ]
+  },
+  {
+   "id": "E",
+   "name": "Allegrex cache index/tag completion",
+   "items": [
+    "CACHE 0x00",
+    "CACHE 0x02",
+    "CACHE 0x10",
+    "CACHE 0x11",
+    "CACHE 0x12",
+    "CACHE 0x13",
+    "CACHE 0x19",
+    "CP0 TagLo/TagHi readback"
+   ],
+   "item_count": 8,
+   "step": 6,
+   "blocking": false,
+   "evidence_plan": "three probe families: (i) D-cache index store tag 0x11/0x13 (same shape as HW-ICACHE-002-20260906); (ii) index load tag 0x00/0x10 plus tag readback, one probe for both caches; (iii) D-cache hit invalidate 0x19 batched with the existing 0x1A/0x1B harness",
+   "plan_impact": "moves Step 6 off 5/5; the denominator change must be explained in PLAN.md"
+  }
+ ],
+ "open_questions": [
+  {
+   "id": "Q1",
+   "question": "Is KIRK's phase-completion interrupt conditioned on status & INIT_ASYNC_PROCESSING_PATTERN?",
+   "impact": "decides whether group A can be source-only or needs the capture",
+   "group": "A"
+  },
+  {
+   "id": "Q2",
+   "question": "Is Allegrex MTIC literally Status bit 0? (beads-tud.23.2)",
+   "impact": "determines the entire interrupt-delivery predicate",
+   "group": "B"
+  },
+  {
+   "id": "Q3",
+   "question": "Does sceKernelWaitEventFlag at memlmd_02.c:1094 actually block, or does the IRQ land in the resume window first?",
+   "impact": "decides whether Step 8 first-context-switch is coupled into group B",
+   "group": "B"
+  },
+  {
+   "id": "Q4",
+   "question": "Does cache18_profile's admitted predicate cover $sp-relative kernel interrupt-stack lines?",
+   "impact": "CACHE 0x18 sits in the interrupt-entry prologue (interruptman/start.S:43-45)",
+   "group": "B"
+  },
+  {
+   "id": "Q5",
+   "question": "After the KIRK DMA writes 0x1FC00A00, does the guest read it back through a cached alias? There is no post-DMA invalidate in either memlmd path.",
+   "impact": "KIRK_DEVICE.md says DMA writes do not invalidate cached CPU values",
+   "group": "A"
+  },
+  {
+   "id": "Q6",
+   "question": "What is 0xBC200000? No uofw definition exists for the 0xBC2xxxxx block.",
+   "impact": "group D is a blind device otherwise",
+   "group": "D"
+  },
+  {
+   "id": "Q7",
+   "question": "Does 0xBDE00028 accept a partial acknowledge mask (0x11, 0x33)?",
+   "impact": "the handler writes back whatever 0x1C returned (memlmd_02.c:861)",
+   "group": "A"
+  },
+  {
+   "id": "Q8",
+   "question": "Did PSPRecomp already silently diverge at the InitSys self-test? On hardware the polling command-0xF completion asserts IRQ 24 and the handler else-branch acks it (memlmd_02.c:864-866); PSPRecomp's KIRK model has no interrupt output.",
+   "impact": "if the firmware depends on that ack, device state is already wrong at the current stop",
+   "group": "A"
+  }
+ ],
+ "disproved": [
+  {
+   "id": "D1",
+   "claim": "sceKernelCpuSuspendIntr is defined at kd/sysmem/intr.S:6-9",
+   "verdict": "false",
+   "correction": "that file defines only the private unexported suspendIntr/resumeIntr; exported bodies are kd/interruptman/end.S:6-27 and kd/usersystemlib/intr.S:20-102"
+  },
+  {
+   "id": "D2",
+   "claim": "the memlmd polling path returns without acknowledging, so it relies on the interrupt handler to ack",
+   "verdict": "not true for 01g",
+   "correction": "memlmd.c loc_00001930 (lines 2144-2160) writes *(0xBDE00028) = *(0xBDE0001C) and sync on every exit path including success; memlmd_02.c is the 02g/6.60 clone and differs at :1038"
+  },
+  {
+   "id": "D3",
+   "claim": "the exception/interrupt dispatch lives in kd/exceptionman",
+   "verdict": "partly false",
+   "correction": "exceptionman/excep.S:3-11 installs the vectors only; the INTC dispatcher and the 18 eret exits are in kd/interruptman/start.S"
+  },
+  {
+   "id": "D4",
+   "claim": "KIRK map is 0x04=cmd, 0x08=result, 0x0C=src, 0x10=dst",
+   "verdict": "false",
+   "correction": "0x08 error, 0x0C phase/start, 0x10 command, 0x14 result, 0x1C status, 0x20 init-async pattern, 0x24 end-async pattern, 0x28 end-processing pattern, 0x2C source, 0x30 destination (memlmd_02.c:16-26)"
+  },
+  {
+   "id": "D5",
+   "claim": "the first interrupt on the canonical path is a SysTimer or vblank delivery",
+   "verdict": "false",
+   "correction": "INTC bank-0 enable mask is 0x01c80000 (no timer bits 15-18, no vblank bit 30); all three Jpcsp runs show the first masked-pending read returning 0x01000000 = IRQ 24 = MEMLMD"
+  },
+  {
+   "id": "D6",
+   "claim": "uofw can pin the instruction where Status.IE first becomes 1",
+   "verdict": "cannot",
+   "correction": "ThreadMan is unreconstructed in uofw (258 TODO stubs, empty sceKernelStartThread, no .S file) and sceKernelCpuEnableIntr has no caller; PSPRecomp's own trace shows it already happened before instruction 20647331"
+  }
+ ],
+ "jpcsp_reference": {
+  "runs": [
+   "qualification-d-01",
+   "qualification-d-02",
+   "qualification-d-03"
+  ],
+  "root": "F:/Projects/psprecomp/jpcsp-reference/20260907-02",
+  "records_per_run": {
+   "qualification-d-01": 8117,
+   "qualification-d-02": 8373,
+   "qualification-d-03": 7829
+  },
+  "firmware_module_entries": 59,
+  "mmio_first_events": 468,
+  "mmio_summary_keys": 468,
+  "handler_groups": 28,
+  "event_kinds_d01": {
+   "trace_start": 1,
+   "hle_substitution": 12,
+   "display_ge_dirty_first": 1,
+   "mmio_first": 468,
+   "firmware_module_entry": 59,
+   "ge_list": 3570,
+   "display_framebuf": 3517,
+   "display_capture_due": 3,
+   "display_gl_framebuffer": 3,
+   "mmio_summary_begin": 1,
+   "mmio_summary": 468,
+   "hle_summary_begin": 1,
+   "hle_summary": 12,
+   "trace_end": 1
+  },
+  "native_code_replacements_d01": 144,
+  "hle_substitutions_d01": 12,
+  "cache_records": 0,
+  "cache_limitation": "the trace schema has no cache record type, and two of the twelve HLE trampolines are reboot.hlePreIplIcacheInvalidateAll (0x000102A0) and reboot.hlePreIplDcacheWritebackInvalidateAll (0x000102D8): Jpcsp replaces cache maintenance",
+  "kirk_20_24_limitation": "MMIOHandlerKirk.java:645-646,667-668 store 0x20/0x24 as inert fields; completePhase1() at :547-555 asserts PSP_MEMLMD_INTR unconditionally regardless of the 0x20 value",
+  "module_order": [
+   {
+    "index": 0,
+    "seq": 138,
+    "function": "sceInterruptManager.module_bootstart",
+    "address": "0x88023DE8"
+   },
+   {
+    "index": 1,
+    "seq": 142,
+    "function": "sceThreadManager.module_bootstart",
+    "address": "0x88040768"
+   },
+   {
+    "index": 2,
+    "seq": 151,
+    "function": "sceDMAManager.module_bootstart",
+    "address": "0x8804BA00"
+   },
+   {
+    "index": 3,
+    "seq": 152,
+    "function": "sceSystimer.module_bootstart",
+    "address": "0x8804E5E8"
+   },
+   {
+    "index": 4,
+    "seq": 169,
+    "function": "sceIOFileManager.module_bootstart",
+    "address": "0x88052B00"
+   },
+   {
+    "index": 5,
+    "seq": 170,
+    "function": "sceMemlmd.module_start",
+    "address": "0x88058FB8"
+   },
+   {
+    "index": 6,
+    "seq": 179,
+    "function": "sceModuleManager.module_bootstart",
+    "address": "0x8805F448"
+   },
+   {
+    "index": 7,
+    "seq": 180,
+    "function": "sceInit.module_bootstart",
+    "address": "0x8806794C"
+   },
+   {
+    "index": 8,
+    "seq": 181,
+    "function": "sceLoadExec.module_bootstart",
+    "address": "0x8806A9A0"
+   },
+   {
+    "index": 9,
+    "seq": 182,
+    "function": "sceLowIO_Driver.module_start",
+    "address": "0x88076E30"
+   },
+   {
+    "index": 10,
+    "seq": 212,
+    "function": "sceGE_Manager.module_start",
+    "address": "0x88087798"
+   },
+   {
+    "index": 11,
+    "seq": 243,
+    "function": "sceIdStorage_Service.module_start",
+    "address": "0x8808E400"
+   },
+   {
+    "index": 12,
+    "seq": 244,
+    "function": "sceSYSCON_Driver.module_start",
+    "address": "0x880966B0"
+   },
+   {
+    "index": 13,
+    "seq": 245,
+    "function": "sceRTC_Service.module_start",
+    "address": "0x8809AE08"
+   },
+   {
+    "index": 14,
+    "seq": 246,
+    "function": "sceLFatFs_Driver.module_start",
+    "address": "0x8809ECEC"
+   },
+   {
+    "index": 15,
+    "seq": 247,
+    "function": "sceClockgen_Driver.module_start",
+    "address": "0x880B69B4"
+   },
+   {
+    "index": 16,
+    "seq": 248,
+    "function": "sceUmd_driver.module_start",
+    "address": "0x880C0274"
+   },
+   {
+    "index": 17,
+    "seq": 249,
+    "function": "sceATA_ATAPI_driver.module_start",
+    "address": "0x880C2DEC"
+   },
+   {
+    "index": 18,
+    "seq": 252,
+    "function": "sceUmdMan_driver.module_start",
+    "address": "0x880C9700"
+   },
+   {
+    "index": 19,
+    "seq": 297,
+    "function": "sceUmd9660_driver.module_start",
+    "address": "0x880DFBE4"
+   },
+   {
+    "index": 20,
+    "seq": 298,
+    "function": "sceIsofs_driver.module_start",
+    "address": "0x880EDAC8"
+   },
+   {
+    "index": 21,
+    "seq": 299,
+    "function": "sceDisplay_Service.module_start",
+    "address": "0x881053C8"
+   },
+   {
+    "index": 22,
+    "seq": 362,
+    "function": "sceController_Service.module_start",
+    "address": "0x8810A910"
+   },
+   {
+    "index": 23,
+    "seq": 364,
+    "function": "sceLED_Service.module_start",
+    "address": "0x8810EAA0"
+   },
+   {
+    "index": 24,
+    "seq": 365,
+    "function": "scePower_Service.module_start",
+    "address": "0x8811018C"
+   },
+   {
+    "index": 25,
+    "seq": 371,
+    "function": "sceMSstor_Driver.module_start",
+    "address": "0x8811C200"
+   },
+   {
+    "index": 26,
+    "seq": 445,
+    "function": "sceMSFAT_Driver.module_start",
+    "address": "0x881426A8"
+   },
+   {
+    "index": 27,
+    "seq": 446,
+    "function": "sceWM8750_Driver.module_start",
+    "address": "0x8815C928"
+   },
+   {
+    "index": 28,
+    "seq": 447,
+    "function": "sceAudio_Driver.module_start",
+    "address": "0x8815E318"
+   },
+   {
+    "index": 29,
+    "seq": 462,
+    "function": "sceHP_Remote_Driver.module_start",
+    "address": "0x88162640"
+   },
+   {
+    "index": 30,
+    "seq": 472,
+    "function": "sceOpenPSID_Service.module_start",
+    "address": "0x88163C50"
+   },
+   {
+    "index": 31,
+    "seq": 473,
+    "function": "sceUSB_Driver.module_start",
+    "address": "0x8816AD48"
+   },
+   {
+    "index": 32,
+    "seq": 474,
+    "function": "sceWlan_Driver.module_start",
+    "address": "0x88172FB8"
+   },
+   {
+    "index": 33,
+    "seq": 477,
+    "function": "sceWlanFirmMagpie_driver.module_start",
+    "address": "0x8819B400"
+   },
+   {
+    "index": 34,
+    "seq": 478,
+    "function": "sceRegistry_Service.module_start",
+    "address": "0x881B1200"
+   },
+   {
+    "index": 35,
+    "seq": 487,
+    "function": "sceMgr_Driver.module_start",
+    "address": "0x881CB6FC"
+   },
+   {
+    "index": 36,
+    "seq": 490,
+    "function": "sceMsAudio_Service.module_start",
+    "address": "0x881CFAD4"
+   },
+   {
+    "index": 37,
+    "seq": 491,
+    "function": "sceChkreg.module_start",
+    "address": "0x881D8048"
+   },
+   {
+    "index": 38,
+    "seq": 492,
+    "function": "sceMesgLed.module_start",
+    "address": "0x881DC1BC"
+   },
+   {
+    "index": 39,
+    "seq": 493,
+    "function": "sceSemawm.module_start",
+    "address": "0x881E8FF8"
+   },
+   {
+    "index": 40,
+    "seq": 494,
+    "function": "sceAmctrl_driver.module_start",
+    "address": "0x881EB684"
+   },
+   {
+    "index": 41,
+    "seq": 495,
+    "function": "scePspNpDrm_Driver.module_start",
+    "address": "0x881ED300"
+   },
+   {
+    "index": 42,
+    "seq": 496,
+    "function": "sceIoFilemgrDNAS.module_start",
+    "address": "0x881F27B0"
+   },
+   {
+    "index": 43,
+    "seq": 497,
+    "function": "sceChnnlsv.module_start",
+    "address": "0x881F4E18"
+   },
+   {
+    "index": 44,
+    "seq": 498,
+    "function": "sceUtility_Driver.module_start",
+    "address": "0x881F8638"
+   },
+   {
+    "index": 45,
+    "seq": 499,
+    "function": "sceMeCodecWrapper.module_start",
+    "address": "0x88205E70"
+   },
+   {
+    "index": 46,
+    "seq": 517,
+    "function": "sceVaudio_driver.module_start",
+    "address": "0x88207170"
+   },
+   {
+    "index": 47,
+    "seq": 518,
+    "function": "sceImpose_Driver.module_start",
+    "address": "0x8820B374"
+   },
+   {
+    "index": 48,
+    "seq": 519,
+    "function": "sceAvcodec_wrapper.module_start",
+    "address": "0x88219884"
+   },
+   {
+    "index": 49,
+    "seq": 520,
+    "function": "sceVshBridge_Driver.module_start",
+    "address": "0x8821A800"
+   },
+   {
+    "index": 50,
+    "seq": 521,
+    "function": "sceMediaSync.module_start",
+    "address": "0x88221400"
+   },
+   {
+    "index": 51,
+    "seq": 522,
+    "function": "sceKernelLibrary.module_start",
+    "address": "0x0880A700"
+   },
+   {
+    "index": 52,
+    "seq": 523,
+    "function": "sceATRAC3plus_Library.module_start",
+    "address": "0x0880FB34"
+   },
+   {
+    "index": 53,
+    "seq": 524,
+    "function": "scePaf_Module.module_start",
+    "address": "0x08846C04"
+   },
+   {
+    "index": 54,
+    "seq": 525,
+    "function": "sceVshCommonGui_Module.module_start",
+    "address": "0x09C05664"
+   },
+   {
+    "index": 55,
+    "seq": 526,
+    "function": "sceVshCommonUtil_Module.module_start",
+    "address": "0x09C0C99C"
+   },
+   {
+    "index": 56,
+    "seq": 530,
+    "function": "vsh_module.module_start",
+    "address": "0x09C200F0"
+   },
+   {
+    "index": 57,
+    "seq": 553,
+    "function": "opening_plugin_module.module_start",
+    "address": "0x09FDAE64"
+   },
+   {
+    "index": 58,
+    "seq": 1258,
+    "function": "impose_plugin_module.module_start",
+    "address": "0x09C78664"
+   }
+  ],
+  "memlmd_window_first_touches_per_run": {
+   "qualification-d-01": [
+    {
+     "seq": 171,
+     "op": "read",
+     "address": "0xBC300000",
+     "pc": "0x88022E74",
+     "value": "0x01000000"
+    },
+    {
+     "seq": 172,
+     "op": "read",
+     "address": "0xBC300010",
+     "pc": "0x88022E78",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 173,
+     "op": "read",
+     "address": "0xBC300020",
+     "pc": "0x88022E7C",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 174,
+     "op": "write",
+     "address": "0xBDE00020",
+     "pc": "0x88059678",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 175,
+     "op": "write",
+     "address": "0xBDE00024",
+     "pc": "0x880596B0",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 176,
+     "op": "read",
+     "address": "0xBC600000",
+     "pc": "0x8803D4F4",
+     "value": "0x0018A781"
+    },
+    {
+     "seq": 177,
+     "op": "read",
+     "address": "0xBC200000",
+     "pc": "0x8802E858",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 178,
+     "op": "write",
+     "address": "0xBC200000",
+     "pc": "0x8802E85C",
+     "value": "0x00010100"
+    }
+   ],
+   "qualification-d-02": [
+    {
+     "seq": 171,
+     "op": "read",
+     "address": "0xBC300000",
+     "pc": "0x88022E74",
+     "value": "0x01000000"
+    },
+    {
+     "seq": 172,
+     "op": "read",
+     "address": "0xBC300010",
+     "pc": "0x88022E78",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 173,
+     "op": "read",
+     "address": "0xBC300020",
+     "pc": "0x88022E7C",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 174,
+     "op": "write",
+     "address": "0xBDE00020",
+     "pc": "0x88059678",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 175,
+     "op": "write",
+     "address": "0xBDE00024",
+     "pc": "0x880596B0",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 176,
+     "op": "read",
+     "address": "0xBC600000",
+     "pc": "0x8803D4F4",
+     "value": "0x001864CD"
+    },
+    {
+     "seq": 177,
+     "op": "read",
+     "address": "0xBC200000",
+     "pc": "0x8802E858",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 178,
+     "op": "write",
+     "address": "0xBC200000",
+     "pc": "0x8802E85C",
+     "value": "0x00010100"
+    }
+   ],
+   "qualification-d-03": [
+    {
+     "seq": 171,
+     "op": "read",
+     "address": "0xBC300000",
+     "pc": "0x88022E74",
+     "value": "0x01000000"
+    },
+    {
+     "seq": 172,
+     "op": "read",
+     "address": "0xBC300010",
+     "pc": "0x88022E78",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 173,
+     "op": "read",
+     "address": "0xBC300020",
+     "pc": "0x88022E7C",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 174,
+     "op": "write",
+     "address": "0xBDE00020",
+     "pc": "0x88059678",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 175,
+     "op": "write",
+     "address": "0xBDE00024",
+     "pc": "0x880596B0",
+     "value": "0x00000033"
+    },
+    {
+     "seq": 176,
+     "op": "read",
+     "address": "0xBC600000",
+     "pc": "0x8803D4F4",
+     "value": "0x001C21DC"
+    },
+    {
+     "seq": 177,
+     "op": "read",
+     "address": "0xBC200000",
+     "pc": "0x8802E858",
+     "value": "0x00000000"
+    },
+    {
+     "seq": 178,
+     "op": "write",
+     "address": "0xBC200000",
+     "pc": "0x8802E85C",
+     "value": "0x00010100"
+    }
+   ]
+  },
+  "memlmd_window_determinism": "byte-identical across d-01/d-02/d-03 except the free-running 0xBC600000 sample (0x0018A781 / 0x001864CD / 0x001C21DC)",
+  "first_touches_per_module": {
+   "pre-InterruptMan (IPL / reboot early)": [
+    {
+     "seq": 15,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100050",
+     "first_pc": "0x040EC004",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 20953
+    },
+    {
+     "seq": 16,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100050",
+     "first_pc": "0x040EC00C",
+     "first_value": "0x00007000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 20955
+    },
+    {
+     "seq": 17,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100078",
+     "first_pc": "0x040EC010",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 22
+    },
+    {
+     "seq": 18,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100078",
+     "first_pc": "0x040EC018",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 23
+    },
+    {
+     "seq": 19,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE24000C",
+     "first_pc": "0x040EC024",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 19314
+    },
+    {
+     "seq": 20,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240000",
+     "first_pc": "0x040EC028",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 3
+    },
+    {
+     "seq": 21,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240000",
+     "first_pc": "0x040EC030",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 16
+    },
+    {
+     "seq": 22,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC10007C",
+     "first_pc": "0x040EC038",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 16
+    },
+    {
+     "seq": 23,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC10007C",
+     "first_pc": "0x040EC040",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 16
+    },
+    {
+     "seq": 24,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC10004C",
+     "first_pc": "0x040EC170",
+     "first_value": "0x00000040",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 22
+    },
+    {
+     "seq": 25,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100004",
+     "first_pc": "0x040EC1B8",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 26,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC10004C",
+     "first_pc": "0x0400C660",
+     "first_value": "0x00000442",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 19
+    },
+    {
+     "seq": 27,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE00010",
+     "first_pc": "0x04003554",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 601
+    },
+    {
+     "seq": 28,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE0002C",
+     "first_pc": "0x0400355C",
+     "first_value": "0x1FC00000",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 600
+    },
+    {
+     "seq": 29,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE00030",
+     "first_pc": "0x04003564",
+     "first_value": "0x1FC00000",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 601
+    },
+    {
+     "seq": 30,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE0000C",
+     "first_pc": "0x0400356C",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 601
+    },
+    {
+     "seq": 31,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDE0001C",
+     "first_pc": "0x04003570",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 88564
+    },
+    {
+     "seq": 32,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE00028",
+     "first_pc": "0x04003584",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 602
+    },
+    {
+     "seq": 33,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDE00014",
+     "first_pc": "0x0400358C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 599
+    },
+    {
+     "seq": 34,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100058",
+     "first_pc": "0x0400C764",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 15
+    },
+    {
+     "seq": 35,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100058",
+     "first_pc": "0x0400C780",
+     "first_value": "0x00800000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 15
+    },
+    {
+     "seq": 36,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240040",
+     "first_pc": "0x0400863C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 2
+    },
+    {
+     "seq": 37,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240010",
+     "first_pc": "0x04008654",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 38,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240014",
+     "first_pc": "0x04008664",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 39,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240018",
+     "first_pc": "0x04008670",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 40,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE24001C",
+     "first_pc": "0x0400867C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 3882
+    },
+    {
+     "seq": 41,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240010",
+     "first_pc": "0x0400868C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 42,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240014",
+     "first_pc": "0x04008690",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 43,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240018",
+     "first_pc": "0x04008694",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 6
+    },
+    {
+     "seq": 44,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE24001C",
+     "first_pc": "0x04008698",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 7
+    },
+    {
+     "seq": 45,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240030",
+     "first_pc": "0x040086A8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 2
+    },
+    {
+     "seq": 46,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240034",
+     "first_pc": "0x040086AC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 2
+    },
+    {
+     "seq": 47,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240040",
+     "first_pc": "0x04008458",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 15
+    },
+    {
+     "seq": 48,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101038",
+     "first_pc": "0x040095FC",
+     "first_value": "0x00000303",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 24188
+    },
+    {
+     "seq": 49,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100040",
+     "first_pc": "0x0400C5D8",
+     "first_value": "0x30000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 9
+    },
+    {
+     "seq": 50,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101200",
+     "first_pc": "0x04009638",
+     "first_value": "0x0B040205",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 3
+    },
+    {
+     "seq": 51,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD101004",
+     "first_pc": "0x040096A8",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 33814
+    },
+    {
+     "seq": 52,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101004",
+     "first_pc": "0x040096C0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 19519
+    },
+    {
+     "seq": 53,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD101038",
+     "first_pc": "0x04009780",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 30869
+    },
+    {
+     "seq": 54,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101008",
+     "first_pc": "0x04009794",
+     "first_value": "0x000000FF",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 2233
+    },
+    {
+     "seq": 55,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD101300",
+     "first_pc": "0x040097CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 8159
+    },
+    {
+     "seq": 56,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101014",
+     "first_pc": "0x040097F8",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 2071
+    },
+    {
+     "seq": 57,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD10100C",
+     "first_pc": "0x04009818",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 2085
+    },
+    {
+     "seq": 58,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100064",
+     "first_pc": "0x0400C7BC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 2
+    },
+    {
+     "seq": 59,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100064",
+     "first_pc": "0x0400C7D0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 2
+    },
+    {
+     "seq": 60,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580000",
+     "first_pc": "0x04005D4C",
+     "first_value": "0x000000CF",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 2
+    },
+    {
+     "seq": 61,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580004",
+     "first_pc": "0x04005D58",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 7790
+    },
+    {
+     "seq": 62,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580014",
+     "first_pc": "0x04005D64",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 2
+    },
+    {
+     "seq": 63,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580024",
+     "first_pc": "0x04005D70",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 2
+    },
+    {
+     "seq": 64,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240048",
+     "first_pc": "0x0400853C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 4
+    },
+    {
+     "seq": 65,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240024",
+     "first_pc": "0x040085B0",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 7773
+    },
+    {
+     "seq": 66,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240004",
+     "first_pc": "0x040086C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 3903
+    },
+    {
+     "seq": 67,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE58000C",
+     "first_pc": "0x04006618",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 42825
+    },
+    {
+     "seq": 68,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580020",
+     "first_pc": "0x0400664C",
+     "first_value": "0x00000003",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 3894
+    },
+    {
+     "seq": 69,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE580008",
+     "first_pc": "0x040066F4",
+     "first_value": "0x00000102",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 7804
+    },
+    {
+     "seq": 70,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE240008",
+     "first_pc": "0x040086D0",
+     "first_value": "0x00000008",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 3947
+    },
+    {
+     "seq": 71,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE240020",
+     "first_pc": "0x04008794",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerGpio",
+     "count_d01": 7769
+    },
+    {
+     "seq": 72,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE580018",
+     "first_pc": "0x04007190",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 3894
+    },
+    {
+     "seq": 73,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE580008",
+     "first_pc": "0x040071D8",
+     "first_value": "0x00001307",
+     "handler": "MMIOHandlerSyscon",
+     "count_d01": 15553
+    },
+    {
+     "seq": 74,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100040",
+     "first_pc": "0x04002CD4",
+     "first_value": "0x30000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 5
+    },
+    {
+     "seq": 75,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100090",
+     "first_pc": "0x0400C604",
+     "first_value": "0x78ABCDEF",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 4
+    },
+    {
+     "seq": 76,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100094",
+     "first_pc": "0x0400C608",
+     "first_value": "0x00123456",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 4
+    },
+    {
+     "seq": 77,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD101000",
+     "first_pc": "0x040099CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 12059
+    },
+    {
+     "seq": 78,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101000",
+     "first_pc": "0x04009900",
+     "first_value": "0x00010000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 12059
+    },
+    {
+     "seq": 79,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101020",
+     "first_pc": "0x04009910",
+     "first_value": "0x00180000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 12059
+    },
+    {
+     "seq": 80,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD101024",
+     "first_pc": "0x0400992C",
+     "first_value": "0x00000301",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 12059
+    },
+    {
+     "seq": 81,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD101028",
+     "first_pc": "0x0400A568",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerNand",
+     "count_d01": 10075
+    },
+    {
+     "seq": 82,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD000030",
+     "first_pc": "0x04004D38",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 4
+    },
+    {
+     "seq": 83,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000030",
+     "first_pc": "0x04004D48",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 4
+    },
+    {
+     "seq": 84,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000038",
+     "first_pc": "0x04004D4C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 1
+    },
+    {
+     "seq": 85,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000044",
+     "first_pc": "0x04004F14",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 3
+    },
+    {
+     "seq": 86,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000034",
+     "first_pc": "0x04004F1C",
+     "first_value": "0x00000007",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 3
+    },
+    {
+     "seq": 87,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000040",
+     "first_pc": "0x04004F74",
+     "first_value": "0x0000001A",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 9
+    },
+    {
+     "seq": 88,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD00002C",
+     "first_pc": "0x04004BF4",
+     "first_value": "0x80000004",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 1
+    },
+    {
+     "seq": 89,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE20001C",
+     "first_pc": "0x0400C314",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 66
+    },
+    {
+     "seq": 90,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE20001C",
+     "first_pc": "0x0400C31C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 66
+    },
+    {
+     "seq": 91,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE20002C",
+     "first_pc": "0x0400C358",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 33
+    },
+    {
+     "seq": 92,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200010",
+     "first_pc": "0x0400C36C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 99
+    },
+    {
+     "seq": 93,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE200010",
+     "first_pc": "0x0400C3B4",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 33
+    },
+    {
+     "seq": 94,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200014",
+     "first_pc": "0x0400C3FC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 99
+    },
+    {
+     "seq": 95,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE200014",
+     "first_pc": "0x0400C440",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 33
+    },
+    {
+     "seq": 96,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200008",
+     "first_pc": "0x0400BCB8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 90
+    },
+    {
+     "seq": 97,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE200008",
+     "first_pc": "0x0400BCF0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 45
+    },
+    {
+     "seq": 98,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE20000C",
+     "first_pc": "0x0400BD30",
+     "first_value": "0x000000D2",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 99
+    },
+    {
+     "seq": 99,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200004",
+     "first_pc": "0x0400BD60",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 90
+    },
+    {
+     "seq": 100,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE200004",
+     "first_pc": "0x0400BD9C",
+     "first_value": "0x00000085",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 45
+    },
+    {
+     "seq": 101,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200028",
+     "first_pc": "0x0400BDDC",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 23745
+    },
+    {
+     "seq": 102,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE200028",
+     "first_pc": "0x0400BDF0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 45
+    },
+    {
+     "seq": 103,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE200000",
+     "first_pc": "0x0400BE0C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 45
+    },
+    {
+     "seq": 104,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE20000C",
+     "first_pc": "0x0400C0BC",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerI2c",
+     "count_d01": 6
+    },
+    {
+     "seq": 105,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDE0000C",
+     "first_pc": "0x040051A4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 2
+    },
+    {
+     "seq": 106,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDE00020",
+     "first_pc": "0x040051D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 2
+    },
+    {
+     "seq": 107,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD000020",
+     "first_pc": "0x04004C8C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 10
+    },
+    {
+     "seq": 108,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000024",
+     "first_pc": "0x04004CB4",
+     "first_value": "0x00000400",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 5
+    },
+    {
+     "seq": 109,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000020",
+     "first_pc": "0x04004CC0",
+     "first_value": "0x00008025",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 5
+    },
+    {
+     "seq": 110,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100098",
+     "first_pc": "0x04002670",
+     "first_value": "0x00002400",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 2
+    },
+    {
+     "seq": 111,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500020",
+     "first_pc": "0x04002500",
+     "first_value": "0x00000510",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 4
+    },
+    {
+     "seq": 112,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC000044",
+     "first_pc": "0x0400C4F8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 10
+    },
+    {
+     "seq": 113,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000044",
+     "first_pc": "0x0400C510",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 14
+    },
+    {
+     "seq": 114,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100068",
+     "first_pc": "0x0400C52C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 6
+    },
+    {
+     "seq": 115,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD000004",
+     "first_pc": "0x04004BC4",
+     "first_value": "0x0000000F",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 24
+    },
+    {
+     "seq": 116,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD000004",
+     "first_pc": "0x04004BC8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 24
+    },
+    {
+     "seq": 117,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100068",
+     "first_pc": "0xBFC00C38",
+     "first_value": "0x00000085",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 2
+    },
+    {
+     "seq": 118,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD000040",
+     "first_pc": "0xBFC00C5C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDdr",
+     "count_d01": 9
+    },
+    {
+     "seq": 119,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000000",
+     "first_pc": "0x886027C8",
+     "first_value": "0xCCCCCCCC",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 250581
+    },
+    {
+     "seq": 120,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000004",
+     "first_pc": "0x886027D8",
+     "first_value": "0xCCCCCCCC",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 250581
+    },
+    {
+     "seq": 121,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000008",
+     "first_pc": "0x886027E8",
+     "first_value": "0xCCCCCCCC",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 19
+    },
+    {
+     "seq": 122,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC00000C",
+     "first_pc": "0x886027F8",
+     "first_value": "0xCCCCCCCC",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 19
+    },
+    {
+     "seq": 123,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000030",
+     "first_pc": "0x88602800",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 124,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000034",
+     "first_pc": "0x88602808",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 125,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000038",
+     "first_pc": "0x88602810",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 126,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC00003C",
+     "first_pc": "0x88602818",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 2
+    },
+    {
+     "seq": 127,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000040",
+     "first_pc": "0x88602820",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 128,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C0024",
+     "first_pc": "0x88603D6C",
+     "first_value": "0x00000006",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 129,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C0028",
+     "first_pc": "0x88603D74",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 130,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C002C",
+     "first_pc": "0x88603CCC",
+     "first_value": "0x00000060",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 2
+    },
+    {
+     "seq": 131,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE4C0030",
+     "first_pc": "0x88603CD8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 132,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C0030",
+     "first_pc": "0x88603CE0",
+     "first_value": "0x00000301",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 133,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE4C002C",
+     "first_pc": "0x88603E7C",
+     "first_value": "0x00000060",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 134,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C0034",
+     "first_pc": "0x88603ECC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 135,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE4C0044",
+     "first_pc": "0x88603CF8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 136,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE4C0044",
+     "first_pc": "0x88603D08",
+     "first_value": "0x000007FF",
+     "handler": "MMIOHandlerUart4",
+     "count_d01": 1
+    },
+    {
+     "seq": 137,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000048",
+     "first_pc": "0x8800A4B4",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    }
+   ],
+   "sceInterruptManager.module_bootstart": [
+    {
+     "seq": 139,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC300008",
+     "first_pc": "0x88023D3C",
+     "first_value": "0x2000000F",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 41278
+    },
+    {
+     "seq": 140,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC300018",
+     "first_pc": "0x88023D40",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 41256
+    },
+    {
+     "seq": 141,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC300028",
+     "first_pc": "0x88023D44",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 41256
+    }
+   ],
+   "sceThreadManager.module_bootstart": [
+    {
+     "seq": 143,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC60000C",
+     "first_pc": "0x8803CE74",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 1
+    },
+    {
+     "seq": 144,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC600008",
+     "first_pc": "0x8803CE7C",
+     "first_value": "0x00000030",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 1
+    },
+    {
+     "seq": 145,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC600010",
+     "first_pc": "0x8803CE84",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 1
+    },
+    {
+     "seq": 146,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300008",
+     "first_pc": "0x88023D84",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20663
+    },
+    {
+     "seq": 147,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300018",
+     "first_pc": "0x88023D88",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20653
+    },
+    {
+     "seq": 148,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300028",
+     "first_pc": "0x88023D8C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20653
+    },
+    {
+     "seq": 149,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC600004",
+     "first_pc": "0x8803CF8C",
+     "first_value": "0xF0000000",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 4111
+    },
+    {
+     "seq": 150,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC600000",
+     "first_pc": "0x8803CF98",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 1
+    }
+   ],
+   "sceSystimer.module_bootstart": [
+    {
+     "seq": 153,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500000",
+     "first_pc": "0x8804E634",
+     "first_value": "0x80000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 2
+    },
+    {
+     "seq": 154,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500008",
+     "first_pc": "0x8804E640",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 3
+    },
+    {
+     "seq": 155,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC50000C",
+     "first_pc": "0x8804E648",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 3
+    },
+    {
+     "seq": 156,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC500000",
+     "first_pc": "0x8804E650",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 2
+    },
+    {
+     "seq": 157,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500010",
+     "first_pc": "0x8804E634",
+     "first_value": "0x80000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 158,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500018",
+     "first_pc": "0x8804E640",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 159,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC50001C",
+     "first_pc": "0x8804E648",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 160,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC500010",
+     "first_pc": "0x8804E650",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 161,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500020",
+     "first_pc": "0x8804E634",
+     "first_value": "0x80000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 162,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500028",
+     "first_pc": "0x8804E640",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 163,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC50002C",
+     "first_pc": "0x8804E648",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 164,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC500020",
+     "first_pc": "0x8804E650",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 165,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500030",
+     "first_pc": "0x8804E634",
+     "first_value": "0x80000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 166,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC500038",
+     "first_pc": "0x8804E640",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 167,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC50003C",
+     "first_pc": "0x8804E648",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    },
+    {
+     "seq": 168,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC500030",
+     "first_pc": "0x8804E650",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    }
+   ],
+   "sceMemlmd.module_start": [
+    {
+     "seq": 171,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300000",
+     "first_pc": "0x88022E74",
+     "first_value": "0x01000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20236
+    },
+    {
+     "seq": 172,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300010",
+     "first_pc": "0x88022E78",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20216
+    },
+    {
+     "seq": 173,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC300020",
+     "first_pc": "0x88022E7C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 20216
+    },
+    {
+     "seq": 174,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE00020",
+     "first_pc": "0x88059678",
+     "first_value": "0x00000033",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 455
+    },
+    {
+     "seq": 175,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDE00024",
+     "first_pc": "0x880596B0",
+     "first_value": "0x00000033",
+     "handler": "MMIOHandlerKirk",
+     "count_d01": 455
+    },
+    {
+     "seq": 176,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC600000",
+     "first_pc": "0x8803D4F4",
+     "first_value": "0x0018A781",
+     "handler": "MMIOHandlerSystemTime",
+     "count_d01": 139799
+    },
+    {
+     "seq": 177,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC200000",
+     "first_pc": "0x8802E858",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerCpuBusFrequency",
+     "count_d01": 46366
+    },
+    {
+     "seq": 178,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC200000",
+     "first_pc": "0x8802E85C",
+     "first_value": "0x00010100",
+     "handler": "MMIOHandlerCpuBusFrequency",
+     "count_d01": 92729
+    }
+   ],
+   "sceLowIO_Driver.module_start": [
+    {
+     "seq": 183,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300004",
+     "first_pc": "0x88079098",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 184,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300024",
+     "first_pc": "0x88079098",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 185,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300044",
+     "first_pc": "0x88079098",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 186,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC800110",
+     "first_pc": "0x8807ABE8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 11
+    },
+    {
+     "seq": 187,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800110",
+     "first_pc": "0x8807AF90",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 12
+    },
+    {
+     "seq": 188,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800100",
+     "first_pc": "0x8807AF9C",
+     "first_value": "0x080820C0",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 7116
+    },
+    {
+     "seq": 189,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC80010C",
+     "first_pc": "0x8807AF40",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 9
+    },
+    {
+     "seq": 190,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC800150",
+     "first_pc": "0x8807B7F4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1
+    },
+    {
+     "seq": 191,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC800154",
+     "first_pc": "0x8807B80C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1
+    },
+    {
+     "seq": 192,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC800158",
+     "first_pc": "0x8807B824",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1
+    },
+    {
+     "seq": 193,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC80015C",
+     "first_pc": "0x8807B838",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1
+    },
+    {
+     "seq": 194,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800160",
+     "first_pc": "0x8807B898",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1
+    },
+    {
+     "seq": 195,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140004",
+     "first_pc": "0x8807D1E8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 196,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140008",
+     "first_pc": "0x8807D25C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 197,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140010",
+     "first_pc": "0x8807D268",
+     "first_value": "0x00000029",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 198,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140014",
+     "first_pc": "0x8807D26C",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 199,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140018",
+     "first_pc": "0x8807D270",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 200,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE14001C",
+     "first_pc": "0x8807D274",
+     "first_value": "0x000001E0",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 201,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140020",
+     "first_pc": "0x8807D278",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 202,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140024",
+     "first_pc": "0x8807D27C",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 203,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140028",
+     "first_pc": "0x8807D280",
+     "first_value": "0x0000000A",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 204,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE14002C",
+     "first_pc": "0x8807D284",
+     "first_value": "0x00000110",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 205,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140040",
+     "first_pc": "0x8807D288",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 206,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140044",
+     "first_pc": "0x8807D294",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 207,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140048",
+     "first_pc": "0x8807D2A0",
+     "first_value": "0x000001E0",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 208,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE14004C",
+     "first_pc": "0x8807D2AC",
+     "first_value": "0x00000110",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 209,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100060",
+     "first_pc": "0x8807D2EC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 5
+    },
+    {
+     "seq": 210,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE140000",
+     "first_pc": "0x8807CE78",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    },
+    {
+     "seq": 211,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140000",
+     "first_pc": "0x8807CE88",
+     "first_value": "0x00000003",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 1
+    }
+   ],
+   "sceGE_Manager.module_start": [
+    {
+     "seq": 213,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400804",
+     "first_pc": "0x88085584",
+     "first_value": "0x01000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 214,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400810",
+     "first_pc": "0x8808558C",
+     "first_value": "0x04000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 215,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400814",
+     "first_pc": "0x88085594",
+     "first_value": "0x05000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 216,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400818",
+     "first_pc": "0x8808559C",
+     "first_value": "0x06000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 217,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD4008EC",
+     "first_pc": "0x880855A8",
+     "first_value": "0x3B000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 218,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500010",
+     "first_pc": "0x8808795C",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 1
+    },
+    {
+     "seq": 219,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD500010",
+     "first_pc": "0x88087964",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 1
+    },
+    {
+     "seq": 220,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500040",
+     "first_pc": "0x88087994",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 221,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500090",
+     "first_pc": "0x8808799C",
+     "first_value": "0x00000003",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 1
+    },
+    {
+     "seq": 222,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400400",
+     "first_pc": "0x880879A4",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3
+    },
+    {
+     "seq": 223,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD500070",
+     "first_pc": "0x880879B4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 224,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD500080",
+     "first_pc": "0x88087A5C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 225,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400008",
+     "first_pc": "0x880879E8",
+     "first_value": "0x00000800",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 226,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400100",
+     "first_pc": "0x880855D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 10710
+    },
+    {
+     "seq": 227,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400108",
+     "first_pc": "0x880855E4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3572
+    },
+    {
+     "seq": 228,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD40010C",
+     "first_pc": "0x880855F4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 104486
+    },
+    {
+     "seq": 229,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400110",
+     "first_pc": "0x88085604",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3570
+    },
+    {
+     "seq": 230,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400114",
+     "first_pc": "0x8808560C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3570
+    },
+    {
+     "seq": 231,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400118",
+     "first_pc": "0x88085614",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 232,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD40011C",
+     "first_pc": "0x8808561C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 1
+    },
+    {
+     "seq": 233,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400120",
+     "first_pc": "0x88085624",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3570
+    },
+    {
+     "seq": 234,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400124",
+     "first_pc": "0x8808562C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3570
+    },
+    {
+     "seq": 235,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400128",
+     "first_pc": "0x88085634",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3570
+    },
+    {
+     "seq": 236,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400304",
+     "first_pc": "0x8808563C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3571
+    },
+    {
+     "seq": 237,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400310",
+     "first_pc": "0x88085644",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3571
+    },
+    {
+     "seq": 238,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400308",
+     "first_pc": "0x88085650",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 2
+    },
+    {
+     "seq": 239,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD40030C",
+     "first_pc": "0x88085658",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 2
+    },
+    {
+     "seq": 240,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD400308",
+     "first_pc": "0x88085660",
+     "first_value": "0x00000007",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3571
+    },
+    {
+     "seq": 242,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400100",
+     "first_pc": "0x880857BC",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 29959
+    }
+   ],
+   "sceATA_ATAPI_driver.module_start": [
+    {
+     "seq": 250,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC10005C",
+     "first_pc": "0x88077DB4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 7
+    },
+    {
+     "seq": 251,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC10005C",
+     "first_pc": "0x88077DD4",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 7
+    }
+   ],
+   "sceUmdMan_driver.module_start": [
+    {
+     "seq": 253,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100054",
+     "first_pc": "0x88076048",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 14
+    },
+    {
+     "seq": 254,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100054",
+     "first_pc": "0x8807606C",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 14
+    },
+    {
+     "seq": 255,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF0001C",
+     "first_pc": "0x880C543C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 5
+    },
+    {
+     "seq": 256,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00008",
+     "first_pc": "0x880C56EC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 3
+    },
+    {
+     "seq": 257,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00008",
+     "first_pc": "0x880C5708",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 258,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00028",
+     "first_pc": "0x880C72DC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 16
+    },
+    {
+     "seq": 259,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00028",
+     "first_pc": "0x880C72E4",
+     "first_value": "0x000F0003",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 16
+    },
+    {
+     "seq": 260,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00010",
+     "first_pc": "0x880C58BC",
+     "first_value": "0x0000010B",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 3
+    },
+    {
+     "seq": 261,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00020",
+     "first_pc": "0x880C5D24",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 5
+    },
+    {
+     "seq": 262,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00030",
+     "first_pc": "0x880C572C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 5
+    },
+    {
+     "seq": 263,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD600044",
+     "first_pc": "0x880C334C",
+     "first_value": "0xFECC0000",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 3
+    },
+    {
+     "seq": 264,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00038",
+     "first_pc": "0x880C7370",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 265,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00038",
+     "first_pc": "0x880C737C",
+     "first_value": "0x00000004",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 266,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00018",
+     "first_pc": "0x880C5A20",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 2
+    },
+    {
+     "seq": 267,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00060",
+     "first_pc": "0x880C5B58",
+     "first_value": "0x080D4780",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 268,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00064",
+     "first_pc": "0x880C5B64",
+     "first_value": "0x0000001C",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 269,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00068",
+     "first_pc": "0x880C5B70",
+     "first_value": "0x080D4784",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 270,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0006C",
+     "first_pc": "0x880C5B7C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 271,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00070",
+     "first_pc": "0x880C5B84",
+     "first_value": "0x080D4788",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 272,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00074",
+     "first_pc": "0x880C5B88",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 273,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00078",
+     "first_pc": "0x880C5B8C",
+     "first_value": "0x080D478C",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 274,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0007C",
+     "first_pc": "0x880C5B90",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 275,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00080",
+     "first_pc": "0x880C5B94",
+     "first_value": "0x080D4790",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 276,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00084",
+     "first_pc": "0x880C5B9C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 277,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00088",
+     "first_pc": "0x880C5BA0",
+     "first_value": "0x080D4794",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 278,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0008C",
+     "first_pc": "0x880C5BA4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 279,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00040",
+     "first_pc": "0x880C5F48",
+     "first_value": "0x080D4880",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 280,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00044",
+     "first_pc": "0x880C5F4C",
+     "first_value": "0x0000001C",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 281,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00048",
+     "first_pc": "0x880C5F50",
+     "first_value": "0x080D4884",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 282,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0004C",
+     "first_pc": "0x880C5F54",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 283,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00050",
+     "first_pc": "0x880C5F58",
+     "first_value": "0x080D4888",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 284,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00054",
+     "first_pc": "0x880C5F5C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 285,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00058",
+     "first_pc": "0x880C5F60",
+     "first_value": "0x080D488C",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 286,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0005C",
+     "first_pc": "0x880C5F64",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 1
+    },
+    {
+     "seq": 287,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF0002C",
+     "first_pc": "0x880C7B5C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 2
+    },
+    {
+     "seq": 288,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF0002C",
+     "first_pc": "0x880C7B64",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 2
+    },
+    {
+     "seq": 289,
+     "op": "read",
+     "width": 32,
+     "address": "0xBDF00024",
+     "first_pc": "0x880C79E8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 2
+    },
+    {
+     "seq": 290,
+     "op": "write",
+     "width": 32,
+     "address": "0xBDF00024",
+     "first_pc": "0x880C79F0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerUmd",
+     "count_d01": 2
+    },
+    {
+     "seq": 291,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD600010",
+     "first_pc": "0x880C3328",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 1
+    },
+    {
+     "seq": 292,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD600014",
+     "first_pc": "0x880C3468",
+     "first_value": "0x01050A01",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 2
+    },
+    {
+     "seq": 293,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD600034",
+     "first_pc": "0x880C2FEC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 2
+    },
+    {
+     "seq": 294,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD600034",
+     "first_pc": "0x880C3010",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 2
+    },
+    {
+     "seq": 295,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD60001C",
+     "first_pc": "0x880C3108",
+     "first_value": "0x00020A0C",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 2
+    },
+    {
+     "seq": 296,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD600004",
+     "first_pc": "0x880C31F4",
+     "first_value": "0x04028002",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 2
+    }
+   ],
+   "sceDisplay_Service.module_start": [
+    {
+     "seq": 300,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC10003C",
+     "first_pc": "0x88076FA8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 301,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC10003C",
+     "first_pc": "0x88076FC4",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 302,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100060",
+     "first_pc": "0x88077814",
+     "first_value": "0x00000040",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 4
+    },
+    {
+     "seq": 303,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE740020",
+     "first_pc": "0x8810574C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 8
+    },
+    {
+     "seq": 304,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE740000",
+     "first_pc": "0x88105760",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 2
+    },
+    {
+     "seq": 305,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE740004",
+     "first_pc": "0x8810578C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 1
+    },
+    {
+     "seq": 306,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE74000C",
+     "first_pc": "0x881057A8",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 1
+    },
+    {
+     "seq": 307,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE740010",
+     "first_pc": "0x881057C0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 1
+    },
+    {
+     "seq": 308,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE740014",
+     "first_pc": "0x881057D8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 1
+    },
+    {
+     "seq": 309,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE740024",
+     "first_pc": "0x88105834",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 1
+    },
+    {
+     "seq": 310,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC300000",
+     "first_pc": "0x88022F6C",
+     "first_value": "0x40000000",
+     "handler": "MMIOHandlerProxyOnCpu",
+     "count_d01": 3882
+    },
+    {
+     "seq": 311,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300010",
+     "first_pc": "0x88079368",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 312,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300014",
+     "first_pc": "0x88079378",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 313,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300000",
+     "first_pc": "0x880791E4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 314,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300000",
+     "first_pc": "0x88079228",
+     "first_value": "0x00000018",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 315,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300010",
+     "first_pc": "0x8807922C",
+     "first_value": "0x00000019",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 3
+    },
+    {
+     "seq": 316,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300014",
+     "first_pc": "0x88079230",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 3
+    },
+    {
+     "seq": 317,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300008",
+     "first_pc": "0x88079234",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 3
+    },
+    {
+     "seq": 318,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300004",
+     "first_pc": "0x88079238",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 319,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140004",
+     "first_pc": "0x8807D9FC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 320,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140008",
+     "first_pc": "0x8807DAC4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 321,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140010",
+     "first_pc": "0x8807DAD0",
+     "first_value": "0x00000029",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 322,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140014",
+     "first_pc": "0x8807DAD4",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 323,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140018",
+     "first_pc": "0x8807DAD8",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 324,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE14001C",
+     "first_pc": "0x8807DADC",
+     "first_value": "0x000001E0",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 325,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140020",
+     "first_pc": "0x8807DAE0",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 326,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140024",
+     "first_pc": "0x8807DAE4",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 327,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140028",
+     "first_pc": "0x8807DAE8",
+     "first_value": "0x0000000A",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 328,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE14002C",
+     "first_pc": "0x8807DAEC",
+     "first_value": "0x00000110",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 329,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140040",
+     "first_pc": "0x8807DAF4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 330,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140044",
+     "first_pc": "0x8807DAFC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 331,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE140048",
+     "first_pc": "0x8807DB04",
+     "first_value": "0x000001E0",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 332,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE14004C",
+     "first_pc": "0x8807DB0C",
+     "first_value": "0x00000110",
+     "handler": "MMIOHandlerLcdc",
+     "count_d01": 3
+    },
+    {
+     "seq": 333,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800108",
+     "first_pc": "0x8807B028",
+     "first_value": "0x000001E0",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 3
+    },
+    {
+     "seq": 334,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800104",
+     "first_pc": "0x8807B038",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 3
+    },
+    {
+     "seq": 335,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE740008",
+     "first_pc": "0x88105B98",
+     "first_value": "0x0000011E",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 112
+    },
+    {
+     "seq": 336,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE740004",
+     "first_pc": "0x88105BA0",
+     "first_value": "0x0000015B",
+     "handler": "MMIOHandlerDisplayController",
+     "count_d01": 114
+    },
+    {
+     "seq": 337,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE300020",
+     "first_pc": "0x880791E4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 338,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300020",
+     "first_pc": "0x88079228",
+     "first_value": "0x00000018",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 339,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300030",
+     "first_pc": "0x8807922C",
+     "first_value": "0x00000019",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 340,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300034",
+     "first_pc": "0x88079230",
+     "first_value": "0x00000019",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 341,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300028",
+     "first_pc": "0x88079234",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 342,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE300024",
+     "first_pc": "0x88079238",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerPower",
+     "count_d01": 1
+    },
+    {
+     "seq": 343,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD70000E",
+     "first_pc": "0x880C12AC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 344,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD600000",
+     "first_pc": "0x880C3390",
+     "first_value": "0x00010033",
+     "handler": "MMIOHandlerAta2",
+     "count_d01": 1
+    },
+    {
+     "seq": 345,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700007",
+     "first_pc": "0x880C1408",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 346,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700002",
+     "first_pc": "0x880C2E24",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 347,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700003",
+     "first_pc": "0x880C2E30",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 348,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700004",
+     "first_pc": "0x880C2E3C",
+     "first_value": "0x00000014",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 349,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700005",
+     "first_pc": "0x880C2E48",
+     "first_value": "0x000000EB",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 350,
+     "op": "read",
+     "width": 8,
+     "address": "0xBD700006",
+     "first_pc": "0x880C2E54",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 351,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD70000E",
+     "first_pc": "0x880C3690",
+     "first_value": "0x0000000A",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 352,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700001",
+     "first_pc": "0x880C36A8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 353,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700002",
+     "first_pc": "0x880C36C0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 354,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700006",
+     "first_pc": "0x880C36D8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 355,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700003",
+     "first_pc": "0x880C36E4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 356,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700004",
+     "first_pc": "0x880C36F0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 357,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700005",
+     "first_pc": "0x880C36F8",
+     "first_value": "0x00000040",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 358,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700007",
+     "first_pc": "0x880C3700",
+     "first_value": "0x000000A0",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 359,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD700000",
+     "first_pc": "0x880C1F6C",
+     "first_value": "0x00000012",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 360,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD700008",
+     "first_pc": "0x880C1F8C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    },
+    {
+     "seq": 361,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD700000",
+     "first_pc": "0x880C1DC8",
+     "first_value": "0x00008005",
+     "handler": "MMIOHandlerUmdAta",
+     "count_d01": null
+    }
+   ],
+   "sceController_Service.module_start": [
+    {
+     "seq": 363,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC500100",
+     "first_pc": "0x8804E884",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerTimer",
+     "count_d01": 1
+    }
+   ],
+   "scePower_Service.module_start": [
+    {
+     "seq": 366,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC200004",
+     "first_pc": "0x880784C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerCpuBusFrequency",
+     "count_d01": 35
+    },
+    {
+     "seq": 367,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD500000",
+     "first_pc": "0x88087B74",
+     "first_value": "0x00012223",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 368,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500000",
+     "first_pc": "0x88087B88",
+     "first_value": "0x00612223",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 369,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500030",
+     "first_pc": "0x88087B90",
+     "first_value": "0x00000008",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    },
+    {
+     "seq": 370,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD500040",
+     "first_pc": "0x88087BA0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 2
+    }
+   ],
+   "sceMSstor_Driver.module_start": [
+    {
+     "seq": 372,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100080",
+     "first_pc": "0x88076830",
+     "first_value": "0x00000101",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 10
+    },
+    {
+     "seq": 373,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100080",
+     "first_pc": "0x88076850",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 374,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100074",
+     "first_pc": "0x8807669C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 375,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100074",
+     "first_pc": "0x880766C0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 376,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD20003C",
+     "first_pc": "0x881288A4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 377,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD20003C",
+     "first_pc": "0x881288AC",
+     "first_value": "0x00008000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 378,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD200004",
+     "first_pc": "0x88128934",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 379,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200004",
+     "first_pc": "0x8812893C",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 380,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD200038",
+     "first_pc": "0x88127354",
+     "first_value": "0x00001028",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 381,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200030",
+     "first_pc": "0x8812741C",
+     "first_value": "0x00008004",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 382,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD200034",
+     "first_pc": "0x881279E0",
+     "first_value": "0xFFFF0404",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": 18
+    },
+    {
+     "seq": 383,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD200034",
+     "first_pc": "0x88127884",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": 18
+    },
+    {
+     "seq": 384,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200002",
+     "first_pc": "0x88129110",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 385,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200020",
+     "first_pc": "0x88129124",
+     "first_value": "0x00002C21",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 386,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200010",
+     "first_pc": "0x881239AC",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 387,
+     "op": "write",
+     "width": 16,
+     "address": "0xBD200000",
+     "first_pc": "0x881239B0",
+     "first_value": "0x000000E0",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 388,
+     "op": "write",
+     "width": 8,
+     "address": "0xBD200024",
+     "first_pc": "0x881239BC",
+     "first_value": "0x00000024",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 389,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900030",
+     "first_pc": "0x8804D0A8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 390,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900030",
+     "first_pc": "0x8804D0B8",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 391,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900034",
+     "first_pc": "0x8804D0BC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 392,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900100",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 393,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900104",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 394,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900108",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 395,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC90010C",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 396,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900110",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 397,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900120",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 398,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900124",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 399,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900128",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 400,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC90012C",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 401,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900130",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 402,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900140",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 403,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900144",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 404,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900148",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 405,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC90014C",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 406,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900150",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 407,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900160",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 408,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900164",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 409,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900168",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 410,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC90016C",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 411,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900170",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 412,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900180",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 413,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900184",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 414,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900188",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 415,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC90018C",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 416,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900190",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 417,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001A0",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 418,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001A4",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 419,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001A8",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 420,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001AC",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 421,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001B0",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 422,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001C0",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 423,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001C4",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 424,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001C8",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 425,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001CC",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 426,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001D0",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 427,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001E0",
+     "first_pc": "0x8804D0C4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 428,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001E4",
+     "first_pc": "0x8804D0C8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 429,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001E8",
+     "first_pc": "0x8804D0CC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 430,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001EC",
+     "first_pc": "0x8804D0D0",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 431,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC9001F0",
+     "first_pc": "0x8804D0D4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 432,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900008",
+     "first_pc": "0x8804D0E0",
+     "first_value": "0x000000FF",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 433,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC900010",
+     "first_pc": "0x8804D0E4",
+     "first_value": "0x000000FF",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 434,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD200000",
+     "first_pc": "0x88129178",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 435,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD200028",
+     "first_pc": "0x88120C70",
+     "first_value": "0x0000C3A5",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": 525184
+    },
+    {
+     "seq": 436,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD200008",
+     "first_pc": "0x88129220",
+     "first_value": "0x00000040",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": null
+    },
+    {
+     "seq": 437,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900004",
+     "first_pc": "0x8804CB98",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 438,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC90000C",
+     "first_pc": "0x8804CB9C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 439,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900100",
+     "first_pc": "0x8804CCF4",
+     "first_value": "0x1D200028",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 440,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900104",
+     "first_pc": "0x8804CD04",
+     "first_value": "0x0812FCFC",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 441,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900108",
+     "first_pc": "0x8804CD0C",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 442,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC90010C",
+     "first_pc": "0x8804CD14",
+     "first_value": "0x88489000",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 700
+    },
+    {
+     "seq": 443,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC900110",
+     "first_pc": "0x8804CD1C",
+     "first_value": "0x0100D002",
+     "handler": "MMIOHandlerDmac",
+     "count_d01": 1400
+    },
+    {
+     "seq": 444,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD200040",
+     "first_pc": "0x881281D8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryStick",
+     "count_d01": 689
+    }
+   ],
+   "sceAudio_Driver.module_start": [
+    {
+     "seq": 448,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000000",
+     "first_pc": "0x8815E8F4",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 2
+    },
+    {
+     "seq": 449,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000004",
+     "first_pc": "0x8815E8FC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 450,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE00000C",
+     "first_pc": "0x8815E904",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 451,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE00002C",
+     "first_pc": "0x8815E914",
+     "first_value": "0x00000007",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 452,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE000028",
+     "first_pc": "0x8815E924",
+     "first_value": "0x00000037",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 453,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000024",
+     "first_pc": "0x8815E938",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 454,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000020",
+     "first_pc": "0x8815E944",
+     "first_value": "0x00000007",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 455,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000008",
+     "first_pc": "0x8815E948",
+     "first_value": "0x00000007",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 456,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000014",
+     "first_pc": "0x8815E94C",
+     "first_value": "0x00001208",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 457,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE000050",
+     "first_pc": "0x8815E954",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 458,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000050",
+     "first_pc": "0x8815E978",
+     "first_value": "0x00008000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 459,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000018",
+     "first_pc": "0x8815E984",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 460,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000038",
+     "first_pc": "0x8815E998",
+     "first_value": "0x00000080",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    },
+    {
+     "seq": 461,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE000040",
+     "first_pc": "0x8815E9E4",
+     "first_value": "0x00000005",
+     "handler": "MMIOHandlerAudio",
+     "count_d01": 1
+    }
+   ],
+   "sceHP_Remote_Driver.module_start": [
+    {
+     "seq": 463,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500030",
+     "first_pc": "0x88161424",
+     "first_value": "0x00000300",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 2
+    },
+    {
+     "seq": 464,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500024",
+     "first_pc": "0x8816142C",
+     "first_value": "0x00000138",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 465,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500028",
+     "first_pc": "0x88161430",
+     "first_value": "0x00000020",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 466,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE50002C",
+     "first_pc": "0x88161434",
+     "first_value": "0x00000070",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 2
+    },
+    {
+     "seq": 467,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500034",
+     "first_pc": "0x88161438",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 468,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500038",
+     "first_pc": "0x8816143C",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 469,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE500004",
+     "first_pc": "0x88161440",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 470,
+     "op": "write",
+     "width": 32,
+     "address": "0xBE500004",
+     "first_pc": "0x88161444",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 1
+    },
+    {
+     "seq": 471,
+     "op": "read",
+     "width": 32,
+     "address": "0xBE500018",
+     "first_pc": "0x881616A8",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerUart3",
+     "count_d01": 7642
+    }
+   ],
+   "sceWlan_Driver.module_start": [
+    {
+     "seq": 475,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC000050",
+     "first_pc": "0x880776A8",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    },
+    {
+     "seq": 476,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000050",
+     "first_pc": "0x880776D8",
+     "first_value": "0x00000040",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 3
+    }
+   ],
+   "sceRegistry_Service.module_start": [
+    {
+     "seq": 479,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD30003C",
+     "first_pc": "0x8817C194",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 12569
+    },
+    {
+     "seq": 480,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD30003C",
+     "first_pc": "0x8817C1A0",
+     "first_value": "0x00002020",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 8949
+    },
+    {
+     "seq": 481,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD300040",
+     "first_pc": "0x8817C1A4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 388
+    },
+    {
+     "seq": 482,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD300040",
+     "first_pc": "0x8817C1AC",
+     "first_value": "0x00010000",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 388
+    },
+    {
+     "seq": 483,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD300030",
+     "first_pc": "0x8817C834",
+     "first_value": "0x00007001",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 3620
+    },
+    {
+     "seq": 484,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD300038",
+     "first_pc": "0x8817C844",
+     "first_value": "0x00005008",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 38710
+    },
+    {
+     "seq": 485,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD300034",
+     "first_pc": "0x8817C858",
+     "first_value": "0x00000080",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 3174
+    },
+    {
+     "seq": 486,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD300034",
+     "first_pc": "0x8817CAE8",
+     "first_value": "0x00000124",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 26460
+    }
+   ],
+   "sceMgr_Driver.module_start": [
+    {
+     "seq": 488,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD300034",
+     "first_pc": "0x8804C5B8",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": 3174
+    },
+    {
+     "seq": 489,
+     "op": "read",
+     "width": 16,
+     "address": "0xBD300000",
+     "first_pc": "0x8817E4A4",
+     "first_value": "0x00000070",
+     "handler": "MMIOHandlerWlan",
+     "count_d01": null
+    }
+   ],
+   "sceMeCodecWrapper.module_start": [
+    {
+     "seq": 500,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100000",
+     "first_pc": "0xBFC00048",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 501,
+     "op": "write",
+     "width": 32,
+     "address": "0xBCC00010",
+     "first_pc": "0xBFC000D8",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMeController",
+     "count_d01": 1
+    },
+    {
+     "seq": 502,
+     "op": "read",
+     "width": 32,
+     "address": "0xBCC00010",
+     "first_pc": "0xBFC000DC",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerMeController",
+     "count_d01": 1
+    },
+    {
+     "seq": 503,
+     "op": "write",
+     "width": 32,
+     "address": "0xBCC00070",
+     "first_pc": "0xBFC000F0",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerMeController",
+     "count_d01": 1
+    },
+    {
+     "seq": 504,
+     "op": "write",
+     "width": 32,
+     "address": "0xBCC00030",
+     "first_pc": "0xBFC000F8",
+     "first_value": "0x00000008",
+     "handler": "MMIOHandlerMeController",
+     "count_d01": 1
+    },
+    {
+     "seq": 505,
+     "op": "write",
+     "width": 32,
+     "address": "0xBCC00040",
+     "first_pc": "0xBFC00100",
+     "first_value": "0x00000002",
+     "handler": "MMIOHandlerMeController",
+     "count_d01": 1
+    },
+    {
+     "seq": 506,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC100044",
+     "first_pc": "0x88076888",
+     "first_value": "0x00000001",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 40
+    },
+    {
+     "seq": 507,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000010",
+     "first_pc": "0x88300040",
+     "first_value": "0xFFFFFFF3",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 508,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000014",
+     "first_pc": "0x88300048",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 509,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000018",
+     "first_pc": "0x88300050",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 510,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC00001C",
+     "first_pc": "0x88300058",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 511,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000020",
+     "first_pc": "0x88300060",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 512,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000024",
+     "first_pc": "0x88300068",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 513,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC000028",
+     "first_pc": "0x88300070",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 514,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC00002C",
+     "first_pc": "0x88300078",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 1
+    },
+    {
+     "seq": 515,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC200004",
+     "first_pc": "0x88301BC8",
+     "first_value": "0x01FF01FF",
+     "handler": "MMIOHandlerCpuBusFrequency",
+     "count_d01": 5
+    },
+    {
+     "seq": 516,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC100070",
+     "first_pc": "0x88205174",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerSystemControl",
+     "count_d01": 4
+    }
+   ],
+   "sceVshCommonUtil_Module.module_start": [
+    {
+     "seq": 527,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC000008",
+     "first_pc": "0x8800A704",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 16
+    },
+    {
+     "seq": 528,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC00000C",
+     "first_pc": "0x8800A704",
+     "first_value": "0xFFFFFFFF",
+     "handler": "MMIOHandlerMemoryAccessControl",
+     "count_d01": 16
+    },
+    {
+     "seq": 529,
+     "op": "write",
+     "width": 32,
+     "address": "0xBD500080",
+     "first_pc": "0x88087D1C",
+     "first_value": "0x00000200",
+     "handler": "MMIOHandlerGeEdram",
+     "count_d01": 1
+    }
+   ],
+   "vsh_module.module_start": [
+    {
+     "seq": 532,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400004",
+     "first_pc": "0x88087404",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3569
+    },
+    {
+     "seq": 533,
+     "op": "read",
+     "width": 32,
+     "address": "0xBD400108",
+     "first_pc": "0x880885E0",
+     "first_value": "0x09C662BC",
+     "handler": "MMIOHandlerGe",
+     "count_d01": 3569
+    },
+    {
+     "seq": 540,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC8001C0",
+     "first_pc": "0x8807CA0C",
+     "first_value": "0x48A14F40",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    },
+    {
+     "seq": 541,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC8001C4",
+     "first_pc": "0x8807CA18",
+     "first_value": "0x489F6300",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    },
+    {
+     "seq": 542,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC8001C8",
+     "first_pc": "0x8807CA20",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    },
+    {
+     "seq": 543,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC8001CC",
+     "first_pc": "0x8807CA28",
+     "first_value": "0x8C909118",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    },
+    {
+     "seq": 544,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC8001D0",
+     "first_pc": "0x8807CA38",
+     "first_value": "0x0000C001",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    },
+    {
+     "seq": 545,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC80000C",
+     "first_pc": "0x8807A9A4",
+     "first_value": "0x00000000",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 1205
+    },
+    {
+     "seq": 546,
+     "op": "read",
+     "width": 32,
+     "address": "0xBC800004",
+     "first_pc": "0x8807A970",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 964
+    },
+    {
+     "seq": 547,
+     "op": "write",
+     "width": 32,
+     "address": "0xBC800008",
+     "first_pc": "0x8807A99C",
+     "first_value": "0x00000010",
+     "handler": "MMIOHandlerDmacplus",
+     "count_d01": 241
+    }
+   ]
+  }
+ }
+}
