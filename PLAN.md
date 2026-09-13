@@ -34,8 +34,12 @@ B INTC pending/dispatch, delivery and return (`beads-tud.23.3`, passes Step 7
 gates 2 and 4), C SystemTime guest clock read (`beads-tud.23.4`, gate 3),
 D `0xBC200000` CPU/bus frequency device (`beads-tud.25.9`), E remaining cache
 selectors (`beads-tud.29.1`, reopens the Step 6 denominator when worked).
-MTIC/Status.IE (`beads-tud.23.2`) remains a hardware question that group B's
-delivery predicate depends on.
+MTIC/Status.IE (`beads-tud.23.2`) was **measured 2026-09-12**: Allegrex `MTIC`/`MFIC`
+and CP0 `Status` bit 0 are one bit, in both directions, visible to the next
+instruction ([record](docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md)).
+Group B's delivery predicate is therefore `Status.IE && !EXL && !ERL &&
+(Cause.IP & Status.IM)`; the runtime's separate latch must become a view of
+`Status` bit 0 under an opt-in profile with a byte-identical profile-off control.
 
 ## Goal and demonstrated position
 
@@ -128,10 +132,11 @@ The corrected SYSTIMER1 pending/ack probe now physically observes INTC bit 16
 and Cause.IP2 asserting before the handler, both clearing after the timer-data
 read, and a later callback. Cleanup/unload and unchanged postflight checks pass.
 [Record, rejected first capture and limits](docs/hardware-results/HW-SYSTIMER1-PENDING-ACK-20260911.md).
-An API-level Status.IE/latch transition still requires raw instruction
-evidence before any CPU-model change (`beads-tud.23.2`; the BFC probe's
-suspended-latch Status `0x88600` sample is consistent with coupling but does
-not isolate it).
+The raw instruction evidence for the Status.IE/latch coupling now exists
+(`beads-tud.23.2`, [HW-MTIC-STATUS-IE-20260912](docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md)):
+`mtic` writes `Status` bit 0, `mtc0 Status` bit 0 is read back by `mfic`, and
+the change is visible to the very next instruction. Every earlier
+suspended-latch `0x88600` sample was this one bit.
 
 ## Technical implementation burndown
 
@@ -168,8 +173,9 @@ and Jpcsp agree on the bank layout), `Cause.IP2` from INTC pending & enable,
 entry at `EBase` through the real COP0 exception path, the interrupt-stack
 `CACHE 0x18` operand class, memlmd's handler, and `eret`; it passes Step 7
 gates 2 and 4 if the canonical replay delivers and returns from KIRK IRQ 24.
-Resolve or explicitly condition on `beads-tud.23.2` first. Keep the MTIC /
-Status.IE question (`beads-tud.23.2`) explicit. Hardware captures alone do not
+`beads-tud.23.2` is measured: `Status.IE` is the latch. Admit that model in
+the runtime first (opt-in profile, profile-off control byte-identical), then
+build group B's delivery on `Status.IE` alone. Hardware captures alone do not
 complete the remaining three Step 7 gates.
 
 1. **Complete:** `beads-tud.29` executes the hardware-qualified pending-timer

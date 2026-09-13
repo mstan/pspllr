@@ -1,0 +1,3925 @@
+{
+  "anomalies": [],
+  "classification": "mtic_status_ie_observation_valid",
+  "classification_claimed": true,
+  "findings": {
+    "coupling_model": "status_ie_is_the_interrupt_latch",
+    "entry_state": {
+      "question": "What did CP0 Status, Cause and Config and the interrupt latch read at row entry?",
+      "rows": [
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 0
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 1
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 2
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 3
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 4
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 5
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 6
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 7
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 8
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 9
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 10
+        },
+        {
+          "entry_cause": "0x90000020",
+          "entry_config": "0x00000480",
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "row_index": 11
+        }
+      ]
+    },
+    "ordering": {
+      "all_order_independent": true,
+      "operations": [
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            }
+          },
+          "op_class": "mtic_suspend_restore",
+          "operation": "op1",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            }
+          },
+          "op_class": "mtic_suspend_restore",
+          "operation": "op2",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            }
+          },
+          "op_class": "mtc0_clear_ie",
+          "operation": "op1",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            }
+          },
+          "op_class": "mtc0_clear_ie",
+          "operation": "op2",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            }
+          },
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op1",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            }
+          },
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op2",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                0
+              ],
+              "status_ie": [
+                0
+              ]
+            }
+          },
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op3",
+          "order_independent": true
+        },
+        {
+          "immediate_first_pair_by_order": {
+            "mfic_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            },
+            "status_first": {
+              "mfic": [
+                1
+              ],
+              "status_ie": [
+                1
+              ]
+            }
+          },
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op4",
+          "order_independent": true
+        }
+      ],
+      "question": "Does the first value read after an operation depend on whether Status or MFIC is read first?",
+      "rows_valid": true
+    },
+    "q2a_mtic_writes_status_ie": {
+      "question": "Does mtic $zero clear CP0 Status bit 0, and does mtic restore set it?",
+      "rows": [
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 0,
+          "row_index": 0,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00000001",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 0,
+          "row_index": 1,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00000001",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 1,
+          "row_index": 6,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00000001",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 1,
+          "row_index": 7,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00000001",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        }
+      ],
+      "rows_valid": true,
+      "status_ie_after_mtic_restore_settled": 1,
+      "status_ie_after_mtic_zero_settled": 0,
+      "status_ie_at_entry": 1,
+      "status_ie_vs_mfic_after_mtic_zero": "status_ie_equals_mfic",
+      "status_ie_vs_mfic_after_restore": "status_ie_equals_mfic",
+      "verdict": "mtic_writes_status_ie"
+    },
+    "q2b_mtc0_clear_ie_visible_in_mfic": {
+      "clear_was_noop": false,
+      "mfic_after_mtc0_clear_settled": 0,
+      "mfic_after_mtc0_restore_settled": 1,
+      "question": "With the latch untouched, does an mtc0 that clears Status bit 0 make MFIC read 0, and does writing the entry Status back make it read 1 again?",
+      "rows": [
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 0,
+          "row_index": 2,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00088600",
+            "op2": "0x00088601",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 0,
+          "row_index": 3,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00088600",
+            "op2": "0x00088601",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 1,
+          "row_index": 8,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00088600",
+            "op2": "0x00088601",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00000000",
+          "repetition": 1,
+          "row_index": 9,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00088600",
+            "op2": "0x00088601",
+            "op3": "0x00000000",
+            "op4": "0x00000000"
+          }
+        }
+      ],
+      "rows_valid": true,
+      "verdict": "mtc0_status_ie_drives_mfic"
+    },
+    "q2c_mtc0_set_ie_under_suspended_latch": {
+      "mfic_after_mtc0_clear_settled": 0,
+      "mfic_after_mtc0_set_settled": 1,
+      "mfic_after_mtic_restore_settled": 1,
+      "mfic_after_mtic_zero_settled": 0,
+      "question": "With the latch suspended by mtic $zero, does an mtc0 that sets Status bit 0 make MFIC read 1, and does clearing it again make MFIC read 0?",
+      "rows": [
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00088600",
+          "repetition": 0,
+          "row_index": 4,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op3_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op3_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op4_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op4_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00088601",
+            "op3": "0x00088600",
+            "op4": "0x00000001"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00088600",
+          "repetition": 0,
+          "row_index": 5,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op3_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op3_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op4_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op4_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00088601",
+            "op3": "0x00088600",
+            "op4": "0x00000001"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00088600",
+          "repetition": 1,
+          "row_index": 10,
+          "sample_order": "status_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op3_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op3_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op4_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op4_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00088601",
+            "op3": "0x00088600",
+            "op4": "0x00000001"
+          }
+        },
+        {
+          "entry_latch": 1,
+          "entry_status": "0x00088601",
+          "latch0_status": "0x00088600",
+          "repetition": 1,
+          "row_index": 11,
+          "sample_order": "mfic_first",
+          "steps": {
+            "entry": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op1_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op1_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op2_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op2_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op3_immediate": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op3_settled": {
+              "cause": "0x90000020",
+              "mfic": 0,
+              "mfic_second_read": 0,
+              "status": "0x00088600",
+              "status_ie": 0,
+              "status_second_read": "0x00088600",
+              "status_second_read_ie": 0
+            },
+            "op4_immediate": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            },
+            "op4_settled": {
+              "cause": "0x90000020",
+              "mfic": 1,
+              "mfic_second_read": 1,
+              "status": "0x00088601",
+              "status_ie": 1,
+              "status_second_read": "0x00088601",
+              "status_second_read_ie": 1
+            }
+          },
+          "written": {
+            "op1": "0x00000000",
+            "op2": "0x00088601",
+            "op3": "0x00088600",
+            "op4": "0x00000001"
+          }
+        }
+      ],
+      "rows_valid": true,
+      "status_ie_after_mtc0_set_settled": 1,
+      "status_ie_after_mtic_zero_settled": 0,
+      "verdict": "mtc0_status_ie_drives_mfic_under_suspended_latch"
+    },
+    "timing": {
+      "all_immediate_equal_settled": true,
+      "any_intra_sample_drift": false,
+      "operations": [
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op1",
+          "row_index": 0,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op1",
+          "row_index": 1,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op1",
+          "row_index": 6,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op1",
+          "row_index": 7,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op2",
+          "row_index": 0,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op2",
+          "row_index": 1,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op2",
+          "row_index": 6,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_suspend_restore",
+          "operation": "op2",
+          "row_index": 7,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op1",
+          "row_index": 2,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op1",
+          "row_index": 3,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op1",
+          "row_index": 8,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op1",
+          "row_index": 9,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op2",
+          "row_index": 2,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op2",
+          "row_index": 3,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op2",
+          "row_index": 8,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtc0_clear_ie",
+          "operation": "op2",
+          "row_index": 9,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op1",
+          "row_index": 4,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op1",
+          "row_index": 5,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op1",
+          "row_index": 10,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op1",
+          "row_index": 11,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op2",
+          "row_index": 4,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op2",
+          "row_index": 5,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op2",
+          "row_index": 10,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op2",
+          "row_index": 11,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op3",
+          "row_index": 4,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op3",
+          "row_index": 5,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op3",
+          "row_index": 10,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 0,
+            "status_ie": 0
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op3",
+          "row_index": 11,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 0,
+            "status_ie": 0
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op4",
+          "row_index": 4,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op4",
+          "row_index": 5,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op4",
+          "row_index": 10,
+          "sample_order": "status_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        },
+        {
+          "immediate": {
+            "mfic": 1,
+            "status_ie": 1
+          },
+          "immediate_equals_settled": true,
+          "intra_sample_drift": false,
+          "op_class": "mtic_zero_mtc0_set_ie",
+          "operation": "op4",
+          "row_index": 11,
+          "sample_order": "mfic_first",
+          "settled": {
+            "mfic": 1,
+            "status_ie": 1
+          }
+        }
+      ],
+      "question": "Does the read immediately after an operation equal the read settle_nops later?",
+      "rows_valid": true,
+      "settle_nops": 8
+    }
+  },
+  "hardware_status": "raw record decoded; the classification states only that the observation is valid, never what the CPU does. The coupling_model finding is the answer, and it is reported whether or not the classification is claimed; read its rows_valid flags before treating it as evidence.",
+  "hypotheses": {
+    "h10_no_interrupt_taken_mid_row": true,
+    "h1_entry_preconditions_met": true,
+    "h2_required_stages_reached": true,
+    "h3_written_values_match_plan": true,
+    "h4_latch_and_status_restored": true,
+    "h5_untaken_slots_zero": true,
+    "h6_set_row_not_gated_out": true,
+    "h7_repetitions_agree": true,
+    "h8_no_intra_sample_drift": true,
+    "h9_immediate_equals_settled": true
+  },
+  "hypothesis_gates_the_claim": {
+    "h10_no_interrupt_taken_mid_row": false,
+    "h1_entry_preconditions_met": true,
+    "h2_required_stages_reached": true,
+    "h3_written_values_match_plan": true,
+    "h4_latch_and_status_restored": true,
+    "h5_untaken_slots_zero": true,
+    "h6_set_row_not_gated_out": true,
+    "h7_repetitions_agree": true,
+    "h8_no_intra_sample_drift": false,
+    "h9_immediate_equals_settled": false
+  },
+  "identity_errors": [],
+  "probe_id": "psprecomp-mtic-status-ie-v1",
+  "raw_hex": "5053504d53493031010000000100000032353563356630633536326432363537366164366561396663376337343338326430376434376139363466386264326265373130623532316133646261386364326161653930396438636364313332323932663931373134363235323035353930356262333064383030373065653963333239313030323166646434313362646632363764636138373165343537353661393537396437303534623564663135663032313566336261363363653265356165653231356264356665656666316277ef0504c0252388240e2388042223880c00000090010000020000000c0000000000000000000000000000000000000001000000018a050401000000010000000800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000100000008000000000000000100000001860800200000908004000000000000000000000100000000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000901d55d4b100000000000000000086080000000000008608000000000020000090e355d4b100000000000000000086080000000000008608000000000020000090dd56d4b100000000000000000186080001000000018608000100000020000090f357d4b1000000000000000001860800010000000186080001000000200000901159d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000010000000000000000000000010000000100000008000000000000000100000001860800200000908004000000000000000000000100000000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000905b5ed4b100000000000000000086080000000000008608000000000020000090ff5ed4b100000000000000000086080000000000008608000000000020000090ed5fd4b100000000000000000186080001000000018608000100000020000090e360d4b1000000000000000001860800010000000186080001000000200000900b62d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002000000020000000000000001000000000000000100000008000000000000000100000001860800200000908004000000000000008608000186080000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000905f65d4b100000000000000000086080000000000008608000000000020000090c366d4b100000000000000000086080000000000008608000000000020000090fd67d4b100000000000000000186080001000000018608000100000020000090a168d4b1000000000000000001860800010000000186080001000000200000908f69d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003000000030000000000000001000000010000000100000008000000000000000100000001860800200000908004000000000000008608000186080000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000908f6fd4b1000000000000000000860800000000000086080000000000200000908d70d4b1000000000000000000860800000000000086080000000000200000908371d4b1000000000000000001860800010000000186080001000000200000907d72d4b1000000000000000001860800010000000186080001000000200000907f73d4b1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000400000004000000000000000200000000000000010000000800000000000000010000000186080020000090800400000086080000000000018608000086080001000000010000000186080020000090ff0f00000100000000000000ff0100000100000001000000000000000000000001860800010000000186080001000000200000900f77d4b1000000000000000000860800000000000086080000000000200000900578d4b1000000000000000000860800000000000086080000000000200000900b79d4b1000000000000000001860800010000000186080001000000200000908d7ad4b1000000000000000001860800010000000186080001000000200000908f7bd4b100000000000000000086080000000000008608000000000020000090337cd4b1000000000000000000860800000000000086080000000000200000902d7dd4b1000000000000000001860800010000000186080001000000200000902f7ed4b1000000000000000001860800010000000186080001000000200000902d7fd4b100000000000000000500000005000000000000000200000001000000010000000800000000000000010000000186080020000090800400000086080000000000018608000086080001000000010000000186080020000090ff0f00000100000000000000ff0100000100000001000000000000000000000001860800010000000186080001000000200000900583d4b100000000000000000086080000000000008608000000000020000090f783d4b100000000000000000086080000000000008608000000000020000090f984d4b1000000000000000001860800010000000186080001000000200000908d86d4b100000000000000000186080001000000018608000100000020000090a587d4b1000000000000000000860800000000000086080000000000200000905b88d4b1000000000000000000860800000000000086080000000000200000905b89d4b1000000000000000001860800010000000186080001000000200000905f8ad4b1000000000000000001860800010000000186080001000000200000906b8bd4b1000000000000000006000000000000000100000000000000000000000100000008000000000000000100000001860800200000908004000000000000000000000100000000000000000000000100000001860800200000903f0c000001000000000000001f000000010000000100000000000000000000000186080001000000018608000100000020000090b08ed4b100000000000000000086080000000000008608000000000020000090038fd4b100000000000000000086080000000000008608000000000020000090648fd4b100000000000000000186080001000000018608000100000020000090b78fd4b1000000000000000001860800010000000186080001000000200000901890d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007000000010000000100000000000000010000000100000008000000000000000100000001860800200000908004000000000000000000000100000000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000902f93d4b1000000000000000000860800000000000086080000000000200000908393d4b100000000000000000086080000000000008608000000000020000090e493d4b1000000000000000001860800010000000186080001000000200000903794d4b1000000000000000001860800010000000186080001000000200000909894d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008000000020000000100000001000000000000000100000008000000000000000100000001860800200000908004000000000000008608000186080000000000000000000100000001860800200000903f0c000001000000000000001f0000000100000001000000000000000000000001860800010000000186080001000000200000900698d4b1000000000000000000860800000000000086080000000000200000906998d4b100000000000000000086080000000000008608000000000020000090d498d4b1000000000000000001860800010000000186080001000000200000902799d4b1000000000000000001860800010000000186080001000000200000909899d4b10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000009000000030000000100000001000000010000000100000008000000000000000100000001860800200000908004000000000000008608000186080000000000000000000100000001860800200000903f0c000001000000000000001f000000010000000100000000000000000000000186080001000000018608000100000020000090e59ed4b1000000000000000000860800000000000086080000000000200000903f9fd4b1000000000000000000860800000000000086080000000000200000909a9fd4b100000000000000000186080001000000018608000100000020000090ed9fd4b1000000000000000001860800010000000186080001000000200000904ea0d4b1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a00000004000000010000000200000000000000010000000800000000000000010000000186080020000090800400000086080000000000018608000086080001000000010000000186080020000090ff0f00000100000000000000ff01000001000000010000000000000000000000018608000100000001860800010000002000009064a3d4b100000000000000000086080000000000008608000000000020000090b7a3d4b10000000000000000008608000000000000860800000000002000009018a4d4b1000000000000000001860800010000000186080001000000200000908fa4d4b100000000000000000186080001000000018608000100000020000090e8a4d4b1000000000000000000860800000000000086080000000000200000903ba5d4b1000000000000000000860800000000000086080000000000200000909ca5d4b10000000000000000018608000100000001860800010000002000009005a6d4b10000000000000000018608000100000001860800010000002000009074a6d4b100000000000000000b00000005000000010000000200000001000000010000000800000000000000010000000186080020000090800400000086080000000000018608000086080001000000010000000186080020000090ff0f00000100000000000000ff0100000100000001000000000000000000000001860800010000000186080001000000200000909fa9d4b100000000000000000086080000000000008608000000000020000090f3a9d4b1000000000000000000860800000000000086080000000000200000907caad4b100000000000000000186080001000000018608000100000020000090e1aad4b1000000000000000001860800010000000186080001000000200000903aabd4b1000000000000000000860800000000000086080000000000200000908dabd4b100000000000000000086080000000000008608000000000020000090eeabd4b10000000000000000018608000100000001860800010000002000009045acd4b100000000000000000186080001000000018608000100000020000090a2acd4b10000000000000000e5ecbd9e401400004d534931",
+  "raw_sha256": "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc",
+  "raw_size": 5184,
+  "record": {
+    "completed_rows": 12,
+    "expected_entry_latch": 1,
+    "fatal_row": 0,
+    "fatal_stage": 0,
+    "host_io_skipped": 0,
+    "leaf_end": "0x88232204",
+    "leaf_start": "0x88230E24",
+    "module_uid": 67497847,
+    "output_open_attempted": 1,
+    "output_open_result": 67471873,
+    "record_address": "0x882325C0",
+    "repeat_count": 2,
+    "restore_failed": 0,
+    "row_count": 12,
+    "row_size": 400,
+    "settle_nops": 8,
+    "unload_permitted": 1
+  },
+  "repetition_disagreements": [],
+  "rows": [
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 0,
+      "repetition": 0,
+      "row_index": 0,
+      "row_kind": 0,
+      "row_kind_name": "mtic_suspend_restore/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4551D",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D455E3",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D456DD",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D457F3",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D45911",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00000001",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000000",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000000",
+        "row_kind": "0x00000000",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 0,
+      "repetition": 0,
+      "row_index": 1,
+      "row_kind": 1,
+      "row_kind_name": "mtic_suspend_restore/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D45E5B",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D45EFF",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D45FED",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D460E3",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4620B",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00000001",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000000",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000001",
+        "row_kind": "0x00000001",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 1,
+      "repetition": 0,
+      "row_index": 2,
+      "row_kind": 2,
+      "row_kind_name": "mtc0_clear_ie/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4655F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D466C3",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D467FD",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D468A1",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4698F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00088600",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000001",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000002",
+        "row_kind": "0x00000002",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 1,
+      "repetition": 0,
+      "row_index": 3,
+      "row_kind": 3,
+      "row_kind_name": "mtc0_clear_ie/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D46F8F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4708D",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D47183",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4727D",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4737F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00088600",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000001",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000003",
+        "row_kind": "0x00000003",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 2,
+      "repetition": 0,
+      "row_index": 4,
+      "row_kind": 4,
+      "row_kind_name": "mtic_zero_mtc0_set_ie/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4770F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D47805",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4790B",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D47A8D",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D47B8F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D47C33",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op3_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D47D2D",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op4_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D47E2F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op4_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D47F2D",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00088600",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00088600",
+        "op4_written": "0x00000001",
+        "op_class": "0x00000002",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000004",
+        "row_kind": "0x00000004",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x000001FF",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000FFF"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 2,
+      "repetition": 0,
+      "row_index": 5,
+      "row_kind": 5,
+      "row_kind_name": "mtic_zero_mtc0_set_ie/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D48305",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D483F7",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D484F9",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4868D",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D487A5",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4885B",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op3_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4895B",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op4_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D48A5F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op4_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D48B6B",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00088600",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00088600",
+        "op4_written": "0x00000001",
+        "op_class": "0x00000002",
+        "repetition": "0x00000000",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000005",
+        "row_kind": "0x00000005",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x000001FF",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000FFF"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 0,
+      "repetition": 1,
+      "row_index": 6,
+      "row_kind": 0,
+      "row_kind_name": "mtic_suspend_restore/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D48EB0",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D48F03",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D48F64",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D48FB7",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D49018",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00000001",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000000",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000006",
+        "row_kind": "0x00000000",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 0,
+      "repetition": 1,
+      "row_index": 7,
+      "row_kind": 1,
+      "row_kind_name": "mtic_suspend_restore/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4932F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49383",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D493E4",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49437",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D49498",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00000001",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000000",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000007",
+        "row_kind": "0x00000001",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 1,
+      "repetition": 1,
+      "row_index": 8,
+      "row_kind": 2,
+      "row_kind_name": "mtc0_clear_ie/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D49806",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49869",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D498D4",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49927",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D49998",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00088600",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000001",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000008",
+        "row_kind": "0x00000002",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 1,
+      "repetition": 1,
+      "row_index": 9,
+      "row_kind": 3,
+      "row_kind_name": "mtc0_clear_ie/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D49EE5",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49F3F",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D49F9A",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D49FED",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A04E",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op3_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_immediate": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        },
+        "op4_settled": {
+          "cause": "0x00000000",
+          "count": "0x00000000",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00000000",
+          "status_a_ie": 0,
+          "status_b": "0x00000000",
+          "status_b_ie": 0,
+          "taken": false
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00000000",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00088600",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00000000",
+        "op4_written": "0x00000000",
+        "op_class": "0x00000001",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x00000009",
+        "row_kind": "0x00000003",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x0000001F",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000C3F"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 2,
+      "repetition": 1,
+      "row_index": 10,
+      "row_kind": 4,
+      "row_kind_name": "mtic_zero_mtc0_set_ie/status_first",
+      "sample_order": 0,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A364",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A3B7",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A418",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A48F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A4E8",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A53B",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op3_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A59C",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op4_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A605",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op4_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A674",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00088600",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00088600",
+        "op4_written": "0x00000001",
+        "op_class": "0x00000002",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x0000000A",
+        "row_kind": "0x00000004",
+        "sample_order": "0x00000000",
+        "sample_valid_mask": "0x000001FF",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000FFF"
+      }
+    },
+    {
+      "anomalies": [],
+      "hypotheses": {
+        "h10_no_interrupt_taken_mid_row": true,
+        "h1_entry_preconditions_met": true,
+        "h2_required_stages_reached": true,
+        "h3_written_values_match_plan": true,
+        "h4_latch_and_status_restored": true,
+        "h5_untaken_slots_zero": true,
+        "h6_set_row_not_gated_out": true,
+        "h8_no_intra_sample_drift": true,
+        "h9_immediate_equals_settled": true
+      },
+      "observations": {
+        "clear_was_noop": false,
+        "entry_cause_ip_nonzero": false,
+        "entry_exl_or_erl": false,
+        "entry_ie_set": true,
+        "entry_latch": 1,
+        "entry_status_ie_bit": 1,
+        "latch0_ie_set": false,
+        "pending_ip_at_set": false
+      },
+      "op_class": 2,
+      "repetition": 1,
+      "row_index": 11,
+      "row_kind": 5,
+      "row_kind_name": "mtic_zero_mtc0_set_ie/mfic_first",
+      "sample_order": 1,
+      "samples": {
+        "entry": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A99F",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op1_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4A9F3",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op1_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4AA7C",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op2_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4AAE1",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op2_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4AB3A",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op3_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4AB8D",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op3_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4ABEE",
+          "mfic_a": "0x00000000",
+          "mfic_b": "0x00000000",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088600",
+          "status_a_ie": 0,
+          "status_b": "0x00088600",
+          "status_b_ie": 0,
+          "taken": true
+        },
+        "op4_immediate": {
+          "cause": "0x90000020",
+          "count": "0xB1D4AC45",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        },
+        "op4_settled": {
+          "cause": "0x90000020",
+          "count": "0xB1D4ACA2",
+          "mfic_a": "0x00000001",
+          "mfic_b": "0x00000001",
+          "reserved0": "0x00000000",
+          "reserved1": "0x00000000",
+          "status_a": "0x00088601",
+          "status_a_ie": 1,
+          "status_b": "0x00088601",
+          "status_b_ie": 1,
+          "taken": true
+        }
+      },
+      "scalars": {
+        "entry_cause": "0x90000020",
+        "entry_config": "0x00000480",
+        "entry_latch": "0x00000001",
+        "entry_status": "0x00088601",
+        "expected_entry_latch": "0x00000001",
+        "fatal_stage": "0x00000000",
+        "host_leaf_called": "0x00000001",
+        "host_reserved0": "0x00000000",
+        "host_reserved1": "0x00000000",
+        "host_restore_ok": "0x00000001",
+        "input_reserved": "0x00000000",
+        "latch0_status": "0x00088600",
+        "observation_flags": "0x00000001",
+        "op1_written": "0x00000000",
+        "op2_written": "0x00088601",
+        "op3_written": "0x00088600",
+        "op4_written": "0x00000001",
+        "op_class": "0x00000002",
+        "repetition": "0x00000001",
+        "restored_cause": "0x90000020",
+        "restored_latch": "0x00000001",
+        "restored_status": "0x00088601",
+        "row_index": "0x0000000B",
+        "row_kind": "0x00000005",
+        "sample_order": "0x00000001",
+        "sample_valid_mask": "0x000001FF",
+        "settle_nops": "0x00000008",
+        "stage_flags": "0x00000FFF"
+      }
+    }
+  ],
+  "schema": "psprecomp.mtic-status-ie-probe.normalized.v1",
+  "sequence_words_sha256": "2aae909d8ccd132292f917146252055905bb30d80070ee9c32910021fdd413bd",
+  "source_bundle_sha256": "255c5f0c562d26576ad6ea9fc7c74382d07d47a964f8bd2be710b521a3dba8cd",
+  "structural_checksum": "0x9EBDECE5",
+  "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+}

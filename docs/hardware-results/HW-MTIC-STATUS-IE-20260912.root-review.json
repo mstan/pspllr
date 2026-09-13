@@ -1,0 +1,299 @@
+{
+  "schema": "psprecomp.hardware-mtic-status-ie-root-review.v1",
+  "identity": "HW-MTIC-STATUS-IE-20260912",
+  "register_entry": "HW-MTIC-STATUS-IE-001",
+  "owning_issue": "beads-tud.23.2",
+  "capture_package": "../psp-probe-host/step7-20260912-01",
+  "capture_date": "2026-09-12",
+  "device": "PSP-1000 / 6.60 ME 1.6 / PSPLink v3.2.1, idle prompt",
+  "raw_sha256": "219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc",
+  "raw_size": 5184,
+  "normalized_sha256": "cbf7d47be8dafefc791b8b2a6c9879e639848361583d84498efcea66cba26828",
+  "module_uid": "0x0405EF77",
+  "module_name": "pspmticstatusie",
+  "module_base": "0x88230900",
+  "record_address": "0x882325C0",
+  "critical_leaf": {
+    "start": "0x88230E24",
+    "end": "0x88232204"
+  },
+  "linked_leaf": {
+    "address": "0x00000524",
+    "word_count": 1272,
+    "sha256": "85b47455cc259007b42cc0a70221f20fe3437da82dbed0fde05b3365f9080fe2",
+    "sequence_words_sha256": "2aae909d8ccd132292f917146252055905bb30d80070ee9c32910021fdd413bd",
+    "registers": {
+      "entry_latch": "$t5",
+      "entry_status": "$t6",
+      "row_pointer": "$t0",
+      "saved_ra": "$t9"
+    },
+    "mtic": {
+      "indexes": [
+        114,
+        172,
+        256,
+        314,
+        698,
+        900,
+        984,
+        1186
+      ],
+      "restore_count": 4,
+      "suspend_count": 4
+    },
+    "mtc0_provenance_counts": {
+      "status_read_back": 4,
+      "status_read_back_ie_clear": 2,
+      "status_read_back_ie_set": 2
+    },
+    "immediate_reads": [
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 114,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 172,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 256,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 314,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 406,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 464,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 556,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 614,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 698,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 776,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 834,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfc0_v0_status",
+        "index": 900,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 984,
+        "operation": "mtic"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 1062,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 1120,
+        "operation": "mtc0_status"
+      },
+      {
+        "first_read": "mfic_v1",
+        "index": 1186,
+        "operation": "mtic"
+      }
+    ],
+    "settle_runs": 16,
+    "lui_in_leaf": 0,
+    "mmio_accesses_anywhere": 0,
+    "cache_op_in_leaf": false,
+    "ll_sc_anywhere": false,
+    "call_in_leaf": false,
+    "stack_use": false
+  },
+  "manifest": {
+    "elf_sha256": "e5be0b41a9d594eb545e24a3960932c28a4563acd635968070c20cddcf3dae33",
+    "output_path": "host0:/psprecomp_mtic_status_ie_v1.bin",
+    "payload_version": "1",
+    "probe_id": "psprecomp-mtic-status-ie-v1",
+    "prx_sha256": "8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9",
+    "record_size_bytes": 5184,
+    "repeat_count": 2,
+    "row_count": 12,
+    "row_kind_count": 6,
+    "row_size_bytes": 400,
+    "schema": "psprecomp.mtic-status-ie-probe.manifest.v1",
+    "sequence_words_sha256": "2aae909d8ccd132292f917146252055905bb30d80070ee9c32910021fdd413bd",
+    "settle_nops": 8,
+    "source_bundle_sha256": "255c5f0c562d26576ad6ea9fc7c74382d07d47a964f8bd2be710b521a3dba8cd",
+    "trace_profile_sha256": "f267dca871e45756a9579d7054b5df15f0215f3ba63ce2e5aee215bd5feeff1b"
+  },
+  "static_inspection_sha256": "c6aa5c45417caf85434b34df23fe21911572eacdd79083c6aed4bc46e01b142a",
+  "classification": "mtic_status_ie_observation_valid",
+  "classification_claimed": true,
+  "anomalies": [],
+  "identity_errors": [],
+  "repetition_disagreements": [],
+  "hypotheses": {
+    "h10_no_interrupt_taken_mid_row": true,
+    "h1_entry_preconditions_met": true,
+    "h2_required_stages_reached": true,
+    "h3_written_values_match_plan": true,
+    "h4_latch_and_status_restored": true,
+    "h5_untaken_slots_zero": true,
+    "h6_set_row_not_gated_out": true,
+    "h7_repetitions_agree": true,
+    "h8_no_intra_sample_drift": true,
+    "h9_immediate_equals_settled": true
+  },
+  "hypothesis_gates_the_claim": {
+    "h10_no_interrupt_taken_mid_row": false,
+    "h1_entry_preconditions_met": true,
+    "h2_required_stages_reached": true,
+    "h3_written_values_match_plan": true,
+    "h4_latch_and_status_restored": true,
+    "h5_untaken_slots_zero": true,
+    "h6_set_row_not_gated_out": true,
+    "h7_repetitions_agree": true,
+    "h8_no_intra_sample_drift": false,
+    "h9_immediate_equals_settled": false
+  },
+  "verdicts": {
+    "coupling_model": "status_ie_is_the_interrupt_latch",
+    "q2a": "mtic_writes_status_ie",
+    "q2b": "mtc0_status_ie_drives_mfic",
+    "q2c": "mtc0_status_ie_drives_mfic_under_suspended_latch",
+    "all_order_independent": true,
+    "all_immediate_equal_settled": true,
+    "any_intra_sample_drift": false
+  },
+  "entry_state_every_row": {
+    "latch": 1,
+    "status": "0x00088601",
+    "cause": "0x90000020",
+    "config": "0x00000480"
+  },
+  "lifecycle": {
+    "load": "Load/Start host0:/psprecomp_mtic_status_ie.prx UID: 0x0405EF77 Name: pspmticstatusie",
+    "stop_unload": "Module Stop/Unload 0x00000000/0x0405EF77 Status 0x00000000",
+    "preflight_vs_unloaded_modlist_diff_lines": 0,
+    "preflight_vs_postflight_meminfo_diff_lines": 0,
+    "preflight_ver_equals_postflight_ver": true,
+    "output_open_result": "0x04058A01",
+    "unload_permitted": 1,
+    "restore_failed": 0,
+    "host_io_skipped": 0,
+    "stderr_logs_all_empty": true
+  },
+  "logs": {
+    "mtic-load.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-load.stdout.log": {
+      "sha256": "1eb6808c4ace2cd551a9485cd4194b253dd0926c60689e08e7ce67a4c6dd7b1b",
+      "bytes": 86
+    },
+    "mtic-post-ls.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-post-ls.stdout.log": {
+      "sha256": "8ab9ccab644a07a16bb7a729d643b11bd27d99b1d9fa4285e51eb22870a6603f",
+      "bytes": 245
+    },
+    "mtic-postflight-meminfo.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-postflight-meminfo.stdout.log": {
+      "sha256": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "bytes": 508
+    },
+    "mtic-postflight-ver.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-postflight-ver.stdout.log": {
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "bytes": 16
+    },
+    "mtic-preflight-ls.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-preflight-ls.stdout.log": {
+      "sha256": "470af923c57c4fffacd567d25cc7d59cce08cbd75e6a7aec1343fba56d71cf7e",
+      "bytes": 175
+    },
+    "mtic-preflight-meminfo.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-preflight-meminfo.stdout.log": {
+      "sha256": "f31f54784290bf60474d3c3353ef0784559ede274713b6908cb5bafe7b55a816",
+      "bytes": 508
+    },
+    "mtic-preflight-modlist.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-preflight-modlist.stdout.log": {
+      "sha256": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4",
+      "bytes": 2607
+    },
+    "mtic-preflight-ver.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-preflight-ver.stdout.log": {
+      "sha256": "ed8fd70b2fe07b3b8c8bf695b742c8b6d853514419eb984c474b56e03af56484",
+      "bytes": 16
+    },
+    "mtic-stop-unload.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-stop-unload.stdout.log": {
+      "sha256": "ab72e491dfa129aed4ee1454b591d3ff1effc9eb7e49f25166e066094921aaca",
+      "bytes": 60
+    },
+    "mtic-unloaded-modlist.stderr.log": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "mtic-unloaded-modlist.stdout.log": {
+      "sha256": "49ecfac01a6b710d1e4d7b4416edd631d187e30a0f7ee84f48e7f01621a79fd4",
+      "bytes": 2607
+    }
+  },
+  "frozen_source": "mtic-status-ie-source/",
+  "served_preserved": "mtic-status-ie-served-preserved/",
+  "repository_commit_with_identical_sources": "67270a3"
+}
