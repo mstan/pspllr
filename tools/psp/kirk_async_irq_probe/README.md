@@ -1,4 +1,4 @@
-# KIRK asynchronous-IRQ probe (`psprecomp-kirk-async-irq-v2`)
+# KIRK asynchronous-IRQ probe (`psprecomp-kirk-async-irq-v3`)
 
 **This package has never been run on PSP hardware.** It is a reviewed source
 and build package only. Nothing in this directory may be staged onto a device
@@ -6,7 +6,9 @@ before a reviewer has checked the exact ELF and PRX SHA-256 values recorded in
 `psprecomp_kirk_async_irq.manifest.json` and `static-inspection.json` against a
 freshly rebuilt tree.
 
-## What v1 measured, and why v2 exists
+## What v1 and v2 measured, and why v3 exists
+
+### v1: the quiescent status is not zero
 
 v1 ran once on a PSP-1000 / 6.60 ME at a PSPLink idle prompt (record SHA-256
 `6a390d3b3cd4d2355e62d4b2845e74dd4f3c901a1975f42d54847ab98b20fd8a`, 10176
@@ -34,6 +36,54 @@ Everything in v2 that differs from v1 follows from that one measurement; the
 leaf is otherwise word-for-word identical. `KAI_STATUS_IDLE_MASK` is the single
 constant the whole package tests against, and every raw value is still recorded
 unmasked.
+
+### v2: KIRK's bus clock is off, so nothing happened at all
+
+v2 ran clean - all twelve rows completed, no fatal stage, the latch restored,
+unload permitted, a clean unload, postflight `modlist`/`meminfo` identical to
+preflight (record SHA-256
+`ad451236c980c41b4a17ac2d82e8e8fe0fa1be5541f3a4eecdfbdc07df0a5003`) - and KIRK
+did **nothing**:
+
+| observation | value |
+|---|---|
+| `0xBDE0001C` in every sample, `started` included | `0x00000001` |
+| `0xBDE00014` in every sample | `0x00000001` = `KIRK_NOT_ENABLED` (`kirk-rom.c:183`) |
+| poll exit | reason `STATUS`, iteration **0** |
+| destination line | poison intact, digest never written |
+| INTC bank-0 bit 24 | never set, in any sample |
+
+The normalizer refused the claim for the right reasons: `h8` (result success)
+and `h9` (digest) false, therefore `h15` (completion evidence) false, and
+`h14_start_clears_status` false with every row flagged
+`completion_timing_ambiguous`. It did **not** report a conditioning conclusion
+from those samples, which is exactly the discipline v2 was built for.
+
+The cause is source-confirmed. Every exported memlmd wrapper brackets its
+command with `sub_00001498(128, 1)` / `sub_00001498(128, 0)` -
+`sceUtilsBufferCopy` (`memlmd.c:2345`), `sceUtilsBufferCopyByPolling`
+(`:2358`), `sceUtilsBufferCopyWithRange` (`:2371`) and
+`sceUtilsBufferCopyByPollingWithRange` (`:2384`) - and `sub_00001498`
+(`memlmd.c:1791-1799`) is
+
+```c
+s32 intr = sceKernelCpuSuspendIntr();
+if (arg1) *(s32*)(0xBC100050) |= arg0; else *(s32*)(0xBC100050) &= ~arg0;
+sceKernelCpuResumeIntrWithSync(intr);
+```
+
+`memlmd_02.c:29-34` names the register `SYSCONF_GET/SET_BUS_CLOCK_MASK` and the
+bit `KIRK_BUS_CLOCK (1 << 7)`, and wraps the pair as
+`BusClock(KIRK_BUS_CLOCK, BUS_ENABLE/BUS_DISABLE)` (`memlmd_02.c:872-887`,
+called at `:908`, `:913`, `:924`, `:946`). `BusClock` **returns the mask it
+read** - the save-and-restore idiom v3 follows. At a PSPLink idle prompt with
+no command in flight the KIRK bus clock is off, so KIRK's register writes are
+inert and its reads return latched values.
+
+### v3: enable the bus clock around the measurement
+
+v3 adds exactly one thing: the leaf takes the KIRK bus clock, uses it, and puts
+back the value it found. The rest of the leaf is word-for-word v2.
 
 Owning issue: `beads-tud.25.8`, group A of
 [BOOT-GAP-ENUMERATION-20260912.md](../../../docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md)
@@ -108,8 +158,11 @@ This module does the same and records both forms
    memlmd's IRQ-24 handler cannot interleave.
 2. **No INTC register is ever written.** The static inspector's address
    whitelist admits stores only to `0xBDE0000C/0x10/0x20/0x24/0x28/0x2C/0x30`
-   and loads only from `0xBDE00014/0x1C` and `0xBC300000/0xBC300004`, and
-   proves the whitelist is total (see "Static inspection" below).
+   and `0xBC100050`, and loads only from `0xBDE00014/0x1C`,
+   `0xBC300000/0xBC300004` and `0xBC100050`, and proves the whitelist is total
+   (see "Static inspection" below). `0xBC100050` is the only SYSCON register
+   touched and the only one reachable: its base lives in its own pinned
+   register.
 3. **No CP0 write, no `CACHE`, no LL/SC, no stack, no call.** `mtc0` is
    rejected outright by the inspector - in the leaf and in the whole module -
    so Status, Count and Compare cannot be written. `mfc0` is restricted to
@@ -194,9 +247,14 @@ end sequence.
 The exact register sequence one row performs, in order:
 
 1. `mfic` -> `entry_latch`; `mtic $zero,$0`; `mfic` -> `disabled_latch`;
-   `mfc0 Config`.
-2. Preconditions (latch, Config, `lw 0x1C`, `lw 0xBC300004`,
-   `lw 0xBC300000`). No store yet.
+   `mfc0 Config`. Latch and Config checked; these paths touch no device
+   register at all.
+1b. **Bus clock**: `lw 0xBC100050` -> `busclock_before`;
+   `sw (that | 0x80) -> 0xBC100050`; `sync`; `lw` back ->
+   `busclock_enabled_read`; require bit `0x80`, else
+   `KAI_FATAL_BUSCLOCK_ENABLE` (9).
+2. Preconditions, now meaningful (latch, Config, `lw 0x1C`, `lw 0xBC300004`,
+   `lw 0xBC300000`). No KIRK store yet.
 3. Sample slot `pre`.
 4. `sw command(0x0B) -> 0xBDE00010`, `sync`.
 5. `sw source_phys -> 0xBDE0002C`, `sw dest_phys -> 0xBDE00030`, `sync`.
@@ -218,7 +276,16 @@ The exact register sequence one row performs, in order:
 13. Sample slot `final`; read `0x1C`, `0xBC300004`, `0xBC300000`; set
     `IDLE_VERIFIED` if the status is exactly zero, then set
     `SAFE_STATE_VERIFIED` or a fatal stage from the masked test.
+13b. **Bus clock restored**, still under the suspended latch and after every
+    KIRK observation: `sw busclock_before -> 0xBC100050`; `sync`; `lw` back ->
+    `busclock_restored_read`; set `BUSCLOCK_RESTORED` when the readback equals
+    the saved value, else `KAI_FATAL_BUSCLOCK_RESTORE` (10). Skipped entirely
+    on the paths that never enabled it.
 14. `mtic entry_latch,$0`; `mfic` -> `restored_latch`; sample slot `restored`.
+    This last sample deliberately reads KIRK with the clock back off: its
+    `0x1C` and `0x14` are the latched values, and comparing them with the
+    pre-enable state is free evidence. The static inspector pins it to exactly
+    one sample block's worth of reads so it cannot grow.
 
 A **sample** is eight lossless words: `0xBDE0001C`, `0xBDE00014`,
 `0xBC300004`, `0xBC300000`, CP0 Cause, CP0 Status, MFIC, CP0 Count. Nine slots
@@ -250,6 +317,10 @@ of those same words. The MMIO argument is the load-bearing one:
   `[0, KAI_ROW_SIZE)`;
 * every MMIO **store** must lie between the `mtic $zero` and the `mtic
   entry_latch`, and no MMIO load may precede the suspend;
+* the bus-clock sequence must be exactly save, enable, read back, restore, read
+  back, in that index order; every KIRK access and every INTC read must follow
+  the enable store; no KIRK store may follow the restore store; and exactly one
+  sample block's worth of KIRK and INTC reads (two each) may follow it;
 * `mtc0`, `CACHE`, `LL`/`SC`, `JAL`, `JALR`, `SYSCALL`, `BREAK` and `ERET` are
   rejected in the leaf; `mtc0` and the LL/SC family are additionally rejected
   across the module's whole `.text` and `.sceStub.text`, and no instruction
@@ -282,6 +353,8 @@ answer:
 | `h11_samples_consistent` | samples agree with the scalar duplicates and every untaken slot is all zero |
 | `h12_count_fences_consistent` | the recorded delta is the difference of the recorded fences |
 | `h13_repetitions_agree` | the answer-bearing observations are identical across the two repetitions |
+| `h16_precheck_taken_with_clock_on` | the bus clock was enabled and read back with `KIRK_BUS_CLOCK` set before any KIRK read |
+| `h17_busclock_restored` | `0xBC100050` was put back to the exact value observed at entry |
 | `h15_completion_evidence_sufficient` | either the start cleared the status and the poll ended on it, or the destination digest and a success result back the completion |
 
 and one hypothesis that is **reported but does not gate the claim**:
@@ -378,6 +451,23 @@ whose answer is not known.
    command and comparing, or by reading `0x14` before and after - rather than
    by trusting the status transition.
 
+7. **The bus clock is a machine-state change this module makes.** It enables
+   `KIRK_BUS_CLOCK` at `0xBC100050` and puts back the exact value it read, not
+   a clear of bit 7: if the clock arrived enabled it is left enabled. The
+   read-modify-write is safe for the same reason memlmd's is - the latch is
+   already suspended, so nothing can interleave. If the restore readback does
+   not match, `busclock_restore_failed` is recorded and the normalizer's claim
+   is blocked, but unload is **not** refused: memlmd's own `StopSys` leaves
+   KIRK's clock enabled (`memlmd_02.c:946`), so a clock left on is a state the
+   firmware itself reaches, not a hazard.
+8. **Enabling the clock may itself change what KIRK reports.** v2 read
+   `0xBDE0001C == 1` and `0xBDE00014 == 1` with the clock off; those are
+   latched values and may not survive the clock coming up. v3 therefore records
+   the first post-enable `0x1C` as `precheck_status_1c`, and the post-restore
+   sample records `0x1C` and `0x14` again with the clock back off. If the
+   post-enable status is not in `KAI_STATUS_IDLE_MASK`, the row is fatal 4 and
+   the run stops - which would be a finding in its own right, not a bug.
+
 ## Unload policy
 
 `module_stop` refuses unload **only** for an unsafe machine state: an
@@ -423,7 +513,10 @@ Machine profile: `docs/hardware-results/PSP-1000-660ME-20260728.profile.json`.
 * Confirm that no other KIRK user is active: the probe's own precondition
   (`0x1C == 0`) is the runtime check, but a PSPLink prompt with nothing else
   loaded is the intended state.
-* The output path `host0:/psprecomp_kirk_async_irq_v2.bin` is opened
-  `O_EXCL`; remove any previous file on the host first. The v1 file has a
-  different name and a different record magic (`PSPKAI01` vs `PSPKAI02`), so
-  the two can never be confused by the normalizer.
+* The output path `host0:/psprecomp_kirk_async_irq_v3.bin` is opened
+  `O_EXCL`; remove any previous file on the host first. Each version has its
+  own filename and its own record magic (`PSPKAI01`/`02`/`03`), so the
+  normalizer refuses an older record outright rather than misreading it.
+* Confirm in `static-inspection.json` that `busclock_window` reads
+  save < enable < readback < restore < readback, and that
+  `mmio_stores` contains `0xBC100050` with exactly two sites.

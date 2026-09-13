@@ -5,12 +5,13 @@
  * The argument is the K1 (uncached) alias of one KirkAsyncIrqRow.  The leaf:
  *   - uses no stack, makes no call, executes no LL/SC, executes no CACHE
  *     instruction and writes no CP0 register,
- *   - touches exactly two MMIO blocks, each through one pinned base register
- *     materialized by one lui: KIRK at 0xBDE00000 ($t1) and INTC bank 0 at
- *     0xBC300000 ($t2),
- *   - stores ONLY to 0xBDE0000C / 0x10 / 0x20 / 0x24 / 0x28 / 0x2C / 0x30,
- *   - loads ONLY from 0xBDE00014 / 0xBDE0001C / 0xBC300000 / 0xBC300004,
- *     so no INTC register is ever written,
+ *   - touches exactly three MMIO blocks, each through one pinned base register
+ *     materialized by one lui: KIRK at 0xBDE00000 ($t1), INTC bank 0 at
+ *     0xBC300000 ($t2) and SYSCON at 0xBC100000 ($t7),
+ *   - stores ONLY to 0xBDE0000C / 0x10 / 0x20 / 0x24 / 0x28 / 0x2C / 0x30 and
+ *     to 0xBC100050 (the bus-clock mask, twice: enable then exact restore),
+ *   - loads ONLY from 0xBDE00014 / 0xBDE0001C / 0xBC300000 / 0xBC300004 /
+ *     0xBC100050, so no INTC register is ever written,
  *   - runs the whole register sequence with the CPU interrupt latch suspended
  *     (mtic $zero,$0, with MFIC read back and required to be 0),
  *   - routes every exit path through the single restore block, which restores
@@ -21,6 +22,7 @@
  *   $t0  row pointer (K1); base of every row load and store   [pinned]
  *   $t1  KIRK block base 0xBDE00000                           [pinned]
  *   $t2  INTC bank-0 base 0xBC300000                          [pinned]
+ *   $t7  SYSCON base 0xBC100000 (bus-clock mask at +0x50)     [pinned]
  *   $t5  interrupt latch sampled at entry                     [pinned]
  *   $t9  saved $ra                                            [pinned]
  *   $t8  accumulated stage flags
@@ -132,6 +134,7 @@ psprecomp_kirk_async_irq_leaf:
     or      $t0, $a0, $zero
     lui     $t1, KAI_KIRK_BASE_HI
     lui     $t2, KAI_INTC_BASE_HI
+    lui     $t7, KAI_SYSREG_BASE_HI
     or      $t8, $zero, $zero
     sw      $t8, KAI_ROW_STAGE_FLAGS($t0)
     sw      $zero, KAI_ROW_OBSERVATION_FLAGS($t0)
@@ -146,6 +149,9 @@ psprecomp_kirk_async_irq_leaf:
     sw      $zero, KAI_ROW_END_ASYNC_WRITTEN($t0)
     sw      $zero, KAI_ROW_RECOVERY_ACK_USED($t0)
     sw      $zero, KAI_ROW_RECOVERY_ACK_VALUE($t0)
+    sw      $zero, KAI_ROW_BUSCLOCK_BEFORE($t0)
+    sw      $zero, KAI_ROW_BUSCLOCK_ENABLED_READ($t0)
+    sw      $zero, KAI_ROW_BUSCLOCK_RESTORED_READ($t0)
 
     /* ---- step 1: sample the latch, suspend it, sample Config. */
     .word   0x70020024            /* mfic $v0,$0 */
@@ -182,7 +188,36 @@ psprecomp_kirk_async_irq_leaf:
     bne     $t6, $at, .Lfatal_config
     nop
 
-    /* ---- step 2: preconditions that must hold BEFORE any KIRK write.
+    /* ---- step 2: enable the KIRK bus clock.
+     *
+     * KIRK's register block is inert without it: with the clock off, writes do
+     * nothing and reads return latched values.  memlmd brackets every command
+     * with exactly this read-modify-write under a suspended latch
+     * (memlmd.c:1791-1799 called from :2345, :2358, :2371, :2384;
+     * memlmd_02.c:872-887).  The read-modify-write is safe here for the same
+     * reason it is safe there: interrupts are already suspended, so nothing
+     * can interleave between the load and the store.
+     *
+     * KAI_STAGE_BUSCLOCK_ENABLED is set immediately after the store and before
+     * the readback is checked, so that a failed readback still routes through
+     * the restore block's clock restoration.  Every path above this point has
+     * touched no device register at all. */
+    lw      $v0, KAI_SYSREG_OFF_BUSCLOCK($t7)
+    nop
+    sw      $v0, KAI_ROW_BUSCLOCK_BEFORE($t0)
+    ori     $v0, $v0, KAI_BUSCLOCK_KIRK_BIT
+    sw      $v0, KAI_SYSREG_OFF_BUSCLOCK($t7)
+    sync
+    kai_flag KAI_STAGE_BUSCLOCK_ENABLED
+    lw      $v0, KAI_SYSREG_OFF_BUSCLOCK($t7)
+    nop
+    sw      $v0, KAI_ROW_BUSCLOCK_ENABLED_READ($t0)
+    andi    $v1, $v0, KAI_BUSCLOCK_KIRK_BIT
+    beqz    $v1, .Lfatal_busclock_enable
+    nop
+
+    /* ---- step 3: preconditions that must hold BEFORE any KIRK write, and
+     * that are only meaningful now that the clock is running.
      * KIRK must be quiescent - no status bit outside KAI_STATUS_IDLE_MASK -
      * and IRQ 24 must not already be pending.  The raw status is recorded
      * unmasked.  Both are reads; neither branch below has performed a single
@@ -504,6 +539,12 @@ psprecomp_kirk_async_irq_leaf:
     b       .Lrestore
     nop
 
+.Lfatal_busclock_enable:
+    ori     $at, $zero, KAI_FATAL_BUSCLOCK_ENABLE
+    sw      $at, KAI_ROW_FATAL_STAGE($t0)
+    b       .Lrestore
+    nop
+
     /* ---- step 12: the single restore block; every exit path arrives here.
      * If a KIRK status or an IRQ-24 pending bit survived the sequence, the
      * fatal stage above already records it; the latch is restored anyway, so
@@ -511,6 +552,43 @@ psprecomp_kirk_async_irq_leaf:
      * (memlmd_02.c:864-866) instead of the machine being left with interrupts
      * suspended by an unloadable module. */
 .Lrestore:
+    /* ---- step 13a: restore the bus-clock mask, still with the latch
+     * suspended and after every KIRK observation above (reads with the clock
+     * off are meaningless, so the safe-state check had to precede this).
+     *
+     * The exact value observed at entry is written back, not a clear of bit 7.
+     * memlmd's own idiom is a clear, but this module must not assume the clock
+     * was off when it arrived: if it was already on, it is left on.  Skipped
+     * entirely when KAI_STAGE_BUSCLOCK_ENABLED is not set, which is exactly the
+     * set of paths that never wrote the register. */
+    lw      $at, KAI_ROW_STAGE_FLAGS($t0)
+    nop
+    lui     $v1, (KAI_STAGE_BUSCLOCK_ENABLED >> 16)
+    and     $at, $at, $v1
+    beqz    $at, .Lno_busclock_restore
+    nop
+    lw      $v0, KAI_ROW_BUSCLOCK_BEFORE($t0)
+    nop
+    sw      $v0, KAI_SYSREG_OFF_BUSCLOCK($t7)
+    sync
+    lw      $v1, KAI_SYSREG_OFF_BUSCLOCK($t7)
+    nop
+    sw      $v1, KAI_ROW_BUSCLOCK_RESTORED_READ($t0)
+    bne     $v1, $v0, .Lbusclock_restore_failed
+    nop
+    kai_flag KAI_STAGE_BUSCLOCK_RESTORED
+    b       .Lno_busclock_restore
+    nop
+.Lbusclock_restore_failed:
+    lw      $at, KAI_ROW_FATAL_STAGE($t0)
+    nop
+    bnez    $at, .Lno_busclock_restore
+    nop
+    ori     $at, $zero, KAI_FATAL_BUSCLOCK_RESTORE
+    sw      $at, KAI_ROW_FATAL_STAGE($t0)
+.Lno_busclock_restore:
+
+    /* ---- step 13b: restore the interrupt latch. */
     .word   0x700D0026            /* mtic $t5,$0 */
     nop
     nop

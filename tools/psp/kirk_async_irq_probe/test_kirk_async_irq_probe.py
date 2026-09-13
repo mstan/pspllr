@@ -135,7 +135,8 @@ def test_layout_is_self_consistent():
         LAYOUT["KAI_STAGE_ADDRESSES_WRITTEN"] | LAYOUT["KAI_STAGE_STARTED"] |
         LAYOUT["KAI_STAGE_POLL_DONE"] | LAYOUT["KAI_STAGE_COMPLETE_SAMPLED"] |
         LAYOUT["KAI_STAGE_FINAL_SAMPLED"] | LAYOUT["KAI_STAGE_SAFE_STATE_VERIFIED"] |
-        LAYOUT["KAI_STAGE_RESTORED"] | LAYOUT["KAI_STAGE_RESTORED_SAMPLED"]
+        LAYOUT["KAI_STAGE_RESTORED"] | LAYOUT["KAI_STAGE_RESTORED_SAMPLED"] |
+        LAYOUT["KAI_STAGE_BUSCLOCK_ENABLED"] | LAYOUT["KAI_STAGE_BUSCLOCK_RESTORED"]
     )
     check(required == unconditional,
           f"KAI_STAGE_REQUIRED {required:#x} is not the unconditional stage set {unconditional:#x}")
@@ -280,6 +281,21 @@ def leaf_registers(words):
     return words, registers
 
 
+def nop_slot_after(words, start):
+    """A nop that is not a branch delay slot, at or after ``start``."""
+    for index in range(start, len(words) - 2):
+        if words[index] != 0:
+            continue
+        previous = words[index - 1]
+        op = previous >> 26
+        if op in (0x02, 0x03, 0x04, 0x05, 0x06, 0x07) or (
+            op == 0 and (previous & 0x3F) in (0x08, 0x09)
+        ):
+            continue
+        return index
+    return None
+
+
 def test_leaf_mutations_are_rejected():
     address, words = INSPECT.leaf_words(ELF)
     check(address != 0, "leaf address is zero")
@@ -359,7 +375,10 @@ def test_leaf_mutations_are_rejected():
 
     # --- foreign MMIO bases ------------------------------------------------
     expect_rejected(mutate([(nop, (0x0F << 26) | (2 << 16) | 0xBC10)]),
-                    "lui of the sysreg bus-clock base 0xBC100000",
+                    "a second SYSCON base materialization",
+                    "materialized more than once")
+    expect_rejected(mutate([(nop, (0x0F << 26) | (2 << 16) | 0xBE30)]),
+                    "lui of the Power base 0xBE300000",
                     "unexpected MMIO base")
     expect_rejected(mutate([(nop, (0x0F << 26) | (2 << 16) | 0xBC60)]),
                     "lui of the SystemTime base 0xBC600000",
@@ -388,6 +407,71 @@ def test_leaf_mutations_are_rejected():
                         "addiu_at_status_idle_mask")
     expect_rejected(mutate([(nop, mask_word)]),
                     "a fourth status-mask site", "addiu_at_status_idle_mask")
+
+    # --- the SYSCON bus-clock register ---------------------------------------
+    sysreg = registers["sysreg_reg"]
+    busclock_off = LAYOUT["KAI_SYSREG_OFF_BUSCLOCK"]
+    check(sysreg not in (kirk, intc, row), "the sysreg base shares a pinned register")
+    for other in (0x00, 0x40, 0x54, 0x60, 0x04):
+        expect_rejected(mutate([(nop, sw(sysreg, 2, other))]),
+                        f"a store to sysreg +0x{other:02x}", "is not whitelisted")
+        expect_rejected(mutate([(nop, lw(sysreg, 2, other))]),
+                        f"a load from sysreg +0x{other:02x}", "is not whitelisted")
+    expect_rejected(mutate([(nop, sw(sysreg, 2, busclock_off))]),
+                    "a third bus-clock store", "SYSCONF_SET_BUS_CLOCK_MASK")
+    expect_rejected(mutate([(nop, lw(sysreg, 2, busclock_off))]),
+                    "a fourth bus-clock load", "SYSCONF_GET_BUS_CLOCK_MASK")
+
+    set_word = BUILD.BUSCLOCK_SET_WORD
+    test_word = BUILD.BUSCLOCK_TEST_WORD
+    check(set_word == 0x34420080 and test_word == 0x30430080,
+          f"unexpected bus-clock constant words 0x{set_word:08X}/0x{test_word:08X}")
+    set_site = words.index(set_word)
+    test_site = words.index(test_word)
+    for site, word, label in ((set_site, set_word, "set"), (test_site, test_word, "test")):
+        base = (word >> 26) << 26 | (word & 0x03FF0000)
+        # A different bit number would enable or test the wrong bus clock.
+        expect_rejected(mutate([(site, base | 0x0040)]),
+                        f"the bus-clock {label} mask changed to 0x40",
+                        "busclock_kirk_bit")
+        expect_rejected(mutate([(site, base | 0x00C0)]),
+                        f"the bus-clock {label} mask widened to 0xC0",
+                        "busclock_kirk_bit")
+
+    # Moving the enable store after the first KIRK access would take every
+    # measurement with the clock still off - exactly the v2 failure.
+    first_kirk = min(
+        index
+        for address, entry in accepted["mmio_loads"].items()
+        for index in entry["indexes"]
+        if address.startswith("0xBDE0")
+    )
+    enable_site = accepted["busclock_window"]["enable_store_index"]
+    restore_site = accepted["busclock_window"]["restore_store_index"]
+    check(enable_site < first_kirk, "the bus clock is not enabled before the first KIRK read")
+    expect_rejected(mutate([(enable_site, 0)]),
+                    "the bus-clock enable store removed",
+                    "SYSCONF_SET_BUS_CLOCK_MASK")
+    expect_rejected(mutate([(restore_site, 0)]),
+                    "the bus-clock restore store removed",
+                    "SYSCONF_SET_BUS_CLOCK_MASK")
+    # Re-ordering the enable so it no longer precedes the readback (and so no
+    # longer precedes the KIRK reads it is supposed to make meaningful).
+    late = nop_slot_after(words, restore_site + 4)
+    check(late is not None, "no nop slot after the bus-clock restore")
+    if late is not None:
+        expect_rejected(mutate([(enable_site, 0), (late, sw(sysreg, 2, busclock_off))]),
+                        "the bus-clock enable moved after every KIRK read",
+                        "a KIRK access happens before the bus clock is enabled")
+
+    after_latch = nop_slot_after(words, registers["restore_index"] + 1)
+    check(after_latch is not None, "no nop slot after the latch restore")
+    if after_latch is not None:
+        expect_rejected(
+            mutate([(restore_site, 0), (after_latch, sw(sysreg, 2, busclock_off))]),
+            "the bus-clock restore moved after the latch restore",
+            "outside the suspended-latch window",
+        )
 
     # --- forbidden instruction classes -------------------------------------
     expect_rejected(mutate([(nop, 0xC1020000)]), "injected LL", "forbidden LL")
@@ -514,9 +598,17 @@ def test_module_wide_mmio_scan_is_not_vacuous():
                          "a byte store through an MMIO base", "is a sb through")
     expect_scan_rejected([lui(2, 0xBDE0), mem(0x2F, 2, 0x1B, 0)],
                          "a cache operation on an MMIO base", "cache operation on MMIO")
-    expect_scan_rejected([lui(2, 0xBC10)],
-                         "the sysreg bus-clock base materialized outside the leaf",
+    expect_scan_rejected([lui(2, 0xBE30)],
+                         "the Power base materialized outside the leaf",
                          "materializes MMIO base")
+    expect_scan_rejected([lui(2, 0xBC10), mem(0x2B, 2, 3, 0x60)],
+                         "a store to an unlisted sysreg offset", "not whitelisted")
+    expect_scan_rejected([lui(2, 0xBC10), mem(0x23, 2, 3, 0x04)],
+                         "a load from an unlisted sysreg offset", "not whitelisted")
+    expect_scan_accepted([lui(2, 0xBC10), mem(0x2B, 2, 3, 0x50)],
+                         "a whitelisted bus-clock store")
+    expect_scan_accepted([lui(2, 0xBC10), mem(0x23, 2, 3, 0x50)],
+                         "a whitelisted bus-clock read")
     expect_scan_rejected([lui(2, 0xBC60)],
                          "the SystemTime base materialized outside the leaf",
                          "materializes MMIO base")
@@ -594,7 +686,7 @@ def put_sample_field(buffer, index, slot, position, value):
 
 
 def build_golden_row(buffer, index, asserts_irq=True, start_clears=True,
-                     ack_keeps_bit=False):
+                     ack_keeps_bit=False, busclock_before=0x00000203):
     kind = index % LAYOUT["KAI_ROW_KIND_COUNT"]
     idle = LAYOUT["KAI_STATUS_IDLE_MASK"] if ack_keeps_bit else 0
     plan = BUILD.ROW_PLAN[kind]
@@ -621,6 +713,10 @@ def build_golden_row(buffer, index, asserts_irq=True, start_clears=True,
     put_row_u32(buffer, index, "KAI_ROW_DISABLED_LATCH", 0)
     put_row_u32(buffer, index, "KAI_ROW_RESTORED_LATCH", 1)
     put_row_u32(buffer, index, "KAI_ROW_CONFIG", LAYOUT["KAI_EXPECTED_CONFIG"])
+    put_row_u32(buffer, index, "KAI_ROW_BUSCLOCK_BEFORE", busclock_before)
+    put_row_u32(buffer, index, "KAI_ROW_BUSCLOCK_ENABLED_READ",
+                busclock_before | LAYOUT["KAI_BUSCLOCK_KIRK_BIT"])
+    put_row_u32(buffer, index, "KAI_ROW_BUSCLOCK_RESTORED_READ", busclock_before)
     put_row_u32(buffer, index, "KAI_ROW_PRECHECK_STATUS_1C", 0)
     put_row_u32(buffer, index, "KAI_ROW_PRECHECK_INTC_RAW", 0)
     put_row_u32(buffer, index, "KAI_ROW_PRECHECK_INTC_MASKED", 0)
@@ -715,7 +811,8 @@ def build_golden_row(buffer, index, asserts_irq=True, start_clears=True,
 
 
 def build_golden_record(manifest, asserting_kinds=None, start_clears=True,
-                        ack_keeps_bit=False, precheck_status=0):
+                        ack_keeps_bit=False, precheck_status=0,
+                        busclock_before=0x00000203):
     buffer = bytearray(LAYOUT["KAI_REC_SIZE"])
     buffer[0:8] = BUILD.RECORD_MAGIC
     put_u32(buffer, LAYOUT["KAI_REC_SCHEMA_VERSION"], BUILD.SCHEMA_VERSION)
@@ -752,6 +849,10 @@ def build_golden_record(manifest, asserting_kinds=None, start_clears=True,
         "KAI_REC_KIRK_BASE": LAYOUT["KAI_KIRK_BASE"],
         "KAI_REC_INTC_BASE": LAYOUT["KAI_INTC_BASE"],
         "KAI_REC_KIRK_IRQ_BIT": IRQ_BIT,
+        "KAI_REC_SYSREG_BUSCLOCK_ADDR":
+            LAYOUT["KAI_SYSREG_BASE"] + LAYOUT["KAI_SYSREG_OFF_BUSCLOCK"],
+        "KAI_REC_BUSCLOCK_KIRK_BIT": LAYOUT["KAI_BUSCLOCK_KIRK_BIT"],
+        "KAI_REC_BUSCLOCK_RESTORE_FAILED": 0,
         "KAI_REC_EXPECTED_CONFIG": LAYOUT["KAI_EXPECTED_CONFIG"],
         "KAI_REC_LEAF_START": 0x88000644,
         "KAI_REC_LEAF_END": 0x88000F34,
@@ -777,7 +878,8 @@ def build_golden_record(manifest, asserting_kinds=None, start_clears=True,
         kind = index % LAYOUT["KAI_ROW_KIND_COUNT"]
         asserts = True if asserting_kinds is None else kind in asserting_kinds
         build_golden_row(buffer, index, asserts_irq=asserts,
-                         start_clears=start_clears, ack_keeps_bit=ack_keeps_bit)
+                         start_clears=start_clears, ack_keeps_bit=ack_keeps_bit,
+                         busclock_before=busclock_before)
         if precheck_status:
             put_row_u32(buffer, index, "KAI_ROW_PRECHECK_STATUS_1C", precheck_status)
 
@@ -967,6 +1069,43 @@ def test_hypothesis_failures(manifest, golden):
     expect_anomaly(manifest, golden, break_guard_flag,
                    "record.guard_failed", "guard failed flag")
 
+    def break_busclock_enable(buffer):
+        put_row_u32(buffer, 4, "KAI_ROW_BUSCLOCK_ENABLED_READ", 0x00000203)
+
+    expect_anomaly(manifest, golden, break_busclock_enable,
+                   "row4.precheck_taken_without_the_bus_clock", "hypothesis h16")
+
+    def break_busclock_stage(buffer):
+        stage = get_row_u32(buffer, 5, "KAI_ROW_STAGE_FLAGS")
+        put_row_u32(buffer, 5, "KAI_ROW_STAGE_FLAGS",
+                    stage & ~LAYOUT["KAI_STAGE_BUSCLOCK_ENABLED"])
+
+    expect_anomaly(manifest, golden, break_busclock_stage,
+                   "row5.precheck_taken_without_the_bus_clock", "hypothesis h16 stage")
+
+    def break_busclock_restore(buffer):
+        # Cleared bit 7 instead of restoring the exact observed value.
+        put_row_u32(buffer, 6, "KAI_ROW_BUSCLOCK_RESTORED_READ",
+                    get_row_u32(buffer, 6, "KAI_ROW_BUSCLOCK_BEFORE") | 0x80)
+
+    expect_anomaly(manifest, golden, break_busclock_restore,
+                   "row6.bus_clock_not_restored_to_its_observed_value", "hypothesis h17")
+
+    def break_busclock_restore_stage(buffer):
+        stage = get_row_u32(buffer, 7, "KAI_ROW_STAGE_FLAGS")
+        put_row_u32(buffer, 7, "KAI_ROW_STAGE_FLAGS",
+                    stage & ~LAYOUT["KAI_STAGE_BUSCLOCK_RESTORED"])
+
+    expect_anomaly(manifest, golden, break_busclock_restore_stage,
+                   "row7.bus_clock_not_restored_to_its_observed_value",
+                   "hypothesis h17 stage")
+
+    def break_record_busclock(buffer):
+        put_u32(buffer, LAYOUT["KAI_REC_BUSCLOCK_RESTORE_FAILED"], 1)
+
+    expect_anomaly(manifest, golden, break_record_busclock,
+                   "record.busclock_restore_failed", "record bus-clock flag")
+
     def break_physical(buffer):
         put_u32(buffer, LAYOUT["KAI_REC_SRC_DATA_PHYS"], 0x08200000)
 
@@ -1129,6 +1268,40 @@ def test_start_not_clearing_status_is_reported_not_failed(manifest):
           f"h15 did not fire: {blocked['anomalies'][:6]}")
 
 
+def test_bus_clock_finding_is_reported(manifest):
+    """The bus-clock state the module found, and whether it restored it, must be
+    reported for every row - including the case where it was already on."""
+    off = build_golden_record(manifest, busclock_before=0x00000203)
+    result = NORMALIZE.parse_record(bytes(off), manifest)
+    check(result["classification_claimed"] is True,
+          f"the bus-clock golden did not qualify: {result['anomalies'][:6]}")
+    finding = result["findings"]["bus_clock"]
+    check(finding["register"] == "0xBC100050",
+          f"unexpected bus-clock register {finding['register']}")
+    check(finding["kirk_bit"] == "0x00000080", "unexpected KIRK bus-clock bit")
+    check(len(finding["rows"]) == LAYOUT["KAI_ROW_COUNT"],
+          "the bus-clock finding does not cover every row")
+    check(finding["rows"][0]["kirk_clock_already_on"] is False,
+          "the clock should read as off in this golden")
+    check(finding["rows"][0]["restored_exactly"] is True, "the exact restore was not reported")
+    check(result["rows"][0]["observations"]["bus_clock_was_already_on_at_entry"] is False,
+          "the already-on observation is wrong")
+
+    # If the clock arrived enabled, the exact-value restore must leave it
+    # enabled - restoring must never be a blind clear.
+    on = build_golden_record(manifest, busclock_before=0x00000283)
+    result = NORMALIZE.parse_record(bytes(on), manifest)
+    check(result["classification_claimed"] is True,
+          f"an already-on bus clock blocked the claim: {result['anomalies'][:6]}")
+    finding = result["findings"]["bus_clock"]
+    check(finding["rows"][0]["kirk_clock_already_on"] is True,
+          "the already-on case was not detected")
+    check(finding["rows"][0]["restored_readback"] == "0x00000283",
+          "the restore did not put back the observed value")
+    check(result["rows"][0]["observations"]["bus_clock_was_already_on_at_entry"] is True,
+          "the already-on observation is wrong")
+
+
 def test_findings_survive_a_blocked_claim(manifest, golden):
     buffer = bytearray(golden)
     put_row_u32(buffer, 0, "KAI_ROW_HOST_RESTORE_OK", 0)
@@ -1273,6 +1446,7 @@ def main():
     test_precondition_accepts_the_measured_idle_status(manifest)
     test_ack_keeping_the_finished_bit_is_a_finding_not_a_failure(manifest)
     test_start_not_clearing_status_is_reported_not_failed(manifest)
+    test_bus_clock_finding_is_reported(manifest)
     test_findings_survive_a_blocked_claim(manifest, golden)
     test_structural_failures(golden)
     test_manifest_identity_blocks_the_claim(manifest, golden)

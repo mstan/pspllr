@@ -37,7 +37,8 @@ enum LeafMode {
     LEAF_KIRK_NOT_IDLE = 4,
     LEAF_PENDING_LEFT_SET = 5,
     LEAF_NO_DIGEST = 6,
-    LEAF_CORRUPT_GUARD = 7
+    LEAF_CORRUPT_GUARD = 7,
+    LEAF_BUSCLOCK_NOT_RESTORED = 8
 };
 
 struct MockState {
@@ -54,6 +55,7 @@ struct MockState {
     uint32_t leaf_event_row;
     uint32_t leaf_fatal_stage;
     uint32_t leaf_final_status;
+    uint32_t busclock_before;
 
     uint32_t leaf_calls;
     uint32_t dcache_calls;
@@ -87,6 +89,7 @@ static void reset_mock(void)
     mock.leaf_event_row = 0u;
     mock.leaf_fatal_stage = (uint32_t)KAI_FATAL_POLL_TIMEOUT;
     mock.leaf_final_status = 0u;
+    mock.busclock_before = 0x00000203u;
     memset((void *)&record, 0, sizeof(record));
     memset(owned_buffer, 0, sizeof(owned_buffer));
 }
@@ -198,6 +201,9 @@ static void fill_clean_row(volatile KirkAsyncIrqRow *row)
     row->disabled_latch = 0u;
     row->restored_latch = 1u;
     row->config = (uint32_t)KAI_EXPECTED_CONFIG;
+    row->busclock_before = mock.busclock_before;
+    row->busclock_enabled_read = mock.busclock_before | (uint32_t)KAI_BUSCLOCK_KIRK_BIT;
+    row->busclock_restored_read = mock.busclock_before;
     row->precheck_status_1c = 0u;
     row->precheck_intc_raw = 0u;
     row->precheck_intc_masked = 0u;
@@ -226,6 +232,8 @@ static void fill_clean_row(volatile KirkAsyncIrqRow *row)
             (uint32_t)KAI_STAGE_POLL_DONE | (uint32_t)KAI_STAGE_COMPLETE_SAMPLED |
             (uint32_t)KAI_STAGE_FINAL_SAMPLED |
             (uint32_t)KAI_STAGE_SAFE_STATE_VERIFIED |
+            (uint32_t)KAI_STAGE_BUSCLOCK_ENABLED |
+            (uint32_t)KAI_STAGE_BUSCLOCK_RESTORED |
             (uint32_t)KAI_STAGE_RESTORED | (uint32_t)KAI_STAGE_RESTORED_SAMPLED;
     if (mock.leaf_final_status == 0u) {
         stage |= (uint32_t)KAI_STAGE_IDLE_VERIFIED;
@@ -316,6 +324,11 @@ void psprecomp_kirk_async_irq_leaf(volatile void *row_uncached)
         row->final_intc_raw = (uint32_t)KAI_KIRK_IRQ_BIT;
         row->fatal_stage = (uint32_t)KAI_FATAL_PENDING_LEFT_SET;
         break;
+    case LEAF_BUSCLOCK_NOT_RESTORED:
+        row->stage_flags &= ~(uint32_t)KAI_STAGE_BUSCLOCK_RESTORED;
+        row->busclock_restored_read =
+            mock.busclock_before | (uint32_t)KAI_BUSCLOCK_KIRK_BIT;
+        break;
     case LEAF_CORRUPT_GUARD: {
         volatile uint32_t *guard =
             (volatile uint32_t *)(void *)(buffer_k1 + (uint32_t)KAI_OFF_DST_GUARD_POST);
@@ -377,7 +390,7 @@ static void test_success_path(void)
     REQUIRE(mock.write_descriptor == mock.open_result);
     REQUIRE(mock.close_calls == 1u);
 
-    REQUIRE(memcmp(mock.written, "PSPKAI02", 8) == 0);
+    REQUIRE(memcmp(mock.written, "PSPKAI03", 8) == 0);
     REQUIRE(written_u32((uint32_t)KAI_REC_SCHEMA_VERSION) == (uint32_t)KAI_SCHEMA_VERSION);
     REQUIRE(written_u32((uint32_t)KAI_REC_PAYLOAD_VERSION) ==
             PSPRECOMP_KIRK_ASYNC_IRQ_PAYLOAD_VERSION_NUMBER);
@@ -756,6 +769,40 @@ static void test_idle_mask_status_is_not_an_unsafe_state(void)
     REQUIRE(module_stop(0u, (void *)0) == 0);
 }
 
+/*
+ * An unrestored bus-clock mask is recorded and is visible in the record, but
+ * it is not an unsafe machine state: memlmd itself leaves KIRK's clock enabled
+ * in StopSys (memlmd_02.c:946), so unload stays permitted.
+ */
+static void test_busclock_restore_failure_is_recorded_not_fatal(void)
+{
+    reset_mock();
+    mock.leaf_mode = LEAF_BUSCLOCK_NOT_RESTORED;
+    mock.leaf_event_row = 2u;
+
+    REQUIRE(module_start(0u, (void *)0) == 0);
+    REQUIRE(mock.leaf_calls == (uint32_t)KAI_ROW_COUNT);
+    REQUIRE(written_u32((uint32_t)KAI_REC_BUSCLOCK_RESTORE_FAILED) == 1u);
+    REQUIRE(written_u32((uint32_t)KAI_REC_UNLOAD_PERMITTED) == 1u);
+    REQUIRE(record.rows[2].busclock_restored_read !=
+            record.rows[2].busclock_before);
+    REQUIRE(record.rows[3].busclock_restored_read ==
+            record.rows[3].busclock_before);
+    REQUIRE(module_stop(0u, (void *)0) == 0);
+}
+
+static void test_busclock_constants_are_recorded(void)
+{
+    reset_mock();
+    REQUIRE(module_start(0u, (void *)0) == 0);
+    REQUIRE(written_u32((uint32_t)KAI_REC_SYSREG_BUSCLOCK_ADDR) == 0xBC100050u);
+    REQUIRE(written_u32((uint32_t)KAI_REC_BUSCLOCK_KIRK_BIT) ==
+            (uint32_t)KAI_BUSCLOCK_KIRK_BIT);
+    REQUIRE((uint32_t)KAI_BUSCLOCK_KIRK_BIT == (1u << 7));
+    REQUIRE(record.rows[0].busclock_before == mock.busclock_before);
+    REQUIRE(written_u32((uint32_t)KAI_REC_BUSCLOCK_RESTORE_FAILED) == 0u);
+}
+
 static void test_guard_patterns_are_distinct(void)
 {
     uint32_t seen[KAI_GUARD_KIND_COUNT * KAI_LINE_WORDS];
@@ -796,6 +843,8 @@ int main(void)
     test_open_failure_permits_unload();
     test_short_write_permits_unload();
     test_close_failure_permits_unload();
+    test_busclock_restore_failure_is_recorded_not_fatal();
+    test_busclock_constants_are_recorded();
     test_guard_patterns_are_distinct();
     printf("kirk async irq lifecycle: all checks passed\n");
     return 0;

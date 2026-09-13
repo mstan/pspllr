@@ -7,9 +7,10 @@ generated metadata, and :func:`analyze_leaf_words` is exported so that the
 mutation tests can re-run the same rules over deliberately corrupted copies of
 those real words.
 
-The central rule is MMIO address taint.  The leaf may materialize exactly two
-MMIO base constants, one per device, each with one ``lui`` into a register that
-is never written again.  Taint never propagates: a tainted register may appear
+The central rule is MMIO address taint.  The leaf may materialize exactly three
+MMIO base constants, one per device (KIRK, INTC bank 0, and the SYSCON
+bus-clock block), each with one ``lui`` into a register that is never written
+again.  Taint never propagates: a tainted register may appear
 only as the base register of a ``lw`` or ``sw``, and the effective address of
 every such access must be in the store or load whitelist.  Every other memory
 access must go through the pinned row pointer with an in-range offset.  There
@@ -62,7 +63,7 @@ EXPECTED_IMPORT_FLAGS = {
     "ModuleMgrForUser": 0x4001,
 }
 EXPECTED_MODULE_ATTRIBUTES = 0x1006
-EXPECTED_MODULE_VERSION = 0x0200
+EXPECTED_MODULE_VERSION = 0x0300
 
 REG_NAMES = (
     "zero", "at", "v0", "v1", "a0", "a1", "a2", "a3",
@@ -284,11 +285,15 @@ def _identify_registers(words):
 
     kirk_index, kirk_reg, _ = bases["KIRK"]
     intc_index, intc_reg, _ = bases["INTC"]
+    sysreg_index, sysreg_reg, _ = bases["SYSREG"]
+    if len({kirk_reg, intc_reg, sysreg_reg}) != 3:
+        raise InspectionError("two MMIO blocks share a base register")
     pinned = {
         "saved_ra": (ra_reg, 0),
         "row_pointer": (row_reg, 1),
         "kirk_base": (kirk_reg, kirk_index),
         "intc_base": (intc_reg, intc_index),
+        "sysreg_base": (sysreg_reg, sysreg_index),
     }
     registers = {name: value for name, (value, _) in pinned.items()}
     registers["latch"] = latch_reg
@@ -313,9 +318,11 @@ def _identify_registers(words):
         "row_reg": row_reg,
         "kirk_reg": kirk_reg,
         "intc_reg": intc_reg,
+        "sysreg_reg": sysreg_reg,
         "latch_reg": latch_reg,
         "kirk_index": kirk_index,
         "intc_index": intc_index,
+        "sysreg_index": sysreg_index,
         "suspend_index": suspend_index,
         "restore_index": restore_index,
         "latch_index": latch_index,
@@ -374,6 +381,7 @@ def _mmio_dataflow(words, registers):
     tainted = {
         registers["kirk_reg"]: BUILD.KIRK_BASE,
         registers["intc_reg"]: BUILD.INTC_BASE,
+        registers["sysreg_reg"]: BUILD.SYSREG_BASE,
     }
     row_reg = registers["row_reg"]
     stores = {}
@@ -469,6 +477,92 @@ def _check_latch_window(words, registers, stores, loads):
     return {"suspend_index": suspend, "restore_index": restore}
 
 
+def _check_busclock_window(stores, loads):
+    """Every KIRK access must sit inside the bus-clock enable window.
+
+    With the clock off, KIRK stores are inert and KIRK loads return latched
+    values, so an access outside the window is not a measurement.  The one
+    deliberate exception is the post-restore sample, which reads KIRK and INTC
+    once each after the clock has been put back - that is itself evidence about
+    what the latched values are, and it is pinned to exactly one sample block's
+    worth of loads so it cannot grow.
+    """
+    busclock = BUILD.BUSCLOCK_ADDR
+    clock_stores = stores.get(busclock, ())
+    if len(clock_stores) != 2:
+        raise InspectionError(
+            f"expected 2 bus-clock stores, found {len(clock_stores)}"
+        )
+    enable_index, restore_index = clock_stores
+
+    kirk_accesses = [
+        index
+        for address, indexes in list(stores.items()) + list(loads.items())
+        if BUILD.KIRK_BASE <= address < BUILD.KIRK_BASE + 0x1000
+        for index in indexes
+    ]
+    intc_loads = [
+        index
+        for address, indexes in loads.items()
+        if BUILD.INTC_BASE <= address < BUILD.INTC_BASE + 0x1000
+        for index in indexes
+    ]
+    if not kirk_accesses or not intc_loads:
+        raise InspectionError("the leaf makes no KIRK or no INTC access")
+
+    if min(kirk_accesses) < enable_index:
+        raise InspectionError(
+            "a KIRK access happens before the bus clock is enabled"
+        )
+    if min(intc_loads) < enable_index:
+        raise InspectionError(
+            "an INTC read happens before the bus clock is enabled"
+        )
+
+    kirk_stores_after = [
+        index
+        for address, indexes in stores.items()
+        if BUILD.KIRK_BASE <= address < BUILD.KIRK_BASE + 0x1000
+        for index in indexes
+        if index > restore_index
+    ]
+    if kirk_stores_after:
+        raise InspectionError(
+            f"{len(kirk_stores_after)} KIRK stores happen after the bus clock is restored"
+        )
+
+    kirk_loads_after = [index for index in kirk_accesses if index > restore_index]
+    intc_loads_after = [index for index in intc_loads if index > restore_index]
+    if len(kirk_loads_after) != 2 or len(intc_loads_after) != 2:
+        raise InspectionError(
+            "exactly one sample block may read KIRK and INTC after the bus "
+            f"clock is restored; found {len(kirk_loads_after)} KIRK and "
+            f"{len(intc_loads_after)} INTC reads"
+        )
+    clock_loads = loads.get(busclock, ())
+    if len(clock_loads) != 3:
+        raise InspectionError(
+            f"expected 3 bus-clock reads, found {len(clock_loads)}"
+        )
+    save_index, enable_readback, restore_readback = clock_loads
+    if not save_index < enable_index < enable_readback < restore_index < restore_readback:
+        raise InspectionError(
+            "the bus-clock sequence is not save, enable, read back, restore, read back "
+            f"(indexes {save_index}, {enable_index}, {enable_readback}, "
+            f"{restore_index}, {restore_readback})"
+        )
+    return {
+        "save_read_index": save_index,
+        "enable_store_index": enable_index,
+        "enable_readback_index": enable_readback,
+        "restore_store_index": restore_index,
+        "restore_readback_index": restore_readback,
+        "kirk_accesses_inside": len(kirk_accesses) - len(kirk_loads_after),
+        "kirk_loads_after_restore": len(kirk_loads_after),
+        "intc_loads_after_restore": len(intc_loads_after),
+    }
+
+
 def _check_terminator(words, registers):
     jr_indexes = [
         index
@@ -537,6 +631,7 @@ def analyze_leaf_words(words):
     registers = _identify_registers(words)
     stores, loads = _mmio_dataflow(words, registers)
     window = _check_latch_window(words, registers, stores, loads)
+    busclock = _check_busclock_window(stores, loads)
     _check_terminator(words, registers)
     counts = _check_word_counts(words)
 
@@ -547,9 +642,11 @@ def analyze_leaf_words(words):
             "row_pointer": reg(registers["row_reg"]),
             "kirk_base": reg(registers["kirk_reg"]),
             "intc_base": reg(registers["intc_reg"]),
+            "sysreg_base": reg(registers["sysreg_reg"]),
             "entry_latch": reg(registers["latch_reg"]),
         },
         "latch_window": window,
+        "busclock_window": busclock,
         "mmio_stores": {
             f"0x{address:08X}": {
                 "name": BUILD.MMIO_STORE_WHITELIST[address][0],
@@ -860,7 +957,7 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
         )
 
     return {
-        "schema": "psprecomp.kirk-async-irq-probe.static-inspection.v2",
+        "schema": "psprecomp.kirk-async-irq-probe.static-inspection.v3",
         "probe_id": BUILD.PROBE_ID,
         "review_status": "static_inspection_passed_not_executed",
         "hardware_status": "never_run_on_hardware",
@@ -891,6 +988,8 @@ def inspect(elf_path, prx_path, manifest_path, profile_path, sources):
             "cache_operations": 0,
             "ll_sc_anywhere": False,
             "all_mmio_inside_suspended_latch_window": True,
+            "all_kirk_access_inside_busclock_window": True,
+            "busclock_restored_to_the_observed_value": True,
             "module_wide_mmio_accesses": [
                 {"site": site, "kind": kind, "address": f"0x{address:08X}"}
                 for site, kind, address in elf_sites

@@ -70,6 +70,8 @@ RECORD_SCALARS = (
     ("kirk_base", "KAI_REC_KIRK_BASE", False),
     ("intc_base", "KAI_REC_INTC_BASE", False),
     ("kirk_irq_bit", "KAI_REC_KIRK_IRQ_BIT", False),
+    ("sysreg_busclock_addr", "KAI_REC_SYSREG_BUSCLOCK_ADDR", False),
+    ("busclock_kirk_bit", "KAI_REC_BUSCLOCK_KIRK_BIT", False),
     ("expected_config", "KAI_REC_EXPECTED_CONFIG", False),
     ("leaf_start", "KAI_REC_LEAF_START", False),
     ("leaf_end", "KAI_REC_LEAF_END", False),
@@ -83,6 +85,7 @@ RECORD_SCALARS = (
     ("kirk_left_non_idle", "KAI_REC_KIRK_LEFT_NON_IDLE", False),
     ("pending_left_set", "KAI_REC_PENDING_LEFT_SET", False),
     ("guard_failed", "KAI_REC_GUARD_FAILED", False),
+    ("busclock_restore_failed", "KAI_REC_BUSCLOCK_RESTORE_FAILED", False),
     ("host_io_skipped", "KAI_REC_HOST_IO_SKIPPED", False),
     ("output_open_attempted", "KAI_REC_OUTPUT_OPEN_ATTEMPTED", False),
     ("output_open_result", "KAI_REC_OUTPUT_OPEN_RESULT", True),
@@ -94,7 +97,7 @@ PLAIN_RECORD_FIELDS = {
     "completed_rows", "fatal_stage", "fatal_row", "restore_failed",
     "kirk_left_non_idle", "pending_left_set", "guard_failed", "host_io_skipped",
     "output_open_attempted", "unload_permitted", "input_bytes",
-    "input_total_bytes", "kirk_command",
+    "input_total_bytes", "kirk_command", "busclock_restore_failed",
 }
 
 ROW_SCALARS = (
@@ -103,6 +106,7 @@ ROW_SCALARS = (
     "ack_fixed_enable", "ack_fixed_value", "ack_status_enable",
     "poll_loop_budget", "poll_count_budget", "expected_config",
     "entry_latch", "disabled_latch", "restored_latch", "config",
+    "busclock_before", "busclock_enabled_read", "busclock_restored_read",
     "precheck_status_1c", "precheck_intc_raw", "precheck_intc_masked",
     "count_before_start", "count_after_start", "count_at_poll_exit", "count_delta",
     "poll_iterations", "poll_exit_reason", "status_at_poll_exit",
@@ -159,6 +163,8 @@ HYPOTHESIS_ANOMALIES = {
     "h11_samples_consistent": "samples_inconsistent_with_scalars",
     "h12_count_fences_consistent": "count_fences_inconsistent",
     "h15_completion_evidence_sufficient": "completion_evidence_insufficient",
+    "h16_precheck_taken_with_clock_on": "precheck_taken_without_the_bus_clock",
+    "h17_busclock_restored": "bus_clock_not_restored_to_its_observed_value",
 }
 RECORD_HYPOTHESES = ("h13_repetitions_agree",)
 
@@ -231,7 +237,7 @@ def reject_output_alias(raw_path, manifest_path, output_path):
 
 def failure_envelope(data, error):
     envelope = {
-        "schema": "psprecomp.kirk-async-irq-probe.normalization-failure.v2",
+        "schema": "psprecomp.kirk-async-irq-probe.normalization-failure.v3",
         "probe_id": BUILD.PROBE_ID,
         "normalization_status": "rejected",
         "error": str(error),
@@ -468,6 +474,25 @@ def evaluate_row(row, index, expected_sha1):
         or digest_backed
     )
 
+    # h16: KIRK's register block is inert without its bus clock, so every
+    # precondition read and every later observation must have been taken with
+    # the clock enabled.  The leaf's instruction order is what guarantees this
+    # and the static inspector checks it; here the runtime evidence is that the
+    # enable stage was reached and the readback really carried the bit.
+    busclock_bit = LAYOUT["KAI_BUSCLOCK_KIRK_BIT"]
+    hypotheses["h16_precheck_taken_with_clock_on"] = bool(
+        (stage & LAYOUT["KAI_STAGE_BUSCLOCK_ENABLED"]) != 0
+        and (row["busclock_enabled_read"] & busclock_bit) == busclock_bit
+        and (stage & LAYOUT["KAI_STAGE_PRECONDITIONS_OK"]) != 0
+    )
+
+    # h17: the mask is put back to the exact value observed at entry, not
+    # cleared.  If it arrived enabled, it is left enabled.
+    hypotheses["h17_busclock_restored"] = bool(
+        (stage & LAYOUT["KAI_STAGE_BUSCLOCK_RESTORED"]) != 0
+        and row["busclock_restored_read"] == row["busclock_before"]
+    )
+
     for key, passed in hypotheses.items():
         if key in REPORTED_ONLY_HYPOTHESES:
             continue
@@ -514,6 +539,15 @@ def evaluate_row(row, index, expected_sha1):
         ),
         "final_state_safe": bool(
             row["stage_flags"] & LAYOUT["KAI_STAGE_SAFE_STATE_VERIFIED"]
+        ),
+        "bus_clock_was_already_on_at_entry": bool(
+            row["busclock_before"] & LAYOUT["KAI_BUSCLOCK_KIRK_BIT"]
+        ),
+        "bus_clock_enabled_by_this_row": bool(
+            row["stage_flags"] & LAYOUT["KAI_STAGE_BUSCLOCK_ENABLED"]
+        ),
+        "bus_clock_restored": bool(
+            row["stage_flags"] & LAYOUT["KAI_STAGE_BUSCLOCK_RESTORED"]
         ),
     }
 
@@ -817,6 +851,33 @@ def derive_findings(rows, row_valid, row_timing):
             "assertion": assertion_view(polled),
             "acknowledge": ack_finding(polled, "complete", "ack_status", "status_read_back"),
         },
+        "bus_clock": {
+            "question": "What did the SYSCON bus-clock mask at 0xBC100050 hold "
+                        "before this module touched it, and did enabling "
+                        "KIRK_BUS_CLOCK change what 0xBDE0001C reads?",
+            "rows_valid": all(row_valid),
+            "register": hx(LAYOUT["KAI_SYSREG_BASE"] + LAYOUT["KAI_SYSREG_OFF_BUSCLOCK"]),
+            "kirk_bit": hx(LAYOUT["KAI_BUSCLOCK_KIRK_BIT"]),
+            "rows": [
+                {
+                    "row_index": index,
+                    "before": hx(row["busclock_before"]),
+                    "kirk_clock_already_on": bool(
+                        row["busclock_before"] & LAYOUT["KAI_BUSCLOCK_KIRK_BIT"]
+                    ),
+                    "enabled_readback": hx(row["busclock_enabled_read"]),
+                    "restored_readback": hx(row["busclock_restored_read"]),
+                    "restored_exactly": row["busclock_restored_read"]
+                    == row["busclock_before"],
+                    "first_status_1c_with_clock_on": hx(row["precheck_status_1c"]),
+                    "status_1c_after_restore": hx(
+                        sample_of(row, "restored")["status_1c"]
+                    )
+                    if slot_taken(row, "restored") else None,
+                }
+                for index, row in enumerate(rows)
+            ],
+        },
         "latency_count_deltas": {
             "units": "CP0 Count ticks between the fence after the 0x0C=1 store and "
                      "the fence at poll exit",
@@ -965,6 +1026,14 @@ def parse_record(data, manifest=None):
         anomalies.append("record.pending_left_set")
     if scalars["guard_failed"] != 0:
         anomalies.append("record.guard_failed")
+    if scalars["busclock_restore_failed"] != 0:
+        anomalies.append("record.busclock_restore_failed")
+    if scalars["sysreg_busclock_addr"] != (
+        LAYOUT["KAI_SYSREG_BASE"] + LAYOUT["KAI_SYSREG_OFF_BUSCLOCK"]
+    ):
+        anomalies.append("record.sysreg_busclock_addr_mismatch")
+    if scalars["busclock_kirk_bit"] != LAYOUT["KAI_BUSCLOCK_KIRK_BIT"]:
+        anomalies.append("record.busclock_kirk_bit_mismatch")
     if scalars["host_io_skipped"] != 0:
         anomalies.append("record.host_io_skipped")
     if scalars["unload_permitted"] != 1:
@@ -1038,7 +1107,7 @@ def parse_record(data, manifest=None):
     )
 
     return {
-        "schema": "psprecomp.kirk-async-irq-probe.normalized.v2",
+        "schema": "psprecomp.kirk-async-irq-probe.normalized.v3",
         "probe_id": BUILD.PROBE_ID,
         "raw_sha256": hashlib.sha256(data).hexdigest(),
         "raw_size": len(data),

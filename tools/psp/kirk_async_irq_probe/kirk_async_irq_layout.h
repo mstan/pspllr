@@ -56,6 +56,30 @@
 #define KAI_KIRK_IRQ                24
 #define KAI_KIRK_IRQ_BIT            0x01000000
 
+/* SYSCON bus-clock mask.  KIRK's register block is inert unless its bus clock
+ * is running: every exported memlmd wrapper brackets its command with
+ * `sub_00001498(128, 1)` / `sub_00001498(128, 0)` (memlmd.c:2345, :2358,
+ * :2371, :2384), and sub_00001498 (memlmd.c:1791-1799) is
+ * `*(0xBC100050) |= arg0` / `&= ~arg0` under
+ * sceKernelCpuSuspendIntr/ResumeIntrWithSync.  memlmd_02.c:29-34 names the
+ * register SYSCONF_GET/SET_BUS_CLOCK_MASK and the bit KIRK_BUS_CLOCK (1 << 7),
+ * and wraps the pair as BusClock(KIRK_BUS_CLOCK, BUS_ENABLE/BUS_DISABLE)
+ * (memlmd_02.c:872-887, called at :908, :913, :924, :946).  BusClock returns
+ * the mask it read, which is the save-and-restore idiom this probe follows.
+ *
+ * Measured: HW-KIRK-ASYNC v2 (record sha256
+ * ad451236c980c41b4a17ac2d82e8e8fe0fa1be5541f3a4eecdfbdc07df0a5003) ran all
+ * twelve rows to completion with the clock left alone and KIRK did nothing at
+ * all - 0xBDE0001C read 0x01 in every sample including `started`, 0xBDE00014
+ * read 0x01 (KIRK_NOT_ENABLED, kirk-rom.c:183), the poll exited at iteration
+ * 0, the destination kept its poison and bit 24 never asserted.  At a PSPLink
+ * idle prompt the KIRK bus clock is off, so KIRK register writes are inert and
+ * reads return latched values. */
+#define KAI_SYSREG_BASE             0xBC100000
+#define KAI_SYSREG_BASE_HI          0xBC10
+#define KAI_SYSREG_OFF_BUSCLOCK     0x50
+#define KAI_BUSCLOCK_KIRK_BIT       0x80
+
 /* KIRK command 11 (0x0B) - SHA-1 of an input block.  refs/uofw/src/kirk/
  * kirk-rom.c:2287-2311: a 4-byte data-length header at the source address
  * followed by the data at source+4; the 0x14-byte digest is written to the
@@ -206,47 +230,50 @@
 #define KAI_ROW_DISABLED_LATCH          0x044
 #define KAI_ROW_RESTORED_LATCH          0x048
 #define KAI_ROW_CONFIG                  0x04C
-#define KAI_ROW_PRECHECK_STATUS_1C      0x050
-#define KAI_ROW_PRECHECK_INTC_RAW       0x054
-#define KAI_ROW_PRECHECK_INTC_MASKED    0x058
-#define KAI_ROW_COUNT_BEFORE_START      0x05C
-#define KAI_ROW_COUNT_AFTER_START       0x060
-#define KAI_ROW_COUNT_AT_POLL_EXIT      0x064
-#define KAI_ROW_COUNT_DELTA             0x068
-#define KAI_ROW_POLL_ITERATIONS         0x06C
-#define KAI_ROW_POLL_EXIT_REASON        0x070
-#define KAI_ROW_STATUS_AT_POLL_EXIT     0x074
-#define KAI_ROW_RESULT_AT_POLL_EXIT     0x078
-#define KAI_ROW_ACK_FIXED_WRITTEN       0x07C
-#define KAI_ROW_ACK_STATUS_WRITTEN      0x080
-#define KAI_ROW_ACK_STATUS_VALUE        0x084
-#define KAI_ROW_END_ASYNC_WRITTEN       0x088
-#define KAI_ROW_RECOVERY_ACK_USED       0x08C
-#define KAI_ROW_RECOVERY_ACK_VALUE      0x090
-#define KAI_ROW_FINAL_STATUS_1C         0x094
-#define KAI_ROW_FINAL_INTC_RAW          0x098
-#define KAI_ROW_FINAL_INTC_MASKED       0x09C
-#define KAI_ROW_STAGE_FLAGS             0x0A0
-#define KAI_ROW_OBSERVATION_FLAGS       0x0A4
-#define KAI_ROW_FATAL_STAGE             0x0A8
-#define KAI_ROW_SAMPLE_VALID_MASK       0x0AC
+#define KAI_ROW_BUSCLOCK_BEFORE         0x050
+#define KAI_ROW_BUSCLOCK_ENABLED_READ   0x054
+#define KAI_ROW_BUSCLOCK_RESTORED_READ  0x058
+#define KAI_ROW_PRECHECK_STATUS_1C      0x05C
+#define KAI_ROW_PRECHECK_INTC_RAW       0x060
+#define KAI_ROW_PRECHECK_INTC_MASKED    0x064
+#define KAI_ROW_COUNT_BEFORE_START      0x068
+#define KAI_ROW_COUNT_AFTER_START       0x06C
+#define KAI_ROW_COUNT_AT_POLL_EXIT      0x070
+#define KAI_ROW_COUNT_DELTA             0x074
+#define KAI_ROW_POLL_ITERATIONS         0x078
+#define KAI_ROW_POLL_EXIT_REASON        0x07C
+#define KAI_ROW_STATUS_AT_POLL_EXIT     0x080
+#define KAI_ROW_RESULT_AT_POLL_EXIT     0x084
+#define KAI_ROW_ACK_FIXED_WRITTEN       0x088
+#define KAI_ROW_ACK_STATUS_WRITTEN      0x08C
+#define KAI_ROW_ACK_STATUS_VALUE        0x090
+#define KAI_ROW_END_ASYNC_WRITTEN       0x094
+#define KAI_ROW_RECOVERY_ACK_USED       0x098
+#define KAI_ROW_RECOVERY_ACK_VALUE      0x09C
+#define KAI_ROW_FINAL_STATUS_1C         0x0A0
+#define KAI_ROW_FINAL_INTC_RAW          0x0A4
+#define KAI_ROW_FINAL_INTC_MASKED       0x0A8
+#define KAI_ROW_STAGE_FLAGS             0x0AC
+#define KAI_ROW_OBSERVATION_FLAGS       0x0B0
+#define KAI_ROW_FATAL_STAGE             0x0B4
+#define KAI_ROW_SAMPLE_VALID_MASK       0x0B8
 
 /* Written by the C module after the leaf returns. */
-#define KAI_ROW_HOST_LEAF_CALLED        0x0B0
-#define KAI_ROW_HOST_RESTORE_OK         0x0B4
-#define KAI_ROW_HOST_GUARD_OK           0x0B8
-#define KAI_ROW_HOST_DIGEST_OK          0x0BC
-#define KAI_ROW_HOST_RESERVED0          0x0C0
-#define KAI_ROW_HOST_RESERVED1          0x0C4
+#define KAI_ROW_HOST_LEAF_CALLED        0x0BC
+#define KAI_ROW_HOST_RESTORE_OK         0x0C0
+#define KAI_ROW_HOST_GUARD_OK           0x0C4
+#define KAI_ROW_HOST_DIGEST_OK          0x0C8
+#define KAI_ROW_HOST_RESERVED0          0x0CC
+#define KAI_ROW_HOST_RESERVED1          0x0D0
 
 /* Arrays. */
-#define KAI_ROW_SAMPLES                 0x0C8
-#define KAI_ROW_DEST_LINE               0x1E8
-#define KAI_ROW_GUARD_SRC_PRE           0x228
-#define KAI_ROW_GUARD_SRC_POST          0x268
-#define KAI_ROW_GUARD_DST_PRE           0x2A8
-#define KAI_ROW_GUARD_DST_POST          0x2E8
-#define KAI_ROW_SIZE                    0x328
+#define KAI_ROW_SAMPLES                 0x0D4
+#define KAI_ROW_DEST_LINE               0x1F4
+#define KAI_ROW_GUARD_SRC_PRE           0x234
+#define KAI_ROW_GUARD_SRC_POST          0x274
+#define KAI_ROW_GUARD_DST_PRE           0x2B4
+#define KAI_ROW_GUARD_DST_POST          0x2F4
+#define KAI_ROW_SIZE                    0x334
 
 /* --------------------------------------------------------- record layout */
 
@@ -276,35 +303,38 @@
 #define KAI_REC_KIRK_BASE               0x10C
 #define KAI_REC_INTC_BASE               0x110
 #define KAI_REC_KIRK_IRQ_BIT            0x114
-#define KAI_REC_EXPECTED_CONFIG         0x118
-#define KAI_REC_EXPECTED_SHA1           0x11C
+#define KAI_REC_SYSREG_BUSCLOCK_ADDR    0x118
+#define KAI_REC_BUSCLOCK_KIRK_BIT       0x11C
+#define KAI_REC_EXPECTED_CONFIG         0x120
+#define KAI_REC_EXPECTED_SHA1           0x124
 #define KAI_REC_EXPECTED_SHA1_BYTES     20
-#define KAI_REC_LEAF_START              0x130
-#define KAI_REC_LEAF_END                0x134
-#define KAI_REC_ROW_COUNT               0x138
-#define KAI_REC_ROW_SIZE                0x13C
-#define KAI_REC_REPEAT_COUNT            0x140
-#define KAI_REC_COMPLETED_ROWS          0x144
-#define KAI_REC_FATAL_STAGE             0x148
-#define KAI_REC_FATAL_ROW               0x14C
-#define KAI_REC_RESTORE_FAILED          0x150
-#define KAI_REC_KIRK_LEFT_NON_IDLE      0x154
-#define KAI_REC_PENDING_LEFT_SET        0x158
-#define KAI_REC_GUARD_FAILED            0x15C
-#define KAI_REC_HOST_IO_SKIPPED         0x160
-#define KAI_REC_OUTPUT_OPEN_ATTEMPTED   0x164
-#define KAI_REC_OUTPUT_OPEN_RESULT      0x168
-#define KAI_REC_UNLOAD_PERMITTED        0x16C
-#define KAI_REC_RESERVED                0x170
-#define KAI_REC_RESERVED_WORDS          25
-#define KAI_REC_ROWS                    0x1D4
-#define KAI_REC_STRUCTURAL_CHECKSUM     0x27B4
-#define KAI_REC_RECORD_SIZE             0x27B8
-#define KAI_REC_END_MAGIC               0x27BC
-#define KAI_REC_SIZE                    0x27C0
+#define KAI_REC_LEAF_START              0x138
+#define KAI_REC_LEAF_END                0x13C
+#define KAI_REC_ROW_COUNT               0x140
+#define KAI_REC_ROW_SIZE                0x144
+#define KAI_REC_REPEAT_COUNT            0x148
+#define KAI_REC_COMPLETED_ROWS          0x14C
+#define KAI_REC_FATAL_STAGE             0x150
+#define KAI_REC_FATAL_ROW               0x154
+#define KAI_REC_RESTORE_FAILED          0x158
+#define KAI_REC_KIRK_LEFT_NON_IDLE      0x15C
+#define KAI_REC_PENDING_LEFT_SET        0x160
+#define KAI_REC_GUARD_FAILED            0x164
+#define KAI_REC_BUSCLOCK_RESTORE_FAILED 0x168
+#define KAI_REC_HOST_IO_SKIPPED         0x16C
+#define KAI_REC_OUTPUT_OPEN_ATTEMPTED   0x170
+#define KAI_REC_OUTPUT_OPEN_RESULT      0x174
+#define KAI_REC_UNLOAD_PERMITTED        0x178
+#define KAI_REC_RESERVED                0x17C
+#define KAI_REC_RESERVED_WORDS          18
+#define KAI_REC_ROWS                    0x1C4
+#define KAI_REC_STRUCTURAL_CHECKSUM     0x2834
+#define KAI_REC_RECORD_SIZE             0x2838
+#define KAI_REC_END_MAGIC               0x283C
+#define KAI_REC_SIZE                    0x2840
 
-#define KAI_RECORD_END_MAGIC            0x324B4149
-#define KAI_SCHEMA_VERSION              2
+#define KAI_RECORD_END_MAGIC            0x334B4149
+#define KAI_SCHEMA_VERSION              3
 
 /* ---------------------------------------------------------- status codes */
 
@@ -320,6 +350,10 @@
 /* "not idle" is evaluated against KAI_STATUS_IDLE_MASK, not against zero. */
 #define KAI_FATAL_KIRK_NOT_IDLE         7
 #define KAI_FATAL_PENDING_LEFT_SET      8
+/* Bus-clock stages 9 and 10 bracket everything else: 9 happens before any KIRK
+ * access at all, 10 in the restore block. */
+#define KAI_FATAL_BUSCLOCK_ENABLE       9
+#define KAI_FATAL_BUSCLOCK_RESTORE      10
 
 /* Host-side fatal stages (recorded in KAI_REC_FATAL_STAGE). */
 #define KAI_HOST_FATAL_MODULE_UID       0x10
@@ -349,12 +383,14 @@
 #define KAI_STAGE_RESTORED              0x00008000
 #define KAI_STAGE_RESTORED_SAMPLED      0x00010000
 #define KAI_STAGE_SAFE_STATE_VERIFIED   0x00020000
+#define KAI_STAGE_BUSCLOCK_ENABLED      0x00040000
+#define KAI_STAGE_BUSCLOCK_RESTORED     0x00080000
 /* Stages every complete row must reach.  KAI_STAGE_IDLE_VERIFIED is NOT one
  * of them: it is the strict observation "status read back as exactly 0", which
  * hardware shows is not the quiescent state.  KAI_STAGE_SAFE_STATE_VERIFIED is
  * the safety gate and masks with KAI_STATUS_IDLE_MASK. */
-#define KAI_STAGE_REQUIRED              0x0003A1DF
-#define KAI_STAGE_ALL                   0x0003FFFF
+#define KAI_STAGE_REQUIRED              0x000FA1DF
+#define KAI_STAGE_ALL                   0x000FFFFF
 
 /* Informational observations (recorded in KAI_ROW_OBSERVATION_FLAGS). */
 #define KAI_OBS_ARM_WRITTEN             0x00000001

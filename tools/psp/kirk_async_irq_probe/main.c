@@ -68,9 +68,9 @@ extern const unsigned char psprecomp_kirk_async_irq_leaf_start[];
 extern const unsigned char psprecomp_kirk_async_irq_leaf_end[];
 
 PSP_MODULE_INFO("pspkirkasyncirq",
-                PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD | PSP_MODULE_SINGLE_START, 2, 0);
+                PSP_MODULE_KERNEL | PSP_MODULE_SINGLE_LOAD | PSP_MODULE_SINGLE_START, 3, 0);
 
-#define KAI_OUTPUT_PATH "host0:/psprecomp_kirk_async_irq_v2.bin"
+#define KAI_OUTPUT_PATH "host0:/psprecomp_kirk_async_irq_v3.bin"
 #define KAI_MODULE_STOP_REFUSE ((int)-1)
 #define KAI_RESULT_UNATTEMPTED ((int32_t)0x80000000)
 
@@ -96,6 +96,9 @@ typedef struct KirkAsyncIrqRow {
     uint32_t disabled_latch;
     uint32_t restored_latch;
     uint32_t config;
+    uint32_t busclock_before;
+    uint32_t busclock_enabled_read;
+    uint32_t busclock_restored_read;
     uint32_t precheck_status_1c;
     uint32_t precheck_intc_raw;
     uint32_t precheck_intc_masked;
@@ -162,6 +165,8 @@ typedef struct KirkAsyncIrqRecord {
     uint32_t kirk_base;
     uint32_t intc_base;
     uint32_t kirk_irq_bit;
+    uint32_t sysreg_busclock_addr;
+    uint32_t busclock_kirk_bit;
     uint32_t expected_config;
     unsigned char expected_sha1[KAI_REC_EXPECTED_SHA1_BYTES];
     uint32_t leaf_start;
@@ -176,6 +181,7 @@ typedef struct KirkAsyncIrqRecord {
     uint32_t kirk_left_non_idle;
     uint32_t pending_left_set;
     uint32_t guard_failed;
+    uint32_t busclock_restore_failed;
     uint32_t host_io_skipped;
     uint32_t output_open_attempted;
     int32_t output_open_result;
@@ -217,6 +223,9 @@ KAI_ASSERT_ROW(entry_latch, KAI_ROW_ENTRY_LATCH);
 KAI_ASSERT_ROW(disabled_latch, KAI_ROW_DISABLED_LATCH);
 KAI_ASSERT_ROW(restored_latch, KAI_ROW_RESTORED_LATCH);
 KAI_ASSERT_ROW(config, KAI_ROW_CONFIG);
+KAI_ASSERT_ROW(busclock_before, KAI_ROW_BUSCLOCK_BEFORE);
+KAI_ASSERT_ROW(busclock_enabled_read, KAI_ROW_BUSCLOCK_ENABLED_READ);
+KAI_ASSERT_ROW(busclock_restored_read, KAI_ROW_BUSCLOCK_RESTORED_READ);
 KAI_ASSERT_ROW(precheck_status_1c, KAI_ROW_PRECHECK_STATUS_1C);
 KAI_ASSERT_ROW(precheck_intc_raw, KAI_ROW_PRECHECK_INTC_RAW);
 KAI_ASSERT_ROW(precheck_intc_masked, KAI_ROW_PRECHECK_INTC_MASKED);
@@ -279,6 +288,8 @@ KAI_ASSERT_REC(kirk_command, KAI_REC_KIRK_COMMAND);
 KAI_ASSERT_REC(kirk_base, KAI_REC_KIRK_BASE);
 KAI_ASSERT_REC(intc_base, KAI_REC_INTC_BASE);
 KAI_ASSERT_REC(kirk_irq_bit, KAI_REC_KIRK_IRQ_BIT);
+KAI_ASSERT_REC(sysreg_busclock_addr, KAI_REC_SYSREG_BUSCLOCK_ADDR);
+KAI_ASSERT_REC(busclock_kirk_bit, KAI_REC_BUSCLOCK_KIRK_BIT);
 KAI_ASSERT_REC(expected_config, KAI_REC_EXPECTED_CONFIG);
 KAI_ASSERT_REC(expected_sha1, KAI_REC_EXPECTED_SHA1);
 KAI_ASSERT_REC(leaf_start, KAI_REC_LEAF_START);
@@ -293,6 +304,7 @@ KAI_ASSERT_REC(restore_failed, KAI_REC_RESTORE_FAILED);
 KAI_ASSERT_REC(kirk_left_non_idle, KAI_REC_KIRK_LEFT_NON_IDLE);
 KAI_ASSERT_REC(pending_left_set, KAI_REC_PENDING_LEFT_SET);
 KAI_ASSERT_REC(guard_failed, KAI_REC_GUARD_FAILED);
+KAI_ASSERT_REC(busclock_restore_failed, KAI_REC_BUSCLOCK_RESTORE_FAILED);
 KAI_ASSERT_REC(host_io_skipped, KAI_REC_HOST_IO_SKIPPED);
 KAI_ASSERT_REC(output_open_attempted, KAI_REC_OUTPUT_OPEN_ATTEMPTED);
 KAI_ASSERT_REC(output_open_result, KAI_REC_OUTPUT_OPEN_RESULT);
@@ -367,6 +379,7 @@ static volatile unsigned char *buffer_k1;
 static volatile uint32_t lifetime_restore_failed;
 static volatile uint32_t lifetime_host_io_skipped;
 static volatile uint32_t lifetime_kirk_left_non_idle;
+static volatile uint32_t lifetime_busclock_restore_failed;
 static volatile uint32_t lifetime_pending_left_set;
 static volatile uint32_t lifetime_output_failed;
 static volatile int32_t lifetime_output_result;
@@ -632,7 +645,7 @@ static int32_t write_record(void)
 static void initialize_record(uint32_t record_address, uint32_t buffer_address)
 {
     static const unsigned char magic[KAI_REC_MAGIC_BYTES] = {
-        'P', 'S', 'P', 'K', 'A', 'I', '0', '2'};
+        'P', 'S', 'P', 'K', 'A', 'I', '0', '3'};
     static const unsigned char source_hash[KAI_REC_DIGEST_BYTES + 1] =
         PSPRECOMP_KIRK_ASYNC_IRQ_SOURCE_BUNDLE_SHA256;
     static const unsigned char sequence_hash[KAI_REC_DIGEST_BYTES + 1] =
@@ -667,6 +680,8 @@ static void initialize_record(uint32_t record_address, uint32_t buffer_address)
     rec->kirk_base = (uint32_t)KAI_KIRK_BASE;
     rec->intc_base = (uint32_t)KAI_INTC_BASE;
     rec->kirk_irq_bit = (uint32_t)KAI_KIRK_IRQ_BIT;
+    rec->sysreg_busclock_addr = (uint32_t)KAI_SYSREG_BASE + (uint32_t)KAI_SYSREG_OFF_BUSCLOCK;
+    rec->busclock_kirk_bit = (uint32_t)KAI_BUSCLOCK_KIRK_BIT;
     rec->expected_config = (uint32_t)KAI_EXPECTED_CONFIG;
     rec->leaf_start = KAI_ADDRESS_OF(psprecomp_kirk_async_irq_leaf_start);
     rec->leaf_end = KAI_ADDRESS_OF(psprecomp_kirk_async_irq_leaf_end);
@@ -735,6 +750,7 @@ int module_start(SceSize args, void *argp)
     lifetime_host_io_skipped = 0u;
     lifetime_kirk_left_non_idle = 0u;
     lifetime_pending_left_set = 0u;
+    lifetime_busclock_restore_failed = 0u;
     lifetime_output_failed = 0u;
     lifetime_output_result = KAI_RESULT_UNATTEMPTED;
     lifetime_unload_permitted = 0u;
@@ -834,6 +850,17 @@ int module_start(SceSize args, void *argp)
                 lifetime_pending_left_set = 1u;
                 rec->pending_left_set = 1u;
             }
+        }
+
+        /* An unrestored bus-clock mask is recorded and blocks the normalizer's
+         * claim, but it does not refuse unload: leaving KIRK's clock running is
+         * a state the firmware itself leaves behind (memlmd_02.c:946, StopSys
+         * calls BusClock(KIRK_BUS_CLOCK, BUS_ENABLE)), so it is a deviation to
+         * report, not a hazard to strand the module over. */
+        if ((row->stage_flags & (uint32_t)KAI_STAGE_BUSCLOCK_ENABLED) != 0u &&
+            (row->stage_flags & (uint32_t)KAI_STAGE_BUSCLOCK_RESTORED) == 0u) {
+            lifetime_busclock_restore_failed = 1u;
+            rec->busclock_restore_failed = 1u;
         }
 
         if (row->host_guard_ok == 0u) {

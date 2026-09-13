@@ -16,13 +16,13 @@ import re
 HERE = pathlib.Path(__file__).resolve().parent
 LAYOUT_HEADER = HERE / "kirk_async_irq_layout.h"
 
-SCHEMA = "psprecomp.kirk-async-irq-probe.manifest.v2"
-PROBE_ID = "psprecomp-kirk-async-irq-v2"
-PAYLOAD_VERSION = "2"
-PAYLOAD_VERSION_NUMBER = 2
-OUTPUT_PATH = "host0:/psprecomp_kirk_async_irq_v2.bin"
+SCHEMA = "psprecomp.kirk-async-irq-probe.manifest.v3"
+PROBE_ID = "psprecomp-kirk-async-irq-v3"
+PAYLOAD_VERSION = "3"
+PAYLOAD_VERSION_NUMBER = 3
+OUTPUT_PATH = "host0:/psprecomp_kirk_async_irq_v3.bin"
 MODULE_NAME = b"pspkirkasyncirq"
-RECORD_MAGIC = b"PSPKAI02"
+RECORD_MAGIC = b"PSPKAI03"
 LEAF_SYMBOL = "psprecomp_kirk_async_irq_leaf"
 
 _DEFINE = re.compile(r"^#define\s+(KAI_[A-Z0-9_]+)\s+(0[xX][0-9A-Fa-f]+|\d+)\s*$")
@@ -53,6 +53,8 @@ SCHEMA_VERSION = LAYOUT["KAI_SCHEMA_VERSION"]
 
 KIRK_BASE = LAYOUT["KAI_KIRK_BASE"]
 INTC_BASE = LAYOUT["KAI_INTC_BASE"]
+SYSREG_BASE = LAYOUT["KAI_SYSREG_BASE"]
+BUSCLOCK_ADDR = SYSREG_BASE + LAYOUT["KAI_SYSREG_OFF_BUSCLOCK"]
 
 # The complete MMIO contract of the leaf: address -> (name, exact occurrence
 # count in the linked leaf).  Anything outside these two tables - a different
@@ -70,6 +72,8 @@ MMIO_STORE_WHITELIST = {
         ("KIRK_SET_END_PROCESSING_PATTERN", 3),
     KIRK_BASE + LAYOUT["KAI_KIRK_OFF_SOURCE"]: ("KIRK_SET_SOURCE_ADDR", 1),
     KIRK_BASE + LAYOUT["KAI_KIRK_OFF_DEST"]: ("KIRK_SET_DEST_ADDR", 1),
+    # Enable before the first KIRK access, then the exact-value restore.
+    BUSCLOCK_ADDR: ("SYSCONF_SET_BUS_CLOCK_MASK", 2),
 }
 MMIO_LOAD_WHITELIST = {
     KIRK_BASE + LAYOUT["KAI_KIRK_OFF_RESULT"]: ("KIRK_GET_PROCESSING_RESULT", 10),
@@ -77,10 +81,13 @@ MMIO_LOAD_WHITELIST = {
         ("KIRK_GET_PROCESSING_STATUS_PATTERN", 15),
     INTC_BASE + LAYOUT["KAI_INTC_OFF_MASKED_PENDING"]: ("INTC_BANK0_MASKED_PENDING", 11),
     INTC_BASE + LAYOUT["KAI_INTC_OFF_RAW_PENDING"]: ("INTC_BANK0_RAW_PENDING", 11),
+    # before, enable readback, restore readback.
+    BUSCLOCK_ADDR: ("SYSCONF_GET_BUS_CLOCK_MASK", 3),
 }
 MMIO_BASES = {
     KIRK_BASE: "KIRK",
     INTC_BASE: "INTC",
+    SYSREG_BASE: "SYSREG",
 }
 # Any lui immediate landing in this virtual range is treated as an MMIO base
 # materialization and must be one of MMIO_BASES.
@@ -100,8 +107,20 @@ STATUS_MASK_WORD = (
 )
 STATUS_MASK_SITES = 3
 
+# ori $v0,$v0,KAI_BUSCLOCK_KIRK_BIT and andi $v1,$v0,KAI_BUSCLOCK_KIRK_BIT:
+# the only two places the bus-clock bit itself appears as a constant.  Derived
+# from the layout so a changed bit number changes the sequence digest.
+BUSCLOCK_SET_WORD = (
+    (0x0D << 26) | (2 << 21) | (2 << 16) | (LAYOUT["KAI_BUSCLOCK_KIRK_BIT"] & 0xFFFF)
+)
+BUSCLOCK_TEST_WORD = (
+    (0x0C << 26) | (2 << 21) | (3 << 16) | (LAYOUT["KAI_BUSCLOCK_KIRK_BIT"] & 0xFFFF)
+)
+
 SEQUENCE_WORDS = {
     "addiu_at_status_idle_mask": (STATUS_MASK_WORD, STATUS_MASK_SITES),
+    "ori_v0_busclock_kirk_bit": (BUSCLOCK_SET_WORD, 1),
+    "andi_v1_busclock_kirk_bit": (BUSCLOCK_TEST_WORD, 1),
     "mfic_v0": (0x70020024, 11),
     "mfic_v1": (0x70030024, 1),
     "mtic_zero": (0x70000026, 1),
