@@ -1,5 +1,13 @@
 # Boot gap enumeration: current canonical stop to the first real interrupt
 
+**2026-09-21 status note:** this is historical enumeration. Groups A and B
+have qualified reached implementations; canonical replay then exposed the
+memlmd BFC buffer dependency omitted below. The prediction that C immediately
+follows B is superseded. A SystemTime counter read alone cannot pass Step 7
+gate 3, which also requires reached timer deadlines and clock controls.
+[PLAN.md](../../PLAN.md) and its linked integration records define the current
+frontier, queue and acceptance gates.
+
 Date 2026-09-12. Produced for the owner-authorized method change recorded in
 [PLAN.md](../../PLAN.md): enumerate every device/MMIO and cache dependency between the current
 canonical stop and the Step 7 interrupt gates **in advance**, so the boot stops being advanced one

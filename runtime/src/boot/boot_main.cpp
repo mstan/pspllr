@@ -91,6 +91,24 @@ constexpr const char* kKirkAsyncProfile = "psp-1000-hw-kirk-async-irq-20260912";
 constexpr const char* kKirkAsyncEvidence = "HW-KIRK-ASYNC-IRQ-001; record docs/hardware-results/HW-KIRK-ASYNC-IRQ-20260912.md; raw SHA256 6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec; probe PRX SHA256 abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c; PSP-1000 6.60 ME Main kernel, interrupt latch suspended, KIRK bus clock enabled through 0xBC100050 |= 0x80, 12 rows, zero anomalies, unambiguous completion timing, all 17 hypotheses true, clean unload with identical preflight/postflight meminfo and modlist. Measured: writing 1 to 0xBDE0000C clears 0xBDE0001C to 0 until completion, which publishes status 0x01 (PHASE1_FINISH) and result 0; INTC bank-0 raw and masked pending bit 24 with Cause.IP2 (Cause 0x90000420) assert at completion exactly when (status & 0xBDE00020 arm pattern) != 0 (arm 0x33 asserts, arm 0x01 asserts, arm 0x00 does not, and the polled shape that never writes 0x20 does not); 0xBDE00028 is a bitwise clear (status &= ~written) with the line following the same predicate - writing 0x10 while the status is 0x01 left status 0x01 and the pending bit set, then writing 0x01 cleared both, and writing the superset 0x33 cleared both; 0xBDE00024 after the acknowledgement was inert for 0x33, 0 and 1. This disproves the exact-match acknowledgement reading and resolves BOOT-GAP-ENUMERATION-20260912.md Q1, Q7 and Q8: the polled InitSys self-test raises no interrupt, so the earlier polled KIRK jobs did not silently diverge. Register names are refs/uofw/src/kd/memlmd/memlmd_02.c:16-26, the 01g control flow is memlmd.c:2206-2333 (async) and memlmd.c:2082-2204 (polling, which acknowledges on every exit path), status bits are refs/uofw/include/common/hardware.h:88-90 and the interrupt source is memlmd_02.c:34 KIRK_INTERRUPT 0x18. Limits: the capture used SHA-1 command 0x0B with a 64-byte input and verified digest; applying the same semantics to command 8 is an explicit same-interface generalization, inferred from memlmd driving every command through one register sequence (memlmd.c:2206-2333 takes the command only as an argument), not measured per command. Phase-2 computation, the 0x1C error bits 0x20/0x22 and the 0x08 readback remain unmodelled. The same session measured that the whole KIRK block is clock-gated by 0xBC100050 bit 7 (with the clock off, writes are inert and reads return latched values; the register read 0x0000DE1D at idle and 0x0000DE9D with the KIRK bit set, restored exactly), but this model still treats the block as ungated because the reboot-era clock state is unmeasured - HW-KIRK-BUSCLOCK-001";
 constexpr const char* kMticStatusIeProfile = "psp-1000-hw-mtic-status-ie-20260912";
 constexpr const char* kMticStatusIeEvidence = "HW-MTIC-STATUS-IE-001; record docs/hardware-results/HW-MTIC-STATUS-IE-20260912.md; raw SHA256 219f696a7be4fecfaeec832cc3881f57d5d17911472e2a745e1ef9b1728156dc; probe PRX SHA256 8a121b12ab160c97b042dd7d8a44783e7692ee0d989cfbf151c57e1116763db9; PSP-1000 6.60 ME Main kernel at a PSPLink idle prompt, Config 0x480, entry Status 0x00088601, Cause 0x90000020, latch 1, 12 rows (three operation classes x two sample orders x two repetitions), zero anomalies, all gating hypotheses true, clean unload with identical preflight/postflight modlist and meminfo. Measured: mtic $zero moved Status to 0x00088600 and mtic 1 back to 0x00088601, with mfic 0/1 agreeing; with the latch never written by mtic, mtc0 Status 0x00088600 made mfic read 0 and mtc0 Status 0x00088601 made it read 1; under a suspended latch, mtc0 Status setting bit 0 made mfic read 1 and clearing it made mfic read 0; every value was identical in the read immediately after the operation word and eight NOPs later, in both Status-first and MFIC-first read orders, in both reads of each sample and in both repetitions (108/108 Status.IE == MFIC pairs). This disproves the separate interrupt-control latch model: MFIC/MTIC rd=0 is CP0 Status bit 0. Model: mtic rt,$0 writes Status bit 0 with rt & 1, mfic reads Status bit 0, an admitted MTC0 Status keeps the latch mirror equal to bit 0, and no readback hazard applies to these three paths. Limits: mtic inputs 0/1 and Status writes differing from the read value in bit 0 only; EXL = ERL = 0 and Cause.IP = 0 throughout; delivery, dispatcher, EBase entry, eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open";
+constexpr const char* kCache1bMemlmdBuffersProfile =
+    "memlmd-01g-bfc-buffers-checked-miss-v1";
+constexpr const char* kCache1bMemlmdBuffersEvidence =
+    "HW-CACHE1B-BFC-001; refs/uofw/src/kd/memlmd/memlmd_02.c:161,167 "
+    "and cleanup :448,450 source-back buffer extents [0x280,0x310) and "
+    "[0x340,0x3f4), placing the K1 BootRom lines 0x280,0x2c0,0x300,0x340, "
+    "0x380,0x3c0 wholly inside the initial post-IPL boot-data window; "
+    "refs/uofw/src/kd/sysmem/start.S:690-700 supplies the containing-line "
+    "helper shape. The scalar stores are already admitted by the initial "
+    "window and this profile only admits their CACHE 0x1B checked-miss "
+    "classification, with the full containing line required to fit the "
+    "configured initial_size. The geometry and tag conclusion is an inference "
+    "from HW-CACHE1B-BFC-001, which measured only line 0xBFC00A00 and showed "
+    "that the D-cache tag includes segment bits; extension to the listed lines "
+    "is not a new mapping or byte-knownness measurement. This class inherits "
+    "the A00 checked-residency result and all existing Main-kernel, Config "
+    "0x480, LL, latch and boot-window guards; no mapping, byte-knownness or "
+    "seed-change claim is made";
 constexpr const char* kInterruptDispatchProfile = "interruptman-01g-interrupt-dispatch-v1";
 constexpr const char* kInterruptDispatchEvidence = "Group B (beads-tud.23.3), source-backed 01g ExceptionMan/InterruptMan interrupt dispatch model; no hardware capture of delivery exists. INTC bank layout established twice independently: refs/uofw/src/kd/interruptman/start.S:106,120-122 (dispatcher reads masked pending at +0x00/+0x10/+0x20), :1278-1290 (raw pending at +0x04/+0x14/+0x24), :1293-1305 (enable at +0x08/+0x18/+0x28) and the recorded external reference INTC handler (+0x00/10/20 = triggered AND enabled, +0x04/14/24 = triggered, +0x08/18/28 = enabled; docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md section 3.2); the CPU interrupt request line is any bank with (pending & enable) != 0 (same reference handler), mirrored into CP0 Cause.IP2 at every scheduler boundary; the pending content is produced by this runtime's own device models (KIRK IRQ 24 under HW-KIRK-ASYNC-IRQ-001), so no reset or foreign-device pending value is claimed and unknown latches fail closed. Entry: CP0 exception entry at EBase with ExcCode 0 (interrupt) into refs/uofw/src/kd/exceptionman/excep.S:40-58, which stores v0/v1/Cause/Status/EPC into COP0 control 4/5/3/2/0 and dispatches through ExcepManCB; refs/uofw/src/kd/interruptman/start.S:34-120 (intrExcepHandler) reads control 13/14/4/5/2/3/0/23, issues CACHE 0x18 on the kernel interrupt stack, writes Status := old | 0x20000000 then Status := old & 0x0FFFFFE0 (start.S:70-80), stores the context frame in control 8 (:81), reads the INTC enable and masked pending banks and calls the registered handler with the latch re-enabled (:299-306); return at start.S:719-780 restores INTC enables, control 3/0/23/2/4/5 and Status := old | 0x20000000, and intrExcepHandler2 (:706-725) restores EPC and Status from control 0/2 before eret. Admitted under this profile: control 0/2/3/4/5/23 as plain firmware-owned storage valid after a guest write or explicit seed, control 8 as the interrupt context frame pointer, CFC0 control 14, the Status forms above and the context-restore family Status := merge(control2, old) optionally | 0x20000000 and | EXL, where merge keeps the exception-entry word saved in control 2 except that the IM byte and bit 19 may come from the current Status (start.S:400-409 and :455-456 in InterruptManagerForKernel_551097F2, :751-754 at the dispatcher return), all without a readback hazard (bit 0 and the IM byte are measured immediately readable by HW-MTIC-STATUS-IE-001 and HW-CP0-STATUS-IM-20260908; the remaining fields are a stated same-path inference), INTC masked pending reads for banks 0-2 and raw pending for bank 0 while interrupts are undeliverable (latch disabled or EXL/ERL), and register jump targets with bits 1:0 set fetching from the word-aligned address (InterruptMan stores each handler as func | flags, interruptman.c:220-224, and JALRs it unmasked at start.S:299-306; the recorded external reference emulator masks the same bits; the PC value the low bits would leave in EPC or a link register is unmeasured, HW-CPU-JR-LOWBITS-001). Requires the INTC init, ExceptionMan, InterruptMan and MTIC/Status.IE profiles. Limits: ExcCode 0 only; nested interrupts, the syscall path, software and timer IP bits, INTC pending acknowledgement writes at +0x00, banks 1/2 raw pending, reset values of every control register, priority and edge/level semantics remain unqualified";
 constexpr const char* kIntcInitProfile = "interruptman-01g-intc-init-v1";
@@ -291,6 +309,7 @@ struct Handoff final {
   std::string cache1a_profile;
   std::string cache1b_profile;
   std::string cache1b_bfc_profile;
+  std::string cache1b_memlmd_buffers_profile;
   std::string kirk_async_profile;
   std::string mtic_status_ie_profile;
   std::string interrupt_dispatch_profile;
@@ -468,6 +487,13 @@ void read_handoff(const fs::path& path, Handoff& result) {
       fields >> std::quoted(result.cache1b_bfc_profile);
       if (result.cache1b_bfc_profile != "psp-1000-hw-cache1b-bfc-miss-20260912") {
         throw std::runtime_error("unsupported CACHE1B boot-data scratch miss profile");
+      }
+    } else if (key == "cache1b_memlmd_buffers_profile" &&
+               result.cache1b_memlmd_buffers_profile.empty()) {
+      fields >> std::quoted(result.cache1b_memlmd_buffers_profile);
+      if (result.cache1b_memlmd_buffers_profile != kCache1bMemlmdBuffersProfile) {
+        throw std::runtime_error(
+            "unsupported memlmd CACHE1B BFC buffer checked-miss profile");
       }
     } else if (key == "kirk_async_profile" && result.kirk_async_profile.empty()) {
       fields >> std::quoted(result.kirk_async_profile);
@@ -723,6 +749,16 @@ void read_handoff(const fs::path& path, Handoff& result) {
   if (!result.cache1b_bfc_profile.empty() && result.cache1b_profile.empty()) {
     throw std::runtime_error(
         "CACHE1B boot-data scratch miss profile requires the base CACHE1B hardware profile");
+  }
+  if (!result.cache1b_memlmd_buffers_profile.empty() &&
+      result.cache1b_profile.empty()) {
+    throw std::runtime_error(
+        "memlmd CACHE1B BFC buffer profile requires the base CACHE1B hardware profile");
+  }
+  if (!result.cache1b_memlmd_buffers_profile.empty() &&
+      result.cache1b_bfc_profile.empty()) {
+    throw std::runtime_error(
+        "memlmd CACHE1B BFC buffer profile requires the CACHE1B boot-data scratch miss profile");
   }
   if (!result.kirk_async_profile.empty() && result.intc_init_profile.empty()) {
     throw std::runtime_error(
@@ -1410,10 +1446,13 @@ int run(Handoff handoff, const fs::path& output,
   }
   if (!handoff.cache1b_profile.empty()) {
     cache_profile.main_data_writeback_invalidate =
-        handoff.cache1b_bfc_profile.empty()
-            ? mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g
+        handoff.cache1b_memlmd_buffers_profile.empty()
+            ? (handoff.cache1b_bfc_profile.empty()
+                   ? mem::CacheDataWritebackInvalidatePolicy::ContainingLine01g
+                   : mem::CacheDataWritebackInvalidatePolicy::
+                         ContainingLine01gWithBootDataScratchMiss)
             : mem::CacheDataWritebackInvalidatePolicy::
-                  ContainingLine01gWithBootDataScratchMiss;
+                  ContainingLine01gWithMemlmdBuffersMiss;
   }
   std::unique_ptr<mem::MachineMemory> memory_owner;
   if (handoff.boot_data_scratch.has_value() && !handoff.boot_data_window.has_value()) {
@@ -1809,6 +1848,12 @@ int run(Handoff handoff, const fs::path& output,
               "valid-and-enabled latch is the same enabled-latch generalization already applied to the K0 CACHE1B admission per "
               "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md; no claim is made for other BFC operands, for a resident BFC line, "
               "or for boot-data scratch byte knownness\"";
+  }
+  if (!handoff.cache1b_memlmd_buffers_profile.empty()) {
+    report << ",\"cache1b_memlmd_buffers_profile\":"
+           << json_string(handoff.cache1b_memlmd_buffers_profile)
+           << ",\"cache1b_memlmd_buffers_evidence\":"
+           << json_string(kCache1bMemlmdBuffersEvidence);
   }
   if (interrupt_controller != nullptr) {
     report << ",\"intc_init_profile\":" << json_string(handoff.intc_init_profile)

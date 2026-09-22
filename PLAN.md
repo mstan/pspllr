@@ -23,16 +23,22 @@ model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
 
-**Current stop:** `CACHE 0x1B` at PC `0x88000960`, effective `0xBFC00340`,
-while memlmd prepares a 100-byte command-17 buffer after SHA-1 job 75.
-Two root replays retire **20,663,773 instructions / 21,226,143 cycles**, report
-SHA-256 `4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345`.
-Both dispatch-off controls reproduce their old reports byte for byte:
-MTIC profile `a3ffc41c...`, KIRK-only profile `7bd90d16...`.
-The next demonstrated dependency is Step 9 `beads-tud.25.10`, the checked cache
-miss class for memlmd's BFC buffers; it is not SystemTime yet.
+**Current stop:** PC `0x88059670` writes zero to KIRK's destination register
+`0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
+produces no output buffer. The DMA pointer qualifier rejects zero; the report's
+final PC is consequently the exception entry `0x88021440`.
+Two root replays retire **20,663,807 instructions / 21,226,177 cycles**, report
+SHA-256 `cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb`.
+The new BFC buffer cache profile passes the 0x340/0x380 operations, while its
+profile-off control preserves report `4e202e7f...` at the old cache stop.
+[Buffer results](docs/MEMLMD_BFC_BUFFERS_RESULTS.md) record this separate slice.
+The next demonstrated dependency is Step 9 `beads-tud.25.11`, KIRK command-17
+null destination programming; it is not SystemTime yet. Audit existing capture
+evidence before changing KIRK semantics or commissioning a probe.
 
-The canonical handoff is `build-step7-review/boot-dispatch-01/handoff.txt`.
+The canonical handoff is
+`build-step7-review/boot-memlmd-buffers-20260921-01/handoff.txt`, adding only the
+buffer cache profile to `build-step7-review/boot-dispatch-01/handoff.txt`.
 It retains the inherited exploratory control-23 seed with explicit evidence;
 this supplies no measured reset value. The profile is
 `interruptman-01g-interrupt-dispatch-v1`, requiring the INTC init, ExceptionMan,
@@ -51,7 +57,8 @@ supporting research. New canonical dependencies take precedence over predictions
 |---|---|---|---|
 | A: KIRK asynchronous interface and IRQ 24 | Qualified reached subset | `beads-tud.25.8` closed | Phase 2/error paths and boot bus-clock state remain unmeasured |
 | B: INTC delivery, firmware handler and return | Closed; gates 2 and 4 passed | `beads-tud.23.3` | No timer-deadline claim |
-| BFC: memlmd 0x280/0x340 buffers | Current canonical blocker | `beads-tud.25.10` | New bounded checked-miss profile; preserve mapped-byte knownness and old profile rejection |
+| BFC: memlmd 0x280/0x340 buffers | Checked-miss class replayed | `beads-tud.25.10` | Six source-bounded lines; mapped-byte knownness and old profile rejection preserved |
+| KIRK command 17 destination programming | Current canonical blocker | `beads-tud.25.11` | Qualify null unused destination without weakening output-command DMA bounds |
 | C: SystemTime clock read | Enumerated, not current stop | `beads-tud.23.4` | Epoch/startup-write effects; rate evidence already held |
 | D: CPU/bus frequency device 0xBC200000 | Enumerated | `beads-tud.25.9` | Reached source-backed programming model and required capture |
 | E: further CACHE selectors | Deferred until reached | `beads-tud.29.1` | Explain any reopening of Step 6's denominator |
@@ -97,12 +104,14 @@ Newly reached interrupt-control and timer-delivery behavior is owned by Step 7.
    source/hardware inference record, entry/resume/return checkpoints, repeated
    canonical reports and profile-off controls. Update this table, gate JSON and
    Beads together; push the code and durable tracker updates at integration.
-2. Resolve `beads-tud.25.10`: use memlmd/sysmem source and the measured BFC tag
-   behavior to admit the reached buffer's containing lines as checked misses.
-   Offsets 0x280/0x340 already lie in the explicit 0x400-byte initial window;
-   scalar stores are admitted there. Do not relabel synthetic initial bytes as
-   guest-initialized, enlarge the mapped gap, or remove the residency check.
-3. Replay to the next honest stop. Work C then D if the canonical path reaches
+2. **BFC class replayed:** the source-backed 0x280/0x340 buffer lines pass as
+   checked misses. Mapping, synthetic initial-byte provenance, sparse A00
+   knownness and residency checks are unchanged; no gate count increases.
+3. Resolve `beads-tud.25.11`: check existing command-17 capture evidence for the
+   unused zero destination written by memlmd. Preserve DMA bounds for commands
+   that produce output and the measured IRQ/ack model. A new hardware capture
+   is warranted only for behavior not established by the existing evidence.
+4. Replay to the next honest stop. Work C then D if the canonical path reaches
    them; if it exposes a different dependency, enumerate that device class and
    record the changed order before implementation. No HLE, forced kernel state,
    GE/display work or speculative hardware probes to skip dependencies.

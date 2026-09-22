@@ -174,6 +174,11 @@ enum class CacheDataWritebackInvalidatePolicy : std::uint8_t {
   // 0x1B whose containing line lies wholly inside the staged memlmd A00
   // boot-data scratch is admitted as a checked miss that touches nothing.
   ContainingLine01gWithBootDataScratchMiss,
+  // Inherits the A00 checked-miss class and additionally admits the six
+  // K1 BootRom lines containing the source-backed memlmd buffers at 0x280-
+  // 0x30f and 0x340-0x3f3, provided each line is wholly inside the staged
+  // initial boot-data window.
+  ContainingLine01gWithMemlmdBuffersMiss,
 };
 
 enum class CacheInstructionIndexPolicy : std::uint8_t {

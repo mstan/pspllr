@@ -33,6 +33,8 @@ param(
     [string]$Cache1bProfile = "",
     [ValidateSet("", "psp-1000-hw-cache1b-bfc-miss-20260912")]
     [string]$Cache1bBfcProfile = "",
+    [ValidateSet("", "memlmd-01g-bfc-buffers-checked-miss-v1")]
+    [string]$Cache1bMemlmdBuffersProfile = "",
     [ValidateSet("", "psp-1000-hw-kirk-async-irq-20260912")]
     [string]$KirkAsyncProfile = "",
     [ValidateSet("", "psp-1000-hw-mtic-status-ie-20260912")]
@@ -201,6 +203,15 @@ if (-not [string]::IsNullOrWhiteSpace($Cache1bBfcProfile)) {
         throw "Cache1bBfcProfile requires Cache1bProfile."
     }
     $argsList += @("--cache1b-bfc-profile", $Cache1bBfcProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($Cache1bMemlmdBuffersProfile)) {
+    if ([string]::IsNullOrWhiteSpace($Cache1bProfile)) {
+        throw "Cache1bMemlmdBuffersProfile requires Cache1bProfile."
+    }
+    if ([string]::IsNullOrWhiteSpace($Cache1bBfcProfile)) {
+        throw "Cache1bMemlmdBuffersProfile requires Cache1bBfcProfile."
+    }
+    $argsList += @("--cache1b-memlmd-buffers-profile", $Cache1bMemlmdBuffersProfile)
 }
 if (-not [string]::IsNullOrWhiteSpace($KirkAsyncProfile)) {
     if ([string]::IsNullOrWhiteSpace($IntcInitProfile)) {

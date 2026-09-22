@@ -222,6 +222,10 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-cache1a-profile": self.manifest([image], extra=['cache1a_profile ""']),
                 "unknown-cache1b-profile": self.manifest([image], extra=['cache1b_profile "unmeasured"']),
                 "empty-cache1b-profile": self.manifest([image], extra=['cache1b_profile ""']),
+                "unknown-cache1b-memlmd-buffers-profile": self.manifest([image], extra=[
+                    'cache1b_memlmd_buffers_profile "unmeasured"']),
+                "empty-cache1b-memlmd-buffers-profile": self.manifest([image], extra=[
+                    'cache1b_memlmd_buffers_profile ""']),
                 "unknown-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile "unmeasured"']),
                 "empty-interrupt-control-profile": self.manifest([image], extra=['interrupt_control_profile ""']),
                 "unknown-status-im-profile": self.manifest([image], extra=['status_im_profile "unmeasured"']),
@@ -251,6 +255,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'cache1a_profile "psp-1000-hw-cache1a-20260907" trailing']),
                 "trailing-cache1b-profile": self.manifest([image], extra=[
                     'cache1b_profile "psp-1000-hw-cache1b-20260907" trailing']),
+                "trailing-cache1b-memlmd-buffers-profile": self.manifest([image], extra=[
+                    'cache1b_memlmd_buffers_profile "memlmd-01g-bfc-buffers-checked-miss-v1" trailing']),
                 "trailing-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1" trailing']),
                 "trailing-status-im-profile": self.manifest([image], extra=[
@@ -273,6 +279,9 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-cache1b-profile": self.manifest([image], extra=[
                     'cache1b_profile "psp-1000-hw-cache1b-20260907"',
                     'cache1b_profile "psp-1000-hw-cache1b-20260907"']),
+                "duplicate-cache1b-memlmd-buffers-profile": self.manifest([image], extra=[
+                    'cache1b_memlmd_buffers_profile "memlmd-01g-bfc-buffers-checked-miss-v1"',
+                    'cache1b_memlmd_buffers_profile "memlmd-01g-bfc-buffers-checked-miss-v1"']),
                 "duplicate-interrupt-control-profile": self.manifest([image], extra=[
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"',
                     'interrupt_control_profile "interruptman-main-cop0-init-v1"']),
@@ -1016,6 +1025,104 @@ class BootRuntimeTests(unittest.TestCase):
             for name, (records, message) in cases.items():
                 with self.subTest(name=name):
                     completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
+                    self.assertEqual(completed.returncode, 1)
+                    self.assertIn(message, completed.stderr.lower())
+
+    def test_cache1b_memlmd_buffers_profile_admits_source_bounded_bfc_lines(self) -> None:
+        # The memlmd source buffers cover BFC00280..BFC0030f and
+        # BFC00340..BFC003f3. The new class extends the checked-miss admission
+        # over those six lines while preserving the data visible through K1.
+        payload = guest_words(
+            0x4080E000, 0x4080E800,  # explicit zero TagLo/TagHi cache precondition
+            0x3C04BFC0, 0x34840280,
+            0x8C850000, 0xBC9B0000, 0x8C860000,
+            0x24840040, 0x8C870000, 0xBC9B0000, 0x8C880000,
+            0x24840040, 0x8C890000, 0xBC9B0000, 0x8C8A0000,
+            0x24840040, 0x8C8B0000, 0xBC9B0000, 0x8C8C0000,
+            0x24840040, 0x8C8D0000, 0xBC9B0000, 0x8C8E0000,
+            0x24840040, 0x8C8F0000, 0xBC9B0000, 0x8C900000,
+            0x00000000,
+        )
+        base_profile = "psp-1000-hw-cache1b-20260907"
+        bfc_profile = "psp-1000-hw-cache1b-bfc-miss-20260912"
+        buffers_profile = "memlmd-01g-bfc-buffers-checked-miss-v1"
+        scratch = ('boot_data_scratch 0xa00 0x164 '
+                   '"memlmd-01g-a00-guest-written-scratch-v1" '
+                   '"uOFW memlmd unsign A14 copy, A00 header and 164-byte cleanup"')
+        lines = [f"0xbfc00{offset:03x}" for offset in (0x280, 0x2c0, 0x300,
+                                                        0x340, 0x380, 0x3c0)]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", payload)
+            window_bytes = self.boot_data_window_payload()
+            window_hash, window_size = self.write_image(root, "bootdata.bin", window_bytes)
+            image = self.image_record(RAM_BASE, size, digest)
+            extra = [
+                'config 0x480 "explicit observed Main Config"',
+                'interrupt_control 0 "explicit disabled IRQ latch"',
+                self.boot_data_window_record(window_size, window_hash),
+                scratch,
+                f'cache1b_profile "{base_profile}"',
+                f'cache1b_bfc_profile "{bfc_profile}"',
+                f'stop_before 0x{RAM_BASE + len(payload):08x} "after source buffer CACHE1B lines"',
+            ]
+            for enabled in (False, True):
+                run_extra = list(extra)
+                if enabled:
+                    run_extra.append(f'cache1b_memlmd_buffers_profile "{buffers_profile}"')
+                completed, output = self.invoke(
+                    root, self.manifest([image], extra=run_extra), 128)
+                self.assertEqual(completed.returncode, 2, completed.stderr)
+                report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+                if not enabled:
+                    self.assertEqual(report["stop_reason"], "memory_access_rejected")
+                    self.assertEqual(report["first_failure"]["address"], "0xbfc00280")
+                    self.assertNotIn("cache1b_memlmd_buffers_profile", report)
+                    self.assertNotIn("cache1b_memlmd_buffers_evidence", report)
+                    continue
+
+        self.assertEqual(report["stop_reason"], "stop_before")
+        self.assertEqual(report["cache1b_memlmd_buffers_profile"], buffers_profile)
+        evidence = report["cache1b_memlmd_buffers_evidence"]
+        for marker in ("HW-CACHE1B-BFC-001", "memlmd_02.c:161,167", "cleanup :448,450",
+                       "[0x280,0x310)", "[0x340,0x3f4)",
+                       "geometry and tag conclusion", "tag includes segment bits",
+                       "full containing line required to fit the configured initial_size",
+                       "no mapping, byte-knownness or seed-change claim"):
+            self.assertIn(marker, evidence)
+        cache = [a for item in report["trace"] for a in item["accesses"]
+                 if a["kind"] == "cache"]
+        self.assertEqual([a["address"] for a in cache], lines)
+        self.assertTrue(all(a["accepted"] for a in cache))
+        expected = [int.from_bytes(window_bytes[offset:offset + 4], "little")
+                    for offset in (0x280, 0x2c0, 0x300, 0x340, 0x380, 0x3c0)]
+        for (left, right), value in zip(((5, 6), (7, 8), (9, 10),
+                                         (11, 12), (13, 14), (15, 16)), expected):
+            self.assertEqual(report["main"]["gpr"][left], f"0x{value:08x}")
+            self.assertEqual(report["main"]["gpr"][right], f"0x{value:08x}")
+        self.assertEqual(report["boot_data_scratch"]["initial_bytes_known"], False)
+
+    def test_cache1b_memlmd_buffers_profile_requires_bfc_and_base_profiles(self) -> None:
+        buffers = 'cache1b_memlmd_buffers_profile "memlmd-01g-bfc-buffers-checked-miss-v1"'
+        base = 'cache1b_profile "psp-1000-hw-cache1b-20260907"'
+        bfc = 'cache1b_bfc_profile "psp-1000-hw-cache1b-bfc-miss-20260912"'
+        cases = {
+            "missing-base": ([buffers, bfc], "requires the base cache1b hardware profile"),
+            "missing-bfc": ([base, buffers], "requires the cache1b boot-data scratch miss profile"),
+            "unknown-identity": ([base, bfc,
+                                   'cache1b_memlmd_buffers_profile "unmeasured"'],
+                                  "unsupported memlmd cache1b bfc buffer checked-miss profile"),
+            "duplicate": ([base, bfc, buffers, buffers], "unknown or duplicate boot record"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            image = self.image_record(RAM_BASE, size, digest)
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, _ = self.invoke(
+                        root, self.manifest([image], extra=records), 1,
+                        output=root / name)
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
 

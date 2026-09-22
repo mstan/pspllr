@@ -49,6 +49,16 @@ has no corresponding low-bit admission. Profile-off behavior is checked
 against byte-identical canonical reports. See
 [dispatch results](INTERRUPT_DISPATCH_RESULTS.md) for evidence and exclusions.
 
+The separate `memlmd-01g-bfc-buffers-checked-miss-v1` CACHE1B profile
+inherits the A00 scratch miss class and admits the six K1 BootRom lines
+containing memlmd's `[0x280,0x310)` and `[0x340,0x3f4)` buffers. Each full
+line must fit the configured initial window and pass the existing CPU,
+tag, geometry and nonresidency checks. These addresses are a source/geometry
+inference from the measured A00 miss, not additional hardware captures.
+The operation changes no backing bytes or knownness; existing scalar mappings
+and synthetic initial-byte provenance remain unchanged. See
+[buffer results](MEMLMD_BFC_BUFFERS_RESULTS.md).
+
 The M0 executable slice currently binds 127 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,

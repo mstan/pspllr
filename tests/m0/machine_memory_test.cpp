@@ -138,6 +138,14 @@ pmem::CacheProfile data_writeback_invalidate_boot_scratch_profile() {
   return profile;
 }
 
+pmem::CacheProfile data_writeback_invalidate_memlmd_buffers_profile() {
+  auto profile = pinned_test_cache_profile();
+  profile.main_data_writeback_invalidate =
+      pmem::CacheDataWritebackInvalidatePolicy::
+          ContainingLine01gWithMemlmdBuffersMiss;
+  return profile;
+}
+
 pmem::CacheProfile instruction_index_policy_profile() {
   auto profile = pinned_test_cache_profile();
   profile.main_instruction_index_policy =
@@ -3146,6 +3154,254 @@ void test_cache_data_writeback_invalidate_boot_data_scratch_rejections() {
           "CACHE data writeback-invalidate requires the pinned 01g 64-byte/128-set/2-way D-cache geometry");
 }
 
+// The source-backed memlmd buffer extents occupy [0x280,0x310) and [0x340,0x3f4)
+// in the explicit initial BootRom window.  CACHE1B qualifies the containing
+// line, so the opt-in source-backed extent class admits exactly six 64-byte lines.
+// It is a checked miss: no backing bytes, knownness, cache lines, or dirty
+// same-index peers may change.
+void test_cache_data_writeback_invalidate_memlmd_buffers_miss() {
+  constexpr std::uint32_t kWindowK1 = 0xbfc00000U;
+  constexpr std::array<std::uint32_t, 6> kBufferLineOffsets = {
+      0x280U, 0x2c0U, 0x300U, 0x340U, 0x380U, 0x3c0U};
+  constexpr std::uint32_t kBootExtent =
+      pmem::kPostIplBootDataWindowMinimumReachedExtent;
+  constexpr std::uint32_t kScratchExtent =
+      pmem::kPostIplMemlmdA00ScratchOffset +
+      pmem::kPostIplMemlmdA00ScratchSize;
+  const auto machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(kBootExtent);
+  const auto bare_machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(0U);
+  const auto scratch_machine =
+      psprecomp::machine::MachineProfile::locked_01g_661(kScratchExtent);
+  const auto main = zero_tag_instruction_state();
+  pcpu::MemoryFault fault;
+
+  // No writable A00 metadata is needed for the source-backed class.  Seed two
+  // dirty Main RAM ways at the 0x340 line's cache set so a mistaken eviction
+  // or writeback is visible in both the cache and physical backing.
+  constexpr std::uint32_t kTargetOffset = 0x340U;
+  constexpr std::uint32_t kWay0 = pmem::kMainRamPhysicalBase + kTargetOffset;
+  constexpr std::uint32_t kWay1 = kWay0 + 0x2000U;
+  constexpr std::uint32_t kSeed0 = 0x11110000U;
+  constexpr std::uint32_t kSeed1 = 0x22220000U;
+  constexpr std::uint32_t kDirty0 = 0xa1000000U;
+  constexpr std::uint32_t kDirty1 = 0xb1000000U;
+  pmem::MachineMemory memory(
+      machine, data_writeback_invalidate_memlmd_buffers_profile(),
+      boot_data_window_config(), nullptr);
+  for (std::uint32_t word = 0U; word < 16U; ++word) {
+    write_device(memory, kWay0 + word * 4U, kSeed0 + word);
+    write_device(memory, kWay1 + word * 4U, kSeed1 + word);
+    check(memory.cpu_write(main, k0_alias(kWay0 + word * 4U),
+                           kDirty0 + word, 4U, fault),
+          fault.message);
+    check(memory.cpu_write(main, k0_alias(kWay1 + word * 4U),
+                           kDirty1 + word, 4U, fault),
+          fault.message);
+  }
+
+  std::array<std::uint32_t, 6> initial_words{};
+  for (std::size_t index = 0U; index < kBufferLineOffsets.size(); ++index) {
+    check(memory.cpu_read(main, pmem::CpuReadKind::Data,
+                          kWindowK1 + kBufferLineOffsets[index], 4U,
+                          initial_words[index], fault),
+          fault.message);
+  }
+  const auto before = memory.cosim_checkpoint();
+  for (const auto offset : kBufferLineOffsets) {
+    check(memory.execute_cache_instruction(main, 0x1bU,
+                                           kWindowK1 + offset + 0x2cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Success,
+          fault.message);
+  }
+  const auto after = memory.cosim_checkpoint();
+  check(after == before,
+        "memlmd-buffer CACHE1B miss changed observable memory identity");
+  for (std::size_t index = 0U; index < kBufferLineOffsets.size(); ++index) {
+    std::uint32_t value = 0U;
+    check(memory.cpu_read(main, pmem::CpuReadKind::Data,
+                          kWindowK1 + kBufferLineOffsets[index], 4U, value,
+                          fault) &&
+              value == initial_words[index],
+          "memlmd-buffer CACHE1B miss changed a known BootRom byte");
+  }
+  for (std::uint32_t word = 0U; word < 16U; ++word) {
+    check(read_data(memory, main, k0_alias(kWay0 + word * 4U)) ==
+              kDirty0 + word &&
+              read_data(memory, main, k0_alias(kWay1 + word * 4U)) ==
+              kDirty1 + word,
+          "memlmd-buffer CACHE1B miss changed a dirty same-index peer");
+    check(read_device(memory, kWay0 + word * 4U) == kSeed0 + word &&
+              read_device(memory, kWay1 + word * 4U) == kSeed1 + word,
+          "memlmd-buffer CACHE1B miss wrote back a dirty same-index peer");
+  }
+
+  // Containing-line boundaries: 0x27f is in the preceding line and 0x400 is
+  // outside the configured initial window; the source endpoints themselves
+  // remain covered by their containing lines (0x300 and 0x3c0).
+  const auto rejects = [&](const std::uint32_t address,
+                           const pcpu::MemoryFaultKind expected_kind) {
+    const auto checkpoint = memory.cosim_checkpoint();
+    fault = {};
+    check(memory.execute_cache_instruction(main, 0x1bU, address, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected,
+          "memlmd-buffer CACHE1B boundary/alias guard admitted an operand");
+    check(fault.kind == expected_kind,
+          "memlmd-buffer CACHE1B boundary/alias used an unexpected fault kind");
+    check(memory.cosim_checkpoint() == checkpoint,
+          "memlmd-buffer CACHE1B rejection changed memory identity");
+  };
+  check(memory.execute_cache_instruction(main, 0x1bU, kWindowK1 + 0x30fU,
+                                         fault) ==
+            pcpu::MemoryCapabilityStatus::Success &&
+            memory.execute_cache_instruction(main, 0x1bU, kWindowK1 + 0x3f4U,
+                                             fault) ==
+                pcpu::MemoryCapabilityStatus::Success,
+        "memlmd-buffer CACHE1B source endpoint lost containing-line admission");
+  rejects(kWindowK1 + 0x27fU, pcpu::MemoryFaultKind::BusError);
+  rejects(kWindowK1 + kBootExtent, pcpu::MemoryFaultKind::AddressError);
+  rejects(k0_alias(pmem::kPostIplBootDataWindowPhysicalBase + 0x280U) +
+              0x2cU,
+          pcpu::MemoryFaultKind::BusError);
+  rejects(0xa0000000U + kWay0 + 0x2cU,
+          pcpu::MemoryFaultKind::BusError);
+
+  pmem::MachineMemory no_window(
+      bare_machine, data_writeback_invalidate_memlmd_buffers_profile());
+  const auto no_window_before = no_window.cosim_checkpoint();
+  fault = {};
+  check(no_window.execute_cache_instruction(main, 0x1bU,
+                                            kWindowK1 + 0x280U + 0x2cU,
+                                            fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError &&
+            no_window.cosim_checkpoint() == no_window_before,
+        "memlmd-buffer CACHE1B admitted an unconfigured BootRom window");
+
+  // The previous A00 policy identity remains narrower: 0x340 is inside the
+  // initial window but is not inside its declared writable scratch range.
+  pmem::MachineMemory old_policy(
+      scratch_machine, data_writeback_invalidate_boot_scratch_profile(),
+      boot_data_window_with_a00_scratch_config(), nullptr);
+  const auto old_before = old_policy.cosim_checkpoint();
+  check(old_policy.execute_cache_instruction(main, 0x1bU, kWindowK1 + 0x340U,
+                                             fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+            old_policy.cosim_checkpoint() == old_before,
+        "old A00 CACHE1B policy admitted the new 0x340 buffer line");
+
+  // The new policy inherits A00's checked miss when the optional scratch is
+  // actually configured, while the initial-only window rejects A00 before any
+  // fabricated knownness can appear.
+  std::uint32_t value = 0xfeedfaceU;
+  check(!memory.cpu_read(main, pmem::CpuReadKind::Data,
+                         kWindowK1 + pmem::kPostIplMemlmdA00ScratchOffset, 4U,
+                         value, fault) &&
+            fault.kind == pcpu::MemoryFaultKind::AddressError &&
+            value == 0xfeedfaceU,
+        "initial-only memlmd window materialized the unconfigured A00 scratch");
+  pmem::MachineMemory scratch(
+      scratch_machine, data_writeback_invalidate_memlmd_buffers_profile(),
+      boot_data_window_with_a00_scratch_config(), nullptr);
+  value = 0xfeedfaceU;
+  check(!scratch.cpu_read(main, pmem::CpuReadKind::Data,
+                          kWindowK1 + pmem::kPostIplMemlmdA00ScratchOffset,
+                          4U, value, fault) &&
+            value == 0xfeedfaceU,
+        "new memlmd policy made A00 scratch known before CACHE1B");
+  value = 0U;
+  check(scratch.cpu_read(main, pmem::CpuReadKind::Data, kWindowK1 + 0x280U,
+                         4U, value, fault),
+        fault.message);
+  const auto scratch_before = scratch.cosim_checkpoint();
+  check(scratch.execute_cache_instruction(
+              main, 0x1bU, kWindowK1 + pmem::kPostIplMemlmdA00ScratchOffset,
+              fault) == pcpu::MemoryCapabilityStatus::Success &&
+            scratch.cosim_checkpoint() == scratch_before,
+        "new memlmd policy did not inherit the A00 checked miss");
+  value = 0xfeedfaceU;
+  check(!scratch.cpu_read(main, pmem::CpuReadKind::Data,
+                          kWindowK1 + pmem::kPostIplMemlmdA00ScratchOffset,
+                          4U, value, fault) &&
+            value == 0xfeedfaceU,
+        "new memlmd CACHE1B miss changed A00 scratch knownness");
+
+  // Every existing CPU/tag/config/latch/residency guard still rejects the
+  // newly admitted address without changing the checkpoint.
+  pcpu::CpuState user = main;
+  user.set_base_privilege(pcpu::PrivilegeMode::User);
+  pcpu::CpuState media_engine = main;
+  media_engine.core = pcpu::CoreId::MediaEngine;
+  pcpu::CpuState live_ll = main;
+  live_ll.ll_valid = true;
+  pcpu::CpuState no_latch = main;
+  no_latch.interrupt_control_valid = false;
+  pcpu::CpuState no_config = main;
+  no_config.cop0.config_valid = false;
+  pcpu::CpuState wrong_config = main;
+  wrong_config.cop0.config = 0x00000680U;
+  pcpu::CpuState no_tag_lo = main;
+  no_tag_lo.cop0.tag_lo_valid = false;
+  pcpu::CpuState no_tag_hi = main;
+  no_tag_hi.cop0.tag_hi_valid = false;
+  pcpu::CpuState nonzero_tag_hi = main;
+  nonzero_tag_hi.cop0.tag_hi = 1U;
+  pcpu::CpuState nonzero_tag_lo = main;
+  nonzero_tag_lo.cop0.tag_lo = 1U;
+  const std::array<const pcpu::CpuState*, 10> guards = {
+      &user,          &media_engine, &live_ll,       &no_latch,
+      &no_config,     &wrong_config, &no_tag_lo,     &no_tag_hi,
+      &nonzero_tag_hi, &nonzero_tag_lo};
+  const auto guarded = memory.cosim_checkpoint();
+  for (const auto* state : guards) {
+    fault = {};
+    check(memory.execute_cache_instruction(*state, 0x1bU,
+                                           kWindowK1 + 0x280U + 0x2cU,
+                                           fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+              memory.cosim_checkpoint() == guarded,
+          "memlmd-buffer CACHE1B dropped an existing qualification guard");
+  }
+  pmem::CacheProfile bad_geometry =
+      data_writeback_invalidate_memlmd_buffers_profile();
+  bad_geometry.main_cpu.set_count = 64U;
+  pmem::MachineMemory wrong_geometry(machine, bad_geometry,
+                                     boot_data_window_config(), nullptr);
+  const auto wrong_geometry_before = wrong_geometry.cosim_checkpoint();
+  check(wrong_geometry.execute_cache_instruction(
+              main, 0x1bU, kWindowK1 + 0x280U + 0x2cU, fault) ==
+              pcpu::MemoryCapabilityStatus::Rejected &&
+            wrong_geometry.cosim_checkpoint() == wrong_geometry_before,
+        "memlmd-buffer CACHE1B dropped the pinned geometry guard");
+
+  // Constructor-level lower bound remains in force; the class does not invent
+  // a short initial window merely because its ranges begin at 0x280.
+  auto short_window = boot_data_window_config();
+  short_window.initial_bytes.resize(0x3c0U);
+  bool rejected_short_window = false;
+  try {
+    pmem::MachineMemory invalid_window(
+        machine, data_writeback_invalidate_memlmd_buffers_profile(),
+        std::move(short_window), nullptr);
+    static_cast<void>(invalid_window);
+  } catch (const std::invalid_argument&) {
+    rejected_short_window = true;
+  }
+  check(rejected_short_window,
+        "memlmd-buffer policy admitted a short initial BootRom window");
+
+  pmem::MachineMemory old_identity(
+      machine, data_writeback_invalidate_boot_scratch_profile(),
+      boot_data_window_config(), nullptr);
+  pmem::MachineMemory new_identity(
+      machine, data_writeback_invalidate_memlmd_buffers_profile(),
+      boot_data_window_config(), nullptr);
+  check(old_identity.cosim_checkpoint() != new_identity.cosim_checkpoint(),
+        "A00 and memlmd-buffer CACHE1B policy identities were aliased");
+}
+
 void test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity() {
   const auto machine =
       psprecomp::machine::MachineProfile::locked_01g_661(0U);
@@ -4769,6 +5025,7 @@ int main() {
     test_cache_data_writeback_invalidate_policy_rejections_and_checkpoint_identity();
     test_cache_data_writeback_invalidate_boot_data_scratch_miss();
     test_cache_data_writeback_invalidate_boot_data_scratch_rejections();
+    test_cache_data_writeback_invalidate_memlmd_buffers_miss();
     test_cache_instruction_index_policy_observed_rows();
     test_cache_instruction_index_policy_rejections_and_revocation();
     test_cache_instruction_lru_invalidate_policy_observed_rows();

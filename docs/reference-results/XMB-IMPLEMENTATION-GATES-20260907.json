@@ -3,16 +3,17 @@
     "date": "2026-09-21",
     "basis": "Passed acceptance gates on current canonical interpreter boot; not effort, time, opcode coverage, or a percentage of all PSP hardware. Gate inventory may change with demonstrated dependencies. No aggregate effort percentage is defined.",
     "anchor": {
-        "pc": "0x88000960",
-        "instruction": "CACHE 0x1b,-64(a0), effective 0xbfc00340",
-        "retired": 20663773,
-        "cycle": 21226143,
+        "pc": "0x88059670",
+        "instruction": "SW s2,0x30(at): command 17 unused destination 0 to 0xbde00030",
+        "retired": 20663807,
+        "cycle": 21226177,
         "completed_kirk_jobs": 75,
-        "source": "docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json; repeated root canonical report SHA256 4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+        "source": "docs/reference-results/MEMLMD-BFC-BUFFERS-INTEGRATION-20260921.json; repeated canonical report SHA256 cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb",
         "step6_hardware_evidence": "docs/hardware-results/HW-CP0-STATUS-PENDING-TIMER-20260908.json",
         "status_integration": "docs/reference-results/STATUS-IM-INTEGRATION-20260908.json",
         "cache1b_enabled_latch_evidence": "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md",
-        "cache4_enabled_latch_evidence": "docs/hardware-results/HW-CACHE4-ENABLED-LATCH-V3-20260908.md"
+        "cache4_enabled_latch_evidence": "docs/hardware-results/HW-CACHE4-ENABLED-LATCH-V3-20260908.md",
+        "terminal_pc": "0x88021440"
     },
     "reference": "Jpcsp qualification-d-01..03: three XMB boots; 59 identical ordered observed firmware module entries; 468 common MMIO keys / 476 union; 28 handler groups. Earlier IPL accesses are not automatically requirements of PSPRecomp pre-kernel handoff.",
     "excluded": [
@@ -62,7 +63,7 @@
             "passed": 3,
             "total": 4,
             "percent": 75,
-            "next": "Resolve demonstrated BFC buffer cache miss (Step 9), then reached SystemTime epoch/rate and timer deadlines/clock controls. Counter read alone does not close gate 3.",
+            "next": "Qualify reached KIRK command-17 null destination (Step 9), then reached SystemTime epoch/rate and timer deadlines/clock controls. Counter read alone does not close gate 3.",
             "tracking": "beads-tud.23",
             "gates": [
                 {
@@ -120,7 +121,7 @@
             "passed": 2,
             "total": 5,
             "percent": 40,
-            "next": "KIRK15 exact captured tuple and sparse A00 scratch dependencies resolved; follow the next source-backed device/memory dependency from canonical boot.",
+            "next": "BFC 0x280/0x340 containing-line checked-miss class is replayed with unchanged mapping/knownness. Current stop is KIRK command-17 null destination programming (beads-tud.25.11); qualify existing evidence before changing semantics. Gate count stays 2/5.",
             "tracking": "beads-tud.25",
             "gates": [
                 {

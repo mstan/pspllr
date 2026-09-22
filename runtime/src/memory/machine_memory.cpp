@@ -1038,8 +1038,11 @@ struct MachineMemory::Impl final {
       const machine::AddressTranslation& last,
       const std::uint32_t line_size) const noexcept {
     if (main_data_writeback_invalidate !=
-        CacheDataWritebackInvalidatePolicy::
-            ContainingLine01gWithBootDataScratchMiss) {
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithBootDataScratchMiss &&
+        main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdBuffersMiss) {
       return false;
     }
     if (first.segment != machine::VirtualSegment::K1 ||
@@ -1064,6 +1067,49 @@ struct MachineMemory::Impl final {
     const auto line_base = static_cast<std::uint64_t>(first.physical_address);
     const auto line_end = line_base + static_cast<std::uint64_t>(line_size);
     return line_base >= scratch_base && line_end <= scratch_end;
+  }
+
+  // The memlmd buffers are source-backed buffer extents in the explicit initial
+  // 0x400-byte BootRom window.  The CACHE operand names the containing line,
+  // so the two half-open source ranges select lines 0x280, 0x2c0, 0x300,
+  // 0x340, 0x380, and 0x3c0.  The final line is admitted because it remains
+  // wholly inside the configured initial window even though the source range
+  // ends at offset 0x3f4.
+  bool qualified_memlmd_buffers_writeback_invalidate_line(
+      const machine::AddressTranslation& first,
+      const machine::AddressTranslation& last,
+      const std::uint32_t line_size) const noexcept {
+    if (main_data_writeback_invalidate !=
+        CacheDataWritebackInvalidatePolicy::
+            ContainingLine01gWithMemlmdBuffersMiss) {
+      return false;
+    }
+    if (first.segment != machine::VirtualSegment::K1 ||
+        last.segment != machine::VirtualSegment::K1 ||
+        first.cache_policy != machine::CachePolicy::Uncached ||
+        last.cache_policy != machine::CachePolicy::Uncached ||
+        first.region != machine::PhysicalRegion::BootRom ||
+        last.region != machine::PhysicalRegion::BootRom ||
+        last.physical_address != first.physical_address + (line_size - 1U)) {
+      return false;
+    }
+    if (!post_ipl_boot_data_window.has_value()) return false;
+    constexpr std::uint32_t kWindowBase =
+        kPostIplBootDataWindowPhysicalBase;
+    constexpr std::uint32_t kFirstBufferBegin = 0x280U;
+    constexpr std::uint32_t kFirstBufferEnd = 0x310U;
+    constexpr std::uint32_t kSecondBufferBegin = 0x340U;
+    constexpr std::uint32_t kSecondBufferEnd = 0x3f4U;
+    const auto line_base = first.physical_address;
+    if (line_base < kWindowBase) return false;
+    const auto line_offset = line_base - kWindowBase;
+    const auto line_end = static_cast<std::uint64_t>(line_offset) + line_size;
+    if (line_end > post_ipl_boot_data_window->initial_size) return false;
+    const bool overlaps_first =
+        line_offset < kFirstBufferEnd && line_end > kFirstBufferBegin;
+    const bool overlaps_second =
+        line_offset < kSecondBufferEnd && line_end > kSecondBufferBegin;
+    return overlaps_first || overlaps_second;
   }
 
   // The functional D-cache is tagged by physical line number and is filled
@@ -2123,7 +2169,10 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
             CacheDataWritebackInvalidatePolicy::ContainingLine01g &&
         impl_->main_data_writeback_invalidate !=
             CacheDataWritebackInvalidatePolicy::
-                ContainingLine01gWithBootDataScratchMiss) {
+                ContainingLine01gWithBootDataScratchMiss &&
+        impl_->main_data_writeback_invalidate !=
+            CacheDataWritebackInvalidatePolicy::
+                ContainingLine01gWithMemlmdBuffersMiss) {
       fault = {cpu::MemoryFaultKind::BusError, effective_address,
                "CACHE data writeback-invalidate policy is unsupported"};
       return cpu::MemoryCapabilityStatus::Rejected;
@@ -2190,6 +2239,8 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
       return cpu::MemoryCapabilityStatus::Rejected;
     }
     if (impl_->qualified_boot_data_scratch_writeback_invalidate_line(
+            first, last, static_cast<std::uint32_t>(geometry.line_size)) ||
+        impl_->qualified_memlmd_buffers_writeback_invalidate_line(
             first, last, static_cast<std::uint32_t>(geometry.line_size))) {
       const auto scratch_line_base = Impl::canonical_address(first);
       if (!impl_->qualify_boot_data_scratch_writeback_invalidate_miss(
@@ -2200,8 +2251,9 @@ cpu::MemoryCapabilityStatus MachineMemory::execute_cache_instruction(
         return cpu::MemoryCapabilityStatus::Rejected;
       }
       impl_->revoke_dispatch();
-      // Measured as a pure miss: no cache line, no backing byte and no scratch
-      // byte knownness is read or written here.
+      // The A00 row is measured as a pure miss; the source-backed buffer class
+      // uses the same checked no-effect result. No cache line, backing byte,
+      // or scratch byte knownness is read or written here.
       return cpu::MemoryCapabilityStatus::Success;
     }
     if (first.segment != machine::VirtualSegment::K0 ||

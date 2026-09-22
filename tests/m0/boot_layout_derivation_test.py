@@ -42,6 +42,13 @@ CACHE1B_RAW_SHA256 = "b59cfa9e2000f7cebf02eb033dd33d5342eac973498b882a16b568ce49
 CACHE1B_BFC_PROFILE = "psp-1000-hw-cache1b-bfc-miss-20260912"
 CACHE1B_BFC_RAW_SHA256 = "579f6b3928fd0301c3ed380252db1db29275b02947ee1a32800fcc5d8c7631d9"
 CACHE1B_BFC_PRX_SHA256 = "2e64b56ff04d933977e9f2f5c0c63565cde33d0ca135ef0254ad9cab96d1c060"
+CACHE1B_MEMLMD_BUFFERS_PROFILE = "memlmd-01g-bfc-buffers-checked-miss-v1"
+CACHE1B_MEMLMD_BUFFERS_EVIDENCE_MARKERS = (
+    "HW-CACHE1B-BFC-001", "memlmd_02.c:161,167", "cleanup :448,450",
+    "[0x280,0x310)", "[0x340,0x3f4)", "geometry and tag conclusion",
+    "tag includes segment bits", "full containing line required to fit the configured initial_size",
+    "no mapping, byte-knownness or seed-change claim",
+)
 KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
 KIRK_ASYNC_RAW_SHA256 = "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
 KIRK_ASYNC_PRX_SHA256 = "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
@@ -901,6 +908,63 @@ def main() -> int:
                     '"--cache1b-bfc-profile", $Cache1bBfcProfile' not in ps1 or
                     'throw "Cache1bBfcProfile requires Cache1bProfile."' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward/guard -Cache1bBfcProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-cache1b-memlmd-buffers-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            prepared = run_boot_prepare(
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--cache1b-profile", CACHE1B_PROFILE,
+                "--cache1b-bfc-profile", CACHE1B_BFC_PROFILE,
+                "--cache1b-memlmd-buffers-profile", CACHE1B_MEMLMD_BUFFERS_PROFILE,
+            )
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            if [line for line in manifest if line.startswith("cache1b_memlmd_buffers_profile ")] != [
+                    f'cache1b_memlmd_buffers_profile "{CACHE1B_MEMLMD_BUFFERS_PROFILE}"']:
+                raise RuntimeError("launcher emitted unexpected memlmd BFC buffer profile line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("cache1b_memlmd_buffers_profile") != CACHE1B_MEMLMD_BUFFERS_PROFILE:
+                raise RuntimeError("launcher lost memlmd BFC buffer profile identity")
+            evidence_text = evidence.get("cache1b_memlmd_buffers_evidence", "")
+            if any(marker not in evidence_text for marker in CACHE1B_MEMLMD_BUFFERS_EVIDENCE_MARKERS):
+                raise RuntimeError("launcher lost memlmd BFC buffer evidence boundary")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--cache1b-memlmd-buffers-profile", "unmeasured"], "invalid choice"),
+                (["--cache1b-memlmd-buffers-profile", CACHE1B_MEMLMD_BUFFERS_PROFILE],
+                 "--cache1b-memlmd-buffers-profile requires --cache1b-profile"),
+                (["--cache1b-profile", CACHE1B_PROFILE,
+                  "--cache1b-memlmd-buffers-profile", CACHE1B_MEMLMD_BUFFERS_PROFILE],
+                 "--cache1b-memlmd-buffers-profile requires --cache1b-bfc-profile"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(
+                    "--output-dir", str(output_dir),
+                    "--recipe", "reboot-producer",
+                    "--module-input", "personalized",
+                    "--kirk-latency-cycles", "7",
+                    *extra,
+                )
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(
+                        f"launcher admitted invalid memlmd BFC buffer tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("memlmd BFC buffer rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "memlmd-01g-bfc-buffers-checked-miss-v1")]' not in ps1 or
+                    '[string]$Cache1bMemlmdBuffersProfile' not in ps1 or
+                    '"--cache1b-memlmd-buffers-profile", $Cache1bMemlmdBuffersProfile' not in ps1 or
+                    'throw "Cache1bMemlmdBuffersProfile requires Cache1bProfile."' not in ps1 or
+                    'throw "Cache1bMemlmdBuffersProfile requires Cache1bBfcProfile."' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward/guard memlmd BFC buffer profile")
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-kirk-async-launcher-") as directory:
             output_dir = Path(directory) / "boot"

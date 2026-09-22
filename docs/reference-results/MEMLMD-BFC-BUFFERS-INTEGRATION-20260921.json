@@ -1,0 +1,184 @@
+{
+  "schema": "psprecomp.memlmd-bfc-buffers.integration.v1",
+  "date": "2026-09-21",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_commit": "5e009aa6ae43fd8b7c1cc3cde926a0bb92f922be",
+  "source_dirty": true,
+  "note": "Validated working tree before integration; source commit is the previous dispatch slice. Runtime SHA and replay artifacts identify the tested binary. No KIRK semantics are changed by this slice.",
+  "validation_status": "passed-root-review",
+  "profile": "memlmd-01g-bfc-buffers-checked-miss-v1",
+  "runtime": {
+    "path": "build-step7-review/runtime/psp-runtime.exe",
+    "sha256": "0f29d0c1c7da4f1d969dc7aaabdeceb862ec77034701eb84d898a8ae8dbd9c56"
+  },
+  "handoff": {
+    "path": "build-step7-review/boot-memlmd-buffers-20260921-01/handoff.txt",
+    "sha256": "63996998c1bed71fd13e7ea73edbe8f3a033d476ccea99f734d1bde9219d0692",
+    "change": "Append only cache1b_memlmd_buffers_profile to existing dispatch handoff; no seed/mapping changes."
+  },
+  "evidence": {
+    "measured": "HW-CACHE1B-BFC-001 measured line BFC00A00 only, with suspended latch. Segment bits participate in tag comparison. New buffer lines are an explicitly labeled source/geometry inference; enabled-latch generalization is inherited.",
+    "source_extents": [
+      {
+        "buffer": "hwbuff_280",
+        "begin": "0x280",
+        "end_exclusive": "0x310",
+        "line_offsets": [
+          "0x280",
+          "0x2c0",
+          "0x300"
+        ]
+      },
+      {
+        "buffer": "hwbuff_340",
+        "begin": "0x340",
+        "end_exclusive": "0x3f4",
+        "line_offsets": [
+          "0x340",
+          "0x380",
+          "0x3c0"
+        ]
+      }
+    ],
+    "source_sha256": {
+      "refs/uofw/src/kd/memlmd/memlmd.c": "be538fad903c34b513929821fa083f8ee7502f7688438b4783ac7c6e190944cf",
+      "refs/uofw/src/kd/memlmd/memlmd_02.c": "47710c9c4564c1e3959ab5612d24a29b65101df9267f6c115603c558f6a90521",
+      "refs/uofw/src/kd/sysmem/start.S": "8c2ef1e27d16989f9d7caf7b767c8049d4147dd77924b7b71bafccfdea394cdd"
+    },
+    "guards": [
+      "Main effective kernel",
+      "no live LL reservation",
+      "valid interrupt latch",
+      "exact valid Config 0x480",
+      "valid zero TagLo and TagHi",
+      "64-byte,128-set,2-way geometry",
+      "K1 uncached BootRom translation",
+      "full line inside configured initial_size",
+      "resident match rejected"
+    ],
+    "unchanged": [
+      "memory map",
+      "initial seeded bytes and their provenance",
+      "sparse A00 byte validity",
+      "dirty Main-RAM peers and backing bytes",
+      "KIRK computation/timing/interface"
+    ]
+  },
+  "replay_cases": [
+    {
+      "name": "canonical",
+      "handoff": "build-step7-review/boot-memlmd-buffers-20260921-01/handoff.txt",
+      "expected_sha256": "cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb",
+      "stop_reason": "memory_access_rejected",
+      "pc": "0x88021440",
+      "repetitions": 2
+    },
+    {
+      "name": "profile-off",
+      "handoff": "build-step7-review/boot-dispatch-01/handoff.txt",
+      "expected_sha256": "4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+      "stop_reason": "memory_access_rejected",
+      "pc": "0x88000960",
+      "repetitions": 1
+    }
+  ],
+  "verification": {
+    "path": "build-step7-review/memlmd-buffers-final-20260921/verification.json",
+    "sha256": "b244c636fc74232284dee92aa6ad1d8227e050aed174fb2ebd17f6de7dbb3b38",
+    "input_manifest": "build-step7-review/memlmd-buffers-replay-manifest-20260921.json",
+    "input_manifest_sha256": "fd6140dc3b43f493994c276f9eed265f23eb0ba90442227fb575a7570075c8f6",
+    "passed": true
+  },
+  "reports": [
+    {
+      "name": "canonical-01",
+      "path": "build-step7-review/memlmd-buffers-final-20260921/canonical-01/last_run_report.json",
+      "sha256": "cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb",
+      "retired_instructions": 20663807,
+      "cycle": 21226177,
+      "stop_reason": "memory_access_rejected",
+      "terminal_pc": "0x88021440",
+      "first_failure": {
+        "pc": "0x88059670",
+        "cycle": 21226176,
+        "word": "0xac320030",
+        "access": "store",
+        "address": "0xbde00030",
+        "detail": "device DMA span is outside admitted physical RAM or post-IPL data",
+        "interpretation": "Command 17 destination programming rejects null as an unmapped DMA pointer, before command start; not a CACHE failure or new interrupt delivery failure."
+      },
+      "completed_kirk_jobs": 75
+    },
+    {
+      "name": "canonical-02",
+      "path": "build-step7-review/memlmd-buffers-final-20260921/canonical-02/last_run_report.json",
+      "sha256": "cea89cc103e7c52ed2e8e102f5c774a7f1bec66db7f9fb7812670874cd57a1fb",
+      "retired_instructions": 20663807,
+      "cycle": 21226177,
+      "stop_reason": "memory_access_rejected",
+      "terminal_pc": "0x88021440",
+      "first_failure": {
+        "pc": "0x88059670",
+        "cycle": 21226176,
+        "word": "0xac320030",
+        "access": "store",
+        "address": "0xbde00030",
+        "detail": "device DMA span is outside admitted physical RAM or post-IPL data"
+      },
+      "completed_kirk_jobs": 75
+    },
+    {
+      "name": "profile-off-01",
+      "path": "build-step7-review/memlmd-buffers-final-20260921/profile-off-01/last_run_report.json",
+      "sha256": "4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+      "retired_instructions": 20663773,
+      "cycle": 21226143,
+      "stop_reason": "memory_access_rejected",
+      "terminal_pc": "0x88000960",
+      "first_failure": {
+        "pc": "0x88000960",
+        "cycle": 21226143,
+        "word": "0xbc9bffc0",
+        "access": "cache",
+        "address": "0xbfc00340",
+        "detail": "CACHE data writeback-invalidate admits only K0 Main RAM containing lines"
+      },
+      "completed_kirk_jobs": 75
+    }
+  ],
+  "tests": {
+    "full_ninja": "passed, including purity and stubs policies",
+    "affected_ctest": "14/14 passed across initial 12 passing tests plus independent root reruns after correcting two new fixture setup errors; no runtime changes were required by the fixture corrections.",
+    "initial_affected_suite_seconds": 36.62,
+    "root_memory_rerun_seconds": 26.38,
+    "root_boot_runtime_rerun_seconds": 17.73,
+    "boot_runtime_tests": 57,
+    "fixture_corrections": [
+      "Memory checkpoint taken after successful runtime access, excluding the intentional runtime_accessed transition from cache invariance.",
+      "Synthetic guest writes explicit zero TagLo and TagHi before CACHE, as the existing guard requires."
+    ],
+    "root_review": [
+      "Reviewed full runtime changes against source buffer extents and hardware tag limits.",
+      "Reviewed source and initial-size bounds, segment checks and resident-match rejection.",
+      "Verified six-line guest fixture actually executes accepted CACHE and preserves its loaded values.",
+      "Reproduced corrected tests; two canonical replays and old-profile rejection passed SHA verification."
+    ]
+  },
+  "burndown": {
+    "step7": "3/4 unchanged",
+    "step9": "2/5 unchanged"
+  },
+  "tracking": {
+    "slice": "beads-tud.25.10",
+    "next_dependency": "beads-tud.25.11"
+  },
+  "next_stop": {
+    "pc": "0x88059670",
+    "cycle": 21226176,
+    "word": "0xac320030",
+    "access": "store",
+    "address": "0xbde00030",
+    "detail": "device DMA span is outside admitted physical RAM or post-IPL data",
+    "interpretation": "Command 17 destination programming rejects null as an unmapped DMA pointer, before command start; not a CACHE failure or new interrupt delivery failure."
+  }
+}

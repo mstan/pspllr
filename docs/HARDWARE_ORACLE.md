@@ -5,6 +5,12 @@ hardware questions and captured evidence; older checkpoints below are historical
 
 ## Step 7 evidence (2026-09-21)
 
+The later [memlmd buffer CACHE1B profile](MEMLMD_BFC_BUFFERS_RESULTS.md)
+extends the A00 checked-miss inference to the six containing lines of the
+source-backed 0x280/0x340 buffer extents. Those lines were not separately
+captured on hardware; the original `HW-CACHE1B-BFC-001` measured scope is
+unchanged. Mapping and byte-knownness remain unchanged.
+
 Canonical group B delivery evidence is separate from a new hardware capture:
 the source-backed dispatch profile executes the real KIRK IRQ-24 handler and
 `eret`. The earlier resume checkpoint restores all 32 GPRs and HI/LO and clears

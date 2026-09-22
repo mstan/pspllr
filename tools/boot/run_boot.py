@@ -90,6 +90,24 @@ CACHE1B_BFC_EVIDENCE = (
     "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md; no claim is made for other BFC operands, for a resident BFC line, "
     "or for boot-data scratch byte knownness"
 )
+CACHE1B_MEMLMD_BUFFERS_PROFILE = "memlmd-01g-bfc-buffers-checked-miss-v1"
+CACHE1B_MEMLMD_BUFFERS_EVIDENCE = (
+    "HW-CACHE1B-BFC-001; refs/uofw/src/kd/memlmd/memlmd_02.c:161,167 "
+    "and cleanup :448,450 source-back buffer extents [0x280,0x310) and "
+    "[0x340,0x3f4), placing the K1 BootRom lines 0x280,0x2c0,0x300,0x340, "
+    "0x380,0x3c0 wholly inside the initial post-IPL boot-data window; "
+    "refs/uofw/src/kd/sysmem/start.S:690-700 supplies the containing-line "
+    "helper shape. The scalar stores are already admitted by the initial "
+    "window and this profile only admits their CACHE 0x1B checked-miss "
+    "classification, with the full containing line required to fit the "
+    "configured initial_size. The geometry and tag conclusion is an inference "
+    "from HW-CACHE1B-BFC-001, which measured only line 0xBFC00A00 and showed "
+    "that the D-cache tag includes segment bits; extension to the listed lines "
+    "is not a new mapping or byte-knownness measurement. This class inherits "
+    "the A00 checked-residency result and all existing Main-kernel, Config "
+    "0x480, LL, latch and boot-window guards; no mapping, byte-knownness or "
+    "seed-change claim is made"
+)
 KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
 KIRK_ASYNC_RAW_SHA256 = "6e2b898322595e9b8f6e837f2fc0c6bcf96c266b52d32011904f0a951298a4ec"
 KIRK_ASYNC_PRX_SHA256 = "abc49d99aa2f80a016e6349a538e957b518dac33af4f7504f1a59215189d891c"
@@ -962,6 +980,13 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         raise ValueError("unsupported CACHE1B boot-data scratch miss profile")
     if cache1b_bfc_profile is not None and cache1b_profile is None:
         raise ValueError("--cache1b-bfc-profile requires --cache1b-profile")
+    cache1b_memlmd_buffers_profile = getattr(args, "cache1b_memlmd_buffers_profile", None)
+    if cache1b_memlmd_buffers_profile not in (None, CACHE1B_MEMLMD_BUFFERS_PROFILE):
+        raise ValueError("unsupported memlmd CACHE1B BFC buffer checked-miss profile")
+    if cache1b_memlmd_buffers_profile is not None and cache1b_profile is None:
+        raise ValueError("--cache1b-memlmd-buffers-profile requires --cache1b-profile")
+    if cache1b_memlmd_buffers_profile is not None and cache1b_bfc_profile is None:
+        raise ValueError("--cache1b-memlmd-buffers-profile requires --cache1b-bfc-profile")
     kirk_async_profile = getattr(args, "kirk_async_profile", None)
     if kirk_async_profile not in (None, KIRK_ASYNC_PROFILE):
         raise ValueError("unsupported KIRK async interface profile")
@@ -1153,6 +1178,14 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record["cache1b_bfc_raw_sha256"] = CACHE1B_BFC_RAW_SHA256
         record["cache1b_bfc_prx_sha256"] = CACHE1B_BFC_PRX_SHA256
         record["cache1b_bfc_evidence"] = CACHE1B_BFC_EVIDENCE
+        write_json(evidence_path, record)
+    if cache1b_memlmd_buffers_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cache1b_memlmd_buffers_profile {wire_string(cache1b_memlmd_buffers_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record["cache1b_memlmd_buffers_profile"] = cache1b_memlmd_buffers_profile
+        record["cache1b_memlmd_buffers_evidence"] = CACHE1B_MEMLMD_BUFFERS_EVIDENCE
         write_json(evidence_path, record)
     if kirk_async_profile is not None:
         manifest.write_bytes(manifest.read_bytes() +
@@ -1445,6 +1478,9 @@ def main() -> int:
                         help="opt in to measured Main K0 CACHE1B containing-line writeback-invalidate")
     parser.add_argument("--cache1b-bfc-profile", choices=[CACHE1B_BFC_PROFILE],
                         help="opt in to the measured CACHE1B checked-miss class for staged memlmd A00 boot-data scratch lines; requires --cache1b-profile")
+    parser.add_argument("--cache1b-memlmd-buffers-profile",
+                        choices=[CACHE1B_MEMLMD_BUFFERS_PROFILE],
+                        help="opt in to the source-bounded memlmd BFC buffer checked-miss class; requires --cache1b-profile and --cache1b-bfc-profile")
     parser.add_argument("--kirk-async-profile", choices=[KIRK_ASYNC_PROFILE],
                         help="opt in to the measured memlmd asynchronous KIRK command interface and its IRQ 24 output; requires --intc-init-profile")
     parser.add_argument("--mtic-status-ie-profile", choices=[MTIC_STATUS_IE_PROFILE],
@@ -1583,6 +1619,10 @@ def main() -> int:
         if "cache1b_bfc_profile" in evidence:
             for key in ("cache1b_bfc_profile", "cache1b_bfc_raw_sha256",
                         "cache1b_bfc_prx_sha256", "cache1b_bfc_evidence"):
+                run_identity[key] = evidence[key]
+        if "cache1b_memlmd_buffers_profile" in evidence:
+            for key in ("cache1b_memlmd_buffers_profile",
+                        "cache1b_memlmd_buffers_evidence"):
                 run_identity[key] = evidence[key]
         if "kirk_async_profile" in evidence:
             for key in ("kirk_async_profile", "kirk_async_raw_sha256",
