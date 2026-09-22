@@ -1,0 +1,257 @@
+{
+  "schema": "psprecomp.interrupt-dispatch.integration.v1",
+  "date": "2026-09-21",
+  "branch": "recovery/interpreter-firmware-boot",
+  "source_commit": "b5f4e7e38311ae0005837bc4990238c2dec5c977",
+  "source_dirty": true,
+  "validation_status": "passed-root-review",
+  "note": "Validated before integration commit; source_commit identifies the WIP base, source_dirty includes the reviewed control8 and Main-kernel JR guards plus tests/launcher. Final runtime SHA and independent verification identify the tested artifact.",
+  "profile": "interruptman-01g-interrupt-dispatch-v1",
+  "profile_sha256": "6455c6dac80a433559beb42b43ca85fddbcf243f12acbb9213980e62d6bd787d",
+  "runtime": {
+    "path": "build-step7-review/runtime/psp-runtime.exe",
+    "sha256": "b131a6cfbfbe494c788200745ed9b187efc6b660c3f1fcaa89225c993679be6f",
+    "status": "final guarded runtime, root independently rebuilt and replayed"
+  },
+  "handoff": {
+    "canonical": {
+      "path": "build-step7-review/boot-dispatch-01/handoff.txt",
+      "sha256": "7a0bb3708117e58eb374eeee39c6b4b6027153179c27fb60817ba089e0dec19a"
+    },
+    "entry": {
+      "path": "build-step7-review/boot-dispatch-entry/handoff.txt",
+      "sha256": "52301eef0162970a1437e89b764061639251a69e1ec9340222d5963c675a20ff"
+    },
+    "return": {
+      "path": "build-step7-review/boot-dispatch-return/handoff.txt",
+      "sha256": "a446069e4e7ea1e999684af64b83ba8b74bac6fbc942b140c4a94141904bd1cd"
+    },
+    "resume": {
+      "path": "build-step7-review/boot-dispatch-root-20260921-resume/handoff.txt",
+      "sha256": "ef4f7c99d881c5c785f64e43f06f2195c8f056e47c773cb7a287395f1beea62a"
+    },
+    "mtic_control": {
+      "path": "build-step7-review/boot-mtic-status-ie-hw-01/handoff.txt",
+      "sha256": "943788e233532a26fdce6f89ee79b049416f0fa402eb520ad1b71b86ee8f7f33"
+    },
+    "kirk_control": {
+      "path": "build-step7-review/boot-kirk-async-hw-01/handoff.txt",
+      "sha256": "b6701186fccfb4d4571c4885a87a420d35a1fe5ad1bc2c7371dbfe9e15cace9c"
+    }
+  },
+  "reports": [
+    {
+      "name": "canonical-01",
+      "path": "build-step7-review/dispatch-final-scope-20260921/canonical-01/last_run_report.json",
+      "sha256": "4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+      "retired_instructions": 20663773,
+      "cycles": 21226143,
+      "stop_reason": "memory_access_rejected",
+      "pc": "0x88000960"
+    },
+    {
+      "name": "canonical-02",
+      "path": "build-step7-review/dispatch-final-scope-20260921/canonical-02/last_run_report.json",
+      "sha256": "4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+      "retired_instructions": 20663773,
+      "cycles": 21226143,
+      "stop_reason": "memory_access_rejected",
+      "pc": "0x88000960"
+    },
+    {
+      "name": "checkpoint-entry",
+      "path": "build-step7-review/dispatch-final-scope-20260921/checkpoint-entry-01/last_run_report.json",
+      "sha256": "80e4e601e0026b3ace8135d2802f323f335bfc4298d51d3612de2122a972935e",
+      "retired_instructions": 20647468,
+      "cycles": 21206074,
+      "stop_reason": "stop_before",
+      "pc": "0x88021440"
+    },
+    {
+      "name": "checkpoint-return",
+      "path": "build-step7-review/dispatch-final-scope-20260921/checkpoint-return-01/last_run_report.json",
+      "sha256": "6e15665d65036218c600575e78c065803a074ef4c6539c69fbe040103a6b8a6f",
+      "retired_instructions": 20648254,
+      "cycles": 21206870,
+      "stop_reason": "stop_before",
+      "pc": "0x880596b0"
+    },
+    {
+      "name": "checkpoint-resume",
+      "path": "build-step7-review/dispatch-final-scope-20260921/checkpoint-resume-01/last_run_report.json",
+      "sha256": "4807b94fe202b995820d42fa3f4f19a40a763c34a978685314ad400689332c92",
+      "retired_instructions": 20647970,
+      "cycles": 21206586,
+      "stop_reason": "stop_before",
+      "pc": "0x88059688"
+    },
+    {
+      "name": "mtic-control",
+      "path": "build-step7-review/dispatch-final-scope-20260921/mtic-control-01/last_run_report.json",
+      "sha256": "a3ffc41c2004dc1cc4e17677b2610ad836dfd1817bfffd1d448db79b85eb1b09",
+      "retired_instructions": 20647468,
+      "cycles": 21206074,
+      "stop_reason": "guest_interrupt_delivery_required",
+      "pc": "0x88025e7c"
+    },
+    {
+      "name": "kirk-control",
+      "path": "build-step7-review/dispatch-final-scope-20260921/kirk-control-01/last_run_report.json",
+      "sha256": "7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11",
+      "retired_instructions": 20647468,
+      "cycles": 21206074,
+      "stop_reason": "guest_interrupt_delivery_required",
+      "pc": "0x88025e7c"
+    }
+  ],
+  "dispatch_misses": {
+    "records": 0,
+    "sha256": "10066ef08962a0ef4a71723ca2fedbf3b16a1fedf097c386d83b36dcf6783758"
+  },
+  "replay_cases": [
+    {
+      "name": "canonical",
+      "handoff": "build-step7-review/boot-dispatch-01/handoff.txt",
+      "expected_sha256": "4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
+      "stop_reason": "memory_access_rejected",
+      "pc": "0x88000960",
+      "repetitions": 2
+    },
+    {
+      "name": "checkpoint-entry",
+      "handoff": "build-step7-review/boot-dispatch-entry/handoff.txt",
+      "expected_sha256": "80e4e601e0026b3ace8135d2802f323f335bfc4298d51d3612de2122a972935e",
+      "stop_reason": "stop_before",
+      "pc": "0x88021440",
+      "repetitions": 1
+    },
+    {
+      "name": "checkpoint-return",
+      "handoff": "build-step7-review/boot-dispatch-return/handoff.txt",
+      "expected_sha256": "6e15665d65036218c600575e78c065803a074ef4c6539c69fbe040103a6b8a6f",
+      "stop_reason": "stop_before",
+      "pc": "0x880596b0",
+      "repetitions": 1
+    },
+    {
+      "name": "checkpoint-resume",
+      "handoff": "build-step7-review/boot-dispatch-root-20260921-resume/handoff.txt",
+      "expected_sha256": "4807b94fe202b995820d42fa3f4f19a40a763c34a978685314ad400689332c92",
+      "stop_reason": "stop_before",
+      "pc": "0x88059688",
+      "repetitions": 1
+    },
+    {
+      "name": "mtic-control",
+      "handoff": "build-step7-review/boot-mtic-status-ie-hw-01/handoff.txt",
+      "expected_sha256": "a3ffc41c2004dc1cc4e17677b2610ad836dfd1817bfffd1d448db79b85eb1b09",
+      "stop_reason": "guest_interrupt_delivery_required",
+      "pc": "0x88025e7c",
+      "repetitions": 1
+    },
+    {
+      "name": "kirk-control",
+      "handoff": "build-step7-review/boot-kirk-async-hw-01/handoff.txt",
+      "expected_sha256": "7bd90d1688908add5bfe6349110cb6ab5a0ef33b3230bd4cea0615a2d3e1fc11",
+      "stop_reason": "guest_interrupt_delivery_required",
+      "pc": "0x88025e7c",
+      "repetitions": 1
+    }
+  ],
+  "eret_proof": {
+    "report": "build-step7-review/dispatch-final-scope-20260921/checkpoint-resume-01/last_run_report.json",
+    "sequence": 20647961,
+    "pc": "0x8802334c",
+    "instruction": "0x42000018",
+    "pre_status": "0x00008603",
+    "pre_cause": "0x80000000",
+    "pre_epc": "0x88025e78",
+    "post_pc": "0x88025e78",
+    "post_status": "0x00008601",
+    "entry_checkpoint_sequence": 20647467,
+    "entry_checkpoint_pc": "0x88025e78",
+    "gpr_compare": {
+      "registers": "r0-r31",
+      "equal_count": 32,
+      "differing_registers": [],
+      "hi_equal": true,
+      "lo_equal": true,
+      "comparison": "entry.main versus resume.main",
+      "additional_equal_state": [
+        "fpr",
+        "fcr31",
+        "vfpu",
+        "sccode",
+        "ll_valid",
+        "interrupt_control_valid",
+        "interrupt_control_enabled"
+      ],
+      "changed_top_cpu_keys": [
+        "pc",
+        "next_pc",
+        "cycle",
+        "count_active_cycles",
+        "cop0",
+        "pending_exception"
+      ]
+    }
+  },
+  "admitted_model": {
+    "cop0_storage": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      23
+    ],
+    "status_forms": [
+      "CU1-enable form: old | 0x20000000",
+      "old & 0x0fffffe0",
+      "merge(control2, old) with source-derived CU1/EXL additions"
+    ],
+    "intc_reads": [
+      "bank masked pending +0x00/+0x10/+0x20",
+      "bank-0 raw +0x04"
+    ],
+    "jr_jalr_low_bits": "clear bits 1:0 on the admitted Main effective-kernel path under the opt-in profile; user mode and Media Engine are outside scope",
+    "control23_seed": "0x00000000; explicit exploratory seed, not measured reset"
+  },
+  "validation": [
+    "Full native Ninja build, including purity and stubs gates.",
+    "Root final focused ctest 35/35 passed in 138.40s with -j4; boot-runtime contains 55 passing cases, including guest KIRK IRQ acknowledgement and ERET.",
+    "Root replay verifier passed 7/7: canonical pair, entry/resume/return checkpoints, MTIC control and KIRK control; exact expected hashes and zero dispatch miss records.",
+    "Root independently compared all GPRs, HI/LO, FPR/FCR31, VFPU, SCCODE, LL validity and interrupt-control fields between entry and resumed caller.",
+    "Verifier rejects starting reports, wrong hashes/PC, budget exit, forged budget stop with exit2, boolean/negative retired counts.",
+    "Launcher and runtime dispatch evidence literals match exactly."
+  ],
+  "pending": [
+    "HW-CPU-JR-LOWBITS-001 remains open before broadening PC/EPC/link claims.",
+    "Canonical frontier is the separately tracked BFC buffer checked-miss class, beads-tud.25.10."
+  ],
+  "limits": [
+    "No user-mode, Media Engine, reset-state, or general Status-hazard claim.",
+    "Control 23 is unmeasured; this replay carries it through the handler save/restore path but does not prove arbitrary seed semantics.",
+    "The source-backed Status value class is intentionally broad and has no PC whitelist.",
+    "JR/JALR low-bit masking is currently scoped to the admitted Main effective-kernel path; its PC/EPC/link consequences remain a broader inference until HW-CPU-JR-LOWBITS-001 is closed."
+  ],
+  "verification": {
+    "path": "build-step7-review/dispatch-final-scope-20260921/verification.json",
+    "sha256": "2a94f27db666c19cd1778c0111212137a4b1327bfdf59da3fe206939492abed9"
+  },
+  "gates": {
+    "step": 7,
+    "passed": [
+      1,
+      2,
+      4
+    ],
+    "total": 4,
+    "newly_passed": [
+      2,
+      4
+    ],
+    "remaining": "SystemTime/SysTimer deadlines and reached clock controls use guest time; counter read alone is insufficient."
+  },
+  "verification_command": "python tools/boot/verify_replays.py --manifest docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json --runtime build-step7-review/runtime/psp-runtime.exe --output-dir build-step7-review/dispatch-verify-NEW --jobs 3"
+}

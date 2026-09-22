@@ -228,6 +228,12 @@ class BootRuntimeTests(unittest.TestCase):
                 "empty-status-im-profile": self.manifest([image], extra=['status_im_profile ""']),
                 "unknown-intc-init-profile": self.manifest([image], extra=['intc_init_profile "unmeasured"']),
                 "empty-intc-init-profile": self.manifest([image], extra=['intc_init_profile ""']),
+                "unknown-interrupt-dispatch-profile": self.manifest([image], extra=['interrupt_dispatch_profile "unmeasured"']),
+                "empty-interrupt-dispatch-profile": self.manifest([image], extra=['interrupt_dispatch_profile ""']),
+                "control23-no-evidence": self.manifest([image], extra=['cp0_control23 0x00000000 ""']),
+                "control23-overflow": self.manifest([image], extra=['cp0_control23 0x100000000 "seed"']),
+                "control23-duplicate": self.manifest([image], extra=[
+                    'cp0_control23 0x00000000 "one"', 'cp0_control23 0x00000000 "two"']),
                 "unknown-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile "unmeasured"']),
                 "empty-nmi-init-profile": self.manifest([image], extra=['nmi_init_profile ""']),
                 "duplicate-icache-profile": self.manifest([image], extra=[
@@ -251,6 +257,8 @@ class BootRuntimeTests(unittest.TestCase):
                     'status_im_profile "interruptman-main-cp0-status-im-v1" trailing']),
                 "trailing-intc-init-profile": self.manifest([image], extra=[
                     'intc_init_profile "interruptman-01g-intc-init-v1" trailing']),
+                "trailing-interrupt-dispatch-profile": self.manifest([image], extra=[
+                    'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1" trailing']),
                 "trailing-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1" trailing']),
                 "duplicate-cache4-profile": self.manifest([image], extra=[
@@ -283,6 +291,11 @@ class BootRuntimeTests(unittest.TestCase):
                 "duplicate-intc-init-profile": self.manifest([image], extra=[
                     'intc_init_profile "interruptman-01g-intc-init-v1"',
                     'intc_init_profile "interruptman-01g-intc-init-v1"']),
+                "duplicate-interrupt-dispatch-profile": self.manifest([image], extra=[
+                    'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1"',
+                    'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1"']),
+                "control23-without-dispatch": self.manifest([image], extra=[
+                    'cp0_control23 0x00000000 "explicit seed"']),
                 "duplicate-nmi-init-profile": self.manifest([image], extra=[
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"',
                     'nmi_init_profile "exceptionman-01g-nmi-init-ack-v1"']),
@@ -1702,7 +1715,9 @@ class BootRuntimeTests(unittest.TestCase):
 
     KIRK_ASYNC_PROFILE = "psp-1000-hw-kirk-async-irq-20260912"
 
-    def _kirk_async_fixture(self, root: Path):
+    def _kirk_async_fixture(self, root: Path, prefix: list[int] | None = None,
+                            post_intc: list[int] | None = None,
+                            post_start: list[int] | None = None):
         # INTC bank0 enable carrying IRQ 24 (0x21c8000f is the canonical
         # sub_1030 encoding with the guest-held bits), then the memlmd async
         # register order from memlmd.c:2242-2252: command, source, destination,
@@ -1722,11 +1737,13 @@ class BootRuntimeTests(unittest.TestCase):
                    0x35EF2000, 0xADCF002C, 0xADCF0030]
         arm = [0x240F0033, 0xADCF0020]
         start = [0x240F0001, 0xADCF000C]
-        tail = [0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
-                0x8DD20014, 0xADD00028, 0x240F0033, 0xADCF0024,
-                0x8D330000, 0x8D3400CC]
-        words = intc + stage + program + arm + start + tail
-        arm_store_pc = RAM_BASE + 4 * (len(intc) + len(stage) + len(program) + 1)
+        tail = post_start or [0x8DD0001C, 0x32110001, 0x1220FFFD, 0x00000000,
+                              0x8DD20014, 0xADD00028, 0x240F0033, 0xADCF0024,
+                              0x8D330000, 0x8D3400CC]
+        words = (prefix or []) + intc + (post_intc or []) + stage + program + arm + start + tail
+        arm_store_pc = RAM_BASE + 4 * (
+            len(prefix or []) + len(intc) + len(post_intc or []) +
+            len(stage) + len(program) + 1)
         poll_load_pc = RAM_BASE + 4 * (len(words) - len(tail))
         ack_store_pc = poll_load_pc + 4 * 5
         code = guest_words(*words) + bytes(0x400 - 4 * len(words))
@@ -1920,6 +1937,117 @@ class BootRuntimeTests(unittest.TestCase):
                     completed, _ = self.invoke(root, self.manifest(images, extra=records), 1)
                     self.assertEqual(completed.returncode, 1)
                     self.assertIn(message, completed.stderr.lower())
+
+    def test_interrupt_dispatch_profile_requires_all_prerequisites_and_control23_evidence(self) -> None:
+        dispatch = 'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1"'
+        intc = 'intc_init_profile "interruptman-01g-intc-init-v1"'
+        exception = 'exception_control "exceptionman-main-cop0-init-v1"'
+        interrupt = 'interrupt_control_profile "interruptman-main-cop0-init-v1"'
+        mtic = 'mtic_status_ie_profile "psp-1000-hw-mtic-status-ie-20260912"'
+        latch = 'interrupt_control 0 "explicit disabled latch seed"'
+        all_profiles = [latch, intc, exception, interrupt, mtic, dispatch]
+        cases = {
+            "missing-intc": ([latch, exception, interrupt, mtic, dispatch],
+                              "requires the interruptman intc init profile"),
+            "missing-exception": ([latch, intc, interrupt, mtic, dispatch],
+                                   "requires the exceptionman cop0 init profile"),
+            "missing-interrupt-control": ([latch, intc, exception, mtic, dispatch],
+                                           "requires the interruptman cop0 init profile"),
+            "missing-mtic": ([latch, intc, exception, interrupt, dispatch],
+                              "requires the mtic/status.ie latch profile"),
+            "control23-without-dispatch": ([latch, 'cp0_control23 0x00000000 "seed"'],
+                                            "consumed only by the interrupt dispatch profile"),
+            "control23-no-evidence": (all_profiles + ['cp0_control23 0x00000000 ""'],
+                                       "missing cop0 control 23 seed evidence"),
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            digest, size = self.write_image(root, "image.bin", guest_words(0))
+            image = self.image_record(RAM_BASE, size, digest)
+            for name, (records, message) in cases.items():
+                with self.subTest(name=name):
+                    completed, output = self.invoke(
+                        root, self.manifest([image], extra=records), 1,
+                        output=root / name)
+                    self.assertEqual(completed.returncode, 1, completed.stderr)
+                    report = json.loads(
+                        (output / "last_run_report.json").read_text(encoding="utf-8"))
+                    self.assertEqual(report["stop_reason"], "input_rejected")
+                    self.assertIn(message, completed.stderr.lower())
+
+    def test_interrupt_dispatch_profile_delivers_guest_vector_and_returns_with_eret(self) -> None:
+        # The fixture raises the measured KIRK IRQ 24. The vector is installed
+        # by a guest MTC0 data25 write; its handler acknowledges the source and
+        # executes ERET, so the scheduler must observe both entry and return.
+        prefix = [
+            0x3C080800,  # lui t0,0x0800
+            0x35080200,  # ori t0,t0,0x0200
+            0x4088C800,  # mtc0 t0,EBase
+            0x00000000,
+        ]
+        post_intc = [
+            0x24090001,  # addiu t1,zero,1
+            0x70090026,  # mtic t1,$0: enable Status.IE after INTC setup
+            0x00000000,
+        ]
+        handler = guest_words(
+            0x3C1ABDE0,  # lui k0,0xbde0
+            0x241B0033,  # addiu k1,zero,0x33
+            0xAF5B0028,  # sw k1,0x28(k0): clear KIRK status/IRQ
+            0xAF5B0024,  # sw k1,0x24(k0): finish async operation
+            0x42000018,  # eret
+            0x00000000,
+        )
+        dispatch_tail = [0x00000000] * 32 + [
+            0x24080055,  # addiu t0,zero,0x55: post-ERET marker
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            images, base, _, _, _ = self._kirk_async_fixture(
+                root, prefix=prefix, post_intc=post_intc, post_start=dispatch_tail)
+            original_code_hash = images[0].split()[3]
+            code = bytearray((root / "kirk-async.bin").read_bytes())
+            code[0x200:0x200 + len(handler)] = handler
+            code_hash, code_size = self.write_image(root, "kirk-dispatch.bin", bytes(code))
+            images[0] = self.image_record(RAM_BASE, code_size, code_hash, "kirk-dispatch.bin")
+            base[0] = base[0].replace(original_code_hash, code_hash)
+            stop_line = next(line for line in base if line.startswith("stop_before "))
+            extra = [
+                line for line in base
+                if not line.startswith("stop_before ")
+            ]
+            extra.extend([
+                'exception_control "exceptionman-main-cop0-init-v1"',
+                'interrupt_control_profile "interruptman-main-cop0-init-v1"',
+                'mtic_status_ie_profile "psp-1000-hw-mtic-status-ie-20260912"',
+                f'kirk_async_profile "{self.KIRK_ASYNC_PROFILE}"',
+                'interrupt_dispatch_profile "interruptman-01g-interrupt-dispatch-v1"',
+                'cp0_control23 0x00000000 "explicit dispatch context seed; no syscall ran before the first interrupt"',
+                stop_line.replace("guest completed the async KIRK sequence", "after guest interrupt return"),
+            ])
+            completed, output = self.invoke(
+                root, self.manifest(images, status=0x00000400, extra=extra), 4000)
+            report = json.loads((output / "last_run_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(completed.returncode, 2, completed.stderr)
+
+        self.assertEqual(report["stop_reason"], "stop_before", report)
+        self.assertEqual(report["interrupt_dispatch_profile"],
+                         "interruptman-01g-interrupt-dispatch-v1")
+        self.assertEqual(report["cp0_control23_seed"], "0x00000000")
+        self.assertIn("no hardware capture of delivery exists",
+                      report["interrupt_dispatch_evidence"])
+        self.assertEqual(report["cp0_control23_evidence"],
+                         "explicit dispatch context seed; no syscall ran before the first interrupt")
+        trace_pcs = [item["before"]["pc"] for item in report["trace"]]
+        self.assertIn("0x08000200", trace_pcs)
+        self.assertIn("0x08000210", trace_pcs)
+        self.assertFalse(report["main"]["pending_exception"])
+        self.assertEqual(report["main"]["cop0"]["ebase"], "0x08000200")
+        self.assertTrue(report["main"]["cop0"]["exception_base_valid"])
+        self.assertEqual(report["kirk_runtime"]["async_interface"]["stage"], "idle")
+        self.assertFalse(report["kirk_runtime"]["async_interface"]["interrupt_line_asserted"])
+        self.assertEqual(report["main"]["cop0"]["status"], "0x00000401")
+        self.assertEqual(report["main"]["gpr"][8], "0x00000055")
 
     def test_guest_copies_personalized_header_and_runs_in_place_kirk_dma(self) -> None:
         # Guest stages an unsigned command-8 header and copies the personalized

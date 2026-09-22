@@ -1,14 +1,14 @@
 {
     "schema": "psprecomp.xmb.implementation-gates.v1",
-    "date": "2026-09-11",
+    "date": "2026-09-21",
     "basis": "Passed acceptance gates on current canonical interpreter boot; not effort, time, opcode coverage, or a percentage of all PSP hardware. Gate inventory may change with demonstrated dependencies. No aggregate effort percentage is defined.",
     "anchor": {
         "pc": "0x88000960",
-        "instruction": "CACHE 0x1b,-64(a0), effective0xbfc00a00",
-        "retired": 20647417,
-        "cycle": 21206019,
-        "completed_kirk_jobs": 73,
-        "source": "build-step7-review/boot-memlmd-scratch-01 and02; sparse guest-initialized scratch advances memlmd to cache helper; byte-identical reports SHA256017118501fe1ed696413890ef0c1739530006447130dde383715b55f1fd3e652",
+        "instruction": "CACHE 0x1b,-64(a0), effective 0xbfc00340",
+        "retired": 20663773,
+        "cycle": 21226143,
+        "completed_kirk_jobs": 75,
+        "source": "docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json; repeated root canonical report SHA256 4e202e7fb2fd839e324cef2a811d452f9b3df1dfd629636d3ce5c86cb9422345",
         "step6_hardware_evidence": "docs/hardware-results/HW-CP0-STATUS-PENDING-TIMER-20260908.json",
         "status_integration": "docs/reference-results/STATUS-IM-INTEGRATION-20260908.json",
         "cache1b_enabled_latch_evidence": "docs/hardware-results/HW-CACHE1B-ENABLED-LATCH-20260908.md",
@@ -59,10 +59,10 @@
         {
             "order": 7,
             "work": "Interrupts and timers",
-            "passed": 1,
+            "passed": 3,
             "total": 4,
-            "percent": 25,
-            "next": "Qualify reached CACHE1B BFC operand; integrate evidence-backed SystemTime epoch/rate; source/mask/ack and real firmware interrupt delivery/return.",
+            "percent": 75,
+            "next": "Resolve demonstrated BFC buffer cache miss (Step 9), then reached SystemTime epoch/rate and timer deadlines/clock controls. Counter read alone does not close gate 3.",
             "tracking": "beads-tud.23",
             "gates": [
                 {
@@ -70,16 +70,20 @@
                     "requirement": "Firmware initializes INTC banks and the runtime retains that state."
                 },
                 {
-                    "passed_canonical": false,
-                    "requirement": "Required interrupt sources assert, mask, acknowledge and deliver through the guest handler."
+                    "passed_canonical": true,
+                    "requirement": "Required interrupt sources assert, mask, acknowledge and deliver through the guest handler.",
+                    "evidence": "docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json",
+                    "scope": "Reached KIRK IRQ24 source, real guest dispatch/acknowledgement and ERET. No timer/deadline, nested interrupt or all-source claim."
                 },
                 {
                     "passed_canonical": false,
                     "requirement": "SystemTime/Systimer deadlines and reached clock controls use the guest clock."
                 },
                 {
-                    "passed_canonical": false,
-                    "requirement": "Firmware returns from a delivered timer/device interrupt with correct CPU state."
+                    "passed_canonical": true,
+                    "requirement": "Firmware returns from a delivered timer/device interrupt with correct CPU state.",
+                    "evidence": "docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json",
+                    "scope": "Reached KIRK IRQ24 source, real guest dispatch/acknowledgement and ERET. No timer/deadline, nested interrupt or all-source claim."
                 }
             ]
         },

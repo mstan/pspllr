@@ -845,6 +845,122 @@ void interrupt_controller_readback_and_systemtime_enable_are_exact() {
           "narrow INTC enable write mutated state");
 }
 
+void interrupt_dispatch_pending_reads_preserve_masks_and_knownness() {
+  pcpu::CooperativeScheduler scheduler;
+  auto kirk = std::make_unique<pdev::KirkDevice>(kirk_config(), scheduler);
+  auto ram = std::make_unique<pmem::BootMemoryController>(0x101U);
+  auto endpoint = std::make_unique<pmem::BootInterruptController>(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g, true);
+  auto* const intc = endpoint.get();
+  pmem::BootPeripherals router(
+      std::move(kirk), std::move(ram), false, false, nullptr,
+      std::move(endpoint), nullptr, nullptr, nullptr, nullptr, nullptr, true);
+  pcpu::CpuState main{pcpu::CoreId::Main, 0x88000000U};
+  main.interrupt_control_valid = true;
+  main.interrupt_control_enabled = false;
+  pcpu::MemoryFault fault;
+  std::uint32_t value = 0xdecafbadU;
+  const auto rejects = [&](const pcpu::CpuState& state,
+                           const std::uint32_t offset,
+                           const std::uint32_t size = 4U) {
+    const auto before = router.checkpoint();
+    value = 0xdecafbadU;
+    require(!router.read(state, kInterruptControllerPhysical + offset, size,
+                         value, fault) && value == 0xdecafbadU &&
+                router.checkpoint() == before,
+            "unqualified dispatch read changed output or device state");
+  };
+  for (const auto offset : {0U, 4U, 0x10U, 0x20U}) rejects(main, offset);
+  for (const auto bank : {0U, 1U, 2U}) {
+    require(router.write(main, kInterruptControllerPhysical + bank * 16U + 8U,
+                         4U, bank == 0U ? 0x2000000fU : 0U, fault),
+            "dispatch bank initialization failed");
+    require(router.read(main, kInterruptControllerPhysical + bank * 16U,
+                        4U, value, fault) && value == 0U &&
+                !intc->pending_mask_valid(bank),
+            "disabled bank masked read invented raw pending knownness");
+  }
+  rejects(main, 4U);  // Disabled does not imply known raw pending.
+  require(router.write(main, kInterruptControllerPhysical + 8U, 4U,
+                       0x2100000fU, fault), "KIRK enable failed");
+  rejects(main, 0U);  // An enabled bank needs a known source latch.
+  require(intc->assert_interrupt_source(0U, 0x01000000U, fault) &&
+              intc->assert_systimer0_pending_source(fault),
+          "dispatch source assertions failed");
+  const auto pending = router.checkpoint();
+  require(router.read(main, kInterruptControllerPhysical, 4U, value, fault) &&
+              value == 0x01000000U && intc->any_masked_pending(),
+          "masked pending exposed disabled SYSTIMER0 or lost KIRK");
+  require(router.read(main, kInterruptControllerPhysical + 4U, 4U, value,
+                      fault) && value == 0x01008000U &&
+              router.checkpoint() == pending,
+          "raw pending was masked or read acknowledged a source");
+  for (const auto offset : {0x14U, 0x24U, 1U, 0x30U}) rejects(main, offset);
+  rejects(main, 0U, 1U);
+  rejects(main, 4U, 2U);
+  require(!router.write(main, kInterruptControllerPhysical, 4U,
+                        0x01000000U, fault) && router.checkpoint() == pending,
+          "dispatch profile accidentally admitted MMIO acknowledgement");
+
+  auto blocked = main;
+  blocked.interrupt_control_enabled = true;
+  blocked.cop0.status = 1U;
+  rejects(blocked, 0U);
+  blocked.interrupt_control_valid = false;
+  rejects(blocked, 0U);
+  for (const auto level : {2U, 4U}) {
+    blocked.cop0.status = 1U | level;
+    require(router.read(blocked, kInterruptControllerPhysical, 4U, value,
+                        fault) && value == 0x01000000U,
+            "EXL/ERL did not permit an undeliverable pending read");
+  }
+  blocked = main;
+  blocked.ll_valid = true;
+  require(router.read(blocked, kInterruptControllerPhysical, 4U, value, fault),
+          "interrupted LL reservation incorrectly prohibited pending read");
+  blocked = main;
+  blocked.core = pcpu::CoreId::MediaEngine;
+  rejects(blocked, 0U);
+  blocked = main;
+  blocked.cop0.status = 0x10U;
+  rejects(blocked, 0U);
+
+  require(intc->acknowledge_interrupt_source(0U, 0x01000000U, fault) &&
+              !intc->any_masked_pending() &&
+              router.read(main, kInterruptControllerPhysical, 4U, value,
+                          fault) && value == 0U &&
+              router.read(main, kInterruptControllerPhysical + 4U, 4U,
+                          value, fault) && value == 0x00008000U,
+          "KIRK acknowledgement lost another source or left CPU request set");
+  require(router.write(main, kInterruptControllerPhysical + 8U, 4U,
+                       0x2000800fU, fault) && intc->any_masked_pending(),
+          "unmasking retained source failed to assert request");
+  require(intc->acknowledge_systimer0_pending_source(fault) &&
+              !intc->any_masked_pending(), "last acknowledgement left request");
+
+  pmem::BootInterruptController profile_off(
+      pmem::BootInterruptControllerProfile::InterruptManInit01g);
+  pmem::BootInterruptController no_init(
+      pmem::BootInterruptControllerProfile::Unsupported, true);
+  require(profile_off.checkpoint() != pmem::BootInterruptController(
+              pmem::BootInterruptControllerProfile::InterruptManInit01g,
+              true).checkpoint(), "dispatch admission absent from identity");
+  require(profile_off.write(main, kInterruptControllerPhysical + 8U, 4U,
+                            0x2100000fU, fault) &&
+              profile_off.assert_interrupt_source(0U, 0x01000000U, fault),
+          "profile-off source setup failed");
+  for (const auto offset : {0U, 4U, 0x10U, 0x20U}) {
+    value = 0xdecafbadU;
+    const auto before = profile_off.checkpoint();
+    require(!profile_off.read(main, kInterruptControllerPhysical + offset,
+                              4U, value, fault) && value == 0xdecafbadU &&
+                profile_off.checkpoint() == before &&
+                !no_init.read(main, kInterruptControllerPhysical + offset,
+                              4U, value, fault),
+            "dispatch or INTC-init profile-off pending read escaped");
+  }
+}
+
 void systimer0_pending_source_is_masked_retained_and_acknowledged() {
   pmem::BootInterruptController endpoint(
       pmem::BootInterruptControllerProfile::InterruptManInit01g);
@@ -1060,6 +1176,7 @@ int main() {
     systimer2_poststore_read_is_exact_and_routed();
     systimer3_poststore_read_is_exact_and_routed();
     interrupt_controller_readback_and_systemtime_enable_are_exact();
+    interrupt_dispatch_pending_reads_preserve_masks_and_knownness();
     systimer0_pending_source_is_masked_retained_and_acknowledged();
     systimer0_pending_source_mmio_acknowledgement_stays_fail_closed();
     nmi_ack_routing_is_explicit_and_checkpointed();

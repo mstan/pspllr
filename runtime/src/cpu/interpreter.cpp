@@ -1472,6 +1472,12 @@ StepResult Interpreter::execute_fetched(
           }
           state.write_gpr(gpr, *storage);
         } else {
+          if (control_index == 8U && state.read_gpr(gpr) != 0U &&
+              !aligned_word_pointer(state.read_gpr(gpr))) {
+            return fault_exception_control_profile(
+                state, word, decoded.diagnostic,
+                "CTC0 control 8 admits only the startup zero clear or a word-aligned interrupt context pointer");
+          }
           *storage = state.read_gpr(gpr);
           *valid = true;
         }
@@ -3004,7 +3010,9 @@ StepResult Interpreter::execute_fetched(
       // outside it a misaligned target still raises the strict AdEL on fetch.
       // Whether the low bits survive into PC (EPC/link of a nested exception)
       // is unmeasured (HW-CPU-JR-LOWBITS-001); the aligned PC is the model.
-      if (interrupt_dispatch_profile_enabled(state)) {
+      if (interrupt_dispatch_profile_enabled(state) &&
+          state.core == CoreId::Main &&
+          state.effective_privilege() == PrivilegeMode::Kernel) {
         destination &= ~3U;
       }
       delayed_transfer(state, current_pc, old_next_pc, destination);

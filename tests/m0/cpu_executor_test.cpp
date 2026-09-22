@@ -1360,6 +1360,357 @@ void test_main_interrupt_latch_profile_status_ie() {
         "the profile-off MTIC path changed Status bit 0");
 }
 
+// Group B: the firmware-owned COP0 context words and Status writes used by
+// ExceptionMan/InterruptMan are opt-in.  Reset values stay unknown until a
+// guest write (or an explicit seed for control 14), and every accepted Status
+// form must be immediately readable without creating the generic CP0 hazard.
+void test_interrupt_dispatch_profile_context_and_status() {
+  constexpr std::uint32_t base = 0x3300U;
+  constexpr std::uint8_t gpr_source = 8U;
+  constexpr std::uint8_t gpr_result = 9U;
+  constexpr std::uint8_t context_indices[] = {0U, 2U, 3U, 4U, 5U, 23U, 8U};
+  constexpr std::uint32_t context_values[] = {
+      0x88025e78U, 0x8603U, 0x80000400U, 0x88021440U,
+      0x88021444U, 0x12345678U, 0x88028400U};
+  SparseMemory memory;
+  memory.map_zero(base, 0x100U);
+  pcpu::Interpreter interpreter;
+
+  // A CFC0 before a write is not allowed to observe host-zeroed storage.
+  for (const auto index : {0U, 2U, 3U, 4U, 5U, 23U, 8U, 14U}) {
+    memory.put_word(base, cop0_control(false, gpr_result,
+                                       static_cast<std::uint8_t>(index)));
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.write_gpr(gpr_result, 0xdeadbeefU);
+    const auto result = interpreter.step(state, memory);
+    check(result.status == pcpu::StepStatus::Faulted &&
+              state.pc == base && state.read_gpr(gpr_result) == 0xdeadbeefU,
+          "InterruptMan CFC0 exposed an unseeded context register");
+  }
+
+  // CTC0/CFC0 round trips cover each context word and the exception-table
+  // context pointer.  The profile deliberately treats these as plain storage.
+  for (std::size_t index = 0U; index < sizeof(context_indices); ++index) {
+    const auto control = context_indices[index];
+    memory.put_word(base, cop0_control(true, gpr_source, control));
+    memory.put_word(base + 4U, cop0_control(false, gpr_result, control));
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.write_gpr(gpr_source, context_values[index]);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.read_gpr(gpr_result) == context_values[index],
+          "InterruptMan context CTC0/CFC0 round trip diverged");
+  }
+  pcpu::CpuState context(pcpu::CoreId::Main, base);
+  context.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  for (std::size_t index = 0U; index < sizeof(context_indices); ++index) {
+    memory.put_word(base, cop0_control(true, gpr_source, context_indices[index]));
+    context.pc = base;
+    context.next_pc = base + 4U;
+    context.in_delay_slot = false;
+    context.write_gpr(gpr_source, context_values[index]);
+    check(interpreter.step(context, memory).status == pcpu::StepStatus::Retired,
+          "InterruptMan context CTC0 did not retire");
+  }
+  check(context.cop0.control0_valid && context.cop0.control0 == context_values[0] &&
+            context.cop0.control2_valid && context.cop0.control2 == context_values[1] &&
+            context.cop0.control3_valid && context.cop0.control3 == context_values[2] &&
+            context.cop0.control4_valid && context.cop0.control4 == context_values[3] &&
+            context.cop0.control5_valid && context.cop0.control5 == context_values[4] &&
+            context.cop0.control23_valid && context.cop0.control23 == context_values[5] &&
+            context.cop0.control8_valid && context.cop0.control8 == context_values[6],
+        "InterruptMan context CTC0 writes lost value or knownness");
+
+  // Control 8 is the interrupt context frame pointer.  The source-backed
+  // startup/clear path writes zero; a live frame pointer must be nonzero and
+  // word-aligned.  Every rejected form must leave the prior known value intact.
+  const auto control8_write = [&](const std::uint32_t requested,
+                                  const bool accepted, const char* message) {
+    memory.put_word(base, cop0_control(true, gpr_source, 8U));
+    pcpu::CpuState state(pcpu::CoreId::Main, base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.cop0.control8 = 0x88028400U;
+    state.cop0.control8_valid = true;
+    state.write_gpr(gpr_source, requested);
+    const auto result = interpreter.step(state, memory);
+    if (accepted) {
+      check(result.status == pcpu::StepStatus::Retired &&
+                state.cop0.control8 == requested &&
+                state.cop0.control8_valid,
+            message);
+    } else {
+      check(result.status == pcpu::StepStatus::Faulted && state.pc == base &&
+                state.cop0.control8 == 0x88028400U &&
+                state.cop0.control8_valid,
+            message);
+    }
+  };
+  control8_write(0U, true,
+                 "InterruptMan control 8 zero startup/clear was rejected");
+  control8_write(0x88028400U, true,
+                 "InterruptMan control 8 aligned context pointer was rejected");
+  control8_write(1U, false,
+                 "InterruptMan control 8 value 1 was admitted");
+  control8_write(2U, false,
+                 "InterruptMan control 8 value 2 was admitted");
+  control8_write(3U, false,
+                 "InterruptMan control 8 value 3 was admitted");
+  control8_write(0x88028402U, false,
+                 "InterruptMan control 8 misaligned context pointer was admitted");
+
+  // Control 14 is a read-only dispatch observation in this profile.  Its
+  // validity is an explicit seed, so a real context value can be consumed
+  // without inventing a reset value.
+  memory.put_word(base, cop0_control(false, gpr_result, 14U));
+  context.pc = base;
+  context.next_pc = base + 4U;
+  context.in_delay_slot = false;
+  context.write_gpr(gpr_result, 0U);
+  context.cop0.control14 = 0xfeedc0deU;
+  context.cop0.control14_valid = true;
+  check(interpreter.step(context, memory).status == pcpu::StepStatus::Retired &&
+            context.read_gpr(gpr_result) == 0xfeedc0deU,
+        "InterruptMan dispatch CFC0 control 14 did not read its seed");
+
+  // Profile-off is a negative control for both storage and readback.
+  memory.put_word(base, cop0_control(true, gpr_source, 0U));
+  pcpu::CpuState off(pcpu::CoreId::Main, base);
+  off.write_gpr(gpr_source, context_values[0]);
+  const auto off_before = off;
+  check(interpreter.step(off, memory).status == pcpu::StepStatus::Faulted &&
+            off.pc == off_before.pc && !off.cop0.control0_valid,
+        "profile-off CTC0 control 0 was admitted");
+  memory.put_word(base, cop0_control(false, gpr_result, 0U));
+  off.pc = base;
+  off.next_pc = base + 4U;
+  off.fault = {};
+  check(interpreter.step(off, memory).status == pcpu::StepStatus::Faulted &&
+            off.pc == base && off.read_gpr(gpr_result) == 0U,
+        "profile-off CFC0 control 0 was admitted");
+
+  // Dispatch context storage is Main-kernel-only.  User-mode Main and the
+  // Media Engine must fail before mutating the guest-owned latch.
+  memory.put_word(base, cop0_control(true, gpr_source, 0U));
+  pcpu::CpuState user_context(pcpu::CoreId::Main, base);
+  user_context.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  user_context.set_base_privilege(pcpu::PrivilegeMode::User);
+  user_context.write_gpr(gpr_source, context_values[0]);
+  check(interpreter.step(user_context, memory).status == pcpu::StepStatus::Faulted &&
+            user_context.pc == base && !user_context.cop0.control0_valid,
+        "InterruptMan dispatch context escaped the Main-kernel guard");
+  pcpu::CpuState media_context(pcpu::CoreId::MediaEngine, base);
+  media_context.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  media_context.write_gpr(gpr_source, context_values[0]);
+  check(interpreter.step(media_context, memory).status == pcpu::StepStatus::Faulted &&
+            media_context.pc == base && !media_context.cop0.control0_valid,
+        "InterruptMan dispatch context escaped the Main-core guard");
+
+  const auto status_form = [&](const std::uint32_t old_status,
+                               const std::uint32_t cause,
+                               const std::uint32_t requested,
+                               const std::uint32_t saved,
+                               const bool saved_valid, const char* message) {
+    constexpr std::uint32_t status_base = base + 0x40U;
+    memory.put_word(status_base, cop0_move(true, gpr_source, 12U));
+    memory.put_word(status_base + 4U, cop0_move(false, gpr_result, 12U));
+    pcpu::CpuState state(pcpu::CoreId::Main, status_base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.cop0.status = old_status;
+    state.cop0.cause = cause;
+    state.cop0.interrupt_latch_profile =
+        pcpu::Cop0InterruptLatchProfile::StatusIeIsLatch;
+    state.interrupt_control_valid = true;
+    state.interrupt_control_enabled = (old_status & 1U) != 0U;
+    state.cop0.control2 = saved;
+    state.cop0.control2_valid = saved_valid;
+    state.write_gpr(gpr_source, requested);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.cop0.status == requested &&
+              !state.cp0_status_readback_hazard &&
+              interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.read_gpr(gpr_result) == requested,
+          message);
+  };
+  constexpr std::uint32_t entry_status = 0x00088601U;
+  status_form(entry_status, 0U, entry_status | 0x20000000U, 0U, false,
+              "InterruptMan Status CU1 entry form failed immediate readback");
+  status_form(entry_status, 0U, entry_status & 0x0fffffe0U, 0U, false,
+              "InterruptMan Status interrupt-context clear form failed immediate readback");
+  status_form(entry_status, 1U << 10U, entry_status | 0x20000000U,
+              0U, false,
+              "InterruptMan pending-IP entry Status form was rejected");
+
+  constexpr std::uint32_t saved_status = 0x00080201U;
+  constexpr std::uint32_t current_status = 0x00000401U;
+  constexpr std::uint32_t current_merge_restore =
+      (saved_status & ~0x0008ff00U) | (current_status & 0x0008ff00U) |
+      0x00000002U;
+  status_form(current_status, 1U << 10U, saved_status | 0x20000000U,
+              saved_status, true,
+              "InterruptMan saved-IM/bit19 restore with CU1 set failed");
+  status_form(current_status, 0U, current_merge_restore, saved_status, true,
+              "InterruptMan current-IM/bit19 restore with CU1 clear failed");
+  status_form(entry_status, 1U << 10U, 0x20088603U, entry_status, true,
+              "InterruptMan Status restore form failed immediate readback");
+
+  // A dispatch profile cannot turn an arbitrary Status write into a broad
+  // hardware claim, and a pending IP bit still rejects a nonmatching write.
+  const auto reject_status = [&](const std::uint32_t old_status,
+                                 const std::uint32_t cause,
+                                 const std::uint32_t requested,
+                                 const char* message) {
+    constexpr std::uint32_t reject_base = base + 0x60U;
+    memory.put_word(reject_base, cop0_move(true, gpr_source, 12U));
+    pcpu::CpuState state(pcpu::CoreId::Main, reject_base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.cop0.status = old_status;
+    state.cop0.cause = cause;
+    state.write_gpr(gpr_source, requested);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.pc == reject_base && state.cop0.status == old_status,
+          message);
+  };
+  reject_status(0U, 0U, 0x00010000U,
+                "nonmatching InterruptMan Status write was admitted");
+  reject_status(1U, 1U << 10U, 0x00010001U,
+                "pending-IP nonmatching Status write was admitted");
+
+  const auto reject_restore = [&](const std::uint32_t saved,
+                                  const bool saved_valid,
+                                  const std::uint32_t requested,
+                                  const char* message) {
+    constexpr std::uint32_t restore_base = base + 0x70U;
+    memory.put_word(restore_base, cop0_move(true, gpr_source, 12U));
+    pcpu::CpuState state(pcpu::CoreId::Main, restore_base);
+    state.cop0.interrupt_dispatch_profile =
+        pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+    state.cop0.status = current_status;
+    state.cop0.cause = 0U;
+    state.cop0.control2 = saved;
+    state.cop0.control2_valid = saved_valid;
+    state.write_gpr(gpr_source, requested);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Faulted &&
+              state.pc == restore_base && state.cop0.status == current_status,
+          message);
+  };
+  reject_restore(saved_status, false, current_merge_restore,
+                 "InterruptMan restore without a valid control2 was admitted");
+  reject_restore(saved_status, true, current_merge_restore ^ 0x00000100U,
+                 "near-miss InterruptMan Status restore was admitted");
+
+  memory.put_word(base, cop0_move(true, gpr_source, 12U));
+  pcpu::CpuState status_off(pcpu::CoreId::Main, base);
+  status_off.cop0.status = entry_status;
+  status_off.write_gpr(gpr_source, entry_status | 0x20000000U);
+  check(interpreter.step(status_off, memory).status == pcpu::StepStatus::Faulted &&
+            status_off.cop0.status == entry_status && status_off.pc == base,
+        "profile-off InterruptMan Status form was admitted");
+}
+
+void test_interrupt_dispatch_jump_alignment_profile() {
+  constexpr std::uint32_t base = 0x7000U;
+  constexpr std::uint32_t target = 0x7080U;
+  SparseMemory memory;
+  memory.map_zero(base, 0x100U);
+  memory.put_word(base, jr(8U));
+  memory.put_word(base + 4U, addiu(10U, 0U, 7));
+  memory.put_word(target, addiu(11U, 0U, 9));
+  pcpu::Interpreter interpreter;
+
+  pcpu::CpuState aligned(pcpu::CoreId::Main, base);
+  aligned.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  aligned.write_gpr(8U, target | 3U);
+  check(interpreter.step(aligned, memory).status == pcpu::StepStatus::Retired &&
+            aligned.pc == base + 4U && aligned.next_pc == target &&
+            aligned.in_delay_slot && aligned.delay_slot_owner_pc == base &&
+            interpreter.step(aligned, memory).status == pcpu::StepStatus::Retired &&
+            aligned.pc == target && aligned.read_gpr(10U) == 7U &&
+            interpreter.step(aligned, memory).status == pcpu::StepStatus::Retired &&
+            aligned.read_gpr(11U) == 9U,
+        "InterruptMan JR did not mask low target bits or preserve delay order");
+
+  pcpu::CpuState off_jr(pcpu::CoreId::Main, base);
+  off_jr.write_gpr(8U, target | 3U);
+  check(interpreter.step(off_jr, memory).status == pcpu::StepStatus::Retired &&
+            off_jr.next_pc == (target | 3U) && off_jr.in_delay_slot,
+        "profile-off JR unexpectedly masked low target bits");
+  check(interpreter.step(off_jr, memory).status ==
+                pcpu::StepStatus::Retired && off_jr.pc == (target | 3U),
+        "profile-off JR delay slot did not retire before target fetch");
+  check(interpreter.step(off_jr, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            off_jr.cop0.bad_virtual_address == (target | 3U) &&
+            ((off_jr.cop0.cause >> 2U) & 0x1fU) == 4U,
+        "profile-off JR did not retain strict misaligned-fetch behavior");
+
+  const auto expect_unmasked_jr_rejection = [&](pcpu::CpuState& state,
+                                                const char* message) {
+    state.write_gpr(8U, target | 3U);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.next_pc == (target | 3U) && state.in_delay_slot,
+          message);
+    check(interpreter.step(state, memory).status == pcpu::StepStatus::Retired &&
+              state.pc == (target | 3U),
+          message);
+    check(interpreter.step(state, memory).status ==
+                  pcpu::StepStatus::ExceptionEntered &&
+              state.cop0.bad_virtual_address == (target | 3U) &&
+              ((state.cop0.cause >> 2U) & 0x1fU) == 4U,
+          message);
+  };
+  pcpu::CpuState user_profile_jr(pcpu::CoreId::Main, base);
+  user_profile_jr.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  user_profile_jr.set_base_privilege(pcpu::PrivilegeMode::User);
+  expect_unmasked_jr_rejection(
+      user_profile_jr,
+      "dispatch-profile JR masked low bits outside Main-kernel scope");
+  pcpu::CpuState media_profile_jr(pcpu::CoreId::MediaEngine, base);
+  media_profile_jr.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  expect_unmasked_jr_rejection(
+      media_profile_jr,
+      "dispatch-profile JR masked low bits on the Media Engine");
+
+  memory.put_word(base + 0x20U, r_word(0x09U, 8U, 0U, 9U));
+  memory.put_word(base + 0x24U, addiu(10U, 0U, 5));
+  pcpu::CpuState aligned_jalr(pcpu::CoreId::Main, base + 0x20U);
+  aligned_jalr.cop0.interrupt_dispatch_profile =
+      pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+  aligned_jalr.write_gpr(8U, target | 1U);
+  check(interpreter.step(aligned_jalr, memory).status == pcpu::StepStatus::Retired &&
+            aligned_jalr.read_gpr(9U) == base + 0x28U &&
+            aligned_jalr.next_pc == target && aligned_jalr.in_delay_slot &&
+            interpreter.step(aligned_jalr, memory).status == pcpu::StepStatus::Retired &&
+            aligned_jalr.pc == target && aligned_jalr.read_gpr(10U) == 5U,
+        "InterruptMan JALR lost link, low-bit masking, or delay semantics");
+
+  pcpu::CpuState off_jalr(pcpu::CoreId::Main, base + 0x20U);
+  off_jalr.write_gpr(8U, target | 1U);
+  check(interpreter.step(off_jalr, memory).status == pcpu::StepStatus::Retired &&
+            off_jalr.read_gpr(9U) == base + 0x28U &&
+            off_jalr.next_pc == (target | 1U) && off_jalr.in_delay_slot,
+        "profile-off JALR changed link or unexpectedly masked its target");
+  check(interpreter.step(off_jalr, memory).status ==
+                pcpu::StepStatus::Retired && off_jalr.pc == (target | 1U),
+        "profile-off JALR delay slot did not retire before target fetch");
+  check(interpreter.step(off_jalr, memory).status ==
+                pcpu::StepStatus::ExceptionEntered &&
+            off_jalr.cop0.bad_virtual_address == (target | 1U),
+        "profile-off JALR did not retain strict misaligned-fetch behavior");
+}
+
 void test_executable_inventory_and_address_exceptions() {
   pcpu::Interpreter interpreter;
   std::size_t executable = 0U;
@@ -8218,6 +8569,8 @@ int main() {
     test_cache_fail_closed_ordering();
     test_main_interrupt_control_family();
     test_main_interrupt_latch_profile_status_ie();
+    test_interrupt_dispatch_profile_context_and_status();
+    test_interrupt_dispatch_jump_alignment_profile();
     test_executable_inventory_and_address_exceptions();
     test_cp0_state_and_exception_return();
     test_cop1_raw_transport_and_unusable_exception();

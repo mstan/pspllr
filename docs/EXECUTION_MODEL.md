@@ -32,6 +32,23 @@ the real guest syscall table.
 
 ## Current implementation boundary
 
+The opt-in `interruptman-01g-interrupt-dispatch-v1` boot profile connects
+the modeled INTC request line to `Cause.IP2` at scheduler boundaries, after
+device completion and before interrupt admission. Firmware executes exception
+entry, its dispatcher and KIRK handler, acknowledgement, context restore and
+`eret`; the host supplies no interrupt handler or event-flag implementation.
+The profile requires the INTC, ExceptionMan, InterruptMan and measured
+MTIC/Status.IE profiles. Context controls have explicit validity; control 23
+uses an evidence-bearing exploratory handoff seed, with no reset claim.
+Control 8 admits its zero startup/clear value or a word-aligned context pointer.
+The admitted Status value families and immediate readback beyond IE/IM remain
+source-backed inferences. Register jumps drop the low two target bits only in
+this interpreter profile, inferred from firmware's flagged handler pointers;
+PC/EPC/link behavior is queued as `HW-CPU-JR-LOWBITS-001`. The compiled tier
+has no corresponding low-bit admission. Profile-off behavior is checked
+against byte-identical canonical reports. See
+[dispatch results](INTERRUPT_DISPATCH_RESULTS.md) for evidence and exclusions.
+
 The M0 executable slice currently binds 127 instructions to the shared decoded
 operand representation: non-trapping scalar shifts, rotates, conditional
 moves, leading-bit counts, logical operations, comparisons, min/max,

@@ -67,6 +67,10 @@ param(
     [string]$InterruptControlProfile = "",
     [ValidateSet("", "interruptman-main-cp0-status-im-v1")]
     [string]$StatusImProfile = "",
+    [ValidateSet("", "interruptman-01g-interrupt-dispatch-v1")]
+    [string]$InterruptDispatchProfile = "",
+    [string]$Cp0Control23Seed = "",
+    [string]$Cp0Control23SeedEvidence = "",
     [ValidateRange(1, 1000000000)][long]$Budget = 1000000,
     [Nullable[int]]$InterruptControl = $null,
     [Nullable[long]]$KirkLatencyCycles = $null,
@@ -258,6 +262,16 @@ if (-not [string]::IsNullOrWhiteSpace($InterruptControlProfile)) {
 }
 if (-not [string]::IsNullOrWhiteSpace($StatusImProfile)) {
     $argsList += @("--status-im-profile", $StatusImProfile)
+}
+if (-not [string]::IsNullOrWhiteSpace($InterruptDispatchProfile)) {
+    $argsList += @("--interrupt-dispatch-profile", $InterruptDispatchProfile)
+}
+if ($Cp0Control23Seed -or $Cp0Control23SeedEvidence) {
+    if (-not ($Cp0Control23Seed -and $Cp0Control23SeedEvidence)) {
+        throw "Cp0Control23Seed and Cp0Control23SeedEvidence must be supplied together."
+    }
+    $argsList += @("--cp0-control23-seed", $Cp0Control23Seed,
+                   "--cp0-control23-seed-evidence", $Cp0Control23SeedEvidence)
 }
 if (-not [string]::IsNullOrWhiteSpace($PredecryptProfile)) {
     $argsList += @("--predecrypt-profile", [IO.Path]::GetFullPath($PredecryptProfile))

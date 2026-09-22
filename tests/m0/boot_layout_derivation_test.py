@@ -109,6 +109,7 @@ STATUS_IM_EVIDENCE_MARKERS = (
     "(old & 0xffff00ff) | 0x400", "old | 0x8000",
     "explicit disabled IRQ latch", "no IRQ delivery", "Count/Compare",
     "user or ME claim")
+INTERRUPT_DISPATCH_PROFILE = "interruptman-01g-interrupt-dispatch-v1"
 
 
 def read_u32(data: bytes, offset: int) -> int:
@@ -1184,6 +1185,94 @@ def main() -> int:
                     '[string]$StatusImProfile' not in ps1 or
                     '"--status-im-profile", $StatusImProfile' not in ps1):
                 raise RuntimeError("PowerShell launcher does not expose/forward -StatusImProfile")
+
+        with tempfile.TemporaryDirectory(prefix="psprecomp-interrupt-dispatch-launcher-") as directory:
+            output_dir = Path(directory) / "boot"
+            common = [
+                "--output-dir", str(output_dir),
+                "--recipe", "reboot-producer",
+                "--module-input", "personalized",
+                "--config-seed", "0x480",
+                "--kirk-latency-cycles", "7",
+                "--ram-configuration-seed", "0x30000001",
+                "--exception-control-profile", EXCEPTION_CONTROL_PROFILE,
+                "--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE,
+                "--intc-init-profile", INTC_INIT_PROFILE,
+                "--mtic-status-ie-profile", MTIC_STATUS_IE_PROFILE,
+                "--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+            ]
+            seed_evidence = (
+                "explicit exploratory COP0 control 23 seed: no syscall ran before the first interrupt; "
+                "not a measured reset value")
+            prepared = run_boot_prepare(*common, "--cp0-control23-seed", "0x0",
+                                         "--cp0-control23-seed-evidence", seed_evidence)
+            if prepared.returncode != 0:
+                raise RuntimeError(prepared.stderr)
+            manifest = (output_dir / "handoff.txt").read_text(encoding="utf-8").splitlines()
+            if [line for line in manifest if line.startswith("interrupt_dispatch_profile ")] != [
+                    f' interrupt_dispatch_profile "{INTERRUPT_DISPATCH_PROFILE}"'.lstrip()]:
+                raise RuntimeError("launcher emitted unexpected interrupt dispatch profile line")
+            if [line for line in manifest if line.startswith("cp0_control23 ")] != [
+                    f'cp0_control23 0x00000000 "{seed_evidence}"']:
+                raise RuntimeError("launcher emitted unexpected control 23 seed line")
+            evidence = json.loads((output_dir / "handoff-evidence.json").read_text(encoding="utf-8"))
+            if evidence.get("interrupt_dispatch_profile") != INTERRUPT_DISPATCH_PROFILE:
+                raise RuntimeError("launcher lost interrupt dispatch profile identity")
+            if "no hardware capture of delivery exists" not in evidence.get("interrupt_dispatch_evidence", ""):
+                raise RuntimeError("launcher lost interrupt dispatch evidence boundary")
+            if (evidence.get("cp0_control23_seed"), evidence.get("cp0_control23_evidence")) != (
+                    "0x00000000", seed_evidence):
+                raise RuntimeError("launcher lost control 23 seed evidence")
+            before_manifest = (output_dir / "handoff.txt").read_bytes()
+            before_evidence = (output_dir / "handoff-evidence.json").read_bytes()
+            rejection_cases = [
+                (["--interrupt-dispatch-profile", "unmeasured"], "invalid choice"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--exception-control-profile", EXCEPTION_CONTROL_PROFILE,
+                  "--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE,
+                  "--mtic-status-ie-profile", MTIC_STATUS_IE_PROFILE],
+                 "requires --intc-init-profile"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--intc-init-profile", INTC_INIT_PROFILE,
+                  "--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE,
+                  "--mtic-status-ie-profile", MTIC_STATUS_IE_PROFILE],
+                 "requires --exception-control-profile"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--intc-init-profile", INTC_INIT_PROFILE,
+                  "--exception-control-profile", EXCEPTION_CONTROL_PROFILE,
+                  "--mtic-status-ie-profile", MTIC_STATUS_IE_PROFILE],
+                 "requires --interrupt-control-profile"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--intc-init-profile", INTC_INIT_PROFILE,
+                  "--exception-control-profile", EXCEPTION_CONTROL_PROFILE,
+                  "--interrupt-control-profile", INTERRUPT_CONTROL_PROFILE],
+                 "requires --mtic-status-ie-profile"),
+                (["--cp0-control23-seed", "0x0"], "require --interrupt-dispatch-profile"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--cp0-control23-seed", "0x0"], "must be supplied together"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--cp0-control23-seed-evidence", seed_evidence], "must be supplied together"),
+                (["--interrupt-dispatch-profile", INTERRUPT_DISPATCH_PROFILE,
+                  "--cp0-control23-seed", "0x0", "--cp0-control23-seed-evidence", ""],
+                 "must be nonempty"),
+            ]
+            for extra, message in rejection_cases:
+                rejected = run_boot_prepare(*common[:12], *extra)
+                if rejected.returncode == 0 or message not in rejected.stderr.lower():
+                    raise RuntimeError(f"launcher admitted invalid interrupt dispatch tuple {extra!r}: {rejected.stderr}")
+                if ((output_dir / "handoff.txt").read_bytes() != before_manifest or
+                        (output_dir / "handoff-evidence.json").read_bytes() != before_evidence):
+                    raise RuntimeError("interrupt dispatch rejection modified previous launcher output")
+
+            ps1 = (ROOT / "tools/boot/run_boot.ps1").read_text(encoding="utf-8")
+            if ('[ValidateSet("", "interruptman-01g-interrupt-dispatch-v1")]' not in ps1 or
+                    '[string]$InterruptDispatchProfile' not in ps1 or
+                    '"--interrupt-dispatch-profile", $InterruptDispatchProfile' not in ps1 or
+                    '[string]$Cp0Control23Seed' not in ps1 or
+                    '[string]$Cp0Control23SeedEvidence' not in ps1 or
+                    '"--cp0-control23-seed", $Cp0Control23Seed' not in ps1 or
+                    '"--cp0-control23-seed-evidence", $Cp0Control23SeedEvidence' not in ps1):
+                raise RuntimeError("PowerShell launcher does not expose/forward Group B dispatch flags")
 
 
         with tempfile.TemporaryDirectory(prefix="psprecomp-count-clock-launcher-") as directory:

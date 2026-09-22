@@ -145,6 +145,10 @@ MTIC_STATUS_IE_EVIDENCE = (
     "eret, pending-IP interaction with an mtc0 enable, user mode, the Media Engine and reset state remain "
     "unmeasured; PSP-1000 6.60 vs guest 6.61 boundary open"
 )
+INTERRUPT_DISPATCH_PROFILE = "interruptman-01g-interrupt-dispatch-v1"
+INTERRUPT_DISPATCH_EVIDENCE = (
+    "Group B (beads-tud.23.3), source-backed 01g ExceptionMan/InterruptMan interrupt dispatch model; no hardware capture of delivery exists. INTC bank layout established twice independently: refs/uofw/src/kd/interruptman/start.S:106,120-122 (dispatcher reads masked pending at +0x00/+0x10/+0x20), :1278-1290 (raw pending at +0x04/+0x14/+0x24), :1293-1305 (enable at +0x08/+0x18/+0x28) and the recorded external reference INTC handler (+0x00/10/20 = triggered AND enabled, +0x04/14/24 = triggered, +0x08/18/28 = enabled; docs/reference-results/BOOT-GAP-ENUMERATION-20260912.md section 3.2); the CPU interrupt request line is any bank with (pending & enable) != 0 (same reference handler), mirrored into CP0 Cause.IP2 at every scheduler boundary; the pending content is produced by this runtime's own device models (KIRK IRQ 24 under HW-KIRK-ASYNC-IRQ-001), so no reset or foreign-device pending value is claimed and unknown latches fail closed. Entry: CP0 exception entry at EBase with ExcCode 0 (interrupt) into refs/uofw/src/kd/exceptionman/excep.S:40-58, which stores v0/v1/Cause/Status/EPC into COP0 control 4/5/3/2/0 and dispatches through ExcepManCB; refs/uofw/src/kd/interruptman/start.S:34-120 (intrExcepHandler) reads control 13/14/4/5/2/3/0/23, issues CACHE 0x18 on the kernel interrupt stack, writes Status := old | 0x20000000 then Status := old & 0x0FFFFFE0 (start.S:70-80), stores the context frame in control 8 (:81), reads the INTC enable and masked pending banks and calls the registered handler with the latch re-enabled (:299-306); return at start.S:719-780 restores INTC enables, control 3/0/23/2/4/5 and Status := old | 0x20000000, and intrExcepHandler2 (:706-725) restores EPC and Status from control 0/2 before eret. Admitted under this profile: control 0/2/3/4/5/23 as plain firmware-owned storage valid after a guest write or explicit seed, control 8 as the interrupt context frame pointer, CFC0 control 14, the Status forms above and the context-restore family Status := merge(control2, old) optionally | 0x20000000 and | EXL, where merge keeps the exception-entry word saved in control 2 except that the IM byte and bit 19 may come from the current Status (start.S:400-409 and :455-456 in InterruptManagerForKernel_551097F2, :751-754 at the dispatcher return), all without a readback hazard (bit 0 and the IM byte are measured immediately readable by HW-MTIC-STATUS-IE-001 and HW-CP0-STATUS-IM-20260908; the remaining fields are a stated same-path inference), INTC masked pending reads for banks 0-2 and raw pending for bank 0 while interrupts are undeliverable (latch disabled or EXL/ERL), and register jump targets with bits 1:0 set fetching from the word-aligned address (InterruptMan stores each handler as func | flags, interruptman.c:220-224, and JALRs it unmasked at start.S:299-306; the recorded external reference emulator masks the same bits; the PC value the low bits would leave in EPC or a link register is unmeasured, HW-CPU-JR-LOWBITS-001). Requires the INTC init, ExceptionMan, InterruptMan and MTIC/Status.IE profiles. Limits: ExcCode 0 only; nested interrupts, the syscall path, software and timer IP bits, INTC pending acknowledgement writes at +0x00, banks 1/2 raw pending, reset values of every control register, priority and edge/level semantics remain unqualified"
+)
 COUNT_CLOCK_PROFILE = "psp-1000-main-active-count-functional-v1"
 COUNT_CLOCK_RAW_SHA256 = "509c6bb9bccef5e123d3a5c90c36d72b9b5c7a88951517c84ab5b0b19a3a44c8"
 COUNT_CLOCK_PROFILE_EVIDENCE = (
@@ -966,6 +970,32 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
     mtic_status_ie_profile = getattr(args, "mtic_status_ie_profile", None)
     if mtic_status_ie_profile not in (None, MTIC_STATUS_IE_PROFILE):
         raise ValueError("unsupported MTIC/Status.IE latch profile")
+    interrupt_dispatch_profile = getattr(args, "interrupt_dispatch_profile", None)
+    if interrupt_dispatch_profile not in (None, INTERRUPT_DISPATCH_PROFILE):
+        raise ValueError("unsupported interrupt dispatch profile")
+    cp0_control23_arg = getattr(args, "cp0_control23_seed", None)
+    cp0_control23 = (None if cp0_control23_arg is None else
+                     check_u32(cp0_control23_arg, "cp0-control23-seed"))
+    cp0_control23_evidence = getattr(args, "cp0_control23_seed_evidence", None)
+    if any(value is not None for value in (
+            interrupt_dispatch_profile, cp0_control23_arg, cp0_control23_evidence)):
+        if interrupt_dispatch_profile is None:
+            raise ValueError("COP0 control 23 seed and evidence require --interrupt-dispatch-profile")
+    if any(value is not None for value in (cp0_control23_arg, cp0_control23_evidence)):
+        if cp0_control23 is None or cp0_control23_evidence is None:
+            raise ValueError("COP0 control 23 seed and seed evidence must be supplied together")
+        if not cp0_control23_evidence.strip():
+            raise ValueError("COP0 control 23 seed evidence must be nonempty")
+        wire_string(cp0_control23_evidence)
+    if interrupt_dispatch_profile is not None:
+        if intc_init_profile is None:
+            raise ValueError("--interrupt-dispatch-profile requires --intc-init-profile")
+        if exception_control_profile is None:
+            raise ValueError("--interrupt-dispatch-profile requires --exception-control-profile")
+        if interrupt_control_profile is None:
+            raise ValueError("--interrupt-dispatch-profile requires --interrupt-control-profile")
+        if mtic_status_ie_profile is None:
+            raise ValueError("--interrupt-dispatch-profile requires --mtic-status-ie-profile")
     if intc_init_profile is not None and (
             args.recipe != "reboot-producer" or args.module_input != "personalized" or
             ram_configuration is None):
@@ -1268,6 +1298,22 @@ def prepare(output: Path, args: argparse.Namespace) -> Path:
         record.update(status_im_profile=status_im_profile,
                       status_im_profile_evidence=STATUS_IM_PROFILE_EVIDENCE)
         write_json(evidence_path, record)
+    if interrupt_dispatch_profile is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"interrupt_dispatch_profile {wire_string(interrupt_dispatch_profile)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(interrupt_dispatch_profile=interrupt_dispatch_profile,
+                      interrupt_dispatch_evidence=INTERRUPT_DISPATCH_EVIDENCE)
+        write_json(evidence_path, record)
+    if cp0_control23 is not None:
+        manifest.write_bytes(manifest.read_bytes() +
+                             f"cp0_control23 {hex32(cp0_control23)} {wire_string(cp0_control23_evidence)}\n".encode("utf-8"))
+        evidence_path = output / "handoff-evidence.json"
+        record = json.loads(evidence_path.read_text(encoding="utf-8"))
+        record.update(cp0_control23_seed=hex32(cp0_control23),
+                      cp0_control23_evidence=cp0_control23_evidence)
+        write_json(evidence_path, record)
     if config is not None:
         evidence = "explicit CP0 Config experiment; not a reset-value or cache-geometry claim"
         if config == 0x480:
@@ -1445,6 +1491,12 @@ def main() -> int:
                         help="Admit the InterruptMan-owned Main COP0 control14/control15 initialization profile")
     parser.add_argument("--status-im-profile", choices=[STATUS_IM_PROFILE],
                         help="Admit the InterruptMan-owned Main CP0 Status IM readback profile")
+    parser.add_argument("--interrupt-dispatch-profile", choices=[INTERRUPT_DISPATCH_PROFILE],
+                        help="Admit the source-backed InterruptMan IRQ entry/return profile; requires all four Group B prerequisite profiles")
+    parser.add_argument("--cp0-control23-seed", type=parse_int,
+                        help="Explicit COP0 control 23 seed for interrupt dispatch; not a measured reset value")
+    parser.add_argument("--cp0-control23-seed-evidence",
+                        help="Provenance for the explicit COP0 control 23 seed; required with --cp0-control23-seed")
     parser.add_argument("--cache14-profile", choices=["psp-1000-hw-cache14-20260906"],
                         help="Admit Main indexed CACHE14 using the reviewed physical selection profile")
     parser.add_argument("--cache18-profile", choices=["psp-1000-hw-cache18-20260906"],
@@ -1579,6 +1631,12 @@ def main() -> int:
                 run_identity[key] = evidence[key]
         if "status_im_profile" in evidence:
             for key in ("status_im_profile", "status_im_profile_evidence"):
+                run_identity[key] = evidence[key]
+        if "interrupt_dispatch_profile" in evidence:
+            for key in ("interrupt_dispatch_profile", "interrupt_dispatch_evidence"):
+                run_identity[key] = evidence[key]
+        if "cp0_control23_seed" in evidence:
+            for key in ("cp0_control23_seed", "cp0_control23_evidence"):
                 run_identity[key] = evidence[key]
         write_json(output / "run-identity.json", run_identity)
         result = subprocess.run(command, check=False)

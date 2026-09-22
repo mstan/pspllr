@@ -3,7 +3,15 @@
 [PLAN.md](../PLAN.md) is the sole execution plan. This register identifies
 hardware questions and captured evidence; older checkpoints below are historical.
 
-## Step 7 evidence (2026-09-11)
+## Step 7 evidence (2026-09-21)
+
+Canonical group B delivery evidence is separate from a new hardware capture:
+the source-backed dispatch profile executes the real KIRK IRQ-24 handler and
+`eret`. The earlier resume checkpoint restores all 32 GPRs and HI/LO and clears
+EXL, interrupt context and the device pending line. See
+[dispatch results](INTERRUPT_DISPATCH_RESULTS.md) and its input-identified
+replay record. This does not qualify timer deadlines, nested interrupt ordering,
+or all INTC sources. The existing raw hardware records retain their stated scope.
 
 | Stable ID | Demonstrated position | Evidence / next qualification |
 |---|---|---|
@@ -167,6 +175,7 @@ are scoped to the exact machine/profile/input and never silently generalized.
 | `HW-SETUP-003` | H0 | SPECIFIED | What exact motherboard revision is installed, from a reviewed nonintrusive source? | Keep `exact_motherboard=null` and bind permitted probes to the bounded profile seed | Claims that require a board revision; does not block separately `READY` probes whose scope preserves the profile exclusions |
 | `HW-CPU-001` | H0 | RESOLVED | What separate raw HI/LO results does PSP produce for signed/unsigned DIV zero, signed overflow, and `DIV(1,-1)`? | Three clean loads produced stable raw HI/LO for all 20 exact cases across 96 observations per case, including seed and arithmetic controls | Only the reviewed user-mode leaves, exact inputs, one-NOP spacing, sequence hash, and bounded trace profile; other inputs, interleavings, timing, modes, and agents remain excluded |
 | `HW-CPU-002` | H1 | SPECIFIED | Do custom delay-slot exception, LL/SC invalidation, and privilege/CU0/KSU cases match the current generic model? | Keep strict architectural rules and fail closed on uncovered cases | The affected custom M0 suite rows only |
+| `HW-CPU-JR-LOWBITS-001` | H1 | SPECIFIED | For JR/JALR targets with bits 1:0 set, what are the fetched PC, link value, EPC and Cause.BD on an exception at the target or its delay slot? | InterruptMan stores flagged function pointers and jumps through them unmasked; the opt-in interpreter dispatch model aligns the target as an explicit source-backed inference | No hardware result yet; do not generalize to the compiled tier or profile-off CPU. A future capture must use owned executable targets and restore its exception state; no probe is READY from this specification alone |
 | `HW-CPU-002-LLSC-001` | H0 | RESOLVED | Across three clean loads, what raw SC result and owned-word state follow the exact baseline, load-control, same-word-store, +4-store, and +4096-store leaf sequences? | All five exact same-agent cases returned SC=1 for 96/96 trials with zero anomalies; ordinary same-agent stores must not unconditionally clear the reservation | Only aligned module-owned user-RAM behavior for sequence hash `8c6477e366cee8e7627542938afc3e3f99dc72a5df43c716d962f6cd57d839b9`; all aliases, exceptions, interrupts, threads, caches, and agents remain excluded |
 | `HW-CPU-002-LLSC-002` | H0 | RESOLVED | Does SC survive a nonblocking syscall and an identical semaphore handoff to a higher-priority user thread, and how do that thread's exact load/same-word-store/+4-store/+4096-store operations change the result? | Direct SC succeeded 96/96; the exact GetThreadId-call and no-target-access semaphore-handoff windows both failed SC 96/96, matching the existing completed-ERET reservation clear without requiring new production boundary logic | Worker load/store effects are not attributable because the no-target-access handoff control already failed; generic syscalls, context switches, scheduling, faults, interrupts, aliases, cache, DMA/ME/GE, and reservation granularity remain excluded |
 | `HW-BREAK-001` | H1 | SPECIFIED | How are SYSCALL/BREAK code fields, including SCCODE, reflected in exception state? | Preserve raw instruction provenance; do not invent an exposed code value | SCCODE-dependent BREAK/SYSCALL behavior and its M0 probe |

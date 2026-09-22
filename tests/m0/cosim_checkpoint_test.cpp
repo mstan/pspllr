@@ -840,6 +840,103 @@ void known_equal_and_register_injection_gate() {
           "TagHi value mismatch was absent from checkpoint reports");
 }
 
+void interrupt_dispatch_profile_checkpoint_fields() {
+  const auto expect_field = [](const auto& mutate, const char* field,
+                               const char* message) {
+    const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
+    pmemory::MachineMemory left_memory(profile);
+    pmemory::MachineMemory right_memory(profile);
+    pcpu::CpuState left(pcpu::CoreId::Main);
+    pcpu::CpuState right(left);
+    pcpu::CpuState left_me(pcpu::CoreId::MediaEngine);
+    pcpu::CpuState right_me(left_me);
+    mutate(right);
+    pcosim::Protocol protocol;
+    static_cast<void>(protocol.submit(
+        pcosim::Engine::Interpreter,
+        pcosim::make_checkpoint(0U, 0U, left, left_me, left_memory)));
+    const auto difference = protocol.submit(
+        pcosim::Engine::Compiled,
+        pcosim::make_checkpoint(0U, 0U, right, right_me, right_memory));
+    require(difference.kind == pcosim::DifferenceKind::CpuField &&
+                difference.field == field,
+            message);
+  };
+
+  expect_field(
+      [](auto& state) {
+        state.cop0.interrupt_dispatch_profile =
+            pcpu::Cop0InterruptDispatchProfile::InterruptMan01g;
+      },
+      "main.cop0.interrupt_dispatch_profile",
+      "InterruptMan dispatch profile mismatch was absent from checkpoint reports");
+
+  expect_field(
+      [](auto& state) { state.cop0.control0 = 0x88025e78U; },
+      "main.cop0.control0",
+      "InterruptMan control0 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control0_valid = true; },
+      "main.cop0.control0_valid",
+      "InterruptMan control0 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control2 = 0x00088601U; },
+      "main.cop0.control2",
+      "InterruptMan control2 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control2_valid = true; },
+      "main.cop0.control2_valid",
+      "InterruptMan control2 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control3 = 0x80000400U; },
+      "main.cop0.control3",
+      "InterruptMan control3 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control3_valid = true; },
+      "main.cop0.control3_valid",
+      "InterruptMan control3 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control4 = 0x88021440U; },
+      "main.cop0.control4",
+      "InterruptMan control4 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control4_valid = true; },
+      "main.cop0.control4_valid",
+      "InterruptMan control4 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control5 = 0x88021444U; },
+      "main.cop0.control5",
+      "InterruptMan control5 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control5_valid = true; },
+      "main.cop0.control5_valid",
+      "InterruptMan control5 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control23 = 0x12345678U; },
+      "main.cop0.control23",
+      "InterruptMan control23 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control23_valid = true; },
+      "main.cop0.control23_valid",
+      "InterruptMan control23 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control8 = 0x88028400U; },
+      "main.cop0.control8",
+      "InterruptMan control8 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control8_valid = true; },
+      "main.cop0.control8_valid",
+      "InterruptMan control8 validity mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control14 = 0x88028400U; },
+      "main.cop0.control14",
+      "InterruptMan control14 value mismatch was absent from checkpoint reports");
+  expect_field(
+      [](auto& state) { state.cop0.control14_valid = true; },
+      "main.cop0.control14_valid",
+      "InterruptMan control14 validity mismatch was absent from checkpoint reports");
+}
+
 void memory_injection_and_profile_gate() {
   const auto profile = pmachine::MachineProfile::locked_01g_661(0U);
   pmemory::MachineMemory left_memory(profile);
@@ -1076,6 +1173,7 @@ int main() {
   try {
     sha256_known_vectors_and_chunking();
     known_equal_and_register_injection_gate();
+    interrupt_dispatch_profile_checkpoint_fields();
     memory_injection_and_profile_gate();
     protocol_order_and_first_failure_gate();
     observation_is_non_destructive_and_requires_quiescence();
