@@ -1,0 +1,98 @@
+{
+  "schema": "psprecomp.kirk-cmd17-destination.root-review.v1",
+  "date": "2026-09-22",
+  "reviewer": "root",
+  "verdict": "accepted API-level null destination/no-output behavior for exact public synthetic vector and digest mutation",
+  "raw_sha256": "31c4834a6557bddd1fe6dd666c894942287f0bf84e981334caeb579886ff4025",
+  "raw_size": 8876,
+  "module_uid": "0x04064a21",
+  "elf_sha256": "ab3b18171736d03b8ebb538f0b04226b81db71388f4f1f4d1a43c565c35559aa",
+  "prx_sha256": "359a6a066c926ebc235e274f1d9fed5f5bf95f488ea620427a40c5d6b60ab0aa",
+  "source_bundle_sha256": "b9d531f21319c232e21cc3f153d5bc0cfe5a69e1dd880711e14512921a6772cf",
+  "rows": [
+    {
+      "row": 0,
+      "result": 0,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 1,
+      "result": 0,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 2,
+      "result": 5,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 3,
+      "result": 5,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 4,
+      "result": 0,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 5,
+      "result": 0,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 6,
+      "result": 5,
+      "input_unchanged": true,
+      "output_unchanged": true
+    },
+    {
+      "row": 7,
+      "result": 5,
+      "input_unchanged": true,
+      "output_unchanged": true
+    }
+  ],
+  "health": {
+    "ver": "byte-identical",
+    "modlist": "byte-identical",
+    "meminfo": "byte-identical"
+  },
+  "unload": "modstun 0x04064A21 returned Status0; only this task UID unloaded",
+  "limits": [
+    "API capture; destination-register zero is a firmware-source inference, not sampled raw MMIO.",
+    "No KIRK timing/reset/busclock/IRQ/ack or arbitrary destination/pointer behavior measured.",
+    "Source buffers in owned Main RAM, not BFC; no new DMA mapping claim.",
+    "Known PSP-1000/6.60 ME device context retained; exact motherboard unknown, guest6.61 compatibility boundary remains."
+  ],
+  "preload_checks": [
+    "Independent Python affine ECDSA validates exact public synthetic input and digest mismatch.",
+    "Native root rebuild, inspector, parser mutations and C lifecycle test pass.",
+    "Linked code at 0x3a0..0x3b0 sets a0=a1=0,a2=source,a3=100; t0=17 at0x294; branch enters official semaphore call at0x2b4.",
+    "Owned branch passes guarded output and size100. All buffer cache operations use complete owned256-byte ranges.",
+    "Open with EXCL precedes service calls; eight bounded rows complete before full record/trailer write; descriptor closes on both write outcomes.",
+    "Full ELF/PRX executable instruction comparison passed. No direct MMIO, clock, reset or flash instructions observed.",
+    "Parser checks complete owned-buffer extents, source/output invariance, exact0/5 results, source/manifest identities and8 ordered rows."
+  ],
+  "vector_review": {
+    "schema": "psprecomp.kirk-command17-vector-root-review.v1",
+    "reviewer": "root",
+    "method": "Independent affine ECDSA arithmetic using Python integers; public runtime curve parameters and exact generated probe input, no firmware/dump/key files read.",
+    "input_sha256": "71937e6ed55958424e1c2bfd907a08b92bc9dfea739280f7d462700306154d7f",
+    "mutated_input_sha256": "4b8e067bfcc3b6846269f15b1c3791d1d85505271d2657c88384887fb5d0f026",
+    "generator_on_curve": true,
+    "generator_order_check": true,
+    "valid_vector": true,
+    "digest_mutation_rejected": true
+  },
+  "evidence_root": "F:\\Projects\\psprecomp\\psp-probe-host\\step9-20260922-01",
+  "preload_review_sha256": "e088ce5ab5b30b34a1278e4045f0166740ce1a85984c8fb9c3a44e002ccf59fe",
+  "frozen_source_path": "F:\\Projects\\psprecomp\\psp-probe-host\\step9-20260922-01\\frozen-source",
+  "served_preserved_path": "F:\\Projects\\psprecomp\\psp-probe-host\\step9-20260922-01\\served-preserved"
+}
