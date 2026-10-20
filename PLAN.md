@@ -168,6 +168,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Combat, movie/audio and save/reload remain unverified; decoder is absent |
 | Guarded native candidate | Root reproduced title menu and actual New Game movie open; unsupported decode stops explicitly | Connect actual AVC/AU output for `dx_persinv.pmf`; donor shortcut guards remain active |
 | AVC decoder boundary | Root reproduced 6,598 real frames from an owned PMF; 6,435 distinct frame signatures | Connect guest MPEG access units and output buffers; audio, timing and actual game movie playback remain open |
+| Opening audio decoder boundary | Root reproduced all 1,292 actual ATRAC units through the reusable wrapper, stereo 44.1 kHz PCM, using the unchanged LGPL decoder | Connect guest audio AUs and output buffers; A/V sync and in-game audio qualification remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
@@ -218,6 +219,15 @@ run the focused suite once with `ctest -j 4 --output-on-failure`; the baseline
 35 tests took 142 seconds here versus the prior serial 517-second record.
 Repeat only for new changes, failures or unresolved concerns. Independent
 canonical cases may run concurrently; guest scheduling remains deterministic.
+
+Reuse the frozen generated archive and unchanged host objects during native
+integration. Compile only changed adapters and link inputs staged to a hashed
+Linux-ext4 cache; do not rebuild 211 generated units for each service change.
+The October 20 workflow audit observed a WSL repository scan blocked in
+`p9_client_rpc` on the `/mnt/f` DrvFS mount, and a native Git scan waiting on
+page input. Keep WSL build/link caches on ext4, serialize repository scans and
+avoid launching fallback scans while an earlier scan is still waiting. This
+identifies an observed transport delay, not its underlying disk/driver cause.
 
 Use `tools/boot/verify_replays.py` with the integration record's `replay_cases`
 to run the canonical pair, checkpoints and negative controls into a new evidence

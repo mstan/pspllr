@@ -1,0 +1,98 @@
+{
+  "schema": "psprecomp.native-audio.integration.v1",
+  "date": "2026-10-20",
+  "tracking": "beads-tud.30.7",
+  "status": "reusable native_audio wrapper independently reproduced; guest MPEG audio and AV synchronization open",
+  "source": {
+    "upstream": "https://github.com/snuri00/psp-web-recomp/tree/37826ab881d9a593efb842fe47adfae2e9118b5d/profile/third_party/at3_standalone",
+    "at3_pin": "c162eb3d74347bf9d2658649e6dea4fa43175b0b",
+    "license": "LGPL-2.1-or-later",
+    "license_sha256": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30",
+    "decoder_files_compared_byte_identical": 25,
+    "decoder_source_manifest_sha256": "593439114093a6a6843af365ee1b70ffe05b259dab60d0275edc6cb10402097b",
+    "probe_source_sha256": "ebf5849c0682fa3f294d8f8fb305a29efef331b8a552417f742db3d3f826e5dc",
+    "compatibility_shims": "Private compat_stubs, not emulator runtime code"
+  },
+  "input": {
+    "file": "PSP_GAME/USRDIR/movies/dx_persinv.pmf",
+    "bytes": 20166656,
+    "sha256": "725503595675fa00e823f0312d1b1635cc562e8fe84b08a9a18534bbf6142130"
+  },
+  "framing": {
+    "selector": 0,
+    "pes_records": 482,
+    "per_pes_prefix_bytes": 4,
+    "first_record_preserved": true,
+    "concatenated_bytes": 971584,
+    "frame_header_hex": "0fd0285c00000000",
+    "header_bytes": 8,
+    "coded_bytes": 744,
+    "access_units": 1292,
+    "residual_bytes": 0,
+    "length_basis": "Official FFmpeg9.0.2 omadec.c504,549: ((params & 0x3ff)*8)+8; source-backed length and fixture-verified frame chain"
+  },
+  "root_reproduction": {
+    "build": "F:\\Projects\\psprecomp\\research\\native-pmf-audio-20261020\\root-build-20261020-01",
+    "binary_sha256": "ddd9d873c8434ffe1b100b96176a700b88c1f41b7cf147f39d91239b0bfc5512",
+    "decoder_library_sha256": "26fb5bfefb0719944693fac8131ae95e10d3df0d43d7e25ee5b85c2b97ec6c4b",
+    "wav": "F:\\Projects\\psprecomp\\research\\native-pmf-audio-20261020\\root-framed-20261020-01.wav",
+    "wav_sha256": "b554d2df50135591e646f68f65556b8be5310f9c9ec1bfb72adadbedee93cf52",
+    "wav_bytes": 10584108,
+    "channels": 2,
+    "sample_rate": 44100,
+    "samples_per_channel": 2646016,
+    "decoded_codec_frames": 1292,
+    "samples_per_codec_frame": 2048,
+    "nonzero_interleaved_samples": 5282038,
+    "distinct_frame_signatures": 1292,
+    "pcm_fnv1a": "0xc29f4f40715dfc7e",
+    "played_through_speakers": false
+  },
+  "rejected_attempt": "Treating 2016-byte PES chunks as codec frames and dropping first PES produced decoder errors. Those errors do not demonstrate missing GHA/channel codec support. Research mode-0 change rejected and restored before proof.",
+  "unqualified": [
+    "guest MPEG audio ABI",
+    "A/V synchronization",
+    "full game audio quality",
+    "other PMF variants",
+    "cross-host bit identity",
+    "release compliance package"
+  ],
+  "wrapper_reproduction": {
+    "build": "/tmp/native-audio-root-20261020-01",
+    "build_type": "Release",
+    "ctest": "1/1 psprecomp_native_audio_contract passed; checks active under NDEBUG",
+    "proof_directory": "F:\\Projects\\psprecomp\\research\\native-pmf-audio-20261020\\root-wrapper-20261020-02",
+    "receipt_sha256": "ca30f7ab596b946a2643d2cc660c7ce772b7430627e7add0ac0ebd84ef6d1866",
+    "root_review_sha256": "977fbeb7971d3a42c591976a6e859c799f1368fef402bbfe0a0a1a52eb6c3eda",
+    "binary_sha256": "390a820b132d9329ec241f0d739b6b3c16e3533f14ce75a9efc5bc7e391d10fd",
+    "library_sha256": "26fb5bfefb0719944693fac8131ae95e10d3df0d43d7e25ee5b85c2b97ec6c4b",
+    "wav_sha256": "b554d2df50135591e646f68f65556b8be5310f9c9ec1bfb72adadbedee93cf52",
+    "pcm_fnv1a": "0xc29f4f40715dfc7e",
+    "guards": [
+      {
+        "case": "source-output",
+        "exit": 2,
+        "stderr": "run_fixture.py: refusing source-tree evidence output; choose a private path outside /mnt/f/Projects/psprecomp/wt-native-services-20261020: /mnt/f/Projects/psprecomp/wt-native-services-20261020/tools/native_audio/forbidden.wav"
+      },
+      {
+        "case": "output-alias",
+        "exit": 2,
+        "stderr": "run_fixture.py: WAV, receipt and log must have distinct paths"
+      },
+      {
+        "case": "overwrite",
+        "exit": 2,
+        "stderr": "run_fixture.py: refusing to overwrite existing evidence: /mnt/f/Projects/psprecomp/research/native-pmf-audio-20261020/root-wrapper-20261020-02/decoded.wav"
+      }
+    ],
+    "source_sha256": {
+      "runtime/src/native_audio/CMakeLists.txt": "6545d4c2b7e639e005b36fdf4d598ed52d69ea11a3bce83ed5bbbedaf57149b5",
+      "runtime/src/native_audio/native_audio.cpp": "5ec29ca2376294f752a19eedec9573759f5ca2c52f9d77e8cc2ab3d0f8ef62cc",
+      "runtime/src/native_audio/native_audio.hpp": "20b25a6f3b39c10fdf24c61071986f94e330c005bd993f489c02870a1150fe69",
+      "tools/native_audio/README.md": "de20becbd2f8edc7f2ba122e034ef3a79d1ee391a5110a7f7b287d5580414a10",
+      "tools/native_audio/contract_test.cpp": "e7b7610ce2de1f89d3c6fee7f4f2aa1188ebc54a6a269528fe0ae8a8e1a7de17",
+      "tools/native_audio/fixture_runner.cpp": "c72c8191defddf8b34ba34122f847c6bc77d7de0be36fa198168e356e882d398",
+      "tools/native_audio/run_fixture.py": "c37f0b44d8c9f95baa258c7cbe335084638ca9a5040ce701cde57924dc06b37d"
+    }
+  }
+}
