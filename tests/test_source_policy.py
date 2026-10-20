@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import importlib.util
 import os
 import subprocess
 import sys
@@ -58,6 +59,42 @@ def repository(parent: Path, name: str) -> Path:
 def expect_reject(audit: Path, mode: str, root: Path, label: str) -> None:
     result = run(audit, mode, root)
     require(result.returncode != 0, label + " was accepted", result)
+
+
+def timeout_regression(audit: Path) -> None:
+    """Ensure a stuck read-only Git child fails closed with its command."""
+    spec = importlib.util.spec_from_file_location("psprecomp_source_policy", audit)
+    require(spec is not None and spec.loader is not None,
+            "could not load source policy module for timeout regression")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+
+    original_run = module.subprocess.run
+
+    def timed_out(*arguments: object, **kwargs: object) -> None:
+        require(
+            kwargs.get("timeout") == module.GIT_COMMAND_TIMEOUT_SECONDS,
+            "Git subprocess did not receive the configured timeout",
+        )
+        command = arguments[0] if arguments else []
+        raise module.subprocess.TimeoutExpired(
+            command, module.GIT_COMMAND_TIMEOUT_SECONDS)
+
+    module.subprocess.run = timed_out
+    try:
+        try:
+            module._git(Path("timeout-fixture"), "cat-file", "--batch", data=b"x\n")
+        except module.AuditConfigurationError as error:
+            message = str(error)
+            require("timed out" in message,
+                    "Git timeout was not classified as configuration failure")
+            require("cat-file --batch" in message,
+                    "Git timeout omitted the command diagnostic")
+        else:
+            raise RuntimeError("stuck Git child was accepted by source policy")
+    finally:
+        module.subprocess.run = original_run
 
 
 def index_only(root: Path, path: str, mode: str, content: bytes) -> None:
@@ -193,6 +230,7 @@ def main() -> int:
         if link is not None:
             expect_reject(audit, "purity", worktree_symlink, "worktree symbolic link")
 
+    timeout_regression(audit)
     print("source policy adversarial tests passed")
     return 0
 

@@ -91,6 +91,7 @@ RESTRICTED_NAMES = (
 )
 ORACLE_REFERENCE = re.compile(r"(?:ppsspp|jpcsp|libretro)", re.IGNORECASE)
 DEV_ORACLE_CMAKE_ROOT = PurePosixPath("tools/pspref")
+GIT_COMMAND_TIMEOUT_SECONDS = 60.0
 
 
 class AuditConfigurationError(RuntimeError):
@@ -105,21 +106,33 @@ class FileRecord:
     worktree_path: Path | None
 
 
+def _run_git_process(command: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(
+            command,
+            timeout=GIT_COMMAND_TIMEOUT_SECONDS,
+            **kwargs,
+        )
+    except subprocess.TimeoutExpired as error:
+        rendered = " ".join(command)
+        raise AuditConfigurationError(
+            f"git command timed out after {GIT_COMMAND_TIMEOUT_SECONDS:g}s: {rendered}"
+        ) from error
+
+
 def _git(root: Path, *args: str, text: bool = False,
          data: bytes | None = None) -> subprocess.CompletedProcess:
     command = ["git", "-C", str(root), *args]
     if data is None:
-        result = subprocess.run(command, check=False, capture_output=True,
-                                text=text)
+        result = _run_git_process(
+            command, check=False, capture_output=True, text=text)
     else:
         if text:
             raise AuditConfigurationError("binary Git batch requested in text mode")
-        # Named regular files avoid observed Windows TemporaryFile handle
-        # stalls for binary Git batches while retaining file-backed I/O for
-        # replies larger than their requests. Preserve exact bytes and one Git
-        # process; temporary files never enter the repository. The timings
-        # observed here do not establish whether cold object-cache state is a
-        # cause of any earlier delay.
+        # Named regular files preserve exact byte I/O and one Git process. This
+        # was an observed workaround for the Windows TemporaryFile-handle
+        # behavior in this batch; it is not a universal filesystem guarantee.
+        # The subprocess timeout remains the fail-closed bound.
         with tempfile.TemporaryDirectory(prefix="psprecomp-source-policy-") as directory:
             directory_path = Path(directory)
             request_path = directory_path / "requests.bin"
@@ -129,8 +142,9 @@ def _git(root: Path, *args: str, text: bool = False,
             with request_path.open("rb") as requests, \
                     output_path.open("wb") as output, \
                     error_path.open("wb") as errors:
-                process = subprocess.run(command, check=False, stdin=requests,
-                                         stdout=output, stderr=errors)
+                process = _run_git_process(
+                    command, check=False, stdin=requests, stdout=output,
+                    stderr=errors)
             result = subprocess.CompletedProcess(command, process.returncode,
                                                  output_path.read_bytes(),
                                                  error_path.read_bytes())
