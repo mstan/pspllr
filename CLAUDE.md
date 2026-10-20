@@ -7,10 +7,13 @@ those documents.
 
 ## Project identity
 
-PSPrecomp statically recompiles PSP Allegrex software to C and runs the real
-recompiled PSP 6.61 firmware on a PSP-1000 machine model. The LLE firmware is
-the operating system. A per-NID HLE shell is not an acceptable route to a
-milestone.
+PSPrecomp statically recompiles PSP Allegrex software to C. The strict research
+route runs the real recompiled PSP 6.61 firmware on a PSP-1000 machine model;
+the LLE firmware is its operating system. A separate native product route may
+stage a genuine VSH surface and explicit AOT/HLE service contracts for a chosen
+pilot. The routes are selected at compile/link time and never switch live. A
+real NID dispatcher and implemented NID HLE services are valid product
+components; fabricated success or a hidden fallback to host behavior is not.
 
 The framework repository is game-agnostic. Commercial game facts live in thin
 sibling repositories and enter the framework through declared specifications,
@@ -25,13 +28,17 @@ A change is invalid if it:
 - edits `generated/` instead of its producer;
 - adds an unfinished implementation path or silently accepts an unknown
   instruction, address, MMIO operation, or dispatch target;
-- lowers a PSP syscall to a host NID call instead of entering the real COP0
-  exception path;
+- lowers a PSP syscall to a hidden host NID call on the strict route instead of
+  entering the real COP0 exception path;
+- makes a native product service without documenting its guest ownership,
+  pointer, allocation, cache-visibility and memory-range contract;
 - treats cached aliases, the two CPUs, or bus masters as coherent by default;
 - free-runs either CPU past a cross-CPU visibility boundary;
 - uses `printf`, ad hoc log files, pause/step, or arm-then-capture probes for
   runtime diagnosis;
-- links PPSSPP, JPCSP, or another GPL oracle into shipping targets;
+- links PPSSPP, JPCSP, or another GPL oracle into shipping targets; a compliant
+  LGPL dependency is allowed only after license audit and preservation of its
+  applicable notices, source, relinking and replacement obligations;
 - commits firmware, game content, keys, post-decryption snapshots, or derived
   native artifacts;
 - claims visible state without first capturing and inspecting a screenshot
@@ -92,4 +99,8 @@ An implementation is complete only when the root cause or specification is
 identified, the relevant bug class is covered, the build and policy gates pass,
 and a deterministic test exercises the behavior. Milestone completion requires
 the exact observable gate in `PLAN.md`; intermediate counters do not substitute
-for the end-to-end outcome.
+for the end-to-end outcome. Native product milestones additionally require a
+compile/link-time route identity, owned-input manifest, implemented service
+tests and a comparison against a working original-firmware counterpart such as
+the qualified external floor. A qualified external run does not claim native or
+strict completion.

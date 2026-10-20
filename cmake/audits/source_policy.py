@@ -104,12 +104,14 @@ class FileRecord:
     worktree_path: Path | None
 
 
-def _git(root: Path, *args: str, text: bool = False) -> subprocess.CompletedProcess:
+def _git(root: Path, *args: str, text: bool = False,
+         data: bytes | None = None) -> subprocess.CompletedProcess:
     result = subprocess.run(
         ["git", "-C", str(root), *args],
         check=False,
         capture_output=True,
         text=text,
+        input=data,
     )
     if result.returncode != 0:
         stderr = result.stderr if text else result.stderr.decode("utf-8", "replace")
@@ -136,6 +138,7 @@ def validate_root(candidate: Path) -> Path:
 def _parse_index(root: Path) -> dict[PurePosixPath, tuple[str, bytes]]:
     output = _git(root, "ls-files", "--stage", "-z").stdout
     records: dict[PurePosixPath, tuple[str, bytes]] = {}
+    entries: list[tuple[PurePosixPath, str, str]] = []
     for raw in output.split(b"\0"):
         if not raw:
             continue
@@ -147,8 +150,33 @@ def _parse_index(root: Path) -> dict[PurePosixPath, tuple[str, bytes]]:
             )
         decoded = raw_path.decode("utf-8", "surrogateescape")
         path = PurePosixPath(decoded)
-        blob = _git(root, "cat-file", "blob", object_id).stdout
-        records[path] = (mode, blob)
+        entries.append((path, mode, object_id))
+    # One native Git process replaces one process per tracked file. Still read
+    # the exact index objects, including deleted/staged content and symlinks.
+    identities = list(dict.fromkeys(identity for _, _, identity in entries))
+    if not identities:
+        return records
+    batch = _git(root, "cat-file", "--batch",
+                 data=("\n".join(identities) + "\n").encode("ascii")).stdout
+    blobs: dict[str, bytes] = {}
+    cursor = 0
+    for expected in identities:
+        end = batch.find(b"\n", cursor)
+        if end < 0:
+            raise AuditConfigurationError("truncated index-object header")
+        header = batch[cursor:end].decode("ascii").split()
+        if len(header) != 3 or header[0] != expected or header[1] != "blob":
+            raise AuditConfigurationError("index-object identity/type mismatch")
+        size = int(header[2])
+        cursor = end + 1
+        if size < 0 or cursor + size >= len(batch) or batch[cursor + size] != 10:
+            raise AuditConfigurationError("truncated index-object payload")
+        blobs[expected] = batch[cursor:cursor + size]
+        cursor += size + 1
+    if cursor != len(batch):
+        raise AuditConfigurationError("unexpected index-object trailing data")
+    for path, mode, identity in entries:
+        records[path] = (mode, blobs[identity])
     return records
 
 

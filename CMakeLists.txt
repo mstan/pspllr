@@ -89,6 +89,7 @@ if(PSPRECOMP_BUILD_M0_SPEC)
     add_subdirectory("${_component}")
   endforeach()
   set(_psprecomp_m0_status "PRESENT")
+  add_subdirectory(runtime/src/native_services)
 endif()
 
 if(PSPRECOMP_BUILD_RECOMPILER AND NOT PSPRECOMP_FOUNDATION_ONLY)

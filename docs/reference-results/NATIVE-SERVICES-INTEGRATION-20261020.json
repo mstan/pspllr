@@ -1,0 +1,127 @@
+{
+  "schema": "psprecomp.native-service-integration.v1",
+  "date": "2026-10-20",
+  "branch": "strategy/native-services-20261020",
+  "base_commit": "8747fc4",
+  "status": "initial-service-boundary-passed; product milestones remain open",
+  "runtime": {
+    "path": "build-native-services/runtime/src/native_services/psp-native.exe",
+    "sha256": "8b3889b203c44e82b73c169783296333f9f7337bfe862e0c9f15ad91aa90f8de",
+    "cpu": "interpreter-bridge",
+    "timing": "functional-222-instructions-per-us; process-relative zero epoch; no physical-timing claim",
+    "strict_firmware_boot": false
+  },
+  "validation": {
+    "full_native_ninja": "passed with explicit optional private VSH/PAF test input paths; no source warning suppression",
+    "affected_ctest": "14/14 passed after final clock/FPL/linker/entry-privilege changes",
+    "affected_ctest_seconds": 226.51,
+    "affected_log": "build-native-services/affected-tests-final.log",
+    "affected_log_sha256": "f872a41d6889d9954b00d2c4e741e36e36cd82f7e69835a2d2d71db8a3606a60",
+    "additional_native_runner_cases": 4,
+    "policy_adversarial_suite": "passed",
+    "policy_change": "Exact staged Git blobs are read through one cat-file --batch process, preserving index/worktree checks.",
+    "strict_canonical_replay": "unavailable: old recorded reboot_01g.bin path missing; exit1 input-rejected report is not regression evidence",
+    "strict_replay_attempt": "build-native-services/strict-negative-control-01/last_run_report.json"
+  },
+  "shared_service_scope": [
+    "allocate primary user partition low/high/fixed/aligned",
+    "get-head (invalid/freed UID returns NULL)",
+    "free (invalid UID error)",
+    "total free",
+    "largest free",
+    "fixed primary-user partition size24MiB, independent of allocator size",
+    "three system-clock ABIs (low,wide,pointer); kernel privilege guard",
+    "fixed-pool create/delete/available allocation/free; shared backing and rotating cursor; blocking unsupported"
+  ],
+  "root_review_corrections": [
+    "argument-register fixture snapshot after argument setup",
+    "largest gap does not cross a live allocation",
+    "invalid get-head UID returns NULL per original source",
+    "UID positive range and user-memory bounds",
+    "name truncation and fixed-address containing-segment semantics",
+    "selected guest export targets must have real executable/mapped module owners",
+    "SysMem variable imports cannot be delegated to a host function boundary",
+    "clock output pointer range and unsupported atomicity claim corrected",
+    "FPL allocation cursor follows recorded PSP order and SysMem cannot free pool backing",
+    "staged entry privilege derives from module attributes"
+  ],
+  "strict_route": "No strict interpreter, memory, firmware boot or KIRK source changes in this branch slice.",
+  "vsh_link_frontier": {
+    "report": "build-native-services/vsh-fpl-01/last_run_report.json",
+    "sha256": "2b014fe5e51ae7fc719f0e38513e5203fcdff3436183ce4b2896eeb413967409",
+    "retired_instructions": 170,
+    "service_calls": 7,
+    "resolved_imports": 292,
+    "unresolved_variable_imports": 0,
+    "stop_reason": "unsupported_import",
+    "detail": "ThreadManForUser:0x19cff145: library/NID is outside the bounded native service family",
+    "pc": "0x08a5bafc",
+    "note": "PAF begins staged provider initialization. VSH entry and recognizable native menu remain unverified."
+  },
+  "donor_candidates": {
+    "web_profile": {
+      "revision": "37826ab881d9a593efb842fe47adfae2e9118b5d",
+      "license": "MIT except separately licensed decoder",
+      "url": "https://github.com/snuri00/psp-web-recomp"
+    },
+    "framework_base": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+    "patched_framework": "6304660d9986719ed97b3b631d8e159e0716f6f2",
+    "atrac_pin": "c162eb3d74347bf9d2658649e6dea4fa43175b0b",
+    "production_admission": "No donor kernel/movie/dialog code imported. Fallback-zero imports, forcedYES dialogs and skipped movies are rejected production candidates.",
+    "actual_owned_title_baseline": {
+      "receipt": "F:/Projects/psprecomp/research/donor-gow-20261020/BASELINE-RECEIPT.md",
+      "public_summary": "docs/DONOR_GOW_BASELINE.md",
+      "native_executable_sha256": "67b140c7ae1a5f6c6dbc645b855c62eba2822ca5a3f5462b2369751038a09b9a",
+      "root_replay": "F:/Projects/psprecomp/research/donor-gow-20261020/root-replay-01",
+      "root_exit": 0,
+      "frame_budget": 1200,
+      "movie_bypass": false,
+      "inspected_image_sha256": "bfebb2c363e9d7a8a38a0cd380c84952fde50ce89f91d2aafefacddea26706ab",
+      "observed": "title/NewGame/difficulty; no combat/movie/audio/save qualification",
+      "performance": "frame budget is not fresh-frame performance"
+    }
+  },
+  "tracking": [
+    "beads-tud.30",
+    "beads-tud.30.1",
+    "beads-tud.30.2",
+    "beads-tud.30.3"
+  ],
+  "pre_pivot_checkpoint": {
+    "complete_wip_commit": "69e9d47",
+    "complete_tag": "checkpoint/pre-native-pivot-20261020",
+    "reviewed_tag": "checkpoint/pre-native-pivot-reviewed-20261020",
+    "reviewed_commit": "8747fc4",
+    "original_worktree": "clean; branch and tags pushed"
+  },
+  "behavioral_sources": {
+    "pspsdk": {
+      "revision": "ce8ed642663260fcfe2a348c8140bb56de0a3c29",
+      "files": {
+        "src/user/ThreadManForUser.S": "fad1c129e89c68fd30d839ba4cd2ee36e17edaf7c2c61490901228caf816e15c",
+        "src/user/SysMemUserForUser.S": "edb3c4535e2f3f33d32c288d4c604813dc967271d7fa776c2c26f411281bc591"
+      }
+    },
+    "uofw": {
+      "revision": "5e192e75a83d043d5a65db21128d62758e5741f5",
+      "files": {
+        "src/kd/sysmem/partition.c": "9cfbb1a07760a184676e2e66566a36661879cac7176da804d595a6d11f0207a6",
+        "src/kd/sysmem/memory.c": "b7a9a9187132598e7037616e8088fc60c5fa8507dc99a0c033eb4e79932bcb83",
+        "src/kd/sysmem/uid.c": "165bc810405164be834acb013cec8eba25b71eea12226c6485d62db8b0709981"
+      }
+    },
+    "pspautotests": {
+      "revision": "7981a11a974e23bfc41310a7fe793083394d8ddd",
+      "files": {
+        "tests/threads/fpl/allocate.expected": "4c01d4a556fad32be005a2e7bf138218cd7aa2e5ce7318ae5e94cd0cf4aea367",
+        "tests/threads/fpl/tryallocate.expected": "b571fd79f9c048ba3e8939933f6b2e1c7c41bcc40214bd8d0c9cabfd469cd046",
+        "tests/threads/fpl/create.expected": "8ef108d987cbe3e53a815dd7e748c3407fbff3dd8a20edb3afd921d77f3eaebf"
+      }
+    }
+  },
+  "workflow_fixes": [
+    "Batch exact staged blobs in one Git process; original adversarial policy tests retained.",
+    "Restrict C/F artifact ignore patterns to exact directories: broad C* also ignored cmake on Windows.",
+    "Separate strict historical gate counts from observed native product boundaries."
+  ]
+}

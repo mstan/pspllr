@@ -5,7 +5,41 @@ evidence. **[PLAN.md](../PLAN.md) is the sole authoritative execution plan and
 burndown**; central Beads mirrors its queue. Earlier checkpoints below preserve
 regression evidence and do not define current priorities.
 
-## Current canonical command (2026-09-11)
+## Route boundary
+
+The commands and checkpoints in this document belong to the strict firmware
+research route. They preserve real guest firmware ownership, structured
+unsupported errors and fail-closed device behavior; they do not claim a native
+VSH or XMB frame. The native product route is launched separately and is being
+staged around explicit VSH and AOT/HLE service contracts. It must preserve
+guest pointer, allocation, caller-observable memory ordering and memory-range
+ownership. Implemented NID dispatcher services are allowed in the product route;
+fabricated success and hidden fallback to unsupported strict behavior are not.
+Route selection is compile/link-time; separate built executables may be launched,
+with no live HLE/LLE switching.
+
+The qualified Jpcsp run remains an external compatibility floor and developer
+oracle. It does not change the strict checkpoints or establish native product
+completion. GPL oracle code is excluded from shipping targets; compliant LGPL
+dependencies require a license review and applicable relinking/replacement
+obligations.
+
+## Last reviewed strict checkpoint (2026-09-21)
+
+The last reviewed strict handoff is
+`build-step7-review/boot-memlmd-buffers-20260921-01/handoff.txt`.
+[PLAN.md](../PLAN.md) records its command-17 destination rejection and exact
+report identity. The complete pre-pivot work is preserved at commit `69e9d47`
+and tag `checkpoint/pre-native-pivot-20261020`; that unfinished KIRK admission
+is explicitly unvalidated. Tag `checkpoint/pre-native-pivot-reviewed-20261020`
+identifies the reviewed base `8747fc4` used by the native strategy branch.
+
+The October 20 strict replay attempt could not load the handoff's now-missing
+`dumps/firmware661/out/PSARDUMPER/reboot_01g.bin`. It is an unavailable input,
+not a passing regression. Native caller-service instructions and their current
+limits are in [NATIVE_SERVICES.md](NATIVE_SERVICES.md).
+
+## Historical canonical command (2026-09-11)
 
 From the repository root, the independently repeated scratch-enabled run is:
 

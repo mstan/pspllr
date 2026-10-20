@@ -1,7 +1,27 @@
 {
     "schema": "psprecomp.xmb.implementation-gates.v1",
-    "date": "2026-09-21",
-    "basis": "Passed acceptance gates on current canonical interpreter boot; not effort, time, opcode coverage, or a percentage of all PSP hardware. Gate inventory may change with demonstrated dependencies. No aggregate effort percentage is defined.",
+    "date": "2026-10-20",
+    "basis": "Historical strict-route acceptance gates on the canonical interpreter boot; counts preserve prior evidence and are not effort, time, opcode coverage, product readiness or a percentage. Gate inventory may change with demonstrated dependencies. Native product milestones are tracked separately in PLAN.md.",
+    "routes": {
+        "strict_research": "interpreter-first real-firmware accuracy route; current canonical boot has no PSPRecomp XMB frame",
+        "native_product": "separate staged VSH/native AOT-HLE route; owned donor menu reproduced; native product acceptance open",
+        "external_floor": "qualified Jpcsp compatibility reference only; incomplete native and strict implementation does not become a success claim",
+        "switching": "route selected at compile/link time; separate built executables may be launched; no live HLE/LLE switching",
+        "licensing": "GPL external oracles remain developer-only; compliant LGPL dependencies require audit and applicable relinking/replacement obligations"
+    },
+    "product_milestones": [
+        {
+            "id": "P1",
+            "status": "active; owned donor menu reproduced; shared native service subset tested",
+            "input": "E:\\Downloads\\God of War - Chains of Olympus (USA).zip",
+            "acceptance": "Freeze the private image/manifest identity, establish the working original-firmware donor baseline, and implement/test shared NID dispatcher services against caller-observable behavior."
+        },
+        {
+            "id": "P2",
+            "status": "active staged initialization; no native XMB frame or product gameplay qualification",
+            "acceptance": "Three fresh interactive XMB runs; Chains of Olympus New Game, combat, save, reload, audio and movie checks; performance measured from fresh frames."
+        }
+    ],
     "anchor": {
         "pc": "0x88059670",
         "instruction": "SW s2,0x30(at): command 17 unused destination 0 to 0xbde00030",
@@ -21,7 +41,7 @@
         "full cold-IPL implementation as a first-frame prerequisite",
         "private hardware key extraction",
         "unrelated hardware completeness",
-        "host reimplementation of firmware kernel services"
+        "strict-route host reimplementation of firmware kernel services"
     ],
     "packages": [
         {
@@ -29,7 +49,7 @@
             "work": "CPU, CP0 and cache",
             "passed": 5,
             "total": 5,
-            "percent": 100,
+            "status": "historical-closed",
             "next": "Step 6 closed at the first post-Count/Compare interrupt-control frontier; newly reached interrupt-control and timer-delivery behavior is owned by Step 7.",
             "tracking": "beads-tud.29; beads-tud.21 and beads-tud.20 complete",
             "gates": [
@@ -62,7 +82,7 @@
             "work": "Interrupts and timers",
             "passed": 3,
             "total": 4,
-            "percent": 75,
+            "status": "strict-open",
             "next": "Qualify reached KIRK command-17 null destination (Step 9), then reached SystemTime epoch/rate and timer deadlines/clock controls. Counter read alone does not close gate 3.",
             "tracking": "beads-tud.23",
             "gates": [
@@ -93,7 +113,7 @@
             "work": "Firmware ThreadMan",
             "passed": 0,
             "total": 4,
-            "percent": 0,
+            "status": "strict-not-started",
             "next": "Run guest scheduling, context switches, waits and synchronization.",
             "tracking": "beads-tud.24",
             "gates": [
@@ -120,7 +140,7 @@
             "work": "Memory, DMA and system devices",
             "passed": 2,
             "total": 5,
-            "percent": 40,
+            "status": "strict-open",
             "next": "BFC 0x280/0x340 containing-line checked-miss class is replayed with unchanged mapping/knownness. Current stop is KIRK command-17 null destination programming (beads-tud.25.11); qualify existing evidence before changing semantics. Gate count stays 2/5.",
             "tracking": "beads-tud.25",
             "gates": [
@@ -151,7 +171,7 @@
             "work": "Storage and configuration",
             "passed": 0,
             "total": 4,
-            "percent": 0,
+            "status": "strict-not-started",
             "next": "Let firmware mount/read flash, registry and idstorage; model reached storage-controller initialization.",
             "tracking": "beads-tud.26",
             "gates": [
@@ -178,7 +198,7 @@
             "work": "Init and the VSH module chain",
             "passed": 1,
             "total": 4,
-            "percent": 25,
+            "status": "strict-open; native-vsh-separate",
             "next": "Execute I/O and ModuleMgr startup, remaining kernel modules, PAF, VSH and shell plugins.",
             "tracking": "beads-tud.10",
             "gates": [
@@ -205,7 +225,7 @@
             "work": "GE rendering",
             "passed": 0,
             "total": 5,
-            "percent": 0,
+            "status": "strict-not-started",
             "next": "Implement list execution, transfers, vertices, textures, rasterization and completion interrupts.",
             "tracking": "beads-tud.27",
             "gates": [
@@ -236,7 +256,7 @@
             "work": "Display and capture",
             "passed": 0,
             "total": 3,
-            "percent": 0,
+            "status": "strict-not-started",
             "next": "Connect existing display helpers to canonical display/LCDC MMIO, vblank and GE output.",
             "tracking": "beads-tud.28",
             "gates": [
@@ -259,7 +279,7 @@
             "work": "Repeatable PSPRecomp XMB",
             "passed": 0,
             "total": 3,
-            "percent": 0,
+            "status": "strict-not-started",
             "next": "Deliver the one-command real-firmware image and repeatability report.",
             "tracking": "beads-fv2s",
             "gates": [

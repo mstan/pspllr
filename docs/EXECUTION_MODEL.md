@@ -1,9 +1,32 @@
 # Execution model
 
-PSPrecomp executes Allegrex code as PC-keyed basic blocks. Static and runtime
-native code are optimizations over the interpreter floor, not alternate machine
-definitions. Decoder, interpreter, validator, and C emitter consume one decoded
-instruction representation selected by main or ME CPU profile.
+The strict route executes Allegrex code as PC-keyed basic blocks. Static and
+runtime native code on that route are optimizations over the interpreter floor,
+not alternate machine definitions. Decoder, interpreter, validator, and C
+emitter consume one decoded instruction representation selected by main or ME
+CPU profile. The separate product route is governed by the route contract below.
+
+## Route separation
+
+The strict firmware route is the accuracy baseline: real recompiled firmware
+owns guest kernel state, syscalls enter the guest exception path, and unknown or
+unsupported behavior remains a structured failure. A separate native product
+route may stage a genuine VSH surface and explicit, versioned AOT/HLE service
+contracts for a selected pilot. Route selection is fixed at compile/link time;
+separate built executables may be launched, but the runtime never switches
+between HLE and LLE while a title is running.
+
+Native services may be implemented NID dispatcher services, with contracts over
+guest-visible state. They validate pointer ownership, allocation lifetime,
+caller-observable memory ordering, address ranges and asset identity before
+producing a result. They must not fabricate success or weaken strict-route
+unsupported errors. They need not reproduce strict internal cache or cycle
+history unless a caller observes it through the contract. Native AOT shards and
+service implementations share the decoded ISA and observability surfaces but
+have a separate route identity and acceptance tests. The qualified external
+emulator floor is a development oracle only and is not linked into shipping
+targets; compliant LGPL dependencies require a license audit and their
+applicable relinking/replacement obligations.
 
 ## Dispatch order
 

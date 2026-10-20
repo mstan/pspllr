@@ -30,24 +30,44 @@ the optional pre-IPL digest participates when present. Cache keys, traces,
 oracle records, and generated artifacts carry the profile digest. Multi-model
 or multi-firmware claims wait until M5 passes.
 
-## LLE is the baseline
+## Separate strict and product routes
 
-The real recompiled kernel owns guest kernel state. Guest syscalls enter the
-architected exception machinery and the guest dispatcher. PRX relocation,
-import binding, thread creation, and module lifecycle are guest operations over
-real guest memory.
+The strict route is the accuracy baseline. The real recompiled kernel owns guest
+kernel state. Guest syscalls enter the architected exception machinery and the
+guest dispatcher. PRX relocation, import binding, thread creation, and module
+lifecycle are guest operations over real guest memory.
 
-The default clean-room boot handoff may synthesize only documented pre-kernel
+The native product route is a separate compile/link-time target. It may stage a
+genuine VSH-facing surface and implement a real NID dispatcher with explicit,
+versioned native AOT/HLE services for a selected pilot. Each service must
+preserve caller-observable guest ownership, pointer validity, allocation
+lifetime, memory ordering/ranges and asset identity. It may not fabricate
+success, silently fall back when the strict service is unsupported, or switch
+between HLE and LLE while a title is running. A separately built executable may
+be launched normally; there is no runtime route selector.
+
+The default clean-room strict handoff may synthesize only documented pre-kernel
 state from the user's own inputs. It must converge with the full boot path at
 the M1.5 checkpoint. It may not contain a post-decryption snapshot or results
-lifted from a later boot phase.
+lifted from a later boot phase. An unsupported operation remains a structured
+error on the strict route; the native route must define a separate contract and
+test it rather than weakening that error.
 
-A future HLE subsystem replacement is permissible only after a faithful LLE
-baseline exists, when it is general, operates on real guest state, transcribes
-the documented mechanism, and is continuously checked against an independent
-oracle. Returning a convenient answer to reach a milestone is never allowed.
+Native AOT/HLE work is permissible as an explicit product contract with
+independent checks against a working original-firmware counterpart, including
+the qualified external Jpcsp floor, and against caller-observable behavior. It
+does not wait for strict full-firmware completion, and it need not reproduce
+strict internal cache or cycle history unless that behavior is visible through
+the service contract. Returning a convenient answer to reach a milestone is
+never allowed.
 
 ## Cache visibility is value semantics
+
+The following physical cache and cycle requirements govern the strict machine
+route. Native product services retain caller-observable ordering and visibility
+under their declared memory contract; they need not simulate unobservable
+cache history or use the strict instruction-cost model. A functional native
+clock must state its epoch, advancement rule and unsupported timing scope.
 
 Physical RAM, main CPU caches, ME caches, and bus masters are distinct
 visibility agents. Cached and uncached aliases may correctly disagree. Dirty
@@ -121,17 +141,20 @@ the surface and test it before continuing. Do not substitute console output or
 an unstructured log. Capture and inspect a screenshot before any claim about
 pixels.
 
-## Independent oracles and clean-room separation
+## Independent oracles, licenses and clean-room separation
 
 Interpreter/compiled cosimulation proves engine agreement, not PSP accuracy.
 Separately authored emulator processes and hardware-derived corpora catch
 shared-model errors. Compare only surfaces each oracle can authoritatively
 represent, and document undefined masks.
 
-GPL emulator code never links into shipping targets. Firmware, game content,
-keys, idstorage, boot configuration, post-decryption snapshots, and derived
+GPL emulator code remains a developer-only oracle and never links into shipping
+targets. A shipping dependency may be used only after a license audit; a
+compliant LGPL dependency is allowed when its applicable notices, source,
+relinking and replacement obligations are preserved. Firmware, game content, keys, idstorage,
+boot configuration, post-decryption snapshots, private images and derived
 native objects never enter version control or release artifacts. The repository
-ships transforms and clean-room framework code.
+ships transforms, explicit service contracts and clean-room framework code.
 
 ## Fix the class and close the loop
 

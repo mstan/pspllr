@@ -36,9 +36,9 @@ pspbtcnf*
 !/generated/README.md
 /build/
 /build-*/
-/C*/
+/C/
 /Testing/
-/F*/
+/F/
 cache/
 
 # Runtime diagnostics and local debug configuration

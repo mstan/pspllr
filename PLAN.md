@@ -1,18 +1,45 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-09-21. **This is the sole execution plan and burndown.** Central
-Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns first-frame acceptance.
-Evidence documents and historical journals do not define competing priorities.
+Updated 2026-10-20. **This is the sole execution plan and burndown.** Central
+Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
+acceptance. Evidence documents and historical journals do not define competing
+priorities.
 
-## Goal and demonstrated position
+## Strategy and demonstrated position
 
-Render the first real, repeatable XMB frame through the interpreter-first LLE
-runtime. One documented command must display a recognizable guest-rendered menu
-and save its framebuffer plus an input-identified report. Three canonical
-repetitions must reproduce the defined firmware/frame checkpoint.
-**PSPRecomp has no XMB frame yet.** Steps 1-5 are complete; Step 6 is 5/5.
-The external reference has three qualified XMB boots and the same 59 ordered
-observed module entries; that is reference evidence, not PSPRecomp completion.
+PSPRecomp now has two deliberately separate delivery tracks:
+
+1. **Strict firmware research** keeps the interpreter-first LLE runtime, the real
+   recompiled 6.61 firmware, guest-owned kernel state and the canonical
+   acceptance gates. It remains the accuracy baseline and currently has no
+   PSPRecomp XMB frame.
+2. **Native product delivery** is a staged genuine VSH and native AOT/HLE route.
+   It begins with a donor baseline and shared implemented NID services, then
+   stages VSH and a game pilot. The pilot is *Chains of Olympus*. The owner
+   supplied `E:\Downloads\God of War - Chains of Olympus (USA).zip`; a worker is
+   validating its identity and manifest, and the private image remains outside
+   version control. This strategy records a route; it does not claim that the
+   VSH, game or native services have passed their product gates.
+
+The tracks share decoded ISA, memory/cache ownership rules, asset identity,
+observability and validation tools, but they do not switch between HLE and LLE
+while running. Route selection is compile/link-time; separate built
+executables may be launched. The native product route may implement a real NID
+dispatcher and explicit services at declared boundaries; it must not fabricate
+success or silently fall back when the strict service is unsupported. Strict
+execution preserves structured unsupported errors and guest exception behavior.
+Native services preserve caller-observable guest ownership, pointer validity,
+allocation lifetime, memory ordering/ranges and asset identity. They need not
+reproduce strict internal cache or cycle history unless a caller observes it.
+
+The external Jpcsp reference has three qualified XMB boots and the same 59
+ordered observed module entries. It is a qualified compatibility floor and
+development oracle, not native completion or proof of strict firmware accuracy.
+GPL emulator code remains developer-only. A shipping dependency is permitted
+only after a license audit; compliant LGPL components may be used when their
+applicable notices, source, relinking and replacement obligations are preserved.
+Private firmware,
+keys, game images and derived native artifacts remain local inputs.
 
 **Group B now executes the first KIRK IRQ-24 handler and returns through guest
 `eret`.** The interrupt enters at `0x88021440` with Status `0x8603`,
@@ -22,6 +49,16 @@ interrupt context is zero, and KIRK/INTC pending is clear. This is a source-back
 model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
+
+**Native implementation frontier (October 20):** the separate `psp-native`
+executable links real PAF/common-util providers with VSH, resolving 292 symbols
+including seven required data imports. PAF begins execution through the shared
+interpreter bridge and implemented clock, partition and fixed-pool calls, then
+stops explicitly on lightweight-mutex creation after 170 instructions and seven
+service calls. The bridge
+uses a declared functional clock; there is no native XMB frame. The generated
+AOT adapter and owned-image donor baseline are being validated independently.
+[Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
 
 **Current stop:** PC `0x88059670` writes zero to KIRK's destination register
 `0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
@@ -75,60 +112,94 @@ Group C's counter read alone cannot close Step 7 gate 3: that gate also requires
 the reached timer deadlines and clock controls. Do not infer a free-running
 device counter's time domain from Count's active-only behavior.
 
-## Technical implementation burndown
+## Strict research gate history
 
-Percentages count explicit canonical acceptance gates, **not effort or ETA**.
-The [supporting gate checklist](docs/reference-results/XMB-IMPLEMENTATION-GATES-20260907.json)
-defines each check. Update this table, that checklist and the corresponding
-Beads issue together only when repeatable evidence passes a gate. New demonstrated
-dependencies may change the checklist; explain any denominator change.
+The gate checklist records explicit canonical evidence, not effort, ETA or
+product readiness. The counts below preserve the prior strict-lane history;
+they are not a percentage and do not summarize the native product track.
+Update the table, the [supporting gate checklist](docs/reference-results/XMB-IMPLEMENTATION-GATES-20260907.json)
+and the corresponding Beads issue together only when repeatable evidence passes
+a gate. New demonstrated dependencies may change the checklist; explain any
+denominator change.
 
-| Step | Implementation work | Passed gates | Progress | Beads |
+| Step | Implementation work | Historical gate record | Strict-lane status | Beads |
 |---:|---|---:|---:|---|
-| 6 | CPU, CP0 and cache | 5/5 | 100% | `beads-tud.29` |
-| 7 | Interrupts and timers | 3/4 | 75% | `beads-tud.23` |
-| 8 | Firmware ThreadMan | 0/4 | 0% | `beads-tud.24` |
-| 9 | Memory, DMA and system devices | 2/5 | 40% | `beads-tud.25` |
-| 10 | Storage and configuration | 0/4 | 0% | `beads-tud.26` |
-| 11 | Init and the VSH module chain | 1/4 | 25% | `beads-tud.10` |
-| 12 | GE rendering | 0/5 | 0% | `beads-tud.27` |
-| 13 | Display and capture | 0/3 | 0% | `beads-tud.28` |
-| 14 | Repeatable PSPRecomp XMB | 0/3 | 0% | `beads-fv2s` |
+| 6 | CPU, CP0 and cache | 5/5 | Closed in the recorded strict slice | `beads-tud.29` |
+| 7 | Interrupts and timers | 3/4 | Open; timer deadlines and clock controls remain | `beads-tud.23` |
+| 8 | Firmware ThreadMan | 0/4 | Not started | `beads-tud.24` |
+| 9 | Memory, DMA and system devices | 2/5 | Open; current strict frontier remains device-qualified | `beads-tud.25` |
+| 10 | Storage and configuration | 0/4 | Not started | `beads-tud.26` |
+| 11 | Init and the VSH module chain | 1/4 | Open; native VSH is a separate product track | `beads-tud.10` |
+| 12 | GE rendering | 0/5 | Not started | `beads-tud.27` |
+| 13 | Display and capture | 0/3 | Not started | `beads-tud.28` |
+| 14 | Repeatable PSPRecomp XMB | 0/3 | Not started; no strict XMB frame | `beads-fv2s` |
 
-`beads-tud.20` and `beads-tud.21` are complete. Step 6 is **5/5 (100%)**.
+`beads-tud.20` and `beads-tud.21` are complete. Step 6's historical record is
+**5/5**; no overall completion percentage is defined.
 Newly reached interrupt-control and timer-delivery behavior is owned by Step 7.
+
+## Product milestones
+
+These two connected milestones describe the native product route and do not
+advance strict gate counts. A status is a review state, not a success claim.
+The native VSH surface is not a full firmware boot and cannot close strict
+Step 11 or Step 14 gates by itself.
+
+| Milestone | Status | Acceptance boundary |
+|---|---|---|
+| P1 donor baseline and shared native services | Active; donor menu reproduced, shared services bounded | Freeze the owner-supplied image/manifest identity, use the working original-firmware counterpart as the behavior floor, and implement/test the shared NID dispatcher and selected services against caller-observable results. A Jpcsp pass qualifies the counterpart behavior; it does not claim native or strict completion. |
+| P2 staged VSH and *Chains of Olympus* pilot | Active bring-up; product acceptance open | Acceptance requires three fresh interactive XMB runs, then *Chains of Olympus* New Game, combat, save, reload, audio and movie checks, plus performance measured from fresh frames. The image remains private and the route is compile/link-selected. |
+
+The product burndown follows observable results. Passing a bounded component
+does not pass the row that consumes it, and external donor pixels do not count
+as PSPRecomp pixels.
+
+| Delivery boundary | Demonstrated result | Remaining acceptance |
+|---|---|---|
+| Owned pilot identity | ZIP/ISO/decrypted executable frozen privately | Preserve identities in every generated build |
+| Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Combat, movie/audio and save/reload remain unverified; decoder is absent |
+| Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
+| Generated AOT integration | Adapter under review | Run actual generated code through shared services, reject unknown calls and invalid memory |
+| Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
+| Native pilot product | No product gameplay claim | New Game, combat, save, fresh-process reload, audio, movies and fresh-frame performance |
+
+[Donor baseline evidence](docs/DONOR_GOW_BASELINE.md) records the exact scope
+and rejects the donor's fallback and movie shortcuts as product behavior.
 
 ## Next execution
 
-1. **Complete:** group B is one reviewed slice: runtime guard, tests, launcher flags,
-   source/hardware inference record, entry/resume/return checkpoints, repeated
-   canonical reports and profile-off controls. Update this table, gate JSON and
-   Beads together; push the code and durable tracker updates at integration.
-2. **BFC class replayed:** the source-backed 0x280/0x340 buffer lines pass as
-   checked misses. Mapping, synthetic initial-byte provenance, sparse A00
-   knownness and residency checks are unchanged; no gate count increases.
-3. Resolve `beads-tud.25.11`: check existing command-17 capture evidence for the
-   unused zero destination written by memlmd. Preserve DMA bounds for commands
-   that produce output and the measured IRQ/ack model. A new hardware capture
-   is warranted only for behavior not established by the existing evidence.
-4. Replay to the next honest stop. Work C then D if the canonical path reaches
-   them; if it exposes a different dependency, enumerate that device class and
-   record the changed order before implementation. No HLE, forced kernel state,
-   GE/display work or speculative hardware probes to skip dependencies.
+1. **Product P1:** preserve the now-frozen owned-image identities and reproduced
+   native donor baseline; audit the smallest reusable CPU/memory/rendering and
+   service closure. Build a reproducible candidate that retains its working
+   native components while stopping on unsupported services and decode calls.
+   Address the demonstrated MPEG gap without a movie bypass.
+2. **Product P1:** implement the shared native NID dispatcher and selected
+   services with caller-observable ownership, pointer, ordering and memory
+   contracts. Use the donor/Jpcsp floor for behavior checks; do not fabricate
+   success or weaken strict unsupported errors.
+3. **Product P2:** stage the compile/link-selected native VSH and run the actual
+   three fresh interactive XMB checks, followed by the *Chains of Olympus* New
+   Game, combat, save, reload, audio, movie and fresh-frame performance checks.
+4. **Strict research only when needed:** retain the KIRK command-17, BFC,
+   SystemTime and device queue as accuracy research. Work its next slice only
+   when a strict contract uncertainty blocks a product acceptance boundary; do
+   not make full strict boot an unbounded prerequisite for P1/P2.
 
 ## Workflow and progress accounting
 
-The present chart counts unequal acceptance gates, so its percentages are not
-an ETA or a fraction of all remaining engineering. Do not sum closed issues or
-instruction-count increases into a completion percentage. Track the latest
-verified frontier, the next demonstrated dependency, and remaining uncertainty
-alongside the gate table. A gate is bounded to its documented reached class;
-new requirements can reopen it with an explicit explanation.
+The strict table records milestone states and historical gate counts. Do not
+convert either track into an effort percentage or ETA. Track the latest strict
+frontier, the next demonstrated dependency, product prerequisites and remaining
+uncertainty alongside the tables. A strict gate is bounded to its documented
+reached class; new requirements can reopen it with an explicit explanation.
 
-Keep implementation work in progress to one dependency slice. Delegate bounded
-independent tests/review to the owner's authorized Luna xhigh agents; the root
-coordinator checks source claims, reviews diffs, and reproduces tests and original
-rejection cases. A worker's passing test claim does not replace root review.
+Keep work in progress to one product slice spanning the connected P1/P2
+milestones. Do not turn strict boot research into an endless prerequisite queue;
+schedule its next slice only when a contract uncertainty blocks product
+acceptance. Delegate bounded independent tests/review to the owner's authorized
+Luna xhigh agents; the root coordinator checks source claims, reviews diffs, and
+reproduces tests and original rejection cases. A worker's passing test claim
+does not replace root review.
 
 During iteration run changed targets and the affected tests. At integration,
 run the focused suite once with `ctest -j 4 --output-on-failure`; the baseline
@@ -148,14 +219,15 @@ debugging. Update all three progress mirrors before handing off a slice.
 - Work solo by default, using the owner's designated coordinator. If delegation
   is explicitly authorized, assign bounded independent work, inspect the actual
   changes and reproduce tests and original rejection probes before acceptance.
-- Firmware owns exceptions, syscalls, threads, synchronization and module
+- On the strict route, firmware owns exceptions, syscalls, threads, synchronization and module
   lifecycle. Preserve physical memory, cache aliases and bus-master visibility.
   Admit only behavior supported by evidence; record unresolved assumptions.
 - Advance the next demonstrated canonical failure. Hardware uncertainty holds
   its specific behavior; continue independent useful work while a probe waits.
 - Keep compilation coverage, performance, full cold-IPL implementation and
-  unrelated hardware completeness off the first-frame critical path. The
-  previous host-service VSH/PAF harness is historical dependency research.
+  unrelated hardware completeness off the strict first-frame critical path.
+  The previous host-service VSH/PAF harness is historical dependency research;
+  the native product route is a new, separately specified implementation track.
 - Architecture and investigation contracts remain in [PRINCIPLES.md](PRINCIPLES.md),
   [CLAUDE.md](CLAUDE.md) and [DEBUG.md](DEBUG.md). They do not define another queue.
 
@@ -182,8 +254,9 @@ reset state. The complete dynamic substitution census remains deferred under
 
 ## After first-frame acceptance
 
-XMB navigation, application/homebrew launch and return, then Maverick Hunter X
-loader/title/gameplay. Later HLE and compiled optimization must retain a
-forceable, validated LLE basis. Legacy unfinished work remains deferred in
-Beads; it re-enters the queue only through an explicit update to this plan or
-a newly demonstrated canonical dependency.
+Strict XMB navigation, application/homebrew launch and return remain downstream
+of the strict gates. The native product pilot is *Chains of Olympus* and follows
+the product milestones above. Later AOT/HLE optimization must retain a forceable,
+validated interpreter/LLE comparison surface. Legacy unfinished work remains
+deferred in Beads; it re-enters the queue only through an explicit update to this
+plan or a newly demonstrated canonical dependency.
