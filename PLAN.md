@@ -70,7 +70,13 @@ A/V timing, source-tail differences and performance remain open. The partial
 broad renderer patch took 237.8 seconds for 1,800 guest steps. The scoped
 CPU-write version retained the visible scene in a fresh 74.3-second run with
 3,750 uploads; these steps and wall times are not game FPS.
-Qualifying that connected path is the current product slice.
+The player now uses the donor interactive runner's 12 ms host slice, rather
+than its 50 ms batch-tool slice. The same partial scene and decoder endpoints
+reproduced in 38.7 seconds. The 6,000-step opening-to-level run retained all
+movie output counts and PTS endpoints in 177.3 seconds, versus 598.3 seconds
+with the 50 ms slice. These are observed run times, not a controlled benchmark
+or gameplay FPS. Full playback speed remains unqualified. Qualifying that
+connected path is the current product slice.
 [Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
 
 **Current stop:** PC `0x88059670` writes zero to KIRK's destination register
@@ -191,11 +197,12 @@ and rejects the donor's fallback and movie shortcuts as product behavior.
 
 ## Next execution
 
-1. **Product P1 (`beads-tud.30.10`):** finish connected movie qualification. Preserve
-   the fixed ring backpressure and real decoder outputs. Keep the framebuffer
+1. **Product P1 (`beads-tud.30.10`):** qualify full playback, A/V and performance.
+   Preserve the fixed ring backpressure and real decoder outputs. Keep the framebuffer
    coherence correction specific to decoder CPU writes, preserving ordinary GE
-   transfer behavior. Measure renderer work and repeat the visible scene before
-   full playback. Keep stream-tail, A/V timing and speed differences explicit.
+   transfer behavior. Split host CPU work, GPU capture/presentation and asset
+   I/O timings before further optimization. Keep stream-tail, A/V timing and
+   fresh-frame speed differences explicit.
 2. **Product P2 game pilot:** validate actual attacks and enemy interactions,
    save and fresh-process reload after correcting the movie prerequisite.
    Measure performance from fresh game frames, separately from retained redraws
@@ -219,6 +226,12 @@ convert either track into an effort percentage or ETA. Track the latest strict
 frontier, the next demonstrated dependency, product prerequisites and remaining
 uncertainty alongside the tables. A strict gate is bounded to its documented
 reached class; new requirements can reopen it with an explicit explanation.
+
+Bounded native MPEG (`beads-tud.30.6`), player (`.30.8`), policy I/O (`.30.9`)
+and thin launcher (`beads-yge2.1`) implementations are committed and closed.
+Their consumers remain open: `.30.10` owns media qualification, and the native
+and game epics retain XMB, combat, save/reload, audio quality and performance.
+Component closure is not a product gate.
 
 Keep work in progress to one product slice spanning the connected P1/P2
 milestones. Do not turn strict boot research into an endless prerequisite queue;

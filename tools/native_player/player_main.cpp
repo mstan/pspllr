@@ -56,6 +56,9 @@ namespace {
 
 constexpr std::uint32_t kWidth = 480u;
 constexpr std::uint32_t kHeight = 272u;
+// Match the donor's interactive runner. Its 50 ms batch-tool slice can keep
+// scheduling after this frame's functional guest clock has reached its cap.
+constexpr double kGuestSliceBudgetMs = 12.0;
 
 // PSP sceCtrl button values.  SDL input is translated to these values before
 // Kernel::set_pad, so the guest observes the same ABI as a PSP controller.
@@ -557,7 +560,8 @@ void write_receipt(const Session &s, const std::string &path, const std::string 
         << "  \"memstick_root\": \"" << json_escape(memstick) << "\",\n"
         << "  \"mode\": {\"hidden\": " << (s.hidden ? "true" : "false")
         << ", \"muted\": " << (s.muted ? "true" : "false")
-        << ", \"threaded_ge\": " << (s.threaded_ge ? "true" : "false") << "},\n"
+        << ", \"threaded_ge\": " << (s.threaded_ge ? "true" : "false")
+        << ", \"host_slice_budget_ms\": " << kGuestSliceBudgetMs << "},\n"
         << "  \"ge\": {\"vendor\": \"" << json_escape(s.ge_vendor)
         << "\", \"renderer\": \"" << json_escape(s.ge_renderer)
         << "\", \"version\": \"" << json_escape(s.ge_version)
@@ -759,7 +763,7 @@ int main(int argc, char **argv) {
             session.last_lx = lx;
             session.last_ly = ly;
             const auto flips_before = session.kernel->display().flips;
-            session.running = session.kernel->frame(50.0);
+            session.running = session.kernel->frame(kGuestSliceBudgetMs);
             if (session.use_gl) {
                 session.kernel->ge_worker().post([&session] {
                     if (session.gl) session.gl->next_frame();

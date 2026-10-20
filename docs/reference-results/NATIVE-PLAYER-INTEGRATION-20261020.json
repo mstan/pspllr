@@ -183,7 +183,23 @@
     "artifact_set_sha256": "7e4fa816b00618707d0f4a38db9e8f8f92a723638f394cf1f78ec0f7502f3d6a",
     "input_guards_review": "F:\\Projects\\psprecomp\\research\\native-player-20261020\\root-frozen-input-review-20261020-02\\review.json",
     "transport_review": "F:\\Projects\\psprecomp\\research\\native-player-20261020\\root-transport-review-20261020-03\\review.json",
-    "renderer_guards_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-01\\review.json",
+    "renderer_guards_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-02\\review.json",
     "note": "Build preparation/staging reduced by frozen per-artifact ext4 cache and one structured WSL staging request; timings are not a controlled benchmark or game FPS."
+  },
+  "interactive_slice_proof": {
+    "integration_record": "NATIVE-MPEG-INTEGRATION-20261020.json#interactive_slice_partial_run",
+    "budget_ms": 12,
+    "basis": "Match donor interactive runner rather than CLI batch budget",
+    "product_performance_qualified": false,
+    "full_caller_run": "NATIVE-MPEG-INTEGRATION-20261020.json#interactive_slice_opening_to_level_run",
+    "wall_ms_6000_steps": 177330,
+    "same_decode_counts_and_pts_as_50ms": true
+  },
+  "title_wrapper": {
+    "local_commit": "790fa64",
+    "engine_baseline": "e36662f0261e0cecb354e7640de8b52481726d3b",
+    "root_frozen_guard_review": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-frozen-title-guards-20261020-01\\review.json",
+    "root_frozen_guard_review_sha256": "13edd41c0b01ceafe55d22173c31a8d18df9fad33892919f8e4b7aacc4791740",
+    "scope": "Thin title metadata/launcher only; selected frozen corpus identity and actual ELF checked; actual cached bytes verified by shared builder before linking. Owner defaults normal window/audio/unlimited. Full game open."
   }
 }

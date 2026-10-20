@@ -591,7 +591,568 @@
   "scoped_renderer_build": {
     "private_receipt": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-public-build-v2-01\\native-ge-renderer-build.v2.json",
     "receipt_sha256": "e69da7f063242ceb4a3ca81140b21bb169ab8fac4ae4256ee771e0047c308cec",
-    "root_guard_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-01\\review.json",
+    "root_guard_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-02\\review.json",
     "contract": "Explicit CPU-write entry point with scoped thread-local tag; ordinary GE transfer body preserved; no class/header ABI or frozen archive changes."
+  },
+  "scoped_full_stream_run": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-08",
+    "run_receipt_sha256": "1edfd5c43ceaf314b0f32d68d1940cb5b21249988c386d5efd059c4cb72c0026",
+    "readback_png_sha256": "4d543d7ceb6324062a3403b560cb2820a5283c24d5fc588fcfd019c29997fe9f",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-08/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4",
+        "draw_calls": 161991,
+        "downloads": 3,
+        "uploads": 14884,
+        "upload_pixels": 140637184
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 6000,
+        "last_readback_fnv1a": "eb3bd61d4ba6eb73",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-08/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 6000,
+        "frames": 6000,
+        "vblanks": 6000,
+        "presents": 2929,
+        "halt_reason": "",
+        "framebuffer_address": 67108864,
+        "framebuffer_stride": 512,
+        "framebuffer_format": 3,
+        "vram_raw": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-08/player-receipt.json.vram.raw",
+        "vram_bytes": 557056
+      },
+      "presentation": {
+        "guest_step_captures": 6000,
+        "fresh_presents": 2912,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 3365,
+        "changed_pixels": 311718259,
+        "distinct_frame_hashes": 3351
+      },
+      "input": {
+        "pad_calls": 6000,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 5996,
+        "frames": 4411379,
+        "bytes": 17645516,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 9846,
+        "avc_access_units": 1794,
+        "avc_submissions": 1794,
+        "avc_output_frames": 1793,
+        "audio_access_units": 1288,
+        "audio_pcm_frames": 2637824,
+        "flush_count": 2,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 5441346,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 5464204,
+        "last_avc_output": {
+          "output_index": 1792,
+          "pts_90khz": 5441346,
+          "output_address": 67108864,
+          "stride_pixels": 512,
+          "output_mode": -1,
+          "width": 480,
+          "height": 272,
+          "packed_rows_fnv1a": "796f0f85c4a85677",
+          "rgba_source_fnv1a": "796f0f85c4a85677",
+          "nonblack_pixels": 41799
+        },
+        "avc_output_samples": [
+          {
+            "output_index": 0,
+            "pts_90khz": 90000,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "24ba507a8027d325",
+            "rgba_source_fnv1a": "24ba507a8027d325",
+            "nonblack_pixels": 0
+          },
+          {
+            "output_index": 30,
+            "pts_90khz": 144054,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "456768fbb7767496",
+            "rgba_source_fnv1a": "456768fbb7767496",
+            "nonblack_pixels": 117921
+          },
+          {
+            "output_index": 90,
+            "pts_90khz": 315225,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "5ed3c4b61561eb97",
+            "rgba_source_fnv1a": "5ed3c4b61561eb97",
+            "nonblack_pixels": 130508
+          },
+          {
+            "output_index": 172,
+            "pts_90khz": 588498,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "b99518d4f82f8bc6",
+            "rgba_source_fnv1a": "b99518d4f82f8bc6",
+            "nonblack_pixels": 127649
+          },
+          {
+            "output_index": 300,
+            "pts_90khz": 972882,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "31c6708d357efdf0",
+            "rgba_source_fnv1a": "31c6708d357efdf0",
+            "nonblack_pixels": 130560
+          },
+          {
+            "output_index": 600,
+            "pts_90khz": 1891800,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "f4775ef2ba02e5d4",
+            "rgba_source_fnv1a": "f4775ef2ba02e5d4",
+            "nonblack_pixels": 130560
+          },
+          {
+            "output_index": 1000,
+            "pts_90khz": 3083991,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "206dde116ccaacb0",
+            "rgba_source_fnv1a": "206dde116ccaacb0",
+            "nonblack_pixels": 129666
+          },
+          {
+            "output_index": 1500,
+            "pts_90khz": 4576482,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "3c08d0b6c721cef6",
+            "rgba_source_fnv1a": "3c08d0b6c721cef6",
+            "nonblack_pixels": 130560
+          }
+        ]
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 598318
+    },
+    "root_visual_review": "Root inspected actual Attica attack tutorial after corrected movie renderer and full caller stream. No attack input or combat claim. Run took598318ms: performance unqualified. Partial visible movie proof is rootGPU07; full continuous visible playback/A-V still open."
+  },
+  "interactive_slice_partial_run": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-09",
+    "run_receipt_sha256": "87d5e107fffb93026bc89154a2bc228f1955d3a52ea21518402d92750cfdbbed",
+    "readback_png_sha256": "fdad5e233dd53d70c4c608ab6bc352de1820ad027bebd8c2b65466ee7c36485e",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-09/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true,
+        "host_slice_budget_ms": 12
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4",
+        "draw_calls": 34179,
+        "downloads": 3,
+        "uploads": 3756,
+        "upload_pixels": 18428800
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1800,
+        "last_readback_fnv1a": "47af5cd2c97134a3",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-09/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1800,
+        "frames": 1800,
+        "vblanks": 1800,
+        "presents": 1492,
+        "halt_reason": "",
+        "framebuffer_address": 67682304,
+        "framebuffer_stride": 512,
+        "framebuffer_format": 3,
+        "vram_raw": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-09/player-receipt.json.vram.raw",
+        "vram_bytes": 557056
+      },
+      "presentation": {
+        "guest_step_captures": 1800,
+        "fresh_presents": 1489,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 973,
+        "changed_pixels": 71708030,
+        "distinct_frame_hashes": 968
+      },
+      "input": {
+        "pad_calls": 1800,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1796,
+        "frames": 1321354,
+        "bytes": 5285416,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 1016,
+        "avc_access_units": 178,
+        "avc_submissions": 178,
+        "avc_output_frames": 177,
+        "audio_access_units": 127,
+        "audio_pcm_frames": 260096,
+        "flush_count": 0,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 618528,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 611698,
+        "last_avc_output": {
+          "output_index": 176,
+          "pts_90khz": 618528,
+          "output_address": 67682304,
+          "stride_pixels": 512,
+          "output_mode": -1,
+          "width": 480,
+          "height": 272,
+          "packed_rows_fnv1a": "c4929f838974b974",
+          "rgba_source_fnv1a": "c4929f838974b974",
+          "nonblack_pixels": 130305
+        },
+        "avc_output_samples": [
+          {
+            "output_index": 0,
+            "pts_90khz": 90000,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "24ba507a8027d325",
+            "rgba_source_fnv1a": "24ba507a8027d325",
+            "nonblack_pixels": 0
+          },
+          {
+            "output_index": 30,
+            "pts_90khz": 144054,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "456768fbb7767496",
+            "rgba_source_fnv1a": "456768fbb7767496",
+            "nonblack_pixels": 117921
+          },
+          {
+            "output_index": 90,
+            "pts_90khz": 315225,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "5ed3c4b61561eb97",
+            "rgba_source_fnv1a": "5ed3c4b61561eb97",
+            "nonblack_pixels": 130508
+          },
+          {
+            "output_index": 172,
+            "pts_90khz": 588498,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "b99518d4f82f8bc6",
+            "rgba_source_fnv1a": "b99518d4f82f8bc6",
+            "nonblack_pixels": 127649
+          }
+        ]
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 38689
+    },
+    "root_visual_review": "Root inspected same Kratos scene and clean subtitle with source-backed interactive12ms budget.177pictures/127audioAU; same sourcePTSendpoint as50ms run.38689ms for1800steps is not FPS or fullmoviequalification."
+  },
+  "host_slice_contract": {
+    "previous_ms": 50,
+    "current_ms": 12,
+    "basis": "Pinned donor host/main.cpp web_frame calls step(12.0), while CLI batch calls50.0. Kernel frame budgets host scheduling work and now_us caps each functional guest frame. No native clock or strict hardware timing qualification inferred.",
+    "source_sha256": "f472ba1b2be31ab95a5c5c776c48ac4c083fc963df0b7d7f55daaf150f0d94b7"
+  },
+  "parser_validation": {
+    "private_receipt": "F:\\Projects\\psprecomp\\research\\native-mpeg-20261020\\root-public-build-20261020-04\\root-validation.json",
+    "receipt_sha256": "61c01c59a9533fd9b0ed68a35352c2bfee265ffb417c0b5eb924c89d830921c7",
+    "commands_passed": 4,
+    "release_checks_active": true
+  },
+  "interactive_slice_opening_to_level_run": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-10",
+    "build_receipt": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-09\\build\\build-receipt.json",
+    "run_receipt_sha256": "86dce0e295bd5d53857760fea3cf9aa04c7f4c57923d2a70f7ad558d8c9c5a5e",
+    "readback_png_sha256": "7f700af2d41e2e44d1b858a0292ac6ff7910ce7680805009898e93b42ded468c",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-10/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true,
+        "host_slice_budget_ms": 12
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4",
+        "draw_calls": 161994,
+        "downloads": 3,
+        "uploads": 14878,
+        "upload_pixels": 140636032
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 6000,
+        "last_readback_fnv1a": "1c78eb89947e021b",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-10/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 6000,
+        "frames": 6000,
+        "vblanks": 6000,
+        "presents": 2928,
+        "halt_reason": "",
+        "framebuffer_address": 67682304,
+        "framebuffer_stride": 512,
+        "framebuffer_format": 3,
+        "vram_raw": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-10/player-receipt.json.vram.raw",
+        "vram_bytes": 557056
+      },
+      "presentation": {
+        "guest_step_captures": 6000,
+        "fresh_presents": 2925,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 3378,
+        "changed_pixels": 313825343,
+        "distinct_frame_hashes": 3363
+      },
+      "input": {
+        "pad_calls": 6000,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 5996,
+        "frames": 4411379,
+        "bytes": 17645516,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 9846,
+        "avc_access_units": 1794,
+        "avc_submissions": 1794,
+        "avc_output_frames": 1793,
+        "audio_access_units": 1288,
+        "audio_pcm_frames": 2637824,
+        "flush_count": 2,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 5441346,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 5464204,
+        "last_avc_output": {
+          "output_index": 1792,
+          "pts_90khz": 5441346,
+          "output_address": 67682304,
+          "stride_pixels": 512,
+          "output_mode": -1,
+          "width": 480,
+          "height": 272,
+          "packed_rows_fnv1a": "796f0f85c4a85677",
+          "rgba_source_fnv1a": "796f0f85c4a85677",
+          "nonblack_pixels": 41799
+        },
+        "avc_output_samples": [
+          {
+            "output_index": 0,
+            "pts_90khz": 90000,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "24ba507a8027d325",
+            "rgba_source_fnv1a": "24ba507a8027d325",
+            "nonblack_pixels": 0
+          },
+          {
+            "output_index": 30,
+            "pts_90khz": 144054,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "456768fbb7767496",
+            "rgba_source_fnv1a": "456768fbb7767496",
+            "nonblack_pixels": 117921
+          },
+          {
+            "output_index": 90,
+            "pts_90khz": 315225,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "5ed3c4b61561eb97",
+            "rgba_source_fnv1a": "5ed3c4b61561eb97",
+            "nonblack_pixels": 130508
+          },
+          {
+            "output_index": 172,
+            "pts_90khz": 588498,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "b99518d4f82f8bc6",
+            "rgba_source_fnv1a": "b99518d4f82f8bc6",
+            "nonblack_pixels": 127649
+          },
+          {
+            "output_index": 300,
+            "pts_90khz": 972882,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "31c6708d357efdf0",
+            "rgba_source_fnv1a": "31c6708d357efdf0",
+            "nonblack_pixels": 130560
+          },
+          {
+            "output_index": 600,
+            "pts_90khz": 1891800,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "f4775ef2ba02e5d4",
+            "rgba_source_fnv1a": "f4775ef2ba02e5d4",
+            "nonblack_pixels": 130560
+          },
+          {
+            "output_index": 1000,
+            "pts_90khz": 3083991,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "206dde116ccaacb0",
+            "rgba_source_fnv1a": "206dde116ccaacb0",
+            "nonblack_pixels": 129666
+          },
+          {
+            "output_index": 1500,
+            "pts_90khz": 4576482,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "3c08d0b6c721cef6",
+            "rgba_source_fnv1a": "3c08d0b6c721cef6",
+            "nonblack_pixels": 130560
+          }
+        ]
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 177330
+    },
+    "root_visual_review": "Actual Attica attack tutorial after opening route with12ms interactive slice. All1793picture/1288audio output counters andPTS endpoints match50ms run. No attack input sent; no combat qualification.177330ms wall for6000steps; full visible playback/A-V/tail/audioquality/performance remainopen."
   }
 }

@@ -37,6 +37,19 @@ corrected the stale GPU framebuffer: the coordinator inspected real movie
 picture and clean subtitles in both the SDL output and raw video memory.
 Full-movie timing, the source-tail difference and speed remain unresolved.
 The final level image demonstrates entry, not attacks or combat correctness.
+The final scoped-renderer full caller run took 598.3 seconds for 6,000 steps;
+full playback performance remains open.
+
+The player uses the donor interactive runner's 12 ms host scheduling slice.
+The earlier 50 ms value came from its batch tool and could continue scheduling
+after the functional guest clock reached its frame cap. The receipt records
+this host budget. A fresh partial scene with identical decoder endpoints took
+38.7 seconds rather than 74.3 seconds. This is a bounded functional comparison,
+not a game FPS or strict timing qualification. The 6,000-step opening-to-level
+run retained the same decoded counts and PTS endpoints in 177.3 seconds,
+versus 598.3 seconds with the batch slice. Actual Attica tutorial pixels were
+inspected again. Further profiling should separate CPU work, synchronous GPU
+capture/presentation and asset I/O before assigning the remaining cost.
 
 `tools/native_player/build_player.py` imports the frozen candidate's explicit
 host-object closure and generated archive, compiling only the player adapter.
