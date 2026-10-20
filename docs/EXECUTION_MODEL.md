@@ -21,9 +21,11 @@ guest-visible state. They validate pointer ownership, allocation lifetime,
 caller-observable memory ordering, address ranges and asset identity before
 producing a result. They must not fabricate success or weaken strict-route
 unsupported errors. They need not reproduce strict internal cache or cycle
-history unless a caller observes it through the contract. Native AOT shards and
-service implementations share the decoded ISA and observability surfaces but
-have a separate route identity and acceptance tests. The qualified external
+history unless a caller observes it through the contract. A licensed external
+AOT generator may provide the product CPU path; its reached behavior must be
+qualified against the reference instead of assuming equivalence from compilation.
+Native services share caller contracts and observability surfaces, with a
+separate route identity and acceptance tests. The qualified external
 emulator floor is a development oracle only and is not linked into shipping
 targets; compliant LGPL dependencies require a license audit and their
 applicable relinking/replacement obligations.

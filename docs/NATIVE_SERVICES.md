@@ -6,6 +6,12 @@ the service dispatcher. The present native executable uses the shared Allegrex
 interpreter as an explicit bring-up bridge. It is not yet an AOT game
 runner or a complete VSH loader. Reports record that distinction.
 
+The separate [generated-AOT smoke](../tools/native_aot/README.md) now executes
+real output from the pinned MIT generator against the same service class.
+The coordinator reproduced its guest-memory write/read, restored heap and
+explicit invalid-call/memory stops. It is an experimental ABI proof, not a game
+runner or a replacement for the donor's working runtime.
+
 The first implemented family is `SysMemUserForUser`:
 
 | NID | Behavior |

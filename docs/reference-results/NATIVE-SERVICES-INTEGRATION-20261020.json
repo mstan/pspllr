@@ -85,7 +85,9 @@
     "beads-tud.30",
     "beads-tud.30.1",
     "beads-tud.30.2",
-    "beads-tud.30.3"
+    "beads-tud.30.3",
+    "beads-tud.30.4",
+    "beads-tud.30.5"
   ],
   "pre_pivot_checkpoint": {
     "complete_wip_commit": "69e9d47",
@@ -120,8 +122,84 @@
     }
   },
   "workflow_fixes": [
-    "Batch exact staged blobs in one Git process; original adversarial policy tests retained.",
+    "Batch exact staged blobs through file-backed Git handles, avoiding bidirectional Windows pipe stalls; staged/deleted/reparse checks and original adversarial tests retained.",
     "Restrict C/F artifact ignore patterns to exact directories: broad C* also ignored cmake on Windows.",
     "Separate strict historical gate counts from observed native product boundaries."
-  ]
+  ],
+  "reviewed_service_commit": "1db11ea",
+  "aot_boundary": {
+    "report": "build-native-aot-root-20261020-01/report.json",
+    "report_sha256": "dad5f44e6288982e38b61d929a1d1b8fe78a29584edfe3ff632ee90cc3b7baaa",
+    "guest_fixture_sha256": "ff17c5141685558dcb2ce426cb253a52351abe71238bc3196876a30dd8c007cb",
+    "generator_sha256": "e729ad722f95cd29177889fae64c83eeecb4ec5387c86832ab6cd114cf560804",
+    "executable_sha256": "efd41f86874025f60dd480c1ec43de264c2ea1e3f11f25384cbd7b8e6f71a7c5",
+    "generated_cpp_sha256": "5da3e444fc0efa2e1a1d42fdf8c6f1cce443be086ae86bede103b5bfb72b8c6b",
+    "worker_generated_cpp_sha256": "5da3e444fc0efa2e1a1d42fdf8c6f1cce443be086ae86bede103b5bfb72b8c6b",
+    "root_independent_fresh_build": "passed",
+    "results": {
+      "schema": "psprecomp.native-aot.smoke.v1",
+      "backend": "donor-generated-aot",
+      "execution": "actual-generated-cpp",
+      "entry": "0x08804000",
+      "stop": "0x0badf00c",
+      "result": "0x12345678",
+      "v0": "0x12345678",
+      "heap_free_before": 15728640,
+      "heap_free_after": 15728640,
+      "heap_restored": true,
+      "dispatches": 11,
+      "image_loaded": true,
+      "image_marker": "SysMemUserForUser",
+      "service_stop": "",
+      "callee_saved_unchanged": true
+    },
+    "negative": {
+      "schema": "psprecomp.native-aot.negative.v1",
+      "unknown_nid_stopped": true,
+      "invalid_memory_rejected": true
+    },
+    "source_closure": {
+      "compiled_translation_units": [
+        "root/build-native-aot-root-20261020-01/bridge/psprecomp-isa/generated/allegrex_isa.generated.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_registry.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_unit_0000.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_unit_0001.cpp",
+        "root/runtime/src/cpu/cpu_state.cpp",
+        "root/runtime/src/native_aot/native_aot_memory.cpp",
+        "root/runtime/src/native_services/native_services.cpp",
+        "root/tools/native_aot/smoke_driver.cpp"
+      ],
+      "dependency_files": [
+        "donor/include/psprecomp/allegrex_context.hpp",
+        "root/build-native-aot-root-20261020-01/bridge/psprecomp-isa/generated/allegrex_isa.generated.cpp",
+        "root/build-native-aot-root-20261020-01/bridge/psprecomp-isa/generated/allegrex_isa.generated.h",
+        "root/build-native-aot-root-20261020-01/generated/generated_registry.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_unit_0000.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_unit_0001.cpp",
+        "root/build-native-aot-root-20261020-01/generated/generated_units.hpp",
+        "root/runtime/src/cpu/cpu_state.cpp",
+        "root/runtime/src/cpu/cpu_state.hpp",
+        "root/runtime/src/cpu/guest_clock.hpp",
+        "root/runtime/src/cpu/interpreter.hpp",
+        "root/runtime/src/native_aot/compat_include/psprecomp/guest_memory.hpp",
+        "root/runtime/src/native_aot/compat_include/psprecomp/runtime.hpp",
+        "root/runtime/src/native_aot/native_aot_memory.cpp",
+        "root/runtime/src/native_aot/native_aot_memory.hpp",
+        "root/runtime/src/native_aot/native_aot_runtime.hpp",
+        "root/runtime/src/native_services/native_services.cpp",
+        "root/runtime/src/native_services/native_services.hpp",
+        "root/tools/native_aot/smoke_driver.cpp"
+      ],
+      "dependency_file_count": 19,
+      "ninja_dependency_manifest": "ninja-deps.txt",
+      "ninja_dependency_manifest_sha256": "14fefe25e8d042573dc1673d0b9232b35fa5e85b672038293ec5c1505712874f",
+      "generated": [
+        "generated_registry.cpp",
+        "generated_unit_0000.cpp",
+        "generated_unit_0001.cpp",
+        "generated_units.hpp"
+      ]
+    },
+    "scope": "Experimental first-party generated-ABI bridge; one coherent memory image; shared NativeServices. Not donor Runtime reuse, game, full ISA or firmware qualification."
+  }
 }

@@ -21,7 +21,7 @@ PSPRecomp now has two deliberately separate delivery tracks:
    version control. This strategy records a route; it does not claim that the
    VSH, game or native services have passed their product gates.
 
-The tracks share decoded ISA, memory/cache ownership rules, asset identity,
+The tracks share caller-visible Allegrex and service contracts, asset identity,
 observability and validation tools, but they do not switch between HLE and LLE
 while running. Route selection is compile/link-time; separate built
 executables may be launched. The native product route may implement a real NID
@@ -154,12 +154,18 @@ The product burndown follows observable results. Passing a bounded component
 does not pass the row that consumes it, and external donor pixels do not count
 as PSPRecomp pixels.
 
+An independently maintained, permissively licensed AOT generator is a valid
+integration candidate. Qualify its reached instruction and service behavior
+against the working reference; do not require a generator rewrite before useful
+native execution. The current generated-ABI smoke demonstrates a narrow caller
+boundary and does not qualify the full instruction set or a game runtime.
+
 | Delivery boundary | Demonstrated result | Remaining acceptance |
 |---|---|---|
 | Owned pilot identity | ZIP/ISO/decrypted executable frozen privately | Preserve identities in every generated build |
 | Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Combat, movie/audio and save/reload remain unverified; decoder is absent |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
-| Generated AOT integration | Adapter under review | Run actual generated code through shared services, reject unknown calls and invalid memory |
+| Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
 | Native pilot product | No product gameplay claim | New Game, combat, save, fresh-process reload, audio, movies and fresh-frame performance |
 

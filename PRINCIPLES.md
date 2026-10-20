@@ -85,10 +85,15 @@ reads, suppress MMIO, rewrite addresses, or hide control-flow errors.
 
 ## One ISA description, two CPU profiles
 
-The decoder is shared by discovery, interpreter, validator, and recompiler.
+On the strict route, the decoder is shared by discovery, interpreter, validator, and recompiler.
 Main Allegrex and Media Engine are distinct profiles: the main CPU owns VFPU;
 ME owns VME state and ME-specific operations. Each CPU has its own exception
 state, reset path, memory view, cache state, and call-return tracking.
+
+A permissively licensed external AOT generator may be qualified for the native
+product route through reached instruction and caller-contract comparisons.
+Reusing it does not require an up-front rewrite around the strict decoder.
+Compilation and menu pixels alone do not establish complete ISA equivalence.
 
 Unknown statically inventoried words may be classified as data only with
 evidence. Authoritative and high-confidence reachable control flow has no

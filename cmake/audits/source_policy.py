@@ -11,6 +11,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 from typing import Iterable
 
 
@@ -106,13 +107,27 @@ class FileRecord:
 
 def _git(root: Path, *args: str, text: bool = False,
          data: bytes | None = None) -> subprocess.CompletedProcess:
-    result = subprocess.run(
-        ["git", "-C", str(root), *args],
-        check=False,
-        capture_output=True,
-        text=text,
-        input=data,
-    )
+    command = ["git", "-C", str(root), *args]
+    if data is None:
+        result = subprocess.run(command, check=False, capture_output=True,
+                                text=text)
+    else:
+        if text:
+            raise AuditConfigurationError("binary Git batch requested in text mode")
+        # File-backed handles avoid Windows Git pipe stalls for batches whose
+        # replies are much larger than their requests. Preserve exact bytes and
+        # one Git process; temporary files never enter the repository.
+        with tempfile.TemporaryFile() as requests, \
+                tempfile.TemporaryFile() as output, \
+                tempfile.TemporaryFile() as errors:
+            requests.write(data)
+            requests.seek(0)
+            process = subprocess.run(command, check=False, stdin=requests,
+                                     stdout=output, stderr=errors)
+            output.seek(0)
+            errors.seek(0)
+            result = subprocess.CompletedProcess(command, process.returncode,
+                                                 output.read(), errors.read())
     if result.returncode != 0:
         stderr = result.stderr if text else result.stderr.decode("utf-8", "replace")
         raise AuditConfigurationError(f"git {' '.join(args)} failed: {stderr.strip()}")
