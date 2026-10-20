@@ -14,8 +14,9 @@ PSPRecomp now has two deliberately separate delivery tracks:
    acceptance gates. It remains the accuracy baseline and currently has no
    PSPRecomp XMB frame.
 2. **Native product delivery** is a staged genuine VSH and native AOT/HLE route.
-   It begins with a donor baseline and shared implemented NID services, then
-   stages VSH and a game pilot. The pilot is *Chains of Olympus*. The owner
+   It begins with a donor baseline and shared implemented NID services.
+   Subsystem qualification supports both VSH and a game pilot; neither consumer
+   is a prerequisite for qualifying the other. The pilot is *Chains of Olympus*. The owner
    supplied `E:\Downloads\God of War - Chains of Olympus (USA).zip`; its
    identity is frozen as UCUS98653 revision 1.00. The private image remains
    outside version control. This strategy records a route; it does not claim that the
@@ -31,6 +32,25 @@ execution preserves structured unsupported errors and guest exception behavior.
 Native services preserve caller-observable guest ownership, pointer validity,
 allocation lifetime, memory ordering/ranges and asset identity. They need not
 reproduce strict internal cache or cycle history unless a caller observes it.
+
+**Owner ordering clarification (October 20): qualify subsystem contracts without
+requiring OS boot.** A promoted native/HLE replacement needs a
+functioning LLE reference for its supported boundary and comparable caller
+cases. That reference may execute a bounded routine or subsystem without
+booting the whole OS. Use an existing maintained reference where it covers the
+operation; expand missing reference behavior only as the exercised contract
+requires. Full firmware boot, a complete instruction census and unrelated
+device perfection are not prerequisites.
+
+Compare returns, memory effects, ownership, errors, continuation and meaningful
+ordering, with documented tolerances for accepted approximations. Native
+algorithms may batch work, remove polling and replace internal mechanisms.
+Separate builds or harnesses suffice; no live switching or continuous dual
+execution is required. Source-backed contracts and native-only tests are useful
+evidence but do not establish LLE/native agreement. An external emulator or a
+shared codec is not automatically an independent LLE reference for every
+service it exposes. Record what actually ran and whether the compared code is
+independent. Native CPU compilation alone does not make an implementation HLE.
 
 The external Jpcsp reference has three qualified XMB boots and the same 59
 ordered observed module entries. It is a qualified compatibility floor and
@@ -75,8 +95,9 @@ than its 50 ms batch-tool slice. The same partial scene and decoder endpoints
 reproduced in 38.7 seconds. The 6,000-step opening-to-level run retained all
 movie output counts and PTS endpoints in 177.3 seconds, versus 598.3 seconds
 with the 50 ms slice. These are observed run times, not a controlled benchmark
-or gameplay FPS. Full playback speed remains unqualified. Qualifying that
-connected path is the current product slice.
+or gameplay FPS. Full playback speed remains unqualified. The immediate slice
+is the shared subsystem contract audit below; media qualification remains an
+open consumer of those contracts.
 [Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
 
 **Current stop:** PC `0x88059670` writes zero to KIRK's destination register
@@ -166,8 +187,8 @@ Step 11 or Step 14 gates by itself.
 
 | Milestone | Status | Acceptance boundary |
 |---|---|---|
-| P1 donor baseline and shared native services | Active; donor menu reproduced, shared services bounded | Freeze the owner-supplied image/manifest identity, use the working original-firmware counterpart as the behavior floor, and implement/test the shared NID dispatcher and selected services against caller-observable results. A Jpcsp pass qualifies the counterpart behavior; it does not claim native or strict completion. |
-| P2 staged VSH and *Chains of Olympus* pilot | Active bring-up; product acceptance open | Acceptance requires three fresh interactive XMB runs, then *Chains of Olympus* New Game, combat, save, reload, audio and movie checks, plus performance measured from fresh frames. The image remains private and the route is compile/link-selected. |
+| P1 donor baseline and shared native services | Active; native functional evidence exists, reference agreement incomplete | Freeze private input identities; maintain a runnable bounded LLE counterpart and comparable caller tests for each promoted replacement. Record independence, supported scope and permitted differences. Whole OS boot is not a prerequisite. |
+| P2 staged VSH and *Chains of Olympus* pilot | Active bring-up; two independent product checks remain open | XMB requires three fresh interactive runs. The game separately requires New Game, combat, save, reload, audio, movies and fresh-frame performance. Neither acceptance path requires completing the other first. The image stays private and route selection is fixed at build time. |
 
 The product burndown follows observable results. Passing a bounded component
 does not pass the row that consumes it, and external donor pixels do not count
@@ -195,26 +216,54 @@ boundary and does not qualify the full instruction set or a game runtime.
 [Donor baseline evidence](docs/DONOR_GOW_BASELINE.md) records the exact scope
 and rejects the donor's fallback and movie shortcuts as product behavior.
 
+## Shared subsystem qualification
+
+`beads-tud.30.11` owns this audit and the first paired contract case. This is a
+qualification ledger, not a new implementation percentage. Closed native
+component issues retain their bounded results; they do not imply the reference
+comparisons below passed. The existing strict gate counts remain unchanged.
+
+| Contract family | Current evidence | Missing qualification |
+|---|---|---|
+| CPU, caller ABI and memory access | Strict interpreter/compiled-tier checks; narrow generated-AOT allocation/load/store/free smoke | Comparable cases between the donor CPU path and a functioning reference for the exercised instructions, memory effects and continuation |
+| Allocation and object lifetime | Native SysMem/FPL tests, firmware-source contracts and recorded FPL behavior | First priority: runnable original/reference allocation/free/query cases and matching native cases, including ownership and supported error paths |
+| Scheduling, clocks and synchronization | Strict interrupt entry/return; declared native functional clocks and working reached donor scheduling | Bounded wait/wake, timeout, callback and completion-order cases; no general scheduler or timing equivalence claim |
+| File I/O and device completion | Actual owned assets loaded through the native path | Comparable data, file-position, EOF/error and completion-order cases for reached APIs |
+| GE and framebuffer ownership | Native lists render actual scenes; decoder CPU writes now refresh GPU surfaces | Runnable bounded reference lists/transfers and comparisons of observable pixels, memory and completion, with declared presentation tolerances |
+| Media and audio | Real codec fixtures and connected guest buffers; opening route reaches Attica | Original/reference caller ABI, lifecycle, tail and A/V cases; codec fixture decoding alone does not establish PSP service equivalence |
+
+Work one reached family at a time. Start with the allocation/caller-memory
+boundary shared by the game and VSH; record the first runnable reference scope
+before expanding tests. Do not require a complete CPU, kernel or device suite
+before that bounded case. Use game and VSH execution to expose the next missing
+contract, without treating their successful launch as a replacement for the
+comparison. Hardware captures are for unresolved hardware questions, not a
+routine prerequisite for source-backed functional API work.
+
 ## Next execution
 
-1. **Product P1 (`beads-tud.30.10`):** qualify full playback, A/V and performance.
-   Preserve the fixed ring backpressure and real decoder outputs. Keep the framebuffer
-   coherence correction specific to decoder CPU writes, preserving ordinary GE
-   transfer behavior. Split host CPU work, GPU capture/presentation and asset
-   I/O timings before further optimization. Keep stream-tail, A/V timing and
-   fresh-frame speed differences explicit.
-2. **Product P2 game pilot:** validate actual attacks and enemy interactions,
-   save and fresh-process reload after correcting the movie prerequisite.
+1. **Shared contracts (`beads-tud.30.11`):** establish the first runnable
+   allocation/lifetime reference and equivalent native caller case. Track native
+   functional evidence separately from reference-qualified behavior. Extend the
+   floor only for reached gaps; do not wait for OS/XMB boot.
+2. **Media consumer (`beads-tud.30.10`):** retain the working decoding and scoped
+   framebuffer correction while qualifying caller lifecycle, stream tail, A/V
+   and performance. Split CPU work, GPU presentation and asset I/O timings before
+   optimizing. This remains queued behind the current shared-contract slice.
+3. **Game consumer:** validate actual attacks and enemy interactions,
+   save and fresh-process reload using the qualified reached contracts.
    Measure performance from fresh game frames, separately from retained redraws
-   and menu timing. Retain one authoritative memory, allocator and scheduler.
-3. **Product P2 native VSH:** use the existing PRX LoadCore parser for the real
+   and menu timing. XMB and full movie acceptance do not block independent game
+   checks; record any unqualified prerequisite a case bypasses. Retain one
+   authoritative memory, allocator and scheduler.
+4. **VSH consumer:** use the existing PRX LoadCore parser for the real
    sectionless VSH/PAF/common-util inputs, then load the linked images into the
    donor runtime's memory once. Install exact import trampolines and implemented
    service families; use the donor's guarded Allegrex interpreter initially and
    optimize with AOT later. Do not make a new generator or full strict boot a
    prerequisite. Unknown code/services still stop. Qualify three fresh
    interactive XMB runs separately from the game pilot.
-4. **Strict research only when needed:** retain the KIRK command-17, BFC,
+5. **Strict research only when needed:** retain the KIRK command-17, BFC,
    SystemTime and device queue as accuracy research. Work its next slice only
    when a strict contract uncertainty blocks a product acceptance boundary; do
    not make full strict boot an unbounded prerequisite for P1/P2.
@@ -231,7 +280,8 @@ Bounded native MPEG (`beads-tud.30.6`), player (`.30.8`), policy I/O (`.30.9`)
 and thin launcher (`beads-yge2.1`) implementations are committed and closed.
 Their consumers remain open: `.30.10` owns media qualification, and the native
 and game epics retain XMB, combat, save/reload, audio quality and performance.
-Component closure is not a product gate.
+`.30.11` tracks missing reference comparisons across those components.
+Component closure is not reference qualification or a product gate.
 
 Keep work in progress to one product slice spanning the connected P1/P2
 milestones. Do not turn strict boot research into an endless prerequisite queue;
@@ -246,6 +296,8 @@ run the focused suite once with `ctest -j 4 --output-on-failure`; the baseline
 35 tests took 142 seconds here versus the prior serial 517-second record.
 Repeat only for new changes, failures or unresolved concerns. Independent
 canonical cases may run concurrently; guest scheduling remains deterministic.
+Documentation/tracker-only changes need format, gate-inventory and staged-diff
+checks; do not replay firmware or rerun unchanged runtime tests for those edits.
 
 Reuse the frozen generated archive and unchanged host objects during native
 integration. Compile only changed adapters and link inputs staged to a hashed

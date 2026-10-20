@@ -60,8 +60,13 @@ The behavioral basis is the SDK import table and public firmware source:
 `refs/pspsdk/src/user/SysMemUserForUser.S`,
 `refs/uofw/src/kd/sysmem/{partition,memory,uid}.c` and
 `refs/uofw/include/common/memory.h`. These are source-backed contracts. The
-new family has not yet received a connected original-firmware comparison on
-the complete pilot route, so it does not close product milestone P1.
+new family has not yet received a paired runnable original-firmware/reference
+comparison with the same native caller cases, so it does not close milestone P1.
+That comparison does not require the complete pilot or OS to boot: a runnable
+bounded reference and the same native caller cases can qualify the reached
+allocation/lifetime contract. Source-backed behavior and native-only tests
+remain distinct from that qualification. `beads-tud.30.11` tracks the first
+shared case in [PLAN.md](../PLAN.md).
 
 Build and exercise the caller boundary:
 

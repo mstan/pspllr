@@ -30,6 +30,16 @@ emulator floor is a development oracle only and is not linked into shipping
 targets; compliant LGPL dependencies require a license audit and their
 applicable relinking/replacement obligations.
 
+Qualification is per subsystem or routine family. Each promoted native/HLE
+replacement needs a functioning bounded LLE counterpart and comparable cases
+for the observable caller contract. The reference may run without a complete
+firmware/OS boot; XMB and game startup are separate integration consumers.
+Source-backed expectations and native-only tests do not by themselves establish
+agreement. Record reference independence, supported inputs, observable effects
+and permitted approximations. Separate builds or test harnesses are sufficient;
+continuous dual execution and live implementation switching are not required.
+The qualification ledger and active order live in [PLAN.md](../PLAN.md).
+
 ## Dispatch order
 
 At each deterministic dispatch boundary the runtime considers:

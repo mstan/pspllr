@@ -14,12 +14,12 @@
             "id": "P1",
             "status": "active; real SDL menu/input/PCM and connected AVC/ATRAC outputs reproduced; partial movie picture/subtitles corrected; full playback/A-V/tail/performance open",
             "input": "E:\\Downloads\\God of War - Chains of Olympus (USA).zip",
-            "acceptance": "Freeze the private image/manifest identity, establish the working original-firmware donor baseline, and implement/test shared NID dispatcher services against caller-observable behavior."
+            "acceptance": "Freeze private input identities; maintain a runnable bounded LLE counterpart and comparable caller tests for each promoted native replacement, with independence and permitted differences recorded. Whole OS boot is not a prerequisite."
         },
         {
             "id": "P2",
             "status": "active; actual Attica attack tutorial reached after opening stream; movie/combat/save/reload acceptance remains open; no native XMB frame",
-            "acceptance": "Three fresh interactive XMB runs; Chains of Olympus New Game, combat, save, reload, audio and movie checks; performance measured from fresh frames."
+            "acceptance": "Independent product checks: three fresh interactive XMB runs, and Chains of Olympus New Game/combat/save/reload/audio/movie/fresh-frame performance. Neither check requires completing the other first; subsystems qualify at their bounded caller contracts."
         }
     ],
     "anchor": {
@@ -298,5 +298,13 @@
             ]
         }
     ],
-    "authoritative_plan": "PLAN.md"
+    "authoritative_plan": "PLAN.md",
+    "qualification_policy": {
+        "unit": "Supported subsystem or routine family, with a functioning bounded LLE reference and comparable native caller cases",
+        "os_boot_prerequisite": false,
+        "continuous_dual_execution_required": false,
+        "source_only_is_equivalence": false,
+        "ledger": "PLAN.md#shared-subsystem-qualification",
+        "active_tracking": "beads-tud.30.11"
+    }
 }
