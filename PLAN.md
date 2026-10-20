@@ -16,9 +16,9 @@ PSPRecomp now has two deliberately separate delivery tracks:
 2. **Native product delivery** is a staged genuine VSH and native AOT/HLE route.
    It begins with a donor baseline and shared implemented NID services, then
    stages VSH and a game pilot. The pilot is *Chains of Olympus*. The owner
-   supplied `E:\Downloads\God of War - Chains of Olympus (USA).zip`; a worker is
-   validating its identity and manifest, and the private image remains outside
-   version control. This strategy records a route; it does not claim that the
+   supplied `E:\Downloads\God of War - Chains of Olympus (USA).zip`; its
+   identity is frozen as UCUS98653 revision 1.00. The private image remains
+   outside version control. This strategy records a route; it does not claim that the
    VSH, game or native services have passed their product gates.
 
 The tracks share caller-visible Allegrex and service contracts, asset identity,
@@ -57,7 +57,9 @@ interpreter bridge and implemented clock, partition and fixed-pool calls, then
 stops explicitly on lightweight-mutex creation after 170 instructions and seven
 service calls. The bridge
 uses a declared functional clock; there is no native XMB frame. The generated
-AOT adapter and owned-image donor baseline are being validated independently.
+AOT caller boundary and owned-image donor menu baseline have both been
+independently reproduced. The owned PMF decoder fixture also produces actual
+changing frames; connecting it to guest MPEG calls is the next product slice.
 [Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
 
 **Current stop:** PC `0x88059670` writes zero to KIRK's destination register
@@ -164,6 +166,8 @@ boundary and does not qualify the full instruction set or a game runtime.
 |---|---|---|
 | Owned pilot identity | ZIP/ISO/decrypted executable frozen privately | Preserve identities in every generated build |
 | Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Combat, movie/audio and save/reload remain unverified; decoder is absent |
+| Guarded native candidate | Root reproduced title menu and actual New Game movie open; unsupported decode stops explicitly | Connect actual AVC/AU output for `dx_persinv.pmf`; donor shortcut guards remain active |
+| AVC decoder boundary | Root reproduced 6,598 real frames from an owned PMF; 6,435 distinct frame signatures | Connect guest MPEG access units and output buffers; audio, timing and actual game movie playback remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
@@ -174,15 +178,17 @@ and rejects the donor's fallback and movie shortcuts as product behavior.
 
 ## Next execution
 
-1. **Product P1:** preserve the now-frozen owned-image identities and reproduced
-   native donor baseline; audit the smallest reusable CPU/memory/rendering and
-   service closure. Build a reproducible candidate that retains its working
-   native components while stopping on unsupported services and decode calls.
-   Address the demonstrated MPEG gap without a movie bypass.
-2. **Product P1:** implement the shared native NID dispatcher and selected
-   services with caller-observable ownership, pointer, ordering and memory
-   contracts. Use the donor/Jpcsp floor for behavior checks; do not fabricate
-   success or weaken strict unsupported errors.
+1. **Product P1:** preserve the frozen owned-image identities, generated AOT
+   proof and guarded native candidate. Its title menu is reproduced; New Game
+   opens `movies/dx_persinv.pmf` and stops at the MPEG AU/decode guard. Retain
+   the working licensed CPU/memory/rendering and service closure while
+   replacing the demonstrated movie shortcut with a real implementation.
+2. **Product P1:** connect the qualified AVC component to real MPEG access
+   units, ringbuffer ownership and guest output buffers, then replay the actual
+   New Game transition. Retain one authoritative memory/allocator in the native
+   candidate. The shared service and generated AOT boundary already pass their
+   bounded checks; do not rewrite the donor around the strict runtime before
+   making this movie path work.
 3. **Product P2:** stage the compile/link-selected native VSH and run the actual
    three fresh interactive XMB checks, followed by the *Chains of Olympus* New
    Game, combat, save, reload, audio, movie and fresh-frame performance checks.

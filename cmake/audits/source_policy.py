@@ -114,20 +114,26 @@ def _git(root: Path, *args: str, text: bool = False,
     else:
         if text:
             raise AuditConfigurationError("binary Git batch requested in text mode")
-        # File-backed handles avoid Windows Git pipe stalls for batches whose
-        # replies are much larger than their requests. Preserve exact bytes and
-        # one Git process; temporary files never enter the repository.
-        with tempfile.TemporaryFile() as requests, \
-                tempfile.TemporaryFile() as output, \
-                tempfile.TemporaryFile() as errors:
-            requests.write(data)
-            requests.seek(0)
-            process = subprocess.run(command, check=False, stdin=requests,
-                                     stdout=output, stderr=errors)
-            output.seek(0)
-            errors.seek(0)
+        # Named regular files avoid observed Windows TemporaryFile handle
+        # stalls for binary Git batches while retaining file-backed I/O for
+        # replies larger than their requests. Preserve exact bytes and one Git
+        # process; temporary files never enter the repository. The timings
+        # observed here do not establish whether cold object-cache state is a
+        # cause of any earlier delay.
+        with tempfile.TemporaryDirectory(prefix="psprecomp-source-policy-") as directory:
+            directory_path = Path(directory)
+            request_path = directory_path / "requests.bin"
+            output_path = directory_path / "output.bin"
+            error_path = directory_path / "errors.bin"
+            request_path.write_bytes(data)
+            with request_path.open("rb") as requests, \
+                    output_path.open("wb") as output, \
+                    error_path.open("wb") as errors:
+                process = subprocess.run(command, check=False, stdin=requests,
+                                         stdout=output, stderr=errors)
             result = subprocess.CompletedProcess(command, process.returncode,
-                                                 output.read(), errors.read())
+                                                 output_path.read_bytes(),
+                                                 error_path.read_bytes())
     if result.returncode != 0:
         stderr = result.stderr if text else result.stderr.decode("utf-8", "replace")
         raise AuditConfigurationError(f"git {' '.join(args)} failed: {stderr.strip()}")

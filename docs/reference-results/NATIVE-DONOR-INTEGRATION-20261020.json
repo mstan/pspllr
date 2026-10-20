@@ -1,0 +1,150 @@
+{
+  "schema": "psprecomp.native-donor.integration.v1",
+  "date": "2026-10-20",
+  "tracking": [
+    "beads-tud.30.4",
+    "beads-tud.30.6"
+  ],
+  "status": "guarded private donor reproduced; product qualification open",
+  "donor": {
+    "commit": "37826ab881d9a593efb842fe47adfae2e9118b5d",
+    "clean": true,
+    "licenses": {
+      "donor_mit": {
+        "path": "LICENSE",
+        "sha256": "6C0E3D033AE273F580B39B57486C532AEE12ED2D1CF69A6E7279B399F40C14EB"
+      },
+      "framework_mit": {
+        "path": "PSPRecomp/LICENSE",
+        "sha256": "FAE5DF829CF209894CB5BC7B284F759266CC959A9FC06734B5186C72BBC8D70D"
+      },
+      "third_party_notice": {
+        "path": "profile/third_party/README.md",
+        "sha256": "A6F9378C05A08A8DB096017D10EB990374AD757A127A610BB8E0826EAE461C00"
+      },
+      "atrac_notice": {
+        "path": "profile/third_party/at3_standalone/README.txt",
+        "sha256": "0C6EFCA877832E25B03B4C22BF67519C3F421FA4F724747D807550895FB5E3DA"
+      },
+      "lgpl_v2_1": {
+        "path": "profile/third_party/at3_standalone/COPYING.LGPLv2.1",
+        "sha256": "246041B6ECF9BC32D718A62C57877C78B5EB397B6467E74ED7AE2626AB189C30"
+      }
+    }
+  },
+  "framework": {
+    "root": "F:\\Projects\\psprecomp\\refs\\psp-web-recomp-20261020\\PSPRecomp",
+    "expected_commit": "6304660d9986719ed97b3b631d8e159e0716f6f2",
+    "observed_commit": "6304660d9986719ed97b3b631d8e159e0716f6f2",
+    "verified": true,
+    "clean": true,
+    "license_sha256": "FAE5DF829CF209894CB5BC7B284F759266CC959A9FC06734B5186C72BBC8D70D"
+  },
+  "source_snapshot": {
+    "files": 849,
+    "sha256": "BA0395E3C3FAFDC0A7B925C03113856598FCCF038CC29EAA92FD5D0D76D51249"
+  },
+  "build_inventory": {
+    "compile_commands": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\build\\compile_commands.json",
+      "sha256": "1FA9D762378788686D1E10D043A45A8F49CDA9A29C7EE53BB2F2E0E7175D7083",
+      "entries": 250
+    },
+    "compiled_source_list_sha256": "74E9BFDBECF1A02C2762C48C87A8D2944DB99DD30D0DE97CABE20EAA5D067692",
+    "ninja_deps": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\ninja-deps.txt",
+      "sha256": "31A59223053951A3BF7BF263BBAE6BA0A147FFDE73A752B2E183982C6471982A",
+      "size": 3337619,
+      "database_sha256": "AABDF71A6F101C624240B42DB51490C95500FF21B9B651F38A084BB1130CE067"
+    },
+    "key_unit_exclusion": {
+      "excluded": "PSPRecomp/profiles/web/host/pgd.cpp",
+      "excluded_present": false,
+      "replacement": "PSPRecomp/profiles/web/host/pgd_candidate_reject.cpp",
+      "replacement_present": true
+    },
+    "qualification": "Compile-command inventory plus retained Ninja dependency receipt; external system GL/C++ dependencies are not a shipping-package audit."
+  },
+  "binary": {
+    "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\build\\profiles\\web\\pspweb_gow-canonical",
+    "sha256": "AA8DB95E41770B6566C29E3C87B153871EB23A351B90988219560D36D482E80E",
+    "size": 68860712
+  },
+  "guards": [
+    "unknown imports throw",
+    "forced-YES message dialog throws",
+    "MPEG AU/decode throws before drain/zero output",
+    "PGD decrypt throws; key-bearing translation unit excluded"
+  ],
+  "root_menu_reproduction": {
+    "label": "root-reviewed-20261020-01",
+    "status": "completed",
+    "process_exit": 0,
+    "frame_budget": 1200,
+    "frame": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\runs\\root-reviewed-20261020-01\\frame.ppm",
+      "sha256": "26379128929B6075B0790BD08F4D87C68EDBD3D55F3746265D97A73C8565822C",
+      "size": 391695
+    },
+    "log": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\runs\\root-reviewed-20261020-01\\run.log",
+      "sha256": "73FE34BC57D74FFAE0C89521EE0CB7AA2187EE0E64EEF6DE7996EFE1F608DAAE",
+      "size": 9345
+    },
+    "inspected": "actual title menu with New Game selection",
+    "scope": "No movie/audio/combat/save or fresh-frame performance claim."
+  },
+  "root_new_game_frontier": {
+    "label": "root-newgame-frontier-20261020-01",
+    "status": "stopped_unsupported",
+    "process_exit": 0,
+    "reported_frames": 1463,
+    "frame_budget": 1800,
+    "presses": [
+      "1:8:2",
+      "1000:4000:4",
+      "1100:4000:4",
+      "1300:8:4"
+    ],
+    "input": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\root\\EBOOT.BIN",
+      "sha256": "7498BED2471B920040108077A0141C7DD3126C0D1C98C3B529E3D274EA89D9A2",
+      "size": 4419857
+    },
+    "first_guard": "[kernel] halted: [native-donor] unsupported MPEG AU/decode path",
+    "guard_frame": "unavailable; reported_frames is termination count",
+    "opened_movie": "disc0:/PSP_GAME/USRDIR/movies/dx_persinv.pmf",
+    "frame": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\runs\\root-newgame-frontier-20261020-01\\frame.ppm",
+      "sha256": "2449404CF8757706A67F8854AEB8E19754E0BD56014FACC277FDC5DBAD32B69C",
+      "size": 391695
+    },
+    "log": {
+      "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\runs\\root-newgame-frontier-20261020-01\\run.log",
+      "sha256": "8C297C8203405D105D092B2B59324FDCC1C65EF02B7304E9DDED01BF86A43035",
+      "size": 25575621
+    },
+    "inspected": "black movie-output frontier; no decoded game movie frame",
+    "bypass": false
+  },
+  "root_rejection_probes": {
+    "path": "F:\\Projects\\psprecomp\\research\\donor-gow-20261020\\native-donor-candidate\\runs\\root-reviewed-20261020-01\\root-guard-review.json",
+    "sha256": "7cc4806bb42bddc072e9fed12698ffb6275248331324b1a98e9c8a14e60b796a",
+    "passed": [
+      "unverified framework rejected",
+      "short/wrong framework pin rejected",
+      "binary identity mismatch rejected",
+      "key-bearing PGD unit absent from compile inventory"
+    ]
+  },
+  "architecture": "Candidate retains donor MIT Runtime/GuestMemory, allocator/thread stacks, GE and implemented services as one coherent runtime. Not connected to PSPRecomp NativeServices, MachineMemory or scheduler.",
+  "unqualified": [
+    "native XMB",
+    "full donor ISA/service correctness",
+    "gameplay/combat",
+    "movie playback/audio/A-V sync",
+    "save/fresh-process reload",
+    "fresh-frame performance",
+    "release compliance delivery"
+  ]
+}

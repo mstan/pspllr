@@ -43,6 +43,30 @@ The independent replay is `root-replay-01`, with its inspected capture
 generated game C++, screenshots and donor binaries are not committed here.
 The GPL private decryption tool remains outside the production dependency graph.
 
+The disc metadata independently identifies **UCUS98653, revision 1.00**,
+system version 3.80 and category UG. A separately built private candidate now
+retains the donor's coherent MIT CPU/memory, allocator, renderer and implemented
+services while replacing its known unknown-import, forced-dialog, MPEG and
+key-vault shortcuts with explicit stops. The pinned source, compile inventory,
+dependency receipt and executable identities are preserved. The candidate
+does not mix its allocator or thread stacks with the separate NativeServices
+heap.
+
+The coordinator reproduced and inspected the guarded title menu, then replayed
+New Game and difficulty selection with actual button inputs. The game opens
+`movies/dx_persinv.pmf`, fills its MPEG ringbuffer and stops at the guarded
+AU/decode boundary. The replay reports 1,463 frames at termination; this is
+neither a precise timestamp for the first guard nor a fresh-frame performance
+measurement. The native process returns zero after handling the guest stop,
+so the runner independently records `stopped_unsupported` and returns failure.
+No movie skip or forced save choice is enabled. The black output at this
+frontier is not movie playback.
+
+[The guarded candidate record](reference-results/NATIVE-DONOR-INTEGRATION-20261020.json)
+contains the independent menu and New Game receipts. The reusable AVC
+[decoder proof](NATIVE_VIDEO.md) uses a different representative PMF; connecting
+that decoder to the reached guest MPEG calls remains open.
+
 The useful next integration unit is the donor's licensed CPU/memory/rendering
 closure plus real service families under declared native contracts. MPEG,
 dialogs, module substitutes and fallback registration require separate review.

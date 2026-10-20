@@ -1,0 +1,109 @@
+{
+  "schema": "psprecomp.native-video.integration.v1",
+  "date": "2026-10-20",
+  "tracking": [
+    "beads-tud.30.5",
+    "beads-tud.30.6"
+  ],
+  "status": "research and reusable wrapper boundaries independently reproduced; guest integration open",
+  "source": {
+    "name": "FFmpeg",
+    "version": "9.0.2",
+    "url": "https://www.ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
+    "archive_sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+    "release_signature": "root verified good signature",
+    "signing_fingerprint": "FCF986EA15E6E293A5644F10B4322F04D67658D8",
+    "license": "LGPL-2.1-or-later",
+    "configuration": "--prefix=/tmp/native-avc-20261020/prefix-min --disable-programs --disable-doc --disable-debug --disable-autodetect --disable-everything --disable-gpl --disable-version3 --disable-nonfree --disable-x86asm --disable-avdevice --disable-avfilter --disable-avformat --disable-swresample --disable-swscale --enable-static --disable-shared --enable-avcodec --enable-avutil --enable-decoder=h264 --enable-parser=h264 --extra-cflags='-O2 -fPIC'",
+    "external_x86_assembly": false,
+    "inline_assembly_and_host_cpu_features": "still enabled; other host platforms unqualified",
+    "retention": "Private archive/signature/config/notices retained; no release package"
+  },
+  "input": {
+    "path": "PSP_GAME/USRDIR/movies/dx_vb1.pmf",
+    "sha256": "3c3218c0d25a33144e96a74a0ef102fbbf91cd923ec5b6e5b07b992a691b6d20",
+    "bytes": 59437056,
+    "role": "owned representative movie fixture; not established as New Game opening movie"
+  },
+  "pes_records": {
+    "count": 27251,
+    "payload_bytes": 55003048,
+    "file_sha256": "afacd20d3db5f793e4367fd43aa2b372640b2a129c97f62c13403aed96e6c7e3"
+  },
+  "root_research_reproduction": {
+    "path": "F:\\Projects\\psprecomp\\research\\native-avc-20261020\\root-replay-20261020-01",
+    "receipt_sha256": "aefca6d03e0778d905574008352dc9228225f23505960a96056045fa6dcb4878",
+    "status": "success",
+    "frame_count": 6598,
+    "dimensions": [
+      480,
+      272
+    ],
+    "pixel_format": "yuv420p",
+    "nonzero_frames": 6598,
+    "distinct_frame_signatures": 6435,
+    "aggregate_frame_signature": "0xbf6dfc2b06e0a6a",
+    "decoded_pts_90k": [
+      90000,
+      19849740
+    ],
+    "error_log_bytes": 0,
+    "captures": {
+      "first": {
+        "sha256": "962491b51ae4b6a6f219fdb89359c0b8f1036db63e6d276a5279a46fa81c71a2",
+        "bytes": 391695,
+        "root_inspected": true
+      },
+      "middle": {
+        "sha256": "88d19a6d8c9ca9c21fd5dc7dba5dab034f32e9b8dbc829ee1f60190c036c6627",
+        "bytes": 391695,
+        "root_inspected": true
+      },
+      "late": {
+        "sha256": "063e7470f1c240192f660180313fedbfffef8d89ab5e5abad1c304a7ec86f3ab",
+        "bytes": 391695,
+        "root_inspected": true
+      }
+    }
+  },
+  "unqualified": [
+    "exact per-frame PTS association",
+    "PSP guest MPEG API integration",
+    "actual New Game movie playback",
+    "PSMF audio and A/V sync",
+    "PSP color conversion fidelity",
+    "gameplay or fresh-frame performance",
+    "native XMB",
+    "other host platform builds",
+    "release compliance delivery"
+  ],
+  "reusable_backend_reproduction": {
+    "report": "build-native-video-root-20261020-01/report.json",
+    "report_sha256": "1ed9911b5e76dea5167ba1f021433c9f6603c067290abc6ae78d9cc2f735c1c8",
+    "owned_source_sha256": "a53aeff2a0818306c66a6684e7804e7addb53386edc1ae13a7dc05b240a2792d",
+    "artifacts": {
+      "input_pesbin_sha256": "afacd20d3db5f793e4367fd43aa2b372640b2a129c97f62c13403aed96e6c7e3",
+      "research_receipt_sha256": "aefca6d03e0778d905574008352dc9228225f23505960a96056045fa6dcb4878",
+      "built_smoke_binary_sha256": "21bd0c906c16e671c99aaab620ba32d0944f6362b9aab9a0843ff6cdb136ecff",
+      "compile_commands_sha256": "a4b26e1301b7336437d65794200fcfad7a959600c9456a409371127667141185",
+      "ffmpeg_avcodec_sha256": "8c5006a6c5c7a598c625001ef07431a6f7af2eac0a8dd8574c4c3991a0a0bca2",
+      "ffmpeg_avutil_sha256": "a281146b6fedbcc64a93fa6f9899c177807eee57fb046423ad04e964f207905f"
+    },
+    "all_reference_comparisons_passed": true,
+    "malformed_inputs": {
+      "truncated_header": "error",
+      "zero_payload_size": "error",
+      "invalid_payload": "error"
+    },
+    "runtime_license_rejection": "constructor checks actual LGPL-only libraries before decoder initialization; synthetic GPL/nonfree/version3 variants rejected"
+  },
+  "validation": {
+    "root_optional_decoder_build": "passed; GNU13.3.0/WSL, actual FFmpeg libraries frozen in artifacts",
+    "affected_source_policy": "3/3 passed, 3.90seconds",
+    "source_policy_log": "build-native-services/native-video-policy-root-20261020.log",
+    "source_policy_log_sha256": "8fa1d919c9c86b110c504bbb9ff7e37c73c00d93968173a4f42e8db7e0ecbe25",
+    "workflow_change": "Named ordinary temporary files for exact Git index batch I/O; no skipped/deleted/symlink audit weakening. Observed timings do not establish cold-cache causality.",
+    "prior_attempt": "Two policy modes correctly rejected temporary diagnostic files inside the source worktree; diagnostics removed without expanding allowlist.",
+    "main_runtime_regressions": "Earlier14/14 affected suite passed; this slice adds an optional standalone codec target and leaves strict runtime source unchanged."
+  }
+}

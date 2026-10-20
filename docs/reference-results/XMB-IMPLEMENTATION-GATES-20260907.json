@@ -12,13 +12,13 @@
     "product_milestones": [
         {
             "id": "P1",
-            "status": "active; owned donor menu reproduced; shared native service subset tested",
+            "status": "active; guarded donor menu and New Game MPEG frontier reproduced; shared interpreter/generated-AOT services and AVC decoder boundary tested",
             "input": "E:\\Downloads\\God of War - Chains of Olympus (USA).zip",
             "acceptance": "Freeze the private image/manifest identity, establish the working original-firmware donor baseline, and implement/test shared NID dispatcher services against caller-observable behavior."
         },
         {
             "id": "P2",
-            "status": "active staged initialization; no native XMB frame or product gameplay qualification",
+            "status": "active staged initialization; New Game opens dx_persinv.pmf then stops at MPEG decode; no native XMB frame or product gameplay qualification",
             "acceptance": "Three fresh interactive XMB runs; Chains of Olympus New Game, combat, save, reload, audio and movie checks; performance measured from fresh frames."
         }
     ],
