@@ -58,8 +58,19 @@ stops explicitly on lightweight-mutex creation after 170 instructions and seven
 service calls. The bridge
 uses a declared functional clock; there is no native XMB frame. The generated
 AOT caller boundary and owned-image donor menu baseline have both been
-independently reproduced. The owned PMF decoder fixture also produces actual
-changing frames; connecting it to guest MPEG calls is the next product slice.
+independently reproduced. The shared SDL player also renders the actual menu,
+receives press/release events and queues real stereo PCM in a hidden, muted
+check. The connected MPEG route now decodes 1,793 opening pictures and 1,288
+audio units in a 6,000-step run, then reaches the actual Attica attack tutorial.
+The player receipt confirms the RTX 3080 Ti renderer. A later, independently
+inspected capture displays the real opening movie and clean subtitles after
+correcting CPU/GPU framebuffer ownership. Both displayed pixels and raw video
+memory contain the decoded scene. This is a partial movie proof: full playback,
+A/V timing, source-tail differences and performance remain open. The partial
+broad renderer patch took 237.8 seconds for 1,800 guest steps. The scoped
+CPU-write version retained the visible scene in a fresh 74.3-second run with
+3,750 uploads; these steps and wall times are not game FPS.
+Qualifying that connected path is the current product slice.
 [Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
 
 **Current stop:** PC `0x88059670` writes zero to KIRK's destination register
@@ -165,10 +176,11 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Delivery boundary | Demonstrated result | Remaining acceptance |
 |---|---|---|
 | Owned pilot identity | ZIP/ISO/decrypted executable frozen privately | Preserve identities in every generated build |
-| Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Combat, movie/audio and save/reload remain unverified; decoder is absent |
-| Guarded native candidate | Root reproduced title menu and actual New Game movie open; unsupported decode stops explicitly | Connect actual AVC/AU output for `dx_persinv.pmf`; donor shortcut guards remain active |
-| AVC decoder boundary | Root reproduced 6,598 real frames from an owned PMF; 6,435 distinct frame signatures | Connect guest MPEG access units and output buffers; audio, timing and actual game movie playback remain open |
-| Opening audio decoder boundary | Root reproduced all 1,292 actual ATRAC units through the reusable wrapper, stereo 44.1 kHz PCM, using the unchanged LGPL decoder | Connect guest audio AUs and output buffers; A/V sync and in-game audio qualification remain open |
+| Native donor baseline | Root reproduced title/New Game/difficulty with no movie bypass | Original donor movie shortcut remains rejected; use the reviewed replacement frontend |
+| Guarded native candidate | Connected real AVC/ATRAC output reaches Attica attack tutorial; actual RTX renderer recorded | Partial movie picture and subtitles corrected; qualify full playback, stream tail, performance, combat/audio quality/save |
+| AVC decoder boundary | Root reproduced 6,598 real fixture frames; connected guest run outputs 1,793 opening pictures | Partial decoded picture verified in displayed pixels and video memory; full playback, timing and stream-tail behavior remain open |
+| Opening audio decoder boundary | Root reproduced all 1,292 source units privately; connected guest run decodes 1,288 units through guest buffers | Explain caller/stream-tail difference; A/V sync and audible quality remain open |
+| Shared native player | Root inspected the actual SDL title menu; 1,187 fresh presents, 555 distinct frames, press/release events and 879,921 stereo PCM frames without queue errors | Hidden/muted proof only; connected movies, desktop interaction, audible quality and gameplay remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
@@ -179,20 +191,22 @@ and rejects the donor's fallback and movie shortcuts as product behavior.
 
 ## Next execution
 
-1. **Product P1:** preserve the frozen owned-image identities, generated AOT
-   proof and guarded native candidate. Its title menu is reproduced; New Game
-   opens `movies/dx_persinv.pmf` and stops at the MPEG AU/decode guard. Retain
-   the working licensed CPU/memory/rendering and service closure while
-   replacing the demonstrated movie shortcut with a real implementation.
-2. **Product P1:** connect the qualified AVC component to real MPEG access
-   units, ringbuffer ownership and guest output buffers, then replay the actual
-   New Game transition. Retain one authoritative memory/allocator in the native
-   candidate. The shared service and generated AOT boundary already pass their
-   bounded checks; do not rewrite the donor around the strict runtime before
-   making this movie path work.
-3. **Product P2:** stage the compile/link-selected native VSH and run the actual
-   three fresh interactive XMB checks, followed by the *Chains of Olympus* New
-   Game, combat, save, reload, audio, movie and fresh-frame performance checks.
+1. **Product P1 (`beads-tud.30.10`):** finish connected movie qualification. Preserve
+   the fixed ring backpressure and real decoder outputs. Keep the framebuffer
+   coherence correction specific to decoder CPU writes, preserving ordinary GE
+   transfer behavior. Measure renderer work and repeat the visible scene before
+   full playback. Keep stream-tail, A/V timing and speed differences explicit.
+2. **Product P2 game pilot:** validate actual attacks and enemy interactions,
+   save and fresh-process reload after correcting the movie prerequisite.
+   Measure performance from fresh game frames, separately from retained redraws
+   and menu timing. Retain one authoritative memory, allocator and scheduler.
+3. **Product P2 native VSH:** use the existing PRX LoadCore parser for the real
+   sectionless VSH/PAF/common-util inputs, then load the linked images into the
+   donor runtime's memory once. Install exact import trampolines and implemented
+   service families; use the donor's guarded Allegrex interpreter initially and
+   optimize with AOT later. Do not make a new generator or full strict boot a
+   prerequisite. Unknown code/services still stop. Qualify three fresh
+   interactive XMB runs separately from the game pilot.
 4. **Strict research only when needed:** retain the KIRK command-17, BFC,
    SystemTime and device queue as accuracy research. Work its next slice only
    when a strict contract uncertainty blocks a product acceptance boundary; do
@@ -223,11 +237,32 @@ canonical cases may run concurrently; guest scheduling remains deterministic.
 Reuse the frozen generated archive and unchanged host objects during native
 integration. Compile only changed adapters and link inputs staged to a hashed
 Linux-ext4 cache; do not rebuild 211 generated units for each service change.
+Cache each artifact by its own digest, so changing one adapter does not recopy
+the unchanged generated archive. Cached artifacts must be immutable: verify
+existing bytes and publish new entries atomically, without truncating files
+another linker may be reading.
+A frozen link-input manifest can select the already verified immutable artifact
+set. Verify cached bytes before use; read the Windows source only when warming
+a missing entry, and reject a changed source. Stage all link inputs with one
+structured WSL request. Observed build preparation/staging fell from 57.9/10.5
+seconds to 0.6/0.6 seconds; total adapter build fell from 84.6 to 25.8 seconds.
+These are different runs under different compilation loads, not a controlled
+benchmark or a game-speed claim.
+
+Agree the producer/consumer receipt schema before parallel implementation.
+A build-integrity receipt permits validation; product qualification follows the
+actual run and must not be a circular prerequisite for building its player.
 The October 20 workflow audit observed a WSL repository scan blocked in
 `p9_client_rpc` on the `/mnt/f` DrvFS mount, and a native Git scan waiting on
 page input. Keep WSL build/link caches on ext4, serialize repository scans and
 avoid launching fallback scans while an earlier scan is still waiting. This
 identifies an observed transport delay, not its underlying disk/driver cause.
+Policy Git commands now have a 60-second deadline and fail as configuration
+errors when the repository view cannot be established. A timeout is neither a
+policy pass nor a source violation. Preserve exact index/worktree authority;
+any temporary object mirror must be byte-verified before use. Reuse verified
+immutable objects by their Git object ID and copy only newly staged objects;
+do not re-read the full Windows object store for each audit.
 
 Use `tools/boot/verify_replays.py` with the integration record's `replay_cases`
 to run the canonical pair, checkpoints and negative controls into a new evidence

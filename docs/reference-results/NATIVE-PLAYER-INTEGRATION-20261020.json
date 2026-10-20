@@ -1,0 +1,189 @@
+{
+  "schema": "psprecomp.native-player.integration.v1",
+  "date": "2026-10-20",
+  "tracking": "beads-tud.30.8;beads-yge2.1",
+  "status": "Root reproduced SDL menu/input/PCM, retained default threaded path, actual RTX renderer and partial visible movie; full product and desktop interaction qualification open",
+  "proof_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-title-20261020-03",
+  "source_sha256": "99fbc0b84086b0f477a67ebf2c9c9b4481cfc824ff8c5dd38c3061726da41ccb",
+  "source_snapshot": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-title-20261020-03\\build\\player_main-99fbc0b84086b0f477a67ebf2c9c9b4481cfc824ff8c5dd38c3061726da41ccb.cpp",
+  "binary_sha256": "4023f0dc0768e3036082c82696189aec2b5b3230ee97194a95c71cc76966cf08",
+  "build_receipt_sha256": "4c19d1cc5933bb008ae65ae3d1780d9086a994c058deeeeaf79aeb478b40321c",
+  "run_receipt_sha256": "8153ad494a57b8ae5ee31d274639be162c71daa6597b077322668fe1b3512334",
+  "readback_ppm_sha256": "3317ac14608acb4d5fd57a6e713eecc8eb813759b3a787101dbd02a9f97abc6d",
+  "readback_png_sha256": "9cb07ab546d36875ebe7f7d2e367cf39179d27adf44bc816e8fdfae8024d2576",
+  "root_visual_review": "Actual title/menu and Kratos image at960x544, rendered SDL output. Framepixels are private owned-game data and are not committed.",
+  "run": {
+    "schema": "native-player-receipt.v1",
+    "title": "God of War: Chains of Olympus",
+    "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+    "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+    "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-title-20261020-03/memstick",
+    "mode": {
+      "hidden": true,
+      "muted": true
+    },
+    "window": {
+      "created": true,
+      "caption": "God of War: Chains of Olympus",
+      "video_driver": "dummy",
+      "renderer": "software",
+      "readback_frames": 1200,
+      "last_readback_fnv1a": "90136d7d38ba93b",
+      "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-title-20261020-03/player-receipt.json.ppm"
+    },
+    "guest": {
+      "requested_frames": 1200,
+      "frames": 1200,
+      "vblanks": 1200,
+      "presents": 1189,
+      "halt_reason": ""
+    },
+    "presentation": {
+      "guest_step_captures": 1200,
+      "fresh_presents": 1187,
+      "retained_redraws": 0,
+      "changed_pixel_frames": 555,
+      "changed_pixels": 19398143,
+      "distinct_frame_hashes": 555
+    },
+    "input": {
+      "pad_calls": 1200,
+      "pad_changes": 2,
+      "final_buttons": 0,
+      "synthetic_events": 0,
+      "sdl_pushed_events": 2,
+      "sdl_polled_events": 4
+    },
+    "audio": {
+      "driver": "dummy",
+      "queue_calls": 1196,
+      "frames": 879921,
+      "bytes": 3519684,
+      "queue_errors": 0
+    },
+    "status": "requested_frames",
+    "error": "",
+    "wall_ms": 13809
+  },
+  "later_review_fix": "Root current coupled/default-threaded binary includes final-budget halt precedence, MPEG snapshot before teardown, default-threaded mode in receipt. Movie qualification remains separate.",
+  "unqualified": [
+    "desktop input and audible quality",
+    "movie playback and AVsync",
+    "combat",
+    "save and fresh-process reload",
+    "gameplay FPS",
+    "native XMB",
+    "Windows release and distribution compliance"
+  ],
+  "default_threaded_proof": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-threaded-20261020-01",
+    "run_receipt_sha256": "7d853b05a5686f8cec10ff8f752c48ee8da245710b54304133f03e47197ebd28",
+    "binary_sha256": "4cdfa7c9daf5e58da3fb77e8a992388d6b5f600e6fc34f6e3e2ed3f39efef43c",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-threaded-20261020-01/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1200,
+        "last_readback_fnv1a": "13ac73f8e0c43ab",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-threaded-20261020-01/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1200,
+        "frames": 1200,
+        "vblanks": 1200,
+        "presents": 1189,
+        "halt_reason": ""
+      },
+      "presentation": {
+        "guest_step_captures": 1200,
+        "fresh_presents": 1186,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 562,
+        "changed_pixels": 20669442,
+        "distinct_frame_hashes": 562
+      },
+      "input": {
+        "pad_calls": 1200,
+        "pad_changes": 2,
+        "final_buttons": 0,
+        "synthetic_events": 0,
+        "sdl_pushed_events": 2,
+        "sdl_polled_events": 4
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1196,
+        "frames": 879922,
+        "bytes": 3519688,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 0,
+        "avc_access_units": 0,
+        "avc_submissions": 0,
+        "avc_output_frames": 0,
+        "audio_access_units": 0,
+        "audio_pcm_frames": 0,
+        "flush_count": 0,
+        "error_count": 0,
+        "first_avc_pts_90khz": -1,
+        "last_avc_pts_90khz": -1,
+        "first_audio_pts_90khz": -1,
+        "last_audio_pts_90khz": -1
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 14421
+    },
+    "root_checks": "Actual default threaded GE/start/clean-shutdown, SDL keydown+release, title, PCMqueue, emptyhalt and completedbudget verified. Hidden/muted only."
+  },
+  "builder_guard_proofs": {
+    "private_root": "F:/Projects/psprecomp/research/native-player-20261020",
+    "cache": "root-cache-review-20261020-01/review.json",
+    "receipts": "root-receipt-guards-20261020-01/review.json",
+    "title_corpus": "F:/Projects/psprecomp/research/gow-player-runs/root-input-guards-20261020-01/review.json",
+    "transport": "root-transport-review-20261020-01/review.json",
+    "transport_review_sha256": "3b2d5790a754d214ffedcdd8aa1f634a942099fb56332eac1ad9df03876ad39e"
+  },
+  "actual_ge_renderer_proof": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-02",
+    "receipt_sha256": "0c26d036ceaa6869b9caeddefffb507185c44aa55151e83f069fa6ff675c49b7",
+    "ge": {
+      "vendor": "Microsoft Corporation",
+      "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+      "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4"
+    },
+    "mode": {
+      "hidden": true,
+      "muted": true,
+      "threaded_ge": true
+    },
+    "scope": "Actual player GE renderer, separately from SDL software presentation; no gameplay FPS qualification"
+  },
+  "scoped_movie_proof": {
+    "integration_record": "NATIVE-MPEG-INTEGRATION-20261020.json#scoped_cpu_renderer_proof",
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-07",
+    "run_receipt_sha256": "680999b92d18b583a7d9b15aeafb0e8c7519f0f39d09dc0777077780fcc18e48",
+    "scope": "Real Kratos cinematic and one clean subtitle line; root inspected actual SDL readback after scoped CPU framebuffer bridge. Ordinary GE transfer branch remains the original donor body. Partial movie only; full playback/A-V/tail/speed and game product gates remain open."
+  },
+  "workflow": {
+    "frozen_inputs_receipt": "F:\\Projects\\psprecomp\\research\\native-player-20261020\\root-link-inputs-20261020-01\\native-donor-link-inputs.v1.json",
+    "artifact_set_sha256": "7e4fa816b00618707d0f4a38db9e8f8f92a723638f394cf1f78ec0f7502f3d6a",
+    "input_guards_review": "F:\\Projects\\psprecomp\\research\\native-player-20261020\\root-frozen-input-review-20261020-02\\review.json",
+    "transport_review": "F:\\Projects\\psprecomp\\research\\native-player-20261020\\root-transport-review-20261020-03\\review.json",
+    "renderer_guards_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-01\\review.json",
+    "note": "Build preparation/staging reduced by frozen per-artifact ext4 cache and one structured WSL staging request; timings are not a controlled benchmark or game FPS."
+  }
+}

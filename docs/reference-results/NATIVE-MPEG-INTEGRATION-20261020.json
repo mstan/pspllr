@@ -1,0 +1,597 @@
+{
+  "schema": "psprecomp.native-mpeg.integration.v1",
+  "date": "2026-10-20",
+  "tracking": "beads-tud.30.6",
+  "status": "Root observed real connected movie picture and clean subtitles after CPU/GPU ownership correction; full movie/A-V/tail/performance acceptance remains open",
+  "opening_movie_sha256": "725503595675fa00e823f0312d1b1635cc562e8fe84b08a9a18534bbf6142130",
+  "streaming_audio_proof": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\native-pmf-audio-20261020\\root-stream-20261020-01",
+    "receipt_sha256": "6b91c5ba7817dbdf5df3b554393af5cb1c3931fde7f8b50e50a4cb9e230415d3",
+    "root_review_sha256": "2c7e76605861e3c45885f02e34e28e9d6a3fd8e279e8ca0f2ace291700da5554",
+    "frames": 1292,
+    "source_pts": 482,
+    "samples_per_channel": 2646016,
+    "nonzero": 5282038,
+    "pcm_fnv1a": "0xc29f4f40715dfc7e",
+    "residual": 0,
+    "sources_sha256": {
+      "tools\\native_mpeg\\audio_pes.hpp": "c0e5c46bd8b7da2b1eb42a18f39b22f5a5d34d1fadfa6795510a8dad96e374a9",
+      "tools\\native_mpeg\\audio_pes.cpp": "950f09dc67663704927e39e54721a7f2c8ac5d8952c7d2165acc6d0e7555c55c",
+      "runtime\\src\\native_audio\\native_audio.cpp": "5ec29ca2376294f752a19eedec9573759f5ca2c52f9d77e8cc2ab3d0f8ef62cc"
+    },
+    "probe_sha256": "321c415a9f2cf6259f4be233b72f676e3b3ec7945160195dbee4939aa34ea1bb"
+  },
+  "root_review_corrections": [
+    "PES packets are not AVC access units.",
+    "PSP framebuffer is passed through a pointer slot.",
+    "Buffered decoder input consumes its AU even without an output picture.",
+    "Malformed input takes precedence over other successfully queued units in the same append.",
+    "ATRAC coded units are744bytes after8-byte framing, not one private PES packet per decode.",
+    "AVC reset is a labeled functional compatibility inference, not a required hardware capture."
+  ],
+  "unqualified": [
+    "Full connected movie, A/V synchronization and caller/source-tail difference",
+    "AVsync and audible quality",
+    "Full sceMpeg family and invalid/lifecycle combinations",
+    "Combat/save/fresh-process reload",
+    "Gameplay performance",
+    "Native XMB",
+    "Other hosts and release distribution compliance"
+  ],
+  "rejected_movie_run": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-movie-20261020-01",
+    "binary_sha256": "4cdfa7c9daf5e58da3fb77e8a992388d6b5f600e6fc34f6e3e2ed3f39efef43c",
+    "run_receipt_sha256": "752920490bd47ba413c028fd2734e6f44b5a0a80b35a21d72a3806a49ad52065",
+    "readback_png_sha256": "a73a15fa0083b71bd620e0aabac262ce28b48af608695f037cc956f64867806a",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-movie-20261020-01/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": false
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1800,
+        "last_readback_fnv1a": "55d90f92a8c5fbf3",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-movie-20261020-01/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1800,
+        "frames": 1800,
+        "vblanks": 1800,
+        "presents": 1755,
+        "halt_reason": ""
+      },
+      "presentation": {
+        "guest_step_captures": 1800,
+        "fresh_presents": 1748,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 1125,
+        "changed_pixels": 88980350,
+        "distinct_frame_hashes": 1121
+      },
+      "input": {
+        "pad_calls": 1800,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1796,
+        "frames": 1321353,
+        "bytes": 5285412,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 9846,
+        "avc_access_units": 20,
+        "avc_submissions": 20,
+        "avc_output_frames": 19,
+        "audio_access_units": 12,
+        "audio_pcm_frames": 24576,
+        "flush_count": 2,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 144054,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 131044
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 115845
+    },
+    "root_visual_review": "Real rendered Kratos, level scenery and The Shores of Attica title. This is not combat qualification.",
+    "rejection": "All9846data packets consumed but only20AVC AUs/19outputframes and12audio AUs. StreamPTS spans only~0.6sec, although actual source audio is~60sec. Bulk ingest empties guest-visible ring ahead of AU consumption. No later Start/skip press was sent.",
+    "schedule": [
+      "1:8:2",
+      "1000:4000:4",
+      "1100:4000:4"
+    ]
+  },
+  "source_inventory": {
+    "private_receipt": "F:\\Projects\\psprecomp\\research\\native-mpeg-20261020\\root-opening-inventory-20261020-01\\receipt.json",
+    "receipt_sha256": "89c4338b7de9cb0fc92b0eb00363be40e60073f0c7977324abf6ec0ebf74c32d",
+    "pictures": 1795,
+    "audio_units": 1292,
+    "scope": "Source counts, not a required caller consumption count or playback proof"
+  },
+  "connected_gpu_run": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-02",
+    "run_receipt_sha256": "0c26d036ceaa6869b9caeddefffb507185c44aa55151e83f069fa6ff675c49b7",
+    "command_receipt_sha256": "7c680f6ada2ac94e738bd50a128efd87042e260ff5e66a002937fdb0217199a4",
+    "readback_png_sha256": "95ee0bd706092b5fbfa9c70c6f4a4c40feaa428e5809389093445505cc2a6ba4",
+    "binary_sha256": "c1a1cd8d93abfbaac4317b03a1308fb6b3085d30c730d8926e9a28ee891f6aec",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-02/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4"
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 6000,
+        "last_readback_fnv1a": "5c715a7bba5d4a63",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-02/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 6000,
+        "frames": 6000,
+        "vblanks": 6000,
+        "presents": 2926,
+        "halt_reason": ""
+      },
+      "presentation": {
+        "guest_step_captures": 6000,
+        "fresh_presents": 2902,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 2940,
+        "changed_pixels": 147387414,
+        "distinct_frame_hashes": 2692
+      },
+      "input": {
+        "pad_calls": 6000,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 5996,
+        "frames": 4411379,
+        "bytes": 17645516,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 9846,
+        "avc_access_units": 1794,
+        "avc_submissions": 1794,
+        "avc_output_frames": 1793,
+        "audio_access_units": 1288,
+        "audio_pcm_frames": 2637824,
+        "flush_count": 2,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 5441346,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 5464204
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 322791
+    },
+    "root_visual_review": "Actual Attica scenery, Kratos, health/orb HUD and attack tutorial. No attacks were sent; combat is unqualified. Earlier intermediate movie capture is black with overlapping subtitles; visible movie playback is unqualified.",
+    "qualification": "Bounded real guest decode/output and later level entry only; source-tail difference and displayed movie pixels unresolved"
+  },
+  "partial_movie_review": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-movie-20261020-02",
+    "run_receipt_sha256": "5d7007a83c646591d26cd74e6ca7060efebc792c610b1d838e8a0680d2361758",
+    "readback_png_sha256": "08c33be83e8f875e8e3975753c76a31a85bd5f319d276916f3258dd659b01caa",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-movie-20261020-02/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1800,
+        "last_readback_fnv1a": "8779734d5fd3d253",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-movie-20261020-02/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1800,
+        "frames": 1800,
+        "vblanks": 1800,
+        "presents": 1489,
+        "halt_reason": ""
+      },
+      "presentation": {
+        "guest_step_captures": 1800,
+        "fresh_presents": 1486,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 884,
+        "changed_pixels": 58433683,
+        "distinct_frame_hashes": 865
+      },
+      "input": {
+        "pad_calls": 1800,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1795,
+        "frames": 1320618,
+        "bytes": 5282472,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 1000,
+        "avc_access_units": 173,
+        "avc_submissions": 173,
+        "avc_output_frames": 172,
+        "audio_access_units": 125,
+        "audio_pcm_frames": 256000,
+        "flush_count": 0,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 588498,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 603339
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 169082
+    },
+    "root_visual_review": "Black background with overlapping subtitles; decoded source picture172 contains Kratos. This is a diagnosed presentation discrepancy, not movie success."
+  },
+  "visible_movie_proof": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-05",
+    "run_receipt_sha256": "3ba313fb6f69b4c21ee12788a78a40a83c24f067dccc843f00c990acdd220723",
+    "readback_png_sha256": "4996d7b2175c670d99548bad0a4838f8ac61703f5ce9edc4eb00fe0ac47c7d2c",
+    "raw_vram_sha256": "2be362ba60bb74b8b885de19fd15c75dc60051c03c55b6559ca678f64f85964c",
+    "raw_vram_png_sha256": "1140abc1791d531b1c3ce3e3df0841237b66d4ac11b59373cb8e5cb5e22c6fa6",
+    "binary_sha256": "90f51820a0baa0e587904413ec8fb3bae313cfc1139b488c7850fad58953d45d",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-05/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4"
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1800,
+        "last_readback_fnv1a": "6a9ad152a192c603",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-05/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1800,
+        "frames": 1800,
+        "vblanks": 1800,
+        "presents": 1489,
+        "halt_reason": "",
+        "framebuffer_address": 67108864,
+        "framebuffer_stride": 512,
+        "framebuffer_format": 3,
+        "vram_raw": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-05/player-receipt.json.vram.raw",
+        "vram_bytes": 557056
+      },
+      "presentation": {
+        "guest_step_captures": 1800,
+        "fresh_presents": 1479,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 957,
+        "changed_pixels": 70767379,
+        "distinct_frame_hashes": 948
+      },
+      "input": {
+        "pad_calls": 1800,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1795,
+        "frames": 1320618,
+        "bytes": 5282472,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 1016,
+        "avc_access_units": 177,
+        "avc_submissions": 177,
+        "avc_output_frames": 176,
+        "audio_access_units": 127,
+        "audio_pcm_frames": 260096,
+        "flush_count": 0,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 618528,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 611698,
+        "last_avc_output": {
+          "output_index": 175,
+          "pts_90khz": 588498,
+          "output_address": 67108864,
+          "stride_pixels": 512,
+          "output_mode": -1,
+          "width": 480,
+          "height": 272,
+          "packed_rows_fnv1a": "40980ccc0a3a05cc",
+          "rgba_source_fnv1a": "40980ccc0a3a05cc",
+          "nonblack_pixels": 129550
+        },
+        "avc_output_samples": [
+          {
+            "output_index": 0,
+            "pts_90khz": 90000,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "24ba507a8027d325",
+            "rgba_source_fnv1a": "24ba507a8027d325",
+            "nonblack_pixels": 0
+          },
+          {
+            "output_index": 30,
+            "pts_90khz": 144054,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "456768fbb7767496",
+            "rgba_source_fnv1a": "456768fbb7767496",
+            "nonblack_pixels": 117921
+          },
+          {
+            "output_index": 90,
+            "pts_90khz": 315225,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "5ed3c4b61561eb97",
+            "rgba_source_fnv1a": "5ed3c4b61561eb97",
+            "nonblack_pixels": 130508
+          },
+          {
+            "output_index": 172,
+            "pts_90khz": 588498,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "b99518d4f82f8bc6",
+            "rgba_source_fnv1a": "b99518d4f82f8bc6",
+            "nonblack_pixels": 127649
+          }
+        ]
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 237752
+    },
+    "root_visual_review": "Real Kratos cinematic, full visible background and a single clean subtitle line. Private raw displayed video memory contains the same decoded background. Earlier black/overlapping-subtitle result is corrected for this reached 8888/512-stride class.",
+    "scope": "Visible partial opening sequence only; elapsed237752ms. No full movie, A/V synchronization, audible quality, combat or performance pass."
+  },
+  "renderer_build": {
+    "private_receipt": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-public-build-20261020-01\\native-ge-renderer-build.v1.json",
+    "receipt_sha256": "fb1b01d74b9684c9c8d259ec669696287b5e66e8788743aaad7039646cd081c2",
+    "contract": "Queue all CPU-written destination spans before surface row retirement, so later GPU subtitle drawing consumes fresh pixels. Frozen donor/header/generated archive unchanged."
+  },
+  "scoped_cpu_renderer_proof": {
+    "private_directory": "F:\\Projects\\psprecomp\\research\\gow-player-runs\\root-gpu-20261020-07",
+    "run_receipt_sha256": "680999b92d18b583a7d9b15aeafb0e8c7519f0f39d09dc0777077780fcc18e48",
+    "readback_png_sha256": "fdad5e233dd53d70c4c608ab6bc352de1820ad027bebd8c2b65466ee7c36485e",
+    "binary_sha256": "ad79c79fb74bb9ae23e26888f8dae4dcc2a5e9d2a09c5e919433c761ecb1c6ed",
+    "run": {
+      "schema": "native-player-receipt.v1",
+      "title": "God of War: Chains of Olympus",
+      "module": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/root/EBOOT.BIN",
+      "disc_root": "/mnt/f/Projects/psprecomp/research/donor-gow-20261020/disc",
+      "memstick_root": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-07/memstick",
+      "mode": {
+        "hidden": true,
+        "muted": true,
+        "threaded_ge": true
+      },
+      "ge": {
+        "vendor": "Microsoft Corporation",
+        "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+        "version": "OpenGL ES 3.1 Mesa 25.2.8-0ubuntu0.24.04.4",
+        "draw_calls": 34133,
+        "downloads": 3,
+        "uploads": 3750,
+        "upload_pixels": 18427648
+      },
+      "window": {
+        "created": true,
+        "caption": "God of War: Chains of Olympus",
+        "video_driver": "dummy",
+        "renderer": "software",
+        "readback_frames": 1800,
+        "last_readback_fnv1a": "47af5cd2c97134a3",
+        "readback_ppm": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-07/player-receipt.json.ppm"
+      },
+      "guest": {
+        "requested_frames": 1800,
+        "frames": 1800,
+        "vblanks": 1800,
+        "presents": 1490,
+        "halt_reason": "",
+        "framebuffer_address": 67682304,
+        "framebuffer_stride": 512,
+        "framebuffer_format": 3,
+        "vram_raw": "/mnt/f/Projects/psprecomp/research/gow-player-runs/root-gpu-20261020-07/player-receipt.json.vram.raw",
+        "vram_bytes": 557056
+      },
+      "presentation": {
+        "guest_step_captures": 1800,
+        "fresh_presents": 1486,
+        "retained_redraws": 0,
+        "changed_pixel_frames": 973,
+        "changed_pixels": 71501777,
+        "distinct_frame_hashes": 968
+      },
+      "input": {
+        "pad_calls": 1800,
+        "pad_changes": 6,
+        "final_buttons": 0,
+        "synthetic_events": 3,
+        "sdl_pushed_events": 0,
+        "sdl_polled_events": 2
+      },
+      "audio": {
+        "driver": "dummy",
+        "queue_calls": 1796,
+        "frames": 1321354,
+        "bytes": 5285416,
+        "queue_errors": 0
+      },
+      "mpeg": {
+        "ring_packets": 1016,
+        "avc_access_units": 178,
+        "avc_submissions": 178,
+        "avc_output_frames": 177,
+        "audio_access_units": 127,
+        "audio_pcm_frames": 260096,
+        "flush_count": 0,
+        "error_count": 0,
+        "first_avc_pts_90khz": 90000,
+        "last_avc_pts_90khz": 618528,
+        "first_audio_pts_90khz": 85069,
+        "last_audio_pts_90khz": 611698,
+        "last_avc_output": {
+          "output_index": 176,
+          "pts_90khz": 618528,
+          "output_address": 67682304,
+          "stride_pixels": 512,
+          "output_mode": -1,
+          "width": 480,
+          "height": 272,
+          "packed_rows_fnv1a": "c4929f838974b974",
+          "rgba_source_fnv1a": "c4929f838974b974",
+          "nonblack_pixels": 130305
+        },
+        "avc_output_samples": [
+          {
+            "output_index": 0,
+            "pts_90khz": 90000,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "24ba507a8027d325",
+            "rgba_source_fnv1a": "24ba507a8027d325",
+            "nonblack_pixels": 0
+          },
+          {
+            "output_index": 30,
+            "pts_90khz": 144054,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "456768fbb7767496",
+            "rgba_source_fnv1a": "456768fbb7767496",
+            "nonblack_pixels": 117921
+          },
+          {
+            "output_index": 90,
+            "pts_90khz": 315225,
+            "output_address": 67108864,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "5ed3c4b61561eb97",
+            "rgba_source_fnv1a": "5ed3c4b61561eb97",
+            "nonblack_pixels": 130508
+          },
+          {
+            "output_index": 172,
+            "pts_90khz": 588498,
+            "output_address": 67682304,
+            "stride_pixels": 512,
+            "output_mode": -1,
+            "width": 480,
+            "height": 272,
+            "packed_rows_fnv1a": "b99518d4f82f8bc6",
+            "rgba_source_fnv1a": "b99518d4f82f8bc6",
+            "nonblack_pixels": 127649
+          }
+        ]
+      },
+      "status": "requested_frames",
+      "error": "",
+      "wall_ms": 74271
+    },
+    "root_visual_review": "Real Kratos cinematic and one clean subtitle line; root inspected actual SDL readback after scoped CPU framebuffer bridge. Ordinary GE transfer branch remains the original donor body. Partial movie only; full playback/A-V/tail/speed and game product gates remain open."
+  },
+  "scoped_renderer_build": {
+    "private_receipt": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-public-build-v2-01\\native-ge-renderer-build.v2.json",
+    "receipt_sha256": "e69da7f063242ceb4a3ca81140b21bb169ab8fac4ae4256ee771e0047c308cec",
+    "root_guard_review": "F:\\Projects\\psprecomp\\research\\native-renderer-20261020\\root-guards-v2-20261020-01\\review.json",
+    "contract": "Explicit CPU-write entry point with scoped thread-local tag; ordinary GE transfer body preserved; no class/header ABI or frozen archive changes."
+  }
+}
