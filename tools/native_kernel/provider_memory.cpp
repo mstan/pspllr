@@ -25,6 +25,8 @@ void Kernel::sceKernelGetCompiledSdkVersion(Ctx &ctx) {
 }
 
 void Kernel::sceKernelSetCompilerVersion(Ctx &ctx) {
+    if (ctx.gpr[4] != 0x00030306)
+        throw std::runtime_error("unsupported compiler version for the reached VSH profile");
     compiler_version_ = ctx.gpr[4];
     compiler_version_known_ = true;
     finish(ctx, 0);

@@ -70,7 +70,11 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
     }
     record << "]";
     if (binding.library == "sceReg") {
-        record << ",\"caller_sp\":" << json(hex(ctx.gpr[29])) << ",\"memory_before\":[";
+        record << ",\"caller_sp\":" << json(hex(ctx.gpr[29]))
+               << ",\"caller_k1\":" << json(hex(ctx.gpr[27]))
+               << ",\"caller_gp\":" << json(hex(ctx.gpr[28]))
+               << ",\"caller_t9\":" << json(hex(ctx.gpr[25]))
+               << ",\"caller_ra\":" << json(hex(ctx.gpr[31])) << ",\"memory_before\":[";
         bool first = true;
         for (unsigned reg : {4u, 6u, 29u}) {
             const auto address = ctx.gpr[reg];

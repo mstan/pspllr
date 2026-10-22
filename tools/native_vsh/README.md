@@ -26,7 +26,7 @@ python tools/native_vsh/build_and_run.py --family-build "$work\family\receipt.js
 
 The consumer checks every staged segment and its structured/text manifests,
 reserves module spans in the same allocator, and starts the initializers in a
-real VSH thread. Provider-to-provider calls execute original code. Host imports
+native loader thread with explicit VSH attributes. Provider-to-provider calls execute original code. Host imports
 use the actual native dispatcher; unknown imports stop. The bounded interpreter
 checks executable file-backed ranges and records a private instruction/import
 ring. Registry input snapshots are private bring-up evidence, never public
@@ -55,8 +55,10 @@ driver runs these six calls plus the existing 35 allocator cases; its raw
 instruction witness and firmware stay private. The reference's tested calls
 allow neither host syscalls nor emulator instructions.
 
-Supported starting state is the owned PSP-1000 profile with a running VSH caller
-(user level 4), legal pointers and no pending asynchronous work. SDK version
+Supported starting state is the owned PSP-1000 profile with a scheduled loader
+caller configured with VSH attributes (user level 4), legal pointers and no
+pending asynchronous work. Original calls are fixture-injected at the VSH
+module-start boundary, not captured as six natural VSH call sites. SDK version
 `0x06060110` is established by the guest before readback; there is no invented
 reset seed. The getter rejects readback before that write. A mismatched SDK
 version is explicitly unsupported; original firmware asserts for the tested

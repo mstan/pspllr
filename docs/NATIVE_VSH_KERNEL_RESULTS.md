@@ -14,12 +14,16 @@ the retained interpreter. It uses actual registered native imports, the same
 UID counter and scheduled threads. The detached service prototype does not
 participate in that process. The existing game renderer/route remains available.
 
-The next six reached profile calls have paired evidence from two fresh original
+Six bounded profile contract calls have paired evidence from two fresh original
 firmware runs and two native dispatcher runs. The original firmware executes
 154 instructions for the six calls in each run, without a tested host syscall
 or emulator instruction. It reports VSH caller level 4, PSP-1000 model 0 and a
 24 MiB primary-user partition; SDK write/readback returns `0x06060110` and the
-compiler setter accepts VSH's actual `0x00030306`. The native comparison matches
+compiler setter accepts VSH's actual `0x00030306`. The fixture injects direct
+export calls at original `vsh_module.module_start`; native calls run on a
+scheduled loader thread with explicit VSH attributes. The caller-level query
+and SDK readback expose dependencies/state for comparison; they are not claimed
+as additional natural VSH import sites. The native comparison matches
 returns, preserved ABI/K1 and continuation. An injected model result of 1 is
 rejected in both runs. Private storage and instruction counts may differ.
 
@@ -27,7 +31,9 @@ The SDK value is established by guest write, not an assumed reset seed. An
 exploratory incompatible SDK version enters an original firmware assertion
 loop and exhausts the bounded instruction budget. That run is retained as a
 rejection, never a pass; the native versioned setter explicitly rejects that
-unsupported input. No broad firmware-version or unprivileged-call contract is
+unsupported input. The compiler setter is likewise limited to the sole
+compared value `0x00030306`; two fresh comparisons of that narrowed build
+match and reject the wrong-model injection. No broad firmware-version or unprivileged-call contract is
 claimed. These calls have no caller buffer, ownership, callback or wait outputs;
 asynchronous timing and interruption remain outside this bounded fixture.
 
@@ -41,7 +47,10 @@ Remaining consumed services are not automatically qualified by reaching VSH.
 The priority-attribute mutex use, interrupt masking/delivery, other donor
 services, registry/configuration, provider/module lifetime and subsequent
 rendering/input/audio need their reached comparisons. There is no native XMB
-visual/input evidence or performance pass. The broader `.30.14` and `.30.15`
+visual/input evidence or performance pass. The reached native registry caller
+currently has K1 zero, whereas an original live registry caller was observed
+with `0x00100000`. Thread-start/inheritance ABI is a reached gap; copying that
+value into a thread without a supported contract would not qualify it. The broader `.30.14` and `.30.15`
 issues remain open.
 
 The [structured receipt](reference-results/NATIVE-VSH-KERNEL-20261022.json)
