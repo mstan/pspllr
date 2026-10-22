@@ -1,0 +1,51 @@
+# Genuine VSH on the game Kernel
+
+The actual owned PAF, common-util and VSH initializers now return zero on one
+native `Kernel`/`Runtime`/guest-memory domain. Two fresh reviewed consumer runs
+record 8,650 instruction fetches and then stop at common-util's first registry
+request, `sceReg:92E41280`. This is an initializer milestone, not an XMB frame.
+VSH creates a real thread; no completion flag or initialization state is forced.
+
+The root PRX loader now exports a staging-only, hash-bound linked capsule.
+It resolves 292 symbols, including required data imports, before any guest
+execution. A separately selected native consumer reserves those images in the
+game Kernel's allocator and executes their file-backed executable bytes through
+the retained interpreter. It uses actual registered native imports, the same
+UID counter and scheduled threads. The detached service prototype does not
+participate in that process. The existing game renderer/route remains available.
+
+The next six reached profile calls have paired evidence from two fresh original
+firmware runs and two native dispatcher runs. The original firmware executes
+154 instructions for the six calls in each run, without a tested host syscall
+or emulator instruction. It reports VSH caller level 4, PSP-1000 model 0 and a
+24 MiB primary-user partition; SDK write/readback returns `0x06060110` and the
+compiler setter accepts VSH's actual `0x00030306`. The native comparison matches
+returns, preserved ABI/K1 and continuation. An injected model result of 1 is
+rejected in both runs. Private storage and instruction counts may differ.
+
+The SDK value is established by guest write, not an assumed reset seed. An
+exploratory incompatible SDK version enters an original firmware assertion
+loop and exhausts the bounded instruction budget. That run is retained as a
+rejection, never a pass; the native versioned setter explicitly rejects that
+unsupported input. No broad firmware-version or unprivileged-call contract is
+claimed. These calls have no caller buffer, ownership, callback or wait outputs;
+asynchronous timing and interruption remain outside this bounded fixture.
+
+All 18 native host objects are rebuilt against one derived header. The existing
+35-call/seven-payload allocator fixture and 15-call/14-workarea mutex fixture
+still match this closure and detect their original injected mismatches. The
+root native-service, module-linker and runner checks cover staging without
+execution, unresolved-data rejection and preservation of existing outputs.
+
+Remaining consumed services are not automatically qualified by reaching VSH.
+The priority-attribute mutex use, interrupt masking/delivery, other donor
+services, registry/configuration, provider/module lifetime and subsequent
+rendering/input/audio need their reached comparisons. There is no native XMB
+visual/input evidence or performance pass. The broader `.30.14` and `.30.15`
+issues remain open.
+
+The [structured receipt](reference-results/NATIVE-VSH-KERNEL-20261022.json)
+pins owned image identities, reference/build/report hashes, substitutions,
+normalization and the explicit next stop. Raw capsules, code windows and
+reports remain under `G:/Temp/Codex/psprecomp/vsh-kernel-20261022/`.
+[Reproduction commands](../tools/native_vsh/README.md) keep this runnable.

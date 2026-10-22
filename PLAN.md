@@ -101,37 +101,26 @@ model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
 
-**Native implementation frontier (October 20):** the separate `psp-native`
-executable links real PAF/common-util providers with VSH, resolving 292 symbols
-including seven required data imports. PAF begins execution through the shared
-interpreter bridge and implemented clock, partition and fixed-pool calls, then
-stops explicitly on lightweight-mutex creation after 170 instructions and seven
-service calls. The bridge
-uses a declared functional clock; there is no native XMB frame. The generated
-AOT caller boundary and owned-image donor menu baseline have both been
-independently reproduced. The shared SDL player also renders the actual menu,
-receives press/release events and queues real stereo PCM in a hidden, muted
-check. The connected MPEG route now decodes 1,793 opening pictures and 1,288
-audio units in a 6,000-step run, then reaches the actual Attica attack tutorial.
-The player receipt confirms the RTX 3080 Ti renderer. A later, independently
-inspected capture displays the real opening movie and clean subtitles after
-correcting CPU/GPU framebuffer ownership. Both displayed pixels and raw video
-memory contain the decoded scene. This is a partial movie proof: full playback,
-A/V timing, source-tail differences and performance remain open. The partial
-broad renderer patch took 237.8 seconds for 1,800 guest steps. The scoped
-CPU-write version retained the visible scene in a fresh 74.3-second run with
-3,750 uploads; these steps and wall times are not game FPS.
-The player now uses the donor interactive runner's 12 ms host slice, rather
-than its 50 ms batch-tool slice. The same partial scene and decoder endpoints
-reproduced in 38.7 seconds. The 6,000-step opening-to-level run retained all
-movie output counts and PTS endpoints in 177.3 seconds, versus 598.3 seconds
-with the 50 ms slice. These are observed run times, not a controlled benchmark
-or gameplay FPS. Full playback speed remains unqualified. The immediate slice
-is the shared subsystem contract audit below; media qualification remains an
-open consumer of those contracts.
-[Service contracts](docs/NATIVE_SERVICES.md) record this bounded scope.
+**Native delivery frontier (October 22):** the shared native Kernel now runs
+all three owned PAF/common-util/VSH initializers to return zero, then stops
+explicitly at the first registry request from a VSH thread. There is still no
+native XMB frame. The reached six-call PSP-1000 profile matches two fresh
+original-firmware runs and two native runs, including an injected wrong-model
+rejection. The same 18-object host closure retains the allocator and mutex
+comparisons. [Results](docs/NATIVE_VSH_KERNEL_RESULTS.md) distinguish this
+initializer milestone from remaining provider, interrupt, synchronization,
+rendering/input and performance work.
 
-**Current stop:** PC `0x88059670` writes zero to KIRK's destination register
+The preserved native GoW player reaches its real menu, decodes the opening
+movie and renders the Attica attack tutorial. Its corrected allocator passes
+the first original-firmware comparison; combat, natural progression, save and
+original-speed qualification remain open. Earlier host-slice improvements and
+step counts are not game FPS. The separately pinned exact-game GPL donor is
+being qualified as a complete candidate, while the working portable route is
+kept available. Source changes, candidate observations and their acceptance
+scope must be recorded before promotion.
+
+**Strict research stop:** PC `0x88059670` writes zero to KIRK's destination register
 `0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
 produces no output buffer. The DMA pointer qualifier rejects zero; the report's
 final PC is consequently the exception entry `0x88021440`.
@@ -265,11 +254,11 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Current source policy still forbids oracle identifiers, including donor attribution | Preserve notices and component identity while explicitly admitting selected native code; strict/native targets remain isolated and portable fallback works |
-| Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Connect qualified family to XMB consumer; reached wait/wake/timeout/callback and module-lifecycle comparisons still open; no native XMB frame |
+| Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
 | Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Title and Attica tutorial image reproduced; combat not qualified | Two fresh five-minute routes with New Game, movement, attacks/enemy interaction, natural progression/checkpoint, pause/menu and native save/reload where reached; no forced-success state |
-| Genuine native XMB | `beads-tud.30.15` | Symbols link and PAF begins; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | PAF/common-util/VSH initializers return zero on shared Kernel; six profile calls match twice; explicit registry stop; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Earlier run-time improvements are not original-speed qualification | Game and XMB reported separately: original logical/content cadence, responsive input and working audio; fresh-frame/latency distributions with CPU/GPU/I/O attribution on pinned builds and hardware |
 
 The minimum game pass covers a defined playable slice, not a full playthrough

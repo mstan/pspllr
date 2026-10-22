@@ -72,6 +72,12 @@ def run(args: argparse.Namespace) -> dict:
     observer = 'SysMemContractReference'
     if args.family == 'lwmutex':
         observer = 'ThreadManContractReference'
+    elif args.family == 'sysmem-profile':
+        observer = 'ProfileMemoryContractReference'
+    elif args.family == 'inspect-provider':
+        observer = 'ProviderExportReference'
+    elif args.family == 'vsh-profile':
+        observer = 'VshProfileContractReference'
     patches = {
         'jpcsp/Processor.java': [
             ('opcode = cpu.fetchOpcode();',
@@ -98,12 +104,18 @@ def run(args: argparse.Namespace) -> dict:
         provenance.append({'path': relative, 'original_sha256': digest(original),
                            'overlay_sha256': digest(patched)})
     driver = Path(__file__).with_name('SysMemContractReference.java')
-    if args.family == 'lwmutex':
-        fixture = Path(__file__).resolve().parents[1] / 'threadman/fixture.py'
+    if args.family != 'sysmem':
+        fixture = (Path(__file__).resolve().parents[1] / 'threadman/fixture.py'
+                   if args.family == 'lwmutex' else Path(__file__).with_name(
+                       'inspect_provider.py' if args.family == 'inspect-provider' else
+                       'vsh_profile_fixture.py' if args.family == 'vsh-profile' else 'profile_fixture.py'))
+        # The generator modules are local, isolated developer tooling.
+        import sys
+        sys.path.insert(0, str(Path(__file__).parent))
         spec = importlib.util.spec_from_file_location('lwmutex_fixture', fixture)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        driver = output / 'src/jpcsp/trace/ThreadManContractReference.java'
+        driver = output / ('src/jpcsp/trace/' + observer + '.java')
         write(driver, module.source())
     sources.append(driver)
     cp = ';'.join(str(source / path) for path in ('bin/jpcsp.jar', 'lib/*', 'lib/lwjgl-3.2.3/*'))
@@ -195,7 +207,7 @@ def main() -> None:
     parser.add_argument('--reference-root', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seconds', type=int, default=120)
-    parser.add_argument('--family', choices=('sysmem', 'lwmutex'), default='sysmem')
+    parser.add_argument('--family', choices=('sysmem', 'sysmem-profile', 'lwmutex', 'inspect-provider', 'vsh-profile'), default='sysmem')
     parser.add_argument('--jdk', type=Path, default=Path('C:/Program Files/Eclipse Adoptium/jdk-17.0.19.10-hotspot'))
     args = parser.parse_args()
     if args.seconds < 1:

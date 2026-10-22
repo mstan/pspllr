@@ -75,8 +75,38 @@ class NativeRunnerTests(unittest.TestCase):
         result = subprocess.run([str(RUNTIME), '--prx', str(source),
                                  '--output-dir', str(output), '--budget', '100', *extra],
                                 capture_output=True, text=True, check=False)
-        report = json.loads((output / 'last_run_report.json').read_bytes()) if output.exists() else None
+        report_path = output / 'last_run_report.json'
+        report = json.loads(report_path.read_bytes()) if report_path.exists() else None
         return result, report
+
+    def test_stage_exports_linked_bytes_without_executing_guest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result, run_report = self.invoke(root, guest_prx(loop=True), 'staged', '--stage-only')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIsNone(run_report)
+            capsule = json.loads((root / 'staged/capsule.json').read_bytes())
+            self.assertFalse(capsule['executed'])
+            self.assertEqual(capsule['modules'][0]['entry'], '0x08804000')
+            self.assertEqual(len(capsule['host_or_unresolved_function_imports']), 5)
+            for segment in capsule['modules'][0]['segments']:
+                data = (root / 'staged' / segment['file']).read_bytes()
+                self.assertEqual(len(data), segment['size'])
+                self.assertEqual(hashlib.sha256(data).hexdigest(), segment['sha256'])
+            self.assertTrue((root / 'staged/capsule.txt').read_text().startswith('psprecomp-native-capsule 1\n'))
+            original = (root / 'staged/capsule.json').read_bytes()
+            repeated, _ = self.invoke(root, guest_prx(loop=True), 'staged', '--stage-only')
+            self.assertEqual(repeated.returncode, 1)
+            self.assertIn('output directory already exists', repeated.stderr)
+            self.assertEqual((root / 'staged/capsule.json').read_bytes(), original)
+
+    def test_stage_rejects_unresolved_data_before_export(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result, report = self.invoke(root, guest_prx(variables=True), 'staged', '--stage-only')
+            self.assertEqual(result.returncode, 1, result.stderr)
+            self.assertIsNone(report)
+            self.assertFalse((root / 'staged').exists())
 
     def test_guest_allocates_writes_reads_frees_and_returns(self):
         with tempfile.TemporaryDirectory() as directory:

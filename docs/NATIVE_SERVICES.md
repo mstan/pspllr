@@ -122,3 +122,11 @@ With the private PAF and common-util providers, VSH's seven data imports and
 calls, then reaches unsupported lightweight-mutex creation after 170 retired
 instructions. This demonstrates
 linking and initial execution only; VSH entry and XMB acceptance remain open.
+
+The [genuine-provider consumer](NATIVE_VSH_KERNEL_RESULTS.md) now selects that
+same rebuilt Kernel closure instead of attaching the detached prototype.
+PAF, common-util and VSH initializers return zero; a VSH thread then reaches
+an explicit registry stop. Six additional PSP-1000 profile calls match the
+original-firmware reference twice, with a detected wrong-model injection.
+This is partial subsystem evidence, without a native XMB frame or a claim
+that the other donor imports already match their reached contracts.

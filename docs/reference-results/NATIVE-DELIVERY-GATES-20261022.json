@@ -63,7 +63,7 @@
       "owner": "beads-tud.30.14",
       "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order.",
       "evidence": "LWMUTEX-NATIVE-CONTRACT-20261022.json",
-      "remaining": "Reached contention/wake/timeout/callback and module lifecycle; XMB consumer not yet connected to qualified Kernel closure."
+      "remaining": "Shared Kernel closure now executes all three genuine initializers. Reached contention/wake/timeout/callback, interrupt and module lifecycle remain unqualified."
     },
     {
       "id": "D3D12-CANDIDATE",
@@ -91,7 +91,9 @@
       "status": "pending_no_native_frame",
       "owner": "beads-tud.30.15",
       "fresh_runs_required": 3,
-      "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass."
+      "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass.",
+      "initializer_milestone": "PAF/common-util/VSH initializers return zero; VSH thread stops at registry; no native frame",
+      "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json"
     },
     {
       "id": "HLE-PERFORMANCE",

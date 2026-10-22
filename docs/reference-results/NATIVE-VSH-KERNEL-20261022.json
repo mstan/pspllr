@@ -1,0 +1,366 @@
+{
+  "schema": "psprecomp.native-vsh-kernel.qualification.v1",
+  "date": "2026-10-22",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "initializers_returned_profile_calls_matched_registry_stop_no_xmb_frame",
+  "boundary_version": "psp1000-vsh-profile-v1",
+  "raw_evidence_root": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022",
+  "plan": "PLAN.md",
+  "reproduction": "tools/native_vsh/README.md",
+  "firmware_image_and_build_identity": {
+    "input_profile_sha256": "30d6e9b6737af1f6002ed4b1cbb17211178475ac56b73721ea85878798026099",
+    "nand_ipl_sha256": "4b9d860246dbcb9b3e14034a4ca5c4d629dfbf2bad8cf5f8512fbdf9b01e542f",
+    "flash1_inputs": [
+      {
+        "path": "config.me",
+        "sha256": "aaa66ec6448eea62292c2e9a0e1c7ed3e49f582b83084a1371ec5d715b972dee"
+      },
+      {
+        "path": "config.se",
+        "sha256": "f0f75fc46bcbd4c4359daf9275508802bc5ac5d3a42f50ab0487946a3176060f"
+      },
+      {
+        "path": "dic\\atokl0.dat",
+        "sha256": "f8b307da99a765b0626ef435ab95b5895dd037013d711821884df0c5cac05c62"
+      },
+      {
+        "path": "net\\http\\auth.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "net\\http\\cookie.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "registry\\system.dreg",
+        "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+      },
+      {
+        "path": "registry\\system.ireg",
+        "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+      },
+      {
+        "path": "updater\\u.log",
+        "sha256": "508e321a50c519103d7a1ef0866e15dc8162b6d10d21a20833641fc3b7b1fb72"
+      },
+      {
+        "path": "vsh\\theme\\custom_theme.dat",
+        "sha256": "e02560dd619bf1a162cc9942ad7a3ddc59d64e8fd6c9077069338f3bb5c0509a"
+      },
+      {
+        "path": "vsh\\theme\\wallpaper.bmp",
+        "sha256": "e70829a5f2d16a784403f2bf03d5059e87691305f2135c00886abab4a9b1d44a"
+      },
+      {
+        "path": "vsh.me",
+        "sha256": "4935f53f286d8999ebb83820355b15e75e951b20dd05ef09edc098ccbbc4a723"
+      }
+    ],
+    "settings_sha256": "366f125c41f6332215eefcad3e2bffad74cd39f2212f873140a647de0793473b",
+    "compiler_rules_sha256": "1d8fd3acaf6f8928ed8fad2a5741341c0712be09c4639cb49c47ce4bc2a99b83"
+  },
+  "shared_ancestry": "Original firmware/user-library code executes in the external reference. Native code adapts the retained MIT Kernel boundary; no host reference LwMutexManager implementation is called or copied.",
+  "actual_lle_execution_and_substitution_scope": {
+    "reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "base_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "boot_helpers": "same disclosed qualified reference input/boot-helper scope as JPCSP_ORACLE.md; no tested host syscall or emulator instruction permitted",
+    "tested_execution": "original live named exports at vsh_module.module_start, actual Processor.step fetches including delay slots",
+    "bounded_counterpart": "maintained Java observer compiled separately; no reference emulator or firmware bytes link native/strict targets",
+    "kernel_range": "0x08000000..0x08400000 for all tested instruction fetches"
+  },
+  "supported_input_and_legal_start_state": {
+    "model": "PSP-1000",
+    "caller_level": 4,
+    "caller": "actual scheduled VSH thread",
+    "sdk_version": "0x06060110",
+    "compiler_version": "0x00030306",
+    "pointers": "legal caller stack and export inputs",
+    "asynchronous_work": "none pending in compared fixture",
+    "prior_sdk_state": "unknown; native readback explicitly unsupported before guest write"
+  },
+  "profile_runs": [
+    {
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\reference-vsh-profile-05",
+      "reference_sha256": "e24ad5c45111c08c47cd9e31d54a522ab905470df7ff6055b56537ea7c061660",
+      "reference_receipt_sha256": "c453aea9019b87af43f2a343dbc12b494286d7950965e3a9db97456188784bf7",
+      "reference_calls": 41,
+      "reference_instructions": 22229,
+      "profile_calls": [
+        {
+          "case": "vsh.caller_user_level",
+          "nid": "0xf6427665",
+          "result": "0x00000004",
+          "instructions": 28,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.get_model",
+          "nid": "0x21c243fe",
+          "result": "0x00000000",
+          "instructions": 50,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "profile.total_mem_size",
+          "nid": "0xacbd88ca",
+          "result": "0x01800000",
+          "instructions": 38,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.sdk.set",
+          "nid": "0x358ca1bb",
+          "result": "0x00000000",
+          "instructions": 21,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.sdk.get",
+          "nid": "0xfc114573",
+          "result": "0x06060110",
+          "instructions": 9,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.compiler.set",
+          "nid": "0xf77d77cb",
+          "result": "0x00000000",
+          "instructions": 8,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        }
+      ],
+      "profile_instructions": 154,
+      "native_directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\profile-pair-03",
+      "native_sha256": "7e05dd909fad56da257d7b212e07fdfd1ab38f2ac2901339609271e7a9bd6830",
+      "comparison_sha256": "d04c4655d563dc6cb77cfb275c0a001fd45396f87c3d4d084fa7abdeed3d75d5",
+      "matched": true,
+      "negative_sha256": "0d53a02164dab2183beb315a3b58ac69ff67c1fa7b69a37e537b237a400aec60",
+      "detected_injected_mismatch": [
+        {
+          "case": "vsh.get_model",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x00000001"
+        }
+      ],
+      "native_build_receipt_sha256": "8c82ab1b33b9d2ddbdfe9198168cae0519fb1e2a54daf8a2688e005189861122"
+    },
+    {
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\reference-vsh-profile-06",
+      "reference_sha256": "aaaf17f87b2cba2d57b3f8aebbb3654775c1be5238a13d814247c310c0d565bf",
+      "reference_receipt_sha256": "64fbf43939891ff3a85f05c2c6ae436fa856287ba0e3143dd0048b5ba55f0ba5",
+      "reference_calls": 41,
+      "reference_instructions": 22213,
+      "profile_calls": [
+        {
+          "case": "vsh.caller_user_level",
+          "nid": "0xf6427665",
+          "result": "0x00000004",
+          "instructions": 28,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.get_model",
+          "nid": "0x21c243fe",
+          "result": "0x00000000",
+          "instructions": 50,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "profile.total_mem_size",
+          "nid": "0xacbd88ca",
+          "result": "0x01800000",
+          "instructions": 38,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.sdk.set",
+          "nid": "0x358ca1bb",
+          "result": "0x00000000",
+          "instructions": 21,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.sdk.get",
+          "nid": "0xfc114573",
+          "result": "0x06060110",
+          "instructions": 9,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        },
+        {
+          "case": "vsh.compiler.set",
+          "nid": "0xf77d77cb",
+          "result": "0x00000000",
+          "instructions": 8,
+          "callee_saved_preserved": true,
+          "interrupt_state_preserved": true,
+          "continuation": "0x0badf00c"
+        }
+      ],
+      "profile_instructions": 154,
+      "native_directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\profile-pair-04",
+      "native_sha256": "7e05dd909fad56da257d7b212e07fdfd1ab38f2ac2901339609271e7a9bd6830",
+      "comparison_sha256": "79611ba6a16cd0045a8f86a359aa2cf6525a1dd3773604b04393b91dd3d80f65",
+      "matched": true,
+      "negative_sha256": "b0e2a8fc6ab8ca06225e1d3f29cc685fe297b62f5fc4e75da68f3956d7304073",
+      "detected_injected_mismatch": [
+        {
+          "case": "vsh.get_model",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x00000001"
+        }
+      ],
+      "native_build_receipt_sha256": "9d2afc698052c4e41e0dea4ef871f47b2a12fabf22ce72f45e89d422adc77b66"
+    }
+  ],
+  "owned_consumers": [
+    {
+      "name": "scePaf_Module",
+      "source_sha256": "699413b667199732af0b3cc2379ea65df0c4e2daa7727c6d1bbb757df0160417"
+    },
+    {
+      "name": "sceVshCommonUtil_Module",
+      "source_sha256": "774b524d14f1816a5c536db34df80a55310cf100f3cc83e00dd61b18893fd843"
+    },
+    {
+      "name": "vsh_module",
+      "source_sha256": "dd283103f78db14a8bd08c8aa03ecc01807850baed54fb77b3c38ba7ffff712f"
+    }
+  ],
+  "capsule": {
+    "sha256": "4195976c76c71812ef74ddd3cd2c66158a2237fad19c54b4ce8a8a87ba6cbea7",
+    "resolved_symbols": 292,
+    "host_or_unresolved_function_imports": 388,
+    "executed": false
+  },
+  "native_domain": {
+    "implementation": "retained MIT donor Kernel with authored reached extensions",
+    "dispatch": "Runtime.invoke_import",
+    "authority": "one Kernel allocator/UID/scheduler, Runtime and GuestMemory",
+    "initial_thread_attribute": "0xc0000000",
+    "memory_prototype": "separate NativeServices implementation is not attached",
+    "header_consistency": "all 18 native host objects rebuilt against one derived header",
+    "family_receipt_sha256": "7c272e6a55ac764487ab2608cc365a9911922476dd12ba0fe27df54c2ca587af",
+    "provider_interpreter": "file-backed executable ranges only, includes delay-slot observer",
+    "profile_sources": {
+      "tools\\native_kernel\\build_family.py": "8714c8a78e58a6c199a14416831a8f7db5b801c3c754109c749b2245cfdbb65d",
+      "tools\\native_kernel\\provider_memory.cpp": "0ad9bfdcd59a3c73b54b1e68d800776ba9dda4aa0de224186ead77cb7093e7f9",
+      "tools\\native_vsh\\profile.hpp": "0476a514e62a71451833e31861a0af86d935e23787e9d5aeee5dc9bb42ee91af",
+      "tools\\native_vsh\\profile_contract.cpp": "62acb1aab492677215c2e9319b932a31535d0554c721a3a6731581dee6910d16"
+    }
+  },
+  "normalization_and_tolerances": {
+    "profile_returns": "exact",
+    "sdk_state": "setter/getter visible roundtrip exact; prior reset state not assumed",
+    "abi": "sp, gp, fp, s0-s7 and K1 preserved; exact continuation",
+    "memory": "no profile output buffers or ownership; private compiler/SDK storage and callee stack representations may differ",
+    "callbacks_completion_wait_time": "no callbacks, waits or async completions in legal compared starting state; no timing approximation admitted by these scalar calls",
+    "instructions": "private instruction histories/counts may differ"
+  },
+  "consumers": [
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\consumer-07",
+      "report_sha256": "516d10b3f93ff8b5e4d069f0b18e189b29e547970007c2a7b1f53c2cb1a57a1a",
+      "build_receipt_sha256": "7017cf2e5b39873cafda09aa13364b8fb80ec683100c667485e353e03f400b16",
+      "binary_sha256": "7d74e29c11466dd3722b1d9f5f98cf24aae92d8b7209b719b5ff2bf5b7d1e478",
+      "module_results": [
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "instruction_fetches": 8650,
+      "stop": "[native-donor] unsupported import sceReg::0x92E41280",
+      "exit_code": 2,
+      "native_xmb_frame": false
+    },
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\consumer-08",
+      "report_sha256": "335676d67e485de40052332fdf4b5096719587e6c7089c13c112339b55ff6ddc",
+      "build_receipt_sha256": "be5e8f5fd9ca0ecda1062a18b9d0856c3c0e0e44b8d60f2e4f66bd82a29bdfd4",
+      "binary_sha256": "17311f65595383fec72eea43a2ad3a6cccbbfe99c29debd8bb67dbca03a6a50b",
+      "module_results": [
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "instruction_fetches": 8650,
+      "stop": "[native-donor] unsupported import sceReg::0x92E41280",
+      "exit_code": 2,
+      "native_xmb_frame": false
+    }
+  ],
+  "regressions": {
+    "allocator_35_calls_7_payloads": {
+      "matched": true,
+      "differences": [],
+      "negative_rejected": true,
+      "negative_differences": [
+        {
+          "case": "invalid.head",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800200cb"
+        }
+      ]
+    },
+    "lwmutex_15_calls_14_workareas": {
+      "matched": true,
+      "differences": [],
+      "reference_sha256": "a7eb0232ab324c160b9ab6dfa443b7642d9839418dc48915acfb7d22d7d3e181",
+      "native_sha256": "f8d3a9de063a603cad189524566b6cdbdda3b961fe65dc163d69ce7d8a12dab1"
+    },
+    "lwmutex_negative": {
+      "matched": false,
+      "differences": [
+        {
+          "case": "plain.unlock",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800201cc"
+        }
+      ],
+      "reference_sha256": "a7eb0232ab324c160b9ab6dfa443b7642d9839418dc48915acfb7d22d7d3e181",
+      "native_sha256": "c310666f12b77f090d16b8fcc4ea69a4691029b15db8137907a5ee2006d2857b"
+    }
+  },
+  "rejected_exploration": {
+    "directory": "G:\\Temp\\Codex\\psprecomp\\vsh-kernel-20261022\\reference-vsh-profile-02",
+    "sha256": "2c61863511fa05f66e6e8e6a1711d6abfa9bd532e615f6610c32afcb71aaf637",
+    "result": "incompatible SDK version 0x01050010 entered original firmware assertion loop; bounded instruction budget exhausted",
+    "qualification": "not passed, not a supported version input"
+  },
+  "remaining": [
+    "native XMB pixels and interaction in three fresh runs",
+    "registry and subsequent reached providers",
+    "priority-attribute lightweight mutex case, contention/wakeup/timeouts/callbacks",
+    "interrupt masking and deferred delivery",
+    "other previously implemented donor imports need reached comparisons",
+    "renderer, input, media and original-cadence performance"
+  ]
+}

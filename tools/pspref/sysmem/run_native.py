@@ -74,9 +74,21 @@ def run(args: argparse.Namespace) -> dict:
     spec.loader.exec_module(builder)
     manifest = builder.require_manifest(args.candidate)
     inputs = builder.validate_link_inputs(args.link_inputs, args.candidate, manifest)
+    family = None
+    if args.family_build:
+        if args.correct_allocator:
+            raise ValueError('Family closure already includes its allocator implementation')
+        family = json.loads(args.family_build.read_bytes())
+        if family['schema'] != 'native-kernel-family-build.v1' or Path(family['candidate']).resolve() != args.candidate.resolve():
+            raise ValueError('Kernel family candidate/schema mismatch')
+        for item in family['sources'] + family['objects']:
+            if digest(Path(item['path'])) != item['sha256']:
+                raise ValueError('Kernel family artifact changed')
     objects = []
     records = []
     for entry in inputs['artifacts']:
+        if family and entry['role'] not in ('archive:core', 'archive:at3'):
+            continue
         original = args.candidate / entry['path']
         if original.stat().st_size != entry['size'] or digest(original) != entry['sha256']:
             raise ValueError(f'Frozen artifact changed: {entry["role"]}')
@@ -86,16 +98,19 @@ def run(args: argparse.Namespace) -> dict:
             raise ValueError('Staged artifact changed')
         objects.append(target)
         records.append({'role': entry['role'], 'sha256': entry['sha256'], 'path': str(target)})
+    if family:
+        objects = [Path(item['path']) for item in family['objects']] + objects
     source = Path(__file__).with_name('native_dispatcher.cpp')
     snapshot = output / source.name
     shutil.copyfile(source, snapshot)
     reference = json.loads(args.reference.read_bytes())
     write(output / 'fixture.txt', fixture(reference))
     overlay = args.candidate / 'overlay/PSPRecomp'
+    host_include = Path(family['header']).parent if family else overlay / 'profiles/web/host'
     cflags = shlex.split(wsl(['/usr/bin/pkg-config', '--cflags', 'sdl2'], 'pkg-cflags').stdout.decode())
     libraries = shlex.split(wsl(['/usr/bin/pkg-config', '--libs', 'sdl2'], 'pkg-libs').stdout.decode())
     compile_command = ['/usr/bin/c++', '-O2', '-std=c++20', '-Wall', '-Wextra',
-                       '-I' + linux(overlay / 'include'), '-I' + linux(overlay / 'profiles/web/host'),
+                       '-I' + linux(overlay / 'include'), '-I' + linux(host_include),
                        *cflags, '-c', linux(snapshot), '-o', linux(output / 'native_dispatcher.o')]
     wsl(compile_command, 'compile')
     correction = None
@@ -132,6 +147,8 @@ def run(args: argparse.Namespace) -> dict:
                'correction': correction, 'injected_execute_command': injected_command,
                'injected_sha256': digest(output / 'injected-native.json'),
                'binary_sha256': digest(output / 'native-dispatcher')}
+    if family:
+        receipt['family_build'] = {'path': str(args.family_build), 'sha256': digest(args.family_build)}
     write(output / 'receipt.json', json.dumps(receipt, indent=2) + '\n')
     return receipt
 
@@ -143,6 +160,7 @@ def main() -> None:
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--correct-allocator', action='store_true')
+    parser.add_argument('--family-build', type=Path)
     args = parser.parse_args()
     receipt = run(args)
     print(json.dumps({'native_sha256': receipt['native_sha256'], 'output': str(args.output)}))

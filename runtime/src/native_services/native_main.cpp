@@ -65,6 +65,7 @@ struct Options {
   std::uint32_t heap = 0x09000000U;
   std::uint32_t heap_size = 0x00f00000U;
   std::uint32_t budget = 1000000U;
+  bool stage_only{};
   std::vector<std::pair<std::string, std::uint32_t>> modules;
 };
 
@@ -72,6 +73,7 @@ Options parse(int argc, char** argv) {
   Options options;
   for (int index = 1; index < argc; ++index) {
     const std::string key(argv[index]);
+    if (key == "--stage-only") { options.stage_only = true; continue; }
     if (index + 1 == argc) throw std::runtime_error("missing option value: " + key);
     const std::string value(argv[++index]);
     if (key == "--prx") options.prx = value;
@@ -102,6 +104,70 @@ struct Import {
   std::string library;
   std::uint32_t nid{};
 };
+
+int export_capsule(const Options& options,
+                   const std::vector<pn::NativeModuleInput>& modules,
+                   const std::map<std::uint32_t, Import>& imports,
+                   const pn::NativeModuleLinkResult& linked) {
+  if (!linked.committed || !linked.errors.empty()) {
+    throw std::runtime_error("cannot export a rejected module link");
+  }
+  std::filesystem::create_directories(options.output);
+  std::ofstream manifest(options.output / "capsule.txt", std::ios::binary);
+  std::ofstream report(options.output / "capsule.json", std::ios::binary);
+  if (!manifest || !report) throw std::runtime_error("cannot create staging capsule");
+  manifest << "psprecomp-native-capsule 1\n";
+  report << "{\"schema\":\"psprecomp.native-capsule.v1\",\"executed\":false,"
+         << "\"resolved_imports\":" << linked.resolved.size() << ",\"modules\":[";
+  for (std::size_t index = 0; index < modules.size(); ++index) {
+    const auto& module = modules[index];
+    const auto& image = *module.image;
+    const auto name = image.module_info.has_value() ? image.module_info->name : module.identity;
+    const auto gp = image.module_info.has_value() ? image.module_info->global_pointer : 0U;
+    manifest << "module " << index << ' ' << hex(image.entry) << ' ' << hex(gp)
+             << ' ' << std::quoted(name) << '\n';
+    if (index != 0U) report << ',';
+    report << "{\"name\":" << json(name) << ",\"source_sha256\":" << json(module.identity)
+           << ",\"entry\":" << json(hex(image.entry)) << ",\"gp\":" << json(hex(gp))
+           << ",\"segments\":[";
+    for (std::size_t part = 0; part < image.segments.size(); ++part) {
+      const auto& segment = image.segments[part];
+      if (image.memory || segment.attached_size != 0U || segment.bytes.size() != segment.size()) {
+        throw std::runtime_error("capsule requires offline authoritative segment bytes");
+      }
+      const auto filename = "segment-" + std::to_string(index) + "-" + std::to_string(part) + ".bin";
+      std::ofstream bytes(options.output / filename, std::ios::binary);
+      bytes.write(reinterpret_cast<const char*>(segment.bytes.data()),
+                  static_cast<std::streamsize>(segment.bytes.size()));
+      bytes.flush();
+      if (!bytes) throw std::runtime_error("cannot write capsule segment");
+      manifest << "segment " << index << ' ' << hex(segment.runtime_address) << ' '
+               << segment.size() << ' ' << segment.file_size << ' ' << segment.flags
+               << ' ' << std::quoted(filename) << '\n';
+      if (part != 0U) report << ',';
+      report << "{\"file\":" << json(filename) << ",\"address\":" << json(hex(segment.runtime_address))
+             << ",\"size\":" << segment.size() << ",\"file_size\":" << segment.file_size
+             << ",\"flags\":" << segment.flags << ",\"sha256\":"
+             << json(psprecomp::crypto::sha256(segment.bytes).lower_hex()) << '}';
+    }
+    report << "]}";
+  }
+  report << "],\"host_or_unresolved_function_imports\":[";
+  bool first = true;
+  for (const auto& [address, imported] : imports) {
+    manifest << "import " << hex(address) << ' ' << std::quoted(imported.library)
+             << ' ' << hex(imported.nid) << '\n';
+    if (!first) report << ',';
+    first = false;
+    report << "{\"address\":" << json(hex(address)) << ",\"library\":" << json(imported.library)
+           << ",\"nid\":" << json(hex(imported.nid)) << '}';
+  }
+  report << "]}\n";
+  manifest.flush();
+  report.flush();
+  if (!manifest || !report) throw std::runtime_error("cannot finish staging capsule");
+  return 0;
+}
 
 int run(const Options& options) {
   if (std::filesystem::file_size(options.prx) > 32U * 1024U * 1024U) {
@@ -187,6 +253,10 @@ int run(const Options& options) {
                            << ",\"nid\":" << json(hex(nid)) << '}';
     }
   }
+  }
+  if (options.stage_only) {
+    if (variable_count != 0U) throw std::runtime_error("cannot stage unresolved variable imports");
+    return export_capsule(options, modules, imports, linked);
   }
   const auto profile = psprecomp::machine::MachineProfile::locked_01g_661(0U);
   auto memory = std::make_shared<psprecomp::memory::MachineMemory>(profile);

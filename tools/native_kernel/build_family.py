@@ -38,8 +38,27 @@ def derive_header(original: str) -> str:
     void sceKernelTryLockLwMutex(Ctx &ctx);
     void sceKernelLockLwMutex(Ctx &ctx);
     void sceKernelUnlockLwMutex(Ctx &ctx);
+    void sceKernelTotalMemSize(Ctx &ctx);
+    void sceKernelSetCompiledSdkVersion660(Ctx &ctx);
+    void sceKernelGetCompiledSdkVersion(Ctx &ctx);
+    void sceKernelSetCompilerVersion(Ctx &ctx);
+    std::uint32_t compiled_sdk_version_{}, compiler_version_{};
+    bool compiled_sdk_known_{}, compiler_version_known_{};
     std::uint32_t try_lwmutex(std::uint32_t area, std::int32_t count);
 '''
+    original = replace_once(original, '    explicit Kernel(psprecomp::Runtime &runtime);',
+        '''    explicit Kernel(psprecomp::Runtime &runtime);
+    // PSP thread attributes distinguish kernel, VSH, USB/WLAN and user callers.
+    [[nodiscard]] unsigned current_user_level() const noexcept {
+        const auto found = threads_.find(current_uid_);
+        if (found == threads_.end()) return 0;
+        const auto role = found->second.attr & 0xE0000000u;
+        return role == 0xC0000000u ? 4u : role == 0xA0000000u ? 2u :
+               (role & 0x80000000u) != 0 ? 1u : 8u;
+    }''')
+    original = replace_once(original,
+        'void boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path);',
+        'void boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path, std::uint32_t attr = 0);')
     return replace_once(original, '    std::string halt_reason_;\n', '    std::string halt_reason_;\n' + declarations)
 
 
@@ -50,9 +69,19 @@ def derive_source(original: str) -> str:
     hle("Kernel_Library", 0xDC692EE3u, "sceKernelTryLockLwMutex", &Kernel::sceKernelTryLockLwMutex);
     hle("Kernel_Library", 0xBEA46419u, "sceKernelLockLwMutex", &Kernel::sceKernelLockLwMutex);
     hle("Kernel_Library", 0x15B6446Bu, "sceKernelUnlockLwMutex", &Kernel::sceKernelUnlockLwMutex);
+    hle("SysMemUserForUser", 0xACBD88CAu, "sceKernelTotalMemSize", &Kernel::sceKernelTotalMemSize);
+    hle("SysMemUserForUser", 0x358CA1BBu, "sceKernelSetCompiledSdkVersion660", &Kernel::sceKernelSetCompiledSdkVersion660);
+    hle("SysMemUserForUser", 0xFC114573u, "sceKernelGetCompiledSdkVersion", &Kernel::sceKernelGetCompiledSdkVersion);
+    hle("SysMemUserForUser", 0xB4F00CB5u, "sceKernelGetCompiledSdkVersion660", &Kernel::sceKernelGetCompiledSdkVersion);
 '''
-    return replace_once(corrected_source(original), '    const char *tm = "ThreadManForUser";\n',
+    text = replace_once(corrected_source(original), '    const char *tm = "ThreadManForUser";\n',
                         '    const char *tm = "ThreadManForUser";\n' + registrations)
+    text = replace_once(text, 'hle(sm, 0xF77D77CBu, "sceKernelSetCompilerVersion", &Kernel::return_zero);',
+                        'hle(sm, 0xF77D77CBu, "sceKernelSetCompilerVersion", &Kernel::sceKernelSetCompilerVersion);')
+    text = replace_once(text,
+        'void Kernel::boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path) {',
+        'void Kernel::boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path, std::uint32_t attr) {')
+    return replace_once(text, '    t.name = "pspweb_loader";\n', '    t.name = "pspweb_loader";\n    t.attr = attr;\n')
 
 
 def validate_frozen_sources(candidate: Path, manifest: dict) -> dict[str, str]:
@@ -110,6 +139,9 @@ def main() -> None:
     extra = Path(__file__).with_name('lwmutex.cpp')
     shutil.copyfile(extra, host / extra.name)
     source_records.append({'path': str(host / extra.name), 'sha256': digest(extra), 'authored_source': str(extra)})
+    provider_memory = Path(__file__).with_name('provider_memory.cpp')
+    shutil.copyfile(provider_memory, host / provider_memory.name)
+    source_records.append({'path': str(host / provider_memory.name), 'sha256': digest(provider_memory), 'authored_source': str(provider_memory)})
     cflags = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--cflags', 'sdl2'], capture=True).stdout)
     overlay = args.candidate / 'overlay/PSPRecomp'
     flags = ['/usr/bin/c++', '-O3', '-DNDEBUG', '-std=c++20', '-Wall', '-Wextra',
@@ -117,7 +149,7 @@ def main() -> None:
              '-I' + builder.wsl_path(overlay / 'profiles/web/third_party/at3_standalone'), *cflags]
     object_records = []
     commands = []
-    for name in (*builder.HOST_OBJECT_NAMES, 'lwmutex.cpp.o'):
+    for name in (*builder.HOST_OBJECT_NAMES, 'lwmutex.cpp.o', 'provider_memory.cpp.o'):
         source = host / name[:-2]
         target = objects / name
         command = [*flags, '-c', builder.wsl_path(source), '-o', builder.wsl_path(target)]
@@ -134,7 +166,7 @@ def main() -> None:
                'sources': source_records, 'objects': object_records, 'compile_commands': commands,
                'linux_environment': builder.wsl_environment(),
                'qualification': 'build only; allocator and lightweight mutex comparison still required',
-               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra)}}
+               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra, provider_memory)}}
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 
