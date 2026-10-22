@@ -21,12 +21,18 @@ vblanks/flips, input calls, and PCM queue statistics. Guarded donor stops are
 reported as stops and are not converted into success.
 
 The build imports the frozen candidate's host objects and archives and compiles
-only `player_main.cpp`. No generated units are rebuilt. Example commands from
+`player_main.cpp` plus the actual Kernel with the qualified allocator correction.
+The correction fixes unknown/freed block-head lookup and aligned placement;
+its source/object hashes are included in the build receipt. See the runnable
+[paired contract](../pspref/sysmem/README.md). No generated units are rebuilt. Example commands from
 PowerShell (use a private research output directory):
 
 ```powershell
 $candidate = 'F:\Projects\psprecomp\research\donor-gow-20261020\native-donor-candidate'
 $out = 'F:\Projects\psprecomp\research\native-player-20261020\build'
+$env:TEMP = 'G:\Temp\Codex\psprecomp\native-player\tmp'
+$env:TMP = $env:TEMP
+$env:PSPRECOMP_WSL_SCRATCH = 'G:\Temp\Codex\psprecomp\native-player'
 $module = 'F:\Projects\psprecomp\research\donor-gow-20261020\root\EBOOT.BIN'
 $disc = 'F:\Projects\psprecomp\research\donor-gow-20261020\disc'
 $ms = 'F:\Projects\psprecomp\research\donor-gow-20261020\ms0'
@@ -61,8 +67,8 @@ menu-only build can still use the original renderer without either receipt.
 The WSL link cache is immutable and content-addressed. Existing entries are
 hash-checked and reused; new entries are copied through a unique temporary
 file and atomically published, so a concurrent link cannot consume a partial
-archive. The compile object and linker output also stay in a unique WSL ext4
-workspace; the verified executable is published to an ext4 execution cache
+archive. The compile object and linker output also stay in a unique F:/G:
+workspace; the verified executable is published to the same drive's execution cache
 and streamed to the private Windows proof directory. Corrupt cache collisions
 stop the build.
 
@@ -76,7 +82,7 @@ python tools/native_player/freeze_inputs.py `
 
 Pass that receipt to `build` with `--link-inputs`. It binds the candidate
 manifest, donor/framework pins, source closure, and the exact 19 host-object
-and archive digests. The builder uses those digests to select immutable ext4
+and archive digests. The builder uses those digests to select immutable
 cache entries; a missing entry is copied and verified against the receipt.
 Mutable candidate bytes cannot silently replace the selected artifact set.
 

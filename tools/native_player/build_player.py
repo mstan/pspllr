@@ -209,16 +209,32 @@ def wsl_path(path: Path) -> str:
     return text
 
 
+def wsl_scratch_root() -> Path:
+    root = Path(os.environ.get("PSPRECOMP_WSL_SCRATCH", "G:/Temp/Codex/psprecomp/native-player")).resolve()
+    if root.drive.upper() not in {"F:", "G:"}:
+        raise SystemExit("PSPRECOMP_WSL_SCRATCH must resolve to F: or G: storage")
+    for relative in ("tmp", "home", "cache"):
+        (root / relative).mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def wsl_environment() -> dict[str, str]:
+    root = wsl_scratch_root()
+    return {"TMPDIR": wsl_path(root / "tmp"), "TMP": wsl_path(root / "tmp"),
+            "TEMP": wsl_path(root / "tmp"), "HOME": wsl_path(root / "home"),
+            "XDG_CACHE_HOME": wsl_path(root / "cache"), "CCACHE_DISABLE": "1",
+            "MESA_SHADER_CACHE_DISABLE": "true", "__GL_SHADER_DISK_CACHE": "0"}
+
+
 def run_wsl(args: list[str], *, cwd: Path | None = None, env: dict[str, str] | None = None,
             unset: Iterable[str] = (), capture: bool = False,
             check: bool = True) -> subprocess.CompletedProcess[str]:
-    command = ["wsl.exe"]
+    command = [r"C:\Windows\System32\wsl.exe"]
     if cwd is not None:
         command += ["--cd", wsl_path(cwd)]
     command += ["--exec"]
-    if env or tuple(unset):
-        command += ["env"] + [item for key in unset for item in ("-u", key)]
-        command += [f"{key}={value}" for key, value in (env or {}).items()]
+    command += ["/usr/bin/env"] + [item for key in unset for item in ("-u", key)]
+    command += [f"{key}={value}" for key, value in (wsl_environment() | (env or {})).items()]
     command += args
     return subprocess.run(command, check=check, text=True,
                           capture_output=capture, encoding="utf-8", errors="replace")
@@ -438,7 +454,9 @@ def _run_batched_stage(entries: list[dict[str, str | int | None]]) -> list[dict[
     request = json.dumps({"entries": entries}, separators=(",", ":")).encode("utf-8")
     try:
         result = subprocess.run(
-            ["wsl.exe", "--exec", "/usr/bin/python3", "-c", _BATCH_STAGE_SCRIPT],
+            [r"C:\Windows\System32\wsl.exe", "--exec", "/usr/bin/env",
+             *[f"{key}={value}" for key, value in wsl_environment().items()],
+             "/usr/bin/python3", "-c", _BATCH_STAGE_SCRIPT],
             input=request,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -518,7 +536,7 @@ def stage_link_inputs(
             raise SystemExit("link-input size snapshot length mismatch")
     expected = [(artifact_name(path), digest.lower())
                 for path, digest in zip(paths, snapshot)]
-    stage = "/tmp/native-player-link-artifacts-v1"
+    stage = wsl_path(wsl_scratch_root() / "native-player-link-artifacts-v1")
     entries = []
     expected_paths = []
     for path, (name, expected_hash), expected_size in zip(paths, expected, sizes):
@@ -569,7 +587,7 @@ def stage_link_inputs(
 
 def publish_wsl_artifact(source: str, expected_hash: str, name: str) -> str:
     """Publish one verified WSL artifact into the immutable execution cache."""
-    root = "/tmp/native-player-executable-v1"
+    root = wsl_path(wsl_scratch_root() / "native-player-executable-v1")
     digest_dir = f"{root}/{expected_hash.lower()}"
     target = f"{digest_dir}/{name}"
     run_wsl(["mkdir", "-p", digest_dir])
@@ -893,6 +911,38 @@ def validate_renderer_build(receipt_path: Path, candidate: Path, repo: Path) -> 
     }
 
 
+def prepare_kernel_correction(candidate: Path, output: Path) -> dict:
+    """Compile the contract correction into the actual selected player kernel."""
+    patch_file = Path(__file__).resolve().parents[1] / "native_kernel/allocator_patch.py"
+    spec = importlib.util.spec_from_file_location("native_allocator_patch", patch_file)
+    patch = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(patch)
+    overlay = candidate / "overlay/PSPRecomp"
+    original = overlay / "profiles/web/host/kernel.cpp"
+    corrected = patch.corrected_source(original.read_text(encoding="utf-8"))
+    expected_source = sha256_bytes(corrected.encode("utf-8"))
+    source = output / ("kernel-contract-" + expected_source + ".cpp")
+    obj = output / ("kernel-contract-" + expected_source + ".o")
+    receipt_path = output / "kernel-contract-build.json"
+    identity = {"original_sha256": sha256(original), "source_sha256": expected_source,
+                "patch_sha256": sha256(patch_file)}
+    if receipt_path.is_file() and source.is_file() and obj.is_file():
+        cached = json.loads(receipt_path.read_text(encoding="utf-8"))
+        if all(cached.get(key) == value for key, value in identity.items()) \
+                and sha256(source) == expected_source and sha256(obj) == cached.get("object_sha256"):
+            return cached
+    source.write_text(corrected, encoding="utf-8", newline="\n")
+    command = ["/usr/bin/c++", "-O3", "-DNDEBUG", "-std=c++20", "-Wall", "-Wextra",
+               "-I" + wsl_path(overlay / "include"), "-I" + wsl_path(overlay / "profiles/web/host"),
+               "-I" + wsl_path(overlay / "profiles/web/third_party/at3_standalone"),
+               *pkg_config("--cflags"), "-c", wsl_path(source), "-o", wsl_path(obj)]
+    run_wsl(command)
+    receipt = {"schema": "native-kernel-contract-build.v1", **identity,
+               "object_path": str(obj), "object_sha256": sha256(obj), "compile_command": command}
+    receipt_path.write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return receipt
+
+
 def build(args: argparse.Namespace) -> str:
     candidate = args.candidate.resolve()
     manifest = require_manifest(candidate)
@@ -925,6 +975,9 @@ def build(args: argparse.Namespace) -> str:
     source_hash = hashlib.sha256(source_bytes).hexdigest()
     output_dir = args.output.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
+    if output_dir.drive.upper() == "C:":
+        raise SystemExit("Native player outputs must reside outside C:")
+    kernel_correction = prepare_kernel_correction(candidate, output_dir)
     object_path = output_dir / "player_main.cpp.o"
     executable = output_dir / "native-player"
     build_started = time.monotonic()
@@ -995,6 +1048,8 @@ def build(args: argparse.Namespace) -> str:
         for item in renderer_artifacts
     })
     receipt_path = output_dir / "build-receipt.json"
+    link_input_hashes[kernel_correction["object_path"]] = kernel_correction["object_sha256"]
+    link_input_sizes[kernel_correction["object_path"]] = Path(kernel_correction["object_path"]).stat().st_size
     if executable.is_file() and receipt_path.is_file():
         try:
             cached = json.loads(receipt_path.read_text(encoding="utf-8"))
@@ -1013,6 +1068,9 @@ def build(args: argparse.Namespace) -> str:
                                          for item in cached_mpeg.get(section, [])
                                          if "path" in item and "sha256" in item})
         cached_renderer = (cached or {}).get("renderer_build") or {}
+        cached_kernel = (cached or {}).get("kernel_correction") or {}
+        if cached_kernel.get("object_path") and cached_kernel.get("object_sha256"):
+            recorded_link_hashes[cached_kernel["object_path"]] = cached_kernel["object_sha256"]
         cached_renderer_object = cached_renderer.get("object")
         if isinstance(cached_renderer_object, dict) \
                 and "path" in cached_renderer_object and "sha256" in cached_renderer_object:
@@ -1053,6 +1111,7 @@ def build(args: argparse.Namespace) -> str:
                 and cached.get("input_stats") == input_stats
                 and mpeg_cache_match
                 and renderer_cache_match
+                and (cached or {}).get("kernel_correction") == kernel_correction
                 and link_receipt_cache_match
                 and recorded_link_hashes == current_link_hashes
                 and cached.get("binary_sha256") == sha256(executable)
@@ -1082,7 +1141,7 @@ def build(args: argparse.Namespace) -> str:
     if renderer_build is not None:
         compile_command += ["-DPSPRECOMP_NATIVE_RENDERER=1",
                             "-I" + wsl_path(repo / "tools" / "native_renderer")]
-    build_workspace = f"/tmp/native-player-build-v1-{uuid.uuid4().hex}"
+    build_workspace = wsl_path(wsl_scratch_root() / ("native-player-build-v1-" + uuid.uuid4().hex))
     linux_object_path = f"{build_workspace}/player_main.cpp.o"
     linux_executable = f"{build_workspace}/native-player"
     run_wsl(["mkdir", "-p", build_workspace])
@@ -1110,6 +1169,8 @@ def build(args: argparse.Namespace) -> str:
             for path in link_host_objects
         ]
     link_inputs = link_host_objects + [generated_archive, core_archive, at3_archive] + link_libraries
+    link_inputs = [kernel_correction["object_path"] if artifact_name(path) == "kernel.cpp.o" else path
+                   for path in link_inputs]
     stage, staged_inputs, staged_input_records = stage_link_inputs(
         link_inputs, link_input_hashes, link_input_sizes)
     mark_phase("stage_inputs")
@@ -1132,7 +1193,9 @@ def build(args: argparse.Namespace) -> str:
         "schema": "native-player-build-receipt.v1",
         "title": args.title,
         "expected_module_sha256": args.expected_elf_sha256.upper(),
-        "compile_only": [source.name],
+        "compile_only": [source.name, "kernel.cpp (allocator contract correction)"],
+        "kernel_correction": kernel_correction,
+        "linux_environment": wsl_environment(),
         "donor_manifest": str(candidate / "candidate-manifest.json"),
         "donor_commit": manifest["donor"]["commit"],
         "framework_commit": manifest["framework"]["observed_commit"],

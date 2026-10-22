@@ -15,6 +15,11 @@ relicense the rest of the repository or qualify a release package.
   exact configuration and local artifacts are retained privately. This notice
   alone does not satisfy source delivery, replacement or static-relinking
   requirements for a future release; see [the qualification](../NATIVE_VIDEO.md).
+- [GNU GPL 3](GPL-3.0.txt): the developer-only original-firmware reference
+  driver is GPL-3.0-or-later. Its isolated overlay targets the separately
+  built reference at source revision `cd20cf312b358b4260f26f6754f9c62926c70ba6`;
+  upstream source notices remain in the private derived files. This reference
+  is not linked into either runtime. See the [paired fixture](../../tools/pspref/sysmem/README.md).
 
 The donor's separate ATRAC dependency has its own LGPL notice and retained
 source; it is hashed in the donor receipt. No private game-generated source,

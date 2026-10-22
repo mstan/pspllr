@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -39,7 +40,14 @@ def shell_command(argv: Iterable[str]) -> str:
 
 
 def run_wsl(argv: list[str]) -> subprocess.CompletedProcess[str]:
-    command = ["wsl.exe", "--exec", *argv]
+    scratch = Path(os.environ.get("PSPRECOMP_WSL_SCRATCH", "G:/Temp/Codex/psprecomp/native-mpeg")).resolve()
+    if scratch.drive.upper() not in {"F:", "G:"}:
+        raise SystemExit("PSPRECOMP_WSL_SCRATCH must resolve to F: or G:")
+    for directory in ("tmp", "home", "cache"):
+        (scratch / directory).mkdir(parents=True, exist_ok=True)
+    command = [r"C:\Windows\System32\wsl.exe", "--exec", "/usr/bin/env",
+               "TMPDIR=" + wsl_path(scratch / "tmp"), "HOME=" + wsl_path(scratch / "home"),
+               "XDG_CACHE_HOME=" + wsl_path(scratch / "cache"), "CCACHE_DISABLE=1", *argv]
     try:
         return subprocess.run(command, check=True, text=True, capture_output=True)
     except subprocess.CalledProcessError as error:
@@ -95,7 +103,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worktree", type=Path, default=worktree)
     parser.add_argument("--overlay-root", type=Path, default=default_overlay)
-    parser.add_argument("--ffmpeg-prefix", default="/tmp/native-avc-20261020/prefix-min")
+    parser.add_argument("--ffmpeg-prefix", required=True)
     parser.add_argument("--output-dir", type=Path, default=default_output)
     parser.add_argument("--receipt", type=Path)
     return parser.parse_args()
@@ -107,6 +115,8 @@ def main() -> int:
     output_dir = args.output_dir.resolve()
     receipt_path = (args.receipt or output_dir / "native-mpeg-launcher-build.v1.json").resolve()
     overlay = args.overlay_root.resolve()
+    if output_dir.drive.upper() not in {"F:", "G:"} or not args.ffmpeg_prefix.startswith(("/mnt/f/", "/mnt/g/")):
+        raise SystemExit("Frontend outputs and codec prefix must use F:/G: storage")
 
     # Build artifacts and receipts must remain in the research/output area;
     # never let this helper write into the source worktree.

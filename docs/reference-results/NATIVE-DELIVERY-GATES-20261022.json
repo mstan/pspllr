@@ -37,15 +37,19 @@
   "gates": [
     {
       "id": "LLE-SCAFFOLD",
-      "status": "pending_for_first_allocator_case",
+      "status": "passed_for_bounded_sysmem_partition2_lifetime",
       "owner": "beads-tud.30.11",
-      "acceptance": "Runnable bounded original-firmware/LLE operation and relevant dependencies, without requiring full PSPRecomp OS boot. Preserve the executable reference; disclose substitutions/shared ancestry. No throughput gate."
+      "acceptance": "Runnable bounded original-firmware/LLE operation and relevant dependencies, without requiring full PSPRecomp OS boot. Preserve the executable reference; disclose substitutions/shared ancestry. No throughput gate.",
+      "evidence": "SYSMEM-NATIVE-CONTRACT-20261022.json",
+      "scope": "First exercised GoW Kernel allocator family only; remaining reached replacements need their own coverage; no product performance implication."
     },
     {
       "id": "HLE-CONTRACT",
-      "status": "pending",
+      "status": "passed_for_bounded_sysmem_partition2_lifetime",
       "owner": "beads-tud.30.11",
-      "acceptance": "Actual selected native dispatcher matches supported LLE caller observations and rejects a deliberately wrong result/effect. No instruction-history or private-state equality requirement."
+      "acceptance": "Actual selected native dispatcher matches supported LLE caller observations and rejects a deliberately wrong result/effect. No instruction-history or private-state equality requirement.",
+      "evidence": "SYSMEM-NATIVE-CONTRACT-20261022.json",
+      "scope": "First exercised GoW Kernel allocator family only; remaining reached replacements need their own coverage; no product performance implication."
     },
     {
       "id": "DONOR-INTEGRATION",

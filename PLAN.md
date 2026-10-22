@@ -263,7 +263,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Work package | Owning issue | Current evidence/state | Exit evidence still required |
 |---|---|---|---|
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
-| First LLE/native allocation/lifetime pair | `beads-tud.30.11` | Native tests and functional pilot exist; paired execution pending | Actual original/reference SysMem execution plus matching GoW dispatcher cases and detected injected mismatch |
+| First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Current source policy still forbids oracle identifiers, including donor attribution | Preserve notices and component identity while explicitly admitting selected native code; strict/native targets remain isolated and portable fallback works |
 | Next reached synchronization/module family | `beads-tud.30.14` | PAF currently reaches unsupported lightweight-mutex creation | Bounded original/reference and native wait/wake/lifecycle cases, errors, ownership and callback/completion order |
 | Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
@@ -307,7 +307,7 @@ comparisons below passed. The existing strict gate counts remain unchanged.
 | Contract family | Current evidence | Missing qualification |
 |---|---|---|
 | CPU, caller ABI and memory access | Strict interpreter/compiled-tier checks; narrow generated-AOT allocation/load/store/free smoke | Comparable cases between the donor CPU path and a functioning reference for the exercised instructions, memory effects and continuation |
-| Allocation and object lifetime | Native SysMem/FPL tests, firmware-source contracts and recorded FPL behavior | First priority: runnable original/reference allocation/free/query cases and matching native cases, including ownership and supported error paths |
+| Allocation and object lifetime | Actual GoW Kernel partition-2 bounded comparison passes twice, with address reuse/stale handles and detected fault; separate NativeServices/FPL tests remain native-only | Extend only reached gaps beyond the [qualified scope](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); separate NativeServices/FPL need their own matching execution if selected |
 | Scheduling, clocks and synchronization | Strict interrupt entry/return; declared native functional clocks and working reached donor scheduling | Bounded wait/wake, timeout, callback and completion-order cases; no general scheduler or timing equivalence claim |
 | File I/O and device completion | Actual owned assets loaded through the native path | Comparable data, file-position, EOF/error and completion-order cases for reached APIs |
 | GE and framebuffer ownership | Native lists render actual scenes; decoder CPU writes now refresh GPU surfaces | Runnable bounded reference lists/transfers and comparisons of observable pixels, memory and completion, with declared presentation tolerances |
@@ -323,21 +323,14 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
-1. **Shared contracts (`beads-tud.30.11`):** establish the first runnable
-   allocation/lifetime reference and equivalent native caller case through the
-   actual GoW donor `Kernel` dispatcher and allocator, not the detached
-   `NativeServices` helper. Use the already qualified external firmware reference
-   as the first execution candidate; demonstrate that selected calls enter real
-   SysMem instructions rather than host substitutes. Reuse a bounded firmware
-   entry/driver where practical. A missing runnable reference remains an explicit
-   gap, not a passing source assertion. Cover allocate/query/write/free/reuse,
-   alignment/non-overlap, invalid/freed handles and restored accounting;
-   document valid handle/address normalization. Include an injected wrong-result
-   or lifetime case that the comparison rejects, and one reproducible paired
-   command with receipts. Extend only reached gaps; no OS/XMB gate.
-   Nakagawa at `42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e` is an eligible
-   comparison/donor candidate, not the reference authority. Its allocator needs
-   corrections before its High/aligned forms can satisfy this contract.
+1. **First shared contract completed (`beads-tud.30.11`):** retain the runnable
+   [original SysMem / actual GoW Kernel fixture](tools/pspref/sysmem/README.md).
+   Two fresh 35-call/seven-payload comparisons pass, including address reuse,
+   stale handles, alignment, accounting and an injected wrong-result rejection.
+   The corrected player again reaches Attica. Maintain this bounded reference;
+   do not repeat unchanged qualification or expand into exhaustive allocator
+   coverage before addressing the next consumed contract. The separate
+   `NativeServices` implementation is not qualified by this result.
 2. **Donor selection and legal integration (`beads-tud.30.12`/`.30.17`):** use
    the pinned catalog to compare complete GoW runtime/profile reuse with
    selective adapters into the retained C++ route. Match one reached case before

@@ -1,0 +1,270 @@
+{
+  "schema": "psprecomp.sysmem.contract-qualification.v1",
+  "date": "2026-10-22",
+  "boundary_version": "sysmem-partition2-lifetime-v1",
+  "status": "bounded_allocator_contract_passed",
+  "owner": "beads-tud.30.11",
+  "planning_baseline": "63b89a474fe6da26f393ca0111c309ddbd9b9e84",
+  "supported_input_and_legal_start_state": {
+    "partition": 2,
+    "caller": "existing VSH module-start caller stack and GP/K1, valid user-memory name, no queued contract callbacks/waiters",
+    "heap": "read observed single free extent from original low allocation plus pre-allocation total/largest equality; reproduce with actual Kernel.reserve, retaining loader reservation",
+    "sizes": [
+      1,
+      257,
+      513
+    ],
+    "placement_types": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "aligned_request": 4096,
+    "operations": [
+      "allocate",
+      "head query",
+      "payload write/read",
+      "free",
+      "double free",
+      "unknown UID",
+      "low address reuse",
+      "stale handle after reallocation",
+      "free accounting restored"
+    ]
+  },
+  "actual_lle_execution_and_substitution_scope": {
+    "reference_source": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "qualified_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "method": "live guest LoadCore library export table; original SysMem instructions interpreted through actual fetch/delay-slot observers",
+    "rejects": [
+      "SYSCALL",
+      "emulator opcode",
+      "PC outside guest kernel RAM",
+      "instruction budget overflow",
+      "callee-saved ABI drift",
+      "CP0 Status drift"
+    ],
+    "bootstrap": "Separately qualified external firmware boot retains its disclosed host substitutions. None permitted inside tested export calls. This is bounded firmware execution, not hardware accuracy or all-kernel qualification."
+  },
+  "shared_ancestry": "Native MIT Kernel allocator is exercised through its actual Runtime import registrations. Reference interprets owned original SysMem code rather than its host SysMem implementation. Emulator CPU semantics remain part of the reference; independent hardware conformance is not established.",
+  "effective_native_dispatcher_and_backend": {
+    "dispatcher": "Runtime.invoke_import(SysMemUserForUser, NID, context)",
+    "implementation": "actual GoW profiles/web/host/kernel.cpp registrations and allocator",
+    "one_authority": "one native Runtime/GuestMemory/Kernel allocator/UID domain; no NativeServices side allocator",
+    "original_kernel_sha256": "322a59bbe7295fac0c05e3d286ee6240788adfae2d5c05ab5fd43ef9cd265995",
+    "corrected_kernel_sha256": "719611f91a500e2fb0f85166bc382b5dc435a883de0dd52e7763724bfa7f1728",
+    "player_selection": "default in new player builds; frozen candidate and previous binary preserved"
+  },
+  "observable_returns_memory_ownership_errors": "Positive allocation UIDs compared as opaque live identities; every other result/address/error exact. Seven caller payload observations, freed/reused/stale ownership, restored total/largest accounting, preserved s0-s7/fp/gp/sp and caller continuation.",
+  "callback_completion_wait_and_logical_time_events": {
+    "completion": "synchronous return before caller continuation",
+    "reference_interrupt_state": "CP0 Status preserved per call",
+    "queued_callbacks_waiters": "not exercised",
+    "guest_clock_advancement": "not qualified; interpreter instruction counts are execution witnesses, not guest time",
+    "tolerance": "No result, address, payload, error or continuation tolerance. No host-time or instruction-history equality requirement."
+  },
+  "permitted_normalization_and_tolerances": "Only positive allocation UID identity; distinct live handles remain distinct, stale handles remain invalid after storage reuse. The native starting free extent is reconstructed from each particular legal reference context, not hidden by address normalization.",
+  "not_qualified": [
+    "other partitions",
+    "fixed-address allocation",
+    "invalid sizes/alignment/pointers",
+    "exhaustion",
+    "concurrent allocator calls",
+    "interrupt interleavings",
+    "contended callback/wakeup order",
+    "all HLE contracts",
+    "product performance",
+    "gameplay acceptance",
+    "native XMB"
+  ],
+  "raw_evidence_root": "G:\\Temp\\Codex\\psprecomp\\allocator-contract-20261022",
+  "runs": [
+    {
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\allocator-contract-20261022\\reference-05",
+      "reference_sha256": "b94736b4c9c668f5019a71879dead7bd0a631fabe0a7f8b6b9eb3e1b874d9c7c",
+      "reference_build_receipt_sha256": "bac18ea2dd62c5c3b2f3c9a51e124295863f03152ffa56dcbeda6c4a44577b99",
+      "calls": 35,
+      "payload_checks": 7,
+      "interpreted_instructions": 22059,
+      "comparison_sha256": "7f1b6d5cf52d0050388a7c46c2b0137a1a4127c4fb2c6b545f1d21d837546967",
+      "matched": true,
+      "native_binary_sha256": "35b283b8b6fad75f63f7fb044a525038d230601699cdb6e934c2113255241bf6",
+      "detected_injected_mismatch": [
+        {
+          "case": "invalid.head",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800200cb"
+        }
+      ],
+      "negative_comparison_sha256": "b2d4c3b4d105e92b6798282d0f0d3e3a58714d783adba716997e5d466d55a709"
+    },
+    {
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\allocator-contract-20261022\\reference-06",
+      "reference_sha256": "36c3ad6cedb09f7e306af7d950625060a2f79a4f274591cd1575738762bd5a53",
+      "reference_build_receipt_sha256": "0414041797e3b2d9936f55536ad3779ef366a1985cb321ba4bbd1bebba8841a3",
+      "calls": 35,
+      "payload_checks": 7,
+      "interpreted_instructions": 22075,
+      "comparison_sha256": "1cc97dda02ba0f93f46905cb3f88ce0ccdd5ebfd8ddbd268a3db52ba24cea553",
+      "matched": true,
+      "native_binary_sha256": "35b283b8b6fad75f63f7fb044a525038d230601699cdb6e934c2113255241bf6",
+      "detected_injected_mismatch": [
+        {
+          "case": "invalid.head",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800200cb"
+        }
+      ],
+      "negative_comparison_sha256": "9bce14c62bebc41b7115acd99125f9d2563198ce093388e7822271eec53a75f9"
+    }
+  ],
+  "frozen_baseline_rejection": {
+    "differences": [
+      {
+        "case": "freed.head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      },
+      {
+        "case": "invalid.head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      },
+      {
+        "case": "low.reused.stale_head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      },
+      {
+        "case": "placement.1.stale_head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      },
+      {
+        "case": "placement.3.head",
+        "field": "result",
+        "expected": "0x09c6e000",
+        "observed": "0x09c6d800"
+      },
+      {
+        "case": "placement.3.stale_head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      },
+      {
+        "case": "placement.4.head",
+        "field": "result",
+        "expected": "0x09ffe000",
+        "observed": "0x09c6d800"
+      },
+      {
+        "case": "placement.4.stale_head",
+        "field": "result",
+        "expected": "0x00000000",
+        "observed": "0x800200cb"
+      }
+    ],
+    "comparison_sha256": "8be413079218511e7399bdfd6223ec84ad0de5ec7935c2515751d4516f7a9399",
+    "binary_sha256": "47a9fd90deb4d0516d3f3454ae8cdbaa0c363ba6c7fcecc4a745c6d163824e63"
+  },
+  "reproduction_command": "See tools/pspref/sysmem/README.md: run_reference.py, run_native.py --correct-allocator, compare.py normal and injected-native reports.",
+  "review": {
+    "comparison_unit_tests": 12,
+    "malformed_native_argument_count": "exit 2; too many fixture arguments",
+    "source_policy": "stubs and purity passed; final audit recorded separately",
+    "strict_gate_inventory": "unchanged",
+    "license": "Native correction/caller MIT; isolated reference driver GPL-3.0-or-later; external derived source notices retained; no private binaries/firmware committed"
+  },
+  "game_regression": {
+    "status": "requested_frames",
+    "error": "",
+    "requested_steps": 6000,
+    "image_observation": "live Attica attack tutorial after actual opening movie",
+    "player_receipt_sha256": "2d9d41894a2e4e5925b1a427fbc7dd40bf8e6f7a835c175279c8de5a5530ace4",
+    "launch_sha256": "410cc864d805e682312a87b6af986d57e762520a103c6d0f26444c1fdc815d22",
+    "image_sha256": "33dbc4f7cf3d4090033471baca01ee5fa46b6e41bfe2b9facae585a9af957449",
+    "build_receipt_sha256": "be04ae890080bccbd42a691a1ca8b5ad247c4e9c065d2b58a11152e14b7585ce",
+    "binary_sha256": "ab474280a1feffd01ef99da93b75031a092fa14c32d692edbd692e95016f3f65",
+    "mpeg": {
+      "avc_output_frames": 1793,
+      "audio_access_units": 1288,
+      "audio_pcm_frames": 2637824,
+      "flush_count": 2,
+      "error_count": 0
+    },
+    "fresh_presents": 2897,
+    "wall_ms": 192542,
+    "renderer": "D3D12 (NVIDIA GeForce RTX 3080 Ti)",
+    "acceptance": "functional regression only; no combat, route, audio/A-V or performance pass"
+  },
+  "firmware_image_and_build_identity": {
+    "input_profile_sha256": "30d6e9b6737af1f6002ed4b1cbb17211178475ac56b73721ea85878798026099",
+    "nand_ipl_sha256": "4b9d860246dbcb9b3e14034a4ca5c4d629dfbf2bad8cf5f8512fbdf9b01e542f",
+    "flash1_inputs": [
+      {
+        "path": "config.me",
+        "sha256": "aaa66ec6448eea62292c2e9a0e1c7ed3e49f582b83084a1371ec5d715b972dee"
+      },
+      {
+        "path": "config.se",
+        "sha256": "f0f75fc46bcbd4c4359daf9275508802bc5ac5d3a42f50ab0487946a3176060f"
+      },
+      {
+        "path": "dic\\atokl0.dat",
+        "sha256": "f8b307da99a765b0626ef435ab95b5895dd037013d711821884df0c5cac05c62"
+      },
+      {
+        "path": "net\\http\\auth.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "net\\http\\cookie.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "registry\\system.dreg",
+        "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+      },
+      {
+        "path": "registry\\system.ireg",
+        "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+      },
+      {
+        "path": "updater\\u.log",
+        "sha256": "508e321a50c519103d7a1ef0866e15dc8162b6d10d21a20833641fc3b7b1fb72"
+      },
+      {
+        "path": "vsh\\theme\\custom_theme.dat",
+        "sha256": "e02560dd619bf1a162cc9942ad7a3ddc59d64e8fd6c9077069338f3bb5c0509a"
+      },
+      {
+        "path": "vsh\\theme\\wallpaper.bmp",
+        "sha256": "e70829a5f2d16a784403f2bf03d5059e87691305f2135c00886abab4a9b1d44a"
+      },
+      {
+        "path": "vsh.me",
+        "sha256": "4935f53f286d8999ebb83820355b15e75e951b20dd05ef09edc098ccbbc4a723"
+      }
+    ],
+    "settings_sha256": "366f125c41f6332215eefcad3e2bffad74cd39f2212f873140a647de0793473b",
+    "compiler_rules_sha256": "1d8fd3acaf6f8928ed8fad2a5741341c0712be09c4639cb49c47ce4bc2a99b83",
+    "sysmem_inputs": [
+      {
+        "path": "kd\\sysmem.prx",
+        "size": 42592,
+        "raw_sha256": "4eafd5dbc4c1e671074fb80eb00098d62b0b03f6e2b9b22e466bb88f3db0b8d4",
+        "sha256": "1e5a9ef8f428ec6a22ffd51685e68edcc132400ceb3918b35e80dc2a1ef2bc64",
+        "reference_personalization": true
+      }
+    ],
+    "context": "Qualified PSP-1000 OFW 6.61 reference with private 6.60 ME flash1 configuration, as disclosed in reference boot evidence. Existing live caller state; no invented kernel reset seed."
+  }
+}
