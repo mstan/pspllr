@@ -105,7 +105,7 @@
     "execution_json_sha256": "2759078d4c9d86309d8a681601141e7f1c09cd4a3bb57c59510471eda8fe48f2",
     "routine_sha256": "3f19a91a307b9de8fb19e8ecf4a60b6e8aa865c1260462ecc86c16baaff195c9",
     "scope": "Original 232-byte switch, three synthetic legal frame/register transfers, 58 strict Interpreter::step instructions each; no HLE; source-backed callsites, no caller bodies between transfers.",
-    "hle_pair": "Under review; unmodified helper differs in GPR8. Do not treat LLE scaffold alone as agreement."
+    "hle_pair": "Root-reproduced normal and one-frame-deeper actual Kernel/fiber transfers match after source-frame GPR8 correction; baseline mismatch and both injections rejected."
   },
   "routes": [
     {
@@ -337,6 +337,130 @@
         }
       ],
       "review": "Completed9000 normal frame-limit. Root inspected movement/combat/fallen enemies/orb increases and Power Up/pause return; no progression/save/five-minute qualification."
+    },
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\receipt.json",
+        "sha256": "9b0a4ac6439bcce4069a7c84015317de249a6f2b2a581cabe3189e508ed02ca4"
+      },
+      "executable_sha256": "3c1e78dc38b25226f373576e7b0a8d88dfc505da5db7b5cdf4a9a8cb5e9adae1",
+      "raw_status": "completed",
+      "reported_frame_count": 18000,
+      "wall_seconds": 659.156,
+      "stdout_sha256": "3682bebae9d858b81972bb00405a558d44602b06e24b1861131fc1a410e232fd",
+      "input_sha256": "6a51e7cc8fa609c3492e5302fbd208196416885e0e38b84b45fe2149efe6177b",
+      "captures": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_001199.png",
+          "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_001259.png",
+          "sha256": "4c76adcbbdb8f403a672a35e88e0f692096709c690ea05a07db845628417c543"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_004500.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_004750.png",
+          "sha256": "5fc582566c04ec0250ea51bc3a41849dafa72f6954e265020c6d67ff7c2bd631"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_005100.png",
+          "sha256": "e7c92581d1d1a5f0b5b07c1a725af2c9324cf05e64eaf33bae6610722f3774fc"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_005700.png",
+          "sha256": "7738afc535030df4ca69c2698de73a04ae3747e9073ee2a2a029019626383ac5"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_006300.png",
+          "sha256": "f24bfd8bedd3670e982b601fb1f27434427840e4d216ce1be477d0a7ca381716"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_006900.png",
+          "sha256": "a2b2e765ffcd307b32b3968bbe3856e594c699ef2a1c451bb7e21c669b874f73"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_007500.png",
+          "sha256": "faa69da6a563a3ef991d724dbc187e2dfe3a8e05d1c4cadb6b3c543a20d6f3a2"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_008100.png",
+          "sha256": "223e52d0ce0dcabbf87609d4fc14ccf189c5c17d0a425ae690ec03192d9103e1"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_008700.png",
+          "sha256": "f15ba94c05dcec35109e045783465266b3142b0d8202a517098c622dd8e4217f"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_009300.png",
+          "sha256": "28412201dfa0e73e283ecbcd6a1e32883c4d9a4b4e35e68f1148d264c35c165f"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_009900.png",
+          "sha256": "e5cc8cb44ee6196742454dbee48595a00d0ff7554633590e36abb4760db940aa"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_010500.png",
+          "sha256": "d0619390ec5802a874adfedb3c0c45d2fddcbdcf582d4a3c4a32927b99a13b82"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_011100.png",
+          "sha256": "cf4f8fe9f1ee2e02a32f3b1fb88c01259eaf104c4a61617b7b4db3a7be6defed"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_011700.png",
+          "sha256": "7992a6bcfd8c53f650f4abcfc17bbbb5577d47036c3afb589f516686a84d67ac"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_012300.png",
+          "sha256": "f4cee7226967c6bdd986b4d6567902e24c93092ea6c62cb53a131e9852e6c500"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_012900.png",
+          "sha256": "cdd6019349a1093822ec799fed98336a87cbf90feb8583d3e539a792d51aa8ba"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_013500.png",
+          "sha256": "c10adad5063f3680e75d5339899c31d820e61b296451a4cbffdbb4760736aec4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_014100.png",
+          "sha256": "b2b11cddde53dc8ed1a1d5393d4473e17529fc2913de053e55ed15751034711c"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_014700.png",
+          "sha256": "b2b11cddde53dc8ed1a1d5393d4473e17529fc2913de053e55ed15751034711c"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_015300.png",
+          "sha256": "b2b11cddde53dc8ed1a1d5393d4473e17529fc2913de053e55ed15751034711c"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_015900.png",
+          "sha256": "b2b11cddde53dc8ed1a1d5393d4473e17529fc2913de053e55ed15751034711c"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_016500.png",
+          "sha256": "b2b11cddde53dc8ed1a1d5393d4473e17529fc2913de053e55ed15751034711c"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_017050.png",
+          "sha256": "2732ca64c2a91692bea1cbf520d4fdbe76289007902395240345fc63f91bbe13"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_017400.png",
+          "sha256": "b79fdc3519284488a444d66df3dc56751bfdd56e5526e4a759628617253b7806"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-07-attica-patrol\\frames\\frame_017999.png",
+          "sha256": "b79fdc3519284488a444d66df3dc56751bfdd56e5526e4a759628617253b7806"
+        }
+      ],
+      "review": "Root inspected11700no visible enemies,12300free movement,14100/17999ballista tutorial. Ordinary ballista interaction after combat observed; an enemy-wave completion trigger is not proven; later tutorial awaits dismissal, no checkpoint/save or full five-minute route acceptance. Concurrent exploratory software profiling occurred; not quiet-host performance evidence."
     }
   ],
   "acceptance": {
@@ -345,7 +469,7 @@
     "attica_movement": "observed",
     "attacks_enemy_interaction_defeat": "observed_bounded_first_arena",
     "pause_return": "observed",
-    "natural_progression_checkpoint": "unverified",
+    "natural_progression_checkpoint": "ordinary_ballista_interaction_after_combat_observed_checkpoint_unverified",
     "native_save_fresh_process_reload": "not_reached",
     "two_fresh_five_minute_gameplay_routes": "not_qualified",
     "original_cadence_hle_performance": "not_qualified",
@@ -366,5 +490,58 @@
     "Reuse unchanged frozen objects only with consistent header/source identities.",
     "Compare through actual dispatch/domain; preserve freed handle maps; a raw invalid UID alone can miss reuse bugs.",
     "Requested frame-limit is normal; unexpected scheduler stops still fail even with exit zero."
-  ]
+  ],
+  "coroutine_contract": {
+    "boundary_version": "gow-co-switch-legal-frame-transfer-v1",
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\coroutine-native-root-review-02\\receipt.json",
+      "sha256": "65c4b4cbe76d70a4d6709639a02359546253e1036524bc1d247e25cab7bddf63"
+    },
+    "supported_input_and_legal_start_state": "One scheduled actual Kernel thread; legal allocator-owned parent/child stacks, 0x60-byte frames and object pointer; source-backed continuation addresses; synthetic GPR/FPR values; no pending async work.",
+    "actual_lle_execution_and_substitution_scope": "Original owned 232-byte routine runs 58 strict Interpreter::step instructions per transfer; no HLE substitution or caller bodies between handoffs. Current maintained harness default output reproduces frozen execution byte-for-byte before deriving a deeper legal yield SP.",
+    "shared_ancestry": "Owned game routine is independent of donor host-fiber helper; strict interpreter is PSPRecomp. Fixture register/frame generation is intentionally shared test input, not algorithm evidence.",
+    "effective_native_dispatcher_and_backend": "Original UCUS98653 generator binding selects real rt_co_switch; fixture calls that actual helper on k_thread_create/start/run_scheduler thread/fibers, same actual allocator/UID/guest-memory domain. Private lookup redirects only synthetic driver continuations; whole-game executable uses original rt_core and real game code.",
+    "observable_returns_memory_ownership_errors": "All32 GPRs/FPRs at four ordered events, both24-word frames, swap-slot contents, stable object pointer, actual thread/fiber ownership and entry/return continuations compare. Legal transfer inputs only; no broader invalid-frame/recycle/thread error qualification.",
+    "callback_completion_wait_and_logical_time_events": "parent_before -> child_entry -> child_yield -> parent_after; same actual thread UID, child fiber then original parent fiber. No callbacks/deadlines/clock reads or instruction-time equivalence claimed.",
+    "permitted_normalization_and_tolerances": [
+      "Frame-base/end pointer values normalize by caller/target role within legal owned stacks; all other GPR/FPR values and frame payloads exact.",
+      "Positive thread UID and object pointer are opaque but stable/owned; no guessed firmware reset state.",
+      "Private host fibers and instruction count differ; native58-instruction history is unnecessary."
+    ],
+    "comparison_result": {
+      "normal_pair_matched": true,
+      "different_yield_sp_pair_matched": true,
+      "original_helper_conforms": false,
+      "wrong_register_rejected": true,
+      "wrong_frame_rejected": true
+    },
+    "source_backed_fix": {
+      "derived_source": "rt_coro.c inserts `c->r[8] = frame;` immediately after save_frame(c, frame)",
+      "load_frame_unchanged": true,
+      "original_image_assignment": "0x08A1581C: or $t0, $sp, $zero"
+    },
+    "coroutine_source_sha256": "71eaf6b756b885912149387d3a9828bfb13c3a012c2484fafed567fd85a1cc35",
+    "different_sp_receipt_sha256": "0f79570d43e77f011e527b552eb1342542ec9bde1e336165fb414f1a232c2694",
+    "whole_game_executable_sha256": "aea69530cff98032cf798aa33133c1a3096a777fa6f9295171de1c57744af354"
+  },
+  "controller_qa": {
+    "scope": "Exploratory headless normal host input only. Existing guest controller sampling and original record-input path retained; no guest memory/time/content edit. Windowed channel rejected, scripts/SDL path remain available.",
+    "build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\controller-build-04\\receipt.json",
+      "sha256": "0f44adc48144899438e39d993fb163825c9e185d20336453ebbc0c2e0cb357cb"
+    },
+    "executable_sha256": "6aeec5d435528366eea5a149a3110d19c5cdfd3d13b427c734b90e1bbb1c1ffb",
+    "native_probe": {
+      "source_sha256": "cee2a509327b24d73f2d67092488d7e360ecc0cb6ac2c01e7af345066564936f",
+      "header_sha256": "51efa28af8e09fdb2118e624f28f7b7e24406dcf05ccc28af18766a39c268ff9",
+      "binary_sha256": "ba200f200c090d9e54be32ccd29a66e0ad024eefe7d67152ce65e3d7fbf47974",
+      "result": "pass: no channel, missing channel, windowed rejection, merged normal buttons/axes, neutral release, sampled-word/count acknowledgement and no leaked mapping"
+    },
+    "cross_process_sample": "Native Python creator published square/lx64/ly192; actual C header receiver matched and acknowledged1latch; map unavailable after final owner closes.",
+    "portable_fallback": {
+      "binary_sha256": "eadc8e21dce565e8e62005f43a23fce7d5a24ee54b5b9ac976cab4d332e5dc50",
+      "result": "Linux compile/run pass; default script input unaffected, declared unsupported channel rejected"
+    },
+    "live_observation": "route08 is still running; neutral2latches and combat commands acknowledged, actual recorded file is the later replay witness. No complete route/performance acceptance implied."
+  }
 }

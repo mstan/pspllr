@@ -98,6 +98,21 @@ their identities. Three transfers use synthetic legal frames and source-backed
 call continuations. They do not pretend to be captured gameplay contexts or
 execute the callers between transfers. LLE execution alone is not an HLE pass.
 
+The actual Kernel/fiber counterpart compares normal and deeper-yield-stack
+cases, replays the unpatched mismatch and rejects injected register/frame writes:
+
+```powershell
+python -X utf8 tools/gow_native/coroutine_native.py `
+  --output "$work\coroutine-native-new"
+```
+
+The current fixture requires the frozen `coroutine-lle-04` report and verifies
+its execution hash. It first reproduces that result with the maintained strict
+harness, then derives only the deeper legal input. Its selected whole-game
+executable corrects the actual `rt_coro.c` helper by saving the source-frame
+pointer in `$t0`, matching original instruction `0x08A1581C`. Original helper,
+corrected helper and corrected whole-game executables are separate builds.
+
 ## Reproduce an input route
 
 ```powershell
@@ -119,3 +134,51 @@ scheduler stops fail even if the process exits zero. Never count presents,
 vblanks or step budgets as fresh game frames or a performance pass. Review the
 actual pictures and progression; a completed input script alone passes no
 gameplay acceptance gate.
+
+## Live exploratory input and replay evidence
+
+The optional Windows QA channel supplies normal buttons and analog values at
+the existing host latch. It acknowledges consumed samples, supports a bounded
+hold in guest latch counts and uses the original `--record-input` recorder.
+It changes no guest memory, clock, success flag or content position. A channel
+build requires the matched coroutine correction. Build inputs and link response
+are hashed; the baseline is preserved.
+
+```powershell
+python -X utf8 tools/gow_native/build_controller.py --source "$work\upstream" `
+  --adaptation-receipt "$work\adaptation-01\receipt.json" `
+  --profile-build "$work\profile-correct-01\receipt.json" `
+  --coroutine-contract "$work\coroutine-native-root-review-02\receipt.json" `
+  --output "$work\controller-build-new"
+python -X utf8 tools/gow_native/live_controller.py run `
+  --build-receipt "$work\controller-build-new\receipt.json" `
+  --image "$work\profile-correct-01\gen\image.bin" `
+  --disc "$work\disc\UCUS98653.iso" --output "$work\route-live-new"
+```
+
+While that bounded hidden/muted process runs, use a separate shell:
+
+```powershell
+python -X utf8 tools/gow_native/live_controller.py state `
+  --session "$work\route-live-new\receipt.json" `
+  --buttons square --hold-samples 5 --release-ms 150 --repeats 10
+python -X utf8 tools/gow_native/live_controller.py state `
+  --session "$work\route-live-new\receipt.json" --lx 128 --ly 0 --hold-samples 60
+```
+
+Commands are serialized by the operator. With neither hold option, `state`
+explicitly sets a held sample until the next command; `--buttons none` with
+centered axes releases it. Holds and releases wait for acknowledgements and
+commands have a bounded deadline. The original recording is the evidence of
+what the game read; wall-time publication alone is insufficient. Headless
+execution is unpaced, so exploratory host timings do not qualify performance.
+
+The mapping is an aligned scalar sample plus acknowledgement/count words.
+[Windows documents aligned 32-bit scalar accesses as atomic](https://learn.microsoft.com/en-us/windows/win32/sync/interlocked-variable-access).
+The native receiver uses interlocked operations. It rejects an unavailable
+declared mapping and rejects windowed channel use, preserving SDL's existing
+keyboard/movie-skip filtering. The portable implementation retains script input
+and rejects a declared unsupported channel. `controller_probe.c` exercises
+sample merging, release, acknowledgement, failure and resource lifetime; both
+Windows and Linux fallback builds are part of the recorded QA. This is an
+exploratory input tool, not an owner playtest or latency qualification.

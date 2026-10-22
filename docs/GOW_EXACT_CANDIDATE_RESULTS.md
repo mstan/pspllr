@@ -4,7 +4,8 @@ The separately built pinned GoW runtime now reaches the real title, New Game
 difficulty choice and Attica after the complete opening movie. A fresh
 9,000-present software route shows movement, attacks, enemies falling, red orb
 increases and the Power Up/pause menu returning to gameplay. This is bounded
-first-arena evidence. Natural progression/checkpoints, native save/reload,
+first-arena evidence. A later fresh 18,000-present route reaches the ballista tutorial through
+ordinary interaction after combat; an enemy-wave completion trigger is not proven. Checkpoints, native save/reload,
 two fresh five-minute gameplay routes and original-cadence performance remain
 open. No game product gate is closed.
 
@@ -39,9 +40,13 @@ large build avoids repeating this failure.
 The original 232-byte coroutine switch also runs independently through our
 strict interpreter. Three synthetic legal transfers each execute 58 original
 instructions and check saved frames, registers, swap slot and continuation.
-The first HLE comparison exposed a real `$t0` difference; its correction and
-matching native fiber execution are still under review. A runnable reference
-alone does not qualify that replacement.
+The HLE comparison exposed a real `$t0` difference. The source-backed
+one-line correction now matches normal and one-frame-deeper yield transfers
+on the actual native Kernel thread and fibers. The root reproduced both
+positive cases, the untouched baseline mismatch and injected register/frame
+corruption rejections. Frame pointers normalize by role in legal owned stacks;
+GPR/FPR values, frame payloads and transfer order remain exact. This qualifies
+that bounded transfer contract, not recycle/error cases or general scheduling.
 
 Performance is explicitly unqualified. The combat probe takes 202.57 host
 seconds for 9,000 presents and reports virtual/host speed 0.89x. Neither number

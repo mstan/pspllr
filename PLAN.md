@@ -116,8 +116,10 @@ tutorial. The separately selected exact-game GPL candidate now also shows
 actual Attica movement, attacks, fallen enemies/orb increases and pause/return.
 Its real dispatcher matches two original-firmware allocator runs, including
 stale-UID and injected-result rejection. The original coroutine switch runs
-in the strict interpreter; its first HLE comparison found a register mismatch
-that remains under correction. Natural progression, save/reload, both five-minute
+in the strict interpreter; the corrected native helper now matches legal
+normal/deeper-stack transfers and rejects register/frame corruptions. A fresh
+route reaches the ballista tutorial through ordinary interaction after combat.
+Checkpoints, save/reload, both five-minute
 routes and original-cadence performance are still open. Software rendering is
 below real time in combat; present counts are not fresh game FPS. The working
 MIT/portable route remains available. [Candidate evidence](docs/GOW_EXACT_CANDIDATE_RESULTS.md).
