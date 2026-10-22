@@ -1,6 +1,6 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-10-20. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-22. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -52,12 +52,32 @@ shared codec is not automatically an independent LLE reference for every
 service it exposes. Record what actually ran and whether the compared code is
 independent. Native CPU compilation alone does not make an implementation HLE.
 
+**Owner clarification (October 22): follow XboxLLE/Blinx's interchangeable
+subsystem method.** A native/HLE operation may replace many LLE instructions,
+calls or device interactions. Compare equivalent requests and legal starting
+states at the caller's observation boundaries, including callbacks, waits,
+completion, errors, ownership and relevant guest-visible time. Preserve an
+intermediate effect if another caller can observe it; unobservable intermediate
+work may disappear. HLE does not need matching instruction counts, private
+structures, polling loops or exact internal timing. Keep the bounded reference
+buildable and runnable; expand it when an exercised mismatch requires it.
+Neither live switching nor save-state compatibility between builds is required.
+Current-build save/load and native in-game saves retain their own contracts.
+
+Prefer permissively licensed components when capability and integration cost
+are comparable. GPL is acceptable when the measured reuse benefit warrants
+its obligations, including for a shipping component after license review.
+Substantial donor implementations are eligible; a rewrite is not a gate.
+The [October 22 donor assessment](docs/NATIVE_CONTRACT_REASSESSMENT_20261022.md)
+records the Xbox precedent, pinned Nakagawa findings and remaining uncertainties.
+
 The external Jpcsp reference has three qualified XMB boots and the same 59
 ordered observed module entries. It is a qualified compatibility floor and
 development oracle, not native completion or proof of strict firmware accuracy.
-GPL emulator code remains developer-only. A shipping dependency is permitted
-only after a license audit; compliant LGPL components may be used when their
-applicable notices, source, relinking and replacement obligations are preserved.
+External reference qualification does not automatically qualify a shipping
+component. Shipping GPL or LGPL dependencies require component-level license
+review, compatible distribution terms and the applicable notices, corresponding
+source, build and relinking/replacement materials.
 Private firmware,
 keys, game images and derived native artifacts remain local inputs.
 
@@ -194,7 +214,7 @@ The product burndown follows observable results. Passing a bounded component
 does not pass the row that consumes it, and external donor pixels do not count
 as PSPRecomp pixels.
 
-An independently maintained, permissively licensed AOT generator is a valid
+An independently maintained, compatibly licensed AOT generator is a valid
 integration candidate. Qualify its reached instruction and service behavior
 against the working reference; do not require a generator rewrite before useful
 native execution. The current generated-ABI smoke demonstrates a narrow caller
@@ -243,27 +263,45 @@ routine prerequisite for source-backed functional API work.
 ## Next execution
 
 1. **Shared contracts (`beads-tud.30.11`):** establish the first runnable
-   allocation/lifetime reference and equivalent native caller case. Track native
-   functional evidence separately from reference-qualified behavior. Extend the
-   floor only for reached gaps; do not wait for OS/XMB boot.
-2. **Media consumer (`beads-tud.30.10`):** retain the working decoding and scoped
+   allocation/lifetime reference and equivalent native caller case through the
+   actual GoW donor `Kernel` dispatcher and allocator, not the detached
+   `NativeServices` helper. Use the already qualified external firmware reference
+   as the first execution candidate; demonstrate that selected calls enter real
+   SysMem instructions rather than host substitutes. Reuse a bounded firmware
+   entry/driver where practical. A missing runnable reference remains an explicit
+   gap, not a passing source assertion. Cover allocate/query/write/free/reuse,
+   alignment/non-overlap, invalid/freed handles and restored accounting;
+   document valid handle/address normalization. Include an injected wrong-result
+   or lifetime case that the comparison rejects, and one reproducible paired
+   command with receipts. Extend only reached gaps; no OS/XMB gate.
+   Nakagawa at `42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e` is an eligible
+   comparison/donor candidate, not the reference authority. Its allocator needs
+   corrections before its High/aligned forms can satisfy this contract.
+2. **Next reached shared family:** apply the same paired method to thread
+   readiness, lightweight mutex/semaphore/event waits, wake/delete/timeout and
+   callback ordering as the pilot or VSH exercises them. Review Nakagawa's
+   actual handlers and bounded fixtures before deciding whether to adapt a
+   complete family or repair the current implementation. Retain one memory,
+   allocator, UID and scheduler authority per running implementation.
+   Do not enumerate every kernel API as a prerequisite.
+3. **Media consumer (`beads-tud.30.10`):** retain the working decoding and scoped
    framebuffer correction while qualifying caller lifecycle, stream tail, A/V
    and performance. Split CPU work, GPU presentation and asset I/O timings before
    optimizing. This remains queued behind the current shared-contract slice.
-3. **Game consumer:** validate actual attacks and enemy interactions,
+4. **Game consumer:** validate actual attacks and enemy interactions,
    save and fresh-process reload using the qualified reached contracts.
    Measure performance from fresh game frames, separately from retained redraws
    and menu timing. XMB and full movie acceptance do not block independent game
    checks; record any unqualified prerequisite a case bypasses. Retain one
    authoritative memory, allocator and scheduler.
-4. **VSH consumer:** use the existing PRX LoadCore parser for the real
+5. **VSH consumer:** use the existing PRX LoadCore parser for the real
    sectionless VSH/PAF/common-util inputs, then load the linked images into the
    donor runtime's memory once. Install exact import trampolines and implemented
    service families; use the donor's guarded Allegrex interpreter initially and
    optimize with AOT later. Do not make a new generator or full strict boot a
    prerequisite. Unknown code/services still stop. Qualify three fresh
    interactive XMB runs separately from the game pilot.
-5. **Strict research only when needed:** retain the KIRK command-17, BFC,
+6. **Strict research only when needed:** retain the KIRK command-17, BFC,
    SystemTime and device queue as accuracy research. Work its next slice only
    when a strict contract uncertainty blocks a product acceptance boundary; do
    not make full strict boot an unbounded prerequisite for P1/P2.
@@ -283,6 +321,14 @@ and game epics retain XMB, combat, save/reload, audio quality and performance.
 `.30.11` tracks missing reference comparisons across those components.
 Component closure is not reference qualification or a product gate.
 
+For each reached family, report four separate states: native functionality,
+runnable reference coverage, paired contract result and product-consumer result.
+Record a candidate's accepted/rejected delta and measured benefit. Count only
+specified exercised cases; raw NID registrations, host presents and planning
+documents are not a compatibility percentage. Many-to-one HLE work is counted
+separately from guest instruction retirement. Keep each implementation slice
+bounded to one comparable case, its fix and its actual consumer regression.
+
 Keep work in progress to one product slice spanning the connected P1/P2
 milestones. Do not turn strict boot research into an endless prerequisite queue;
 schedule its next slice only when a contract uncertainty blocks product
@@ -301,7 +347,13 @@ checks; do not replay firmware or rerun unchanged runtime tests for those edits.
 
 Reuse the frozen generated archive and unchanged host objects during native
 integration. Compile only changed adapters and link inputs staged to a hashed
-Linux-ext4 cache; do not rebuild 211 generated units for each service change.
+cache on verified non-C: storage; do not rebuild 211 generated units for each
+service change. Check F:/G: readiness, space and current I/O before new heavy
+work. Redirect TEMP/TMP and applicable caches/data/logs. Verify WSL virtual-disk
+backing before using Linux paths; `/tmp` does not establish non-C: placement.
+Preserve existing outputs and healthy jobs. Searches stay in one repository,
+use narrow paths/depth and a foreground deadline, and leave no owned search
+running after moving on.
 Cache each artifact by its own digest, so changing one adapter does not recopy
 the unchanged generated archive. Cached artifacts must be immutable: verify
 existing bytes and publish new entries atomically, without truncating files

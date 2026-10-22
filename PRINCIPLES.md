@@ -8,8 +8,9 @@ implementation is judged.
 
 The user's exact firmware and game bytes are the program being represented.
 PSP hardware-derived tests and PSPLink observations are behavioral ground
-truth. PPSSPP and JPCSP are independently authored, developer-only instruments
-with documented blind spots. uOFW, SDK headers, NID databases, disassemblers,
+truth. PPSSPP and JPCSP are external references with documented blind spots;
+shared donor ancestry limits independence. Qualified, compatibly licensed
+components may also be reused in production. uOFW, SDK headers, NID databases, disassemblers,
 and generated C are evidence, not execution authority.
 
 Every tool is untrusted on first use. Cross-check its first useful output
@@ -61,6 +62,19 @@ strict internal cache or cycle history unless that behavior is visible through
 the service contract. Returning a convenient answer to reach a milestone is
 never allowed.
 
+Owner clarification, 2026-10-22: follow the XboxLLE/Blinx method. Any routine
+family or subsystem, including kernel services and identified title routines,
+may have a complete native/HLE replacement once its bounded LLE counterpart
+works and comparable cases establish the observable contract. Many LLE
+operations may collapse into one HLE operation. Internal mechanisms, private
+state, instruction history and unobservable intermediate work need not match;
+caller-visible effects, errors, ownership, callback/completion order and stated
+time/numerical tolerances must. Keep the reference runnable and select the
+implementation when building. No live switching or cross-build save-state
+compatibility is required. Native persistent game saves remain protected.
+Image-specific mappings belong in the thin title repository; shared core
+mechanisms remain game-agnostic.
+
 ## Cache visibility is value semantics
 
 The following physical cache and cycle requirements govern the strict machine
@@ -90,7 +104,7 @@ Main Allegrex and Media Engine are distinct profiles: the main CPU owns VFPU;
 ME owns VME state and ME-specific operations. Each CPU has its own exception
 state, reset path, memory view, cache state, and call-return tracking.
 
-A permissively licensed external AOT generator may be qualified for the native
+A compatibly licensed external AOT generator may be qualified for the native
 product route through reached instruction and caller-contract comparisons.
 Reusing it does not require an up-front rewrite around the strict decoder.
 Compilation and menu pixels alone do not establish complete ISA equivalence.
@@ -153,13 +167,18 @@ Separately authored emulator processes and hardware-derived corpora catch
 shared-model errors. Compare only surfaces each oracle can authoritatively
 represent, and document undefined masks.
 
-GPL emulator code remains a developer-only oracle and never links into shipping
-targets. A shipping dependency may be used only after a license audit; a
-compliant LGPL dependency is allowed when its applicable notices, source,
-relinking and replacement obligations are preserved. Firmware, game content, keys, idstorage,
+Prefer permissive licenses when the available behavior and integration cost
+are comparable. GPL is acceptable when its reuse benefit warrants adopting
+compatible distribution terms. A shipping dependency requires component-level
+license review and the applicable notices, corresponding source, build and
+relinking/replacement materials. Study, candidate execution and qualified
+production reuse are distinct decisions; GPL is not automatically developer-only.
+Preserve upstream terms and do not infer that all files share the root license.
+Firmware, game content, keys, idstorage,
 boot configuration, post-decryption snapshots, private images and derived
 native objects never enter version control or release artifacts. The repository
-ships transforms, explicit service contracts and clean-room framework code.
+ships transforms, explicit service contracts, original framework code and
+identified, compatibly licensed upstream components.
 
 ## Fix the class and close the loop
 

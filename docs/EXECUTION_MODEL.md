@@ -26,9 +26,10 @@ AOT generator may provide the product CPU path; its reached behavior must be
 qualified against the reference instead of assuming equivalence from compilation.
 Native services share caller contracts and observability surfaces, with a
 separate route identity and acceptance tests. The qualified external
-emulator floor is a development oracle only and is not linked into shipping
-targets; compliant LGPL dependencies require a license audit and their
-applicable relinking/replacement obligations.
+emulator floor is a reference, not automatic production qualification.
+Permissively licensed reuse is preferred when comparable; GPL production reuse
+is eligible after component-level review of compatible distribution terms,
+notices, corresponding source and applicable relinking/replacement obligations.
 
 Qualification is per subsystem or routine family. Each promoted native/HLE
 replacement needs a functioning bounded LLE counterpart and comparable cases
@@ -39,6 +40,16 @@ agreement. Record reference independence, supported inputs, observable effects
 and permitted approximations. Separate builds or test harnesses are sufficient;
 continuous dual execution and live implementation switching are not required.
 The qualification ledger and active order live in [PLAN.md](../PLAN.md).
+
+The comparison may be many-to-one: a native operation can replace an entire
+LLE instruction/call/device sequence. Compare legal starting states, input
+sequences and observable effects at the agreed return, callback, wait and
+completion boundaries. Preserve effects visible at intervening observations;
+private intermediate structures, polling and instruction counts may differ.
+Replacement work is recorded separately from guest retirement. Compatible
+behavior does not require runtime switching or save-state compatibility between
+builds. Current-build snapshot correctness and persistent in-game saves remain
+separate contracts. See the [donor reassessment](NATIVE_CONTRACT_REASSESSMENT_20261022.md).
 
 ## Dispatch order
 

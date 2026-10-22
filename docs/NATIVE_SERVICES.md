@@ -12,6 +12,16 @@ The coordinator reproduced its guest-memory write/read, restored heap and
 explicit invalid-call/memory stops. It is an experimental ABI proof, not a game
 runner or a replacement for the donor's working runtime.
 
+The GoW native player uses a different live implementation: the frozen donor's
+`PSPRecomp/profiles/web/host/kernel.cpp` registers the real `Kernel` methods for
+SysMem allocation, free, head-address and accounting. Its allocator, thread
+stacks, UID objects and guest memory remain authoritative in that process.
+The first paired reference comparison must exercise those registered methods;
+qualifying only the standalone class below would not qualify the game pilot.
+Do not attach both allocators to the same live memory. The October 22
+[assessment](NATIVE_CONTRACT_REASSESSMENT_20261022.md) records candidate reuse
+and the many-to-one LLE/native contract; [PLAN.md](../PLAN.md) owns the queue.
+
 The first implemented family is `SysMemUserForUser`:
 
 | NID | Behavior |
