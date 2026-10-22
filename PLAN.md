@@ -111,14 +111,16 @@ comparisons. [Results](docs/NATIVE_VSH_KERNEL_RESULTS.md) distinguish this
 initializer milestone from remaining provider, interrupt, synchronization,
 rendering/input and performance work.
 
-The preserved native GoW player reaches its real menu, decodes the opening
-movie and renders the Attica attack tutorial. Its corrected allocator passes
-the first original-firmware comparison; combat, natural progression, save and
-original-speed qualification remain open. Earlier host-slice improvements and
-step counts are not game FPS. The separately pinned exact-game GPL donor is
-being qualified as a complete candidate, while the working portable route is
-kept available. Source changes, candidate observations and their acceptance
-scope must be recorded before promotion.
+The preserved MIT GoW player reaches its real menu, opening movie and Attica
+tutorial. The separately selected exact-game GPL candidate now also shows
+actual Attica movement, attacks, fallen enemies/orb increases and pause/return.
+Its real dispatcher matches two original-firmware allocator runs, including
+stale-UID and injected-result rejection. The original coroutine switch runs
+in the strict interpreter; its first HLE comparison found a register mismatch
+that remains under correction. Natural progression, save/reload, both five-minute
+routes and original-cadence performance are still open. Software rendering is
+below real time in combat; present counts are not fresh game FPS. The working
+MIT/portable route remains available. [Candidate evidence](docs/GOW_EXACT_CANDIDATE_RESULTS.md).
 
 **Strict research stop:** PC `0x88059670` writes zero to KIRK's destination register
 `0xBDE00030` for command 17, whose 100-byte input is at `0x1FC00340` and which
@@ -230,8 +232,8 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared native player | Root inspected the actual SDL title menu; 1,187 fresh presents, 555 distinct frames, press/release events and 879,921 stereo PCM frames without queue errors | Hidden/muted proof only; connected movies, desktop interaction, audible quality and gameplay remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
-| Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
-| Native pilot product | No product gameplay claim | New Game, combat, save, fresh-process reload, audio, movies and fresh-frame performance |
+| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached profile calls match twice; registry is the next stop | Required registry/providers and reached ABI, render and navigate real XMB three fresh times |
+| Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
 
@@ -253,13 +255,13 @@ these shared contracts; neither must finish before useful work on the other.
 |---|---|---|---|
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
-| Licensed native integration and build policy | `beads-tud.30.17` | Current source policy still forbids oracle identifiers, including donor attribution | Preserve notices and component identity while explicitly admitting selected native code; strict/native targets remain isolated and portable fallback works |
+| Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
 | Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
-| Game title and basic gameplay | `beads-yge2.2` | Title and Attica tutorial image reproduced; combat not qualified | Two fresh five-minute routes with New Game, movement, attacks/enemy interaction, natural progression/checkpoint, pause/menu and native save/reload where reached; no forced-success state |
+| Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | PAF/common-util/VSH initializers return zero on shared Kernel; six profile calls match twice; explicit registry stop; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
-| HLE product performance | `beads-tud.30.16` | Earlier run-time improvements are not original-speed qualification | Game and XMB reported separately: original logical/content cadence, responsive input and working audio; fresh-frame/latency distributions with CPU/GPU/I/O attribution on pinned builds and hardware |
+| HLE product performance | `beads-tud.30.16` | Exact-game software combat below real time (0.89x); GE is 89% of measured host interval; presents explicitly distinct from virtual time/content | Qualify renderer benefit with pixel/ownership/completion agreement; game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
 or every stage. Donor warps and invulnerability may locate a diagnostic case;
@@ -320,10 +322,12 @@ routine prerequisite for source-backed functional API work.
    do not repeat unchanged qualification or expand into exhaustive allocator
    coverage before addressing the next consumed contract. The separate
    `NativeServices` implementation is not qualified by this result.
-2. **Donor selection and legal integration (`beads-tud.30.12`/`.30.17`):** use
-   the pinned catalog to compare complete GoW runtime/profile reuse with
-   selective adapters into the retained C++ route. Match one reached case before
-   committing to a whole-runtime move. Preserve the current working route and
+2. **Exact-game donor integration (`beads-tud.30.17`):** the separate GPL
+   candidate now passes the actual allocator dispatcher comparison, catches
+   the upstream UID-reuse defect and shows Attica combat/progression. Continue
+   its reached coroutine, renderer and media contracts; keep the MIT C++ route
+   available. The corrected UCUS98653 profile uses the existing donor binding,
+   not continuation aliases. Preserve the current working route and
    immutable generated archive. Keep actual memory/allocator/UID/scheduler
    ownership singular in every candidate. Admit licensed native component paths
    through source/build policy without stripping copyright headers or leaking

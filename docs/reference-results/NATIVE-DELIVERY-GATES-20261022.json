@@ -41,7 +41,8 @@
       "owner": "beads-tud.30.11",
       "acceptance": "Runnable bounded original-firmware/LLE operation and relevant dependencies, without requiring full PSPRecomp OS boot. Preserve the executable reference; disclose substitutions/shared ancestry. No throughput gate.",
       "evidence": "SYSMEM-NATIVE-CONTRACT-20261022.json",
-      "scope": "First exercised GoW Kernel allocator family only; remaining reached replacements need their own coverage; no product performance implication."
+      "scope": "Bounded SysMem partition2 lifetime matches both retained MIT Kernel and separate exact-game donor. Remaining replacements, gameplay and performance are not qualified.",
+      "additional_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
     },
     {
       "id": "HLE-CONTRACT",
@@ -49,13 +50,15 @@
       "owner": "beads-tud.30.11",
       "acceptance": "Actual selected native dispatcher matches supported LLE caller observations and rejects a deliberately wrong result/effect. No instruction-history or private-state equality requirement.",
       "evidence": "SYSMEM-NATIVE-CONTRACT-20261022.json",
-      "scope": "First exercised GoW Kernel allocator family only; remaining reached replacements need their own coverage; no product performance implication."
+      "scope": "Bounded SysMem partition2 lifetime matches both retained MIT Kernel and separate exact-game donor. Remaining replacements, gameplay and performance are not qualified.",
+      "additional_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
     },
     {
       "id": "DONOR-INTEGRATION",
-      "status": "pending",
+      "status": "private_exact_game_candidate_built_allocator_pair_passed_release_obligations_open",
       "owner": "beads-tud.30.17",
-      "acceptance": "Selected licensed component closure and notices retained; explicit source/build admission preserves strict isolation and portable implementation."
+      "acceptance": "Selected licensed component closure and notices retained; explicit source/build admission preserves strict isolation and portable implementation.",
+      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
     },
     {
       "id": "REACHED-SYNC",
@@ -80,11 +83,12 @@
     },
     {
       "id": "GAME-BASIC",
-      "status": "title_and_tutorial_observed_gameplay_pending",
+      "status": "attica_combat_pause_observed_full_route_acceptance_open",
       "owner": "beads-yge2.2",
       "fresh_runs_required": 2,
       "route_seconds": 300,
-      "acceptance": "Fresh process: real title, New Game/difficulty, movement, attacks and enemy interaction/defeat, natural progression/checkpoint, pause/menu, native save/fresh-process reload where reached. Cheats cannot set success effects; record unverified checks. Reached contracts and game performance must pass."
+      "acceptance": "Fresh process: real title, New Game/difficulty, movement, attacks and enemy interaction/defeat, natural progression/checkpoint, pause/menu, native save/fresh-process reload where reached. Cheats cannot set success effects; record unverified checks. Reached contracts and game performance must pass.",
+      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
     },
     {
       "id": "XMB",
@@ -100,10 +104,11 @@
       "status": "pending",
       "owner": "beads-tud.30.16",
       "per_consumer": {
-        "game": "pending",
+        "game": "software_combat_below_real_time_0.89x_fresh_content_unqualified",
         "xmb": "pending"
       },
-      "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate."
+      "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate.",
+      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
     }
   ],
   "closure_policy": [

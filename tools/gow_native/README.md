@@ -1,0 +1,121 @@
+# Exact-game native candidate
+
+This separately built candidate adapts the pinned GoW donor in
+[the catalog](../../docs/DONOR_INVENTORY.md). It is a GPL experiment with one
+allocator, object UID table, scheduler and guest-memory arena. It does not link
+into the strict runtime or replace the retained MIT player/portable renderer.
+The bounded allocator comparison passes; the full game, media, other services
+and performance are still being qualified. See
+[results](../../docs/GOW_EXACT_CANDIDATE_RESULTS.md).
+
+Keep every input, generated translation, dependency, binary, save and capture
+outside version control on F:/G:. Use an owned UCUS98653 revision 1.00 image.
+The receipt records its identity; this repository supplies no game material.
+The pinned donor is `DrummingBird1/gow-psp-recomp` at
+`ef886b037bf936921835f563e03008dea87dfa3e`. Preserve its license and notices.
+GPL terms are available in [the retained license](../../docs/licenses/GPL-3.0.txt).
+The dependency closure has separate SDL, ATRAC, OpenH264, libchdr and libkirk
+terms. These tools do not establish distribution clearance.
+
+## Prepare and select the game profile
+
+The current comparisons reuse the frozen MSVC Release build under the private
+`gow-exact-candidate-20261022/upstream/build/cmake_full` tree. It uses VS 2022
+x64, `GAME=UCUS98653_full`, `GOW_WINDOW=ON`, `SDL_STATIC=ON`, and dependencies
+under the same G: task root. Downloads are pinned by the donor CMake manifests.
+Never modify the frozen objects or generated files manually.
+
+For a fresh checkout, prepare its runtime before building. This removes unknown
+HLE calls' success fallback and fixes block-head/null and stale-UID behavior.
+Preparation rejects an unexpected revision or pre-existing source modifications.
+Use a new output for every invocation; set process-local paths before tools:
+
+```powershell
+$work = 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022'
+$env:TEMP = "$work\tmp"
+$env:TMP = $env:TEMP
+$env:PYTHONDONTWRITEBYTECODE = '1'
+python -X utf8 tools/gow_native/prepare_candidate.py --source "$work\upstream" `
+  --output "$work\adaptation-new"
+```
+
+The preserved initial baseline was generated from `EBOOT.BIN`. The upstream
+generator selects runtime bindings by the ELF basename, so that build had an
+incorrect game identifier and omitted the existing coroutine replacement.
+`build_profile.py` verifies the owned executable and pinned generator inputs,
+copies the input to `UCUS98653_EBOOT.BIN`, runs the original generator into a
+new private directory and checks the binding. It recompiles only the two
+changed units and relinks without changing the baseline. This correction adds
+no continuation aliases and bypasses no guest routine.
+
+```powershell
+python -X utf8 tools/gow_native/build_profile.py --source "$work\upstream" `
+  --adaptation-receipt "$work\adaptation-01\receipt.json" `
+  --elf $ownedDecryptedElf --output "$work\profile-new"
+```
+
+The private build receipt pins compiler commands, all direct object/library
+hashes, generator/NID inputs and resulting executable. This incremental recipe
+requires the recorded baseline/tlogs; it is not an arbitrary upstream binary
+loader. A new baseline must be reviewed and frozen before reuse.
+
+## Compare the actual dispatcher
+
+Generate fresh references with the maintained
+[original-firmware fixture](../pspref/sysmem/README.md), or use its frozen
+`reference-05`/`reference-06` reports recorded in the public results.
+
+```powershell
+python -X utf8 tools/gow_native/sysmem_contract.py --source "$work\upstream" `
+  --adaptation-receipt "$work\adaptation-01\receipt.json" `
+  --reference-05 "$allocatorWork\reference-05\reference.json" `
+  --reference-06 "$allocatorWork\reference-06\reference.json" `
+  --profile-build "$work\profile-correct-01\receipt.json" `
+  --output "$work\allocator-contract-new"
+```
+
+This executes actual registered `rt_hle` SysMem handlers and their allocator,
+not a reimplementation in the harness. Positive UIDs are opaque; mappings
+remain after free so stale references reach the real reused-slot case. Both
+positive comparisons must pass. The deliberately wrong head result and a
+one-object variant restoring the upstream UID-reuse bug must both fail.
+Source/build identity checks prevent mixing unrelated objects. RtCtx has no
+CP0 state, so the fixture does not claim native CP0 equivalence.
+
+The bounded coroutine counterpart executes the original owned routine through
+our strict interpreter; it does not require a full firmware boot:
+
+```powershell
+python -X utf8 tools/gow_native/coroutine_lle.py `
+  --image "$work\profile-correct-01\gen\image.bin" `
+  --image-sha256 32edfaf9a10cd3e8a03eb2bc7b47db6f9f267afe9b2528653d3855aed0741eeb `
+  --routine-start 0x08A157B8 --routine-end 0x08A158A0 `
+  --max-instructions 58 --output "$work\coroutine-lle-new"
+```
+
+It requires the existing `build-native-services` CPU/ISA archives and records
+their identities. Three transfers use synthetic legal frames and source-backed
+call continuations. They do not pretend to be captured gameplay contexts or
+execute the callers between transfers. LLE execution alone is not an HLE pass.
+
+## Reproduce an input route
+
+```powershell
+python -X utf8 tools/gow_native/run_route.py `
+  --exe "$work\profile-correct-01\gow-profile.exe" `
+  --image "$work\profile-correct-01\gen\image.bin" `
+  --disc "$work\disc\UCUS98653.iso" `
+  --build-receipt "$work\profile-correct-01\receipt.json" `
+  --config "$work\route-configs\combat-probe-01.json" `
+  --output "$work\route-new"
+python -X utf8 -m unittest discover -s tools/gow_native -p 'test*.py' -v
+```
+
+Routes run software rendering, hidden and muted, with isolated native saves
+and cache/temp paths. The JSON configuration explicitly forbids cheats,
+fast-forward, movie skipping and content bypass. It records every input and
+capture frame. An exact requested frame-limit stop is normal; unexpected
+scheduler stops fail even if the process exits zero. Never count presents,
+vblanks or step budgets as fresh game frames or a performance pass. Review the
+actual pictures and progression; a completed input script alone passes no
+gameplay acceptance gate.

@@ -1,0 +1,370 @@
+{
+  "schema": "psprecomp.gow-exact-candidate.qualification.v1",
+  "date": "2026-10-22",
+  "status": "allocator_pair_passed_attica_combat_observed_product_gates_open",
+  "owners": [
+    "beads-tud.30.17",
+    "beads-tud.30.14",
+    "beads-yge2.2",
+    "beads-tud.30.16"
+  ],
+  "plan": "PLAN.md",
+  "reproduction": "tools/gow_native/README.md",
+  "raw_evidence_root": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022",
+  "donor": {
+    "repository": "https://github.com/DrummingBird1/gow-psp-recomp",
+    "revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+    "license": "GPL-3.0; retain component-specific notices and obligations; no release approval or distributed binary implied",
+    "selection": "separate exact-game AOT/runtime build; one donor allocator/UID/thread scheduler/memory domain; MIT player and strict targets retained"
+  },
+  "firmware_image_and_build_identity": {
+    "disc_id": "UCUS98653",
+    "disc_revision": "1.00",
+    "disc_sha256": "60792a8752fa595ec5ab4726be062d1e8ad0456c9914d2b8b249ef726af3026f",
+    "elf_sha256": "7498bed2471b920040108077a0141c7dd3126c0d1c98c3b529e3d274ea89d9a2",
+    "relocated_image_sha256": "32edfaf9a10cd3e8a03eb2bc7b47db6f9f267afe9b2528653d3855aed0741eeb",
+    "profile_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\profile-correct-01\\receipt.json",
+      "sha256": "ef614dbd517969f12da4d426ff714e7e40eff3676083a1eed5edb419942b80e3"
+    },
+    "executable_sha256": "3c1e78dc38b25226f373576e7b0a8d88dfc505da5db7b5cdf4a9a8cb5e9adae1",
+    "adaptation_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\adaptation-01\\receipt.json",
+      "sha256": "5f0563f633b43bb619e679e3affae884610c7786765843dd0a79972393674854"
+    }
+  },
+  "profile_correction": {
+    "cause": "Pinned generator selects runtime_funcs by ELF basename; initial EBOOT.BIN selected EBOOT.BIN instead of UCUS98653 and omitted the existing original donor coroutine binding.",
+    "fix": "Generate from a hash-identical private UCUS98653_EBOOT.BIN copy; verify game_id and binding; compile only code_059.c/module_info.c; preserve all frozen inputs.",
+    "changed_generator_outputs": [
+      "code_059.c",
+      "module_info.c"
+    ],
+    "continuation_alias_experiment": "Rejected; private artifacts preserved; no extra aliases in selected build."
+  },
+  "allocator_contract": {
+    "boundary_version": "sysmem-user-partition2-lifetime-v1",
+    "supported_input_and_legal_start_state": "Measured single free partition-2 extent; legal user pointers, low/high and aligned allocations; positive UIDs opaque. No pending async work.",
+    "actual_lle_execution_and_substitution_scope": "Same original firmware exports and helper disclosures as SYSMEM-NATIVE-CONTRACT-20261022.json. Two fresh references execute 35 calls and seven payload observations each, no tested host syscall/emulator instruction.",
+    "shared_ancestry": "Original firmware executes independently; exact-game native handlers are donor HLE. Generic external interpreter/boot helpers are disclosed in the existing allocator receipt.",
+    "effective_native_dispatcher_and_backend": "Actual rt_hle dispatch by NID/library/exact registered name; actual rt_thread k_mem_init/k_alloc/k_free and UID domain, corrected game-profile closure selected. No game rendering executes in this fixture.",
+    "observable_returns_memory_ownership_errors": "Returns, allocation addresses/alignment, seven payload checks, frees/reuse/stale lifetime, K1/callee-saved and caller continuation checked.",
+    "callback_completion_wait_and_logical_time_events": "Synchronous fixture; no callbacks or pending waits; timeout/wakeup/device timing not covered.",
+    "permitted_normalization_and_tolerances": [
+      "Positive live UIDs normalized; mappings deliberately retained after free to exercise stale native handles.",
+      "Native RtCtx does not model CP0; reference interrupt-state preservation observed, no native CP0 equivalence claim.",
+      "Private structures/instruction counts may differ; observable results/payload/ownership exact."
+    ],
+    "comparison_result": [
+      {
+        "comparison": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-05.comparison.json",
+        "fixture": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-05.fixture.txt",
+        "fixture_sha256": "125316673382800dc0366c1072093f9ee7679b5b3aa5fb2726800ec42b3dfe7f",
+        "label": "reference-05",
+        "matched": true,
+        "native": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-05.native.json",
+        "native_sha256": "25dd11934a37430a8c156ca0320c588c33dbc6f428ee24dc5d2863346565a296",
+        "reference": "G:\\Temp\\Codex\\psprecomp\\allocator-contract-20261022\\reference-05\\reference.json",
+        "reference_sha256": "b94736b4c9c668f5019a71879dead7bd0a631fabe0a7f8b6b9eb3e1b874d9c7c"
+      },
+      {
+        "comparison": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-06.comparison.json",
+        "fixture": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-06.fixture.txt",
+        "fixture_sha256": "33061e8fe7a1ebe6165831f585f86a7a3d076291e978954b4a169cb0a1124753",
+        "label": "reference-06",
+        "matched": true,
+        "native": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\reference-06.native.json",
+        "native_sha256": "8392a59b497a243623b2f9c873aedeaae51c0680689bf565b3a86775e05f9979",
+        "reference": "G:\\Temp\\Codex\\psprecomp\\allocator-contract-20261022\\reference-06\\reference.json",
+        "reference_sha256": "36c3ad6cedb09f7e306af7d950625060a2f79a4f274591cd1575738762bd5a53"
+      }
+    ],
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\allocator-contract-profile-root-01\\receipt.json",
+      "sha256": "e59e857bf7e22ca583f9bdb1b555edcca0420f6cd70848f8ffd559c4ceb0de49"
+    },
+    "detected_injected_mismatch": {
+      "case": "invalid.head",
+      "expected": "0x00000000",
+      "field": "result",
+      "observed": "0x800200cb"
+    },
+    "reintroduced_upstream_uid_reuse_detected": {
+      "case": "low.reused.stale_head",
+      "expected": "0x00000000",
+      "field": "result",
+      "observed": "0x09c6d800"
+    },
+    "native_harness_sha256": "0f9aa90244a6d9168cc02cf55cef3e96ecf60fbbda40b1db3791999d880acbfb"
+  },
+  "coroutine_lle_scaffold": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\coroutine-lle-root-review-02\\receipt.json",
+      "sha256": "b982e7aef8260b1d6a93186c5ea113318af994f938b6ddceec61be13c08cfc1d"
+    },
+    "execution_json_sha256": "2759078d4c9d86309d8a681601141e7f1c09cd4a3bb57c59510471eda8fe48f2",
+    "routine_sha256": "3f19a91a307b9de8fb19e8ecf4a60b6e8aa865c1260462ecc86c16baaff195c9",
+    "scope": "Original 232-byte switch, three synthetic legal frame/register transfers, 58 strict Interpreter::step instructions each; no HLE; source-backed callsites, no caller bodies between transfers.",
+    "hle_pair": "Under review; unmodified helper differs in GPR8. Do not treat LLE scaffold alone as agreement."
+  },
+  "routes": [
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\receipt.json",
+        "sha256": "da4fa5b7bdc9728a990f11949b4d65161d459c22c4738776581bf2d4c7e5eb4d"
+      },
+      "executable_sha256": "76d39e5f95c17e4b9f7fa4fdfea4a9f5b5b03d6dd629d333bffa75970dc31679",
+      "raw_status": "early_exit_before_frame_budget",
+      "reported_frame_count": 6353,
+      "wall_seconds": 149.719,
+      "stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\stdout.log",
+        "sha256": "1472d4bf4ed8f902fc3320d38bdcaf7700501f75db164c58c3d37653ca7a026f"
+      },
+      "input": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\input.txt",
+        "sha256": "537787e148f5d5fc7240451cf9618be4f51bf37c3a19a7e28ad49985ced6c202"
+      },
+      "config": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\route.json",
+        "sha256": "a950fef6a9de773668a544e5f1dfad983dcd36cdde27ae27e4e6c0e56cc99014"
+      },
+      "captures": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_001199.png",
+          "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_003599.png",
+          "sha256": "2dcee6630dd966a4e19146cedcffb9ca31a58fe975fa38531d437895653c7e38"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_003601.png",
+          "sha256": "50f60d5a8ada98acf9b9ddf0c86d946cc6da2eeaac53e3a4c28bb8be431ea1ce"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_003659.png",
+          "sha256": "6243bffbcf24b5cf516bb3ce70ea44b2d9af74c6b881e4bf70271ca7cf6bdd63"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_004199.png",
+          "sha256": "bb8a1dd7118f273cfa2fb99bedcfe160c39df9ddce2dbdffe196fccc5bd40db2"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_004200.png",
+          "sha256": "c143e6db7bb6ef608e60496db7c15e4a4a38b19b4b2d6d848382e2e5b9c1de73"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_004201.png",
+          "sha256": "f4e364e15fbaaa84fb7a7086e4cdfedfae5604a78e50426953c50a195ca64b03"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_004800.png",
+          "sha256": "19036dc54d4e3b5276b6cf0d1120ee256db67613eca7559f725bef8c876b84ff"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-03-difficulty-confirm-probe\\frames\\frame_006000.png",
+          "sha256": "a0b846311d9a9a41dcd9246f684923747792597114b7ad7a4cea9c40962417ca"
+        }
+      ],
+      "review": "Wrong game profile; missing continuation stop. Difficulty/full movie observed, not gameplay acceptance."
+    },
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\receipt.json",
+        "sha256": "066f48a99541eb6bd128cdcadab6d410fb47cc5e04bf2885fe765e83d7de4510"
+      },
+      "executable_sha256": "3c1e78dc38b25226f373576e7b0a8d88dfc505da5db7b5cdf4a9a8cb5e9adae1",
+      "raw_status": "scheduler_stopped",
+      "reported_frame_count": 6000,
+      "wall_seconds": 111.453,
+      "stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\stdout.log",
+        "sha256": "9a77189f0984c350e3646d09c9b48e9635bb9ae3e56d99b16fe0863499eec701"
+      },
+      "input": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\input.txt",
+        "sha256": "93c41c3143dc400965ff16cdb648f009b35a9825e1823d6a0096d75d7b9f1178"
+      },
+      "config": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\route.json",
+        "sha256": "bf8c5bc3f834b1b51d33a169515d53cfb3825241d45f68231f4d3756583018ee"
+      },
+      "captures": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_001199.png",
+          "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_001259.png",
+          "sha256": "4c76adcbbdb8f403a672a35e88e0f692096709c690ea05a07db845628417c543"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_001400.png",
+          "sha256": "a8e27d2fd11f737326f3eb5abfbbbcc13e58ebf6f4fae2ee12b087e6edfd7223"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_003000.png",
+          "sha256": "f4573150284382b2da7e5dac582035f8ca74d81b2e6f5a2fe66d49325b281d3e"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_003500.png",
+          "sha256": "d5c4be24b7fc1a5e23e0e97ad52d90e85b6433a99fffca27a19e829638e08edd"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_003600.png",
+          "sha256": "d26ff6e1a9fb56b8e392d892d8f3b65475650def95edf8ae025a9c0c7fb092bd"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_004000.png",
+          "sha256": "b821d208f74f24a91e30e1f32463bae860a9b301fcde4f28ed5da47286d9e7bc"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_004500.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_005000.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_005500.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-05-profile-correct-smoke\\frames\\frame_005999.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        }
+      ],
+      "review": "Completed requested6000 normal frame-limit. Old runner falsely marked scheduler_stopped; raw receipt preserved, classification corrected and tested for subsequent runs."
+    },
+    {
+      "directory": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\receipt.json",
+        "sha256": "846259a3a2baaf01985e30c9ee19319324ab077f58737b1566d1dde23298d015"
+      },
+      "executable_sha256": "3c1e78dc38b25226f373576e7b0a8d88dfc505da5db7b5cdf4a9a8cb5e9adae1",
+      "raw_status": "completed",
+      "reported_frame_count": 9000,
+      "wall_seconds": 202.61,
+      "stdout": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\stdout.log",
+        "sha256": "983b6f80941486cb20003457673dc5f45aada75b95bff99be0791c25706b4892"
+      },
+      "input": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\input.txt",
+        "sha256": "22650550aa86cad3f8207b027efe902ac6cb43a07c625abdf8a67d8cf6c53d2c"
+      },
+      "config": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\route.json",
+        "sha256": "28090831f9129db545f6a24ec087c708191ba8d4076129c2b356c2f62475c70e"
+      },
+      "captures": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_001199.png",
+          "sha256": "2296705e77adc949f906f04513a089bd766c3df1032efd4c3fdab336ea7e2929"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_001259.png",
+          "sha256": "4c76adcbbdb8f403a672a35e88e0f692096709c690ea05a07db845628417c543"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_004500.png",
+          "sha256": "0c33cf62b1ba8c03f5b70f3177ffcdf889bb215be68ecd2758fc9c911accfcd4"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_004750.png",
+          "sha256": "5fc582566c04ec0250ea51bc3a41849dafa72f6954e265020c6d67ff7c2bd631"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_004850.png",
+          "sha256": "69d6cd540cbff96ab053e946be49bf8dc4eb9b8a27dc40c0cf5b5d07b5b4fc36"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_005100.png",
+          "sha256": "485c9748ba8d26c84c3243fb916f78406bdfa7ec45988303a1a2f541155400fb"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_005400.png",
+          "sha256": "9fa630daffbde3df890c8b96c5e886f50ff89ecbcc2a051a8bf89053f63bc244"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_005700.png",
+          "sha256": "2d9c4896a570ab0fc8b67a819c978e98410568108378e6e9e7c7e566053ffc8b"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_006000.png",
+          "sha256": "063580cf400485d356b7edf91f0f8b67997ac50b17451318eef5efc8e83ef337"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_006500.png",
+          "sha256": "917f1cfe8ea416b03a84a4134b13f055ab819cc8b41b09840c0c1fd88ed28763"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_007001.png",
+          "sha256": "02a148af236e8bc99604ed1a1ad3ad9642752cf0861f7ee5d34408a7effd90c7"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_007050.png",
+          "sha256": "be66bbf0aeaa03322f0ec064ed6d4e7a69cbc8f3704984c4db3c4396d6dbf4d7"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_007240.png",
+          "sha256": "61bc3fdaecd96e27dd0791378cc1824b3952693541809e5686cc134125583bd2"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_007350.png",
+          "sha256": "4fbefcef23ca29f157c11b00e3b22acbe39de38cfc2e5442941ca93ee32d86f7"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_007600.png",
+          "sha256": "3fe8b97d566130a7244e5ac49db21dbd987a58e6e05538d5bbe593ef6c21d3e9"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_008000.png",
+          "sha256": "bf8ae59552541a9de126343920a1c1e8f327572dbb759e71c450f5c972ae3002"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_008500.png",
+          "sha256": "c15845cc22db6fe46c529340d1449c501c9231ffe570890a976f5728129ce03b"
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-06-combat-probe\\frames\\frame_008999.png",
+          "sha256": "70a6c27d413847a7ea87dd09c87cd2f47cee4aa2369179c916001d808ffad010"
+        }
+      ],
+      "review": "Completed9000 normal frame-limit. Root inspected movement/combat/fallen enemies/orb increases and Power Up/pause return; no progression/save/five-minute qualification."
+    }
+  ],
+  "acceptance": {
+    "real_title": "observed",
+    "new_game_difficulty": "observed",
+    "attica_movement": "observed",
+    "attacks_enemy_interaction_defeat": "observed_bounded_first_arena",
+    "pause_return": "observed",
+    "natural_progression_checkpoint": "unverified",
+    "native_save_fresh_process_reload": "not_reached",
+    "two_fresh_five_minute_gameplay_routes": "not_qualified",
+    "original_cadence_hle_performance": "not_qualified",
+    "genuine_native_xmb": "no_native_frame"
+  },
+  "performance_limitations": [
+    "Software route-06: 9000 presents, 202.57 host seconds, virtual/host 0.89x. Presents and guest vblank are not fresh content performance.",
+    "180.4 seconds mixed audio, 2861 clipped samples; background muted; audible quality and A/V not qualified.",
+    "Frame/input-latency and CPU/GPU/I/O cost attribution remain open. No GPU run attempted while Windows shader-cache storage control is unqualified."
+  ],
+  "license_and_isolation": {
+    "strict_targets": "No donor runtime linked; existing source purity gates remain intact.",
+    "private_material": "All game/firmware images, generated translations, decoder/crypto dependencies, binaries and visual captures remain private on F:/G:.",
+    "component_review": "SDL zlib; ATRAC standalone LGPL-2.1+; OpenH264 BSD-2-Clause; libchdr BSD and libkirk mixed per-file terms. Inventory is not complete distribution clearance. Preserve exact source/notices, corresponding source and applicable relink/replacement materials before release."
+  },
+  "workflow_lessons": [
+    "Verify semantic game_id/runtime bindings before compiling all generated units.",
+    "Reuse unchanged frozen objects only with consistent header/source identities.",
+    "Compare through actual dispatch/domain; preserve freed handle maps; a raw invalid UID alone can miss reuse bugs.",
+    "Requested frame-limit is normal; unexpected scheduler stops still fail even with exit zero."
+  ]
+}

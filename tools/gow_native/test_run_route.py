@@ -1,0 +1,49 @@
+"""Preserve the distinction between a requested frame stop and a native failure."""
+import unittest
+from pathlib import Path
+from unittest.mock import mock_open, patch
+from run_route import classify_run, summarize_perf
+
+
+class RouteCompletionTests(unittest.TestCase):
+    def classify(self, text, count=6000, code=0):
+        return classify_run(timed_out=False, return_code=code, reported_frame_count=count,
+                            frame_budget=6000, stdout_text=text)
+
+    def test_actual_requested_stop_is_complete(self):
+        self.assertEqual(self.classify('[sched] stopped: frame limit reached (at 00000000, extra 00001770)'),
+                         ('completed', False))
+
+    def test_missing_function_rejected_even_with_zero_exit_and_full_count(self):
+        self.assertEqual(self.classify('[sched] stopped: function not in this build (at 08A15908, extra 08A15908)'),
+                         ('scheduler_stopped', True))
+
+    def test_early_frame_limit_or_exit_is_incomplete(self):
+        self.assertEqual(self.classify('[sched] stopped: frame limit reached (at 0, extra 1)', 1)[0],
+                         'early_exit_before_frame_budget')
+
+    def test_unparsed_stop_fails_closed(self):
+        self.assertEqual(self.classify('[sched] stopped: unknown failure'), ('scheduler_stopped', True))
+
+    def test_nonzero_process_cannot_complete(self):
+        self.assertEqual(self.classify('', code=2)[0], 'runtime_error')
+
+    def test_measured_virtual_span_is_independent_of_callback_budget(self):
+        data = ('virtual_ms,host_frame_ms,ge_ms,present_ms,io_ms,gpu_ms\n'
+                '10,5,2,0,1,0\n1510,20,12,0,0,0\n')
+        with patch.object(Path, 'open', mock_open(read_data=data)):
+            measured = summarize_perf(Path('perf.csv'))
+        self.assertEqual(measured['virtual_clock_span_seconds'], 1.5)
+        self.assertEqual(measured['display_callback_count'], 2)
+        self.assertEqual(measured['ge_wall_ms_sum'], 14)
+        self.assertEqual(measured['host_callback_interval_ms']['p99'], 20)
+        self.assertFalse(measured['fresh_frame_performance_qualified'])
+
+    def test_nonfinite_performance_cannot_be_reported_as_measurement(self):
+        data = 'virtual_ms,host_frame_ms,ge_ms,present_ms,io_ms,gpu_ms\n0,nan,0,0,0,0\n'
+        with patch.object(Path, 'open', mock_open(read_data=data)), self.assertRaises(ValueError):
+            summarize_perf(Path('perf.csv'))
+
+
+if __name__ == '__main__':
+    unittest.main()
