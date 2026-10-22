@@ -1,0 +1,177 @@
+{
+  "schema": "psprecomp.lwmutex.contract-qualification.v1",
+  "date": "2026-10-22",
+  "owner": "beads-tud.30.14",
+  "status": "bounded_uncontended_lifecycle_passed_broader_sync_open",
+  "boundary_version": "kernel-library-lwmutex-uncontended-v1",
+  "raw_evidence_root": "G:\\Temp\\Codex\\psprecomp\\synchronization-contract-20261022",
+  "runs": [
+    {
+      "reference_sha256": "a7eb0232ab324c160b9ab6dfa443b7642d9839418dc48915acfb7d22d7d3e181",
+      "reference_receipt_sha256": "9394173c3ebfde4974304051d5f51c25ed4db3e6da24998b05319eef57d6b9e4",
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\synchronization-contract-20261022\\reference-lwmutex-02",
+      "calls": 15,
+      "workarea_snapshots": 14,
+      "instructions": 5354,
+      "native_build_receipt_sha256": "dea2e875a424a4ceeee79608c6320b8672b536a9d573674a4ce25105ccc19d1d",
+      "comparison_sha256": "9b0429c1b6c03aebb7f2ba2f46e222b47ca685d6f9aba74cbd2dcf00490202bc",
+      "matched": true,
+      "native_sha256": "f8d3a9de063a603cad189524566b6cdbdda3b961fe65dc163d69ce7d8a12dab1",
+      "detected_injected_mismatch": [
+        {
+          "case": "plain.unlock",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800201cc"
+        }
+      ],
+      "negative_comparison_sha256": "9111683e6a53345d4e0b5ba2e09b8286559668c37f6f502b5bce4067ff68e122"
+    },
+    {
+      "reference_sha256": "d5086a290993f30a65d72d8aff0249ad4d6779cfbc25f574594e2f48b056f179",
+      "reference_receipt_sha256": "899348d96e495bbcfac5696840d21445e2b14d2b34266475a333183d25b3f9d2",
+      "reference_directory": "G:\\Temp\\Codex\\psprecomp\\synchronization-contract-20261022\\reference-lwmutex-03",
+      "calls": 15,
+      "workarea_snapshots": 14,
+      "instructions": 5354,
+      "native_build_receipt_sha256": "58610725aae4653edc347b8455d687f2bb2b23190751ca12191465fad55ec8e7",
+      "comparison_sha256": "a2ef654e50a1f23eb022ea1fbb6379688b7b4fc402e45148ce5c53fce7f27a8c",
+      "matched": true,
+      "native_sha256": "f8d3a9de063a603cad189524566b6cdbdda3b961fe65dc163d69ce7d8a12dab1",
+      "detected_injected_mismatch": [
+        {
+          "case": "plain.unlock",
+          "field": "result",
+          "expected": "0x00000000",
+          "observed": "0x800201cc"
+        }
+      ],
+      "negative_comparison_sha256": "285b6da81534dac1ec34eb6e33ef0d5529d59912b3d4986d076a034f5ecf0414"
+    }
+  ],
+  "firmware_image_and_build_identity": {
+    "input_profile_sha256": "30d6e9b6737af1f6002ed4b1cbb17211178475ac56b73721ea85878798026099",
+    "nand_ipl_sha256": "4b9d860246dbcb9b3e14034a4ca5c4d629dfbf2bad8cf5f8512fbdf9b01e542f",
+    "flash1_inputs": [
+      {
+        "path": "config.me",
+        "sha256": "aaa66ec6448eea62292c2e9a0e1c7ed3e49f582b83084a1371ec5d715b972dee"
+      },
+      {
+        "path": "config.se",
+        "sha256": "f0f75fc46bcbd4c4359daf9275508802bc5ac5d3a42f50ab0487946a3176060f"
+      },
+      {
+        "path": "dic\\atokl0.dat",
+        "sha256": "f8b307da99a765b0626ef435ab95b5895dd037013d711821884df0c5cac05c62"
+      },
+      {
+        "path": "net\\http\\auth.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "net\\http\\cookie.dat",
+        "sha256": "77716b17d826a9b8ba1c9e35f972fd81783819e394135cb121d511b4320527a5"
+      },
+      {
+        "path": "registry\\system.dreg",
+        "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+      },
+      {
+        "path": "registry\\system.ireg",
+        "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+      },
+      {
+        "path": "updater\\u.log",
+        "sha256": "508e321a50c519103d7a1ef0866e15dc8162b6d10d21a20833641fc3b7b1fb72"
+      },
+      {
+        "path": "vsh\\theme\\custom_theme.dat",
+        "sha256": "e02560dd619bf1a162cc9942ad7a3ddc59d64e8fd6c9077069338f3bb5c0509a"
+      },
+      {
+        "path": "vsh\\theme\\wallpaper.bmp",
+        "sha256": "e70829a5f2d16a784403f2bf03d5059e87691305f2135c00886abab4a9b1d44a"
+      },
+      {
+        "path": "vsh.me",
+        "sha256": "4935f53f286d8999ebb83820355b15e75e951b20dd05ef09edc098ccbbc4a723"
+      }
+    ],
+    "settings_sha256": "366f125c41f6332215eefcad3e2bffad74cd39f2212f873140a647de0793473b",
+    "compiler_rules_sha256": "1d8fd3acaf6f8928ed8fad2a5741341c0712be09c4639cb49c47ce4bc2a99b83"
+  },
+  "actual_lle_execution_and_substitution_scope": {
+    "reference_source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "qualified_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "lookup": "live LoadCore registered library name plus NID; not the host diagnostic resolver",
+    "instruction_observers": "actual interpreter fetch and delay-slot fetch",
+    "allowed_code": "guest kernel RAM plus pages of live named Kernel_Library exports",
+    "host_syscalls_or_emulator_opcodes": "rejected during tested calls",
+    "bootstrap": "external boot substitutions remain disclosed in its qualification; this does not qualify hardware or all kernel operations"
+  },
+  "shared_ancestry": "Original firmware/user-library code executes in the external reference. Native code adapts the retained MIT Kernel boundary; no host reference LwMutexManager implementation is called or copied.",
+  "supported_input_and_legal_start_state": {
+    "reference": "existing VSH module-start caller stack, GP/K1 and live current thread",
+    "native": "actual Kernel.boot and Kernel.frame scheduled thread; no invented thread UID",
+    "inputs": "valid 32-byte user workarea and name, attributes zero/recursive 0x200, initial counts zero/two, lock/unlock counts one/two/three",
+    "operations": [
+      "create",
+      "uncontended try-lock",
+      "nonrecursive try-lock rejection",
+      "recursive lock",
+      "unlock",
+      "excessive nonrecursive unlock count",
+      "unlocked unlock",
+      "delete",
+      "try-lock/delete after deletion"
+    ]
+  },
+  "observable_returns_memory_ownership_errors": "15 results, caller continuation/ABI and all eight workarea words after each of 14 operations compare. Guest workarea count/owner remain authoritative in native memory; object metadata uses the existing Kernel UID counter.",
+  "callback_completion_wait_and_logical_time_events": {
+    "completion": "synchronous before caller continuation",
+    "reference_cp0_status": "preserved per call",
+    "waiters_callbacks_timeouts": "not exercised; contended native paths explicitly stop",
+    "guest_time": "clock advancement/rates not qualified by these call counts"
+  },
+  "permitted_normalization_and_tolerances": "Only positive mutex UID and the actual caller thread UID map across implementations. All counters, attributes, waiter counts, padding, deletion sentinels, errors and continuation exact. No instruction-history or host-duration equality.",
+  "effective_native_dispatcher_and_backend": {
+    "dispatch": "Runtime.invoke_import in an actual scheduled Kernel thread",
+    "host_build_receipt_sha256": "20e3c8222abd8dbbbd5ca3721619c419b9d6f11ee76da5282f64798917631c08",
+    "host_objects": 17,
+    "host_header_sha256": "e8d528906edf8f2bca53be9556db37909c5f1e0fef5e58c3afbbe4bab0e02333",
+    "new_service_source_sha256": "fbf53adeca8b94665fbc33797f82cd89dbff6de58c92ba4bef43ebdab51dbf41",
+    "memory_allocator_uid_scheduler": "one Runtime/GuestMemory/Kernel domain",
+    "class_layout": "all 16 original host translation units rebuilt with same derived header, plus lwmutex extension; generated guest/core ABI untouched",
+    "selection": "separate candidate closure; previous player preserved; XMB consumer connection pending"
+  },
+  "not_qualified": [
+    "contention/waiter handoff",
+    "deletion with waiters",
+    "timeouts/callback order",
+    "cross-thread ownership",
+    "interrupt context",
+    "malformed pointers/options",
+    "full synchronization",
+    "native XMB",
+    "product performance"
+  ],
+  "reproduction_command": "tools/pspref/threadman/README.md: build_family.py, run_reference.py --family lwmutex, threadman/run_native.py",
+  "review": {
+    "threadman_comparison_unit_tests": 10,
+    "allocator_comparison_unit_tests": 12,
+    "frozen_source_header_closure": "validated against candidate source manifest after compilation; current source/header derivation equals compiled snapshots",
+    "source_policy": "stubs and purity to be checked on staged final source",
+    "licenses": "retained MIT Kernel adaptation, isolated GPL reference driver; original notices preserved"
+  },
+  "allocator_regression": {
+    "calls": 35,
+    "matched": true,
+    "comparison_sha256": "70afeec2e7ed8a207273c849d68529891f51d6a5d1f74e3ac236fff68a0dc9d4"
+  },
+  "initial_namespace_ambiguity_rejection": {
+    "calls": 0,
+    "status": "error",
+    "raw_sha256": "29a4b8afb72beac08eb9ad0b065200f60dfb33c9b62527c23c58b599b848e738"
+  }
+}

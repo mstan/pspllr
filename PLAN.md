@@ -265,7 +265,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Current source policy still forbids oracle identifiers, including donor attribution | Preserve notices and component identity while explicitly admitting selected native code; strict/native targets remain isolated and portable fallback works |
-| Next reached synchronization/module family | `beads-tud.30.14` | PAF currently reaches unsupported lightweight-mutex creation | Bounded original/reference and native wait/wake/lifecycle cases, errors, ownership and callback/completion order |
+| Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Connect qualified family to XMB consumer; reached wait/wake/timeout/callback and module-lifecycle comparisons still open; no native XMB frame |
 | Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Title and Attica tutorial image reproduced; combat not qualified | Two fresh five-minute routes with New Game, movement, attacks/enemy interaction, natural progression/checkpoint, pause/menu and native save/reload where reached; no forced-success state |
@@ -347,6 +347,11 @@ routine prerequisite for source-backed functional API work.
    complete family or repair the current implementation. Retain one memory,
    allocator, UID and scheduler authority per running implementation.
    Do not enumerate every kernel API as a prerequisite.
+   The first uncontended lightweight-mutex lifecycle now matches in two fresh
+   original/native runs; contended operations remain explicit stops. Its
+   consistent host closure also passes the existing allocator fixture. Move
+   the XMB consumer onto the qualified actual Kernel domain, preserving the
+   earlier detached prototype; then qualify only its next reached dependency.
 4. **Renderer investigation (`beads-tud.30.13`):** evaluate the actual pinned
    Killzone runtime D3D12 `GeBackend` with a separate candidate build. Start with
    reached triangle/state, CPU movie upload, GPU-newer readback, overlapping

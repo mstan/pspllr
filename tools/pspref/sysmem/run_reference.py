@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -68,6 +69,9 @@ def run(args: argparse.Namespace) -> dict:
     env['PYTHONPYCACHEPREFIX'] = str(output / 'python-cache')
     classes = output / 'classes'
     classes.mkdir()
+    observer = 'SysMemContractReference'
+    if args.family == 'lwmutex':
+        observer = 'ThreadManContractReference'
     patches = {
         'jpcsp/Processor.java': [
             ('opcode = cpu.fetchOpcode();',
@@ -86,6 +90,7 @@ def run(args: argparse.Namespace) -> dict:
         original = source / 'src' / relative
         text = original.read_text(encoding='utf-8')
         for old, new in replacements:
+            new = new.replace('SysMemContractReference', observer)
             text = replace_once(text, old, new)
         patched = output / 'src' / relative
         write(patched, text)
@@ -93,6 +98,13 @@ def run(args: argparse.Namespace) -> dict:
         provenance.append({'path': relative, 'original_sha256': digest(original),
                            'overlay_sha256': digest(patched)})
     driver = Path(__file__).with_name('SysMemContractReference.java')
+    if args.family == 'lwmutex':
+        fixture = Path(__file__).resolve().parents[1] / 'threadman/fixture.py'
+        spec = importlib.util.spec_from_file_location('lwmutex_fixture', fixture)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        driver = output / 'src/jpcsp/trace/ThreadManContractReference.java'
+        write(driver, module.source())
     sources.append(driver)
     cp = ';'.join(str(source / path) for path in ('bin/jpcsp.jar', 'lib/*', 'lib/lwjgl-3.2.3/*'))
     command = [str(args.jdk / 'bin/javac.exe'), '-encoding', 'UTF-8', '-source', '8', '-target', '8',
@@ -183,6 +195,7 @@ def main() -> None:
     parser.add_argument('--reference-root', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seconds', type=int, default=120)
+    parser.add_argument('--family', choices=('sysmem', 'lwmutex'), default='sysmem')
     parser.add_argument('--jdk', type=Path, default=Path('C:/Program Files/Eclipse Adoptium/jdk-17.0.19.10-hotspot'))
     args = parser.parse_args()
     if args.seconds < 1:

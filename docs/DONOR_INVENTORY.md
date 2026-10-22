@@ -33,6 +33,14 @@ both descend from the sal063 family and retain PPSSPP-derived work. GoW also
 documents PPSSPP-derived components. Treat shared agreement as corroboration,
 not independent proof. These source families can still be valuable donors.
 
+The reached PAF lightweight-mutex gap was checked against the exact-game
+GoW `runtime/rt_thread.c`/`rt_kernel.h` and Yakumo's
+`profiles/mhp3rd/host/hle/hle_threadman.cpp`/`kernel/kernel.hpp` at these pins.
+Those selected layers do not implement the API. The retained MIT Kernel was
+adapted for the [qualified uncontended cases](LWMUTEX_NATIVE_CONTRACT_RESULTS.md);
+this does not reject either donor for its other components. Additional source
+identities are recorded in the inventory JSON.
+
 ## Killzone D3D12: concrete component boundary
 
 The parent pins `external/psp-recomp` to

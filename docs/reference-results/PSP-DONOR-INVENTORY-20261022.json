@@ -438,6 +438,38 @@
       "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/CREDITS.md",
       "size": 8821,
       "sha256": "a92724fbeaf3992ea4d75ce8d7b0d76014388794cf28a682e4345bab62d24bdc"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "runtime/rt_thread.c",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/runtime/rt_thread.c",
+      "size": 31064,
+      "sha256": "6ae23f6e51dd82b31d7776d12fbd552bdca9078ae48a129e1ce44d31dcb6ec04"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "runtime/rt_kernel.h",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/runtime/rt_kernel.h",
+      "size": 5245,
+      "sha256": "17917cefe3b2a4f919d6e6c4d6e1f15890d66bfd1394a42a050f1f65c347fd71"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "profiles/mhp3rd/host/hle/hle_threadman.cpp",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/profiles/mhp3rd/host/hle/hle_threadman.cpp",
+      "size": 22039,
+      "sha256": "d5bf25125fe5f437a504a1a8ae350016566675de4b79bc5485308853b8fda080"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "profiles/mhp3rd/host/kernel/kernel.hpp",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/profiles/mhp3rd/host/kernel/kernel.hpp",
+      "size": 17874,
+      "sha256": "187702a697a046ef9d10e3ffd7b31fcde0a22e49ce2790f7624e0f23000a2a8b"
     }
   ]
 }

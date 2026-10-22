@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Build a consistent donor host closure with reached native service families.
+
+All header consumers are rebuilt together. Frozen inputs and generated guest
+archives remain untouched; no incompatible old Kernel objects are mixed in.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+from pathlib import Path
+import shlex
+import shutil
+
+from allocator_patch import corrected_source
+
+
+def digest(path: Path) -> str:
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def replace_once(text: str, old: str, new: str) -> str:
+    if text.count(old) != 1:
+        raise ValueError('Kernel family source anchor changed')
+    return text.replace(old, new)
+
+
+def derive_header(original: str) -> str:
+    declarations = '''
+    struct LightweightMutex { std::string name; std::uint32_t workarea; };
+    std::map<std::int32_t, LightweightMutex> lw_mutexes_;
+    void sceKernelCreateLwMutex(Ctx &ctx);
+    void sceKernelDeleteLwMutex(Ctx &ctx);
+    void sceKernelTryLockLwMutex(Ctx &ctx);
+    void sceKernelLockLwMutex(Ctx &ctx);
+    void sceKernelUnlockLwMutex(Ctx &ctx);
+    std::uint32_t try_lwmutex(std::uint32_t area, std::int32_t count);
+'''
+    return replace_once(original, '    std::string halt_reason_;\n', '    std::string halt_reason_;\n' + declarations)
+
+
+def derive_source(original: str) -> str:
+    registrations = '''
+    hle(tm, 0x19CFF145u, "sceKernelCreateLwMutex", &Kernel::sceKernelCreateLwMutex);
+    hle(tm, 0x60107536u, "sceKernelDeleteLwMutex", &Kernel::sceKernelDeleteLwMutex);
+    hle("Kernel_Library", 0xDC692EE3u, "sceKernelTryLockLwMutex", &Kernel::sceKernelTryLockLwMutex);
+    hle("Kernel_Library", 0xBEA46419u, "sceKernelLockLwMutex", &Kernel::sceKernelLockLwMutex);
+    hle("Kernel_Library", 0x15B6446Bu, "sceKernelUnlockLwMutex", &Kernel::sceKernelUnlockLwMutex);
+'''
+    return replace_once(corrected_source(original), '    const char *tm = "ThreadManForUser";\n',
+                        '    const char *tm = "ThreadManForUser";\n' + registrations)
+
+
+def validate_frozen_sources(candidate: Path, manifest: dict) -> dict[str, str]:
+    expected_sources = {entry['path']: entry['sha256'].lower() for entry in manifest['source_closure']['files']}
+    # Generated guest files remain immutable link inputs, never scan targets.
+    for relative, expected in expected_sources.items():
+        if not (relative.startswith('PSPRecomp/profiles/web/host/') or
+                relative.startswith('PSPRecomp/include/') or
+                (relative.startswith('PSPRecomp/profiles/web/third_party/at3_standalone/') and
+                 Path(relative).suffix in {'.h', '.hpp'})):
+            continue
+        if digest(candidate / 'overlay' / relative) != expected:
+            raise ValueError('Frozen native source/header changed: ' + relative)
+    return expected_sources
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--candidate', type=Path, required=True)
+    parser.add_argument('--link-inputs', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    if output.drive.upper() not in {'F:', 'G:'}:
+        parser.error('Use F:/G: output')
+    output.mkdir(parents=True, exist_ok=False)
+    host = output / 'host'
+    objects = output / 'objects'
+    host.mkdir()
+    objects.mkdir()
+    repo = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location('native_player_builder', repo / 'tools/native_player/build_player.py')
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    os.environ['PSPRECOMP_WSL_SCRATCH'] = str(output / 'scratch')
+    original_host = args.candidate / 'overlay/PSPRecomp/profiles/web/host'
+    manifest = builder.require_manifest(args.candidate)
+    inputs = builder.validate_link_inputs(args.link_inputs, args.candidate, manifest)
+    expected_sources = validate_frozen_sources(args.candidate, manifest)
+    source_records = []
+    for original in sorted(original_host.iterdir()):
+        if original.suffix not in {'.hpp', '.cpp'}:
+            continue
+        relative = original.relative_to(args.candidate / 'overlay').as_posix()
+        if relative not in expected_sources or digest(original) != expected_sources[relative]:
+            raise ValueError('Host source is absent from the frozen closure: ' + relative)
+        target = host / original.name
+        text = original.read_text(encoding='utf-8')
+        if original.name == 'kernel.hpp':
+            text = derive_header(text)
+        elif original.name == 'kernel.cpp':
+            text = derive_source(text)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        source_records.append({'path': str(target), 'original_sha256': digest(original), 'sha256': digest(target)})
+    extra = Path(__file__).with_name('lwmutex.cpp')
+    shutil.copyfile(extra, host / extra.name)
+    source_records.append({'path': str(host / extra.name), 'sha256': digest(extra), 'authored_source': str(extra)})
+    cflags = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--cflags', 'sdl2'], capture=True).stdout)
+    overlay = args.candidate / 'overlay/PSPRecomp'
+    flags = ['/usr/bin/c++', '-O3', '-DNDEBUG', '-std=c++20', '-Wall', '-Wextra',
+             '-I' + builder.wsl_path(overlay / 'include'), '-I' + builder.wsl_path(host),
+             '-I' + builder.wsl_path(overlay / 'profiles/web/third_party/at3_standalone'), *cflags]
+    object_records = []
+    commands = []
+    for name in (*builder.HOST_OBJECT_NAMES, 'lwmutex.cpp.o'):
+        source = host / name[:-2]
+        target = objects / name
+        command = [*flags, '-c', builder.wsl_path(source), '-o', builder.wsl_path(target)]
+        result = builder.run_wsl(command, capture=True, check=False)
+        (output / (name + '.stdout')).write_text(result.stdout, encoding='utf-8', newline='\n')
+        (output / (name + '.stderr')).write_text(result.stderr, encoding='utf-8', newline='\n')
+        if result.returncode:
+            raise RuntimeError(f'Native host compilation failed: {name}; see preserved stderr')
+        object_records.append({'role': 'host:' + name, 'path': str(target), 'sha256': digest(target)})
+        commands.append(command)
+        print(json.dumps({'compiled': name}), flush=True)
+    receipt = {'schema': 'native-kernel-family-build.v1', 'candidate': str(args.candidate.resolve()),
+               'frozen_inputs': inputs, 'header': str(host / 'kernel.hpp'),
+               'sources': source_records, 'objects': object_records, 'compile_commands': commands,
+               'linux_environment': builder.wsl_environment(),
+               'qualification': 'build only; allocator and lightweight mutex comparison still required',
+               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra)}}
+    (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
+
+
+if __name__ == '__main__':
+    main()

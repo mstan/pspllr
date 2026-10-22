@@ -59,9 +59,11 @@
     },
     {
       "id": "REACHED-SYNC",
-      "status": "pending",
+      "status": "partial_uncontended_lwmutex_lifecycle_passed",
       "owner": "beads-tud.30.14",
-      "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order."
+      "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order.",
+      "evidence": "LWMUTEX-NATIVE-CONTRACT-20261022.json",
+      "remaining": "Reached contention/wake/timeout/callback and module lifecycle; XMB consumer not yet connected to qualified Kernel closure."
     },
     {
       "id": "D3D12-CANDIDATE",
