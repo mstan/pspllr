@@ -28,6 +28,9 @@ executes the real guest kernel and retains its architectural guards.
 The [October 22 assessment](NATIVE_CONTRACT_REASSESSMENT_20261022.md) records
 source findings and the XboxLLE/Blinx precedent. An upstream function name,
 registration count or playable screenshot does not establish its full contract.
+The [expanded donor information list](DONOR_INVENTORY.md) pins exact-game GoW,
+Killzone's D3D12 runtime submodule, Yakumo and related candidates. PLAN owns the
+investigation order and the separate matching-contract/performance gates.
 A donor may provide useful working code while still having wrong error paths,
 unsupported inputs or shared-model bugs. Review the body actually called.
 

@@ -51,6 +51,15 @@ behavior does not require runtime switching or save-state compatibility between
 builds. Current-build snapshot correctness and persistent in-game saves remain
 separate contracts. See the [donor reassessment](NATIVE_CONTRACT_REASSESSMENT_20261022.md).
 
+Native/HLE qualification also has a separate performance gate: the matched
+consumer must run at its established nominal simulation/content cadence with
+working input and audio. The LLE scaffold has no speed requirement. Measure
+fresh content and guest-visible effects, not merely host presents or retired
+instructions. The [donor catalog](DONOR_INVENTORY.md) and PLAN track game and
+genuine-XMB outcomes independently. A constant-return handler is eligible when
+the supported native operation actually makes it behaviorally correct; unknown
+calls returning success remain unsupported implementation gaps.
+
 ## Dispatch order
 
 At each deterministic dispatch boundary the runtime considers:

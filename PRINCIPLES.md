@@ -75,6 +75,15 @@ compatibility is required. Native persistent game saves remain protected.
 Image-specific mappings belong in the thin title repository; shared core
 mechanisms remain game-agnostic.
 
+The delivery target includes at least one title-to-basic-gameplay route and the
+genuine PSP XMB. HLE must match the runnable LLE contract and meet the selected
+consumer's performance target. LLE is an accuracy scaffold and may be slow.
+Performance is measured at normal guest time and the original simulation/content
+cadence, with actual fresh frames and input/audio effects; it cannot waive
+contract agreement. A constant-return or no-op handler is valid only when the
+performed native work and supported caller observations justify it. Unknown
+success is never such a proof. PLAN records the bounded gates and evidence.
+
 ## Cache visibility is value semantics
 
 The following physical cache and cycle requirements govern the strict machine

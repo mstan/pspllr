@@ -71,6 +71,17 @@ Substantial donor implementations are eligible; a rewrite is not a gate.
 The [October 22 donor assessment](docs/NATIVE_CONTRACT_REASSESSMENT_20261022.md)
 records the Xbox precedent, pinned Nakagawa findings and remaining uncertainties.
 
+**Current delivery target (October 22): one real game through title and basic
+gameplay, plus the genuine PSP XMB. HLE must match our LLE contract and be
+performant; the runnable LLE scaffold may be slow.** Use useful HLE donors and
+adapt their work to the matched boundary, including many-to-one replacements.
+Contract agreement and performance are separate mandatory qualification gates;
+speed cannot waive behavior, and matching behavior alone cannot pass HLE
+performance. The [donor information list](docs/DONOR_INVENTORY.md) pins eight
+candidates, including exact-game GoW and Killzone's D3D12 runtime submodule.
+The [native delivery checklist](docs/reference-results/NATIVE-DELIVERY-GATES-20261022.json)
+records supporting acceptance states; this PLAN remains the sole work queue.
+
 The external Jpcsp reference has three qualified XMB boots and the same 59
 ordered observed module entries. It is a qualified compatibility floor and
 development oracle, not native completion or proof of strict firmware accuracy.
@@ -233,6 +244,56 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Staged genuine VSH | 292 symbols link; PAF initialization begins | Complete required initialization, render and navigate real XMB three fresh times |
 | Native pilot product | No product gameplay claim | New Game, combat, save, fresh-process reload, audio, movies and fresh-frame performance |
 
+### Minimum delivery acceptance and investigation burndown
+
+The selected game is the owner's UCUS98653 *Chains of Olympus*, because its
+input and working native title/movie/Attica route already exist. It is the
+first game target, not a claim that other titles work. Killzone is initially a
+renderer donor; no additional game input is required to investigate its code.
+Changing the pilot requires a recorded practical reason and an owned input.
+
+For each adopted reached family keep three explicit results: runnable bounded
+LLE coverage, HLE/LLE contract comparison and HLE performance. Source review,
+local compilation and upstream gameplay claims are not substitutes for these
+results. Reference execution may use separate slow tools/processes; the
+reference must remain maintained and reproducible. Whole OS boot is not its
+prerequisite. Native XMB and game qualification are independent consumers of
+these shared contracts; neither must finish before useful work on the other.
+
+| Work package | Owning issue | Current evidence/state | Exit evidence still required |
+|---|---|---|---|
+| Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
+| First LLE/native allocation/lifetime pair | `beads-tud.30.11` | Native tests and functional pilot exist; paired execution pending | Actual original/reference SysMem execution plus matching GoW dispatcher cases and detected injected mismatch |
+| Licensed native integration and build policy | `beads-tud.30.17` | Current source policy still forbids oracle identifiers, including donor attribution | Preserve notices and component identity while explicitly admitting selected native code; strict/native targets remain isolated and portable fallback works |
+| Next reached synchronization/module family | `beads-tud.30.14` | PAF currently reaches unsupported lightweight-mutex creation | Bounded original/reference and native wait/wake/lifecycle cases, errors, ownership and callback/completion order |
+| Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
+| Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
+| Game title and basic gameplay | `beads-yge2.2` | Title and Attica tutorial image reproduced; combat not qualified | Two fresh five-minute routes with New Game, movement, attacks/enemy interaction, natural progression/checkpoint, pause/menu and native save/reload where reached; no forced-success state |
+| Genuine native XMB | `beads-tud.30.15` | Symbols link and PAF begins; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| HLE product performance | `beads-tud.30.16` | Earlier run-time improvements are not original-speed qualification | Game and XMB reported separately: original logical/content cadence, responsive input and working audio; fresh-frame/latency distributions with CPU/GPU/I/O attribution on pinned builds and hardware |
+
+The minimum game pass covers a defined playable slice, not a full playthrough
+or every stage. Donor warps and invulnerability may locate a diagnostic case;
+they cannot pass the natural progression, combat or save check they bypass.
+Game acceptance requires actual visible movement/attack/enemy effects, not a
+tutorial screenshot or an input packet counter. Keep passed, failed and
+unverified results distinct. Broader game audio/movie/save and XMB acceptance
+remain recorded even if one bounded subcase passes first.
+
+The performance gate uses each selected title/profile's established simulation
+and content rate at normal guest time, not a universal 60-FPS target. Establish
+the target from the runnable contract and existing reference/source evidence
+before claiming performance. Start at native rendering resolution, record the
+effective hardware/backend and report p50/p95/p99 frame and input latency,
+audio underruns/A-V behavior and time to first interactive frame. Separate
+distinct frames, repeated presents, guest vblanks and simulation steps. Run the
+same defined route on a quiet host with matched settings; long stalls and
+cadence loss cannot be hidden by an average. LLE has no throughput gate.
+Uphold the nominal clock; reducing guest time, skipping required work or
+fabricating completion cannot make HLE pass. Enhancements are separate from
+the initial original-rate qualification. Build-specific snapshots are disposable;
+native persistent game saves remain protected.
+
 [Donor baseline evidence](docs/DONOR_GOW_BASELINE.md) records the exact scope
 and rejects the donor's fallback and movie shortcuts as product behavior.
 
@@ -277,31 +338,56 @@ routine prerequisite for source-backed functional API work.
    Nakagawa at `42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e` is an eligible
    comparison/donor candidate, not the reference authority. Its allocator needs
    corrections before its High/aligned forms can satisfy this contract.
-2. **Next reached shared family:** apply the same paired method to thread
+2. **Donor selection and legal integration (`beads-tud.30.12`/`.30.17`):** use
+   the pinned catalog to compare complete GoW runtime/profile reuse with
+   selective adapters into the retained C++ route. Match one reached case before
+   committing to a whole-runtime move. Preserve the current working route and
+   immutable generated archive. Keep actual memory/allocator/UID/scheduler
+   ownership singular in every candidate. Admit licensed native component paths
+   through source/build policy without stripping copyright headers or leaking
+   native HLE linkage into strict targets. A GPL choice is eligible; permissive
+   implementations win when capability and integration cost are comparable.
+3. **Next reached shared family (`beads-tud.30.14`):** apply the paired method to thread
    readiness, lightweight mutex/semaphore/event waits, wake/delete/timeout and
    callback ordering as the pilot or VSH exercises them. Review Nakagawa's
    actual handlers and bounded fixtures before deciding whether to adapt a
    complete family or repair the current implementation. Retain one memory,
    allocator, UID and scheduler authority per running implementation.
    Do not enumerate every kernel API as a prerequisite.
-3. **Media consumer (`beads-tud.30.10`):** retain the working decoding and scoped
+4. **Renderer investigation (`beads-tud.30.13`):** evaluate the actual pinned
+   Killzone runtime D3D12 `GeBackend` with a separate candidate build. Start with
+   reached triangle/state, CPU movie upload, GPU-newer readback, overlapping
+   writes, render-to-texture and completion cases. Supply a runnable low-level
+   GE scaffold and compare images, VRAM effects, ownership and events with
+   declared tolerances; record shared reference ancestry. Keep the working
+   portable renderer. D3D12 adoption requires contract agreement and measured
+   benefit; it is not a prerequisite if the existing backend meets the game/XMB
+   contracts and performance target. Judge a whole useful subsystem rather than
+   insisting on a fresh implementation or collecting isolated shader snippets.
+5. **Media consumer (`beads-tud.30.10`):** retain the working decoding and scoped
    framebuffer correction while qualifying caller lifecycle, stream tail, A/V
    and performance. Split CPU work, GPU presentation and asset I/O timings before
    optimizing. This remains queued behind the current shared-contract slice.
-4. **Game consumer:** validate actual attacks and enemy interactions,
+6. **Game consumer (`beads-yge2.2`):** validate actual attacks and enemy interactions,
    save and fresh-process reload using the qualified reached contracts.
    Measure performance from fresh game frames, separately from retained redraws
    and menu timing. XMB and full movie acceptance do not block independent game
    checks; record any unqualified prerequisite a case bypasses. Retain one
    authoritative memory, allocator and scheduler.
-5. **VSH consumer:** use the existing PRX LoadCore parser for the real
+7. **VSH consumer (`beads-tud.30.15`):** use the existing PRX LoadCore parser for the real
    sectionless VSH/PAF/common-util inputs, then load the linked images into the
    donor runtime's memory once. Install exact import trampolines and implemented
    service families; use the donor's guarded Allegrex interpreter initially and
    optimize with AOT later. Do not make a new generator or full strict boot a
    prerequisite. Unknown code/services still stop. Qualify three fresh
    interactive XMB runs separately from the game pilot.
-6. **Strict research only when needed:** retain the KIRK command-17, BFC,
+8. **HLE performance (`beads-tud.30.16`):** after the reached contract matches,
+   qualify each consumer separately against the performance criteria above.
+   Measure CPU, GPU, asset I/O and host presentation costs before selecting a
+   donor optimization. Re-run the affected contract after a behavioral change;
+   retain the slow reference. Neither a candidate's upstream FPS claim nor a
+   faster wall-clock run alone passes this gate.
+9. **Strict research only when needed:** retain the KIRK command-17, BFC,
    SystemTime and device queue as accuracy research. Work its next slice only
    when a strict contract uncertainty blocks a product acceptance boundary; do
    not make full strict boot an unbounded prerequisite for P1/P2.
@@ -328,6 +414,13 @@ specified exercised cases; raw NID registrations, host presents and planning
 documents are not a compatibility percentage. Many-to-one HLE work is counted
 separately from guest instruction retirement. Keep each implementation slice
 bounded to one comparable case, its fix and its actual consumer regression.
+
+The donor catalog is source review completed for its named scope; new donor
+builds, renderer comparisons and runtime adoption remain open. A constant-return
+handler can be valid when the actual HLE work makes that result correct and all
+observable effects match. Prove this in supported cases; never treat unknown
+calls returning success as implementation. Prefer one useful complete family
+over piecemeal rewrites when its integration cost and contract results justify it.
 
 Keep work in progress to one product slice spanning the connected P1/P2
 milestones. Do not turn strict boot research into an endless prerequisite queue;

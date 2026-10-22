@@ -1,0 +1,107 @@
+{
+  "schema": "psprecomp-native-delivery-gates.v1",
+  "updated": "2026-10-22",
+  "plan_file": "PLAN.md",
+  "supporting_inventory_only": true,
+  "owner_requirements": [
+    "At least one owned game boots through real title and basic gameplay.",
+    "The genuine PSP XMB renders and is interactive.",
+    "Every promoted reached HLE replacement matches a maintained runnable bounded LLE contract.",
+    "Many LLE operations may collapse into one HLE operation, preserving supported caller observations.",
+    "LLE has no performance requirement; HLE must meet the selected consumer performance target.",
+    "Permissive licensing is preferred when comparable; useful GPL reuse is acceptable with its obligations."
+  ],
+  "baseline": {
+    "commit": "0565e5fc02a90430e88f367107e57c5fda848c37",
+    "game": "God of War: Chains of Olympus",
+    "disc_id": "UCUS98653",
+    "game_native_observed": "Title, movie decoding and Attica tutorial; basic gameplay not yet qualified",
+    "native_xmb_observed": false,
+    "paired_allocator_case_passed": false,
+    "hle_original_speed_passed": false
+  },
+  "contract_receipt_required": [
+    "boundary_version",
+    "supported_input_and_legal_start_state",
+    "firmware_image_and_build_identity",
+    "actual_lle_execution_and_substitution_scope",
+    "shared_ancestry",
+    "observable_returns_memory_ownership_errors",
+    "callback_completion_wait_and_logical_time_events",
+    "permitted_normalization_and_tolerances",
+    "detected_injected_mismatch",
+    "effective_native_dispatcher_and_backend",
+    "reproduction_command",
+    "comparison_result"
+  ],
+  "gates": [
+    {
+      "id": "LLE-SCAFFOLD",
+      "status": "pending_for_first_allocator_case",
+      "owner": "beads-tud.30.11",
+      "acceptance": "Runnable bounded original-firmware/LLE operation and relevant dependencies, without requiring full PSPRecomp OS boot. Preserve the executable reference; disclose substitutions/shared ancestry. No throughput gate."
+    },
+    {
+      "id": "HLE-CONTRACT",
+      "status": "pending",
+      "owner": "beads-tud.30.11",
+      "acceptance": "Actual selected native dispatcher matches supported LLE caller observations and rejects a deliberately wrong result/effect. No instruction-history or private-state equality requirement."
+    },
+    {
+      "id": "DONOR-INTEGRATION",
+      "status": "pending",
+      "owner": "beads-tud.30.17",
+      "acceptance": "Selected licensed component closure and notices retained; explicit source/build admission preserves strict isolation and portable implementation."
+    },
+    {
+      "id": "REACHED-SYNC",
+      "status": "pending",
+      "owner": "beads-tud.30.14",
+      "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order."
+    },
+    {
+      "id": "D3D12-CANDIDATE",
+      "status": "source_reviewed_not_executed",
+      "owner": "beads-tud.30.13",
+      "mandatory_for_product": false,
+      "acceptance": "Matched runnable low-level GE pixel/VRAM/ownership/completion cases plus current movie/Attica regression and measured benefit, or documented rejection. Existing renderer remains eligible."
+    },
+    {
+      "id": "MEDIA",
+      "status": "partial_native_decode_evidence_only",
+      "owner": "beads-tud.30.10",
+      "acceptance": "Matched caller lifecycle, natural tail, actual decoded/displayed frames, audio/A-V and performance; do not count movie bypass as completion."
+    },
+    {
+      "id": "GAME-BASIC",
+      "status": "title_and_tutorial_observed_gameplay_pending",
+      "owner": "beads-yge2.2",
+      "fresh_runs_required": 2,
+      "route_seconds": 300,
+      "acceptance": "Fresh process: real title, New Game/difficulty, movement, attacks and enemy interaction/defeat, natural progression/checkpoint, pause/menu, native save/fresh-process reload where reached. Cheats cannot set success effects; record unverified checks. Reached contracts and game performance must pass."
+    },
+    {
+      "id": "XMB",
+      "status": "pending_no_native_frame",
+      "owner": "beads-tud.30.15",
+      "fresh_runs_required": 3,
+      "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass."
+    },
+    {
+      "id": "HLE-PERFORMANCE",
+      "status": "pending",
+      "owner": "beads-tud.30.16",
+      "per_consumer": {
+        "game": "pending",
+        "xmb": "pending"
+      },
+      "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate."
+    }
+  ],
+  "closure_policy": [
+    "Source-only investigation can close its own bounded issue; it cannot close runtime or product gates.",
+    "Game and XMB accept independently; the requested end result requires both plus their contract and HLE performance gates.",
+    "Do not convert this inventory or historical strict gate counts to project completion percentages.",
+    "Full playthrough, unrelated kernel/ISA perfection, runtime switching and old-save-state compatibility are not prerequisites."
+  ]
+}

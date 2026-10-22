@@ -1,0 +1,443 @@
+{
+  "schema": "psprecomp-donor-inventory.v1",
+  "review_date": "2026-10-22",
+  "owning_issue": "beads-tud.30.12",
+  "plan_file": "PLAN.md",
+  "purpose": "Selected donor source inventory; no runtime/contract/performance qualification",
+  "licensing_preference": "Prefer permissive when comparable; GPL acceptable with applicable obligations",
+  "donors": [
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "date": "2026-10-18T15:09:09Z",
+      "tree_truncated": false,
+      "url": "https://github.com/DrummingBird1/gow-psp-recomp",
+      "declared_terms": "GPL-3.0 project; per-component GPL/LGPL and other terms",
+      "candidate_role": "Exact-game runtime/media/graphics/scheduler candidate",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "date": "2026-10-21T05:49:22Z",
+      "tree_truncated": false,
+      "url": "https://github.com/Tzeentchnet/KillzoneLiberation-Recomp",
+      "declared_terms": "GPL-2.0-or-later source; linked secure-save path includes GPL-3.0-or-later",
+      "candidate_role": "Priority D3D12 renderer candidate through pinned runtime submodule",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "date": "2026-10-21T16:39:28Z",
+      "tree_truncated": false,
+      "url": "https://github.com/TeamGDB/Yakumo",
+      "declared_terms": "MIT project; third-party terms remain separate",
+      "candidate_role": "Kernel/synchronization, Vulkan, saves and code-overlay lifetime",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "date": "2026-08-14T00:51:51Z",
+      "tree_truncated": false,
+      "url": "https://github.com/jessicanataliagta/PSPRecomp",
+      "declared_terms": "MIT framework; profile dependency terms separate",
+      "candidate_role": "Related C++ framework and VCS D3D12 candidate",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "elmasas/lcs-recomp",
+      "sha": "1132a76e59a29d7395635a5239a0d4aadd948385",
+      "date": "2026-10-18T14:49:50Z",
+      "tree_truncated": false,
+      "url": "https://github.com/elmasas/lcs-recomp",
+      "declared_terms": "MIT project; third-party terms remain separate",
+      "candidate_role": "Related framework D3D12/Vulkan and commercial-title integration",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "gasparegas/tkdr-recomp",
+      "sha": "6b6196b539628bddad821bf850d203d8855e140e",
+      "date": "2026-10-19T22:51:05Z",
+      "tree_truncated": false,
+      "url": "https://github.com/gasparegas/tkdr-recomp",
+      "declared_terms": "MIT project; LGPL ATRAC/H.264 and other component terms",
+      "candidate_role": "Different engine, scheduler/media/software and GPU renderer",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "date": "2026-10-22T17:37:29Z",
+      "tree_truncated": false,
+      "url": "https://github.com/Jstar269/nakagawa-recomp",
+      "declared_terms": "GPL-3.0-or-later project with inherited per-file terms",
+      "candidate_role": "PRX loader, synchronization, fixtures and evidence inventory",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    },
+    {
+      "repo": "snuri00/psp-web-recomp",
+      "sha": "37826ab881d9a593efb842fe47adfae2e9118b5d",
+      "date": "2026-10-15T09:19:44Z",
+      "tree_truncated": false,
+      "url": "https://github.com/snuri00/psp-web-recomp",
+      "declared_terms": "MIT project with separate AT3/dependency terms",
+      "candidate_role": "Retained working native baseline; existing integration pin unchanged",
+      "review_state": "selected_source_reviewed",
+      "new_local_build_or_game_run": false,
+      "contract_qualified_by_this_review": false
+    }
+  ],
+  "killzone_runtime_submodule": {
+    "repo": "Tzeentchnet/psp-recomp",
+    "pin": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+    "tree_truncated": false,
+    "parent": "Tzeentchnet/KillzoneLiberation-Recomp",
+    "parent_pin": "39a23a3c452d1379e5a1569511f615a3d992ed5b"
+  },
+  "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\donor-investigation-20261022",
+  "preserved_baseline_commit": "0565e5fc02a90430e88f367107e57c5fda848c37",
+  "no_upstream_binary_or_game_executed": true,
+  "notes": [
+    "Top-level revision and gitlink pin, not a moving branch name, select the source.",
+    "Selected source review does not audit the complete dependency/license closure.",
+    "The current frozen GoW build and generated corpus were not changed."
+  ],
+  "selected_source_files": [
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/KillzoneLiberation-Recomp/39a23a3c452d1379e5a1569511f615a3d992ed5b/README.md",
+      "size": 11584,
+      "sha256": "0b8746701c0cfceb65749aae72bfa7b686c35f20f038d6075f8ad092e8e4a803"
+    },
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "path": "CREDITS.md",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/KillzoneLiberation-Recomp/39a23a3c452d1379e5a1569511f615a3d992ed5b/CREDITS.md",
+      "size": 2976,
+      "sha256": "06d2152e96bdb6c9cb44acefb692951292adc7337ea22078bcd44e9aa350293b"
+    },
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "path": ".gitmodules",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/KillzoneLiberation-Recomp/39a23a3c452d1379e5a1569511f615a3d992ed5b/.gitmodules",
+      "size": 129,
+      "sha256": "4b93158bb9df06f1a92a2d06818c451cb927144b5f50f390091202b9ac937d04"
+    },
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "path": "CMakeLists.txt",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/KillzoneLiberation-Recomp/39a23a3c452d1379e5a1569511f615a3d992ed5b/CMakeLists.txt",
+      "size": 14893,
+      "sha256": "cc19b0feb87775c10e2ad8cec13a42dc2237f46a1f1a8d74ddf89f4b6429ea67"
+    },
+    {
+      "repo": "Tzeentchnet/KillzoneLiberation-Recomp",
+      "sha": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/KillzoneLiberation-Recomp/39a23a3c452d1379e5a1569511f615a3d992ed5b/LICENSE",
+      "size": 19570,
+      "sha256": "11085495ba59f4d966448fc80ddb4694a353ef7b5ef7d619b40307e6905a9a64"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/README.md",
+      "size": 13831,
+      "sha256": "405d7e735d078f35440ea9aaf030f790237b76ffd15414d08fdcb41d6f570c9e"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "docs/renderer-decision.md",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/docs/renderer-decision.md",
+      "size": 7267,
+      "sha256": "7d7b52cd8cec883299c3491d3fb03c6fc8afecc9ca24f88b7b53fa9716177338"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "docs/phase6-gpu-renderer.md",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/docs/phase6-gpu-renderer.md",
+      "size": 17243,
+      "sha256": "8a320475d33f3616236eb0392941bf5833dce2c632c78da580120fc181da0684"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "docs/phase11-level-tour.md",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/docs/phase11-level-tour.md",
+      "size": 66744,
+      "sha256": "e7496d33300776e34e2d0864478383629f96d113874595b9170b7a9e11697c6c"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "docs/phase12-gos-level-tour.md",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/docs/phase12-gos-level-tour.md",
+      "size": 72718,
+      "sha256": "a54a21332400ba640fb3605a985881c3adda706e2f1048dd1ccd4b67604c1aaa"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "runtime/rt_hle.c",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/runtime/rt_hle.c",
+      "size": 15707,
+      "sha256": "595dacb71e97f3dc8c3b51387ab4ca4a9fa988af8ee7d8ad43ad4ed518c43ae0"
+    },
+    {
+      "repo": "DrummingBird1/gow-psp-recomp",
+      "sha": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/DrummingBird1/gow-psp-recomp/ef886b037bf936921835f563e03008dea87dfa3e/LICENSE",
+      "size": 35150,
+      "sha256": "e57f1c320b8cf8798a7d2ff83a6f9e06a33a03585f6e065fea97f1d86db84052"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/README.md",
+      "size": 15901,
+      "sha256": "e1e2e24fc4c4925dde1db5c969dc0f6a0c76d03bdf7be229f01d4ccb060a7dec"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "docs/SOURCE_PROVENANCE.md",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/docs/SOURCE_PROVENANCE.md",
+      "size": 13286,
+      "sha256": "5c79ed766d0b568c654cca4614541af2975eb725f8501837fd17f03b61b48076"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "docs/ARCHITECTURE.md",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/docs/ARCHITECTURE.md",
+      "size": 3852,
+      "sha256": "bf2f1133500dccfeb7ab05ff6cb761caedf7b591b02d57e0d7f7dd975e5d2abc"
+    },
+    {
+      "repo": "TeamGDB/Yakumo",
+      "sha": "4a5debda0affe97e03722d1a58e77c4f2de2c7ab",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/LICENSE",
+      "size": 1118,
+      "sha256": "8c4687b291e404b2938bb550f20efb364eac6c185f35157ac9c7b34b922045c5"
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/jessicanataliagta/PSPRecomp/f6e7d415c7f447b934cc3865a31eb725f353d659/README.md",
+      "size": 2822,
+      "sha256": "c98581acdeee4aa6e030374209ce55bd0a21d0b81ae4df92b538e562a256b52f"
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "path": "docs/SOURCE_PROVENANCE.md",
+      "url": "https://raw.githubusercontent.com/jessicanataliagta/PSPRecomp/f6e7d415c7f447b934cc3865a31eb725f353d659/docs/SOURCE_PROVENANCE.md",
+      "size": 1772,
+      "sha256": "44cdd14e3c0790b061d91a649281d43b89fbb53205d8ebd1c75ff3a2cce02b3d"
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "path": "profiles/vcs/host/ge_gpu_backend.hpp",
+      "url": "https://raw.githubusercontent.com/jessicanataliagta/PSPRecomp/f6e7d415c7f447b934cc3865a31eb725f353d659/profiles/vcs/host/ge_gpu_backend.hpp",
+      "size": 28928,
+      "sha256": "774fea56b642d77bd0c8f2e290e39fef204d1a0e67d2e8de973bd883d77c647a"
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "path": "profiles/vcs/host/ge_gpu_backend_dx12.cpp",
+      "url": "https://raw.githubusercontent.com/jessicanataliagta/PSPRecomp/f6e7d415c7f447b934cc3865a31eb725f353d659/profiles/vcs/host/ge_gpu_backend_dx12.cpp",
+      "size": 208823,
+      "sha256": "4151b1a09a3b6a8e1a30ad7d60502120f71e7e0371104a859169ca1f6dac8bff"
+    },
+    {
+      "repo": "jessicanataliagta/PSPRecomp",
+      "sha": "f6e7d415c7f447b934cc3865a31eb725f353d659",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/jessicanataliagta/PSPRecomp/f6e7d415c7f447b934cc3865a31eb725f353d659/LICENSE",
+      "size": 1079,
+      "sha256": "fae5df829cf209894cb5bc7b284f759266cc959a9fc06734b5186c72bbc8d70d"
+    },
+    {
+      "repo": "elmasas/lcs-recomp",
+      "sha": "1132a76e59a29d7395635a5239a0d4aadd948385",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/elmasas/lcs-recomp/1132a76e59a29d7395635a5239a0d4aadd948385/README.md",
+      "size": 5259,
+      "sha256": "f89df70eab2e7cd8cd6754310d0f3646dcc14131690b3b4cf895b204b0f91f58"
+    },
+    {
+      "repo": "elmasas/lcs-recomp",
+      "sha": "1132a76e59a29d7395635a5239a0d4aadd948385",
+      "path": "lcs/THIRD_PARTY.md",
+      "url": "https://raw.githubusercontent.com/elmasas/lcs-recomp/1132a76e59a29d7395635a5239a0d4aadd948385/lcs/THIRD_PARTY.md",
+      "size": 95,
+      "sha256": "3fc8c3cde3c74bdbafcf6298eb5cc0168b7232e8fdc174121e565ba006d8f1e3"
+    },
+    {
+      "repo": "gasparegas/tkdr-recomp",
+      "sha": "6b6196b539628bddad821bf850d203d8855e140e",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/gasparegas/tkdr-recomp/6b6196b539628bddad821bf850d203d8855e140e/README.md",
+      "size": 6764,
+      "sha256": "274a9bed447fb3b8637d4c3355283d7652bb7ebc07c597ca4c0c2592e3aa1e39"
+    },
+    {
+      "repo": "gasparegas/tkdr-recomp",
+      "sha": "6b6196b539628bddad821bf850d203d8855e140e",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/gasparegas/tkdr-recomp/6b6196b539628bddad821bf850d203d8855e140e/LICENSE",
+      "size": 1358,
+      "sha256": "43c1a8e487ef1f6369b678bda09e6aaa93811cc7306c2a9f72b1f94da462a1e9"
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/Jstar269/nakagawa-recomp/42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e/README.md",
+      "size": 6198,
+      "sha256": "6a59238fdee1dc97ca305adfdf7cff2d7c509d0e6100f3937c262cdf60da5748"
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "path": "NOTICE.md",
+      "url": "https://raw.githubusercontent.com/Jstar269/nakagawa-recomp/42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e/NOTICE.md",
+      "size": 12705,
+      "sha256": "17356238e241c97348c6f7359a3c1ae184c34c81cda1727be86f5682553c1adf"
+    },
+    {
+      "repo": "snuri00/psp-web-recomp",
+      "sha": "37826ab881d9a593efb842fe47adfae2e9118b5d",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/snuri00/psp-web-recomp/37826ab881d9a593efb842fe47adfae2e9118b5d/README.md",
+      "size": 7747,
+      "sha256": "b41d0e241f17937d9c3e8e113d8f73a47eef01fbd3abd0fe5ed549390acb7e2f"
+    },
+    {
+      "repo": "snuri00/psp-web-recomp",
+      "sha": "37826ab881d9a593efb842fe47adfae2e9118b5d",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/snuri00/psp-web-recomp/37826ab881d9a593efb842fe47adfae2e9118b5d/LICENSE",
+      "size": 1067,
+      "sha256": "6c0e3d033ae273f580b39b57486c532aee12ed2d1cf69a6e7279b399f40c14eb"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/README.md",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/README.md",
+      "size": 12577,
+      "sha256": "b797e8ce6e587242feb120db654e5a7192baa78b450f12a61080cd0ee0fe7898"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/device.h",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/device.h",
+      "size": 2448,
+      "sha256": "c6bedffe0f00fdb9097ddc21b24fae9580adba37e8c2593ebb80b879715043d2"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/framebuffer.h",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/framebuffer.h",
+      "size": 4592,
+      "sha256": "19627fc582d6d6ab0ea8c7d4c9085f1bda46c4776f9d2cd066b8e2d9c91f3165"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/framebuffer.cpp",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/framebuffer.cpp",
+      "size": 61806,
+      "sha256": "d04a0628e26fe7015fb68c1cecffa5627532c6bd9467175e3cec3ecae1698811"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/texture.h",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/texture.h",
+      "size": 2385,
+      "sha256": "e238884fd677a6693fb834a008e06e688b1e0700e4049a458c66e56415ec2085"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/vertex.h",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/vertex.h",
+      "size": 2801,
+      "sha256": "0d3a68742ee75f0580e11770d6cdb335213f6e52161e86482f625eebffff903e"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/pipeline.h",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/pipeline.h",
+      "size": 1511,
+      "sha256": "67bbdfc68434b8e76e1a5a7ec33e9460b4fde700ae15377774a8abfdb128d0ad"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "src/rt/gpu_d3d12/pipeline.cpp",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/src/rt/gpu_d3d12/pipeline.cpp",
+      "size": 30066,
+      "sha256": "4aed9e06865b2fc04a46a6a459960afe5d4fc7603342c52bfdac598cfa835d75"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "tools/tests/d3d12_vertex_test.cpp",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/tools/tests/d3d12_vertex_test.cpp",
+      "size": 43677,
+      "sha256": "a8d3a58b1581d4d89352cad094faf2f529d296f19df5cc6a5ae514c46c308ba5"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "README.md",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/README.md",
+      "size": 17627,
+      "sha256": "757d1269773e53172b120a23249d2278bbf877bd52ad457b0852197e6f367071"
+    },
+    {
+      "repo": "Tzeentchnet/psp-recomp",
+      "sha": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+      "path": "CREDITS.md",
+      "url": "https://raw.githubusercontent.com/Tzeentchnet/psp-recomp/a78695ae5e1cf476cc422a941e19e82e92a71553/CREDITS.md",
+      "size": 8821,
+      "sha256": "a92724fbeaf3992ea4d75ce8d7b0d76014388794cf28a682e4345bab62d24bdc"
+    }
+  ]
+}
