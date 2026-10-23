@@ -259,7 +259,7 @@ these shared contracts; neither must finish before useful work on the other.
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex15-call/14-workarea pair and sequential Registry14-call/328-byte-window pair each match twice in actual Kernel domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
-| Killzone D3D12 candidate | `beads-tud.30.13` | Root verified ten pinned upstream files and compiled the genuine vertex-capture source plus interface probe; no adapter/link/device execution | Explicit state/vertex/VRAM bridge, matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
+| Renderer donor candidates | `beads-tud.30.13` | Existing GoW SDL3 GPU packet executable compiles/links under root review; unexecuted. Killzone ten-file pin/vertex compilation also retained | Driver-cache storage, matched GE/ownership cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; 14-call Registry handle pair matches twice; actual child caller class and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
@@ -405,8 +405,12 @@ does not yet qualify a renderer replacement or GPU execution.
    consistent host closure also passes the existing allocator fixture. Move
    the XMB consumer onto the qualified actual Kernel domain, preserving the
    earlier detached prototype; then qualify only its next reached dependency.
-4. **Renderer investigation (`beads-tud.30.13`):** evaluate the actual pinned
-   Killzone runtime D3D12 `GeBackend` with a separate candidate build. Start with
+4. **Renderer investigation (`beads-tud.30.13`):** first qualify the
+   [existing GoW SDL3 GPU packet candidate](docs/GOW_GPU_CONTRACT_BUILD_RESULTS.md),
+   whose interface is already connected and whose separate executable now links.
+   Device/cache storage and independent pixel/ownership comparisons remain open;
+   this build supplies no device/runtime validation. Retain the pinned
+   Killzone runtime D3D12 `GeBackend` as a separate candidate. Start with
    reached triangle/state, CPU movie upload, GPU-newer readback, overlapping
    writes, render-to-texture and completion cases. Supply a runnable low-level
    GE scaffold and compare images, VRAM effects, ownership and events with

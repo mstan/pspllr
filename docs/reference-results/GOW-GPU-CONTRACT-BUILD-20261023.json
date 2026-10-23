@@ -1,0 +1,76 @@
+{
+  "schema": "psprecomp.gow.gpu-contract-build-review.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "built_unexecuted_no_pixel_or_performance_pass",
+  "donor_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "interface": "Existing SDL3 Vulkan/D3D12 GpuDraw/GpuVertex interface; no Killzone state bridge",
+  "source_pins": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\host-cpu-20261023\\root-gpu-source-pins.json",
+    "sha256": "54218e317d41b43eaccab2bfbcc936a27e38bb0298188e62180c161f09c79beb"
+  },
+  "root_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-root-01\\receipt.json",
+    "sha256": "836fdd68ca4e7ecb2b2cf8a4aa2511a8ea589980ffeeb2e8431f23e09ba3ae06"
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-root-01\\root-review.json",
+    "sha256": "557e5a60f21357c968b1c330cf906da3598d61d453737b62dace1d567b69a793"
+  },
+  "worker_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-06\\receipt.json",
+    "sha256": "20cf2dbb63a3ecaa43e597738d880e3a591eecb204217b11bfc9b814021a816e"
+  },
+  "compiled_objects": 6,
+  "baseline_inputs_verified": 132,
+  "selected_profile": {
+    "executable_sha256": "3c1e78dc38b25226f373576e7b0a8d88dfc505da5db7b5cdf4a9a8cb5e9adae1",
+    "game_id": "UCUS98653",
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\profile-correct-01\\receipt.json",
+    "sha256": "ef614dbd517969f12da4d426ff714e7e40eff3676083a1eed5edb419942b80e3"
+  },
+  "native_fixture": {
+    "dispatch": "actual rt_hle GE enqueue in native Kernel scheduler",
+    "renderer": "GPU only, no software rasterization",
+    "gpu_driver": "vulkan",
+    "corpus": "sprite,clear-sprite,stride16-transfer,textured-sprite have existing reference matches; stride2 transfer remains diagnostic-only",
+    "combined_case": "CPU write notification, target-texture draw and explicit sync_span readback; no GE transfer; observations only, independent exact pixel comparison still required",
+    "guards": "disjoint full512x512 VRAM target spans, distinct sentinels, missing texture rejected after actual lookup, unsupported packet state rejected"
+  },
+  "root_rejections": [
+    "missing expected baseline input rejected",
+    "stale baseline-map entry rejected",
+    "changed baseline hash rejected"
+  ],
+  "review_corrections": [
+    "removed color-set membership as a pixel correctness claim",
+    "initialized/scanned full target spans using actual row stride",
+    "separated overlapping target allocations",
+    "made observation exit/status semantics consistent",
+    "explicit Vulkan driver",
+    "closed missing-input hash-map acceptance gap"
+  ],
+  "tracked_sources": {
+    "gpu_contract.c": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.c",
+      "sha256": "bf25f061029e29918ccbfbdffdef2431b0f2f066c6009a71e30f5ae1b64a9127"
+    },
+    "gpu_contract.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.py",
+      "sha256": "3bfaad11d7384b74ad20438e0b57d8a3f6c092d0fa8453abe710994d9c5fa19c"
+    }
+  },
+  "licensing": "Separate GPL-3.0 experiment with retained exact donor sources/notices and docs/licenses/GPL-3.0.txt; no strict-target link or release distribution",
+  "driver_cache_storage_qualified": false,
+  "gpu_device_initialized": false,
+  "executable_launched": false,
+  "game_and_xmb_performance_qualified": false,
+  "full_game_playtests_suspended": true,
+  "primary_storage_sources": [
+    "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device9-shadercachecontrol",
+    "https://docs.vulkan.org/refpages/latest/refpages/source/VkDevicePipelineBinaryInternalCacheControlKHR.html"
+  ]
+}

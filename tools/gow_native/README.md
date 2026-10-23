@@ -172,6 +172,12 @@ without a session token are deliberately unsupported by this stop mechanism.
 
 ## Bounded pixel and GE checks without a game launch
 
+The separate [GPU packet build](../../docs/GOW_GPU_CONTRACT_BUILD_RESULTS.md)
+now links against the existing exact-donor SDL3 backend. Its builder compiles
+only and never initializes a device. GPU execution and driver-cache storage
+remain unqualified; the combined CPU-write/RTT/readback case is observations-only
+until it has an independent pixel comparison. Preserve the software checks below.
+
 ```powershell
 python -X utf8 tools/gow_native/renderer_candidate.py `
   --coroutine-receipt "$work\coroutine-native-root-review-02\receipt.json" `

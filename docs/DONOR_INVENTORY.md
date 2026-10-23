@@ -97,6 +97,14 @@ out of the compile experiment; qualify storage before a later GPU run.
 
 ## GoW: harvest behavior, not unchecked assumptions
 
+The existing `rt_gpu.c` is an SDL3 Vulkan/D3D12 backend, already connected to
+GoW's `GpuDraw`/40-byte vertices. A [separate packet adapter now compiles and
+links](GOW_GPU_CONTRACT_BUILD_RESULTS.md), with unchanged software fallback
+available as a separate implementation. This has lower bridge cost than the
+Killzone interface; device execution, ownership/pixel comparison, cache storage
+and measured benefit remain open. Its missing-texture fallback and unsupported
+states are fenced in the test candidate, not accepted as game behavior.
+
 The pinned GoW donor reports complete level-load tours and working movies,
 audio and saving, while explicitly saying neither game has a complete
 playthrough. Its source-written tour positions the player with `--warp` and
