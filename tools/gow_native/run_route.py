@@ -22,7 +22,7 @@ import time
 import uuid
 from typing import Any
 
-from runner_control import renderer_thread_budget, request_stop, wait_owned_process
+from runner_control import process_cpu_usage, renderer_thread_budget, request_stop, wait_owned_process
 
 PIN = "ef886b037bf936921835f563e03008dea87dfa3e"
 EXPECTED_EXE_SHA256 = "76d39e5f95c17e4b9f7fa4fdfea4a9f5b5b03d6dd629d333bffa75970dc31679"
@@ -426,6 +426,7 @@ def main() -> int:
                 stop_path=output / "stop-request.json", session_token=running_receipt["session_token"])
             return_code = outcome.return_code
             timed_out = outcome.stop_reason == "timeout"
+            cpu_usage = process_cpu_usage(process)
         elapsed = time.monotonic() - started
 
         frame_files = sorted(frames_dir.glob("frame_*.png"))
@@ -451,6 +452,7 @@ def main() -> int:
             "scheduler_stop_reasons": re.findall(r"\[sched\]\s+stopped:\s*(.*?)\s*\(at\s", stdout_text),
             "movie_skip_log_observed": bool(re.search(r"\[mpeg\].*movie skipped", stdout_text, re.IGNORECASE)),
             "elapsed_wall_seconds": round(elapsed, 3),
+            "host_process_cpu": cpu_usage,
             "stdout_sha256": sha256_file(stdout_path),
             "stderr_sha256": sha256_file(stderr_path),
             "perf_csv_sha256": sha256_file(perf_csv) if perf_csv.is_file() else None,

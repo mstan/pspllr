@@ -31,6 +31,61 @@ def renderer_thread_budget(environment: dict[str, str], count: int) -> dict:
             "game_performance_qualified": False}
 
 
+def process_cpu_usage(child: subprocess.Popen) -> dict:
+    """Account for an exited owned child, without opening a PID from a receipt.
+
+    Windows retains final all-thread CPU times on Popen's owned process handle.
+    CPython exposes that handle as _handle; reject unavailable implementations
+    rather than falling back to a PID that could have been reused. Other hosts
+    keep running normally and report the missing measurement explicitly.
+    """
+    result = {"status": "unavailable", "scope": "owned process, all threads; excludes child processes",
+              "game_performance_qualified": False}
+    if os.name != "nt":
+        return result | {"reason": "final per-process accounting is not implemented on this host"}
+    if child.returncode is None:
+        return result | {"reason": "owned process has not been reaped"}
+    handle = getattr(child, "_handle", None)
+    if handle is None:
+        return result | {"reason": "Popen does not expose its owned Windows process handle"}
+    import ctypes
+    from ctypes import wintypes
+
+    try:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        get_times = kernel.GetProcessTimes
+        get_times.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        get_times.restype = wintypes.BOOL
+        processors = kernel.GetActiveProcessorCount
+        processors.argtypes = [wintypes.WORD]
+        processors.restype = wintypes.DWORD
+        creation, exit_time, kernel_time, user_time = (wintypes.FILETIME() for _ in range(4))
+        if not get_times(int(handle), ctypes.byref(creation), ctypes.byref(exit_time),
+                         ctypes.byref(kernel_time), ctypes.byref(user_time)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        logical_processors = processors(0xFFFF)  # ALL_PROCESSOR_GROUPS, whole host.
+        if logical_processors == 0:
+            raise ctypes.WinError(ctypes.get_last_error())
+
+        def ticks(value):
+            return (value.dwHighDateTime << 32) | value.dwLowDateTime
+
+        elapsed = ticks(exit_time) - ticks(creation)
+        if elapsed <= 0:
+            return result | {"reason": "process lifetime is not positive"}
+        cpu = ticks(kernel_time) + ticks(user_time)
+        return result | {"status": "complete", "method": "Windows.GetProcessTimes/GetActiveProcessorCount",
+            "creation_filetime_100ns": ticks(creation), "exit_filetime_100ns": ticks(exit_time),
+            "kernel_time_100ns": ticks(kernel_time), "user_time_100ns": ticks(user_time),
+            "elapsed_process_seconds": elapsed / 10_000_000,
+            "cpu_seconds": cpu / 10_000_000, "host_logical_processors": logical_processors,
+            "average_cores_used": cpu / elapsed,
+            "average_machine_cpu_percent": 100 * cpu / elapsed / logical_processors,
+            "normalization": "total CPU time / OS process lifetime / all host logical processors; average, not peak"}
+    except (OSError, AttributeError, TypeError, ValueError) as error:
+        return result | {"reason": str(error)}
+
+
 def _valid_token(token: str) -> bool:
     return isinstance(token, str) and re.fullmatch(r"[0-9a-f]{32}", token) is not None
 

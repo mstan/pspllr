@@ -19,6 +19,7 @@
         {
             "id": "P2",
             "status": "active; actual Attica attack tutorial reached after opening stream; movie/combat/save/reload acceptance remains open; no native XMB frame",
+            "host_accounting_evidence": "GOW-HOST-CPU-ACCOUNTING-20261023.json: future Windows routes record owned-process CPU averages; authored child checks only, no game/XMB performance pass",
             "acceptance": "Independent product checks: three fresh interactive XMB runs, and Chains of Olympus New Game/combat/save/reload/audio/movie/fresh-frame performance. Neither check requires completing the other first; subsystems qualify at their bounded caller contracts."
         }
     ],

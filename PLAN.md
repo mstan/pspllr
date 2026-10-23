@@ -263,7 +263,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; 14-call Registry handle pair matches twice; actual child caller class and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
-| HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain is not a whole-frame or process CPU pass |
+| HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
 or every stage. Donor warps and invulnerability may locate a diagnostic case;
@@ -323,7 +323,10 @@ another gameplay route until the owner resumes playtests. The exact-game
 Windows software renderer defaults to all logical CPUs (16 on this host);
 background wrappers now explicitly budget two GE threads, including the caller.
 This limits that worker pool, not total process CPU, and has no game performance
-qualification yet. Prioritize bounded GE comparison and measured pixel-kernel
+qualification yet. [Future route receipts](docs/reference-results/GOW-HOST-CPU-ACCOUNTING-20261023.json)
+record actual all-thread process CPU time and whole-host average utilization;
+existing GE wall time cannot establish the reported process CPU percentage.
+The accounting check launches only authored short Python children. Prioritize bounded GE comparison and measured pixel-kernel
 benefit, then the reached Registry scheduling boundary. Preserve the completed
 exploratory route and the interrupted route's raw records; neither closes a
 five-minute gameplay acceptance gate.

@@ -145,6 +145,18 @@ every logical processor. This controls GE workers including the calling thread,
 not total process CPU, and does not establish original-cadence performance.
 Receipts record the effective budget. The original executable stays unchanged.
 
+Future Windows route and live-controller receipts also record `host_process_cpu`:
+final kernel/user CPU time across the owned process's threads, OS process lifetime,
+average cores used and average CPU percentage normalized over all host logical
+processors. Collection uses the retained process handle, never a receipt PID.
+It excludes descendant processes and reports an explicit unavailable measurement
+on unsupported hosts. This is an average over the entire process, including
+startup and I/O, not peak utilization or an isolated gameplay interval. System
+clock changes and processor hot-plugging can affect its lifetime/ending-topology
+denominator. It does not establish game cadence or qualify performance. The
+[bounded check](../../docs/reference-results/GOW-HOST-CPU-ACCOUNTING-20261023.json)
+uses authored CPU-loop and sleeping children; no game was launched.
+
 To cancel a future running route without selecting or killing an arbitrary PID:
 
 ```powershell
@@ -179,7 +191,7 @@ game profile/coroutine objects, but launches only its standalone correctness
 corpus and short single-threaded kernel benchmark. The GE adapter executes
 synthetic packets through the actual native dispatcher. Neither launches a game
 or GPU. The [results](../../docs/GE_NATIVE_CONTRACT_RESULTS.md) distinguish the
-three supported packet matches, the unsupported stride-2 diagnostic, the kernel
+four supported packet matches, the unsupported stride-2 diagnostic, the kernel
 measurement and the remaining product gates.
 
 ## Live exploratory input and replay evidence

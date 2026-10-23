@@ -1,0 +1,46 @@
+{
+  "schema": "psprecomp.gow.host-cpu-accounting.v1",
+  "date_utc": "2026-10-23",
+  "owner": "beads-tud.30.16",
+  "status": "bounded_host_accounting_validated_no_game_performance_claim",
+  "scope": "Future route/live-controller receipts collect final owned-process CPU time. No guest-visible behavior change.",
+  "method": {
+    "windows": "GetProcessTimes on exited Popen-owned handle; GetActiveProcessorCount ALL_PROCESSOR_GROUPS",
+    "cpu_seconds": "(kernel_time_100ns + user_time_100ns) / 10000000",
+    "average_cores_used": "CPU ticks / (exit FILETIME - creation FILETIME)",
+    "average_machine_cpu_percent": "100 * average_cores_used / host logical processor count",
+    "scope": "all threads of owned process; excludes child processes",
+    "fallback": "explicit unavailable measurement on unsupported host/API/handle; does not affect run result or performance gate"
+  },
+  "validation": {
+    "command": "python -X utf8 -m unittest discover -s tools/gow_native -p test*.py -v",
+    "return_code": 0,
+    "tests_passed": 25,
+    "meaningful_cases": [
+      "authored short CPU-loop child, final accounting after exit",
+      "altered Popen PID cannot redirect retained handle",
+      "running process not reported as final",
+      "unsupported host explicitly unavailable",
+      "existing cancellation, route classification and SysMem comparator checks remain passing"
+    ],
+    "independent_source_review": "terra_gow_route; root implementation and local reproduction"
+  },
+  "raw_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\host-cpu-20261023\\root-probe-01.json",
+    "sha256": "f1ef21297e8637be3b85653d5261898349f71827bb3afd4cbe8a2addb606e872"
+  },
+  "source_sha256": {
+    "runner_control.py": "ecc405e64dfc080a168719ae8f05c15bf1f3d1b38abe627220f8d0249fcedd89",
+    "run_route.py": "8044d3780f8cfa63e87b502c3127e627654643757d801ed86dd9ab6a6cf43e5d",
+    "live_controller.py": "63c3da22e7f785d62c95af65f2c4f4381c7afaae30c745baa1d55fc987ce86ec",
+    "test_runner_control.py": "4ed518969e7aca17a537c209295d1d26321883b3971fe4f8b90de49f73171f09"
+  },
+  "limitations": [
+    "whole-process average includes startup and I/O; not peak CPU or an isolated gameplay interval",
+    "OS FILETIME lifetime can be skewed by a clock adjustment; logical processor count is an ending topology snapshot",
+    "older route receipts contain GE wall time including worker waits, not process CPU percentage",
+    "no game/GPU launch; no original-cadence or product-performance qualification"
+  ],
+  "full_game_playtests_suspended": true,
+  "game_and_xmb_performance_qualified": false
+}

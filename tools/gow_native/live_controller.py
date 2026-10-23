@@ -16,7 +16,7 @@ import uuid
 
 from run_route import (EXPECTED_DISC_SHA256, FORBIDDEN_ENV_KEYS, classify_run,
                        collect_perf, make_input_script, validate_route, write_json)
-from runner_control import renderer_thread_budget, request_stop, wait_owned_process
+from runner_control import process_cpu_usage, renderer_thread_budget, request_stop, wait_owned_process
 from sysmem_contract import PIN
 
 BUTTONS = dict(select=0x1, start=0x8, up=0x10, right=0x20, down=0x40, left=0x80,
@@ -178,6 +178,7 @@ def run(args):
                 stop_path=output / 'stop-request.json', session_token=receipt['session_token'])
             code = outcome.return_code
             timed_out = outcome.stop_reason == 'timeout'
+            receipt['host_process_cpu'] = process_cpu_usage(child)
         text = (output / 'stdout.log').read_text(errors='replace')
         counts = re.findall(r'\[perf\]\s+(\d+)\s+frames', text)
         count = int(counts[-1]) if counts else None

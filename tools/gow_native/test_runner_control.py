@@ -7,9 +7,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import uuid
 
-from runner_control import renderer_thread_budget, request_stop, wait_owned_process
+from runner_control import process_cpu_usage, renderer_thread_budget, request_stop, wait_owned_process
 
 
 class RunnerControlTests(unittest.TestCase):
@@ -48,6 +49,34 @@ class RunnerControlTests(unittest.TestCase):
     def test_normal_child_exit_is_preserved(self):
         outcome = self.wait(self.child('raise SystemExit(7)'))
         self.assertEqual((outcome.return_code, outcome.stop_reason), (7, None))
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows process accounting')
+    def test_final_cpu_accounting_uses_owned_handle_after_exit(self):
+        child = self.child('import time; until=time.process_time()+0.06\nwhile time.process_time()<until: pass')
+        self.assertEqual(self.wait(child).return_code, 0)
+        # A damaged receipt/PID cannot redirect collection to another process.
+        child.pid = 0
+        usage = process_cpu_usage(child)
+        self.assertEqual(usage['status'], 'complete', usage)
+        self.assertGreater(usage['cpu_seconds'], 0)
+        self.assertGreater(usage['elapsed_process_seconds'], 0)
+        self.assertGreater(usage['host_logical_processors'], 0)
+        self.assertAlmostEqual(usage['average_cores_used'],
+            usage['cpu_seconds'] / usage['elapsed_process_seconds'])
+        self.assertAlmostEqual(usage['average_machine_cpu_percent'],
+            100 * usage['average_cores_used'] / usage['host_logical_processors'])
+        self.assertFalse(usage['game_performance_qualified'])
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows process accounting')
+    def test_unfinished_process_is_not_reported_as_complete_measurement(self):
+        child = self.child('import time; time.sleep(20)')
+        self.assertEqual(process_cpu_usage(child)['status'], 'unavailable')
+
+    def test_other_host_keeps_explicit_unavailable_measurement(self):
+        with mock.patch('runner_control.os.name', 'posix'):
+            usage = process_cpu_usage(object())
+        self.assertEqual(usage['status'], 'unavailable')
+        self.assertIn('not implemented', usage['reason'])
 
     def test_request_reaps_only_owned_child_and_never_uses_receipt_pid(self):
         unrelated = self.child('import time; time.sleep(20)')
