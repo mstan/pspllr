@@ -59,6 +59,13 @@ consumer reports. The authored adapter and fixture are MIT; the linked native
 Kernel closure retains its GPL notices and distribution obligations. No game,
 graphics device or PSP hardware was launched for this integration.
 
+A subsequent [caller observation](reference-results/VSH-PROVIDER-CALLERS-20261023.json)
+extends the existing bounded import ring to bridge, Power and RTC calls. The
+reached C949966C input is `0x28` on the same level-8 native worker with an owned
+stack, K1 zero and its inherited module GP. The frontier and initializer results
+are unchanged. These are native observations, without an original ThreadMan
+permission claim or an implementation of C949966C's delegated power operation.
+
 Reproduce the original counterpart with a fresh G: output from the worktree:
 
 ```powershell

@@ -1,0 +1,196 @@
+{
+  "schema": "psprecomp.vsh-provider-caller-observation.v1",
+  "date": "2026-10-23",
+  "status": "bounded-observation-only; no-new-provider-admission",
+  "receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-caller-witness-01\\receipt.json",
+    "sha256": "4842b6dbbd3fc3ceea9f3e038c44bb7e4f08e3803aaa3282cdabfc8f1162ad4f"
+  },
+  "report": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-caller-witness-01\\run\\report.json",
+    "sha256": "1613513be57fd3a32bfa3c474ba63f19a73d4bb96420faee027d00cba5283745"
+  },
+  "previous_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-selected-01\\receipt.json",
+    "sha256": "70e498a7fae0d2f96d3dc595986d9433e28b445855e35b49666ddeb20b3569e6"
+  },
+  "previous_report": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-selected-01\\run\\report.json",
+    "sha256": "5b00559634e409c9f6e331644067f52dc8fa02f75748d9fc317f822c4bf57ee0"
+  },
+  "observer_source": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\main.cpp",
+    "sha256": "86b4c9fc04db03241683a39b2a38b5a5ae96c562dc29264fd07c01e2cba8096b"
+  },
+  "unchanged_frontier_checks": {
+    "instruction_fetches": true,
+    "frames": true,
+    "pc": true,
+    "module_results": true,
+    "kernel_stop": true,
+    "runtime_stop": true,
+    "error": true
+  },
+  "same_frozen_family_capsule_profile_bridge_and_interpreter": true,
+  "observations": [
+    {
+      "pc": "0x08843970",
+      "library": "sceVshBridge",
+      "nid": "0x21c243fe",
+      "args": [
+        "0x00000001",
+        "0x00000001",
+        "0x00000020",
+        "0x00000000",
+        "0x0004fd08"
+      ],
+      "caller_uid": 260,
+      "caller_attr": "0xc0000000",
+      "caller_user_level": 4,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fffe40",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x0880a714",
+      "result": "0x00000000",
+      "continuation": "0x0880a714",
+      "expected_continuation": "0x0880a714",
+      "returned_to_caller": true,
+      "callee_saved_preserved": true
+    },
+    {
+      "pc": "0x08843970",
+      "library": "sceVshBridge",
+      "nid": "0x21c243fe",
+      "args": [
+        "0x09fbfd80",
+        "0x00000001",
+        "0x09fbfe10",
+        "0x00000004",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd60",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x08817f34",
+      "result": "0x00000000",
+      "continuation": "0x08817f34",
+      "expected_continuation": "0x08817f34",
+      "returned_to_caller": true,
+      "callee_saved_preserved": true
+    },
+    {
+      "pc": "0x088437d0",
+      "library": "scePower",
+      "nid": "0x04b7766e",
+      "args": [
+        "0x00000000",
+        "0x0000011f",
+        "0x00000000",
+        "0x00000004",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd50",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x08813f08",
+      "result": "0x00000000",
+      "continuation": "0x08813f08",
+      "expected_continuation": "0x08813f08",
+      "returned_to_caller": true,
+      "callee_saved_preserved": true
+    },
+    {
+      "pc": "0x088438a8",
+      "library": "sceRtc",
+      "nid": "0xfb3b18cd",
+      "args": [
+        "0x00000120",
+        "0x08814910",
+        "0x00000000",
+        "0x00000004",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd50",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x088148c0",
+      "result": "0x00000000",
+      "continuation": "0x088148c0",
+      "expected_continuation": "0x088148c0",
+      "returned_to_caller": true,
+      "callee_saved_preserved": true
+    },
+    {
+      "pc": "0x08843b30",
+      "library": "sceVshBridge",
+      "nid": "0xdb7c3d5a",
+      "args": [
+        "0x00000001",
+        "0x00000122",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd50",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x0883da10",
+      "result": "0x00000000",
+      "continuation": "0x0883da10",
+      "expected_continuation": "0x0883da10",
+      "returned_to_caller": true,
+      "callee_saved_preserved": true
+    },
+    {
+      "pc": "0x08843af8",
+      "library": "sceVshBridge",
+      "nid": "0xc949966c",
+      "args": [
+        "0x00000028",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd60",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x08817f88",
+      "outcome": "entered"
+    }
+  ],
+  "scope": "Existing bounded import ring now captures current native Kernel UID/attrs/user-level/owned-stack and raw caller ABI for bridge/Power/RTC as it already did for Registry. No guest state or service behavior is changed.",
+  "limitations": [
+    "One fresh bounded run; no original ThreadMan inheritance/permission qualification.",
+    "K1 and attrs are observations within this implementation, not forced original state.",
+    "Raw reports contain host-derived differences; only listed frontier fields are checked equal.",
+    "No XMB frame, game playtest, PSP hardware, GPU candidate or performance claim."
+  ]
+}

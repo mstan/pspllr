@@ -22,6 +22,19 @@ pixel where software selects(1,1); all36 changed pixels differ. The precise
 cause is still unverified. Stride-2 transfer also differs and remains an
 unsupported diagnostic outside contract acceptance.
 
+A [boundary diagnostic](reference-results/GE-TEXTURE-BOUNDARY-20261023.json)
+changes only the synthetic UV inputs to .25/6.25 and .75/6.75. Root reproduced
+both complete 4,096-byte framebuffer matches and the unchanged .5/6.5 baseline
+rejection. All 133 other link inputs, including the renderer, remain unchanged.
+This localizes the observed sensitivity to integer texture-coordinate
+boundaries in this packet; it does not establish the PSP tie rule or justify
+changing production sampling. The original contract remains failed.
+
+The diagnostic builds reused the installed Visual Studio vcpkg root with a
+process-local `VCPKG_ROOT`. Its verified matching version marker bypasses the
+initializer's bootstrap branch. No installation or global setting was needed;
+this avoids repeating the earlier toolchain setup stalls.
+
 The [public runner](../tools/gow_native/run_gpu_contract.py) compares actual
 bytes and input/guard/completion observations, records child process CPU time,
 and exits1 for these real mismatches even though each child fixture exits0.

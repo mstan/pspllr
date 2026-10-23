@@ -1,0 +1,94 @@
+{
+  "schema": "psprecomp.ge-texture-boundary-diagnostic.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "baseline-rejection-reproduced; two-offset-inputs-match; no-production-fix",
+  "worker_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\uv-boundary-gpu-followup-receipt.json",
+    "sha256": "c3bc19d953bd0429c20d4c69beff9573c3c0705535fed20bca32148a17b5743f"
+  },
+  "root_runs": [
+    {
+      "case": "baseline_0.5",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-baseline-uv050\\receipt.json",
+        "sha256": "8cdbfbac9f55a7336d20fc7226bbafbe2e883a367d30068f83504b05a8722b74"
+      },
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-baseline-uv050\\textured-sprite\\pixels.bin",
+        "sha256": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-final-gpu-root-01\\receipt.json",
+        "sha256": "f1ec6d06685149eeb2646981110e2f7a48609aca855b6f9793d0e62b97819a43"
+      },
+      "accepted": false,
+      "difference_fields": [
+        "framebuffer_region_sha256",
+        "changed_samples"
+      ],
+      "gpu_draws": 1,
+      "gpu_guard_errors": 0,
+      "framebuffer_bytes": 4096
+    },
+    {
+      "case": "diagnostic_0.25",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-uv025\\receipt.json",
+        "sha256": "ad37ad9104cd5e3742029e56b708fcc22ebb6993ecc6460aa969409f8492127d"
+      },
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-uv025\\textured-sprite\\pixels.bin",
+        "sha256": "cdfa4733b237d3dd07e55c32995beb88f930b2d7ae9bb8252f600cb56f28a68f"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\uv025\\gpu-build\\build-receipt.json",
+        "sha256": "8a1ee6051f369a9a78e6a39441a8203d6e072f8d38e25863d3f160b9746b3fa4"
+      },
+      "accepted": true,
+      "difference_fields": [],
+      "gpu_draws": 1,
+      "gpu_guard_errors": 0,
+      "framebuffer_bytes": 4096
+    },
+    {
+      "case": "diagnostic_0.75",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-uv075\\receipt.json",
+        "sha256": "0fb288be16d96ded431650bc4698cfec1937326c25ea907b56e34327f8f95b9d"
+      },
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\root-uv075\\textured-sprite\\pixels.bin",
+        "sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\uv075\\gpu-build\\build-receipt.json",
+        "sha256": "53607e10a541d45ab3fad0dd65b80e90926bbc455ce6db9fb1833c5388be3c25"
+      },
+      "accepted": true,
+      "difference_fields": [],
+      "gpu_draws": 1,
+      "gpu_guard_errors": 0,
+      "framebuffer_bytes": 4096
+    }
+  ],
+  "source_review": {
+    "only_native_packet_difference": "Four UV input words: both axes start/end .5/6.5 -> .25/6.25 or .75/6.75. Geometry, colors, texture storage, dispatch and guards unchanged.",
+    "link_closure": "Each variant replaces only ge_contract_gpu.obj; all133 other frozen link inputs retain their paths and hashes. Renderer/shader objects unchanged.",
+    "software_inputs": "Paired Java packet fixtures use the same UV values. Their complete software framebuffer SHA equals the matching native4096-byte output."
+  },
+  "interpretation": "The mismatch is sensitive to exact integer texture coordinates in this fixture. This does not establish the PSP tie rule, the exact shader/interpolation cause or a justified production sampling change. Original baseline remains rejected.",
+  "toolchain_workflow": "Private process VCPKG_ROOT selects the already installed matching Visual Studio vcpkg root; verified version2024-06-10 short-circuits bootstrap. No installation or machine-wide setting.",
+  "production_sources_changed": false,
+  "product_gate_closed": false,
+  "game_launched": false,
+  "psp_hardware_used": false,
+  "limitations": [
+    "Only textured-sprite diagnostics replayed. No partial RTT requalification or full GPU-suite acceptance.",
+    "No epsilon/pixel tolerance, changed production packet or performance claim.",
+    "Full game playtests remain suspended; driver-owned C: caches are owner-permitted."
+  ]
+}

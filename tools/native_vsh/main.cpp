@@ -72,7 +72,8 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
         record << json(hex(ctx.gpr[index]));
     }
     record << "]";
-    if (binding.library == "sceReg") {
+    if (binding.library == "sceReg" || binding.library == "sceVshBridge" ||
+        binding.library == "scePower" || binding.library == "sceRtc") {
 #ifdef PSPRECOMP_REGISTRY_CONTEXT_OBSERVER
         record << ",\"caller_uid\":" << kernel_observer->current_thread_id()
                << ",\"caller_attr\":" << json(hex(kernel_observer->current_thread_attributes()))
@@ -80,6 +81,13 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
                << ",\"caller_sp_in_owned_stack\":"
                << (kernel_observer->current_thread_stack_contains(ctx.gpr[29]) ? "true" : "false");
 #endif
+        record << ",\"caller_sp\":" << json(hex(ctx.gpr[29]))
+               << ",\"caller_k1\":" << json(hex(ctx.gpr[27]))
+               << ",\"caller_gp\":" << json(hex(ctx.gpr[28]))
+               << ",\"caller_t9\":" << json(hex(ctx.gpr[25]))
+               << ",\"caller_ra\":" << json(hex(ctx.gpr[31]));
+    }
+    if (binding.library == "sceReg") {
         if (binding.nid == 0x1D8A762E) {
             std::string name;
             bool terminated = false;
@@ -114,11 +122,7 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
                     record << ",\"key_output" << index << "_before\":" << json(hex(runtime.memory().load32(address)));
             }
         }
-        record << ",\"caller_sp\":" << json(hex(ctx.gpr[29]))
-               << ",\"caller_k1\":" << json(hex(ctx.gpr[27]))
-               << ",\"caller_gp\":" << json(hex(ctx.gpr[28]))
-               << ",\"caller_t9\":" << json(hex(ctx.gpr[25]))
-               << ",\"caller_ra\":" << json(hex(ctx.gpr[31])) << ",\"memory_before\":[";
+        record << ",\"memory_before\":[";
         bool first = true;
         for (unsigned reg : {4u, 6u, 29u}) {
             const auto address = ctx.gpr[reg];

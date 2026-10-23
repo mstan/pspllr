@@ -447,7 +447,9 @@ does not yet qualify a renderer replacement or GPU execution.
    selected native adapter matches three calls twice through the actual Kernel
    dispatcher, including captured table effects and both injected handler faults.
    Genuine VSH follows its successful return, then stops at C949966C with input
-   0x28 after8,857fetches. Batch this reached bridge/provider family in the
+   0x28 after8,857fetches. Its [actual native caller](docs/reference-results/VSH-PROVIDER-CALLERS-20261023.json)
+   is level8 with an owned stack; this observation does not qualify original
+   ThreadMan permissions. Batch this reached bridge/provider family in the
    existing original fixture; no ThreadMan permission or callback-lifetime pass
    follows from the conditional comparison. Continue using the pinned
    Nakagawa implementation where useful. Compare original callback
@@ -542,8 +544,10 @@ runnable reference coverage, paired contract result and product-consumer result.
 Record a candidate's accepted/rejected delta and measured benefit. Count only
 specified exercised cases; raw NID registrations, host presents and planning
 documents are not a compatibility percentage. Many-to-one HLE work is counted
-separately from guest instruction retirement. Keep each implementation slice
-bounded to one comparable case, its fix and its actual consumer regression.
+separately from guest instruction retirement. Bound each implementation slice
+to a consumed family, its fixes and its actual consumer regression. Batch related
+operations and their shared provider state in one maintained comparison; a new
+NID does not require a new harness or separate unchanged Kernel rebuild.
 
 The donor catalog is source review completed for its named scope; new donor
 builds, renderer comparisons and runtime adoption remain open. A constant-return
@@ -590,6 +594,14 @@ These are different runs under different compilation loads, not a controlled
 benchmark or a game-speed claim.
 
 Agree the producer/consumer receipt schema before parallel implementation.
+Pass exact current receipt paths and hashes, capsule and consumer arguments in
+each delegation. Reuse the local immutable-input index; do not rediscover a
+family from directory names or select an older closure. Read the actual captured
+arguments and caller observations before constructing a reference case. Final
+comparisons must consume recorded original effects, rather than calculating the
+expected answer with another copy of the candidate algorithm. Freeze source
+before final reproduction, then reuse those results for documentation and
+tracker updates.
 A build-integrity receipt permits validation; product qualification follows the
 actual run and must not be a circular prerequisite for building its player.
 The October 20 workflow audit observed a WSL repository scan blocked in
