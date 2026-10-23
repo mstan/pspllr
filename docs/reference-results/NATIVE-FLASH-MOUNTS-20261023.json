@@ -1,0 +1,143 @@
+{
+  "schema": "psprecomp.native-vsh.flash-mount-qualification.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "host_routing_passed_owned_data_staged_registry_api_still_stopped",
+  "family": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\family-01\\receipt.json",
+    "sha256": "ad6135ecf2b655b81a9e9458da0ca524bfdfd61cca7588ec607fd986a0a06b6d"
+  },
+  "capability": "explicit-flash-mounts-v1",
+  "implementation": "Existing single MIT Kernel host_path routes flash0 to its flash root, flash1 to an explicit root; unconfigured flash1 throws an unsupported configuration stop. No second file/UID/allocator/scheduler domain.",
+  "routing_fixture": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\mount-check-04\\receipt.json",
+      "sha256": "e59bc9bde32117f461b484093474cd9eb1e745dc179771661ec5180d4b4b8eed"
+    },
+    "checks": 49,
+    "runs": [
+      {
+        "mode": "configured",
+        "command": [
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/native-mount-contract",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/devices",
+          "configured",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/configured.json"
+        ],
+        "report_sha256": "abd8eedb39deda0eda8910f96040f14a3ff3c80ccdac4bae652908c3e0189617",
+        "schema": "psprecomp.native-mount-check.v1",
+        "checks": 46,
+        "passed": true,
+        "scope": "host mount routing; no PSP I/O equivalence claim"
+      },
+      {
+        "mode": "unconfigured",
+        "command": [
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/native-mount-contract",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/devices",
+          "unconfigured",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/unconfigured.json"
+        ],
+        "report_sha256": "43026ecd27d4560d2e749b10b2ca872a9426175e01c43e05090230b28e60628a",
+        "schema": "psprecomp.native-mount-check.v1",
+        "checks": 3,
+        "passed": true,
+        "scope": "host mount routing; no PSP I/O equivalence claim"
+      }
+    ],
+    "restored_disc_alias_rejected": [
+      {
+        "mode": "configured",
+        "command": [
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/native-mount-disc-alias",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/devices",
+          "configured",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/injected-configured.json"
+        ],
+        "report_sha256": "3cf9a8a4f625da26e178ff24fa3aba5cd9b38a66eec6ef29982ff4dedba42bfb",
+        "schema": "psprecomp.native-mount-check.v1",
+        "passed": false,
+        "error": "fixture caller did not execute all routing checks",
+        "checks": 35,
+        "runtime_stop": "",
+        "kernel_stop": "mount read data came from another device"
+      },
+      {
+        "mode": "unconfigured",
+        "command": [
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/native-mount-disc-alias",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/devices",
+          "unconfigured",
+          "/mnt/g/Temp/Codex/psprecomp/vsh-flash-mounts-20261023/mount-check-04/injected-unconfigured.json"
+        ],
+        "report_sha256": "95272f2cd99986523703982b0ea032eff2bde78faffa76697948b2c9b0d38f60",
+        "schema": "psprecomp.native-mount-check.v1",
+        "passed": false,
+        "error": "fixture caller did not execute all routing checks",
+        "checks": 0,
+        "runtime_stop": "",
+        "kernel_stop": "unconfigured flash1 silently aliased another device"
+      }
+    ],
+    "source_sha256": "1c8cf6e8dca78b5eca7ebafd34734b9c91633780d708509fe0c303718e84b512",
+    "binary_sha256": "a46e359500806aeda227c04083b904c1a84384ecf486c3bb5dcaafe12d76a4f6"
+  },
+  "retained_contract_regression": {
+    "allocator_normal": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\allocator-pair-01\\comparison.json",
+      "sha256": "3e20f4010a1ef990ed758a19a85d180c68b83049dcc59f7ae8ce5ac4a8c528f0"
+    },
+    "allocator_injected": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\allocator-pair-01\\negative.json",
+      "sha256": "94af8c8223fefe12194df159ca78ff3225e1764f328435a953cb21e4c51ce18a"
+    },
+    "mutex": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\lwmutex-pair-02\\receipt.json",
+      "sha256": "1c0be9cb70f09a3f1ff586fa520e292e58bfca7af6cb0424db27f0725d651f5f"
+    },
+    "allocator_matches": true,
+    "mutex_matches": true,
+    "original_injected_mismatches_rejected": true
+  },
+  "genuine_provider_consumer": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\consumer-01\\receipt.json",
+      "sha256": "9193f3c7acb54370f5012856d0acc7a328a77c8d2a921dd1df9c91c716959924"
+    },
+    "report_sha256": "d197840801889d85670b723570e7b42eda90b16d0a70e7bc03656d36fde12f47",
+    "module_results": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+    ],
+    "instruction_fetches": 8650,
+    "kernel_stop": "[native-donor] unsupported import sceReg::0x92E41280",
+    "exit_code": 2,
+    "flash1_mounted": true,
+    "mounted_registry": [
+      {
+        "source": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\hardware-660me-flash1-02\\flash1\\registry\\system.dreg",
+        "source_sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827",
+        "staged": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\consumer-01\\flash1\\registry\\system.dreg",
+        "staged_sha256_before": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827",
+        "staged_sha256_after": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+      },
+      {
+        "source": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\hardware-660me-flash1-02\\flash1\\registry\\system.ireg",
+        "source_sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9",
+        "staged": "G:\\Temp\\Codex\\psprecomp\\vsh-flash-mounts-20261023\\consumer-01\\flash1\\registry\\system.ireg",
+        "staged_sha256_before": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9",
+        "staged_sha256_after": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+      }
+    ]
+  },
+  "limits": [
+    "Host mount routing is tested through actual native file dispatch; original PSP IoFileMgr equivalence is not established.",
+    "Owned data is copied/hash-checked privately. The consumer stops at Registry Open before reading it; this is not binary Registry parsing or an Open result.",
+    "Full game playtests suspended. No game or GPU launched; no XMB pixels/performance gate closed."
+  ],
+  "reproduction": "tools/native_vsh/README.md"
+}

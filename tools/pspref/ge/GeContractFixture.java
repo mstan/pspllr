@@ -8,7 +8,9 @@ import java.nio.ByteOrder;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import jpcsp.Clock;
 import jpcsp.Emulator;
@@ -31,8 +33,17 @@ public final class GeContractFixture {
     private static final int FRAMEBUFFER_WIDTH = 512;
     private static final int REGION_WIDTH = 32;
     private static final int REGION_HEIGHT = 32;
+    private static final int FRAMEBUFFER_GUARD_ROWS = 2;
     private static final int SENTINEL = 0xA5A5A5A5;
     private static final int SOURCE_GUARD = 0xDEADBEEF;
+    private static final int TEXTURE_STORAGE_BASE = 0x08803000;
+    private static final int TEXTURE_GUARD_WORDS = 4;
+    private static final int TEXTURE_WIDTH = 8;
+    private static final int TEXTURE_HEIGHT = 8;
+    private static final int TEXTURE_STRIDE_WORDS = 16;
+    private static final int TEXTURE_STORAGE_WORDS = TEXTURE_GUARD_WORDS +
+            TEXTURE_STRIDE_WORDS * TEXTURE_HEIGHT + TEXTURE_GUARD_WORDS;
+    private static final int TEXTURE_ADDRESS = TEXTURE_STORAGE_BASE + TEXTURE_GUARD_WORDS * 4;
     private static final int[] TRANSFER_PIXELS = { 0x12345678, 0x9ABCDEF0, 0x0F1E2D3C, 0xA5B6C7D8 };
 
     private static final class CommandEvent {
@@ -124,6 +135,11 @@ public final class GeContractFixture {
         boolean finishCallbackAttempted;
         boolean syncCallbackAttempted;
         boolean clearModeAtDraw;
+        boolean framebufferGuardsPreserved;
+        boolean textureContentsPreserved;
+        boolean texturePaddingGuardsPreserved;
+        boolean textureBoundaryGuardsPreserved;
+        int[] textureStorageWords;
         int drawArraysCalls;
         int changedPixels;
         String framebufferSha256;
@@ -138,6 +154,20 @@ public final class GeContractFixture {
 
     private static int floatArgument(float value) {
         return (Float.floatToRawIntBits(value) >>> 8) & 0x00FFFFFF;
+    }
+
+    private static int texturePixel(int x, int y) {
+        return 0xFF000000 | ((x * 17 + y * 13) << 16) | ((y * 31) << 8) | (x * 29);
+    }
+
+    private static int expectedTextureStorageWord(int index) {
+        int texel = index - TEXTURE_GUARD_WORDS;
+        if (texel >= 0) {
+            int y = texel / TEXTURE_STRIDE_WORDS;
+            int x = texel % TEXTURE_STRIDE_WORDS;
+            if (y < TEXTURE_HEIGHT && x < TEXTURE_WIDTH) return texturePixel(x, y);
+        }
+        return SENTINEL;
     }
 
     private static void setPrivateField(Object target, String name, Object value) throws Exception {
@@ -199,6 +229,44 @@ public final class GeContractFixture {
         };
     }
 
+    private static int[] texturedSpritePacket() {
+        List<Integer> words = new ArrayList<Integer>();
+        words.add(command(GeCommands.BASE, 0x00080000));
+        words.add(command(GeCommands.FBP, FRAMEBUFFER_ADDRESS & 0x00FFFFFF));
+        words.add(command(GeCommands.FBW, FRAMEBUFFER_WIDTH));
+        words.add(command(GeCommands.PSM, GeCommands.TPSM_PIXEL_STORAGE_MODE_32BIT_ABGR8888));
+        words.add(command(GeCommands.SCISSOR1, 0));
+        words.add(command(GeCommands.SCISSOR2, 31 | (31 << 10)));
+        words.add(command(GeCommands.XSCALE, floatArgument(1.0f)));
+        words.add(command(GeCommands.YSCALE, floatArgument(1.0f)));
+        words.add(command(GeCommands.XPOS, floatArgument(0.0f)));
+        words.add(command(GeCommands.YPOS, floatArgument(0.0f)));
+        words.add(command(GeCommands.TME, 1));
+        words.add(command(GeCommands.TBP0, TEXTURE_ADDRESS & 0x00FFFFFF));
+        words.add(command(GeCommands.TBW0, ((TEXTURE_ADDRESS >>> 8) & 0x000F0000) | TEXTURE_STRIDE_WORDS));
+        words.add(command(GeCommands.TSIZE0, 3 | (3 << 8)));
+        words.add(command(GeCommands.TMAP,
+                GeCommands.TMAP_TEXTURE_MAP_MODE_TEXTURE_COORDINATES_UV |
+                        (GeCommands.TMAP_TEXTURE_PROJECTION_MODE_TEXTURE_COORDINATES << 8)));
+        words.add(command(GeCommands.TMODE, 0));
+        words.add(command(GeCommands.TPSM, GeCommands.TPSM_PIXEL_STORAGE_MODE_32BIT_ABGR8888));
+        words.add(command(GeCommands.TFLT, GeCommands.TFLT_NEAREST));
+        words.add(command(GeCommands.TWRAP, 1 | (1 << 8)));
+        words.add(command(GeCommands.TFUNC,
+                GeCommands.TFUNC_FRAGMENT_DOUBLE_TEXTURE_EFECT_REPLACE |
+                        (GeCommands.TFUNC_FRAGMENT_DOUBLE_TEXTURE_COLOR_ALPHA_IS_READ << 8)));
+        int vertexType = (1 << 23) | (3 << 7) | (7 << 2) | 3;
+        words.add(command(GeCommands.VTYPE, vertexType));
+        words.add(command(GeCommands.VADDR, VERTEX_ADDRESS & 0x00FFFFFF));
+        words.add(command(GeCommands.PRIM, (GeCommands.PRIM_SPRITES << 16) | 2));
+        words.add(command(GeCommands.FINISH, 0));
+        words.add(command(GeCommands.END, 0));
+
+        int[] packet = new int[words.size()];
+        for (int i = 0; i < packet.length; i++) packet[i] = words.get(i);
+        return packet;
+    }
+
     private static FixtureResult execute(String name) throws Exception {
         FixtureResult result = new FixtureResult();
         result.name = name;
@@ -228,6 +296,29 @@ public final class GeContractFixture {
             int[] vertices = {
                 0xFF0000FF, Float.floatToRawIntBits(2.0f), Float.floatToRawIntBits(2.0f), Float.floatToRawIntBits(0.0f),
                 0xFF0000FF, Float.floatToRawIntBits(8.0f), Float.floatToRawIntBits(8.0f), Float.floatToRawIntBits(0.0f)
+            };
+            for (int i = 0; i < vertices.length; i++) {
+                memory.write32(VERTEX_ADDRESS + i * 4, vertices[i]);
+            }
+        } else if ("textured-sprite".equals(name)) {
+            result.fixtureClass = "sdk-contract-valid";
+            packet = texturedSpritePacket();
+            memory.memset(FRAMEBUFFER_ADDRESS, (byte) 0xA5,
+                    (REGION_HEIGHT + FRAMEBUFFER_GUARD_ROWS) * FRAMEBUFFER_WIDTH * 4);
+            for (int i = 0; i < TEXTURE_STORAGE_WORDS; i++) {
+                memory.write32(TEXTURE_STORAGE_BASE + i * 4, SENTINEL);
+            }
+            for (int y = 0; y < TEXTURE_HEIGHT; y++) {
+                for (int x = 0; x < TEXTURE_WIDTH; x++) {
+                    int offset = TEXTURE_GUARD_WORDS + y * TEXTURE_STRIDE_WORDS + x;
+                    memory.write32(TEXTURE_STORAGE_BASE + offset * 4, texturePixel(x, y));
+                }
+            }
+            int[] vertices = {
+                Float.floatToRawIntBits(0.5f), Float.floatToRawIntBits(0.5f), 0xFFFFFFFF,
+                Float.floatToRawIntBits(2.0f), Float.floatToRawIntBits(2.0f), Float.floatToRawIntBits(0.0f),
+                Float.floatToRawIntBits(6.5f), Float.floatToRawIntBits(6.5f), 0xFFFFFFFF,
+                Float.floatToRawIntBits(8.0f), Float.floatToRawIntBits(8.0f), Float.floatToRawIntBits(0.0f),
             };
             for (int i = 0; i < vertices.length; i++) {
                 memory.write32(VERTEX_ADDRESS + i * 4, vertices[i]);
@@ -275,6 +366,36 @@ public final class GeContractFixture {
         result.clearModeAtDraw = software.clearModeAtDraw;
         result.drawArraysCalls = software.drawArraysCalls;
         result.commands.addAll(list.commands);
+
+        if ("textured-sprite".equals(name)) {
+            result.framebufferGuardsPreserved = true;
+            for (int y = 0; y < REGION_HEIGHT + FRAMEBUFFER_GUARD_ROWS; y++) {
+                int firstGuardX = y < REGION_HEIGHT ? REGION_WIDTH : 0;
+                for (int x = firstGuardX; x < FRAMEBUFFER_WIDTH; x++) {
+                    if (memory.read32(FRAMEBUFFER_ADDRESS + (y * FRAMEBUFFER_WIDTH + x) * 4) != SENTINEL) {
+                        result.framebufferGuardsPreserved = false;
+                    }
+                }
+            }
+            result.textureContentsPreserved = true;
+            result.texturePaddingGuardsPreserved = true;
+            result.textureBoundaryGuardsPreserved = true;
+            result.textureStorageWords = new int[TEXTURE_STORAGE_WORDS];
+            for (int i = 0; i < TEXTURE_STORAGE_WORDS; i++) {
+                int observed = memory.read32(TEXTURE_STORAGE_BASE + i * 4);
+                int expected = expectedTextureStorageWord(i);
+                result.textureStorageWords[i] = observed;
+                if (observed != expected) result.textureContentsPreserved = false;
+                int texel = i - TEXTURE_GUARD_WORDS;
+                int row = texel >= 0 ? texel / TEXTURE_STRIDE_WORDS : -1;
+                int column = texel >= 0 ? texel % TEXTURE_STRIDE_WORDS : -1;
+                boolean padding = i < TEXTURE_GUARD_WORDS || row >= TEXTURE_HEIGHT ||
+                        (row >= 0 && column >= TEXTURE_WIDTH);
+                if (padding && observed != SENTINEL) result.texturePaddingGuardsPreserved = false;
+                if ((i < TEXTURE_GUARD_WORDS || i >= TEXTURE_GUARD_WORDS + TEXTURE_STRIDE_WORDS * TEXTURE_HEIGHT) &&
+                        observed != SENTINEL) result.textureBoundaryGuardsPreserved = false;
+            }
+        }
 
         if ("transfer".equals(name) || "transfer-stride16".equals(name)) {
             boolean alignedTransfer = "transfer-stride16".equals(name);
@@ -329,6 +450,16 @@ public final class GeContractFixture {
         }
         if ("clear-sprite".equals(name) && (result.drawArraysCalls != 1 || result.changedPixels != 36 || !result.clearModeAtDraw)) {
             throw new IllegalStateException("The clear-mode fixture did not execute its 6x6 draw while CLEAR mode was active");
+        }
+        if ("textured-sprite".equals(name)) {
+            Set<String> sampledColors = new HashSet<String>();
+            for (String sample : result.changedSamples) sampledColors.add(sample.substring(sample.indexOf(':') + 1));
+            if (result.drawArraysCalls != 1 || result.changedPixels != 36 || result.clearModeAtDraw ||
+                    sampledColors.size() < 4 || !result.framebufferGuardsPreserved ||
+                    !result.textureContentsPreserved || !result.texturePaddingGuardsPreserved ||
+                    !result.textureBoundaryGuardsPreserved) {
+                throw new IllegalStateException("The texture sprite did not consume varied texels while preserving VRAM/texture guards");
+            }
         }
         if ("transfer".equals(name) || "transfer-stride16".equals(name)) {
             int[] activeOffsets = "transfer-stride16".equals(name)
@@ -408,11 +539,31 @@ public final class GeContractFixture {
         output.append(']');
         output.append(",\"draw_arrays_calls\":").append(result.drawArraysCalls);
         output.append(",\"clear_mode_at_draw\":").append(result.clearModeAtDraw);
+        if ("textured-sprite".equals(result.name)) {
+            output.append(",\"framebuffer_guards_preserved\":").append(result.framebufferGuardsPreserved);
+            output.append(",\"texture\":{\"address\":").append(quote(hex32(TEXTURE_ADDRESS)));
+            output.append(",\"width\":").append(TEXTURE_WIDTH);
+            output.append(",\"height\":").append(TEXTURE_HEIGHT);
+            output.append(",\"stride_words\":").append(TEXTURE_STRIDE_WORDS);
+            output.append(",\"format_code\":3,\"format\":\"ABGR8888\",\"swizzled\":false");
+            output.append(",\"min_filter\":\"nearest\",\"mag_filter\":\"nearest\",\"function\":\"replace_rgba\"");
+            output.append(",\"contents_preserved\":").append(result.textureContentsPreserved);
+            output.append(",\"padding_guards_preserved\":").append(result.texturePaddingGuardsPreserved);
+            output.append(",\"boundary_guards_preserved\":").append(result.textureBoundaryGuardsPreserved);
+            output.append(",\"storage_words\":[");
+            for (int i = 0; i < result.textureStorageWords.length; i++) {
+                if (i != 0) output.append(',');
+                output.append(quote(hex32(result.textureStorageWords[i])));
+            }
+            output.append("]}");
+        }
         if (result.fixtureClass != null) {
             output.append(",\"fixture_class\":").append(quote(result.fixtureClass));
-            output.append(",\"transfer_stride_pixels\":").append(result.transferStridePixels);
-            output.append(",\"guard_words_preserved\":").append(result.guardWordsPreserved);
-            output.append(",\"source_guard_words_preserved\":").append(result.sourceGuardWordsPreserved);
+            if (result.sourceWords != null) {
+                output.append(",\"transfer_stride_pixels\":").append(result.transferStridePixels);
+                output.append(",\"guard_words_preserved\":").append(result.guardWordsPreserved);
+                output.append(",\"source_guard_words_preserved\":").append(result.sourceGuardWordsPreserved);
+            }
         }
         output.append(",\"target\":{\"framebuffer\":").append(quote(hex32(FRAMEBUFFER_ADDRESS)));
         output.append(",\"stride_pixels\":").append(FRAMEBUFFER_WIDTH);
@@ -448,7 +599,7 @@ public final class GeContractFixture {
     public static void main(String[] arguments) {
         try {
             if (arguments.length != 1) {
-                throw new IllegalArgumentException("Expected one fixture case: sprite, clear-sprite, transfer, or transfer-stride16");
+                throw new IllegalArgumentException("Expected one fixture case: sprite, clear-sprite, transfer, transfer-stride16, or textured-sprite");
             }
             FixtureResult result = execute(arguments[0]);
             System.out.println(json(result, VideoEngine.getInstance()));

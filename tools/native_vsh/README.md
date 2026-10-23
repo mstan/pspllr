@@ -24,6 +24,30 @@ python tools/native_vsh/build_and_run.py --family-build "$work\family\receipt.js
   --capsule "$work\capsule" --output "$work\consumer"
 ```
 
+The current host family declares `explicit-flash-mounts-v1`; rebuild it before
+using the current consumer. To supply owned Registry files, add
+`--flash1-root <owned-flash1-directory>` to `build_and_run.py`. The runner copies
+only `registry/system.dreg` and `registry/system.ireg` into the new private output,
+binds that copy to the same Kernel's flash1 root, and records source and staged
+hashes before/after execution. Original inputs remain untouched. Disc and
+memstick roots are separate output directories. This stages data; it does not
+implement or qualify the stopped Registry API.
+
+The Kernel previously sent flash1 file requests to the disc root. The selected
+family now routes flash0 to its existing flash root and flash1 to an explicit
+root; unconfigured flash1 stops instead of reading a disc alias. Check this
+through the actual file dispatcher without launching a game or GPU:
+
+```powershell
+python tools/native_vsh/run_mount_contract.py --family-build "$work\family\receipt.json" `
+  --output "$work\mount-check"
+```
+
+The fixture makes four devices contain different bytes at the same relative
+path, checks open/read/close and EOF guards, and rejects a private binary that
+restores the old flash1/disc alias. This is host-storage routing evidence, not
+original PSP IoFileMgr equivalence.
+
 The consumer checks every staged segment and its structured/text manifests,
 reserves module spans in the same allocator, and starts the initializers in a
 native loader thread with explicit VSH attributes. Provider-to-provider calls execute original code. Host imports

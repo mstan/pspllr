@@ -44,10 +44,12 @@ def derive_header(original: str) -> str:
     void sceKernelSetCompilerVersion(Ctx &ctx);
     std::uint32_t compiled_sdk_version_{}, compiler_version_{};
     bool compiled_sdk_known_{}, compiler_version_known_{};
+    std::filesystem::path flash1_root_;
     std::uint32_t try_lwmutex(std::uint32_t area, std::int32_t count);
 '''
     original = replace_once(original, '    explicit Kernel(psprecomp::Runtime &runtime);',
         '''    explicit Kernel(psprecomp::Runtime &runtime);
+    void set_flash1_root(std::filesystem::path root) { flash1_root_ = std::move(root); }
     // PSP thread attributes distinguish kernel, VSH, USB/WLAN and user callers.
     [[nodiscard]] unsigned current_user_level() const noexcept {
         const auto found = threads_.find(current_uid_);
@@ -81,7 +83,17 @@ def derive_source(original: str) -> str:
     text = replace_once(text,
         'void Kernel::boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path) {',
         'void Kernel::boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path, std::uint32_t attr) {')
-    return replace_once(text, '    t.name = "pspweb_loader";\n', '    t.name = "pspweb_loader";\n    t.attr = attr;\n')
+    text = replace_once(text, '    t.name = "pspweb_loader";\n', '    t.name = "pspweb_loader";\n    t.attr = attr;\n')
+    return replace_once(text,
+        '    const std::filesystem::path &root =\n'
+        '        (device.rfind("ms", 0) == 0 || device.rfind("fatms", 0) == 0) ? memstick_root_ : disc_root_;',
+        '''    if (device == "flash0") return resolve_case(flash_root_, rest);
+    if (device == "flash1") {
+        if (flash1_root_.empty()) throw std::runtime_error("native flash1 root is not configured");
+        return resolve_case(flash1_root_, rest);
+    }
+    const std::filesystem::path &root =
+        (device.rfind("ms", 0) == 0 || device.rfind("fatms", 0) == 0) ? memstick_root_ : disc_root_;''')
 
 
 def validate_frozen_sources(candidate: Path, manifest: dict) -> dict[str, str]:
@@ -162,6 +174,7 @@ def main() -> None:
         commands.append(command)
         print(json.dumps({'compiled': name}), flush=True)
     receipt = {'schema': 'native-kernel-family-build.v1', 'candidate': str(args.candidate.resolve()),
+               'capabilities': ['explicit-flash-mounts-v1'],
                'frozen_inputs': inputs, 'header': str(host / 'kernel.hpp'),
                'sources': source_records, 'objects': object_records, 'compile_commands': commands,
                'linux_environment': builder.wsl_environment(),

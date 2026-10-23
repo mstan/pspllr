@@ -141,13 +141,17 @@ bool native_vsh_instruction(Runtime &runtime, std::uint32_t pc, std::uint32_t op
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4) return 64;
+    if (argc != 4 && argc != 5) return 64;
     const std::filesystem::path capsule(argv[1]), output(argv[2]);
     budget = std::stoull(argv[3]);
     if (budget == 0 || std::filesystem::exists(output)) return 64;
     std::filesystem::create_directories(output);
+    std::filesystem::create_directories(output / "disc");
+    std::filesystem::create_directories(output / "ms0");
     psprecomp::Runtime runtime;
     pspweb::Kernel kernel(runtime);
+    kernel.set_roots(output / "disc", output / "ms0");
+    if (argc == 5) kernel.set_flash1_root(argv[4]);
     std::string failure;
     std::uint32_t frames{};
     try {
@@ -217,6 +221,7 @@ int main(int argc, char **argv) {
     std::ofstream report(output / "report.json", std::ios::binary);
     report << "{\"schema\":\"psprecomp.native-kernel-vsh.v1\",\"cpu_backend\":\"interpreter-bridge\","
            << "\"domain\":\"one-native-Kernel-Runtime-GuestMemory\",\"frames\":" << frames
+           << ",\"flash1_mounted\":" << (argc == 5 ? "true" : "false")
            << ",\"instruction_fetches\":" << fetched << ",\"active_module\":" << active_module
            << ",\"pc\":" << json(hex(runtime.cpu().pc)) << ",\"runtime_stop\":" << json(runtime.stop_reason())
            << ",\"kernel_stop\":" << json(kernel.halt_reason()) << ",\"error\":" << json(failure)

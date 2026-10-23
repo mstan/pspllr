@@ -121,12 +121,15 @@
     "Full game playtests suspended by owner; Continue resumes bounded implementation/reference checks only until playtests explicitly resumed."
   ],
   "bounded_followup": {
-    "GE": "Three supported software packet cases match through actual native GE dispatcher on retained and candidate renderers. The illegal-by-pinned-SDK stride2 packet remains diagnostic-only. Queue UID/callback lifetime, broader GE, hardware and product gates open.",
+    "GE": "Four supported software packet cases, including a nearest-filtered textured sprite with guarded source storage, match through actual native GE dispatcher on retained and candidate renderers. The illegal-by-pinned-SDK stride2 packet remains diagnostic-only. Queue UID/callback lifetime, broader GE, hardware and product gates open.",
     "pixel_kernel": "1344 exact cases/897 specialized cases, wrong-write rejected. Root single-thread microbenchmark median1.103x, five faster pairs; estimated31.4%eligible pixel area. No whole-frame/game CPU pass.",
     "host_resources": "Windows donor software GE defaults to all16logical CPUs; future background wrappers explicitly budget2GEthreads. Requested-stop lifecycle and partialCSV receipts fixed; no game launch for these changes.",
     "Registry": "Original initializer106instructions/result0with declared HLE providers; Open has no API result at guarded provider scheduling handoff. No snapshot restored/cleanup attempted under another UID.",
+    "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The mounted genuine provider consumer retains all three zero initializer returns and the explicit Registry Open stop. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
     "receipts": [
       "docs/reference-results/GE-NATIVE-CONTRACT-20261023.json",
+      "docs/reference-results/GE-TEXTURE-CONTRACT-20261023.json",
+      "docs/reference-results/NATIVE-FLASH-MOUNTS-20261023.json",
       "docs/reference-results/GOW-HOST-CONTROL-20261023.json",
       "docs/reference-results/REGISTRY-FRONTIER-20261023.json"
     ]

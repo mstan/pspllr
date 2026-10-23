@@ -1,0 +1,194 @@
+{
+  "schema": "psprecomp.ge.textured-packet-qualification.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "reference_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-contract-20261022\\root-review-03\\receipt.json",
+    "sha256": "6d386aa293de3070bf015dab3a34361d216da54c210f961191a020a67ab3bde1"
+  },
+  "fixture": "Nearest-filtered non-swizzled 8x8 ABGR8888,16-wordpitch,aligned texture; 6x6 draw produces36distinct colors.",
+  "reference_scope": "Hash-bound external GE list interpreter/software renderer; direct list construction and callback-body suppression, no PSP hardware claim.",
+  "native_scope": "Actual rt_hle enqueue and donor Kernel/thread/memory domain, retained renderer plus selected pixel candidate. Linear packets only,RT_GE_THREADS=1.",
+  "paired_runs": [
+    {
+      "mode": "original",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-original-root-01\\receipt.json",
+        "sha256": "28b9a32fe069127d65fc6f174628198457f653b4c18e5432cbe739f68a2347a6"
+      },
+      "textured_case": {
+        "comparison": {
+          "callbacks_qualified": false,
+          "case": "textured-sprite",
+          "differences": [],
+          "eligible_for_contract": true,
+          "fixture_class": "contract",
+          "matched": true,
+          "native_changed_pixels": 36,
+          "native_commands_in_order": 25,
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "native_executed_command_counts": {
+            "0x01": 1,
+            "0x04": 1,
+            "0x0C": 1,
+            "0x0F": 1,
+            "0x10": 1,
+            "0x12": 1,
+            "0x1E": 1,
+            "0x42": 1,
+            "0x43": 1,
+            "0x45": 1,
+            "0x46": 1,
+            "0x9C": 1,
+            "0x9D": 1,
+            "0xA0": 1,
+            "0xA8": 1,
+            "0xB8": 1,
+            "0xC0": 1,
+            "0xC2": 1,
+            "0xC3": 1,
+            "0xC6": 1,
+            "0xC7": 1,
+            "0xC9": 1,
+            "0xD2": 1,
+            "0xD4": 1,
+            "0xD5": 1
+          },
+          "native_memory_bytes": 4096,
+          "native_memory_sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+          "reference_commands": 25,
+          "reference_status": {
+            "done": true,
+            "ended": true,
+            "finished": true,
+            "status": 0
+          },
+          "schema": "psprecomp.gow.ge-contract-comparison.v1"
+        },
+        "native_report": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-original-root-01\\textured-sprite\\native.json",
+        "native_report_sha256": "7ccc3872b48c3b2e77f6f3911b1878c6fc26aeb202b582d786b8b8e098083e31",
+        "reference_case_passed": true,
+        "vram_dump": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-original-root-01\\textured-sprite\\vram.bin",
+        "vram_dump_sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360"
+      },
+      "negative": {
+        "bad_write_caught": true,
+        "baseline_vs_negative_changed_bytes": 1,
+        "mutation": "derived original rt_gesoft put_pixel path flips bit 0 of the first actual framebuffer write after write_fb",
+        "native_run_passed_structurally": true,
+        "purpose": "negative comparison smoke on the original donor generic path; candidate-specific wrong-write detection is verified by the candidate receipt corpus",
+        "reference_match": false,
+        "renderer_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-original-root-01\\rt_gesoft_ge_contract_bad_write.c",
+        "renderer_source_sha256": "66bbbbf538e75660b222e6c09e59aed7d311fb3f39a6e91eadb55f3ecb182b51",
+        "schema": "psprecomp.gow.ge-contract-negative.v1",
+        "source_anchor": "write_fb(rs, fp, nc, raw_old, R.wmask);",
+        "uses_optional_candidate_source": false,
+        "xor_values": [
+          1
+        ]
+      },
+      "primary_cases_match": true
+    },
+    {
+      "mode": "candidate",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-candidate-root-01\\receipt.json",
+        "sha256": "13a95597b82426c94d3981c46092d6b1ae47eb4ebfb5828719ed1a8604b329f7"
+      },
+      "textured_case": {
+        "comparison": {
+          "callbacks_qualified": false,
+          "case": "textured-sprite",
+          "differences": [],
+          "eligible_for_contract": true,
+          "fixture_class": "contract",
+          "matched": true,
+          "native_changed_pixels": 36,
+          "native_commands_in_order": 25,
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "native_executed_command_counts": {
+            "0x01": 1,
+            "0x04": 1,
+            "0x0C": 1,
+            "0x0F": 1,
+            "0x10": 1,
+            "0x12": 1,
+            "0x1E": 1,
+            "0x42": 1,
+            "0x43": 1,
+            "0x45": 1,
+            "0x46": 1,
+            "0x9C": 1,
+            "0x9D": 1,
+            "0xA0": 1,
+            "0xA8": 1,
+            "0xB8": 1,
+            "0xC0": 1,
+            "0xC2": 1,
+            "0xC3": 1,
+            "0xC6": 1,
+            "0xC7": 1,
+            "0xC9": 1,
+            "0xD2": 1,
+            "0xD4": 1,
+            "0xD5": 1
+          },
+          "native_memory_bytes": 4096,
+          "native_memory_sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+          "reference_commands": 25,
+          "reference_status": {
+            "done": true,
+            "ended": true,
+            "finished": true,
+            "status": 0
+          },
+          "schema": "psprecomp.gow.ge-contract-comparison.v1"
+        },
+        "native_report": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-candidate-root-01\\textured-sprite\\native.json",
+        "native_report_sha256": "7ccc3872b48c3b2e77f6f3911b1878c6fc26aeb202b582d786b8b8e098083e31",
+        "reference_case_passed": true,
+        "vram_dump": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-candidate-root-01\\textured-sprite\\vram.bin",
+        "vram_dump_sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360"
+      },
+      "negative": {
+        "bad_write_caught": true,
+        "baseline_vs_negative_changed_bytes": 1,
+        "mutation": "derived original rt_gesoft put_pixel path flips bit 0 of the first actual framebuffer write after write_fb",
+        "native_run_passed_structurally": true,
+        "purpose": "negative comparison smoke on the original donor generic path; candidate-specific wrong-write detection is verified by the candidate receipt corpus",
+        "reference_match": false,
+        "renderer_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-texture-candidate-root-01\\rt_gesoft_ge_contract_bad_write.c",
+        "renderer_source_sha256": "66bbbbf538e75660b222e6c09e59aed7d311fb3f39a6e91eadb55f3ecb182b51",
+        "schema": "psprecomp.gow.ge-contract-negative.v1",
+        "source_anchor": "write_fb(rs, fp, nc, raw_old, R.wmask);",
+        "uses_optional_candidate_source": false,
+        "xor_values": [
+          1
+        ]
+      },
+      "primary_cases_match": true
+    }
+  ],
+  "tolerance": "Exact framebuffer region bytes and every sample; all136texture source words, row/boundary padding, and framebuffer guards preserved. Only allocator-dependent vertex/texture addresses normalize; encoded addresses are validated against actual allocations.",
+  "old_cases": "All preceding sprite,clear,stride16 and bad-write cases rerun in the combined receipts. Stride2 remains non-gating differential-only.",
+  "game_gpu_or_product_performance_qualified": false,
+  "reproduction": [
+    "tools/pspref/ge/README.md",
+    "tools/gow_native/ge_contract_README.md"
+  ]
+}

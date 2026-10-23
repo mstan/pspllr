@@ -17,8 +17,14 @@
 #define FRAMEBUFFER_WIDTH 512u
 #define REGION_WIDTH 32u
 #define REGION_HEIGHT 32u
+#define FRAMEBUFFER_GUARD_ROWS 2u
 #define SENTINEL 0xA5A5A5A5u
 #define SOURCE_GUARD 0xDEADBEEFu
+#define TEXTURE_WIDTH 8u
+#define TEXTURE_HEIGHT 8u
+#define TEXTURE_STRIDE_WORDS 16u
+#define TEXTURE_GUARD_WORDS 4u
+#define TEXTURE_STORAGE_WORDS (TEXTURE_GUARD_WORDS + TEXTURE_STRIDE_WORDS * TEXTURE_HEIGHT + TEXTURE_GUARD_WORDS)
 #define HLE_NID_GE_LIST_ENQUEUE 0xAB49E76Au
 #define HLE_LIBRARY_GE_USER "sceGe_user"
 #define HLE_NAME_GE_LIST_ENQUEUE "sceGeListEnQueue"
@@ -26,7 +32,7 @@
 
 typedef struct {
     const char *name;
-    uint32_t words[20];
+    uint32_t words[40];
     unsigned count;
 } GePacket;
 
@@ -44,6 +50,12 @@ static uint32_t g_scheduler_result;
 static uint32_t g_changed_pixels;
 static int g_destination_guards_preserved;
 static int g_source_guards_preserved;
+static uint32_t g_texture_storage_base;
+static uint32_t g_texture_address;
+static int g_framebuffer_guards_preserved;
+static int g_texture_contents_preserved;
+static int g_texture_padding_guards_preserved;
+static int g_texture_boundary_guards_preserved;
 static const char *g_case;
 
 static int is_transfer_case(const char *name) {
@@ -52,6 +64,10 @@ static int is_transfer_case(const char *name) {
 
 static int is_aligned_transfer_case(const char *name) {
     return name && !strcmp(name, "transfer-stride16");
+}
+
+static int is_textured_sprite_case(const char *name) {
+    return name && !strcmp(name, "textured-sprite");
 }
 
 static unsigned transfer_stride_pixels(const char *name) {
@@ -78,13 +94,28 @@ static uint32_t ge_float_argument(float value) {
     return bits.u >> 8;
 }
 
+static uint32_t texture_pixel(unsigned x, unsigned y) {
+    return 0xFF000000u | ((x * 17u + y * 13u) << 16) | (y * 31u << 8) | (x * 29u);
+}
+
+static uint32_t expected_texture_storage_word(unsigned index) {
+    int texel = (int)index - (int)TEXTURE_GUARD_WORDS;
+    if (texel >= 0) {
+        unsigned y = (unsigned)texel / TEXTURE_STRIDE_WORDS;
+        unsigned x = (unsigned)texel % TEXTURE_STRIDE_WORDS;
+        if (y < TEXTURE_HEIGHT && x < TEXTURE_WIDTH) return texture_pixel(x, y);
+    }
+    return SENTINEL;
+}
+
 static int packet_add(GePacket *packet, unsigned opcode, uint32_t data) {
     if (!packet || packet->count >= sizeof(packet->words) / sizeof(packet->words[0])) return 0;
     packet->words[packet->count++] = ge_command(opcode, data);
     return 1;
 }
 
-static int packet_build(const char *name, uint32_t vertex_address, GePacket *packet) {
+static int packet_build(const char *name, uint32_t vertex_address, uint32_t texture_address,
+                        GePacket *packet) {
     uint32_t base = (vertex_address >> 8) & 0x000F0000u;
     memset(packet, 0, sizeof(*packet));
     packet->name = name;
@@ -117,6 +148,34 @@ static int packet_build(const char *name, uint32_t vertex_address, GePacket *pac
                packet_add(packet, 0xEA, 1u) &&
                packet_add(packet, 0x0F, 0) && packet_add(packet, 0x0C, 0);
     }
+    if (is_textured_sprite_case(name)) {
+        uint32_t texture_buffer_width = ((texture_address >> 8) & 0x000F0000u) | TEXTURE_STRIDE_WORDS;
+        uint32_t vertex_type = (1u << 23) | (3u << 7) | (7u << 2) | 3u;
+        return packet_add(packet, 0x10, base) &&
+               packet_add(packet, 0x9C, FRAMEBUFFER_ADDRESS & 0x00FFFFFFu) &&
+               packet_add(packet, 0x9D, FRAMEBUFFER_WIDTH) &&
+               packet_add(packet, 0xD2, 3u) &&
+               packet_add(packet, 0xD4, 0u) &&
+               packet_add(packet, 0xD5, 31u | (31u << 10)) &&
+               packet_add(packet, 0x42, ge_float_argument(1.0f)) &&
+               packet_add(packet, 0x43, ge_float_argument(1.0f)) &&
+               packet_add(packet, 0x45, ge_float_argument(0.0f)) &&
+               packet_add(packet, 0x46, ge_float_argument(0.0f)) &&
+               packet_add(packet, 0x1E, 1u) &&
+               packet_add(packet, 0xA0, texture_address & 0x00FFFFFFu) &&
+               packet_add(packet, 0xA8, texture_buffer_width) &&
+               packet_add(packet, 0xB8, 3u | (3u << 8)) &&
+               packet_add(packet, 0xC0, 1u << 8) &&
+               packet_add(packet, 0xC2, 0u) &&
+               packet_add(packet, 0xC3, 3u) &&
+               packet_add(packet, 0xC6, 0u) &&
+               packet_add(packet, 0xC7, 1u | (1u << 8)) &&
+               packet_add(packet, 0xC9, 3u | (1u << 8)) &&
+               packet_add(packet, 0x12, vertex_type) &&
+               packet_add(packet, 0x01, vertex_address & 0x00FFFFFFu) &&
+               packet_add(packet, 0x04, (6u << 16) | 2u) &&
+               packet_add(packet, 0x0F, 0u) && packet_add(packet, 0x0C, 0u);
+    }
     return 0;
 }
 
@@ -136,7 +195,23 @@ static int initialize_fixture_data(const GePacket *packet, uint32_t vertex_addre
         for (unsigned i = 0; i < 8u; ++i) rt_w32(vertex_address + i * 4u, vertices[i]);
     }
 
-    for (uint32_t i = 0; i < REGION_HEIGHT * FRAMEBUFFER_WIDTH; ++i)
+    if (is_textured_sprite_case(packet->name)) {
+        const uint32_t vertices[12] = {
+            0x3F000000u, 0x3F000000u, 0xFFFFFFFFu, 0x40000000u, 0x40000000u, 0x00000000u,
+            0x40D00000u, 0x40D00000u, 0xFFFFFFFFu, 0x41000000u, 0x41000000u, 0x00000000u,
+        };
+        if (!vertex_address || !g_texture_storage_base || !g_texture_address ||
+            (vertex_address & 0x0F000000u) != 0x08000000u || (g_texture_address & 0x0Fu)) return 0;
+        for (unsigned i = 0; i < 12u; ++i) rt_w32(vertex_address + i * 4u, vertices[i]);
+        for (unsigned i = 0; i < TEXTURE_STORAGE_WORDS; ++i)
+            rt_w32(g_texture_storage_base + i * 4u, SENTINEL);
+        for (unsigned y = 0; y < TEXTURE_HEIGHT; ++y)
+            for (unsigned x = 0; x < TEXTURE_WIDTH; ++x)
+                rt_w32(g_texture_address + (y * TEXTURE_STRIDE_WORDS + x) * 4u,
+                       texture_pixel(x, y));
+    }
+
+    for (uint32_t i = 0; i < (REGION_HEIGHT + FRAMEBUFFER_GUARD_ROWS) * FRAMEBUFFER_WIDTH; ++i)
         rt_w32(FRAMEBUFFER_ADDRESS + i * 4u, SENTINEL);
     if (is_transfer_case(packet->name)) {
         static const uint32_t source[4] = {
@@ -197,6 +272,16 @@ static int write_raw_region(const char *path) {
             return 0;
         }
     } else {
+        if (is_textured_sprite_case(g_case)) {
+            g_framebuffer_guards_preserved = 1;
+            for (unsigned y = 0; y < REGION_HEIGHT + FRAMEBUFFER_GUARD_ROWS; ++y) {
+                uint32_t row_address = FRAMEBUFFER_ADDRESS + (y * FRAMEBUFFER_WIDTH) * 4u;
+                unsigned first_guard_x = y < REGION_HEIGHT ? REGION_WIDTH : 0u;
+                for (unsigned x = first_guard_x; x < FRAMEBUFFER_WIDTH; ++x)
+                    if (rt_r32(row_address + x * 4u) != SENTINEL)
+                        g_framebuffer_guards_preserved = 0;
+            }
+        }
         for (unsigned y = 0; y < REGION_HEIGHT; ++y) {
             uint32_t row_address = FRAMEBUFFER_ADDRESS + (y * FRAMEBUFFER_WIDTH) * 4u;
             for (unsigned x = 0; x < REGION_WIDTH; ++x)
@@ -222,6 +307,8 @@ static int write_report(const char *path, const GePacket *packet) {
                 g_destination_guards_preserved ? "true" : "false",
                 g_source_guards_preserved ? "true" : "false");
     }
+    if (is_textured_sprite_case(g_case))
+        fputs("\"fixture_class\":\"sdk-contract-valid\",", out);
     fprintf(out, "\"backend\":\"rt_ge+rt_gesoft\",\"dispatch\":\"rt_hle\",\"software_only\":true,");
     fprintf(out, "\"gpu_initialized\":false,\"firmware_booted\":false,\"hle_nid\":\"0x%08X\",", HLE_NID_GE_LIST_ENQUEUE);
     fprintf(out, "\"hle_library\":\"%s\",\"hle_name\":\"%s\",", HLE_LIBRARY_GE_USER, HLE_NAME_GE_LIST_ENQUEUE);
@@ -240,6 +327,43 @@ static int write_report(const char *path, const GePacket *packet) {
             ge_stats.prims, ge_stats.clears, ge_stats.transfers, (unsigned long long)ge_stats.flushes);
     fprintf(out, "\"changed_pixels\":%u,\"rt_ge_threads_env\":\"%s\",", g_changed_pixels,
             getenv("RT_GE_THREADS") ? getenv("RT_GE_THREADS") : "unset");
+    if (is_textured_sprite_case(g_case)) {
+        g_texture_contents_preserved = 1;
+        g_texture_padding_guards_preserved = 1;
+        g_texture_boundary_guards_preserved = 1;
+        for (unsigned i = 0; i < TEXTURE_STORAGE_WORDS; ++i) {
+            uint32_t observed = rt_r32(g_texture_storage_base + i * 4u);
+            uint32_t expected = expected_texture_storage_word(i);
+            if (observed != expected) g_texture_contents_preserved = 0;
+            int texel = (int)i - (int)TEXTURE_GUARD_WORDS;
+            int row = texel >= 0 ? texel / (int)TEXTURE_STRIDE_WORDS : -1;
+            int column = texel >= 0 ? texel % (int)TEXTURE_STRIDE_WORDS : -1;
+            int padding = i < TEXTURE_GUARD_WORDS || row >= (int)TEXTURE_HEIGHT ||
+                          (row >= 0 && column >= (int)TEXTURE_WIDTH);
+            if (padding && observed != SENTINEL) g_texture_padding_guards_preserved = 0;
+            if ((i < TEXTURE_GUARD_WORDS ||
+                 i >= TEXTURE_GUARD_WORDS + TEXTURE_STRIDE_WORDS * TEXTURE_HEIGHT) &&
+                observed != SENTINEL)
+                g_texture_boundary_guards_preserved = 0;
+        }
+        fprintf(out, "\"framebuffer_guards_preserved\":%s,\"texture\":{"
+                    "\"allocation_base\":\"0x%08X\",\"address\":\"0x%08X\","
+                    "\"width\":%u,\"height\":%u,\"stride_words\":%u,"
+                    "\"format_code\":3,\"format\":\"ABGR8888\",\"swizzled\":false,"
+                    "\"min_filter\":\"nearest\",\"mag_filter\":\"nearest\",\"function\":\"replace_rgba\","
+                    "\"contents_preserved\":%s,\"padding_guards_preserved\":%s,"
+                    "\"boundary_guards_preserved\":%s,\"storage_words\":[",
+                g_framebuffer_guards_preserved ? "true" : "false",
+                g_texture_storage_base, g_texture_address, TEXTURE_WIDTH, TEXTURE_HEIGHT,
+                TEXTURE_STRIDE_WORDS, g_texture_contents_preserved ? "true" : "false",
+                g_texture_padding_guards_preserved ? "true" : "false",
+                g_texture_boundary_guards_preserved ? "true" : "false");
+        for (unsigned i = 0; i < TEXTURE_STORAGE_WORDS; ++i) {
+            if (i) fputc(',', out);
+            fprintf(out, "\"0x%08X\"", rt_r32(g_texture_storage_base + i * 4u));
+        }
+        fputs("]},", out);
+    }
     fprintf(out, "\"commands\":[");
     for (unsigned i = 0; i < packet->count; ++i) {
         if (i) fputc(',', out);
@@ -254,8 +378,11 @@ static int write_report(const char *path, const GePacket *packet) {
         fprintf(out, "{\"opcode\":\"0x%02X\",\"count\":%u}", i, ge_stats.cmds[i]);
     }
     fprintf(out, "],\"completion_order\":[\"kernel_thread_enter\",\"rt_hle_ge_list_enqueue_enter\",\"rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush\",\"kernel_thread_dormant_after_scheduler\",\"guest_memory_snapshot\"],");
+    int texture_ok = !is_textured_sprite_case(g_case) ||
+                     (g_framebuffer_guards_preserved && g_texture_contents_preserved &&
+                      g_texture_padding_guards_preserved && g_texture_boundary_guards_preserved);
     fprintf(out, "\"passed\":%s}\n",
-            (g_thread_entered == 1 && g_hle_entered == 1 && g_hle_returned == 1 &&
+            (texture_ok && g_thread_entered == 1 && g_hle_entered == 1 && g_hle_returned == 1 &&
              g_thread_status == TS_DORMANT && g_scheduler_result == RT_ABORT_DEADLOCK &&
              ge_stats.lists == 1u && ge_stats.cmds[0x0F] == 1u && ge_stats.cmds[0x0C] == 1u &&
              ge_stats.flush_why[FLUSH_LIST_END] == (is_transfer_case(g_case) ? 0u : 1u)) ? "true" : "false");
@@ -269,7 +396,8 @@ int rt_ge_contract_run(const char *image_path, const char *case_name,
     uint32_t vertex_address = 0u;
     if (!image_path || !case_name || !report_path || !raw_path) return 64;
     if (strcmp(case_name, "sprite") && strcmp(case_name, "clear-sprite") &&
-        strcmp(case_name, "transfer") && strcmp(case_name, "transfer-stride16")) return 64;
+        strcmp(case_name, "transfer") && strcmp(case_name, "transfer-stride16") &&
+        strcmp(case_name, "textured-sprite")) return 64;
     g_case = case_name;
     g_lookup_enabled = 1;
     if (!rt_load_image(image_path, NULL)) return 1;
@@ -277,11 +405,19 @@ int rt_ge_contract_run(const char *image_path, const char *case_name,
     rt_ge_set_renderer(1, 0);
     rt_ge_skip_draw = 0;
 
-    if (!strcmp(case_name, "sprite") || !strcmp(case_name, "clear-sprite")) {
-        vertex_address = k_alloc(32u, 0, 0x100u);
+    if (!strcmp(case_name, "sprite") || !strcmp(case_name, "clear-sprite") ||
+        is_textured_sprite_case(case_name)) {
+        vertex_address = k_alloc(is_textured_sprite_case(case_name) ? 48u : 32u, 0, 0x100u);
         if (!vertex_address || (vertex_address & 0x0F000000u) != 0x08000000u) return 1;
     }
-    if (!packet_build(case_name, vertex_address, &packet) || !initialize_fixture_data(&packet, vertex_address)) return 1;
+    if (is_textured_sprite_case(case_name)) {
+        g_texture_storage_base = k_alloc(TEXTURE_STORAGE_WORDS * 4u, 0, 0x10u);
+        if (!g_texture_storage_base || (g_texture_storage_base & 0x0F000000u) != 0x08000000u) return 1;
+        g_texture_address = g_texture_storage_base + TEXTURE_GUARD_WORDS * 4u;
+        if (g_texture_address & 0x0Fu) return 1;
+    }
+    if (!packet_build(case_name, vertex_address, g_texture_address, &packet) ||
+        !initialize_fixture_data(&packet, vertex_address)) return 1;
     thread = k_thread_create("ge-contract", NATIVE_GE_ENTRY, 0x20, 0x4000u, 0x80000000u);
     if (!thread || thread->uid <= 0) return 1;
     g_thread_uid = thread->uid;

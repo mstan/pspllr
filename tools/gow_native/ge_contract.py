@@ -34,11 +34,15 @@ REFERENCE_RUNTIME_SHA256 = "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb0
 SDK_CONTRACT_COMMIT = "6ef2b21dc440ef8d4125f000301faaa2a470975e"
 SDK_CONTRACT_FILE = "src/gu/sceGuCopyImage.c"
 TASK_ROOT_DEFAULT = Path(r"G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022")
-REFERENCE_RECEIPT_DEFAULT = Path(
-    r"G:\Temp\Codex\psprecomp\ge-contract-20261022\run-02\receipt.json")
 OUTPUT_PREFIX = "ge-contract-native-"
-CASES = ("sprite", "clear-sprite", "transfer", "transfer-stride16")
-PRIMARY_CASES = ("sprite", "clear-sprite", "transfer-stride16")
+CASES = ("sprite", "clear-sprite", "transfer", "transfer-stride16", "textured-sprite")
+PRIMARY_CASES = ("sprite", "clear-sprite", "transfer-stride16", "textured-sprite")
+TEXTURE_CASE = "textured-sprite"
+TEXTURE_WIDTH = 8
+TEXTURE_HEIGHT = 8
+TEXTURE_STRIDE_WORDS = 16
+TEXTURE_GUARD_WORDS = 4
+TEXTURE_STORAGE_WORDS = TEXTURE_GUARD_WORDS + TEXTURE_STRIDE_WORDS * TEXTURE_HEIGHT + TEXTURE_GUARD_WORDS
 TRANSFER_LAYOUTS = {
     "transfer": {"fixture_class": "unsupported-differential-only", "stride": 2,
                   "storage_words": 4, "active_words": (0, 1, 2, 3)},
@@ -301,7 +305,8 @@ def command_words(result: dict[str, Any]) -> list[int]:
     return words
 
 
-def normalize_packet(reference_words: list[int], native_words: list[int]) -> list[dict[str, Any]]:
+def normalize_packet(reference_words: list[int], native_words: list[int],
+                     case: str) -> list[dict[str, Any]]:
     differences = []
     if len(reference_words) != len(native_words):
         return [{"field": "command_count", "expected": len(reference_words), "observed": len(native_words)}]
@@ -314,6 +319,15 @@ def normalize_packet(reference_words: list[int], native_words: list[int]) -> lis
             if (native & 0x00FFFFFF) == 0:
                 differences.append({"index": index, "field": "vertex_address", "expected": "nonzero allocated guest address",
                                    "observed": f"0x{native & 0x00FFFFFF:06X}"})
+        elif case == TEXTURE_CASE and ref_opcode == 0xA0:
+            if (native & 0x0000000F) != 0:
+                differences.append({"index": index, "field": "texture_address_alignment",
+                                   "expected": "16-byte aligned", "observed": f"0x{native & 0x00FFFFFF:06X}"})
+        elif case == TEXTURE_CASE and ref_opcode == 0xA8:
+            if (native & 0x000007FC) != (reference & 0x000007FC):
+                differences.append({"index": index, "field": "texture_stride_words",
+                                   "expected": f"{reference & 0x7FC}",
+                                   "observed": f"{native & 0x7FC}"})
         elif reference != native:
             differences.append({"index": index, "field": "word", "expected": f"0x{reference:08X}",
                                "observed": f"0x{native:08X}"})
@@ -365,6 +379,54 @@ def compare_case(case: str, reference: dict[str, Any], native: dict[str, Any],
                           for i, value in enumerate(pixels) if value != 0xA5A5A5A5]
         check("changed_pixels", ref.get("changed_pixels"), len(native_samples))
         check("changed_samples", ref.get("changed_samples"), native_samples)
+        if case == TEXTURE_CASE:
+            check("fixture_class", "sdk-contract-valid", ref.get("fixture_class"))
+            check("native_fixture_class", "sdk-contract-valid", native.get("fixture_class"))
+            reference_texture = ref.get("texture")
+            native_texture = native.get("texture")
+            if not isinstance(reference_texture, dict) or not isinstance(native_texture, dict):
+                differences.append({"field": "texture_contract_report", "expected": "present in reference and native",
+                                   "observed": {"reference": isinstance(reference_texture, dict),
+                                                "native": isinstance(native_texture, dict)}})
+            else:
+                texture_fields = ("width", "height", "stride_words", "format_code", "format", "swizzled",
+                                  "min_filter", "mag_filter", "function")
+                for field in texture_fields:
+                    check(f"texture.{field}", reference_texture.get(field), native_texture.get(field))
+                check("reference_texture_source_preserved", True, reference_texture.get("contents_preserved"))
+                check("native_texture_source_preserved", True, native_texture.get("contents_preserved"))
+                check("reference_texture_padding_guards_preserved", True,
+                      reference_texture.get("padding_guards_preserved"))
+                check("native_texture_padding_guards_preserved", True,
+                      native_texture.get("padding_guards_preserved"))
+                check("reference_texture_boundary_guards_preserved", True,
+                      reference_texture.get("boundary_guards_preserved"))
+                check("native_texture_boundary_guards_preserved", True,
+                      native_texture.get("boundary_guards_preserved"))
+                check("framebuffer_guard_preserved", True, ref.get("framebuffer_guards_preserved"))
+                check("native_framebuffer_guard_preserved", True, native.get("framebuffer_guards_preserved"))
+                reference_storage = [int(word, 16) for word in reference_texture.get("storage_words", [])]
+                native_storage = [int(word, 16) for word in native_texture.get("storage_words", [])]
+                check("texture_storage_word_count", TEXTURE_STORAGE_WORDS, len(reference_storage))
+                check("native_texture_storage_word_count", TEXTURE_STORAGE_WORDS, len(native_storage))
+                check("texture_storage_bytes", reference_storage, native_storage)
+                reference_address = int(reference_texture.get("address", "0"), 16)
+                native_address = int(native_texture.get("address", "0"), 16)
+                allocation_base = int(native_texture.get("allocation_base", "0"), 16)
+                check("reference_texture_base_alignment", 0, reference_address & 0xF)
+                check("native_texture_base_alignment", 0, native_address & 0xF)
+                check("native_texture_guard_base_offset", TEXTURE_GUARD_WORDS * 4,
+                      native_address - allocation_base)
+                if (native_address & 0x1F000000) != 0x08000000:
+                    differences.append({"field": "native_texture_main_ram_address",
+                                       "expected": "PSP main-RAM allocation", "observed": native_texture.get("address")})
+                native_packet_by_opcode = {word >> 24: word & 0x00FFFFFF for word in
+                                           [int(word, 16) for word in native.get("commands", [])]}
+                decoded_native_address = ((native_packet_by_opcode.get(0xA0, 0) & 0x00FFFFF0) |
+                                          ((native_packet_by_opcode.get(0xA8, 0) << 8) & 0x0F000000))
+                check("native_texture_address_command", native_address, decoded_native_address)
+                check("native_texture_stride_command", TEXTURE_STRIDE_WORDS,
+                      native_packet_by_opcode.get(0xA8, 0) & 0x7FC)
     else:
         source_words = [int(word, 16) for word in ref.get("source_words", [])]
         reference_destination = [int(word, 16) for word in ref.get("destination_words", [])]
@@ -386,7 +448,7 @@ def compare_case(case: str, reference: dict[str, Any], native: dict[str, Any],
 
     ref_words = command_words(ref)
     native_words = [int(word, 16) for word in native.get("commands", [])]
-    differences.extend(normalize_packet(ref_words, native_words))
+    differences.extend(normalize_packet(ref_words, native_words, case))
     counts = {int(item["opcode"], 16): int(item["count"])
               for item in native.get("command_counts", [])}
     expected_counts: dict[int, int] = {}
@@ -725,17 +787,34 @@ def prepare_and_run(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             "debug_preconditions": "srcw and destw are >8, <=1024, and divisible by 8",
             "use_limit": "Open-source SDK argument contract only; not Sony SDK or hardware proof",
         },
+        "texture_contract_reference": {
+            "project": "PSPSDK",
+            "commit": SDK_CONTRACT_COMMIT,
+            "source_file": "src/gu/sceGuTexImage.c",
+            "source_url": f"https://github.com/pspdev/pspsdk/blob/{SDK_CONTRACT_COMMIT}/src/gu/sceGuTexImage.c",
+            "preconditions": "texture pointer 16-byte aligned; width/height are powers of two in 1..512; buffer width is in 1..1024",
+            "fixture": {"width": TEXTURE_WIDTH, "height": TEXTURE_HEIGHT,
+                        "stride_words": TEXTURE_STRIDE_WORDS, "format": "ABGR8888",
+                        "swizzled": False, "min_filter": "nearest", "mag_filter": "nearest"},
+            "use_limit": "Open-source SDK API argument contract only; not Sony SDK or hardware proof",
+        },
         "build": {"compiled_objects": compiled, "normal_link": normal_link, "negative_link": negative_link,
                   "normal_executable_sha256": normal_link["executable_sha256"],
                   "negative_executable_sha256": negative_link["executable_sha256"],
                   "temp_and_cache_root": str(output), "RT_GE_THREADS": "1"},
+        "contract_source_hashes": {
+            "native_comparator": {"path": str(Path(__file__).resolve()), "sha256": digest(Path(__file__))},
+            "native_adapter": {"path": str(driver), "sha256": digest(driver)},
+            "reference_fixture": reference.get("fixture_source_sha256"),
+            "reference_runner": reference.get("runner_source_sha256"),
+        },
         "renderer_selection": renderer_selection,
         "cases": case_results,
         "negative": negative_summary,
         "limitations": [
             "The fixture uses only synthetic packet and vertex data; it never launches the game, opens a window, initializes a GPU, or reads firmware/disc content.",
             "The selected donor software GE path is paired here. An optional candidate receipt proves source identity and prior corpus equivalence, while this run compares only the listed synthetic packet outputs; neither establishes PSP hardware behavior or full-game acceptance.",
-            "Sprite VRAM is compared as SHA-256 of the full 32x32 region plus every changed-pixel sample. The contract transfer uses 2x2 pixels with 16-pixel aligned source/destination strides and compares all 32 destination words, including row-padding sentinels. The stride-2 case is differential-only because the pinned SDK debug contract requires widths greater than 8 and divisible by 8.",
+            "Sprite VRAM is compared as SHA-256 of the full 32x32 region plus every changed-pixel sample. The texture case compares an exact nearest-filtered, non-swizzled 8x8 ABGR8888 sprite output and all 136 guarded source words; it checks the 16-word pitch, 16-byte texture alignment, framebuffer scissor guards, and multiple sampled colors. The contract transfer uses 2x2 pixels with 16-pixel aligned source/destination strides and compares all 32 destination words, including row-padding sentinels. The stride-2 case is differential-only because the pinned SDK debug contract requires widths greater than 8 and divisible by 8.",
         ],
     }
 
@@ -748,7 +827,8 @@ def main() -> int:
     parser.add_argument("--profile-receipt", type=Path)
     parser.add_argument("--adaptation-receipt", type=Path)
     parser.add_argument("--image", type=Path)
-    parser.add_argument("--reference-receipt", type=Path, default=REFERENCE_RECEIPT_DEFAULT)
+    parser.add_argument("--reference-receipt", type=Path, required=True,
+                        help="fresh or frozen receipt containing every current packet case")
     parser.add_argument("--renderer-receipt", type=Path,
                         help="Optional hash-verified renderer candidate receipt; omitted keeps the original portable path")
     parser.add_argument("--output", required=True, type=Path)

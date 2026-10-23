@@ -33,20 +33,45 @@ def main() -> None:
     parser.add_argument('--capsule', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--budget', type=int, default=10000000)
+    parser.add_argument('--flash1-root', type=Path,
+                        help='owned flash1 input; copy only registry/system.dreg and system.ireg to private output')
     args = parser.parse_args()
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'} or args.budget < 1:
         parser.error('Use F:/G: output and positive instruction budget')
     output.mkdir(parents=True, exist_ok=False)
+    for key, child in (('TEMP', 'tmp'), ('TMP', 'tmp'), ('APPDATA', 'appdata'),
+                       ('LOCALAPPDATA', 'localappdata'), ('HOME', 'home'), ('USERPROFILE', 'home')):
+        (output / child).mkdir(exist_ok=True)
+        os.environ[key] = str(output / child)
     family = json.loads(args.family_build.read_bytes())
     if family['schema'] != 'native-kernel-family-build.v1':
         raise ValueError('Unexpected Kernel closure schema')
+    if 'explicit-flash-mounts-v1' not in family.get('capabilities', []):
+        raise ValueError('Rebuild the selected host family with explicit flash mount support')
     repo = Path(__file__).resolve().parents[2]
     spec = importlib.util.spec_from_file_location('player_builder', repo / 'tools/native_player/build_player.py')
     builder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(builder)
     os.environ['PSPRECOMP_WSL_SCRATCH'] = str(output / 'scratch')
     candidate = Path(family['candidate'])
+    mounted_registry = []
+    if args.flash1_root:
+        input_root = args.flash1_root.resolve(strict=True)
+        if input_root.drive.upper() not in {'F:', 'G:'}:
+            raise ValueError('Owned flash1 input must reside on F:/G:')
+        for name in ('system.dreg', 'system.ireg'):
+            source = input_root / 'registry' / name
+            if not source.is_file():
+                raise ValueError('Owned registry input is missing: ' + str(source))
+            target = output / 'flash1' / 'registry' / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source_hash = digest(source)
+            shutil.copyfile(source, target)
+            if digest(target) != source_hash:
+                raise ValueError('Owned registry staging changed its bytes')
+            mounted_registry.append({'source': str(source), 'source_sha256': source_hash,
+                                     'staged': str(target), 'staged_sha256_before': source_hash})
     overlay = candidate / 'overlay/PSPRecomp'
     for item in family['sources'] + family['objects']:
         if digest(Path(item['path'])) != item['sha256']:
@@ -127,15 +152,22 @@ def main() -> None:
     builder.run_wsl(link)
     execute = [builder.wsl_path(output / 'native-vsh'), builder.wsl_path(args.capsule.resolve()),
                builder.wsl_path(output / 'run'), str(args.budget)]
+    if mounted_registry:
+        execute.append(builder.wsl_path(output / 'flash1'))
     result = builder.run_wsl(execute, env={'SDL_AUDIODRIVER': 'dummy'}, capture=True, check=False)
     (output / 'process.stdout').write_text(result.stdout, encoding='utf-8', newline='\n')
     (output / 'process.stderr').write_text(result.stderr, encoding='utf-8', newline='\n')
+    for item in mounted_registry:
+        if digest(Path(item['source'])) != item['source_sha256']:
+            raise ValueError('Owned registry input changed during execution')
+        item['staged_sha256_after'] = digest(Path(item['staged']))
     receipt = {'schema': 'psprecomp.native-vsh-build.v1', 'family_build_sha256': digest(args.family_build),
                'capsule_sha256': digest(args.capsule / 'capsule.json'), 'main_sha256': digest(output / 'main.cpp'),
                'profile_sha256': digest(output / 'profile.hpp'),
                'original_interpreter_sha256': original_hash, 'derived_interpreter_sha256': digest(snapshot),
                'compile_commands': commands, 'link_command': link, 'execute_command': execute,
                'exit_code': result.returncode, 'linux_environment': builder.wsl_environment(),
+               'mounted_registry': mounted_registry,
                'binary_sha256': digest(output / 'native-vsh')}
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
     print(json.dumps({'exit_code': result.returncode, 'output': str(output)}))

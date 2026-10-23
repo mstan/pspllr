@@ -21,12 +21,25 @@ The executable boundary is JPCSP's real `VideoEngine.update()` and private
 and dispatches through public `VideoEngine.executeCommand(int)`. The software
 backend is upstream `RESoftware`; its draw path reads vertex data from PSP
 memory and rasterizes into PSP VRAM. The primary cases exercise a 2D sprite draw,
-the same draw while the original `CLEAR` mode is active, and a 2x2 32-bit
-`TRXKICK` transfer with 16-pixel row strides and padding guards. A fourth
-stride-2 transfer is retained only as a diagnostic outside the pinned PSPSDK
-copy-image argument preconditions; it cannot establish a donor defect.
-The runner records exact command words and names, final
-list status, write counts, pixel samples, and hashes or copied words.
+the same draw while the original `CLEAR` mode is active, a 2x2 32-bit
+`TRXKICK` transfer with 16-pixel row strides and padding guards, and one
+nearest-filtered, non-swizzled 8x8 ABGR8888 texture sprite. The texture fixture
+uses a 16-word pitch, 16-byte alignment, varied texels, and sentinel row and
+boundary guards. A fifth stride-2 transfer is retained only as a diagnostic
+outside the pinned PSPSDK copy-image argument preconditions; it cannot establish
+a donor defect. The runner records exact command words and names, final list
+status, write counts, pixel samples, texture source/guard state, and hashes or
+copied words.
+
+Texture fixture legality follows PSPSDK's `src/gu/sceGuTexImage.c` at the
+same pinned commit used for the transfer contract:
+[pinned source](https://github.com/pspdev/pspsdk/blob/6ef2b21dc440ef8d4125f000301faaa2a470975e/src/gu/sceGuTexImage.c).
+Its `GU_DEBUG` preconditions require a 16-byte-aligned texture pointer,
+power-of-two width and height in 1..512, and buffer width in 1..1024. This case
+uses an 8x8 image, 16-word pitch, and 16-byte-aligned pointer. `GU_NEAREST` is
+value zero in the pinned [PSPSDK GU header](https://github.com/pspdev/pspsdk/blob/6ef2b21dc440ef8d4125f000301faaa2a470975e/src/gu/pspgu.h).
+These open-source SDK contracts support fixture legality only; they do not
+establish Sony SDK or hardware behavior.
 
 The pinned source anchors are `source/src/jpcsp/graphics/VideoEngine.java`
 (`update` at 788, `executeList` at 1199, its list fetch/dispatch at 1230–1240,
@@ -63,11 +76,12 @@ Run with Python 3.12 and the pinned JDK 17 from a worktree:
 
 ```powershell
 py -3.12 tools/pspref/ge/run_reference.py `
+  --task-root 'G:\Temp\Codex\psprecomp\ge-contract-extension-20261023' `
   --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
-  --output 'G:\Temp\Codex\psprecomp\ge-contract-20261022\run-01' `
+  --output 'G:\Temp\Codex\psprecomp\ge-contract-extension-20261023\reference-rerun-01' `
   --case all
 ```
 
 The output directory must be fresh and a child of
-`G:\Temp\Codex\psprecomp\ge-contract-20261022`. It contains the structured
+the G:-local `--task-root`. It contains the structured
 `receipt.json`, one JSON observation per case, and retained JVM stdout/stderr.

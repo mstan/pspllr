@@ -18,7 +18,7 @@ EXPECTED_SOURCE_ARCHIVE_SHA256 = "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955
 EXPECTED_JAR_SHA256 = "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d"
 DEFAULT_REFERENCE_ROOT = Path(r"F:\Projects\psprecomp\jpcsp-reference\20260907-02")
 PRIVATE_OUTPUT_ROOT = Path(r"G:\Temp\Codex\psprecomp\ge-contract-20261022")
-CASES = ("sprite", "clear-sprite", "transfer", "transfer-stride16")
+CASES = ("sprite", "clear-sprite", "transfer", "transfer-stride16", "textured-sprite")
 
 
 def sha256(path: Path) -> str:
@@ -50,8 +50,10 @@ def resolve_reference_root(path: Path) -> tuple[Path, Path, Path, dict[str, obje
     return root, source, jar, manifest
 
 
-def ensure_private_output(path: Path) -> Path:
-    private_root = PRIVATE_OUTPUT_ROOT.resolve()
+def ensure_private_output(path: Path, task_root: Path) -> Path:
+    private_root = task_root.resolve()
+    if private_root.drive.upper() != "G:":
+        raise ValueError("Generated reference output and scratch must remain on G:")
     output = path.resolve()
     if os.path.commonpath((str(private_root), str(output))).casefold() != str(private_root).casefold():
         raise ValueError(f"Output must remain under {private_root}")
@@ -65,14 +67,22 @@ def ensure_private_output(path: Path) -> Path:
 
 def redirected_environment(root: Path) -> dict[str, str]:
     env = os.environ.copy()
-    for name in ("tmp", "appdata", "localappdata", "home", "prefs"):
+    for name in ("tmp", "appdata", "localappdata", "home", "prefs", "cache", "config", "data"):
         (root / name).mkdir(parents=True, exist_ok=True)
     env["TEMP"] = str(root / "tmp")
     env["TMP"] = str(root / "tmp")
+    env["TMPDIR"] = str(root / "tmp")
     env["APPDATA"] = str(root / "appdata")
     env["LOCALAPPDATA"] = str(root / "localappdata")
     env["USERPROFILE"] = str(root / "home")
     env["HOME"] = str(root / "home")
+    env["XDG_CACHE_HOME"] = str(root / "cache")
+    env["XDG_CONFIG_HOME"] = str(root / "config")
+    env["XDG_DATA_HOME"] = str(root / "data")
+    if any(Path(env[name]).drive.upper() == "C:" for name in
+           ("TEMP", "TMP", "TMPDIR", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOME",
+            "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME")):
+        raise ValueError("Reference temporary, preference, and cache paths must stay off C:")
     return env
 
 
@@ -98,6 +108,8 @@ def write_process_logs(directory: Path, prefix: str, completed: subprocess.Compl
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-root", type=Path, default=DEFAULT_REFERENCE_ROOT)
+    parser.add_argument("--task-root", type=Path, default=PRIVATE_OUTPUT_ROOT,
+                        help="Private G: root for generated reference receipts and logs")
     parser.add_argument("--output", required=True, type=Path, help="Fresh run directory under the private G: task root")
     parser.add_argument("--case", choices=("all", *CASES), default="all")
     parser.add_argument("--timeout-seconds", type=int, default=120)
@@ -107,7 +119,7 @@ def main() -> int:
         parser.error("--timeout-seconds must be in 10..600")
 
     reference_root, source_root, jar, manifest = resolve_reference_root(args.reference_root)
-    output = ensure_private_output(args.output)
+    output = ensure_private_output(args.output, args.task_root)
     build = output / "build"
     classes = build / "classes"
     classes.mkdir(parents=True)

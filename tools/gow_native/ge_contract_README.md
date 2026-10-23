@@ -11,9 +11,15 @@ list and vertex memory with `k_alloc`, starts a donor `KThread`, dispatches
 and the scheduler observes thread exit. `RT_GE_THREADS=1` keeps the small
 fixture bounded and deterministic.
 
-The packet cases are `sprite`, `clear-sprite`, `transfer`, and
-`transfer-stride16`. The first two compare the complete 32x32 framebuffer
-region and every changed-pixel sample. `transfer-stride16` copies a 2x2
+The packet cases are `sprite`, `clear-sprite`, `transfer`,
+`transfer-stride16`, and `textured-sprite`. The sprite cases compare the
+complete 32x32 framebuffer region and every changed-pixel sample. The new
+`textured-sprite` case draws a 6x6 2D sprite from a synthetic 8x8 32-bit
+ABGR8888 texture, with nearest minification and magnification, no swizzling,
+and a 16-word texture pitch. Varied source texels must reach multiple output
+pixels. The fixture places sentinel guards before and after the texture and in
+each padded row, checks the source texture is unchanged, and checks framebuffer
+VRAM outside the scissored output rectangle. `transfer-stride16` copies a 2x2
 32-bit image using 16-pixel row pitches, with sentinel-filled source and
 destination row padding. It compares every destination word and verifies that
 all source and destination padding guards remain unchanged. This is the
@@ -30,6 +36,16 @@ directly in the transfer source/destination width commands. A stride of 16 is
 the smallest value satisfying those preconditions; stride 2 does not. PSPSDK
 is an open-source PSP-compatible SDK, not Sony's proprietary SDK. This source
 contract does not establish hardware execution behavior.
+
+The texture case uses the source-level argument contract in PSPSDK's
+`src/gu/sceGuTexImage.c`, pinned at the same commit:
+[pinned source](https://github.com/pspdev/pspsdk/blob/6ef2b21dc440ef8d4125f000301faaa2a470975e/src/gu/sceGuTexImage.c).
+Its `GU_DEBUG` checks require a 16-byte-aligned pointer, power-of-two width and
+height in 1..512, and buffer width in 1..1024. This fixture uses 8x8 dimensions,
+16-word pitch, and 16-byte alignment. `GU_NEAREST` is value zero in the pinned
+[PSPSDK GU header](https://github.com/pspdev/pspsdk/blob/6ef2b21dc440ef8d4125f000301faaa2a470975e/src/gu/pspgu.h).
+The source contract is from an open-source PSP-compatible SDK; it is not a
+Sony SDK or hardware proof.
 
 The Java reference fixture directly constructs a graphics list and submits it
 to the reference software executor; it does not call the PSP GE UID/queue API.
@@ -56,9 +72,13 @@ Run from the worktree with Python 3.12 and the pinned Visual Studio toolchain:
 
 ```powershell
 py -3.12 -B tools/gow_native/ge_contract.py `
-  --reference-receipt 'G:\Temp\Codex\psprecomp\ge-contract-20261022\root-review-02\receipt.json' `
-  --renderer-receipt 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\renderer-bench-02\receipt.json' `
-  --output 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\ge-contract-native-renderer-03'
+  --reference-receipt 'G:\Temp\Codex\psprecomp\ge-contract-extension-20261023\reference-final-01\receipt.json' `
+  --output 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\ge-contract-native-texture-original-03'
+
+py -3.12 -B tools/gow_native/ge_contract.py `
+  --reference-receipt 'G:\Temp\Codex\psprecomp\ge-contract-extension-20261023\reference-final-01\receipt.json' `
+  --renderer-receipt 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\renderer-closure-root-review-01\receipt.json' `
+  --output 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\ge-contract-native-texture-candidate-03'
 ```
 
 Create the reference receipt using the separate reference fixture runner, then
@@ -84,7 +104,10 @@ simple-path hit counter.
 
 A pass qualifies only the pinned software packet behavior exercised by that
 run, using either the original portable renderer or the explicitly selected
-validated candidate. It does not qualify PSP hardware GE behavior, callback
+validated candidate. The texture packet additionally reports native adapter,
+reference fixture, and runner source hashes plus the resolved texture address,
+format, filters, pitch, full guarded source words, and exact output bytes. It
+does not qualify PSP hardware GE behavior, callback
 lifetimes, queue UID ownership, performance, or full-game LLE/product acceptance. The stride-2
 differential may still mismatch because its pitch violates the compatibility
 SDK's debug preconditions; such a mismatch is retained as evidence, not

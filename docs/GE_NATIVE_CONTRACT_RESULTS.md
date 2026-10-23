@@ -1,11 +1,19 @@
 # Bounded native GE comparison
 
 The retained portable renderer and a separate pixel optimization both match
-three runnable reference packets: a 6x6 sprite, the same sprite in clear mode,
-and a 2x2 32-bit transfer with 16-pixel row strides. The root reproduced both
+four runnable reference packets: a 6x6 sprite, the same sprite in clear mode,
+a 2x2 32-bit transfer with 16-pixel row strides, and a textured sprite. The root reproduced both
 native paths and the independent software reference. Pixel regions, transfer
 data, row-padding guards and synchronous completion match. An injected one-bit
 framebuffer write is rejected.
+
+The [textured follow-up](reference-results/GE-TEXTURE-CONTRACT-20261023.json)
+uses a nearest-filtered, non-swizzled 8x8 ABGR8888 texture with 16-word pitch.
+Both native paths match the reference's 36 distinct output colors exactly.
+All 136 texture words, row/boundary padding and framebuffer guards remain
+unchanged. The combined runs retain every preceding case and its original
+bad-write rejection. This does not qualify additional texture formats/filtering,
+general triangles or GPU ownership.
 
 The native adapter calls the actual GoW `rt_hle` GE enqueue handler from a real
 donor Kernel thread, using its allocator and memory domain. The reference
@@ -25,7 +33,7 @@ states with alpha/color tests, blending and logic operations disabled. Fog,
 depth, stencil, masks and framebuffer conversion keep the original order.
 All 1,344 deterministic cases match exactly; 897 exercise the specialized path,
 and the wrong-write variant fails. Unexpected GPU dependencies abort in the
-standalone corpus. The actual candidate list path also passes the three packets.
+standalone corpus. The actual candidate list path also passes the four packets.
 
 Five alternating, single-threaded benchmark pairs measured a 1.103x median
 kernel throughput on the root run, with a gain in all five pairs. The four

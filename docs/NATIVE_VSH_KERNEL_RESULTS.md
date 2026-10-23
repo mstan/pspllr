@@ -63,3 +63,13 @@ pins owned image identities, reference/build/report hashes, substitutions,
 normalization and the explicit next stop. Raw capsules, code windows and
 reports remain under `G:/Temp/Codex/psprecomp/vsh-kernel-20261022/`.
 [Reproduction commands](../tools/native_vsh/README.md) keep this runnable.
+
+The selected host family now has explicit flash mount routing. It no longer
+reads flash1 requests from the disc root; unconfigured flash1 stops. A real
+Kernel file-dispatch fixture checks four different device payloads and rejects
+the restored disc alias. Its rebuilt closure retains the allocator and mutex
+matches and their original injected-error rejections. The consumer stages the
+two owned Registry files into a private hash-checked copy; all three provider
+initializers still return zero in 8,650 instructions, then stop at the same
+unsupported Registry Open. No Registry result or native XMB frame follows from
+staging the data. See the [mount receipt](reference-results/NATIVE-FLASH-MOUNTS-20261023.json).

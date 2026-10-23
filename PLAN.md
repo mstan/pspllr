@@ -1,6 +1,6 @@
 # PSPRecomp: authoritative execution plan
 
-Updated 2026-10-22. **This is the sole execution plan and burndown.** Central
+Updated 2026-10-23. **This is the sole execution plan and burndown.** Central
 Beads mirrors this queue under `beads-tud`; `beads-fv2s` owns strict first-frame
 acceptance. Evidence documents and historical journals do not define competing
 priorities.
@@ -263,7 +263,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | PAF/common-util/VSH initializers return zero on shared Kernel; six profile calls match twice; explicit registry stop; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
-| HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Three bounded GE packets match; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain is not a whole-frame or process CPU pass |
+| HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain is not a whole-frame or process CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
 or every stage. Donor warps and invulnerability may locate a diagnostic case;
@@ -303,7 +303,7 @@ comparisons below passed. The existing strict gate counts remain unchanged.
 | Allocation and object lifetime | Actual GoW Kernel partition-2 bounded comparison passes twice, with address reuse/stale handles and detected fault; separate NativeServices/FPL tests remain native-only | Extend only reached gaps beyond the [qualified scope](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); separate NativeServices/FPL need their own matching execution if selected |
 | Scheduling, clocks and synchronization | Strict interrupt entry/return; declared native functional clocks and working reached donor scheduling | Bounded wait/wake, timeout, callback and completion-order cases; no general scheduler or timing equivalence claim |
 | File I/O and device completion | Actual owned assets loaded through the native path | Comparable data, file-position, EOF/error and completion-order cases for reached APIs |
-| GE and framebuffer ownership | [Three software packet cases](docs/GE_NATIVE_CONTRACT_RESULTS.md) match through actual native dispatcher on original/candidate renderers; exact pixel corpus and injected-write rejection pass | General triangles/textures, overlapping writes, readback/render-to-texture ownership, callbacks/queue lifetime and GPU/presentation qualification; stride-2 differential excluded by SDK preconditions |
+| GE and framebuffer ownership | [Four software packet cases](docs/GE_NATIVE_CONTRACT_RESULTS.md) match through actual native dispatcher on original/candidate renderers, including a guarded nearest-filtered texture; exact pixel corpus and injected-write rejection pass | General triangles/texture formats and filtering, overlapping writes, readback/render-to-texture ownership, callbacks/queue lifetime and GPU/presentation qualification; stride-2 differential excluded by SDK preconditions |
 | Media and audio | Real codec fixtures and connected guest buffers; opening route reaches Attica | Original/reference caller ABI, lifecycle, tail and A/V cases; codec fixture decoding alone does not establish PSP service equivalence |
 
 Work one reached family at a time. Start with the allocation/caller-memory
@@ -332,11 +332,17 @@ Bounded follow-up: original Registry initialization completes with declared HLE
 providers; Open stops at a guarded I/O scheduling handoff with no API result
 ([receipt](docs/reference-results/REGISTRY-FRONTIER-20261023.json)). Resume its
 child via supported scheduler/event integration rather than copying CPU state
-across threads. The separate GE comparison now matches sprite/clear/stride-16
+across threads. The separate GE comparison now matches sprite/clear/stride-16/textured-sprite
 packets on retained and candidate software renderers. Its 1,344-case pixel
 corpus and short single-thread benchmark avoid replaying the opening movie for
 each renderer iteration. Keep packet/corpus checks separate from product playtest
 acceptance and preserve the original renderer.
+
+The selected native host family also binds flash1 explicitly instead of aliasing
+disc data. Host mount checks reject the restored alias; the genuine provider
+consumer stages owned Registry files privately and retains the same initializer
+results/explicit Registry stop. This is storage preparation, not a Registry API
+or PSP IoFileMgr qualification ([receipt](docs/reference-results/NATIVE-FLASH-MOUNTS-20261023.json)).
 
 1. **First shared contract completed (`beads-tud.30.11`):** retain the runnable
    [original SysMem / actual GoW Kernel fixture](tools/pspref/sysmem/README.md).
