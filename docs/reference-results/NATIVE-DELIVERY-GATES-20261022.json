@@ -172,5 +172,14 @@
     "Power_wakeup": "POWER-WAKEUP-CONTRACT-20261023.json: two original C949/BA instruction-interpreter cases match through native Kernel dispatcher; wrong-return/omitted-store handlers rejected twice. Root verifies actual caller JALR/delay,38steps/46fetches,18C949 words and BA SW delay slot;22observation/5numeric mutations reject. Explicit GetUserLevel raw4/effective8 dependency; no original permission/Power04B/whole-prefix qualification. GenuineVSH next61001D64 at8871fetches, no frame.",
     "PSCode_provider": "VSH-PSCODE-SOURCE-AUDIT-20261023.json: source inspection only; root decoded module tables and39 instruction sites. Original provider uses semaphore lifetime, leaf0x100 certificate lookup with0x120 failure fallback, crypto verification and derived eight-byte output. Input manifest has no device leaf contents; pinned HLE constant/fake-success paths do not qualify the positive. Keep explicit61001D64 stop; no XMB frame.",
     "gow_gpu_game_build": "GOW-GPU-RENDERER-BUILD-20261023.json: root reproduced actual-game compile/link only.130/132 direct inputs retained, rt_gesoft/rt_gpu rebuilt, main/core/107AOT/corrected profile/coroutine preserved.33explicit library arguments hashed now; no historical archive identity or transitive dependency claim. Typed GAME receipt rejected by packet runner before launch. No game/device execution, renderer adoption or performance pass."
+  },
+  "xmb_foundation_experiment": {
+    "receipt": "PPSSPP-XMB-FOUNDATION-20261023.json",
+    "status": "working_upstream_interpreter_candidate",
+    "fresh_input_routes": 3,
+    "idle_control": true,
+    "native_product_gate_advanced": false,
+    "source_build_and_native_function_comparison": "next per PLAN.md",
+    "inherited_approximations": "Fixed Chkreg identity, approximate preload order and incomplete driver paths remain unqualified; donor boot does not close LLE/HLE contracts."
   }
 }

@@ -1,9 +1,11 @@
 # PSP donor information and investigation findings
 
-Reviewed 2026-10-22 under `beads-tud.30.12`. [PLAN.md](../PLAN.md) owns work
+Updated 2026-10-23 under `beads-tud.30.12` / `beads-tud.30.15`. [PLAN.md](../PLAN.md) owns work
 order and burndown. This catalog records candidates, not adopted correctness.
 Exact revisions and hashed selected files are in the
 [source inventory](reference-results/PSP-DONOR-INVENTORY-20261022.json).
+The October 23 PPSSPP addition is pinned in its separate
+[foundation receipt](reference-results/PPSSPP-XMB-FOUNDATION-20261023.json).
 
 **HLE must match our runnable LLE contract and meet its performance gate.**
 Many LLE instructions, calls or device interactions may become one HLE operation.
@@ -19,6 +21,7 @@ when capability and integration cost are comparable; GPL is acceptable.
 
 | Donor | Frozen revision | Declared terms | Useful components and first investigation |
 |---|---|---|---|
+| [hrydgard/ppsspp](https://github.com/hrydgard/ppsspp) | `31e94fcf68e55d4794e436236dfcde10c817c0fb` | GPL-2.0-or-later project; separate component terms | **Current XMB foundation candidate:** three fresh owned-firmware interpreter/software-GE input routes and idle control; real menu, Saved Data Utility entry/return and category navigation. [Results and adoption limits](XMB_FOUNDATION_RESULTS.md); root source build and native-function comparison remain next. Inherited HLE approximations are not automatically qualified |
 | [DrummingBird1/gow-psp-recomp](https://github.com/DrummingBird1/gow-psp-recomp) | `ef886b037bf936921835f563e03008dea87dfa3e` | GPL-3.0 project; PPSSPP-derived GPL and other component terms | Exact owned UCUS98653 pilot; review `runtime/rt_thread.c`, `rt_hle.c`, `rt_mpeg.c`, `rt_savedata.c`, `rt_gpu.c` and renderer/level-tour evidence. Compare a complete runtime/profile candidate against selective adapters to the current route |
 | [Tzeentchnet/KillzoneLiberation-Recomp](https://github.com/Tzeentchnet/KillzoneLiberation-Recomp) | `39a23a3c452d1379e5a1569511f615a3d992ed5b` | GPL-2.0-or-later source; secure-save libkirk adds GPL-3.0-or-later terms | Priority D3D12 GE candidate, plus XAudio2, Media Foundation and savedata work. Actual runtime is a separate pinned submodule; see below |
 | [TeamGDB/Yakumo](https://github.com/TeamGDB/Yakumo) | `4a5debda0affe97e03722d1a58e77c4f2de2c7ab` | MIT project; separate third-party terms | Monster Hunter runtime, kernel/synchronization, Vulkan, PSP saves and 355 overlay modules. Inspect `profiles/mhp3rd/host/kernel/`, `host/gpu/`, save-data and overlay lifetime; useful game-neutral fixes may transfer to our related C++ framework |

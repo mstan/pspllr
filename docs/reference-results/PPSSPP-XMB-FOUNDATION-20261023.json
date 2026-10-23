@@ -1,0 +1,113 @@
+{
+  "schema": "psprecomp.xmb-foundation-investigation.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issue": "beads-tud.30.15",
+  "status": "upstream_interpreter_xmb_working_adoption_candidate",
+  "revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "repository": "https://github.com/hrydgard/ppsspp",
+  "source_archive": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\ppsspp-31e94fcf68e55d4794e436236dfcde10c817c0fb.zip",
+    "sha256": "6811dca59c5b43e5875496bf5014e5c52a024b1d6791d23e90704395d373e05b"
+  },
+  "official_workflow_run": 39973288740,
+  "official_artifact_id": 12511535336,
+  "artifact_metadata": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\actions-artifacts.json",
+    "sha256": "e7b7ef8c27b984a6e01ad87d3f20ee02ad568d0adafd16ae6c210bc18b872fb5"
+  },
+  "artifact_reported_archive_digest": "sha256:7f89eed445680057c5db06b440906932cc625a1577636de766856ce22656d750",
+  "artifact_archive_digest_independently_verified": false,
+  "headless_executable": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\official-build\\PPSSPPHeadless.exe",
+    "sha256": "c16c74cfb4e5bb7215bf6fdac5944cfb89ede5226d8924cd77126c084eccb386"
+  },
+  "root_source_build_performed": false,
+  "public_runner": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_foundation.py",
+    "sha256": "046bfef451137eee9a735d6d992525c6007b4923c3d74e0ec08f0f0e54687595"
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-review-02\\receipt.json",
+    "sha256": "a3639673bc8c4eed50c1408e7465fb0e61d2a7ed1c3377118242902c0d898289"
+  },
+  "root_review_script": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\review_root.py",
+    "sha256": "b8482c3fbb4855b75596e385b3957fcfe3f3a0f2f46f28e7fad7994f28b6c69b"
+  },
+  "fresh_interpreter_routes": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\interpreter-route-01\\receipt.json",
+      "sha256": "da112061426a71dcbf25ec31e3a31ff87118c5dc8394508bb714ddde6e0c3bfa"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\interpreter-route-02\\receipt.json",
+      "sha256": "7b94a2099a54fc62b7847aedf2214322cea71db509fb4d3a521deda67f46fadf"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\interpreter-route-03\\receipt.json",
+      "sha256": "7860cccd5cfd803338caac90a2e76c352346ab214357c22af22e50c9b0565650"
+    }
+  ],
+  "idle_control": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\interpreter-idle-control-01\\receipt.json",
+    "sha256": "d7b41891ec7ae7814136dd2ae32c0e41b5fa1b049e36b493b843817a570966c9"
+  },
+  "visual_review": {
+    "route_runs": 3,
+    "route": "startup/loading, Saved Data Utility empty view, return Game, navigate Video, return Game",
+    "input": "Cross8s, Circle12s, Left16s, Right20s; ordinary guest button input only",
+    "idle_control": "Game remains selected at10s and18s",
+    "capture_dimensions": [
+      512,
+      272
+    ],
+    "visible_width": 480,
+    "binary_frame_pixel_identity_claimed": false
+  },
+  "live_module_inspection": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\module-inspection-03\\receipt.json",
+      "sha256": "90726e74d71243754b9dbc6da7dcb1a59a775bd96e8e5cd04739caf8846c094b"
+    },
+    "script": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\inspect_modules.py",
+      "sha256": "7e117926fbab1bf9c371ae3b25f832c0e7ab1cbe4ac10cce06ef827d050e4433"
+    },
+    "dependency": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\websocket-dependency.json",
+      "sha256": "7f63c42e43c55235c91801a4470978c4b7a95aa970dd5fd6ec67057ab9f4c85e"
+    },
+    "stopped_at_us": 12000000,
+    "clock_hz": 222000000,
+    "loaded_module_count": 19,
+    "includes_real_vsh_paf_bridge_common_util": true,
+    "loaded_does_not_qualify_every_module_or_api": true,
+    "early_snapshot_02_rejected": true
+  },
+  "validation": {
+    "source_input_capture_checks": 3296,
+    "prelaunch_negative_cases": 6,
+    "parked_files_unchanged": 8,
+    "no_goW_or_hardware": true
+  },
+  "licensing": {
+    "upstream_project_declaration": "GPL-2.0-or-later; component terms remain separate",
+    "public_authored_runner": "MIT",
+    "core_source_adopted_into_strict_target": false,
+    "shipping_clearance": false
+  },
+  "limitations": [
+    "Official donor binary ran; source build not yet reproduced locally.",
+    "The donor retains HLE services, a fixed Chkreg PSCode, approximate module boot order and incomplete driver paths.",
+    "Existing native PSPRecomp consumer remains at61001D64/8871fetches/zero frames.",
+    "These three upstream XMB runs do not close native product, LLE/HLE or performance gates.",
+    "Headless runs are unpaced and muted. Flip counters do not establish fresh content, original-cadence speed, audio or latency.",
+    "JIT/AOT modes were not exercised; no native firmware function replacement implemented in this batch."
+  ],
+  "storage": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\cleanup-record.json",
+    "sha256": "9bdf91dc332e88cbb7390c0617b39c620ac0e45814f3e9798d7277426f0486cd"
+  },
+  "next": "Reproduce pinned headless source build, then qualify one build-selected native firmware function against an all-interpreted counterpart inside the same core and catch an injected mismatch."
+}

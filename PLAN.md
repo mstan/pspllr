@@ -77,8 +77,8 @@ performant; the runnable LLE scaffold may be slow.** Use useful HLE donors and
 adapt their work to the matched boundary, including many-to-one replacements.
 Contract agreement and performance are separate mandatory qualification gates;
 speed cannot waive behavior, and matching behavior alone cannot pass HLE
-performance. The [donor information list](docs/DONOR_INVENTORY.md) pins eight
-candidates, including exact-game GoW and Killzone's D3D12 runtime submodule.
+performance. The [donor information list](docs/DONOR_INVENTORY.md) records pinned
+candidates, including the PPSSPP XMB foundation, exact-game GoW and Killzone's D3D12 runtime submodule.
 The [native delivery checklist](docs/reference-results/NATIVE-DELIVERY-GATES-20261022.json)
 records supporting acceptance states; this PLAN remains the sole work queue.
 
@@ -333,10 +333,41 @@ working game route, private receipts and unfinished source without promoting
 them. The earlier combined delivery goal remains unfinished; XMB is the sole
 active consumer and takes precedence over the numbered sequence below.
 
-Start at the reached `sceVshBridge::61001D64` dependency. Use the owned bridge
+**Owner method update (October 23): try PPSSPP's working XMB foundation first,
+then Jpcsp if that route is unsuitable.** Pin the current source and build a
+separate, bounded, muted XMB runner using owned firmware and an isolated
+profile. Start with the existing CPU interpreter; preserve the working core,
+memory, UID and scheduler domain as native CPU/service replacements are
+qualified. This follows the XboxLLE interpreted-to-native progression. Audit
+which firmware, HLE and MMIO paths actually execute and keep approximations
+explicit. An upstream XMB boot is a foundation experiment, not PSPRecomp
+completion or an automatic LLE contract pass. Prefer adapting complete working
+families over independently rebuilding every driver before observing a menu.
+Keep the current native consumer/control available. GoW stays paused.
+
+**Foundation result:** the [pinned PPSSPP experiment](docs/XMB_FOUNDATION_RESULTS.md)
+now renders owned firmware XMB on the Allegrex interpreter and software GE.
+Three fresh input routes enter the empty Saved Data Utility, return, navigate
+to Video and return to Game; the idle control stays on Game. A bounded debugger
+snapshot at12,000,000us observes19 loaded modules, including owned VSH, PAF,
+bridge and common GUI/util. This is upstream donor execution, not native
+PSPRecomp completion or a full LLE/HLE/performance pass. The inherited fixed
+Chkreg identity and incomplete driver behavior remain recorded gaps.
+
+**Next implementation:** reproduce the pinned headless source build, then add
+one build-selected native firmware-function dispatch seam inside that core.
+Keep its single memory/UID/allocator/scheduler authority and an all-interpreted
+counterpart. Prove caller-visible agreement and injected-mismatch detection
+before expanding the native function map. Existing uncompiled owned code stays
+interpreted. Do not replace this working foundation with another independent
+kernel implementation, and do not count the donor's JIT as our static AOT.
+Jpcsp is the fallback if the source-build/integration experiment demonstrates
+a material blocker; the current experiment has not demonstrated one.
+
+The current native consumer remains at `sceVshBridge::61001D64`. Use the owned bridge
 and Chkreg routines to establish the eight-byte output, errors, certificate
-provider and module lifetime boundary. First exercise source-backed error and
-provider cases in the existing bounded instruction reference; determine which
+provider and module lifetime boundary when qualifying that adopted service.
+Exercise source-backed error and provider cases in the bounded instruction reference; determine which
 qualifying positive inputs are already available in the catalogued reference.
 Keep unknown certificate verification explicit. Do not copy an identity
 constant or turn failed verification into success to advance VSH. Then match
