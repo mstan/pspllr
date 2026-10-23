@@ -30,3 +30,22 @@ The authored code is MIT licensed; the applicable pinned PSPSDK BSD notice is
 retained. [Structured preparation evidence](reference-results/CALLBACK-LIFETIME-PROBE-BUILD-20261023.json)
 pins all builds, reviews and scope limits. Hardware evidence and native callback
 qualification remain open in PLAN.md and central Beads.
+
+## Offline report reader
+
+The [host inspector](../tools/psp/callback_lifetime_probe/host/BSS_INSPECTOR.md)
+now checks two complete, identical4,364-byte BSS snapshots against the frozen
+ELF/PRX, stable module metadata, all retirement flags, event-ring copies,
+guards and checksum. Its layout is generated from the actual C declarations.
+Raw callback A2 remains an observation, without an assumed pointer identity.
+Root regenerated the layout, reproduced two synthetic positives and20
+rejections, and exercised the public inspect CLI with authored input and a
+truncated-file rejection. These checks do not establish callback behavior or
+that a real capture happened. No target function call or second PSP helper
+is needed for the proposed passive transport. PSPLink command return0 alone
+cannot establish a complete memory read; its raw output/diagnostics still
+need capture-time verification.
+
+The owner requested continued work without PSP hardware. No module was staged,
+loaded or captured. [Reader evidence](reference-results/CALLBACK-BSS-INSPECTOR-20261023.json)
+pins the host review and official PSPLink source assessment.

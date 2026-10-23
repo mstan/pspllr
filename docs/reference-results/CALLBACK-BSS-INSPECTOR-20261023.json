@@ -1,0 +1,66 @@
+{
+  "schema": "psprecomp.callback-bss-inspector-result.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "host-parser-validated; no-hardware-capture",
+  "scope": {
+    "original_threadman_qualified": false,
+    "callback_api_qualified": false,
+    "psp_hardware_used": false,
+    "game_or_xmb_gate_closed": false
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-bss-root-review-20261023\\receipt.json",
+    "sha256": "5c7777ca5ca71941ec2a80bb3a65b80600f62f64c67b58a8c85a310befa3fb3c"
+  },
+  "worker_review_historical_pre_license_comment": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-bss-inspector-20261023\\final-receipt.json",
+    "sha256": "7da7ce5de461ca5de5b8c990172e8391e683584d74ac9e0ca03f6bf195f646be"
+  },
+  "psplink_artifact_transport_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-lifetime-transport-review-20261023\\transport-review.json",
+    "sha256": "b77796c7eca5001336d7dd1df2e95926fa7fff44701bb2a0b308e0d5cb78e80c"
+  },
+  "psplink_source": {
+    "repository": "https://github.com/pspdev/psplinkusb",
+    "revision": "32f2fa9bca0259d68770b9678994e7ad2fd637c3",
+    "role": "passive-memory command/module-map source review; no target command executed"
+  },
+  "sources": {
+    "tools/psp/callback_lifetime_probe/host/bss_inspector.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\psp\\callback_lifetime_probe\\host\\bss_inspector.py",
+      "sha256": "3b83557f4053de7dd12781aa6397b2940c10dd5e8a2b4d033a93b457d93ef5ae"
+    },
+    "tools/psp/callback_lifetime_probe/host/bss_layout.c": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\psp\\callback_lifetime_probe\\host\\bss_layout.c",
+      "sha256": "3da9e13a8fe5c4945ea0de46711355c33e2b31cf08e67b11f84019a3eb80b9a7"
+    },
+    "tools/psp/callback_lifetime_probe/host/generate_bss_layout.sh": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\psp\\callback_lifetime_probe\\host\\generate_bss_layout.sh",
+      "sha256": "7c7b464250891a0b54091b4cd38bd2c72a06af9c403e2e00acfaf0951c46ea54"
+    },
+    "tools/psp/callback_lifetime_probe/host/BSS_INSPECTOR.md": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\psp\\callback_lifetime_probe\\host\\BSS_INSPECTOR.md",
+      "sha256": "b0fade61c072c1c60551dfa77c27e88545262e9555a1920921bfb47fc0d825eb"
+    }
+  },
+  "validation": {
+    "source_derived_layout_regenerated": true,
+    "synthetic_positives": 2,
+    "synthetic_negatives": 20,
+    "public_inspect_authored_positive_exit": 0,
+    "public_inspect_truncated_negative_exit": 1,
+    "raw_a2_difference_preserved_as_observation": true
+  },
+  "limitations": [
+    "No real captures or callback API/hardware qualification.",
+    "Caller-supplied raw snapshots/module metadata must be bound to frozen staged artifacts during a future capture.",
+    "PSPLink savemem may return success after truncation or I/O diagnostics; validate exact lengths and command text.",
+    "One-shot full-BSS stability and retirement checks are specific to this probe, not a generic live-memory transaction.",
+    "USER probe does not qualify VSH attribute inheritance/GetUserLevel.",
+    "Owner currently requests work without hardware."
+  ]
+}

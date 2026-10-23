@@ -450,8 +450,11 @@ does not yet qualify a renderer replacement or GPU execution.
    owned-PSP callback capture instead of making VSH/GE boot a prerequisite.
    The [user-mode probe](docs/CALLBACK_LIFETIME_PROBE_RESULTS.md) now builds;
    root reproduced eight host lifecycle/query cases, seven output rejections
-   and independently checked ELF imports/attrs/frame. Hardware has not run:
-   PSPLink readiness and a safe copied-report transport remain needed. A USER
+   and independently checked ELF imports/attrs/frame. Hardware has not run. The [offline report reader](tools/psp/callback_lifetime_probe/host/BSS_INSPECTOR.md)
+   now validates the frozen layout and full-BSS stability/retirement conditions;
+   root reproduced two synthetic positives and20 rejections. Actual transport
+   and callback behavior remain unmeasured; the owner requests work without
+   hardware for now. A USER
    probe alone does not qualify VSH attribute inheritance/GetUserLevel; the
    reached bridge wrapper observes that permission contract. Do not force it.
    Freeze source and policy-check before captures; reuse the scheduled fixture
