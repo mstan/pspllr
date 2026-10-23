@@ -1,0 +1,176 @@
+{
+  "schema": "psprecomp.registry.subsystem-reference-qualification.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "bounded_original_open_close_completed_twice_native_pair_pending",
+  "boundary_version": "registry-empty-root-mode2-v1",
+  "supported_input_and_legal_start_state": {
+    "caller": "ThreadMan-created and scheduled VSH-role PSP child, attr0xc0000000, ordinary user stack, LoadCore Registry GP and initial K1 0x00100000",
+    "setup": "Original Registry module_start first; live mutex/VPL UIDs match original data globals before Open",
+    "RegParam": {
+      "size": "0x110",
+      "type": 1,
+      "name": "",
+      "name_length": 0,
+      "unknown_108": 1,
+      "unknown_10c": 1
+    },
+    "mode": 2,
+    "output_location": "RegParam + 0x124, initialized to0x5a17c0de"
+  },
+  "firmware_image_and_build_identity": {
+    "owned_registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "reference_source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "runner_sha256": "83c6a358f3d576a6c1e78c12729b913728ad379c7f2857ebea77d043f6d4a1c6",
+    "fixture_generator_sha256": "2298b994da303f65b183e930827945cefb9158706a751ace597ede088fd557ed"
+  },
+  "actual_lle_execution_and_substitution_scope": {
+    "tested_exports": "Original owned Registry PRX module_start/OpenRegistry/CloseRegistry instructions run on pinned compiled Allegrex RuntimeThread; no sceReg HLE substitution",
+    "declared_hle_dependencies": "29 exact imports: ThreadMan9,Sysclib6,IoFileMgr9,SysEvent2,Suspend2,Utils1, one pinned memory/UID/file/scheduler domain",
+    "scheduler": "Loader PSP thread blocked using public SleepThread; child started via public ThreadMan; nominal clock and normal postSyscall event scheduling resume caller after IoOpen",
+    "instrumentation": "Per-instruction helper/PRX/stub fences; method-local compiled CPU bank observed before/after provider dispatch; no scheduled-path CPU snapshot restore",
+    "optimizer": "Compiler.xml absent before/after; no native-code sequence replacements; SequenceSW optimizer bypass only fenced helper/Registry ranges",
+    "reference_debug_workaround": "Skip only generated argument debug logging at validated imports to avoid pinned ClassAnalyzer missing-local-variable-metadata bug; provider checks, calls, returns, exceptions and scheduling retained",
+    "presentation_suppression": "AWT canvas paint returns before render; entire sceDisplay.step skips dirty flags,lastUpdate and async display. Scheduler/clock/IO/ThreadMan event work retained; renderer factory/VideoEngine start fenced, zero attempted initialization"
+  },
+  "shared_ancestry": "Pinned external reference supplies HLE dependencies. This is not independent original ThreadMan qualification; no donor/native Registry behavior is qualified here.",
+  "observable_returns_memory_ownership_errors": {
+    "module_start_result": "0x00000000",
+    "open_result": "0x00000000",
+    "output_before": "0x5a17c0de",
+    "output_after": "0x00000000",
+    "close_argument": "0x00000000",
+    "close_result": "0x00000000",
+    "ownership_scope": "One Open then Close in same VSH-role thread; numeric handle0 is valid. No double-close/reopen/other-thread or general lifetime claim.",
+    "flash1": "Original input and private staged files unchanged in these four runs; no persistent write behavior qualification.",
+    "cleanup": "No original module_stop export; provider cleanup process-scoped, not production cleanup."
+  },
+  "callback_completion_wait_and_logical_time_events": "Original Open calls pinned IO providers, receives fds3/4 in compiled child CPU, and naturally resumes child after idle thread selection. Nominal reference clock runs; no native match, precise delay, callback delivery or cross-thread ordering contract yet.",
+  "permitted_normalization_and_tolerances": "Both fresh runs have identical API outputs and instruction counts. Raw reports differ in paths, host object identities, presentation counters and elapsed time. No HLE timing tolerance is qualified.",
+  "detected_injected_mismatch": {
+    "authored_helper": "Flip first helper instruction0x27bdfe80 to0x27bdfe81 after write/readback, expected words unchanged; reject at first witness before exports/providers. This is a witness check, not native/HLE mismatch proof.",
+    "legacy_handoff": "Original interpreter/bridge negative still rejects IoOpen scheduler handoff before cross-thread snapshot restore, continuation or buffer cleanup. Matcher requires matching skipped-snapshot event.",
+    "source_pins": {
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-pin-negatives\\receipt.json",
+      "sha256": "472bb539b53a12804c60c2d7f840f59564ea009758612d584331844489e3af61",
+      "checks": "All12 overlay source inputs pinned;8 previously unpinned originals independently match Git revision. Private Compiler.java comment mutation and manifest revision mutation both rejected."
+    }
+  },
+  "effective_native_dispatcher_and_backend": null,
+  "comparison_result": "No native Registry HLE pair yet; no Registry HLE promotion or product gate closure.",
+  "runs": [
+    {
+      "name": "root-qualified-01",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-qualified-01\\receipt.json",
+      "receipt_sha256": "cd0ce05ed775ed33c36bf1465d098a27e5ec217118dd0ec9015a3b1145ce5848",
+      "report_sha256": "c9421f083a6bad52642deac75095c309d883615605c609645960e00bfbc130d8",
+      "generated_observer_sha256": "78a63cb9b4283dc3e22ce4d734aeb36fd9eef717eaacab93d90896cb4f863240",
+      "exit_code": 0,
+      "status": "complete",
+      "elapsed_seconds": 3.672,
+      "scheduled_instruction_witnesses": 3588,
+      "expected_negative_matched": null,
+      "error": null,
+      "owned_flash1_unchanged": true,
+      "staged_flash1_unchanged": true,
+      "original_export_counts": [
+        {
+          "export": "original.module_start",
+          "instruction_count": 106,
+          "trace_truncated": false
+        },
+        {
+          "export": "original.sceRegOpenRegistry.empty_root_mode2",
+          "instruction_count": 2825,
+          "trace_truncated": true
+        },
+        {
+          "export": "original.sceRegCloseRegistry",
+          "instruction_count": 273,
+          "trace_truncated": false
+        }
+      ]
+    },
+    {
+      "name": "root-qualified-02",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-qualified-02\\receipt.json",
+      "receipt_sha256": "279cc3643f51d4b89e205cb7683ed5484ea657ef9f81528b82ec62c98bbd94ab",
+      "report_sha256": "a95e552197e40b3cff9f0fd149a83de7c7c1fce82dcc6126a92e345d71413383",
+      "generated_observer_sha256": "78a63cb9b4283dc3e22ce4d734aeb36fd9eef717eaacab93d90896cb4f863240",
+      "exit_code": 0,
+      "status": "complete",
+      "elapsed_seconds": 3.344,
+      "scheduled_instruction_witnesses": 3588,
+      "expected_negative_matched": null,
+      "error": null,
+      "owned_flash1_unchanged": true,
+      "staged_flash1_unchanged": true,
+      "original_export_counts": [
+        {
+          "export": "original.module_start",
+          "instruction_count": 106,
+          "trace_truncated": false
+        },
+        {
+          "export": "original.sceRegOpenRegistry.empty_root_mode2",
+          "instruction_count": 2825,
+          "trace_truncated": true
+        },
+        {
+          "export": "original.sceRegCloseRegistry",
+          "instruction_count": 273,
+          "trace_truncated": false
+        }
+      ]
+    },
+    {
+      "name": "root-qualified-helper-negative",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-qualified-helper-negative\\receipt.json",
+      "receipt_sha256": "68d14591104bd8bd0cdf6e1c6e8ccafb71166299c0082d0536154afd4c84b67c",
+      "report_sha256": "69d69ef6907a81c933407950f9d5cbf61f848b69d30e9cafe84d93b3dd0e37f1",
+      "generated_observer_sha256": "fc336f1b6df977c6c7400d4c27e4a2806c2e407c4681c797b6897b82940bf19d",
+      "exit_code": 2,
+      "status": "error",
+      "elapsed_seconds": 2.328,
+      "scheduled_instruction_witnesses": 1,
+      "expected_negative_matched": true,
+      "error": "fixture MIPS helper differs from its hash-bound instruction at 0x08804000 (compiled=0x27bdfe81, memory=0x27bdfe81, expected=0x27bdfe80)",
+      "owned_flash1_unchanged": true,
+      "staged_flash1_unchanged": true,
+      "original_export_counts": []
+    },
+    {
+      "name": "root-qualified-handoff-negative",
+      "receipt": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-qualified-handoff-negative\\receipt.json",
+      "receipt_sha256": "6e644e4d2978f49ab1f2fe70974d30fb6826eb2771faa3c87215eac72ed43083",
+      "report_sha256": "dd14c26b60841ba9204aaab89505d55a738b816f8e7bd945c74e39fd0551aee2",
+      "generated_observer_sha256": "78a63cb9b4283dc3e22ce4d734aeb36fd9eef717eaacab93d90896cb4f863240",
+      "exit_code": 2,
+      "status": "error",
+      "elapsed_seconds": 2.172,
+      "scheduled_instruction_witnesses": 0,
+      "expected_negative_matched": true,
+      "error": "jpcsp.trace.RegistrySubsystemReference$SchedulerHandoffException: pinned HLE provider switched execution context at sceIoOpen (caller UID 0x00000017, current UID 0x00000015, CPU object changed true)",
+      "owned_flash1_unchanged": true,
+      "staged_flash1_unchanged": true,
+      "original_export_counts": []
+    }
+  ],
+  "validation": {
+    "serializer_smoke_passed_each_run": true,
+    "source_and_loaded_instruction_fences_reviewed": true,
+    "zero_compiler_fallbacks_in_positives": true,
+    "no_game_gpu_or_hardware_launch": true
+  },
+  "remaining": [
+    "Extend original cases for simultaneous opens, reverse close, invalid mode/output preservation, forged/double close and close/reopen reuse only as needed for reached family.",
+    "Adapt useful donor Registry operations into actual Kernel domain; compare through Runtime::invoke_import and retain an injected native mismatch rejection.",
+    "Strict syscall-export/caller boundary is an optional original-provider route; it is not a prerequisite to matching native HLE.",
+    "No native Registry result, XMB frame/navigation, game route acceptance or performance pass."
+  ],
+  "reproduction_command": "See tools/pspref/registry/README.md; scheduled positives and --inject-helper-word-mismatch / --mode handoff-safe-negative."
+}

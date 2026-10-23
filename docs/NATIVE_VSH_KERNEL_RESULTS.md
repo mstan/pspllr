@@ -54,8 +54,10 @@ does not establish a thread-start/inheritance defect: syscall entry can change
 K1. The correct caller/syscall boundary remains to be compared; copying a value
 into a thread would not qualify it. The bounded
 [original Registry scaffold](../tools/pspref/registry/README.md) runs its real
-initializer with declared HLE dependencies, then stops at an I/O scheduling
-handoff without claiming an Open/Close result. The broader `.30.14` and `.30.15`
+initializer and empty-root mode-2 Open/Close with declared HLE dependencies in
+two fresh scheduled runs. Open writes handle `0`, and Close(0) succeeds. This
+supersedes the former I/O handoff stop for the bounded original reference;
+there is still no matching native Registry HLE result. The broader `.30.14` and `.30.15`
 issues remain open.
 
 The [structured receipt](reference-results/NATIVE-VSH-KERNEL-20261022.json)
@@ -82,3 +84,11 @@ errors. Seven authored CLI cases and the real four-provider zero-instruction
 replay pass the diagnostic checks. Existing syscall/privilege guards remain.
 Resolved provider calls already patch staged bytes; no capsule export-record
 feature is needed for those calls. [Evidence](reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json).
+
+The [bounded Registry reference](reference-results/REGISTRY-SUBSYSTEM-REFERENCE-20261023.json)
+now resumes normally through I/O scheduling. Its original export/loaded helper
+instruction fences, preserved handoff rejection and deliberately corrupted
+helper rejection pass. This supports the next reached native Registry family;
+it does not make a full strict syscall table a prerequisite for HLE. Additional
+handle/error cases and an actual dispatcher comparison remain required before
+Registry HLE promotion. No native XMB frame has been obtained.

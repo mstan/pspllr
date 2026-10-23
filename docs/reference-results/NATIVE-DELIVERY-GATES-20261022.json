@@ -125,7 +125,7 @@
     "GE": "Four supported software packet cases, including a nearest-filtered textured sprite with guarded source storage, match through actual native GE dispatcher on retained and candidate renderers. The illegal-by-pinned-SDK stride2 packet remains diagnostic-only. Queue UID/callback lifetime, broader GE, hardware and product gates open.",
     "pixel_kernel": "1344 exact cases/897 specialized cases, wrong-write rejected. Root single-thread microbenchmark median1.103x, five faster pairs; estimated31.4%eligible pixel area. No whole-frame/game CPU pass.",
     "host_resources": "Windows donor software GE defaults to all16logical CPUs; future background wrappers explicitly budget2GEthreads. Requested-stop lifecycle and partialCSV receipts fixed; no game launch for these changes.",
-    "Registry": "Original initializer106instructions/result0with declared HLE providers; Open has no API result at guarded provider scheduling handoff. No snapshot restored/cleanup attempted under another UID.",
+    "Registry": "Original Registry PRX module_start106/Open2825/Close273 instructions complete in two fresh scheduled VSH-role runs; returns0, output sentinel becomes valid handle0, Close(0)0. Normal postSyscall/clock resumes caller; scoped HLE dependencies disclosed. Helper corruption and original bridge handoff negatives caught. Native Registry HLE pair, other handle/error cases and XMB remain pending.",
     "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The mounted genuine provider consumer retains all three zero initializer returns and the explicit Registry Open stop. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
     "receipts": [
       "docs/reference-results/GE-NATIVE-CONTRACT-20261023.json",
@@ -134,8 +134,9 @@
       "docs/reference-results/GOW-HOST-CONTROL-20261023.json",
       "docs/reference-results/REGISTRY-FRONTIER-20261023.json",
       "docs/reference-results/KILLZONE-D3D12-COMPILE-20261023.json",
-      "docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json"
+      "docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json",
+      "docs/reference-results/REGISTRY-SUBSYSTEM-REFERENCE-20261023.json"
     ],
-    "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables."
+    "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables. This optional original-provider route does not block a matched native HLE Registry family."
   }
 }

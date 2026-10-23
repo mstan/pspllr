@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import jpcsp.Emulator;
 import jpcsp.Memory;
+import jpcsp.MemoryMap;
 import jpcsp.NIDMapper;
 import jpcsp.Processor;
 import jpcsp.Allegrex.CpuState;
@@ -27,6 +28,7 @@ import jpcsp.HLE.HLEModuleManager;
 import jpcsp.HLE.Modules;
 import jpcsp.HLE.TPointer;
 import jpcsp.HLE.kernel.Managers;
+import jpcsp.HLE.kernel.managers.SceUidManager;
 import jpcsp.HLE.kernel.types.SceKernelThreadInfo;
 import jpcsp.HLE.kernel.types.SceModule;
 import jpcsp.format.Elf32EntHeader;
@@ -40,10 +42,12 @@ import jpcsp.util.Utilities;
 public final class RegistrySubsystemReference {
     private static final String OUTPUT = System.getProperty("psprecomp.registry.output");
     private static final String EXPECTED_SHA = System.getProperty("psprecomp.registry.sha256");
+    private static final String MODE = System.getProperty("psprecomp.registry.mode", "scheduled");
     private static final int RETURN = 0x0BADF00C;
     private static final int OPEN_NID = 0x92E41280;
     private static final int CLOSE_NID = 0xFA8A5739;
     private static final int PARAM_SIZE = 0x110;
+    private static final int HANDLE_OUTPUT_SENTINEL = 0x5A17C0DE;
     private static final int INSTRUCTION_LIMIT = 1000000;
     private static final int[] ringPc = new int[128];
     private static final int[] ringWord = new int[128];
@@ -52,17 +56,68 @@ public final class RegistrySubsystemReference {
     private static final List<String> callJson = new ArrayList<String>();
     private static final List<String> providerJson = new ArrayList<String>();
     private static final List<String> exportJson = new ArrayList<String>();
+    private static final List<String> compilerFallbackJson = new ArrayList<String>();
     private static final Map<Integer, Integer> instructionPages = new LinkedHashMap<Integer, Integer>();
+    private static final Map<Integer, Integer> helperWords = new LinkedHashMap<Integer, Integer>();
+    private static final Map<Integer, String> helperInstructionEvidence = new LinkedHashMap<Integer, String>();
     private static int ringCount;
     private static int instructions;
     private static boolean executingRegistry;
+    private static boolean scheduledFixtureRunning;
+    private static boolean scheduledFixtureFinished;
+    private static boolean helperGuardRecorded;
+    private static long scheduledInstructionCount;
+    private static long scheduledStartNanos;
+    private static int fixtureThreadUid;
+    private static int fixtureThreadEntry;
+    private static int helperAddress;
+    private static int helperSize;
+    private static int helperMemoryUid;
+    private static int helperTerminalPc;
+    private static int helperModuleStartCallPc;
+    private static int helperModuleStartResumePc;
+    private static int helperOpenCallPc;
+    private static int helperOpenResumePc;
+    private static int helperCloseCallPc;
+    private static int helperCloseResumePc;
+    private static int helperFrameSize = 0x180;
+    private static int helperParamOffset = 0x10;
+    private static int helperOutputOffset = 0x134;
+    private static int helperModuleStartResultOffset = 0x14C;
+    private static int helperOpenResultOffset = 0x140;
+    private static int helperHandleOffset = 0x144;
+    private static int helperCloseResultOffset = 0x148;
+    private static int helperNoResult = 0xDEADBEEF;
+    private static int activeGuestPc = -1;
+    private static ImportCall activeGuestImport;
+    private static int activeProviderResult;
+    private static boolean activeProviderResultSeen;
+    private static String activeProviderReturnCpu = "null";
+    private static String activeProviderEntryCpu = "null";
+    private static final List<String> clockEvents = new ArrayList<String>();
+    private static String runtimeThreadJson = "null";
+    private static String helperCodeCacheJson = "null";
+    private static String helperInstructionPolicyJson = "null";
+    private static String moduleStartStateJson = "null";
+    private static String openStateJson = "null";
+    private static String activeOriginalExport;
+    private static int activeOriginalExportInstructionCount;
+    private static final StringBuilder activeOriginalExportTrace = new StringBuilder();
+    private static final List<String> originalExportTraces = new ArrayList<String>();
+    private static boolean originalExportTraceTruncated;
+    private static long clockBeforeMicros;
+    private static int displayPaintsSuppressed;
+    private static int displayStepsSuppressed;
+    private static String graphicsJson = "{\"guard\":\"RenderingEngineFactory and VideoEngine initialization are fenced\",\"rejected_calls\":0}";
     private static boolean bridging;
     private static int activeProviderNid;
     private static ImportCall activeImport;
     private static boolean providerEntered;
     private static boolean providerReturned;
-    private static int activeProviderResult;
     private static int registryMutexUid;
+    private static int registryMutexProviderResult = Integer.MIN_VALUE;
+    private static int registryVplUid;
+    private static int registryVplProviderResult = Integer.MIN_VALUE;
     private static boolean reportWritten;
     private static String error;
     private static String dependencyFailureTrace;
@@ -70,6 +125,10 @@ public final class RegistrySubsystemReference {
     private static String threadJson = "null";
     private static String moduleJson = "null";
     private static SceModule registryModule;
+    private static SceKernelThreadInfo blockedPriorThread;
+    private static SceKernelThreadInfo fixtureThread;
+    private static CpuState activeProviderCpu;
+    private static int activeProviderCallerUid;
 
     private static final class ImportCall {
         final int address;
@@ -95,6 +154,102 @@ public final class RegistrySubsystemReference {
     private RegistrySubsystemReference() { }
 
     private static String hex(int value) { return String.format("0x%08x", value); }
+    /** Used by the private CompilerContext overlay to retain one-to-one
+     * instruction traces for the generated helper and original Registry PRX. */
+    public static boolean isTraceBoundGuestCode(int lowestAddress, int highestAddress) {
+        long lowest = lowestAddress & 0xFFFFFFFFL;
+        long highest = highestAddress & 0xFFFFFFFFL;
+        if (helperSize > 0) {
+            long helperStart = helperAddress & 0xFFFFFFFFL;
+            long helperEnd = helperStart + helperSize - 4L;
+            if (lowest <= helperEnd && highest >= helperStart) return true;
+        }
+        if (registryModule != null && registryModule.text_size > 0) {
+            long registryStart = registryModule.text_addr & 0xFFFFFFFFL;
+            long registryEnd = registryStart + registryModule.text_size - 1L;
+            if (lowest <= registryEnd && highest >= registryStart) return true;
+        }
+        return false;
+    }
+
+    private static void beginOriginalExport(String name) {
+        if (activeOriginalExport != null) {
+            failScheduled("original Registry export trace nested unexpectedly: " + activeOriginalExport + " -> " + name);
+            return;
+        }
+        activeOriginalExport = name;
+        activeOriginalExportInstructionCount = 0;
+    }
+
+    private static void finishOriginalExport(String expectedName) {
+        if (!expectedName.equals(activeOriginalExport)) {
+            failScheduled("original Registry export trace returned from " + expectedName + " while active export is " + activeOriginalExport);
+            return;
+        }
+        originalExportTraces.add("{\"export\":" + json(expectedName) + ",\"instruction_count\":" + activeOriginalExportInstructionCount
+            + ",\"trace_truncated\":" + originalExportTraceTruncated + ",\"instructions\":[" + activeOriginalExportTrace + "]}");
+        activeOriginalExport = null;
+        activeOriginalExportInstructionCount = 0;
+        activeOriginalExportTrace.setLength(0);
+        originalExportTraceTruncated = false;
+    }
+
+    private static String registryInitState(String phase) {
+        int dataAddress = registryModule == null || registryModule.nsegment < 2 ? 0 : registryModule.segmentaddr[1];
+        if (dataAddress == 0 || !ram(dataAddress, 0x74)) {
+            return "{\"phase\":" + json(phase) + ",\"data_segment\":" + json(hex(dataAddress)) + ",\"readable\":false}";
+        }
+        Memory memory = Memory.getInstance();
+        registryMutexUid = memory.read32(dataAddress + 0x6C);
+        registryVplUid = memory.read32(dataAddress);
+        return "{\"phase\":" + json(phase) + ",\"data_segment\":" + json(hex(dataAddress)) + ",\"readable\":true"
+            + ",\"mutex_global_offset\":\"0x6c\",\"mutex_global\":" + json(hex(registryMutexUid))
+            + ",\"mutex_provider_result\":" + (registryMutexProviderResult == Integer.MIN_VALUE ? "null" : json(hex(registryMutexProviderResult)))
+            + ",\"mutex_matches_provider_result\":" + (registryMutexProviderResult == Integer.MIN_VALUE ? "null" : registryMutexUid == registryMutexProviderResult)
+            + ",\"vpl_global_offset\":\"0x0\",\"vpl_global\":" + json(hex(registryVplUid))
+            + ",\"vpl_provider_result\":" + (registryVplProviderResult == Integer.MIN_VALUE ? "null" : json(hex(registryVplProviderResult)))
+            + ",\"vpl_matches_provider_result\":" + (registryVplProviderResult == Integer.MIN_VALUE ? "null" : registryVplUid == registryVplProviderResult)
+            + ",\"initialized_global\":" + json(hex(memory.read32(dataAddress + 0x10))) + "}";
+    }
+
+    private static String registryInitWitnessJson(int moduleStartResult) {
+        String state = registryInitState("pre_open_gate");
+        boolean mutexLive = registryMutexUid > 0 && SceUidManager.hasUidPurpose(registryMutexUid, "ThreadMan-Mutex");
+        boolean vplLive = registryVplUid > 0 && SceUidManager.hasUidPurpose(registryVplUid, "ThreadMan-Vpl");
+        boolean mutexReady = registryMutexProviderResult > 0
+            && registryMutexUid == registryMutexProviderResult && mutexLive;
+        boolean vplReady = registryVplProviderResult > 0
+            && registryVplUid == registryVplProviderResult && vplLive;
+        return "{\"module_start_result\":" + json(hex(moduleStartResult))
+            + ",\"mutex_global\":" + json(hex(registryMutexUid))
+            + ",\"mutex_provider_result\":" + (registryMutexProviderResult == Integer.MIN_VALUE ? "null" : json(hex(registryMutexProviderResult)))
+            + ",\"mutex_live_uid_purpose\":" + mutexLive + ",\"mutex_ready\":" + mutexReady
+            + ",\"vpl_global\":" + json(hex(registryVplUid))
+            + ",\"vpl_provider_result\":" + (registryVplProviderResult == Integer.MIN_VALUE ? "null" : json(hex(registryVplProviderResult)))
+            + ",\"vpl_live_uid_purpose\":" + vplLive + ",\"vpl_ready\":" + vplReady
+            + ",\"module_state\":" + state + "}";
+    }
+
+    private static void recordOriginalExportInstruction(int pc, int opcode, int memoryWord, String instructionClass) {
+        ++activeOriginalExportInstructionCount;
+        if (activeOriginalExportTrace.length() >= 400000) {
+            originalExportTraceTruncated = true;
+            return;
+        }
+        if (activeOriginalExportTrace.length() != 0) activeOriginalExportTrace.append(',');
+        CpuState cpu = Emulator.getProcessor().cpu;
+        activeOriginalExportTrace.append("{\"pc\":").append(json(hex(pc)))
+            .append(",\"opcode\":").append(json(hex(opcode)))
+            .append(",\"memory_word\":").append(json(hex(memoryWord)))
+            .append(",\"instruction_class\":").append(json(instructionClass))
+            .append(",\"v0\":").append(json(hex(cpu._v0)))
+            .append(",\"a0\":").append(json(hex(cpu.getRegister(4))))
+            .append(",\"a1\":").append(json(hex(cpu.getRegister(5))))
+            .append(",\"a2\":").append(json(hex(cpu.getRegister(6))))
+            .append(",\"a3\":").append(json(hex(cpu.getRegister(7))))
+            .append(",\"ra\":").append(json(hex(cpu._ra)))
+            .append(",\"k1\":").append(json(hex(cpu._k1))).append('}');
+    }
     private static String currentThreadStateJson() {
         SceKernelThreadInfo thread = Modules.ThreadManForUserModule.getCurrentThread();
         if (thread == null) return "null";
@@ -105,6 +260,30 @@ public final class RegistrySubsystemReference {
         return "{\"pc\":" + json(hex(cpu.pc)) + ",\"npc\":" + json(hex(cpu.npc))
             + ",\"ra\":" + json(hex(cpu._ra)) + ",\"sp\":" + json(hex(cpu._sp))
             + ",\"gp\":" + json(hex(cpu._gp)) + ",\"k1\":" + json(hex(cpu._k1)) + "}";
+    }
+    /** Capture the compiled block's cached CpuState separately from scheduler-selected banks. */
+    private static String executionBanksJson(CpuState compiledCpu) {
+        Processor processor = Emulator.getProcessor();
+        CpuState processorCpu = processor == null ? null : processor.cpu;
+        CpuState runtimeCpu = RuntimeContext.cpu;
+        CpuState fixtureCpu = fixtureThread == null ? null : fixtureThread.cpuContext;
+        Thread javaThread = Thread.currentThread();
+        jpcsp.Allegrex.compiler.RuntimeThread runtimeThread = RuntimeContext.getRuntimeThread();
+        SceKernelThreadInfo owner = runtimeThread == null ? null : runtimeThread.getThreadInfo();
+        SceKernelThreadInfo selected = Modules.ThreadManForUserModule.getCurrentThread();
+        return "{\"java_thread_class\":" + json(javaThread.getClass().getName())
+            + ",\"java_thread_name\":" + json(javaThread.getName())
+            + ",\"java_thread_identity\":" + System.identityHashCode(javaThread)
+            + ",\"runtime_thread_owner_uid\":" + json(owner == null ? "null" : hex(owner.uid))
+            + ",\"selected_thread_uid\":" + json(selected == null ? "null" : hex(selected.uid))
+            + ",\"compiled_cpu_identity\":" + (compiledCpu == null ? "null" : Integer.toString(System.identityHashCode(compiledCpu)))
+            + ",\"compiled_cpu\":" + (compiledCpu == null ? "null" : cpuStateJson(compiledCpu))
+            + ",\"runtime_cpu_identity\":" + (runtimeCpu == null ? "null" : Integer.toString(System.identityHashCode(runtimeCpu)))
+            + ",\"runtime_cpu\":" + (runtimeCpu == null ? "null" : cpuStateJson(runtimeCpu))
+            + ",\"processor_cpu_identity\":" + (processorCpu == null ? "null" : Integer.toString(System.identityHashCode(processorCpu)))
+            + ",\"processor_cpu\":" + (processorCpu == null ? "null" : cpuStateJson(processorCpu))
+            + ",\"fixture_thread_cpu_identity\":" + (fixtureCpu == null ? "null" : Integer.toString(System.identityHashCode(fixtureCpu)))
+            + ",\"fixture_thread_cpu\":" + (fixtureCpu == null ? "null" : cpuStateJson(fixtureCpu)) + "}";
     }
     private static String json(String value) {
         if (value == null) return "null";
@@ -136,6 +315,110 @@ public final class RegistrySubsystemReference {
         StringBuilder result = new StringBuilder();
         for (byte value : digest.digest()) result.append(String.format("%02x", value & 0xFF));
         return result.toString();
+    }
+
+    private static int mipsI(int opcode, int rs, int rt, int immediate) {
+        return (opcode << 26) | (rs << 21) | (rt << 16) | (immediate & 0xFFFF);
+    }
+    private static int mipsR(int rs, int rt, int rd, int shift, int function) {
+        return (rs << 21) | (rt << 16) | (rd << 11) | (shift << 6) | function;
+    }
+    private static int emit(List<Integer> words, int word) {
+        words.add(word);
+        return words.size() - 1;
+    }
+    private static void emitAddress(List<Integer> words, int register, int address) {
+        emit(words, mipsI(15, 0, register, address >>> 16)); // lui
+        emit(words, mipsI(13, register, register, address)); // ori
+    }
+    private static void patchBranch(List<Integer> words, int at, int opcode, int rs, int rt, int target) {
+        int displacement = target - at - 1;
+        if (displacement < -32768 || displacement > 32767) throw new IllegalStateException("fixture branch target is out of range");
+        words.set(at, mipsI(opcode, rs, rt, displacement));
+    }
+    private static int[] makeHelper(int address, int moduleStart, int open, int close) {
+        List<Integer> words = new ArrayList<Integer>();
+        emit(words, mipsI(9, 29, 29, -helperFrameSize)); // addiu sp,sp,-frame
+        emit(words, mipsI(43, 29, 31, 0x17C)); // sw ra,0x17c(sp)
+        emit(words, mipsI(43, 29, 28, 0x178)); // sw gp,0x178(sp)
+        emit(words, mipsI(9, 29, 8, helperParamOffset)); // addiu t0,sp,param
+        emit(words, mipsI(9, 0, 9, PARAM_SIZE / 4)); // 68 words
+        int zeroLoop = words.size();
+        emit(words, mipsI(43, 8, 0, 0)); // sw zero,0(t0)
+        emit(words, mipsI(9, 8, 8, 4)); // addiu t0,t0,4
+        emit(words, mipsI(9, 9, 9, -1)); // addiu t1,t1,-1
+        int zeroBranch = emit(words, 0);
+        emit(words, 0); // branch delay slot
+        patchBranch(words, zeroBranch, 5, 9, 0, zeroLoop); // bne t1,zero,zeroLoop
+        emit(words, mipsI(9, 29, 8, helperParamOffset)); // addiu t0,sp,param
+        emit(words, mipsI(9, 0, 9, 1)); // addiu t1,zero,1
+        emit(words, mipsI(43, 8, 9, 0)); // type=1
+        emit(words, mipsI(43, 8, 9, 0x108)); // unknown1=1
+        emit(words, mipsI(43, 8, 9, 0x10C)); // unknown2=1
+        emit(words, mipsI(9, 29, 8, helperOutputOffset));
+        emit(words, mipsI(15, 0, 9, HANDLE_OUTPUT_SENTINEL >>> 16));
+        emit(words, mipsI(13, 9, 9, HANDLE_OUTPUT_SENTINEL & 0xFFFF));
+        emit(words, mipsI(43, 8, 9, 0)); // output-word sentinel
+        emit(words, mipsI(15, 0, 9, 0xDEAD));
+        emit(words, mipsI(13, 9, 9, 0xBEEF)); // sentinel
+        emit(words, mipsI(43, 29, 9, helperModuleStartResultOffset));
+        emit(words, mipsI(43, 29, 9, helperOpenResultOffset));
+        emit(words, mipsI(43, 29, 9, helperHandleOffset));
+        emit(words, mipsI(43, 29, 9, helperCloseResultOffset));
+
+        emitAddress(words, 25, moduleStart); // t9=original module_start
+        helperModuleStartCallPc = address + words.size() * 4;
+        emit(words, mipsR(25, 0, 31, 0, 9)); // jalr ra,t9
+        emit(words, 0);
+        helperModuleStartResumePc = address + words.size() * 4;
+        emit(words, mipsI(43, 29, 2, helperModuleStartResultOffset)); // sw v0,module result
+        int skipOpenBranch = emit(words, 0);
+        emit(words, 0);
+
+        emit(words, mipsI(9, 29, 4, helperParamOffset)); // a0=RegParam
+        emit(words, mipsI(9, 0, 5, 2)); // a1=mode 2
+        emit(words, mipsI(9, 29, 6, helperOutputOffset)); // a2=output handle pointer
+        emitAddress(words, 25, open);
+        helperOpenCallPc = address + words.size() * 4;
+        emit(words, mipsR(25, 0, 31, 0, 9));
+        emit(words, 0);
+        helperOpenResumePc = address + words.size() * 4;
+        emit(words, mipsI(43, 29, 2, helperOpenResultOffset));
+        emit(words, mipsI(35, 29, 8, helperOutputOffset)); // lw t0,output(sp)
+        emit(words, mipsI(43, 29, 8, helperHandleOffset));
+        int skipCloseOnError = emit(words, 0);
+        emit(words, 0);
+        emit(words, mipsI(15, 0, 9, HANDLE_OUTPUT_SENTINEL >>> 16));
+        emit(words, mipsI(13, 9, 9, HANDLE_OUTPUT_SENTINEL & 0xFFFF));
+        int skipCloseOnUnwrittenOutput = emit(words, 0);
+        emit(words, 0);
+        emit(words, mipsI(9, 8, 4, 0)); // move a0,t0
+        emitAddress(words, 25, close);
+        helperCloseCallPc = address + words.size() * 4;
+        emit(words, mipsR(25, 0, 31, 0, 9));
+        emit(words, 0);
+        helperCloseResumePc = address + words.size() * 4;
+        emit(words, mipsI(43, 29, 2, helperCloseResultOffset));
+
+        int terminalIndex = words.size();
+        patchBranch(words, skipOpenBranch, 5, 2, 0, terminalIndex);
+        patchBranch(words, skipCloseOnError, 5, 2, 0, terminalIndex);
+        patchBranch(words, skipCloseOnUnwrittenOutput, 4, 8, 9, terminalIndex);
+        helperTerminalPc = address + terminalIndex * 4;
+        emit(words, (2 << 26) | ((helperTerminalPc >>> 2) & 0x03FFFFFF)); // j terminal
+        emit(words, 0);
+        helperSize = words.size() * 4;
+        int[] result = new int[words.size()];
+        helperWords.clear();
+        for (int index = 0; index < words.size(); ++index) {
+            result[index] = words.get(index);
+            helperWords.put(address + index * 4, result[index]);
+        }
+        return result;
+    }
+
+    private static void writeWords(int address, int[] words) {
+        for (int index = 0; index < words.length; ++index) Memory.getInstance().write32(address + index * 4, words[index]);
     }
 
     private static SceModule findRegistryModule() {
@@ -198,12 +481,14 @@ public final class RegistrySubsystemReference {
             } else {
                 throw new IllegalStateException("unrecognized fixed import stub at " + hex(address) + " words=" + hex(first) + "," + hex(second));
             }
+            int syscallDispatchTarget = encodedSyscall < 0 ? 0 : nidMapper.getAddressBySyscall(encodedSyscall);
             ImportCall call = new ImportCall(address, nid, library, function, encodedSyscall, target);
             if (imports.put(address, call) != null) throw new IllegalStateException("duplicate imported stub address");
             importJson.add("{\"library\":" + json(library) + ",\"nid\":" + json(hex(nid))
                 + ",\"stub\":" + json(hex(address)) + ",\"stub_words\":[" + json(hex(first)) + "," + json(hex(second))
                 + "],\"provider_module\":" + json(function.getModuleName()) + ",\"method\":" + json(function.getFunctionName())
-                + ",\"syscall\":" + json(hex(encodedSyscall)) + ",\"registered_target\":" + (target == 0 ? "null" : json(hex(target))) + "}");
+                + ",\"syscall\":" + json(hex(encodedSyscall)) + ",\"registered_target\":" + (target == 0 ? "null" : json(hex(target)))
+                + ",\"syscall_dispatch_target_before_fixture_policy\":" + (syscallDispatchTarget == 0 ? "null" : json(hex(syscallDispatchTarget))) + "}");
             }
             headerAddress += header.getSize() * 4;
         }
@@ -257,40 +542,485 @@ public final class RegistrySubsystemReference {
         return address;
     }
 
-    private static void providerEvent(String phase, int nid, int result) {
-        if (activeImport == null || !bridging) return;
-        if (activeProviderNid != nid || activeImport.nid != nid) {
-            throw new IllegalStateException("undeclared nested HLE provider during Registry import bridge: " + hex(nid));
+    private static void providerEvent(String phase, int nid, int result, CpuState compiledCpu) {
+        if (bridging) {
+            if (activeImport == null) throw new IllegalStateException("import bridge lost its active NID mapping");
+            if (activeProviderNid != nid || activeImport.nid != nid) {
+                throw new IllegalStateException("undeclared nested HLE provider during Registry import bridge: " + hex(nid));
+            }
+            CpuState cpu = Emulator.getProcessor().cpu;
+            if (phase.equals("enter")) {
+                if (providerEntered) throw new IllegalStateException("duplicate provider enter for " + activeImport.function.getFunctionName());
+                providerEntered = true;
+                activeProviderCpu = compiledCpu;
+                activeProviderReturnRa = compiledCpu == null ? 0 : compiledCpu._ra;
+                activeProviderCallerUid = Modules.ThreadManForUserModule.getCurrentThreadID();
+                activeProviderResultSeen = false;
+                providerJson.add("{\"phase\":\"enter\",\"library\":" + json(activeImport.library)
+                    + ",\"method\":" + json(activeImport.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
+                    + ",\"stub\":" + json(hex(activeImport.address)) + ",\"syscall\":" + json(hex(activeImport.syscall))
+                    + ",\"a0\":" + json(hex(cpu.getRegister(4))) + ",\"a1\":" + json(hex(cpu.getRegister(5)))
+                    + ",\"a2\":" + json(hex(cpu.getRegister(6))) + ",\"a3\":" + json(hex(cpu.getRegister(7)))
+                    + ",\"sp\":" + json(hex(cpu._sp)) + ",\"gp\":" + json(hex(cpu._gp))
+                    + ",\"k1\":" + json(hex(cpu._k1)) + ",\"provider_pc\":" + json(hex(cpu.pc))
+                    + ",\"provider_npc\":" + json(hex(cpu.npc)) + ",\"provider_ra\":" + json(hex(cpu._ra))
+                    + ",\"execution_banks\":" + executionBanksJson(compiledCpu)
+                    + ",\"thread\":" + currentThreadStateJson() + "}");
+            } else {
+                if (!providerEntered || providerReturned) throw new IllegalStateException("provider return without one matching enter");
+                providerReturned = true;
+                activeProviderResult = result;
+                activeProviderResultSeen = true;
+                if (nid == 0xB7D098C6) registryMutexProviderResult = result;
+                if (nid == 0x56C039B5) registryVplProviderResult = result;
+                providerJson.add("{\"phase\":\"return\",\"library\":" + json(activeImport.library)
+                    + ",\"method\":" + json(activeImport.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
+                    + ",\"stub\":" + json(hex(activeImport.address)) + ",\"result\":" + json(hex(result))
+                    + ",\"provider_pc\":" + json(hex(cpu.pc)) + ",\"provider_npc\":" + json(hex(cpu.npc))
+                    + ",\"provider_ra\":" + json(hex(cpu._ra)) + ",\"execution_banks\":" + executionBanksJson(compiledCpu)
+                    + ",\"compiled_result_in_caller_bank\":" + (compiledCpu != null && compiledCpu._v0 == result)
+                    + ",\"thread\":" + currentThreadStateJson() + "}");
+                if (scheduledFixtureRunning && (compiledCpu == null || compiledCpu._v0 != result)) {
+                    failScheduled("CompilerContext.storeReturnValue did not place the provider result in the compiled caller CPU bank for " + hex(nid));
+                }
+            }
+            return;
         }
-        CpuState cpu = Emulator.getProcessor().cpu;
+        if (!scheduledFixtureRunning) return;
+        ImportCall call = activeGuestImport;
+        if (call == null || call.nid != nid) {
+            failScheduled("HLE provider call did not originate at an exact registered Registry import stub: " + hex(nid));
+            return;
+        }
+        CpuState cpu = compiledCpu;
+        int currentUid = Modules.ThreadManForUserModule.getCurrentThreadID();
+        jpcsp.Allegrex.compiler.RuntimeThread runtimeThread = RuntimeContext.getRuntimeThread();
+        SceKernelThreadInfo runtimeOwner = runtimeThread == null ? null : runtimeThread.getThreadInfo();
+        int runtimeOwnerUid = runtimeOwner == null ? 0 : runtimeOwner.uid;
+        if (cpu == null || (phase.equals("enter") && (currentUid != fixtureThreadUid || runtimeOwnerUid != fixtureThreadUid))) {
+            failScheduled("declared HLE provider entered outside the scheduled Registry fixture PSP thread: " + hex(nid)
+                + " selected UID=" + hex(currentUid) + " RuntimeThread owner UID=" + hex(runtimeOwnerUid));
+            return;
+        }
         if (phase.equals("enter")) {
-            if (providerEntered) throw new IllegalStateException("duplicate provider enter for " + activeImport.function.getFunctionName());
-            providerEntered = true;
-            providerJson.add("{\"phase\":\"enter\",\"library\":" + json(activeImport.library)
-                + ",\"method\":" + json(activeImport.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
-                + ",\"stub\":" + json(hex(activeImport.address)) + ",\"syscall\":" + json(hex(activeImport.syscall))
+            if (activeProviderNid != 0) {
+                failScheduled("nested compiled guest provider call while one Registry import is active");
+                return;
+            }
+            activeProviderNid = nid;
+            activeProviderResultSeen = false;
+            activeProviderReturnRa = cpu._ra;
+            activeProviderSavedContextSeen = false;
+            activeProviderCpu = compiledCpu;
+            activeProviderCallerUid = currentUid;
+            activeProviderEntryCpu = cpuStateJson(compiledCpu);
+            providerJson.add("{\"phase\":\"enter\",\"execution\":\"scheduled-runtime-thread\",\"library\":" + json(call.library)
+                + ",\"original_export\":" + json(activeOriginalExport)
+                + ",\"method\":" + json(call.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
+                + ",\"stub\":" + json(hex(call.address)) + ",\"guest_pc\":" + json(hex(activeGuestPc))
                 + ",\"a0\":" + json(hex(cpu.getRegister(4))) + ",\"a1\":" + json(hex(cpu.getRegister(5)))
                 + ",\"a2\":" + json(hex(cpu.getRegister(6))) + ",\"a3\":" + json(hex(cpu.getRegister(7)))
                 + ",\"sp\":" + json(hex(cpu._sp)) + ",\"gp\":" + json(hex(cpu._gp))
-                + ",\"k1\":" + json(hex(cpu._k1)) + ",\"provider_pc\":" + json(hex(cpu.pc))
-                + ",\"provider_npc\":" + json(hex(cpu.npc)) + ",\"provider_ra\":" + json(hex(cpu._ra))
+                + ",\"k1\":" + json(hex(cpu._k1)) + ",\"cpu_identity\":" + System.identityHashCode(cpu)
+                + ",\"cpu\":" + cpuStateJson(cpu) + ",\"execution_banks\":" + executionBanksJson(compiledCpu)
                 + ",\"thread\":" + currentThreadStateJson() + "}");
         } else {
-            if (!providerEntered || providerReturned) throw new IllegalStateException("provider return without one matching enter");
-            providerReturned = true;
+            if (activeProviderNid != nid || activeProviderResultSeen) {
+                failScheduled("provider return did not match its one registered import entry: " + hex(nid));
+                return;
+            }
             activeProviderResult = result;
-            if (nid == 0xB7D098C6 && result > 0) registryMutexUid = result;
-            providerJson.add("{\"phase\":\"return\",\"library\":" + json(activeImport.library)
-                + ",\"method\":" + json(activeImport.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
-                + ",\"stub\":" + json(hex(activeImport.address)) + ",\"result\":" + json(hex(result))
-                + ",\"provider_pc\":" + json(hex(cpu.pc)) + ",\"provider_npc\":" + json(hex(cpu.npc))
-                + ",\"provider_ra\":" + json(hex(cpu._ra)) + ",\"thread\":" + currentThreadStateJson() + "}");
+            activeProviderResultSeen = true;
+            activeProviderReturnCpu = cpuStateJson(cpu);
+            if (nid == 0xB7D098C6) registryMutexProviderResult = result;
+            if (nid == 0x56C039B5) registryVplProviderResult = result;
+            boolean sameCpu = compiledCpu == activeProviderCpu;
+            boolean sameThread = runtimeOwnerUid == activeProviderCallerUid && runtimeOwnerUid == fixtureThreadUid;
+            providerJson.add("{\"phase\":\"return_before_postSyscall\",\"library\":" + json(call.library)
+                + ",\"original_export\":" + json(activeOriginalExport)
+                + ",\"method\":" + json(call.function.getFunctionName()) + ",\"nid\":" + json(hex(nid))
+                + ",\"stub\":" + json(hex(call.address)) + ",\"result\":" + json(hex(result))
+                + ",\"v0\":" + json(hex(cpu._v0)) + ",\"cpu_identity\":" + System.identityHashCode(cpu)
+                + ",\"entry_cpu\":" + activeProviderEntryCpu + ",\"cpu\":" + activeProviderReturnCpu
+                + ",\"same_cpu_object_as_entry\":" + sameCpu + ",\"same_caller_thread_as_entry\":" + sameThread
+                + ",\"selected_uid_differs_from_caller\":" + (currentUid != activeProviderCallerUid)
+                + ",\"runtime_thread_owner_uid\":" + json(hex(runtimeOwnerUid))
+                + ",\"compiled_result_in_caller_bank\":" + (compiledCpu != null && compiledCpu._v0 == result)
+                + ",\"execution_banks\":" + executionBanksJson(compiledCpu)
+                + ",\"thread\":" + currentThreadStateJson() + "}");
+            if (!sameCpu || !sameThread) {
+                failScheduled("compiled provider result was not stored in the owning Registry RuntimeThread CPU bank before postSyscall: " + hex(nid));
+                return;
+            }
+            if (compiledCpu._v0 != result) failScheduled("CompilerContext.storeReturnValue did not leave the provider result in its captured caller CPU bank before postSyscall");
         }
     }
 
     /** Called from the pinned Jpcsp CompilerContext immediately around the actual HLE provider method. */
-    public static void providerEnter(int nid) { providerEvent("enter", nid, 0); }
-    public static void providerReturn(int nid, int result) { providerEvent("return", nid, result); }
+    public static void providerEnter(int nid, CpuState compiledCpu) { providerEvent("enter", nid, 0, compiledCpu); }
+    public static void providerReturn(int nid, CpuState compiledCpu, int result) { providerEvent("return", nid, result, compiledCpu); }
+
+    /** Records the outcome at the exact imported syscall instruction, including dispatch-gate skips. */
+    public static synchronized void recordDeclaredSyscallOutcome(int instructionAddress, int nid, CpuState compiledCpu, int result) {
+        if (!"scheduled".equals(MODE) || !scheduledFixtureRunning || activeOriginalExport == null) return;
+        ImportCall call = imports.get(instructionAddress - 4);
+        if (call == null || call.address + 4 != instructionAddress || call.nid != nid) return;
+        boolean providerInvoked = activeProviderNid == nid && activeProviderResultSeen;
+        if (providerInvoked && activeProviderResult != result) {
+            failScheduled("declared dependency result changed before original syscall post-processing at " + hex(instructionAddress));
+            return;
+        }
+        boolean insideInterrupt = jpcsp.HLE.kernel.managers.IntrManager.getInstance().isInsideInterrupt();
+        boolean dispatchEnabled = Modules.ThreadManForUserModule.isDispatchThreadEnabled();
+        boolean interruptsEnabled = Emulator.getProcessor().isInterruptsEnabled();
+        callJson.add("{\"case\":\"declared_registry_syscall_outcome\",\"original_export\":" + json(activeOriginalExport)
+            + ",\"instruction\":" + json(hex(instructionAddress)) + ",\"stub\":" + json(hex(call.address))
+            + ",\"library\":" + json(call.library) + ",\"method\":" + json(call.function.getFunctionName())
+            + ",\"nid\":" + json(hex(nid)) + ",\"provider_invoked\":" + providerInvoked
+            + ",\"result\":" + json(hex(result)) + ",\"inside_interrupt\":" + insideInterrupt
+            + ",\"check_inside_interrupt\":" + call.function.checkInsideInterrupt()
+            + ",\"dispatch_thread_enabled\":" + dispatchEnabled
+            + ",\"check_dispatch_thread_enabled\":" + call.function.checkDispatchThreadEnabled()
+            + ",\"interrupts_enabled\":" + interruptsEnabled
+            + ",\"cpu\":" + cpuStateJson(Emulator.getProcessor().cpu)
+            + ",\"compiled_cpu_has_result\":" + (compiledCpu != null && compiledCpu._v0 == result)
+            + ",\"execution_banks\":" + executionBanksJson(compiledCpu)
+            + ",\"thread\":" + currentThreadStateJson() + "}");
+    }
+
+    private static int activeProviderReturnRa;
+    private static boolean activeProviderSavedContextSeen;
+    private static String activeProviderSavedContext = "null";
+
+    /** Called after the compiled syscall's postSyscall scheduling path returns. */
+    public static void afterSyscallResume(int nid, CpuState compiledCpu) {
+        if (!scheduledFixtureRunning) return;
+        if (activeProviderNid == 0 || activeProviderNid != nid || !activeProviderResultSeen) {
+            failScheduled("compiled syscall resumed without a matching provider return: " + hex(nid));
+            return;
+        }
+        Processor processor = Emulator.getProcessor();
+        CpuState cpu = compiledCpu;
+        CpuState runtimeCpu = RuntimeContext.cpu;
+        CpuState processorCpu = processor.cpu;
+        SceKernelThreadInfo current = Modules.ThreadManForUserModule.getCurrentThread();
+        int currentUid = current == null ? 0 : current.uid;
+        CpuState saved = fixtureThread == null ? null : fixtureThread.cpuContext;
+        int savedV0 = saved == null ? 0 : saved._v0;
+        boolean currentChild = currentUid == fixtureThreadUid;
+        boolean currentResultMatches = cpu != null && cpu._v0 == activeProviderResult;
+        boolean savedResultMatches = saved != null && saved._v0 == activeProviderResult;
+        boolean savedRaMatches = saved != null && saved._ra == activeProviderReturnRa;
+        boolean sameCpuObject = cpu == activeProviderCpu;
+        boolean currentIsSavedChildCpu = saved == cpu && processorCpu == cpu && runtimeCpu == cpu;
+        jpcsp.Allegrex.compiler.RuntimeThread runtimeThread = RuntimeContext.getRuntimeThread();
+        SceKernelThreadInfo runtimeOwner = runtimeThread == null ? null : runtimeThread.getThreadInfo();
+        int runtimeOwnerUid = runtimeOwner == null ? 0 : runtimeOwner.uid;
+        int cpuRa = cpu == null ? 0 : cpu._ra;
+        providerJson.add("{\"phase\":\"after_postSyscall_resume\",\"nid\":" + json(hex(nid))
+            + ",\"original_export\":" + json(activeOriginalExport)
+            + ",\"result\":" + json(hex(activeProviderResult)) + ",\"current_uid\":" + json(hex(currentUid))
+            + ",\"current_is_fixture_thread\":" + currentChild + ",\"current_cpu_identity\":" + (cpu == null ? "null" : Integer.toString(System.identityHashCode(cpu)))
+            + ",\"current_cpu\":" + (cpu == null ? "null" : cpuStateJson(cpu))
+            + ",\"current_v0\":" + (cpu == null ? "null" : json(hex(cpu._v0)))
+            + ",\"execution_banks\":" + executionBanksJson(cpu)
+            + ",\"runtime_thread_owner_uid\":" + json(hex(runtimeOwnerUid))
+            + ",\"runtime_cpu_is_compiled_cpu\":" + (runtimeCpu == cpu)
+            + ",\"processor_cpu_is_compiled_cpu\":" + (processorCpu == cpu)
+            + ",\"same_cpu_object_as_provider_entry\":" + sameCpuObject
+            + ",\"current_cpu_is_saved_child_context\":" + currentIsSavedChildCpu
+            + ",\"saved_context\":" + (saved == null ? "null" : cpuStateJson(saved))
+            + ",\"saved_v0\":" + json(hex(savedV0)) + ",\"saved_context_seen_during_switch\":" + activeProviderSavedContextSeen
+            + ",\"saved_context_at_switch\":" + activeProviderSavedContext
+            + ",\"saved_ra_matches\":" + savedRaMatches
+            + ",\"caller_ra_before_provider\":" + json(hex(activeProviderReturnRa))
+            + ",\"ra_preserved\":" + (cpuRa == activeProviderReturnRa)
+            + ",\"current_result_matches\":" + currentResultMatches
+            + ",\"saved_result_matches\":" + savedResultMatches + "}");
+        if (!currentChild || runtimeOwnerUid != fixtureThreadUid || !currentResultMatches || !sameCpuObject || !currentIsSavedChildCpu || cpuRa != activeProviderReturnRa
+                || (activeProviderSavedContextSeen && (!savedResultMatches || !savedRaMatches))) {
+            failScheduled("postSyscall did not resume the calling PSP thread with its provider result and return address intact: " + hex(nid));
+            return;
+        }
+        activeProviderNid = 0;
+        activeProviderResultSeen = false;
+        activeGuestImport = null;
+        activeProviderCpu = null;
+    }
+
+    /** Injected immediately after ThreadMan saves a PSP context during a switch. */
+    public static void threadContextSaved(SceKernelThreadInfo thread) {
+        if (!scheduledFixtureRunning || thread == null || thread.uid != fixtureThreadUid || activeProviderNid == 0) return;
+        activeProviderSavedContext = cpuStateJson(thread.cpuContext);
+        String phase = activeProviderResultSeen ? "child_context_saved_after_provider_result" : "child_context_saved_before_provider_result";
+        if (activeProviderResultSeen) activeProviderSavedContextSeen = true;
+        providerJson.add("{\"phase\":" + json(phase) + ",\"uid\":" + json(hex(thread.uid))
+            + ",\"nid\":" + json(hex(activeProviderNid)) + ",\"provider_result_seen\":" + activeProviderResultSeen
+            + ",\"saved_context\":" + activeProviderSavedContext
+            + ",\"execution_banks\":" + executionBanksJson(thread.cpuContext) + "}");
+    }
+
+    /** Injected after ThreadMan restores a PSP context during a switch. */
+    public static void threadContextRestored(SceKernelThreadInfo thread) {
+        if (!scheduledFixtureRunning || thread == null || thread.uid != fixtureThreadUid) return;
+        providerJson.add("{\"phase\":\"child_context_restored\",\"uid\":" + json(hex(thread.uid))
+            + ",\"saved_context\":" + cpuStateJson(thread.cpuContext)
+            + ",\"execution_banks\":" + executionBanksJson(thread.cpuContext) + "}");
+    }
+
+    private static ImportCall importForGuestPc(int pc) {
+        ImportCall exact = imports.get(pc);
+        if (exact != null) return exact;
+        ImportCall delay = imports.get(pc - 4);
+        if (delay != null && delay.address + 4 == pc) return delay;
+        for (ImportCall call : imports.values()) if (call.target != 0 && call.target == pc) return call;
+        return null;
+    }
+
+    /**
+     * The pinned CompilerContext prefers a guest NID overwrite over an HLE provider.
+     * This fixture explicitly selects the already validated HLE dependency only for
+     * an exact Registry import syscall stub, preserving normal postSyscall behavior.
+     */
+    public static synchronized boolean useDeclaredHleProvider(int instructionAddress, int syscall, int mappedTarget) {
+        if (!("scheduled".equals(MODE) && scheduledFixtureRunning)
+                && !("handoff-safe-negative".equals(MODE) && bridging)) return false;
+        ImportCall call = imports.get(instructionAddress - 4);
+        if (call == null || call.address + 4 != instructionAddress) return false;
+        NIDMapper nidMapper = NIDMapper.getInstance();
+        int mappedNid = nidMapper.getNidBySyscall(syscall);
+        HLEModuleFunction syscallFunction = HLEModuleManager.getInstance().getFunctionFromSyscallCode(syscall);
+        if (call.syscall != syscall || mappedNid != call.nid || call.function.getNid() != call.nid
+                || syscallFunction == null || syscallFunction.isUnimplemented()
+                || syscallFunction.getNid() != call.nid
+                || !syscallFunction.getFunctionName().equals(call.function.getFunctionName())
+                || !syscallFunction.getModuleName().equals(call.function.getModuleName())) {
+            throw new IllegalStateException("declared Registry dependency syscall/NID/provider mismatch at " + hex(instructionAddress)
+                + " (import NID=" + hex(call.nid) + ", syscall NID=" + hex(mappedNid) + ", syscall=" + hex(syscall) + ")");
+        }
+        SceModule syscallOwner = Managers.modules.getModuleByAddress(instructionAddress);
+        String syscallOwnerPath = syscallOwner == null ? null : syscallOwner.pspfilename;
+        int requiredFirmware = syscallFunction.getFirmwareVersion();
+        int runtimeFirmware = RuntimeContext.firmwareVersion;
+        boolean firmwareCheckWaived = requiredFirmware >= 999
+            || instructionAddress < MemoryMap.START_USERSPACE
+            || (syscallOwnerPath != null && syscallOwnerPath.startsWith("flash0:"));
+        callJson.add("{\"case\":\"declared_registry_import_uses_pinned_hle_dependency\",\"instruction\":"
+            + json(hex(instructionAddress)) + ",\"stub\":" + json(hex(call.address))
+            + ",\"library\":" + json(call.library) + ",\"nid\":" + json(hex(call.nid))
+            + ",\"syscall\":" + json(hex(syscall))
+            + ",\"guest_overwrite_target_before_policy\":" + (mappedTarget == 0 ? "null" : json(hex(mappedTarget)))
+            + ",\"selected_provider_module\":" + json(syscallFunction.getModuleName())
+            + ",\"selected_provider_method\":" + json(syscallFunction.getFunctionName())
+            + ",\"runtime_firmware_version\":" + runtimeFirmware
+            + ",\"emulator_firmware_version\":" + Emulator.getInstance().getFirmwareVersion()
+            + ",\"required_firmware_version\":" + requiredFirmware
+            + ",\"firmware_check_waived\":" + firmwareCheckWaived
+            + ",\"owning_module_name\":" + json(syscallOwner == null ? null : syscallOwner.modname)
+            + ",\"owning_module_path\":" + json(syscallOwnerPath)
+            + ",\"check_inside_interrupt\":" + syscallFunction.checkInsideInterrupt()
+            + ",\"check_dispatch_thread_enabled\":" + syscallFunction.checkDispatchThreadEnabled() + "}");
+        return true;
+    }
+
+    /**
+     * The pinned compiler's optional HLE debug-argument logger analyzes local-variable
+     * tables and throws for providers compiled without one. Suppress only that logging
+     * code-generation at an exact, validated Registry dependency syscall; the syscall
+     * still compiles to and invokes its pinned provider normally.
+     */
+    public static synchronized boolean skipDeclaredImportLogging(int instructionAddress, int nid) {
+        if (!("scheduled".equals(MODE) && scheduledFixtureRunning)
+                && !("handoff-safe-negative".equals(MODE) && bridging)) return false;
+        ImportCall call = imports.get(instructionAddress - 4);
+        if (call == null || call.address + 4 != instructionAddress || call.nid != nid
+                || call.function.getNid() != nid) return false;
+        callJson.add("{\"case\":\"declared_import_debug_logging_codegen_skipped\",\"stub\":"
+            + json(hex(call.address)) + ",\"syscall_instruction\":" + json(hex(instructionAddress))
+            + ",\"library\":" + json(call.library) + ",\"nid\":" + json(hex(nid))
+            + ",\"provider\":" + json(call.function.getModuleName() + "." + call.function.getFunctionName())
+            + ",\"reason\":\"pinned ClassAnalyzer derives parameter count from LocalVariableTable; observed provider class has no locals for the instance method\"}");
+        return true;
+    }
+
+    /** Per-instruction guard inserted by the pinned CompilerContext overlay. */
+    public static synchronized void compiledInstruction(int pc, int opcode, String instructionClass) {
+        if (!scheduledFixtureRunning || scheduledFixtureFinished) return;
+        if (runtimeThreadJson.equals("null")) {
+            Thread runtimeThread = Thread.currentThread();
+            runtimeThreadJson = "{\"class\":" + json(runtimeThread.getClass().getName())
+                + ",\"name\":" + json(runtimeThread.getName()) + ",\"java_thread_id\":" + runtimeThread.getId()
+                + ",\"current_psp_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}";
+            if (!"jpcsp.Allegrex.compiler.RuntimeThread".equals(runtimeThread.getClass().getName())) {
+                failScheduled("Registry guest instructions did not execute on the pinned Jpcsp RuntimeThread: " + runtimeThread.getClass().getName());
+                return;
+            }
+        }
+        if (++scheduledInstructionCount > INSTRUCTION_LIMIT) {
+            failScheduled("compiled Registry fixture instruction budget exceeded");
+            return;
+        }
+        int slot = ringCount++ & 127;
+        ringPc[slot] = pc;
+        ringWord[slot] = opcode;
+        activeGuestPc = pc;
+        if (pc == helperModuleStartCallPc) beginOriginalExport("original.module_start");
+        if (pc == helperModuleStartResumePc) {
+            finishOriginalExport("original.module_start");
+            moduleStartStateJson = registryInitState("after_module_start");
+        }
+        if (pc == helperOpenCallPc) {
+            int moduleStartResult = Memory.getInstance().read32(Emulator.getProcessor().cpu._sp + helperModuleStartResultOffset);
+            String witness = registryInitWitnessJson(moduleStartResult);
+            callJson.add("{\"case\":\"registry_module_init_gate_before_open\",\"witness\":" + witness + "}");
+            if (moduleStartResult != 0 || !registryInitWitnessReady(moduleStartResult)) {
+                failScheduled("original Registry module_start did not establish live provider mutex/VPL UIDs; Open was not called");
+                return;
+            }
+            beginOriginalExport("original.sceRegOpenRegistry.empty_root_mode2");
+        }
+        if (pc == helperOpenResumePc) {
+            finishOriginalExport("original.sceRegOpenRegistry.empty_root_mode2");
+            openStateJson = registryInitState("after_open");
+        }
+        if (pc == helperCloseCallPc) beginOriginalExport("original.sceRegCloseRegistry");
+        if (pc == helperCloseResumePc) finishOriginalExport("original.sceRegCloseRegistry");
+        ImportCall imported = importForGuestPc(pc);
+        if (helperWords.containsKey(pc)) {
+            int expectedWord = helperWords.get(pc).intValue();
+            int memoryWord = Memory.getInstance().read32(pc);
+            if (!helperInstructionEvidence.containsKey(pc)) {
+                helperInstructionEvidence.put(pc, "{\"pc\":" + json(hex(pc)) + ",\"instruction_class\":" + json(instructionClass)
+                    + ",\"expected_word\":" + json(hex(expectedWord)) + ",\"compiled_opcode\":" + json(hex(opcode))
+                    + ",\"memory_word_at_guard\":" + json(hex(memoryWord)) + "}");
+            }
+            if (!helperGuardRecorded) {
+                helperGuardRecorded = true;
+                callJson.add("{\"case\":\"first_hash_bound_helper_instruction\",\"pc\":" + json(hex(pc))
+                    + ",\"instruction_class\":" + json(instructionClass) + ",\"expected_word\":" + json(hex(expectedWord)) + ",\"compiled_opcode\":" + json(hex(opcode))
+                    + ",\"memory_word_at_guard\":" + json(hex(memoryWord)) + ",\"allocation_uid\":" + json(hex(helperMemoryUid))
+                    + ",\"allocation_start\":" + json(hex(helperAddress)) + ",\"allocation_size\":" + json(hex(helperSize)) + "}");
+            }
+            if (expectedWord != opcode || expectedWord != memoryWord) {
+                failScheduled("fixture MIPS helper differs from its hash-bound instruction at " + hex(pc)
+                    + " (compiled=" + hex(opcode) + ", memory=" + hex(memoryWord) + ", expected=" + hex(expectedWord) + ")");
+                return;
+            }
+            if (pc == helperTerminalPc) finishScheduledOperation();
+            return;
+        }
+        if (registryText(pc)) {
+            int memoryWord = Memory.getInstance().read32(pc);
+            if (!isGuestInstructionClass(instructionClass)) {
+                failScheduled("original Registry trace encountered an unwitnessed compiler instruction class at " + hex(pc) + ": " + instructionClass);
+                return;
+            }
+            if (memoryWord != opcode) {
+                failScheduled("original Registry compiled opcode differs from loaded PRX memory at " + hex(pc)
+                    + " (compiled=" + hex(opcode) + ", memory=" + hex(memoryWord) + ")");
+                return;
+            }
+            if (activeOriginalExport != null) recordOriginalExportInstruction(pc, opcode, memoryWord, instructionClass);
+            int major = opcode >>> 26;
+            if ((opcode & 0xFC00003F) == 0x0000000C || major == 63) {
+                if (imported == null || !(pc == imported.address + 4 || pc == imported.address)) {
+                    failScheduled("undeclared syscall/emulator opcode inside original Registry text at " + hex(pc));
+                    return;
+                }
+            }
+            activeGuestImport = imported;
+            return;
+        }
+        if (imported != null && (pc == imported.address || pc == imported.address + 4)) {
+            int major = opcode >>> 26;
+            if (pc == imported.address && opcode != 0x03E00008 && major != 2) {
+                failScheduled("registered imported stub opcode changed at " + hex(pc));
+                return;
+            }
+            if (pc == imported.address + 4 && (opcode & 0xFC00003F) != 0x0000000C && major != 63) {
+                failScheduled("registered imported syscall/delay instruction changed at " + hex(pc));
+                return;
+            }
+            activeGuestImport = imported;
+            return;
+        }
+        if (imported != null && imported.target != 0 && imported.target == pc) {
+            activeGuestImport = imported;
+            return;
+        }
+        failScheduled("scheduled guest execution escaped original Registry text and the hash-bound fixture helper at " + hex(pc));
+    }
+
+    private static boolean isGuestInstructionClass(String instructionClass) {
+        return "jpcsp.Allegrex.compiler.CodeInstruction".equals(instructionClass)
+            || "jpcsp.Allegrex.compiler.nativeCode.NativeCodeInstruction".equals(instructionClass)
+            || "jpcsp.Allegrex.compiler.nativeCode.HookCodeInstruction".equals(instructionClass);
+    }
+
+    private static boolean registryInitWitnessReady(int moduleStartResult) {
+        if (moduleStartResult != 0) return false;
+        return registryMutexUid > 0 && registryMutexProviderResult > 0
+            && registryMutexUid == registryMutexProviderResult
+            && SceUidManager.hasUidPurpose(registryMutexUid, "ThreadMan-Mutex")
+            && registryVplUid > 0 && registryVplProviderResult > 0
+            && registryVplUid == registryVplProviderResult
+            && SceUidManager.hasUidPurpose(registryVplUid, "ThreadMan-Vpl");
+    }
+
+    /** Called by the pinned Compiler when it substitutes InterpretExecutable for a compiled block. */
+    public static synchronized void compilerFallback(int address, jpcsp.Allegrex.compiler.CompilerContext lastContext,
+            boolean forcedInterpreter, String failure) {
+        if (!scheduledFixtureRunning) return;
+        int low = lastContext == null || lastContext.getCodeBlock() == null ? 0 : lastContext.getCodeBlock().getLowestAddress();
+        int high = lastContext == null || lastContext.getCodeBlock() == null ? 0 : lastContext.getCodeBlock().getHighestAddress();
+        boolean relevant = registryText(address) || imports.containsKey(address) || importForGuestPc(address) != null
+            || (low != 0 && registryText(low)) || (low != 0 && imports.containsKey(low));
+        if (!relevant) return;
+        String owner = null;
+        SceModule module = Managers.modules.getModuleByAddress(address);
+        if (module != null) owner = module.modname;
+        compilerFallbackJson.add("{\"address\":" + json(hex(address)) + ",\"block_low\":" + json(hex(low))
+            + ",\"block_high\":" + json(hex(high)) + ",\"forced_interpreter\":" + forcedInterpreter
+            + ",\"failure\":" + json(failure) + ",\"owner\":" + json(owner)
+            + ",\"thread_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}");
+    }
+
+    /** Called after the normal emulator loop resumes the nominal Jpcsp clock. */
+    public static void clockResumed() {
+        if (!scheduledFixtureRunning) return;
+        clockEvents.add("{\"phase\":\"emulator_run_clock_resume\",\"paused\":" + Emulator.getClock().isPaused()
+            + ",\"microtime\":" + Emulator.getClock().microTime()
+            + ",\"current_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}");
+    }
+
+    /** A CPU-only Registry fixture must never initialize the renderer or a shared GL context. */
+    public static void rejectGraphicsInitialization(String callsite) {
+        if (!"scheduled".equals(MODE)) return;
+        StringWriter trace = new StringWriter();
+        new Exception("renderer initialization rejected at " + callsite).printStackTrace(new PrintWriter(trace));
+        graphicsJson = "{\"rejected_callsite\":" + json(callsite) + ",\"rejected_calls\":1,\"stack\":" + json(trace.toString()) + "}";
+        failScheduled("renderer initialization is forbidden in the CPU-only Registry scheduler fixture at " + callsite);
+    }
+
+    /** Omit only host presentation while the CPU-only Registry contract is active. */
+    public static boolean suppressDisplayForCpuFixture() {
+        return "scheduled".equals(MODE) && scheduledFixtureRunning && !scheduledFixtureFinished;
+    }
+    public static void recordDisplayPaintSuppressed() {
+        displayPaintsSuppressed++;
+        updateGraphicsJson();
+    }
+    public static void recordDisplayStepSuppressed() {
+        displayStepsSuppressed++;
+        updateGraphicsJson();
+    }
+    private static void updateGraphicsJson() {
+        graphicsJson = "{\"host_presentation_suppressed\":true"
+            + ",\"awt_gl_canvas_paint_calls_suppressed\":" + displayPaintsSuppressed
+            + ",\"sce_display_step_calls_suppressed\":" + displayStepsSuppressed
+            + ",\"scope\":\"AWTGLCanvas_sceDisplay.paint(Graphics) skips render(); sceDisplay.step skips presentation dirty flags, lastUpdate and AsyncDisplayThread.display()\""
+            + ",\"renderer_factory_and_VideoEngine_start_still_fenced\":true,\"rejected_calls\":0}";
+    }
 
     private static void bridge(Processor processor, ImportCall call, int instructionPc) {
         if (bridging || call.address == 0 || call.function.getNid() != call.nid) {
@@ -304,6 +1034,12 @@ public final class RegistrySubsystemReference {
         int a0 = entryCpu.getRegister(4), a1 = entryCpu.getRegister(5), a2 = entryCpu.getRegister(6), a3 = entryCpu.getRegister(7);
         activeImport = call;
         activeProviderNid = call.nid;
+        activeProviderCpu = null;
+        activeProviderCallerUid = callerThread;
+        activeProviderReturnRa = caller;
+        activeProviderResultSeen = false;
+        activeProviderSavedContextSeen = false;
+        activeProviderSavedContext = "null";
         providerEntered = false;
         providerReturned = false;
         activeProviderResult = Integer.MIN_VALUE;
@@ -365,6 +1101,10 @@ public final class RegistrySubsystemReference {
 
     /** Called before each interpreter instruction. Returns true only for a bridged import stub. */
     public static boolean beforeInstruction(Processor processor, int pc, int opcode) {
+        if (scheduledFixtureRunning && !executingRegistry) {
+            guardScheduledInterpreterInstruction(pc, opcode, "Processor.interpret");
+            return false;
+        }
         int slot = ringCount++ & 127;
         ringPc[slot] = pc;
         ringWord[slot] = opcode;
@@ -387,6 +1127,118 @@ public final class RegistrySubsystemReference {
         Integer prior = instructionPages.get(page);
         instructionPages.put(page, prior == null ? 1 : prior + 1);
         return false;
+    }
+
+    /** Covers InterpretExecutable's direct simple-block loop and CachedInterpreter, which bypass Processor.interpret. */
+    public static synchronized boolean beforeInterpretedInstruction(int pc, int opcode, String instructionClass, String path) {
+        if (scheduledFixtureRunning && !executingRegistry) {
+            guardScheduledInterpreterInstruction(pc, opcode, path + ":" + instructionClass);
+            return false;
+        }
+        if (executingRegistry) return beforeInstruction(Emulator.getProcessor(), pc, opcode);
+        return false;
+    }
+
+    private static void guardScheduledInterpreterInstruction(int pc, int opcode, String path) {
+        if (scheduledFixtureFinished) throw new IllegalStateException("interpreter continued after the Registry fixture had stopped");
+        Thread runtimeThread = Thread.currentThread();
+        int currentUid = Modules.ThreadManForUserModule.getCurrentThreadID();
+        if (!"jpcsp.Allegrex.compiler.RuntimeThread".equals(runtimeThread.getClass().getName())
+                || currentUid != fixtureThreadUid) {
+            failScheduled("unrelated or non-RuntimeThread interpreter fetch during the Registry fixture at " + hex(pc)
+                + " (path=" + path + ", java_thread=" + runtimeThread.getClass().getName()
+                + ", psp_uid=" + hex(currentUid) + ")");
+            throw new IllegalStateException("Registry interpreter fence rejected execution at " + hex(pc));
+        }
+        if (++scheduledInstructionCount > INSTRUCTION_LIMIT) {
+            failScheduled("interpreted Registry fixture instruction budget exceeded");
+            throw new IllegalStateException("Registry interpreter instruction budget exceeded");
+        }
+        int slot = ringCount++ & 127;
+        ringPc[slot] = pc;
+        ringWord[slot] = opcode;
+        activeGuestPc = pc;
+
+        if (helperWords.containsKey(pc)) {
+            int expectedWord = helperWords.get(pc).intValue();
+            int memoryWord = Memory.getInstance().read32(pc);
+            if (expectedWord != opcode || expectedWord != memoryWord) {
+                failScheduled("hash-bound helper interpreter opcode mismatch at " + hex(pc)
+                    + " (decoded=" + hex(opcode) + ", memory=" + hex(memoryWord) + ", expected=" + hex(expectedWord) + ")");
+                throw new IllegalStateException("Registry helper interpreter fence rejected execution at " + hex(pc));
+            }
+            if (!helperInstructionEvidence.containsKey(pc)) {
+                helperInstructionEvidence.put(pc, "{\"pc\":" + json(hex(pc)) + ",\"path\":" + json(path)
+                    + ",\"instruction_class\":" + json(instructionClassFromPath(path))
+                    + ",\"expected_word\":" + json(hex(expectedWord)) + ",\"interpreted_opcode\":" + json(hex(opcode))
+                    + ",\"memory_word_at_guard\":" + json(hex(memoryWord)) + "}");
+            }
+            if (pc == helperModuleStartCallPc) beginOriginalExport("original.module_start");
+            if (pc == helperModuleStartResumePc) {
+                finishOriginalExport("original.module_start");
+                moduleStartStateJson = registryInitState("after_module_start");
+            }
+            if (pc == helperOpenCallPc) {
+                int moduleStartResult = Memory.getInstance().read32(Emulator.getProcessor().cpu._sp + helperModuleStartResultOffset);
+                String witness = registryInitWitnessJson(moduleStartResult);
+                callJson.add("{\"case\":\"registry_module_init_gate_before_open\",\"witness\":" + witness + "}");
+                if (moduleStartResult != 0 || !registryInitWitnessReady(moduleStartResult)) {
+                    failScheduled("original Registry module_start did not establish live provider mutex/VPL UIDs; Open was not called");
+                    throw new IllegalStateException("Registry initialization gate rejected Open");
+                }
+                beginOriginalExport("original.sceRegOpenRegistry.empty_root_mode2");
+            }
+            if (pc == helperOpenResumePc) {
+                finishOriginalExport("original.sceRegOpenRegistry.empty_root_mode2");
+                openStateJson = registryInitState("after_open");
+            }
+            if (pc == helperCloseCallPc) beginOriginalExport("original.sceRegCloseRegistry");
+            if (pc == helperCloseResumePc) finishOriginalExport("original.sceRegCloseRegistry");
+            if (pc == helperTerminalPc) finishScheduledOperation();
+            return;
+        }
+
+        ImportCall imported = importForGuestPc(pc);
+        if (imported != null) {
+            compilerFallbackJson.add("{\"interpreter_import_rejection\":true,\"pc\":" + json(hex(pc))
+                + ",\"stub\":" + json(hex(imported.address)) + ",\"library\":" + json(imported.library)
+                + ",\"nid\":" + json(hex(imported.nid)) + ",\"path\":" + json(path)
+                + ",\"syscall_dispatch\":\"pinned HLE SyscallHandler.interpreted path uses unsupportedSyscall; provider is not invoked\"}");
+            failScheduled("Registry declared import reached interpreter instead of the compiled exact-provider path: "
+                + imported.library + "[" + hex(imported.nid) + "] at " + hex(pc));
+            throw new IllegalStateException("interpreted HLE import rejected at " + hex(pc));
+        }
+        if (registryText(pc)) {
+            int memoryWord = Memory.getInstance().read32(pc);
+            if (activeOriginalExport == null) {
+                failScheduled("original Registry PRX instruction ran outside a declared export: " + hex(pc));
+                throw new IllegalStateException("Registry export fence rejected execution at " + hex(pc));
+            }
+            if (memoryWord != opcode) {
+                failScheduled("original Registry interpreter opcode differs from loaded PRX memory at " + hex(pc)
+                    + " (decoded=" + hex(opcode) + ", memory=" + hex(memoryWord) + ")");
+                throw new IllegalStateException("Registry memory fence rejected execution at " + hex(pc));
+            }
+            int major = opcode >>> 26;
+            if ((opcode & 0xFC00003F) == 0x0000000C || major == 63) {
+                failScheduled("undeclared syscall/emulator opcode in interpreted original Registry text at " + hex(pc));
+                throw new IllegalStateException("Registry interpreter syscall fence rejected execution at " + hex(pc));
+            }
+            recordOriginalExportInstruction(pc, opcode, memoryWord, path + ":" + instructionClassFromPath(path));
+            int physical = pc & 0x1FFFFFFF;
+            int page = physical & ~0xFFF;
+            Integer prior = instructionPages.get(page);
+            instructionPages.put(page, prior == null ? 1 : prior + 1);
+            return;
+        }
+        failScheduled("interpreter fetch escaped original Registry text and the hash-bound fixture helper at " + hex(pc)
+            + " (path=" + path + ")");
+        throw new IllegalStateException("Registry interpreter fence rejected execution at " + hex(pc));
+    }
+
+    private static String instructionClassFromPath(String path) {
+        int separator = path.indexOf(':');
+        return separator < 0 ? path : path.substring(separator + 1);
     }
 
     private static String pageJson() {
@@ -488,7 +1340,196 @@ public final class RegistrySubsystemReference {
         return true;
     }
 
-    private static void runFixture() throws Exception {
+    private static String helperSha256(int[] words) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        for (int word : words) {
+            digest.update((byte) word);
+            digest.update((byte) (word >>> 8));
+            digest.update((byte) (word >>> 16));
+            digest.update((byte) (word >>> 24));
+        }
+        StringBuilder result = new StringBuilder();
+        for (byte value : digest.digest()) result.append(String.format("%02x", value & 0xFF));
+        return result.toString();
+    }
+
+    private static void runScheduledFixtureSetup() throws Exception {
+        File loaded = new File(registryModule.pspfilename);
+        String inputSha = sha256(loaded);
+        if (!inputSha.equalsIgnoreCase(EXPECTED_SHA)) throw new IllegalStateException("loaded Registry PRX hash mismatch: " + inputSha);
+        if (registryModule.text_size <= 0 || !ram(registryModule.text_addr, registryModule.text_size)) throw new IllegalStateException("original Registry text range is not valid guest RAM");
+        if (!RuntimeContext.initialise()) throw new IllegalStateException("pinned Jpcsp RuntimeContext is disabled; HLE import bridge cannot execute");
+        resolveImports();
+        int openEntry = export(OPEN_NID, "sceRegOpenRegistry");
+        int closeEntry = export(CLOSE_NID, "sceRegCloseRegistry");
+        int moduleStart = registryModule.module_start_func;
+        if (!registryText(moduleStart)) throw new IllegalStateException("original Registry module_start is outside the module text range");
+
+        blockedPriorThread = Modules.ThreadManForUserModule.getCurrentThread();
+        if (blockedPriorThread == null) throw new IllegalStateException("ThreadMan has no loader thread to block through its public sleep API");
+        int priorThreadId = blockedPriorThread.uid;
+        int priorPriority = blockedPriorThread.currentPriority;
+        CpuState priorCpu = Emulator.getProcessor().cpu;
+        if (priorCpu._gp != registryModule.gp_value) {
+            throw new IllegalStateException("loaded Registry's current PSP caller GP is not the LoadCore Registry module GP: "
+                + hex(priorCpu._gp) + " versus " + hex(registryModule.gp_value));
+        }
+
+        int memoryUid = Modules.SysMemUserForUserModule.sceKernelAllocPartitionMemory(
+            jpcsp.HLE.modules.SysMemUserForUser.USER_PARTITION_ID, "RegistryFixtureCode",
+            jpcsp.HLE.modules.SysMemUserForUser.PSP_SMEM_Low, 0x400, 0);
+        if (memoryUid <= 0) throw new IllegalStateException("public user-partition SysMem allocation failed: " + hex(memoryUid));
+        helperMemoryUid = memoryUid;
+        helperAddress = Modules.SysMemUserForUserModule.sceKernelGetBlockHeadAddr(memoryUid);
+        if (!userRam(helperAddress, 0x400) || (helperAddress & 3) != 0) throw new IllegalStateException("fixture helper block is not aligned PSP user RAM");
+        int[] code = makeHelper(helperAddress, moduleStart, openEntry, closeEntry);
+        writeWords(helperAddress, code);
+        for (int index = 0; index < code.length; ++index) {
+            if (Memory.getInstance().read32(helperAddress + index * 4) != code[index]) {
+                throw new IllegalStateException("fixture helper write verification failed at " + hex(helperAddress + index * 4));
+            }
+        }
+        RuntimeContext.removeCodeBlocks(helperAddress, code.length * 4);
+        helperCodeCacheJson = "{\"api\":\"pinned RuntimeContext.removeCodeBlocks\",\"range_start\":" + json(hex(helperAddress))
+            + ",\"range_size\":" + json(hex(code.length * 4)) + ",\"write_readback_verified\":true"
+            + ",\"source_limit\":\"removes overlapping codeBlocks entries but does not clear fastExecutableLookup\"}";
+        helperInstructionPolicyJson = "{\"source\":\"CompilerContext.optimizeSequence\",\"effect\":\"skipped only for code blocks overlapping the generated helper or original Registry PRX text\"}";
+        String helperHash = helperSha256(code);
+
+        int childId = Modules.ThreadManForUserModule.sceKernelCreateThread(
+            "registry-vsh-reference", helperAddress, 0x10, 0x8000,
+            SceKernelThreadInfo.PSP_THREAD_ATTR_VSH, 0);
+        if (childId <= 0) throw new IllegalStateException("sceKernelCreateThread failed: " + hex(childId));
+        fixtureThreadUid = childId;
+        int sleepResult = Modules.ThreadManForUserModule.sceKernelSleepThread();
+        int afterSleepUid = Modules.ThreadManForUserModule.getCurrentThreadID();
+        if (sleepResult != 0 || !blockedPriorThread.isWaiting() || afterSleepUid == priorThreadId) {
+            throw new IllegalStateException("public sceKernelSleepThread did not leave the prior loader thread blocked: result="
+                + hex(sleepResult) + " status=" + hex(blockedPriorThread.status) + " current=" + hex(afterSleepUid));
+        }
+        int startResult = Modules.ThreadManForUserModule.sceKernelStartThread(childId, 0, TPointer.NULL);
+        if (startResult != 0) throw new IllegalStateException("sceKernelStartThread failed: " + hex(startResult));
+        fixtureThread = Modules.ThreadManForUserModule.getCurrentThread();
+        if (fixtureThread == null || fixtureThread.uid != childId) {
+            throw new IllegalStateException("ThreadMan did not naturally schedule the VSH fixture child after start");
+        }
+        if (fixtureThread.attr != SceKernelThreadInfo.PSP_THREAD_ATTR_VSH
+                || !fixtureThread.isUserMode() || fixtureThread.cpuContext._k1 != 0x00100000
+                || fixtureThread.cpuContext._gp != registryModule.gp_value
+                || !userRam(fixtureThread.getStackAddr(), fixtureThread.stackSize)) {
+            throw new IllegalStateException("scheduled VSH fixture child does not match the pinned user-thread role, GP, K1, and stack contract");
+        }
+        threadJson = "{\"created_by\":\"ThreadManForUser.sceKernelCreateThread\",\"started_by\":\"ThreadManForUser.sceKernelStartThread\""
+            + ",\"prior_thread_uid\":" + json(hex(priorThreadId)) + ",\"prior_priority\":" + priorPriority
+            + ",\"prior_status_after_sleep\":" + json(hex(blockedPriorThread.status))
+            + ",\"prior_wait_type_after_sleep\":" + json(hex(blockedPriorThread.waitType))
+            + ",\"prior_sleep_result\":" + json(hex(sleepResult)) + ",\"current_uid_after_parent_sleep\":" + json(hex(afterSleepUid))
+            + ",\"uid\":" + json(hex(childId)) + ",\"current_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID()))
+            + ",\"priority\":" + fixtureThread.currentPriority + ",\"attr\":" + json(hex(fixtureThread.attr))
+            + ",\"user_mode\":" + fixtureThread.isUserMode() + ",\"entry\":" + json(hex(helperAddress))
+            + ",\"gp\":" + json(hex(fixtureThread.cpuContext._gp)) + ",\"k1\":" + json(hex(fixtureThread.cpuContext._k1))
+            + ",\"thread_context_sp\":" + json(hex(fixtureThread.cpuContext._sp))
+            + ",\"stack_start\":" + json(hex(fixtureThread.getStackAddr())) + ",\"stack_size\":" + json(hex(fixtureThread.stackSize))
+            + ",\"created_with_user_mem_uid\":" + json(hex(memoryUid)) + ",\"helper_start\":" + json(hex(helperAddress))
+            + ",\"helper_size\":" + json(hex(helperSize)) + ",\"helper_sha256\":" + json(helperHash)
+            + ",\"helper_terminal_pc\":" + json(hex(helperTerminalPc)) + "}";
+
+        clockBeforeMicros = Emulator.getClock().microTime();
+        clockEvents.add("{\"phase\":\"before_emulator_run\",\"paused\":" + Emulator.getClock().isPaused()
+            + ",\"microtime\":" + clockBeforeMicros + ",\"current_uid\":"
+            + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}");
+        scheduledStartNanos = System.nanoTime();
+        scheduledFixtureRunning = true;
+        Thread watchdog = new Thread(new Runnable() {
+            @Override public void run() {
+                try { Thread.sleep(20000); }
+                catch (InterruptedException ignored) { return; }
+                if (!scheduledFixtureFinished) failScheduled("20-second bounded RuntimeThread/scheduler fixture deadline expired");
+            }
+        }, "Registry-fixture-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+        // Start Jpcsp's normal scheduler/runtime path only after the loader PSP
+        // thread is asleep and the isolated VSH child is the sole non-idle PSP
+        // thread eligible to run.
+        Emulator.getInstance().RunEmu();
+    }
+
+    private static void finishScheduledOperation() {
+        if (scheduledFixtureFinished) return;
+        int sp = Emulator.getProcessor().cpu._sp;
+        int moduleResult = Memory.getInstance().read32(sp + helperModuleStartResultOffset);
+        int openResult = Memory.getInstance().read32(sp + helperOpenResultOffset);
+        int handle = Memory.getInstance().read32(sp + helperHandleOffset);
+        int closeResult = Memory.getInstance().read32(sp + helperCloseResultOffset);
+        boolean openCalled = openResult != helperNoResult;
+        boolean closeCalled = closeResult != helperNoResult;
+        boolean outputWritten = handle != HANDLE_OUTPUT_SENTINEL;
+        boolean operationComplete = moduleResult == 0 && openCalled && openResult == 0
+            && outputWritten && closeCalled && closeResult == 0;
+        status = operationComplete ? "complete" : "error";
+        if (!operationComplete) {
+            error = openCalled && openResult == 0 && !outputWritten
+                ? "original sceRegOpenRegistry returned success without changing the output word; Close was skipped because no numeric handle was returned"
+                : "original Registry helper reached its terminal fence without a complete module_start/Open/Close sequence";
+        }
+        callJson.add("{\"case\":\"original.module_start\",\"entry\":" + json(hex(registryModule.module_start_func))
+            + ",\"result\":" + json(hex(moduleResult)) + "}");
+        callJson.add("{\"case\":\"original.sceRegOpenRegistry.empty_root_mode2\",\"entry\":" + json(hex(exportAddress(OPEN_NID)))
+            + ",\"param\":" + json(hex(sp + helperParamOffset)) + ",\"mode\":2,\"output\":" + json(hex(sp + helperOutputOffset))
+            + ",\"result\":" + (openCalled ? json(hex(openResult)) : "null")
+            + ",\"output_word_before\":" + json(hex(HANDLE_OUTPUT_SENTINEL))
+            + ",\"output_word_after\":" + (openCalled ? json(hex(handle)) : "null")
+            + ",\"output_written\":" + (openCalled && outputWritten)
+            + ",\"handle\":" + (openCalled && outputWritten ? json(hex(handle)) : "null") + "}");
+        if (closeCalled) callJson.add("{\"case\":\"original.sceRegCloseRegistry\",\"entry\":"
+            + json(hex(exportAddress(CLOSE_NID))) + ",\"handle\":" + json(hex(handle)) + ",\"result\":" + json(hex(closeResult)) + "}");
+        callJson.add("{\"case\":\"registry_operation_summary\",\"module_start_result\":" + json(hex(moduleResult))
+            + ",\"open_result\":" + (openCalled ? json(hex(openResult)) : "null")
+            + ",\"handle_output_written\":" + (openCalled && outputWritten)
+            + ",\"handle\":" + (openCalled && outputWritten ? json(hex(handle)) : "null")
+            + ",\"close_result\":" + (closeCalled ? json(hex(closeResult)) : "null")
+            + ",\"registry_mutex_uid\":" + json(hex(registryMutexUid))
+            + ",\"registered_import_cleanup_result\":null"
+            + ",\"cleanup_skipped_reason\":\"original Registry module_stop export is absent; provider-domain cleanup is process-scoped\""
+            + ",\"operation_failure\":" + json(error) + "}");
+        clockEvents.add("{\"phase\":\"fixture_terminal\",\"paused\":" + Emulator.getClock().isPaused()
+            + ",\"microtime\":" + Emulator.getClock().microTime() + ",\"elapsed_micros\":"
+            + ((System.nanoTime() - scheduledStartNanos) / 1000L) + ",\"current_uid\":"
+            + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}");
+        scheduledFixtureFinished = true;
+        updateGraphicsJson();
+        writeReport();
+        System.exit(operationComplete ? 0 : 2);
+    }
+
+    private static synchronized void failScheduled(String reason) {
+        if (scheduledFixtureFinished) return;
+        scheduledFixtureFinished = true;
+        status = "error";
+        error = reason;
+        callJson.add("{\"case\":\"scheduled_fixture_rejected\",\"reason\":" + json(reason)
+            + ",\"current_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID()))
+            + ",\"cpu\":" + cpuStateJson(Emulator.getProcessor().cpu) + "}");
+        writeReport();
+        System.exit(2);
+    }
+
+    private static int exportAddress(int nid) {
+        for (String value : exportJson) {
+            if (value.contains(json(hex(nid)))) {
+                int marker = value.indexOf("\"address\":");
+                if (marker >= 0) {
+                    int begin = value.indexOf('"', marker + 10) + 1;
+                    int end = value.indexOf('"', begin);
+                    return (int) Long.parseLong(value.substring(begin + 2, end), 16);
+                }
+            }
+        }
+        throw new IllegalStateException("Registry export address was not recorded for " + hex(nid));
+    }
+
+    private static void runHandoffNegativeFixture() throws Exception {
         File loaded = new File(registryModule.pspfilename);
         String inputSha = sha256(loaded);
         if (!inputSha.equalsIgnoreCase(EXPECTED_SHA)) throw new IllegalStateException("loaded Registry PRX hash mismatch: " + inputSha);
@@ -534,7 +1575,8 @@ public final class RegistrySubsystemReference {
             throw new IllegalStateException("scheduled Registry caller stack frame below SP is outside PSP user RAM");
         }
         int param = (initialSp - 0x300) & ~0xF;
-        int output = param + 0x120;
+        // The reached VSH request places its writable handle word at RegParam + 0x124.
+        int output = param + 0x124;
         int stackStart = child.getStackAddr();
         long stackEnd = (long) stackStart + child.stackSize;
         if (!userRam(param, PARAM_SIZE) || !userRam(output, 4) || (param & 3) != 0 || param < stackStart || (long) output + 4 > stackEnd) {
@@ -546,7 +1588,7 @@ public final class RegistrySubsystemReference {
         request[264] = 1;
         request[268] = 1;
         writeBytes(param, request);
-        writeWord(output, 0);
+        writeWord(output, HANDLE_OUTPUT_SENTINEL);
 
         int moduleStartResult = Integer.MIN_VALUE;
         int openResult = Integer.MIN_VALUE;
@@ -559,10 +1601,11 @@ public final class RegistrySubsystemReference {
         try {
             try {
                 moduleStartResult = callExport("original.module_start", threadEntry);
+                moduleStartStateJson = registryInitState("after_module_start");
                 if (moduleStartResult == 0) {
-                    openResult = callExport("original.sceRegOpenRegistry.empty_root_read_only", openEntry, param, 2, output);
+                    openResult = callExport("original.sceRegOpenRegistry.empty_root_mode2", openEntry, param, 2, output);
                     handle = Memory.getInstance().read32(output);
-                    if (openResult == 0 && handle > 0) closeResult = callExport("original.sceRegCloseRegistry", closeEntry, handle);
+                    if (openResult == 0 && handle != HANDLE_OUTPUT_SENTINEL) closeResult = callExport("original.sceRegCloseRegistry", closeEntry, handle);
                 }
             } catch (Throwable failure) {
                 operationFailure = failure.toString();
@@ -609,7 +1652,7 @@ public final class RegistrySubsystemReference {
             }
         }
         boolean completedCall = moduleStartResult == 0 && openResult != Integer.MIN_VALUE;
-        boolean clean = cleanupResult == 0 && (openResult != 0 || (handle > 0 && closeResult == 0));
+        boolean clean = cleanupResult == 0 && (openResult != 0 || (handle != HANDLE_OUTPUT_SENTINEL && closeResult == 0));
         status = completedCall && clean && operationFailure == null ? "complete" : "error";
         if (operationFailure != null) error = operationFailure;
         callJson.add("{\"case\":\"registry_operation_summary\",\"module_start_result\":" + json(hex(moduleStartResult))
@@ -637,14 +1680,25 @@ public final class RegistrySubsystemReference {
             File target = new File(OUTPUT);
             target.getParentFile().mkdirs();
             PrintWriter writer = new PrintWriter(target, "UTF-8");
-            writer.println("{\"schema\":\"psprecomp.registry.subsystem-reference.v1\",\"execution\":\"original-registry-prx+explicit-jpcsp-hle-dependency-bridge\"");
+            String execution = "scheduled".equals(MODE)
+                ? "original-registry-prx-on-pinned-jpcsp-runtime-thread+exact-hle-import-dependencies"
+                : "original-registry-prx-interpreted-with-guarded-compiled-hle-import-bridges";
+            writer.println("{\"schema\":\"psprecomp.registry.subsystem-reference.v1\",\"execution\":" + json(execution));
             writer.println(",\"qualification\":\"Registry LLE with HLE dependencies; not original ThreadMan or LLE boot qualification\"");
             writer.println(",\"status\":" + json(status) + ",\"error\":" + json(error));
             writer.println(",\"dependency_failure_trace\":" + json(dependencyFailureTrace));
-            writer.println(",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson);
+            writer.println(",\"mode\":" + json(MODE) + ",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson
+                + ",\"runtime_thread\":" + runtimeThreadJson + ",\"helper_code_cache\":" + helperCodeCacheJson
+                + ",\"helper_instruction_policy\":" + helperInstructionPolicyJson
+                + ",\"module_start_state\":" + moduleStartStateJson + ",\"open_state\":" + openStateJson);
             writer.println(",\"original_exports\":[" + join(exportJson) + "],\"imports\":[" + join(importJson) + "],\"provider_calls\":[" + join(providerJson) + "]");
             writer.println(",\"registry_calls\":[" + join(callJson) + "],\"instruction_pages\":{" + pageJson() + "}");
-            writer.println(",\"last_instructions\":[" + ringJson() + "]}");
+            writer.println(",\"scheduled_guest_instructions\":" + scheduledInstructionCount
+                + ",\"clock_events\":[" + join(clockEvents) + "],\"graphics\":" + graphicsJson
+                + ",\"compiler_fallbacks\":[" + join(compilerFallbackJson) + "]"
+                + ",\"helper_instructions\":[" + join(new ArrayList<String>(helperInstructionEvidence.values())) + "]"
+                + ",\"original_export_traces\":[" + join(originalExportTraces) + "]"
+                + ",\"last_instructions\":[" + ringJson() + "]}");
             writer.close();
         } catch (Exception writeError) {
             error = "report_write: " + writeError.toString();
@@ -659,6 +1713,10 @@ public final class RegistrySubsystemReference {
         error = "smoke \"quoted\" value";
         moduleJson = "{\"name\":" + json("serializer \"smoke\"") + "}";
         threadJson = "{\"uid\":\"0x00000001\"}";
+        providerEnter(0, null);
+        providerReturn(0, null, 0);
+        afterSyscallResume(0, null);
+        recordDeclaredSyscallOutcome(0, 0, null, 0);
         importJson.add("{\"library\":\"ThreadManForKernel\",\"nid\":\"0x12345678\"}");
         providerJson.add("{\"phase\":\"return\",\"result\":\"0x00000000\"}");
         callJson.add("{\"case\":\"smoke\",\"result\":\"0x00000000\"}");
@@ -675,13 +1733,20 @@ public final class RegistrySubsystemReference {
                 + ",\"text_start\":" + json(hex(registryModule.text_addr)) + ",\"text_size\":" + json(hex(registryModule.text_size))
                 + ",\"module_start\":" + json(hex(registryModule.module_start_func)) + ",\"module_stop\":" + json(hex(registryModule.module_stop_func))
                 + ",\"gp\":" + json(hex(registryModule.gp_value)) + "}";
-            runFixture();
+            if ("handoff-safe-negative".equals(MODE)) {
+                runHandoffNegativeFixture();
+                writeReport();
+                System.exit("complete".equals(status) ? 0 : 2);
+                return;
+            }
+            if (!"scheduled".equals(MODE)) throw new IllegalArgumentException("unknown Registry fixture mode: " + MODE);
+            runScheduledFixtureSetup();
+            return;
         } catch (Throwable failure) {
             error = failure.toString();
             status = "error";
-        } finally {
             writeReport();
-            System.exit("complete".equals(status) ? 0 : 2);
+            System.exit(2);
         }
     }
 }

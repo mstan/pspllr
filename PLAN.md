@@ -262,7 +262,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Killzone D3D12 candidate | `beads-tud.30.13` | Root verified ten pinned upstream files and compiled the genuine vertex-capture source plus interface probe; no adapter/link/device execution | Explicit state/vertex/VRAM bridge, matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | PAF/common-util/VSH initializers return zero on shared Kernel; six profile calls match twice; explicit registry stop; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; bounded original Registry Open/Close completes twice; native Registry pair and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain is not a whole-frame or process CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -328,11 +328,15 @@ benefit, then the reached Registry scheduling boundary. Preserve the completed
 exploratory route and the interrupted route's raw records; neither closes a
 five-minute gameplay acceptance gate.
 
-Bounded follow-up: original Registry initialization completes with declared HLE
-providers; Open stops at a guarded I/O scheduling handoff with no API result
-([receipt](docs/reference-results/REGISTRY-FRONTIER-20261023.json)). Resume its
-child via supported scheduler/event integration rather than copying CPU state
-across threads. The separate GE comparison now matches sprite/clear/stride-16/textured-sprite
+Bounded follow-up: the scheduled original Registry subsystem now completes
+initialization, empty-root mode-2 Open and Close in two fresh runs
+([receipt](docs/reference-results/REGISTRY-SUBSYSTEM-REFERENCE-20261023.json)).
+Open writes valid numeric handle `0`; Close(0) succeeds. The normal reference
+scheduler resumes the caller after I/O; no CPU snapshot is copied across threads.
+The original handoff rejection and an authored helper-word corruption are both
+caught. Extend only reached handle/error cases, then adapt Registry donor code
+into the actual Kernel dispatcher and compare it; no native Registry pair yet.
+The separate GE comparison now matches sprite/clear/stride-16/textured-sprite
 packets on retained and candidate software renderers. Its 1,344-case pixel
 corpus and short single-thread benchmark avoid replaying the opening movie for
 each renderer iteration. Keep packet/corpus checks separate from product playtest
@@ -349,8 +353,9 @@ guest instruction: its syscall exports need an explicit caller/privilege
 boundary. The runner now reports those actual function-link errors instead of
 masking them with the uncommitted-variable count. Resolved provider calls are
 already patched into staged bytes; absence of capsule export records is not
-a missing linker feature. Retain the strict syscall-table guard while building
-and comparing a native callable-provider boundary
+a missing linker feature. Retain that strict guard. Prefer the reached matched
+native HLE Registry family now that its bounded original reference runs; an
+original-provider callable boundary remains optional and is not an HLE prerequisite
 ([receipt](docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json)).
 The [Killzone compile experiment](docs/reference-results/KILLZONE-D3D12-COMPILE-20261023.json)
 establishes two object builds only; its interface needs an explicit bridge and
