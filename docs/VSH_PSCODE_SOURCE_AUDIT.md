@@ -19,6 +19,13 @@ The pinned HLE bridge is an unimplemented success stub. Its Chkreg returns a
 constant Europe code; IDStorage synthesizes leaf `0x100`. Its semaphore wrapper
 does call crypto, but discards that result and returns success. Those paths do
 not qualify the original provider's output, verification errors or lifecycle.
+The follow-up [crypto-source check](reference-results/VSH-CERTIFICATE-REFERENCE-GAP-20261023.json)
+also finds that both pinned crypto routes lack certificate verification:
+`jpcsp.crypto.KIRK` returns zero directly for command `0x12`, while
+`libkirk.KirkEngine.kirk_CMD18` checks only the `0xB8` input size before
+returning success with an explicit unimplemented marker. Propagating the
+semaphore wrapper's crypto result alone would therefore not repair the
+positive reference. No crypto code or identity data was imported or changed.
 The [structured audit](reference-results/VSH-PSCODE-SOURCE-AUDIT-20261023.json)
 pins the inputs, source files, independent checks and existing caller report.
 This is source inspection, not instruction execution or a newly matched API.
@@ -30,3 +37,10 @@ scheduled instruction reference when those inputs are available. This audit
 searched only the existing input manifest; it does not assert that usable
 records are absent elsewhere. Work continues without PSP hardware, and full
 game playtests remain suspended.
+
+Under the owner's October 23 XMB-only focus, first execute the original
+permission and missing-leaf error paths with explicit provider inputs. Keep
+certificate-success behavior separate until its provider is qualified. An
+error-path comparison does not qualify a successful device identity or a full
+VSH boot. GoW and all renderer experiments are parked at the
+[focus checkpoint](reference-results/NATIVE-XMB-FOCUS-20261023.json).

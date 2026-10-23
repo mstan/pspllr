@@ -1,0 +1,32 @@
+{
+  "schema": "psprecomp.vsh-certificate-reference-gap.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issue": "beads-tud.30.15",
+  "pinned_reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+  "evidence": "local pinned source inspection; no instruction/device execution",
+  "files": {
+    "java_crypto": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\crypto\\KIRK.java",
+      "sha256": "3dbeb974bf4e5816ddfc58e6941c94d9d76637434abc268f607e7dc19d6cdf44"
+    },
+    "libkirk": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\libkirk\\KirkEngine.java",
+      "sha256": "b897a73e32da8f8778d573de2dbbeb91bcf6327c51e74d7f480f282d9b35c410"
+    },
+    "wrapper": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\HLE\\modules\\semaphore.java",
+      "sha256": "d9e73d12617e323777db06e4590d8b0d54921bf99fe70eebc802c26bb37c7553"
+    }
+  },
+  "checked": {
+    "java_crypto_command_0x12_returns_zero_without_verification": true,
+    "libkirk_cmd18_only_size_gate_then_unimplemented_success": true,
+    "semaphore_wrapper_discards_crypto_result": true
+  },
+  "conclusion": "Neither existing crypto route is a positive certificate-verification oracle. Wrapper result propagation alone is insufficient.",
+  "next_scope": "Original bridge/Chkreg permission and missing-leaf error paths with explicit provider inputs; success remains unqualified.",
+  "source_or_identity_bytes_copied": false,
+  "hardware_game_gpu_or_crypto_executed": false,
+  "native_xmb_frame_claimed": false
+}
