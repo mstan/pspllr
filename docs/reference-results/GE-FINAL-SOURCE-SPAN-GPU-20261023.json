@@ -1,0 +1,81 @@
+{
+  "schema": "psprecomp.ge-final-source-span-integration.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "bounded_vulkan_source_and_destination_matched_twice",
+  "source": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_source_span.py",
+    "sha256": "0d429108bd72ff9f8e03a428c19d8cfe51cac01e2c6baa19727f0084d6f880f0"
+  },
+  "base_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+    "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+  },
+  "root_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-source-span-20261023\\root-build-01\\receipt.json",
+    "sha256": "f2f0942c967085ee664fb1d780e4442e3bef5b5e382839fd1669c936f6891ba7"
+  },
+  "worker_build_before_root_validator_tightening": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-source-span-20261023\\build-root-04\\receipt.json",
+    "sha256": "22508b9689489c69afb35a1f1a24e86fc90232cb439d10300587377ac5b0cfe3"
+  },
+  "runs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-source-span-20261023\\root-run-01\\source-span-run-receipt.json",
+      "sha256": "91b0c4f7f3f2d39f46eb62306754d6c63c1b685cdf496e60cb9de9d17fc554b1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-source-span-20261023\\root-run-02\\source-span-run-receipt.json",
+      "sha256": "c91d44c9c4b2b8924fbbeec42766355e3763e5b90cc3cbe598e7a994b66fb37a"
+    }
+  ],
+  "root_adversarial_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-source-span-20261023\\root-review-01\\review.json",
+    "sha256": "4ee16780856eabfaad2c62ba60d3e1b39bc40b251e6cbb818b4652093db8c9d3"
+  },
+  "scope": {
+    "boundary": "two synchronous GE lists around partial CPU write notification and textured read, with final explicit readback",
+    "source_bytes_per_run": 1048576,
+    "destination_bytes_per_run": 1048576,
+    "retained_link_input_paths_and_hashes": 133,
+    "direct_link_inputs": 134,
+    "rebuilt_partial_adapter_objects": 1,
+    "intermediate_readbacks_added": 0,
+    "packet_or_cpu_write_changes": 0,
+    "queue_callback_qualification": false,
+    "full_game_started": false,
+    "psp_hardware_used": false,
+    "performance_qualified": false
+  },
+  "final_source_sha256": "c791869a532643ea4bdc2f3b678afe67f3fcba6443b9547634daf7f6a179adde",
+  "final_destination_sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+  "root_review_changes": [
+    "Run validator now requires the known frozen base and source inputs, rather than only a self-declared hash.",
+    "Run validator verifies exact two-edit adapter derivation and actual link-response path set.",
+    "Frozen image/reference identities cannot change; duplicate span names reject; comparison success requires a boolean true."
+  ],
+  "rejections": {
+    "receipt_and_derivation_cases": 8,
+    "actual_source_byte_offsets": [
+      0,
+      4104,
+      65536,
+      1048575
+    ],
+    "source_truncation_and_append": true,
+    "public_compare_exit": 1,
+    "public_compare_mutated_source_offset": 65536,
+    "public_compare_unchanged_destination_match": true
+  },
+  "limitations": [
+    "Only the exercised partial-write sequence and final full spans are compared; no unperturbed intermediate source snapshot was added.",
+    "The independent software reference suppresses callback bodies; native enqueue is synchronous. This does not qualify asynchronous queue or callback order.",
+    "General GE, other formats/scales/content, runtime backend selection, movie/Attica and original-cadence product performance remain open.",
+    "No game launch or PSP hardware. Full game playtests remain owner-suspended.",
+    "The packet link retains existing library flags; its133 unchanged direct-input hashes are not a transitive static-library dependency audit."
+  ]
+}

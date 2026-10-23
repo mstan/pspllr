@@ -1,0 +1,88 @@
+{
+  "schema": "psprecomp.gow.gpu-renderer-build-integration.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "build_review_passed_game_never_executed",
+  "source": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_renderer_candidate.py",
+    "sha256": "dd3dd23b6bbb290f06e00dc6cf5fddb39faa9dca24dbdf0acc89781e461fb46b"
+  },
+  "qualified_patch_source": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_through_rect.py",
+    "sha256": "da224e6de59384c04eb91778ed19b26c2e8f1693c06729b4406a525cbc6b825c"
+  },
+  "donor_commit": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "worker_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-renderer-game-candidate-20261023\\candidate-06\\receipt.json",
+    "sha256": "a7e2e4ca295c8f4d844ee4564e512307a81cc2929512897554bb86961c502844"
+  },
+  "root_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-renderer-game-candidate-20261023\\root-01\\receipt.json",
+    "sha256": "29b1378626c08ecf93bdc1a0ccf8266aad1b5651eb48a853f9e38d5422b12e8c"
+  },
+  "root_adversarial_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-renderer-game-candidate-20261023\\root-review-01.json",
+    "sha256": "f909b87df033ae46e6d647678a5905c4cfc52ddbb937b84a2ff64c03f83af882"
+  },
+  "functional_source_equivalence": {
+    "comparisons": {
+      "eligibility_dimension_and_linear_group_block_byte_identical": true,
+      "extended_vertex_header_byte_identical": true,
+      "generated_hlsl_byte_identical": true,
+      "gpu_vertex_zero_initializes_extended_fields_before_writes": true,
+      "packet_contract_symbols_absent_from_game_gpu_source": true,
+      "rectangle_metadata_block_byte_identical": true
+    },
+    "difference": "packet-only rect counter declaration/call is removed from GAME; packet contract guards and fixture sources are not linked into GAME",
+    "game_functional_blocks": {
+      "eligibility_grouping_sha256": "ce07d17c6da5c2769b6aa582febb1a3ddc2b0d42a80182a7ec6188f9be7fc218",
+      "header_sha256": "07266a71f6bb44af599c658746f4f6f33009b87cfa6816baef55e44b3d7006c9",
+      "hlsl_sha256": "565b65931d0c517d4df6369a36f3b72eee3e6bbb85b00c695485add2b92243a3",
+      "rectangle_metadata_sha256": "1bb6d12d42154f56d913eaac66599ae77d1875193d45555d3f61eb7b74bd99e8"
+    },
+    "packet_functional_blocks": {
+      "eligibility_grouping_sha256": "ce07d17c6da5c2769b6aa582febb1a3ddc2b0d42a80182a7ec6188f9be7fc218",
+      "header_sha256": "07266a71f6bb44af599c658746f4f6f33009b87cfa6816baef55e44b3d7006c9",
+      "hlsl_sha256": "565b65931d0c517d4df6369a36f3b72eee3e6bbb85b00c695485add2b92243a3",
+      "rectangle_metadata_sha256": "1bb6d12d42154f56d913eaac66599ae77d1875193d45555d3f61eb7b74bd99e8"
+    },
+    "schema": "psprecomp.gow.through-rect-functional-source-equivalence.v1"
+  },
+  "link_scope": {
+    "direct_inputs": 132,
+    "unchanged_from_corrected_base": 130,
+    "renderer_objects_rebuilt": [
+      "rt_gesoft",
+      "rt_gpu"
+    ],
+    "aot_objects_retained": 107,
+    "game_main_core_retained": true,
+    "corrected_profile_and_coroutine_retained": true,
+    "explicit_library_arguments_resolved_and_hashed": 33,
+    "historical_archive_byte_identity_established": false,
+    "transitive_link_dependencies_qualified": false
+  },
+  "compiled_shader_formats": [
+    "SPIR-V vertex",
+    "SPIR-V fragment",
+    "DXIL vertex",
+    "DXIL fragment"
+  ],
+  "execution": {
+    "game_launched": false,
+    "gpu_device_initialized": false,
+    "runtime_selection_qualified": false,
+    "performance_qualified": false
+  },
+  "limits": [
+    "The previous portable/optimized software candidate remains unchanged in its separate output; its pixel-kernel optimization is not carried into this derivation from unmodified donor sources.",
+    "Functional patch equivalence is bounded: general GE, target ownership, callbacks, movie/Attica and original cadence still require comparison.",
+    "Inherited startup renderer choices remain; GPU is not established as default or adopted.",
+    "No PSP hardware used. Full game playtests remain owner-suspended.",
+    "Local generated binaries/content are not distributed by this source commit. GPL donor attribution/source obligations remain applicable on distribution."
+  ]
+}

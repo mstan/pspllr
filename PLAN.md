@@ -389,17 +389,21 @@ sampler/dimension-fallback rejection builds. It keeps130 link inputs unchanged
 and rebuilds four; the portable renderer remains available. Broader ownership,
 movie/Attica regression and measured benefit remain open. Do not launch a new
 gameplay route while the owner hold remains in effect. The owner permits existing C: driver caches; generated test data remains
-onG:. Full source-span ownership, asynchronous queues and callback lifetime
-remain separate gaps. Full game playtests remain owner-suspended.
+onG:. The [final source-span extension](docs/GE_THROUGH_RECT_RESULTS.md#final-full-source-comparison)
+now matches the complete1MiB source and1MiB destination twice after the existing
+readback, without changing the CPU-write sequence. Broader ownership cases,
+asynchronous queues and callback lifetime remain gaps. Full game playtests
+remain owner-suspended.
 
-Prepare a separate build-selected game renderer candidate using the qualified
-rectangle transform, preserving the actual game entry, coroutine fixes and
-immutable AOT/Kernel inputs. Build/link review is allowed; do not execute this
-game candidate during the hold. The next bounded packet extension compares the
-complete source span at the existing final readback boundary. Do not add an
-intermediate readback before the CPU patch: that would alter ownership and
-could hide the coherence behavior under test. Queue/callback order stays a
-separate gap. The [PSCode source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md) records
+The [separate game renderer candidate](docs/GOW_GPU_RENDERER_BUILD_RESULTS.md)
+now builds and passes root link/source review:130/132 corrected-base direct
+inputs retained, both vertex ABI consumers rebuilt, actual main/core and107AOT
+objects preserved. Named libraries are now hashed, without a historical identity
+claim. It remains unexecuted; do not launch it during the hold. The complete source and destination spans now pass
+two bounded comparisons at the existing final readback boundary. Keep the
+no-intermediate-readback sequence: an extra readback before the CPU patch
+would alter ownership and could hide coherence defects. Broader ownership and
+queue/callback order stay separate gaps. The [PSCode source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md) records
 why the current XMB provider cannot yet be admitted from the catalogued inputs;
 do not replace it with an unverified identity constant to move the frontier.
 

@@ -77,8 +77,44 @@ corresponding frozen independent reference under
 `G:\Temp\Codex\psprecomp\gpu-review-20261023\reference-runs\uv025-all\receipt.json`
 or `uv075-all\receipt.json`.
 
-Coverage remains limited to these zero-offset, scale1 packets. Full native
-source spans, asynchronous ownership, callback/queue lifetime, general GE,
+Coverage remains limited to these zero-offset, scale1 packets. Broader
+ownership, callback/queue lifetime, general GE,
 movie/Attica regression and original-cadence performance remain open. Packet
 startup timings cannot establish game CPU use or fresh-frame speed. The working
 portable renderer remains available and unchanged.
+
+## Final full source comparison
+
+The [source-span extension](../tools/gow_native/gpu_source_span.py) now compares
+the complete 1 MiB final source as well as the 1 MiB destination in the partial
+CPU-write RTT case. Both match the independent software reference in two fresh,
+muted Vulkan runs. This checks every byte at the final boundary instead of
+relying on 64 sampled source words and native guard predicates.
+
+It adds serialization only after the two existing final sync calls. There is
+no extra readback before the CPU patch, and no packet, CPU-write notification
+or ordering change. An intermediate readback would drain GPU work and could
+hide the coherence behavior being tested. The build replaces only the partial
+adapter object, retaining 133 of 134 direct input paths/hashes, including the
+authenticated bounded main/core. The actual game candidate remains unlaunched.
+
+Root tightened the runtime validator to require the known frozen base, exact
+two-edit adapter derivation and actual response input set. Eight malformed
+receipt/source cases reject before process creation. Four source-byte
+mutations and truncation/append cases reject; the public offline command exits
+1 for a source corruption at byte 65,536 while the unchanged destination
+matches. The [structured receipt](reference-results/GE-FINAL-SOURCE-SPAN-GPU-20261023.json)
+pins both runs, raw spans, build and independent review. This does not qualify
+asynchronous queues, callback delivery, other ownership sequences or game
+performance. No PSP hardware was used.
+
+Reuse the same `$py` and G: temporary environment above. These are separate
+build and bounded packet commands; each output must be fresh:
+
+```powershell
+& $py -X utf8 -B tools/gow_native/gpu_source_span.py build `
+  --output 'G:\Temp\Codex\psprecomp\gpu-source-span-20261023\repro-build-01'
+& $py -X utf8 -B tools/gow_native/gpu_source_span.py run `
+  --build-receipt 'G:\Temp\Codex\psprecomp\gpu-source-span-20261023\repro-build-01\receipt.json' `
+  --output 'G:\Temp\Codex\psprecomp\gpu-source-span-20261023\repro-run-01'
+```
