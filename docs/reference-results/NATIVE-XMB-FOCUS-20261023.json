@@ -1,0 +1,101 @@
+{
+  "schema": "psprecomp.native-focus-checkpoint.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "branch": "strategy/native-services-20261020",
+  "last_reviewed_pushed_commit": "2abcf54",
+  "owner_direction": "Serial XMB-only work; GoW paused; no subagents, hardware or game playtests.",
+  "xmb": {
+    "issue": "beads-tud.30.15",
+    "last_instruction_fetches": 8871,
+    "pc": "0x08843a18",
+    "import": "sceVshBridge::61001D64",
+    "frames": 0,
+    "audit": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\reference-results\\VSH-PSCODE-SOURCE-AUDIT-20261023.json",
+      "sha256": "7c63587bfe7e2924612e29856b38f141943ee8ffc63d1ab646c9e35b82b6b06e"
+    },
+    "positive_provider_contract_qualified": false
+  },
+  "parked_gow": {
+    "cpu_issue_resolved": false,
+    "game_renderer_candidate_executed": false,
+    "product_acceptance_complete": false,
+    "uncommitted_tools": [
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\ge_triangle_native.py",
+        "sha256": "adde244312b9fc110439ffd5ff67bc46f797530e4abcb926a9bf24dde3bd780e"
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\ge_triangles.py",
+        "sha256": "4b2c4baaad1cc46965ac5a55210a41d68630d76c5b6b58632ef37973fc4b8488"
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\coverage_reference.py",
+        "sha256": "acf939b6cadacb8b3b0ed1537cfa25cea421b3a511ea5947accdca6dbbbc852d"
+      },
+      {
+        "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\triangle_reference.py",
+        "sha256": "dafd3fa1bc52952f7a36eecfea88efdd34d06fc2bc77c1f875628a1bd2985a99"
+      }
+    ],
+    "private_receipts": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\reference-root-02\\receipt.json",
+        "sha256": "fe9d5bcd34dc6d49dfb20062135f4563948f54c6355cc84f102c85217a65d17b"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\run-root-01\\receipt.json",
+        "sha256": "801149a758cda679d62b28eb7dd1ef5bb44759912d38fafaf294254f46bd8128"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\coverage-reference-final-01\\receipt.json",
+        "sha256": "bd9708050b8a4f6c83040d9b716f6074c1fda1479a095706b012077dcbc74557"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\build-soft-final-01\\receipt.json",
+        "sha256": "31b3432a4268fe46a2786cdc724b2ad6ea7d72269f8b6bac5bee2c0cd672d68f"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\build-gpu-final-01\\receipt.json",
+        "sha256": "47984867266f1ab63b8b39d4c98b5902bf0758db9ba3dd5d30cd0726d608a9a6"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\coverage-soft-final-01\\receipt.json",
+        "sha256": "2c8e7b72f0afb12bef3ed675068cab00940a8a0cf6185b5edee1009819d8e8ba"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\coverage-gpu-final-01\\receipt.json",
+        "sha256": "552ba1688fa2de5f57c1c51e8dd297f5dad8f8804d2e91f2f2816f340e4ebd62"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\regress-final-01\\receipt.json",
+        "sha256": "f2a4fb29e064c2db263f1c871a442eab840d3e17a5c03e13b16899e3b8fbadd0"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-triangles-20261023\\regress-final-02\\receipt.json",
+        "sha256": "4fcc8d339960ff370649ee25dc4ac085cd2341ebf5726813a491594461349fd6"
+      }
+    ],
+    "scope": "Four bounded triangle coverage masks match CPU/GPU candidates; five legal retained GPU cases match twice. Legacy triangle disagreements and illegal stride2 diagnostic remain. No final source/receipt review or game integration completed."
+  },
+  "preserved_prior_wip": [
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\sysmem\\run_reference.py",
+      "sha256": "b6eee42938555582d2a563c1cec3e26311123cdb94d34f3f1871afaa1d3d1cea"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\threadman\\README.md",
+      "sha256": "5ff23b446e835994c5391e65566db540316b9629ce1a48010fed33854e7def3c"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\threadman\\creation_fixture.py",
+      "sha256": "a432b37a123641ec03acd5f5f2813c46f2a6578f359c021121ad8ad7f5a6f56a"
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\threadman\\vsh_creation_fixture.py",
+      "sha256": "c594fc0a491369c82ce3b0fadc8fbb6ec23e8ce5ac2e75e42ed38114051cda82"
+    }
+  ],
+  "not_a_product_gate_or_new_execution_plan": true
+}

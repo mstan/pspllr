@@ -325,6 +325,25 @@ routine prerequisite for source-backed functional API work.
 
 ## Next execution
 
+**Owner focus change (October 23): work serially on XMB only.** GoW work,
+including bounded renderer experiments, integration, CPU optimization and
+playtests, is paused at the [recorded checkpoint](docs/reference-results/NATIVE-XMB-FOCUS-20261023.json).
+Do not spawn or resume subagents. Continue without PSP hardware. Preserve the
+working game route, private receipts and unfinished source without promoting
+them. The earlier combined delivery goal remains unfinished; XMB is the sole
+active consumer and takes precedence over the numbered sequence below.
+
+Start at the reached `sceVshBridge::61001D64` dependency. Use the owned bridge
+and Chkreg routines to establish the eight-byte output, errors, certificate
+provider and module lifetime boundary. First exercise source-backed error and
+provider cases in the existing bounded instruction reference; determine which
+qualifying positive inputs are already available in the catalogued reference.
+Keep unknown certificate verification explicit. Do not copy an identity
+constant or turn failed verification into success to advance VSH. Then match
+the supported native boundary and rerun the genuine VSH consumer to expose the
+next reached dependency. The target remains a live, interactive genuine XMB;
+there is no native frame yet.
+
 **Owner restriction (October 22, still in effect after “Continue”):** full game
 playtests are suspended because of excessive host CPU usage. Continue bounded
 contract fixtures, source changes and offline evidence review. Do not launch
@@ -335,8 +354,8 @@ This limits that worker pool, not total process CPU, and has no game performance
 qualification yet. [Future route receipts](docs/reference-results/GOW-HOST-CPU-ACCOUNTING-20261023.json)
 record actual all-thread process CPU time and whole-host average utilization;
 existing GE wall time cannot establish the reported process CPU percentage.
-The accounting check launches only authored short Python children. Prioritize bounded GE comparison and measured pixel-kernel
-benefit, then the reached Registry scheduling boundary. Preserve the completed
+The accounting check launches only authored short Python children. This game
+performance work is now paused under the October 23 focus change. Preserve the completed
 exploratory route and the interrupted route's raw records; neither closes a
 five-minute gameplay acceptance gate.
 
@@ -403,7 +422,14 @@ claim. It remains unexecuted; do not launch it during the hold. The complete sou
 two bounded comparisons at the existing final readback boundary. Keep the
 no-intermediate-readback sequence: an extra readback before the CPU patch
 would alter ownership and could hide coherence defects. Broader ownership and
-queue/callback order stay separate gaps. The [PSCode source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md) records
+queue/callback order stay separate gaps. The unfinished triangle batch is
+parked: local CPU and Vulkan candidates match four bounded upstream coverage
+masks, while the legacy oracle's edge disagreements are retained. Five legal
+retained GPU cases pass twice; illegal stride-2 transfer remains diagnostic.
+The new tools are uncommitted and have not completed final source/receipt
+review, documentation or game integration. This is no full LLE, 3D, game or
+cadence qualification. Do not resume the batch during XMB-only work.
+The [PSCode source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md) records
 why the current XMB provider cannot yet be admitted from the catalogued inputs;
 do not replace it with an unverified identity constant to move the frontier.
 
