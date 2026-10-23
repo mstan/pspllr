@@ -140,9 +140,11 @@
       "docs/reference-results/REGISTRY-SUBSYSTEM-REFERENCE-20261023.json",
       "docs/reference-results/REGISTRY-NATIVE-CONTRACT-20261023.json",
       "docs/reference-results/REGISTRY-WORKER-CALLER-20261023.json",
-      "docs/reference-results/GOW-GPU-CONTRACT-BUILD-20261023.json"
+      "docs/reference-results/GOW-GPU-CONTRACT-BUILD-20261023.json",
+      "docs/reference-results/GE-RTT-REFERENCE-20261023.json"
     ],
     "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables. This optional original-provider route does not block a matched native HLE Registry family.",
-    "Registry_native_control": "Default Registry derivation remains byte-identical to retained family (kernel.hpp SHA53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3; kernel.cpp SHA8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae). Default control remains8650fetches and stops at Registry Open before a return. Under the separately selected worker-caller candidate, the genuine consumer gets Registry Open=0 and reaches the next unsupported /CONFIG/SYSTEM category import at8657 fetches. Raw reports vary in host time/subsequent arguments; no byte-identical replay claim. This does not qualify original ThreadMan or a rendered/navigable XMB."
+    "Registry_native_control": "Default Registry derivation remains byte-identical to retained family (kernel.hpp SHA53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3; kernel.cpp SHA8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae). Default control remains8650fetches and stops at Registry Open before a return. Under the separately selected worker-caller candidate, the genuine consumer gets Registry Open=0 and reaches the next unsupported /CONFIG/SYSTEM category import at8657 fetches. Raw reports vary in host time/subsequent arguments; no byte-identical replay claim. This does not qualify original ThreadMan or a rendered/navigable XMB.",
+    "cpu_write_rtt_reference": "Independent maintained software GE interprets two ordered lists with intervening CPU writes; five full1MiB snapshots and exact comparator corruption rejection. Shared authored packets, no nativeGPU comparison, hardware cache/coherence or asynchronous queue pass. CPU patch fully overwrites first draw colors; GPU-newer partial-preservation coverage remains open."
   }
 }

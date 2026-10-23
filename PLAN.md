@@ -355,6 +355,11 @@ packets on retained and candidate software renderers. Its 1,344-case pixel
 corpus and short single-thread benchmark avoid replaying the opening movie for
 each renderer iteration. Keep packet/corpus checks separate from product playtest
 acceptance and preserve the original renderer.
+The [ordered CPU-write/RTT software reference](docs/GE_RTT_REFERENCE_RESULTS.md)
+now runs independently and retains full target spans; its comparator rejects a
+one-byte corruption. No native GPU output has been compared. The CPU patch
+overwrites the first draw's colored pixels, so preservation of other GPU-newer
+colored data, asynchronous queues and GPU ownership remain separate gaps.
 
 The selected native host family also binds flash1 explicitly instead of aliasing
 disc data. Host mount checks reject the restored alias; the genuine provider

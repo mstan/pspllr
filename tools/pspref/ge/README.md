@@ -1,10 +1,10 @@
 # JPCSP software GE reference fixture
 
-This fixture runs tiny synthetic PSP GE packets through the pinned JPCSP list
-executor and its original software renderer. It records the fetched command
-order, list completion state, and resulting VRAM words or framebuffer region
-hash. The packets and vertices are generated inline; no firmware, GoW files,
-disc images, or other game data are used.
+The original `run_reference.py` fixture runs tiny synthetic PSP GE packets
+through the pinned JPCSP list executor and its original software renderer. It
+records the fetched command order, list completion state, and resulting VRAM
+words or framebuffer region hash. Its packets and vertices are generated
+inline; no firmware, GoW files, disc images, or other game data are used.
 
 The reference is pinned to JPCSP revision
 `cd20cf312b358b4260f26f6754f9c62926c70ba6`, source archive SHA-256
@@ -30,6 +30,42 @@ outside the pinned PSPSDK copy-image argument preconditions; it cannot establish
 a donor defect. The runner records exact command words and names, final list
 status, write counts, pixel samples, texture source/guard state, and hashes or
 copied words.
+
+The separate `GeRttContractFixture` and `run_rtt_reference.py` exercise a
+two-list CPU-write/render-to-texture sequence over disjoint 512x512-word
+(1 MiB) source and destination spans. The first list renders the source; after
+that list reaches FINISH/END, the fixture writes an 8x8 varied ABGR8888 region
+through ordinary ordered JPCSP `Memory.write32` calls. The second list samples
+that source as a nearest-filtered, non-swizzled texture and writes a 6x6 region
+to the destination. Both lists complete with status zero and set finished,
+ended, and done. The fixture retains initial and intermediate/full final source
+and destination dumps, the 36 destination texels and full-span guards. Root
+reproduction confirmed that all five 1 MiB raw-span hashes match the earlier
+worker reference after correcting the source-derived allocation addresses; see
+[the RTT result](../../../docs/GE_RTT_REFERENCE_RESULTS.md) and its
+[machine-readable receipt](../../../docs/reference-results/GE-RTT-REFERENCE-20261023.json).
+
+This is a software-reference result only. The packet words, vertices,
+sentinels, and CPU texel formula are authored in the GPL-3.0-only Java adapter
+and mirror the synthetic inputs in `tools/gow_native/gpu_contract.c`; the
+independent part is JPCSP's maintained GE interpreter and software renderer.
+JPCSP directly mutates emulated VRAM, so the reference cannot call the donor's
+`rt_ge_cpu_wrote` or establish PSP GPU ownership/coherence. It suppresses the
+FINISH/sync callback bodies (only attempts and list status are observed), and
+does not boot the PSP kernel. It is not a comparison against native GPU output.
+The current native RTT binary captures only the destination 1 MiB span. The
+runner accepts three explicit candidate spans for future comparisons, but this
+result does not imply three-span or native GPU agreement. The positive
+comparator probe used the reference destination file as its own candidate; a
+one-byte mutation was rejected. Those probes verify comparator behavior only.
+
+The default packet addresses are source-derived for the selected UCUS98653
+profile, not observed from a GPU run. Its generated `module_info.c` sets
+`RT_IMAGE_BASE=0x08804000` and `RT_IMAGE_SIZE=0x0036CA7C`; the sum
+`0x08B70A7C` is passed to `rt_hle_init`. `k_mem_init` rounds the heap start to
+`0x08B70B00`, then the fixture's first four 0x100-byte `k_alloc` blocks produce
+list/vertex addresses `0x08B70B00`, `0x08B70C00`, `0x08B70D00`, and
+`0x08B70E00`.
 
 Texture fixture legality follows PSPSDK's `src/gu/sceGuTexImage.c` at the
 same pinned commit used for the transfer contract:
@@ -68,11 +104,13 @@ behavior remain outside this result. A passed receipt qualifies only these
 synthetic software-renderer observations; it is not a product LLE contract or
 renderer-candidate acceptance.
 
-JPCSP is GPL-3.0-or-later software. This repository addition contains only a
-small adapter and runner that load the separately pinned external JPCSP build;
-JPCSP source code and binaries are not copied into this repository.
+JPCSP is GPL-3.0-or-later software. The RTT adapter and matching GoW GPU packet
+fixture are GPL-3.0-only. Their packet inputs are authored here; the adapter
+loads the separately pinned external JPCSP build and copies or patches no
+JPCSP source or binary.
 
-Run with Python 3.12 and the pinned JDK 17 from a worktree:
+Run the original packet corpus with Python 3.12 and the pinned JDK 17 from a
+worktree:
 
 ```powershell
 py -3.12 tools/pspref/ge/run_reference.py `
@@ -85,3 +123,31 @@ py -3.12 tools/pspref/ge/run_reference.py `
 The output directory must be fresh and a child of
 the G:-local `--task-root`. It contains the structured
 `receipt.json`, one JSON observation per case, and retained JVM stdout/stderr.
+
+Run the RTT reference separately with the native Python 3.12 executable. Keep
+Python settings, caches, Java settings, and outputs on G:; the Java runner also
+places its temporary files and preferences under each output directory.
+
+```powershell
+$task = 'G:\Temp\Codex\psprecomp\ge-rtt-20261023'
+$env:TEMP = Join-Path $task 'tmp'
+$env:TMP = $env:TEMP
+$env:APPDATA = Join-Path $task 'appdata'
+$env:LOCALAPPDATA = Join-Path $task 'localappdata'
+$env:USERPROFILE = Join-Path $task 'userprofile'
+$env:XDG_CACHE_HOME = Join-Path $task 'cache'
+$env:XDG_CONFIG_HOME = Join-Path $task 'config'
+$env:XDG_DATA_HOME = Join-Path $task 'data'
+$env:PYTHONPYCACHEPREFIX = Join-Path $task 'pycache'
+$env:PYTHONDONTWRITEBYTECODE = '1'
+& 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe' -X utf8 `
+  tools/pspref/ge/run_rtt_reference.py `
+  --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
+  --task-root $task `
+  --output (Join-Path $task 'reference-rerun-01')
+```
+
+The output directory must be fresh and under the G: task root. It contains
+`receipt.json`, the observation, five full raw spans, and retained JVM logs.
+This command runs only the headless JPCSP software GE reference; it does not
+launch the GoW executable or initialize a GPU.

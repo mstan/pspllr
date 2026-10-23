@@ -1,0 +1,215 @@
+{
+  "comparator_sanity_only": {
+    "interpretation": "Neither probe is a native GPU comparison. The mutated candidate was rejected; the unmodified candidate was the same reference file.",
+    "negative": {
+      "candidate_byte": 37,
+      "cli_exit_code": 1,
+      "comparison_scope": "partial",
+      "corrupt_candidate_sha256": "2effd0de04cb1e3ce8677bc8f7fef6180e21a940f8043bb43d64021730cbd0f5",
+      "expected_byte": 36,
+      "expected_sha256": "2327faa998a56baf8e1e3e604c0a784fe9c72f07cce4a39f0830df55babb3a84",
+      "first_difference_offset": 4104,
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\root-rejection-01\\receipt.json",
+        "sha256": "f64f987f1f0075dcebd49f52644403e0d522c50a5a383bab2bc0ea0ce1827e10"
+      },
+      "span": "destination-after-second-list"
+    },
+    "positive": "Destination raw span compared against the same reference output file; exact byte self-comparison passed with scope=partial. This validates comparator wiring only."
+  },
+  "date_utc": "2026-10-23",
+  "fixture": {
+    "commands_exact": {
+      "source": true,
+      "target": true
+    },
+    "cpu_write": {
+      "all_64_exact_after_second_list": true,
+      "all_64_exact_before_second_list": true,
+      "between_completed_lists": true,
+      "formula": "0xFF000000|((x*23+y*7)<<16)|((y*29+3)<<8)|(x*31+5)",
+      "height": 8,
+      "stride_words": 512,
+      "width": 8
+    },
+    "guards": {
+      "destination_8x8_exact_nearest_pattern": true,
+      "destination_outside_8x8": true,
+      "initial_destination_full_span_sentinel": true,
+      "initial_source_full_span_sentinel": true,
+      "non_sentinel_words_inside_destination_8x8": 36,
+      "source_outside_cpu_8x8": true
+    },
+    "input_provenance": "Java adapter packet words, vertices, sentinels, and CPU texel formula are authored in this repository and mirror the pinned GPU adapter input. The JPCSP GE interpreter/software renderer implementation is a separate pinned implementation.",
+    "input_source": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.c",
+      "relationship": "packet words, vertices, sentinels, and CPU texel formula mirror this adapter; software output is independently interpreted by JPCSP",
+      "sha256": "bf25f061029e29918ccbfbdffdef2431b0f2f066c6009a71e30f5ae1b64a9127"
+    },
+    "lists": [
+      {
+        "command_count": 16,
+        "draw_arrays_calls": 1,
+        "finish_callback_attempted": true,
+        "finish_end_status": {
+          "done": true,
+          "ended": true,
+          "finished": true,
+          "status": 0
+        },
+        "list": "source-render",
+        "sync_callback_attempted": true
+      },
+      {
+        "command_count": 26,
+        "draw_arrays_calls": 1,
+        "finish_callback_attempted": true,
+        "finish_end_status": {
+          "done": true,
+          "ended": true,
+          "finished": true,
+          "status": 0
+        },
+        "list": "target-textured-render",
+        "sync_callback_attempted": true
+      }
+    ],
+    "vram_spans": {
+      "destination_base": "0x04100000",
+      "non_overlapping": true,
+      "source_base": "0x04000000",
+      "span_bytes_each": 1048576
+    }
+  },
+  "licensing": {
+    "adapter_spdx": "GPL-3.0-only",
+    "gpu_input_spdx": "GPL-3.0-only",
+    "jpcsp": "Pinned external JPCSP project, GPL-3.0-or-later; no JPCSP source or binary is copied into the repository."
+  },
+  "limitations": [
+    "The packets and expected inputs are authored/shared with the GPL-3.0-only GoW GPU adapter; independence is the JPCSP interpreter/software renderer implementation, not the packet corpus.",
+    "JPCSP RESoftware mutates emulated VRAM directly. This does not call donor rt_ge_cpu_wrote, establish hardware cache ownership, or prove PSP GPU cache coherence.",
+    "The CPU update is ordered Memory.write32 work between two completed list executions.",
+    "FINISH/END and done/status plus callback attempts are observed; finish/sync callback bodies are suppressed because no PSP kernel boot occurs.",
+    "No firmware, game image/assets, PSP kernel boot, GPU context/device, hardware, or native GPU executable was used for this reference.",
+    "The 8x8 CPU patch overwrites every colored pixel of the first draw; preservation of colored GPU-newer data outside a partial CPU update is not exercised.",
+    "Reference lists complete before the CPU update; original PSP asynchronous enqueue, queue UID/lifetime and callback behavior are not qualified."
+  ],
+  "native_gpu_scope": {
+    "current_build_summary": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\reference-results\\GOW-GPU-CONTRACT-BUILD-20261023.json",
+      "sha256": "3dc1ff9257b8e1f9e36cd7dc4a78f9a90eced288a8382fd857bd204e20f708c4"
+    },
+    "current_native_binary_capture": "Destination-only 1 MiB dump; no native source-before-CPU or source-texture span dumps are available in this result. The runner accepts three explicit spans for a future candidate, but this receipt proves no three-span/native agreement.",
+    "gpu_device_initialized": false,
+    "native_executable_launched": false,
+    "native_gpu_output_compared": false,
+    "native_gpu_pixels_captured": false,
+    "no_performance_claim": true
+  },
+  "profile_and_source_derived_addresses": {
+    "allocator_addresses": {
+      "source_list": "0x08B70B00",
+      "source_vertices": "0x08B70D00",
+      "target_list": "0x08B70C00",
+      "target_vertices": "0x08B70E00"
+    },
+    "constants": {
+      "RT_IMAGE_BASE": "0x08804000",
+      "RT_IMAGE_SIZE": "0x0036CA7C",
+      "heap_sum": "0x08B70A7C",
+      "k_mem_init_round_up": "0x08B70B00"
+    },
+    "derivation": "Selected generated module_info.c supplies base/size. rt_hle_init passes their sum to k_mem_init; k_mem_init rounds low upward to 0x100. The fixture then performs its first four low k_alloc calls (two 48-word lists, 8-word vertex block, 12-word vertex block), each size/alignment rounding to 0x100. These are source-derived addresses supplied to the reference, not GPU runtime observations.",
+    "donor_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+    "game_id": "UCUS98653",
+    "module_info_source": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\profile-correct-01\\gen\\module_info.c",
+      "sha256": "b66bc37fcc3f01541488ea960c929d6147e7ffe0c3594ed1fc6e06a649ad9fe6"
+    },
+    "profile_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\profile-correct-01\\receipt.json",
+      "sha256": "ef614dbd517969f12da4d426ff714e7e40eff3676083a1eed5edb419942b80e3"
+    },
+    "rt_hle_source": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\runtime\\rt_hle.c",
+      "sha256": "dc5df5b54f9a153d08d28f1df938c7c73f142cd305068af2122c86ca5e1edd0e"
+    },
+    "rt_thread_source": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\runtime\\rt_thread.c",
+      "sha256": "625c07ffc4ea1a19fa2cd2cefcff1e7927691aa171901879288c5f797f286603"
+    }
+  },
+  "reproduction": {
+    "command": "& 'C:\\Users\\Matthew\\AppData\\Local\\Programs\\Python\\Python312\\python.exe' -X utf8 tools/pspref/ge/run_rtt_reference.py --reference-root 'F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02' --task-root 'G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023' --output 'G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\reference-rerun-01'",
+    "environment": "Set TEMP/TMP, APPDATA/LOCALAPPDATA, USERPROFILE, XDG_CACHE_HOME/XDG_CONFIG_HOME/XDG_DATA_HOME, and PYTHONPYCACHEPREFIX to task-specific directories under G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023 before running.",
+    "python": "C:\\Users\\Matthew\\AppData\\Local\\Programs\\Python\\Python312\\python.exe -X utf8"
+  },
+  "root_review": {
+    "no_gpu_initialized": true,
+    "no_native_gpu_output_compared": true,
+    "old_worker_address_correction_applied_before_root_capture": true,
+    "prior_worker_full_span_hashes_match": true,
+    "review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\root-review.json",
+      "sha256": "1d0b73e3ea5bc159cb4a5a849aab445afbdae2c197d1dd60bbb21c47fad7473e"
+    }
+  },
+  "schema": "psprecomp.ge.rtt-software-reference.v1",
+  "scope": "Two-list CPU-write/render-to-texture fixture interpreted by the maintained JPCSP software GE. This qualifies the synthetic software observation only.",
+  "software_reference": {
+    "engine": "JPCSP VideoEngine list execution with RESoftware software rasterizer; no VideoEngine.start()",
+    "execution_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\root-reference-01\\receipt.json",
+      "sha256": "02a009f8ac2fbb6de02182874ab2c61a7fa281fa1b73f35e6b72ba16ba6f7fd3"
+    },
+    "exit_codes": {
+      "java": 0,
+      "javac": 0
+    },
+    "observation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\root-reference-01\\observation.json",
+      "sha256": "8db112761eeeb49321ce823190a9464065db2db869d979899b33e3a0e19f4616"
+    },
+    "pinned_implementation_file_sha256": {
+      "GeContext.java": "990bece82861947f32896e1a9e6b62b816f519a6d2a39ca5ef9f41212dc8d3e4",
+      "GeRttContractFixture.java": "ad7891a575c38c00bfbe080f1093eda6f4b4548b8b9a3b6610b464a1c89a1c9c",
+      "Memory.java": "e7086d28a36dccd0c0a530f1676525f32fa0871651f6cd59bd74a6a36e7ae4c7",
+      "PspGeList.java": "39f667760ebd8386a484396f2490ae1408cdca7890048ef49cbaa793a2c73c0f",
+      "RESoftware.java": "24bdee29e343a66d855010f62b8cd796ac0e342f60deac047761ed5dd938e5ea",
+      "VideoEngine.java": "72c9d7efa006b2c5bbc1e90b8a4a7d0d7a88d81afe40bc445f1f77ad18f75417",
+      "run_rtt_reference.py": "d5dcddd44e5d4cde8808b46ec2fe6859c668832af60350303bcddaac878fc221"
+    },
+    "raw_spans": [
+      {
+        "name": "source-initial-before-first-list.bin",
+        "sha256": "16c7f1d8a38b4b84560e558ab03b13c82e2ff374d87eaacb4df22f03604e7a4f",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "destination-initial-before-first-list.bin",
+        "sha256": "bf63d8a95fcc2e64619813aae35fdcbe871fdd9264caa3f365eb3aed0f679129",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "source-after-first-list-before-cpu.bin",
+        "sha256": "328e1a7bf660bd9ecf6bb4f58e95bc85404029060bf36d1851da1e55b9cb3cd9",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "source-texture-after-cpu-and-second-list.bin",
+        "sha256": "9d5ed68f573d7ed2887eb92cf7d9b4e684c10208a988e7db8c6976ad13bcb4d3",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "destination-after-second-list.bin",
+        "sha256": "2327faa998a56baf8e1e3e604c0a784fe9c72f07cce4a39f0830df55babb3a84",
+        "size_bytes": 1048576
+      }
+    ],
+    "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "runtime_jar_sha256": "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d",
+    "source_archive_sha256": "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955340b4cf19a98462297"
+  },
+  "status": "software_reference_passed_no_native_gpu_comparison"
+}
