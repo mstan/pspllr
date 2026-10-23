@@ -36,7 +36,7 @@ RTT_CASE = "cpu-write-rtt-readback"
 RTT_PARTIAL_CASE = "cpu-write-rtt-partial-preserve"
 GPU_DRIVER = "vulkan"
 PARTIAL_REFERENCE_SCHEMA = "jpcsp-ge-rtt-partial-preserve-reference-receipt-v1"
-PARTIAL_ADAPTER_SHA256 = "3d8c3a63a7a59ef4ebec0386c8221b2654d88dd8572edeebbf339c0ce72dd9ee"
+PARTIAL_ADAPTER_SHA256 = "f90075a9da6caa418b93d952884234c5a7bb80abde52b56a5e2338b1f0717e8a"
 PARTIAL_REFERENCE_DERIVATION = {
     "public_gpu_contract_c_sha256": "bf25f061029e29918ccbfbdffdef2431b0f2f066c6009a71e30f5ae1b64a9127",
     "public_reference_fixture_java_sha256": "ad7891a575c38c00bfbe080f1093eda6f4b4548b8b9a3b6610b464a1c89a1c9c",

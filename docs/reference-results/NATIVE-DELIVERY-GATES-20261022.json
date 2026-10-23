@@ -111,7 +111,7 @@
       },
       "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate.",
       "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json",
-      "additional_candidate_evidence": "GOW-GPU-CONTRACT-BUILD-20261023.json is build-only: six adapter/runtime objects compile and link against 132 checked inputs, but no executable or GPU device was run; it provides no pixel or performance pass. Driver-cache storage remains unqualified."
+      "additional_candidate_evidence": "GE-GPU-PACKETS-20261023.json records bounded GPU execution and pixel mismatches. Subsecond packet/device startup timings and child CPU accounting do not qualify game/XMB cadence or whole-game CPU use."
     }
   ],
   "closure_policy": [
@@ -128,7 +128,7 @@
     "pixel_kernel": "1344 exact cases/897 specialized cases, wrong-write rejected. Root single-thread microbenchmark median1.103x, five faster pairs; estimated31.4%eligible pixel area. No whole-frame/game CPU pass.",
     "host_resources": "Windows donor software GE defaults to all16logical CPUs; future background wrappers explicitly budget2GEthreads. Requested-stop lifecycle and partialCSV receipts fixed; no game launch for these changes.",
     "Registry": "Reached handle/category/integer-key scopes match twice via actual Kernel dispatcher. Genuine VSH passes all six Registry calls; selected RTC family now advances to bridge callback DB7C3D5A after8833fetches. Historical intermediate/control frontiers below are retained as historical evidence. Original ThreadMan/callback delivery/time and XMB remain open.",
-    "gow_gpu_candidate": "Pinned GoW GPU adapter/runtime candidate links six objects against132 verified inputs using the existing SDL3 Vulkan/D3D12 interface. The executable/device was not launched, driver-cache storage remains unqualified, and no GPU pixel or performance acceptance is claimed.",
+    "gow_gpu_candidate": "GE-GPU-PACKETS-20261023.json: headless Vulkan executed; plain/clear sprites and valid stride16 match. Textured sprite and partial RTT independently reject output despite child exit0. Texture-coordinate selection is current renderer gap; no renderer adoption/performance/product pass. Existing C: driver cache owner-permitted; full game playtests remain suspended.",
     "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The default-family consumer retains the Registry Open stop; the worker-caller candidate gets Open=0 and reaches the next unsupported category import. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
     "receipts": [
       "docs/reference-results/GE-NATIVE-CONTRACT-20261023.json",

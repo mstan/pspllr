@@ -26,7 +26,7 @@ import run_rtt_reference as legacy
 
 CASE = "cpu-write-rtt-partial-preserve"
 SCHEMA = "jpcsp-ge-rtt-partial-preserve-reference-receipt-v1"
-EXPECTED_GPU_ADAPTER_SHA256 = "3d8c3a63a7a59ef4ebec0386c8221b2654d88dd8572edeebbf339c0ce72dd9ee"
+EXPECTED_GPU_ADAPTER_SHA256 = "f90075a9da6caa418b93d952884234c5a7bb80abde52b56a5e2338b1f0717e8a"
 EXPECTED_FIXTURE_SHA256 = "e70fdc7ebcadf211fd69e651ebfd525d5ca1dc8ab154970980b0bc407246e258"
 DEFAULT_TASK_ROOT = Path(r"G:\Temp\Codex\psprecomp\ge-rtt-partial-20261023")
 DERIVED_FROM = {

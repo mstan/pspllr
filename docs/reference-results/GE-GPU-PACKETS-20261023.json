@@ -1,0 +1,803 @@
+{
+  "schema": "psprecomp.gpu-packet-integration-result.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "three-supported-packets-match; textured-and-RTT-pixel-comparisons-rejected",
+  "scope": {
+    "gpu_executed": true,
+    "full_game_playtest": false,
+    "psp_hardware_used": false,
+    "full_renderer_qualified": false,
+    "product_performance_qualified": false,
+    "product_gate_closed": false
+  },
+  "owner_steering": "C: scratch/cache is permitted; F:/G: preferred. Existing driver cache allowed for bounded muted GPU tests. Full game playtests remain suspended; work without PSP hardware.",
+  "sources": {
+    "tools/gow_native/gpu_contract.c": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.c",
+      "sha256": "3234d2fac30b994d0e1685375d4b499e1a63b0e53aa6b55deb4767bb4cd91dcc"
+    },
+    "tools/gow_native/gpu_contract_partial.c": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract_partial.c",
+      "sha256": "f90075a9da6caa418b93d952884234c5a7bb80abde52b56a5e2338b1f0717e8a"
+    },
+    "tools/gow_native/gpu_contract.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.py",
+      "sha256": "88e81b2f1ce8752c90fc3f5a95675e5c219886de5b81849309eea1811cf4db54"
+    },
+    "tools/gow_native/run_gpu_contract.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\run_gpu_contract.py",
+      "sha256": "f70313f7b242dd22b1815d30f4445130abddd16a5e2e28ca46bb35e3024e35f8"
+    },
+    "tools/pspref/ge/run_partial_reference.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\run_partial_reference.py",
+      "sha256": "66bb05094796a94b2de448c019f0a212df771827e92505641476a1f5029321a9"
+    },
+    "tools/pspref/ge/run_rtt_reference.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\run_rtt_reference.py",
+      "sha256": "77dd8831263641581f447b159771f6f993fb620ad2b416db8ac36e8f7040ed34"
+    }
+  },
+  "fixture_fixes": [
+    "Install authored S0/S1 packet inputs after k_thread_start initializes the register bank.",
+    "Treat nonnegative sceGeListEnQueue results as successful queue IDs; first/second IDs are1/2, not completion-status0."
+  ],
+  "build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-final-gpu-root-01\\receipt.json",
+    "sha256": "f1ec6d06685149eeb2646981110e2f7a48609aca855b6f9793d0e62b97819a43"
+  },
+  "software_reference": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\receipt.json",
+    "sha256": "a386a23bd192b3204244f97d77d93837307d44e4c5892971775bc2b3029ea7b7"
+  },
+  "gpu_suite": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-packets-20261023\\public-final-root-02\\receipt.json",
+    "sha256": "49f8c0b6585596df508e2d859f609ae4aaa516331f5d1ffed871c0cb850a5501"
+  },
+  "independent_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-review-20261023\\adversarial-comparison.json",
+    "sha256": "bc0c93b2b7fe0ff245ed079cd6ccc2ac99bfed5e6a12a3723acb324c722c5ae4"
+  },
+  "comparator_negatives": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-packets-20261023\\public-final-root-02\\negative-review.json",
+    "sha256": "e0cd8db31cddb6f444eb3e32367c344120efd5b9608b52a255c0d96b29827d8a"
+  },
+  "preserved_initial_rejections": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-packets-20261023\\root-01\\receipt.json",
+      "sha256": "663ee7a7b072bbb5365ead306efcd8ce21b6cb6a56ac5cb9845688a793d908c1"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-packets-20261023\\startup-fix-root-01\\receipt.json",
+      "sha256": "bd90adda622b2927ff0684589b689bbe4e626c5009753098e11eaee90b07b250"
+    }
+  ],
+  "device": {
+    "backend": "SDL3 Vulkan, SPIR-V, headless",
+    "adapter": "NVIDIA GeForce RTX3080Ti",
+    "driver_reported": "NVIDIA616.86.0.0",
+    "ge_threads": 1,
+    "audio": "dummy"
+  },
+  "cases": [
+    {
+      "case": "sprite",
+      "eligible_for_contract": true,
+      "comparison_match": true,
+      "accepted": true,
+      "wall_seconds": 0.3905250999960117,
+      "process_cpu": {
+        "kernel_seconds": 0.15625,
+        "user_seconds": 0.15625
+      },
+      "comparison": {
+        "matched": true,
+        "eligible_for_contract": true,
+        "differences": [],
+        "declared_backend_differences": [
+          {
+            "field": "list_end_flush_jobs",
+            "expected": 1,
+            "observed": 0
+          },
+          {
+            "field": "software_only",
+            "expected": true,
+            "observed": false
+          },
+          {
+            "field": "gpu_initialized",
+            "expected": false,
+            "observed": true
+          }
+        ],
+        "unmodified_software_comparison": {
+          "schema": "psprecomp.gow.ge-contract-comparison.v1",
+          "case": "sprite",
+          "fixture_class": "contract",
+          "eligible_for_contract": true,
+          "matched": false,
+          "reference_commands": 15,
+          "native_commands_in_order": 15,
+          "native_executed_command_counts": {
+            "0x01": 1,
+            "0x04": 1,
+            "0x0C": 1,
+            "0x0F": 1,
+            "0x10": 1,
+            "0x12": 1,
+            "0x42": 1,
+            "0x43": 1,
+            "0x45": 1,
+            "0x46": 1,
+            "0x9C": 1,
+            "0x9D": 1,
+            "0xD2": 1,
+            "0xD4": 1,
+            "0xD5": 1
+          },
+          "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+          "native_memory_bytes": 4096,
+          "native_changed_pixels": 36,
+          "reference_status": {
+            "done": true,
+            "finished": true,
+            "ended": true,
+            "status": 0
+          },
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "callbacks_qualified": false,
+          "differences": [
+            {
+              "field": "list_end_flush_jobs",
+              "expected": 1,
+              "observed": 0
+            },
+            {
+              "field": "software_only",
+              "expected": true,
+              "observed": false
+            },
+            {
+              "field": "gpu_initialized",
+              "expected": false,
+              "observed": true
+            }
+          ]
+        }
+      },
+      "child_exit_code": 0
+    },
+    {
+      "case": "clear-sprite",
+      "eligible_for_contract": true,
+      "comparison_match": true,
+      "accepted": true,
+      "wall_seconds": 0.34329869999783114,
+      "process_cpu": {
+        "kernel_seconds": 0.203125,
+        "user_seconds": 0.125
+      },
+      "comparison": {
+        "matched": true,
+        "eligible_for_contract": true,
+        "differences": [],
+        "declared_backend_differences": [
+          {
+            "field": "list_end_flush_jobs",
+            "expected": 1,
+            "observed": 0
+          },
+          {
+            "field": "software_only",
+            "expected": true,
+            "observed": false
+          },
+          {
+            "field": "gpu_initialized",
+            "expected": false,
+            "observed": true
+          }
+        ],
+        "unmodified_software_comparison": {
+          "schema": "psprecomp.gow.ge-contract-comparison.v1",
+          "case": "clear-sprite",
+          "fixture_class": "contract",
+          "eligible_for_contract": true,
+          "matched": false,
+          "reference_commands": 17,
+          "native_commands_in_order": 17,
+          "native_executed_command_counts": {
+            "0x01": 1,
+            "0x04": 1,
+            "0x0C": 1,
+            "0x0F": 1,
+            "0x10": 1,
+            "0x12": 1,
+            "0x42": 1,
+            "0x43": 1,
+            "0x45": 1,
+            "0x46": 1,
+            "0x9C": 1,
+            "0x9D": 1,
+            "0xD2": 1,
+            "0xD3": 2,
+            "0xD4": 1,
+            "0xD5": 1
+          },
+          "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+          "native_memory_bytes": 4096,
+          "native_changed_pixels": 36,
+          "reference_status": {
+            "done": true,
+            "finished": true,
+            "ended": true,
+            "status": 0
+          },
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "callbacks_qualified": false,
+          "differences": [
+            {
+              "field": "list_end_flush_jobs",
+              "expected": 1,
+              "observed": 0
+            },
+            {
+              "field": "software_only",
+              "expected": true,
+              "observed": false
+            },
+            {
+              "field": "gpu_initialized",
+              "expected": false,
+              "observed": true
+            }
+          ]
+        }
+      },
+      "child_exit_code": 0
+    },
+    {
+      "case": "transfer",
+      "eligible_for_contract": false,
+      "comparison_match": false,
+      "accepted": false,
+      "wall_seconds": 0.3004732000117656,
+      "process_cpu": {
+        "kernel_seconds": 0.171875,
+        "user_seconds": 0.140625
+      },
+      "comparison": {
+        "matched": false,
+        "eligible_for_contract": false,
+        "differences": [
+          {
+            "field": "transfer_destination_words",
+            "expected": [
+              305419896,
+              2596069104,
+              253635900,
+              2780219352
+            ],
+            "observed": [
+              305419896,
+              2596069104,
+              2779096485,
+              2779096485
+            ]
+          },
+          {
+            "field": "changed_pixels",
+            "expected": 4,
+            "observed": 2
+          }
+        ],
+        "declared_backend_differences": [
+          {
+            "field": "software_only",
+            "expected": true,
+            "observed": false
+          },
+          {
+            "field": "gpu_initialized",
+            "expected": false,
+            "observed": true
+          }
+        ],
+        "unmodified_software_comparison": {
+          "schema": "psprecomp.gow.ge-contract-comparison.v1",
+          "case": "transfer",
+          "fixture_class": "unsupported-differential-only",
+          "eligible_for_contract": false,
+          "matched": false,
+          "reference_commands": 8,
+          "native_commands_in_order": 8,
+          "native_executed_command_counts": {
+            "0x0C": 1,
+            "0x0F": 1,
+            "0xB2": 1,
+            "0xB3": 1,
+            "0xB4": 1,
+            "0xB5": 1,
+            "0xEA": 1,
+            "0xEE": 1
+          },
+          "native_memory_sha256": "c723345a7b0a2fd8f9875089a0d35ac5c3b547cee7ad41115099e34c4aa19d97",
+          "native_memory_bytes": 16,
+          "native_changed_pixels": 2,
+          "reference_status": {
+            "done": true,
+            "finished": true,
+            "ended": true,
+            "status": 0
+          },
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "callbacks_qualified": false,
+          "differences": [
+            {
+              "field": "transfer_destination_words",
+              "expected": [
+                305419896,
+                2596069104,
+                253635900,
+                2780219352
+              ],
+              "observed": [
+                305419896,
+                2596069104,
+                2779096485,
+                2779096485
+              ]
+            },
+            {
+              "field": "changed_pixels",
+              "expected": 4,
+              "observed": 2
+            },
+            {
+              "field": "software_only",
+              "expected": true,
+              "observed": false
+            },
+            {
+              "field": "gpu_initialized",
+              "expected": false,
+              "observed": true
+            }
+          ]
+        }
+      },
+      "child_exit_code": 0
+    },
+    {
+      "case": "transfer-stride16",
+      "eligible_for_contract": true,
+      "comparison_match": true,
+      "accepted": true,
+      "wall_seconds": 0.30381159999524243,
+      "process_cpu": {
+        "kernel_seconds": 0.15625,
+        "user_seconds": 0.109375
+      },
+      "comparison": {
+        "matched": true,
+        "eligible_for_contract": true,
+        "differences": [],
+        "declared_backend_differences": [
+          {
+            "field": "software_only",
+            "expected": true,
+            "observed": false
+          },
+          {
+            "field": "gpu_initialized",
+            "expected": false,
+            "observed": true
+          }
+        ],
+        "unmodified_software_comparison": {
+          "schema": "psprecomp.gow.ge-contract-comparison.v1",
+          "case": "transfer-stride16",
+          "fixture_class": "sdk-contract-valid",
+          "eligible_for_contract": true,
+          "matched": false,
+          "reference_commands": 8,
+          "native_commands_in_order": 8,
+          "native_executed_command_counts": {
+            "0x0C": 1,
+            "0x0F": 1,
+            "0xB2": 1,
+            "0xB3": 1,
+            "0xB4": 1,
+            "0xB5": 1,
+            "0xEA": 1,
+            "0xEE": 1
+          },
+          "native_memory_sha256": "fba3d210648836d37895dc979e546d9683e4a6edf6e3b02006e7b107272fd950",
+          "native_memory_bytes": 128,
+          "native_changed_pixels": 4,
+          "reference_status": {
+            "done": true,
+            "finished": true,
+            "ended": true,
+            "status": 0
+          },
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "callbacks_qualified": false,
+          "differences": [
+            {
+              "field": "software_only",
+              "expected": true,
+              "observed": false
+            },
+            {
+              "field": "gpu_initialized",
+              "expected": false,
+              "observed": true
+            }
+          ]
+        }
+      },
+      "child_exit_code": 0
+    },
+    {
+      "case": "textured-sprite",
+      "eligible_for_contract": true,
+      "comparison_match": false,
+      "accepted": false,
+      "wall_seconds": 0.3626924999989569,
+      "process_cpu": {
+        "kernel_seconds": 0.140625,
+        "user_seconds": 0.15625
+      },
+      "comparison": {
+        "matched": false,
+        "eligible_for_contract": true,
+        "differences": [
+          {
+            "field": "framebuffer_region_sha256",
+            "expected": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+            "observed": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b"
+          },
+          {
+            "field": "changed_samples",
+            "expected": [
+              "2,2:A51E1F1D",
+              "3,2:A52F1F3A",
+              "4,2:A5401F57",
+              "5,2:A5511F74",
+              "6,2:A5621F91",
+              "7,2:A5731FAE",
+              "2,3:A52B3E1D",
+              "3,3:A53C3E3A",
+              "4,3:A54D3E57",
+              "5,3:A55E3E74",
+              "6,3:A56F3E91",
+              "7,3:A5803EAE",
+              "2,4:A5385D1D",
+              "3,4:A5495D3A",
+              "4,4:A55A5D57",
+              "5,4:A56B5D74",
+              "6,4:A57C5D91",
+              "7,4:A58D5DAE",
+              "2,5:A5457C1D",
+              "3,5:A5567C3A",
+              "4,5:A5677C57",
+              "5,5:A5787C74",
+              "6,5:A5897C91",
+              "7,5:A59A7CAE",
+              "2,6:A5529B1D",
+              "3,6:A5639B3A",
+              "4,6:A5749B57",
+              "5,6:A5859B74",
+              "6,6:A5969B91",
+              "7,6:A5A79BAE",
+              "2,7:A55FBA1D",
+              "3,7:A570BA3A",
+              "4,7:A581BA57",
+              "5,7:A592BA74",
+              "6,7:A5A3BA91",
+              "7,7:A5B4BAAE"
+            ],
+            "observed": [
+              "2,2:A5000000",
+              "3,2:A511001D",
+              "4,2:A522003A",
+              "5,2:A5330057",
+              "6,2:A5440074",
+              "7,2:A56600AE",
+              "2,3:A50D1F00",
+              "3,3:A51E1F1D",
+              "4,3:A52F1F3A",
+              "5,3:A5401F57",
+              "6,3:A5621F91",
+              "7,3:A5731FAE",
+              "2,4:A51A3E00",
+              "3,4:A52B3E1D",
+              "4,4:A53C3E3A",
+              "5,4:A55E3E74",
+              "6,4:A56F3E91",
+              "7,4:A5803EAE",
+              "2,5:A5275D00",
+              "3,5:A5385D1D",
+              "4,5:A55A5D57",
+              "5,5:A56B5D74",
+              "6,5:A57C5D91",
+              "7,5:A58D5DAE",
+              "2,6:A5347C00",
+              "3,6:A5567C3A",
+              "4,6:A5677C57",
+              "5,6:A5787C74",
+              "6,6:A5897C91",
+              "7,6:A59A7CAE",
+              "2,7:A5529B1D",
+              "3,7:A5639B3A",
+              "4,7:A5749B57",
+              "5,7:A5859B74",
+              "6,7:A5969B91",
+              "7,7:A5A79BAE"
+            ]
+          }
+        ],
+        "declared_backend_differences": [
+          {
+            "field": "list_end_flush_jobs",
+            "expected": 1,
+            "observed": 0
+          },
+          {
+            "field": "software_only",
+            "expected": true,
+            "observed": false
+          },
+          {
+            "field": "gpu_initialized",
+            "expected": false,
+            "observed": true
+          }
+        ],
+        "unmodified_software_comparison": {
+          "schema": "psprecomp.gow.ge-contract-comparison.v1",
+          "case": "textured-sprite",
+          "fixture_class": "contract",
+          "eligible_for_contract": true,
+          "matched": false,
+          "reference_commands": 25,
+          "native_commands_in_order": 25,
+          "native_executed_command_counts": {
+            "0x01": 1,
+            "0x04": 1,
+            "0x0C": 1,
+            "0x0F": 1,
+            "0x10": 1,
+            "0x12": 1,
+            "0x1E": 1,
+            "0x42": 1,
+            "0x43": 1,
+            "0x45": 1,
+            "0x46": 1,
+            "0x9C": 1,
+            "0x9D": 1,
+            "0xA0": 1,
+            "0xA8": 1,
+            "0xB8": 1,
+            "0xC0": 1,
+            "0xC2": 1,
+            "0xC3": 1,
+            "0xC6": 1,
+            "0xC7": 1,
+            "0xC9": 1,
+            "0xD2": 1,
+            "0xD4": 1,
+            "0xD5": 1
+          },
+          "native_memory_sha256": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b",
+          "native_memory_bytes": 4096,
+          "native_changed_pixels": 36,
+          "reference_status": {
+            "done": true,
+            "finished": true,
+            "ended": true,
+            "status": 0
+          },
+          "native_completion_order": [
+            "kernel_thread_enter",
+            "rt_hle_ge_list_enqueue_enter",
+            "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+            "kernel_thread_dormant_after_scheduler",
+            "guest_memory_snapshot"
+          ],
+          "callbacks_qualified": false,
+          "differences": [
+            {
+              "field": "framebuffer_region_sha256",
+              "expected": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+              "observed": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b"
+            },
+            {
+              "field": "changed_samples",
+              "expected": [
+                "2,2:A51E1F1D",
+                "3,2:A52F1F3A",
+                "4,2:A5401F57",
+                "5,2:A5511F74",
+                "6,2:A5621F91",
+                "7,2:A5731FAE",
+                "2,3:A52B3E1D",
+                "3,3:A53C3E3A",
+                "4,3:A54D3E57",
+                "5,3:A55E3E74",
+                "6,3:A56F3E91",
+                "7,3:A5803EAE",
+                "2,4:A5385D1D",
+                "3,4:A5495D3A",
+                "4,4:A55A5D57",
+                "5,4:A56B5D74",
+                "6,4:A57C5D91",
+                "7,4:A58D5DAE",
+                "2,5:A5457C1D",
+                "3,5:A5567C3A",
+                "4,5:A5677C57",
+                "5,5:A5787C74",
+                "6,5:A5897C91",
+                "7,5:A59A7CAE",
+                "2,6:A5529B1D",
+                "3,6:A5639B3A",
+                "4,6:A5749B57",
+                "5,6:A5859B74",
+                "6,6:A5969B91",
+                "7,6:A5A79BAE",
+                "2,7:A55FBA1D",
+                "3,7:A570BA3A",
+                "4,7:A581BA57",
+                "5,7:A592BA74",
+                "6,7:A5A3BA91",
+                "7,7:A5B4BAAE"
+              ],
+              "observed": [
+                "2,2:A5000000",
+                "3,2:A511001D",
+                "4,2:A522003A",
+                "5,2:A5330057",
+                "6,2:A5440074",
+                "7,2:A56600AE",
+                "2,3:A50D1F00",
+                "3,3:A51E1F1D",
+                "4,3:A52F1F3A",
+                "5,3:A5401F57",
+                "6,3:A5621F91",
+                "7,3:A5731FAE",
+                "2,4:A51A3E00",
+                "3,4:A52B3E1D",
+                "4,4:A53C3E3A",
+                "5,4:A55E3E74",
+                "6,4:A56F3E91",
+                "7,4:A5803EAE",
+                "2,5:A5275D00",
+                "3,5:A5385D1D",
+                "4,5:A55A5D57",
+                "5,5:A56B5D74",
+                "6,5:A57C5D91",
+                "7,5:A58D5DAE",
+                "2,6:A5347C00",
+                "3,6:A5567C3A",
+                "4,6:A5677C57",
+                "5,6:A5787C74",
+                "6,6:A5897C91",
+                "7,6:A59A7CAE",
+                "2,7:A5529B1D",
+                "3,7:A5639B3A",
+                "4,7:A5749B57",
+                "5,7:A5859B74",
+                "6,7:A5969B91",
+                "7,7:A5A79BAE"
+              ]
+            },
+            {
+              "field": "list_end_flush_jobs",
+              "expected": 1,
+              "observed": 0
+            },
+            {
+              "field": "software_only",
+              "expected": true,
+              "observed": false
+            },
+            {
+              "field": "gpu_initialized",
+              "expected": false,
+              "observed": true
+            }
+          ]
+        }
+      },
+      "child_exit_code": 0
+    },
+    {
+      "case": "rtt-partial",
+      "eligible_for_contract": true,
+      "comparison_match": false,
+      "accepted": false,
+      "wall_seconds": 0.3459387000184506,
+      "process_cpu": {
+        "kernel_seconds": 0.296875,
+        "user_seconds": 0.078125
+      },
+      "comparison": {
+        "matched": false,
+        "differences": [
+          {
+            "field": "destination_full_span",
+            "first_difference_offset": 4104,
+            "expected_size": 1048576,
+            "observed_size": 1048576,
+            "expected_sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+            "observed_sha256": "a74dd012109620de6e893145740638cd0e5f26acfeb1cfe4059ff72c900c5a77"
+          }
+        ],
+        "destination_bytes_compared": 1048576,
+        "source_words_compared": 64,
+        "source_full_spans_compared": false,
+        "callbacks_qualified": false
+      },
+      "child_exit_code": 0
+    }
+  ],
+  "rtt_observations": {
+    "gpu_draws": 2,
+    "target_texture_draws": 1,
+    "source_guards_preserved": true,
+    "destination_guards_preserved": true,
+    "cpu_patch_exact": true,
+    "source_gpu_color_pixels_exact": true,
+    "source_gpu_color_pixels_preserved": 32,
+    "hle_results": [
+      "0x00000001",
+      "0x00000002"
+    ]
+  },
+  "limitations": [
+    "Maintained software GE executes the authored device packet stream; no original firmware or PSP hardware is executed.",
+    "Only bounded packet/pixel/memory cases are compared. This does not qualify whole renderer, asynchronous queues/callbacks, movies, gameplay, XMB or original-cadence performance.",
+    "RTT compares full1MiB destination and64 reported source pixels. Native full source spans and vertex-buffer bytes were not captured.",
+    "Native fixture exit0 alone does not pass: both textured cases exit0 but the independent comparator rejects actual output.",
+    "Texture-coordinate selection is the next demonstrated renderer gap. First mismatches sample texel0,0 instead of1,1; exact cause and general offset remain unverified.",
+    "Named platform/static libraries are recorded in the build flags but the earlier134-input audit covers explicit objects/resources.",
+    "Driver cache redirection remains unproven; existing C: cache use is owner-permitted. Runtime profiles/test outputs are onG:."
+  ],
+  "legacy_full_overwrite_build_unexecuted": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-full-startup-fix-root-01\\receipt.json",
+    "sha256": "0f3ed0400924995c0a38da9bdc69f7b203ac0de565541e8df651cc85b933e852"
+  },
+  "legacy_full_overwrite_software_reference": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-20261023\\reference-startup-fix-root-01\\receipt.json",
+    "sha256": "5ceee196152e55dcdfff3acd98bbbc14a5729879a9ab33babea61f0a88fac988"
+  }
+}

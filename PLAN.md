@@ -260,7 +260,7 @@ these shared contracts; neither must finish before useful work on the other.
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key and conditional RTC8-call pairs match twice in actual Kernel domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
-| Renderer donor candidates | `beads-tud.30.13` | Existing GoW SDL3 GPU packet executable compiles/links under root review; unexecuted. Killzone ten-file pin/vertex compilation also retained | Driver-cache storage, matched GE/ownership cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
+| Renderer donor candidates | `beads-tud.30.13` | GoW Vulkan packet tests run: plain/clear sprites and valid stride-16 transfer match; textured sprite and partial RTT reject actual pixels. Killzone compile experiment retained | Resolve the demonstrated texture-sampling mismatch, expand matched ownership cases and actual GoW CPU-write/movie/Attica regression; measure benefit while preserving the working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Three initializers, six reached Registry calls and selected RTC registration return zero; RTC8-call pairs match; exploratory next bridge callback at8,833fetches; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
@@ -374,8 +374,11 @@ now runs independently and retains full target spans; its comparator rejects a
 one-byte corruption. The [partial-write case](docs/GE_RTT_PARTIAL_RESULTS.md)
 also preserves 32 first-draw source pixels outside a 4x4 CPU patch in the
 software reference, and has a separately compiled, unexecuted GPU candidate.
-Its raw-pattern and corruption checks pass; no native GPU output has been
-compared. GPU ownership/coherence, asynchronous queues and callback lifetime
+The [native GPU packet comparison](docs/GE_GPU_PACKET_RESULTS.md) now runs: three
+supported cases match, while both textured cases reject actual output. The
+next renderer dependency is texture-coordinate selection, not a new gameplay
+route. The owner permits existing C: driver caches; generated test data remains
+onG:. Full source-span ownership, asynchronous queues and callback lifetime
 remain separate gaps. Full game playtests remain owner-suspended.
 
 The selected native host family also binds flash1 explicitly instead of aliasing

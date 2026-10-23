@@ -209,7 +209,7 @@ static void gpu_rtt_thread_entry(RtCtx *context) {
         rt_hle(context, HLE_NID_GE_LIST_ENQUEUE, HLE_LIBRARY_GE_USER, HLE_NAME_GE_LIST_ENQUEUE);
         g_hle_results[i] = context->r[2];
         ++g_hle_calls;
-        if (context->r[2] != 0u) {
+        if ((int32_t)context->r[2] < 0) {
             rt_gpu_contract_note_failure(GPU_CONTRACT_HLE_FAILURE);
             return;
         }
@@ -250,7 +250,7 @@ static int write_json(const char *path, const uint32_t *output_words, unsigned o
         }
     }
     int observations_ok = rt_gpu_contract_ok() && g_thread_entries == 1 && g_hle_calls == 2 &&
-                          g_hle_results[0] == 0 && g_hle_results[1] == 0 && thread_dormant &&
+                          (int32_t)g_hle_results[0] >= 0 && (int32_t)g_hle_results[1] >= 0 && thread_dormant &&
                           g_draw_calls == 2 && g_target_texture_draw_calls == 1 &&
                           source_guards && destination_guards && target_spans_disjoint && source_matches_cpu &&
                           source_gpu_pixels == 32u && source_gpu_pixels_exact;
@@ -340,10 +340,11 @@ int rt_gpu_contract_run_rtt(const char *image_path, const char *report_path, con
         rt_gpu_contract_end();
         return 5;
     }
-    thread->ctx.r[16] = source_list;
-    thread->ctx.r[17] = target_list;
     g_gpu_rtt_lookup_enabled = 1;
     k_thread_start(thread, 0u, 0u);
+    /* Start initializes the register bank; install fixture arguments afterward. */
+    thread->ctx.r[16] = source_list;
+    thread->ctx.r[17] = target_list;
     uint32_t scheduler_result = (uint32_t)k_run_scheduler(5000u);
     g_gpu_rtt_lookup_enabled = 0;
 
@@ -390,7 +391,7 @@ int rt_gpu_contract_run_rtt(const char *image_path, const char *report_path, con
                                          source_gpu_pixels_exact, thread_dormant, scheduler_result,
                                          source_guards, destination_guards, target_spans_disjoint);
     int observations_ok = rt_gpu_contract_ok() && g_thread_entries == 1 && g_hle_calls == 2 &&
-                          g_hle_results[0] == 0 && g_hle_results[1] == 0 && thread_dormant &&
+                          (int32_t)g_hle_results[0] >= 0 && (int32_t)g_hle_results[1] >= 0 && thread_dormant &&
                           g_draw_calls == 2 && g_target_texture_draw_calls == 1 &&
                           source_guards && destination_guards && target_spans_disjoint && source_matches_cpu &&
                           source_gpu_pixels == 32u && source_gpu_pixels_exact;
