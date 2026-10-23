@@ -1,0 +1,1084 @@
+{
+  "schema": "psprecomp.xmb-delivery-profile-integration.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issue": "beads-tud.30.15",
+  "branch": "strategy/native-services-20261020",
+  "prior_reviewed_commit": "51f903fc6228c851a7095db01e76d0779d1eb0a8",
+  "source_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "builds": {
+    "delivery-headless-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-headless-02\\receipt.json",
+        "sha256": "bc11e439a64f00abe7da4958f0d6884090c697c8024e883f3c61d0d09971ae82",
+        "bytes": 12235
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-headless-02\\installation\\PPSSPPHeadless.exe",
+        "sha256": "e254f1f2b88bfcc9bd9916fcde69326470908eb375d843fbc8630811edb56012",
+        "bytes": 17886720
+      },
+      "frozen_source_count": 14,
+      "frontend": "headless",
+      "wall_seconds": 11.546999999991385,
+      "revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "kind": "xmb-delivery",
+      "source_overlay": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-overlay-02\\receipt.json",
+        "sha256": "5a25c2523dc84e97ef5fd3d88e78c9bc5aaaf898aeb4dfc3d04d3042e6d744af",
+        "bytes": 2185
+      }
+    },
+    "delivery-desktop-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-desktop-01\\receipt.json",
+        "sha256": "c56f10decefe15ec29ecce377c63bca33708cf809ea13910ca728abce0cd6f1c",
+        "bytes": 12320
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-desktop-01\\installation\\PPSSPPWindows64.exe",
+        "sha256": "ddd0f7b2c5992cc4e62d0da38c9237a2ffd920a29bf8d4d1b2f5e8001845f13f",
+        "bytes": 22019072
+      },
+      "frozen_source_count": 14,
+      "frontend": "desktop",
+      "wall_seconds": 52.14000000001397,
+      "revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+      "kind": "xmb-delivery",
+      "source_overlay": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\delivery-overlay-02\\receipt.json",
+        "sha256": "5a25c2523dc84e97ef5fd3d88e78c9bc5aaaf898aeb4dfc3d04d3042e6d744af",
+        "bytes": 2185
+      }
+    }
+  },
+  "preview": {
+    "directory": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview",
+    "prepared": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview\\prepared.json",
+      "sha256": "07fa5a0a68d19bba2d06c8f564ca5d1d1bfef0105501a43226257641c2a0ab80",
+      "bytes": 140460
+    },
+    "shortcut": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview\\PSP XMB.lnk",
+      "sha256": "eae28b2f4c0a6448917d1df2cbdc353b397e952b080f59beaa76f0da98855aa8",
+      "bytes": 1947
+    },
+    "readme": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview\\README.txt",
+      "sha256": "b9223bad85093622b08d1017255cc12a6d751f771f9e7c759ace8b3351eb9700",
+      "bytes": 805
+    },
+    "shortcut_provenance": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview\\shortcut-provenance.json",
+      "sha256": "d05445fb3e20c7b554869c18a696348a78c745df5b137ac19233ce46eb306052",
+      "bytes": 504
+    },
+    "core_license": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\owner-xmb-preview\\LICENSE-core.txt",
+      "sha256": "ff265754cbb2e0d3b674f90a79ef5bbaa1f7f1075aec9f5e241524520e5049fa",
+      "bytes": 19740
+    },
+    "expected_title": "PSP XMB",
+    "logo_path_skipped": true,
+    "normal_window": true,
+    "menu_bar_hidden": true,
+    "initial_audio_volume": 100,
+    "cpu": "instruction interpreter",
+    "renderer": "software GE",
+    "profiling_enabled_by_default": false,
+    "compiled_owned_firmware_functions_in_this_preview": 0,
+    "registry_reused_without_restaging_on_launch": true,
+    "source_checkout_restored": true,
+    "source_overlay_or_rebuild_needed_for_launch": false,
+    "local_pinned_history_still_required": true,
+    "prepared_and_retained_launchers_passed_nonlaunching_check": true,
+    "desktop_launched": false,
+    "desktop_controls_audio_pacing_or_clean_close_qualified": false,
+    "previous_native32_builds_preserved": true,
+    "standalone_frontend_or_release_qualification": false
+  },
+  "profiles": {
+    "profile-navigation-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\receipt.json",
+        "sha256": "67bc3ff3fba517a418ea50555d6dfae83f3ea49e11af6aade4c3016369bd11c8",
+        "bytes": 38968478
+      },
+      "status": "captured",
+      "counters_enabled": true,
+      "through_us": 23000000,
+      "wall_seconds": 22.90700000000652,
+      "process_cpu": {
+        "kernel_seconds": 9.953125,
+        "user_seconds": 18.828125
+      },
+      "instructions": 366184600,
+      "visited_pcs": 101446,
+      "indirect_edges": 8321,
+      "service_rows": 170,
+      "outside_ram": 0,
+      "saturated": 0,
+      "dropped_edges": 0,
+      "dropped_services": 0,
+      "interpreter_inclusive_host_ns": 19373187400,
+      "services_by_inclusive_elapsed": [
+        {
+          "slot": 139267,
+          "nid": 3772154184,
+          "name": "sceGeListUpdateStallAddr",
+          "calls": 49003,
+          "inclusiveHostNs": 9719123300
+        },
+        {
+          "slot": 28692,
+          "nid": 278876348,
+          "name": "sceIoOpen",
+          "calls": 21,
+          "inclusiveHostNs": 115752600
+        },
+        {
+          "slot": 274437,
+          "nid": 494804350,
+          "name": "_sceKernelIdle",
+          "calls": 19371,
+          "inclusiveHostNs": 103477600
+        },
+        {
+          "slot": 8,
+          "nid": 3198444569,
+          "name": "sceKernelLockLwMutex",
+          "calls": 75498,
+          "inclusiveHostNs": 23566100
+        },
+        {
+          "slot": 159745,
+          "nid": 1787575509,
+          "name": "sceAtracDecodeData",
+          "calls": 87,
+          "inclusiveHostNs": 18573900
+        },
+        {
+          "slot": 10,
+          "nid": 364266603,
+          "name": "sceKernelUnlockLwMutex",
+          "calls": 75498,
+          "inclusiveHostNs": 18165600
+        },
+        {
+          "slot": 1,
+          "nid": 1594938374,
+          "name": "sceKernelCpuResumeIntr",
+          "calls": 34863,
+          "inclusiveHostNs": 10480900
+        },
+        {
+          "slot": 278546,
+          "nid": 1055066145,
+          "name": "sceKernelDcacheWritebackRange",
+          "calls": 37636,
+          "inclusiveHostNs": 6683600
+        }
+      ],
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\game-before.png",
+          "sha256": "665933f2ad58d07242ae62ddc00875f8c3121b93cfd904ad2f41179ed23d3bcf",
+          "bytes": 23711
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\utility.png",
+          "sha256": "dc526e9af7598237a56d2faa1fad381cc04aa981a9b43107350989e98aac34e0",
+          "bytes": 35727
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\game-return.png",
+          "sha256": "0c34fcb56e9e574a2b61338a6fe33fdf4aca9f3302f24bde604b538d013bb7b8",
+          "bytes": 42300
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\video-category.png",
+          "sha256": "3000797c4650d6a4f97325d6805b79b79b0dd5fb8872f95dff6a318a74a45c9b",
+          "bytes": 42810
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\game-after.png",
+          "sha256": "2c70582526af26c725563826cb438e93eaa67ba666ebcd98ab169a7f96a24985",
+          "bytes": 44174
+        }
+      ],
+      "previous_32_function_instruction_work": 661028,
+      "previous_32_function_instruction_work_share": 0.0018051769517341799,
+      "late_window": "14 to23 guest seconds",
+      "late_instructions": 117512167,
+      "late_top10_instruction_share": 0.41937556985056706,
+      "late_top10_functions": [
+        {
+          "address": 144248852,
+          "name": "z_un_08991014",
+          "size": 812,
+          "module": "scePaf_Module",
+          "instructions": 9794708,
+          "entry_hits": 5929,
+          "instruction_share": 0.0833505861567509
+        },
+        {
+          "address": 144151132,
+          "name": "z_un_0897925c",
+          "size": 3384,
+          "module": "scePaf_Module",
+          "instructions": 7113183,
+          "entry_hits": 539,
+          "instruction_share": 0.0605314596913186
+        },
+        {
+          "address": 144300116,
+          "name": "z_un_0899d854",
+          "size": 292,
+          "module": "scePaf_Module",
+          "instructions": 6154489,
+          "entry_hits": 91630,
+          "instruction_share": 0.05237320659740706
+        },
+        {
+          "address": 143893504,
+          "name": "z_un_0893a400",
+          "size": 632,
+          "module": "scePaf_Module",
+          "instructions": 5331461,
+          "entry_hits": 123970,
+          "instruction_share": 0.045369438213151154
+        },
+        {
+          "address": 143912964,
+          "name": "z_un_0893f004",
+          "size": 760,
+          "module": "scePaf_Module",
+          "instructions": 4193640,
+          "entry_hits": 62668,
+          "instruction_share": 0.03568685785532318
+        },
+        {
+          "address": 144331276,
+          "name": "z_un_089a520c",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 4150740,
+          "entry_hits": 72820,
+          "instruction_share": 0.035321789274807606
+        },
+        {
+          "address": 143940496,
+          "name": "z_un_08945b90",
+          "size": 1888,
+          "module": "scePaf_Module",
+          "instructions": 4006027,
+          "entry_hits": 34101,
+          "instruction_share": 0.03409031679247307
+        },
+        {
+          "address": 144299972,
+          "name": "z_un_0899d7c4",
+          "size": 144,
+          "module": "scePaf_Module",
+          "instructions": 3298680,
+          "entry_hits": 91630,
+          "instruction_share": 0.028070965621798123
+        },
+        {
+          "address": 144329396,
+          "name": "z_un_089a4ab4",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 2716560,
+          "entry_hits": 18865,
+          "instruction_share": 0.023117265806186692
+        },
+        {
+          "address": 143971976,
+          "name": "z_un_0894d688",
+          "size": 172,
+          "module": "scePaf_Module",
+          "instructions": 2522244,
+          "entry_hits": 62668,
+          "instruction_share": 0.021463683841350657
+        }
+      ],
+      "second_start_rejected": true
+    },
+    "profile-navigation-03": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\receipt.json",
+        "sha256": "8b991fe631f8527e4472c78633888b935717cf14c477ecd0fff0d5a0eed83e5b",
+        "bytes": 38972814
+      },
+      "status": "captured",
+      "counters_enabled": true,
+      "through_us": 23000000,
+      "wall_seconds": 23.75,
+      "process_cpu": {
+        "kernel_seconds": 13.421875,
+        "user_seconds": 16.359375
+      },
+      "instructions": 366537569,
+      "visited_pcs": 101456,
+      "indirect_edges": 8325,
+      "service_rows": 170,
+      "outside_ram": 0,
+      "saturated": 0,
+      "dropped_edges": 0,
+      "dropped_services": 0,
+      "interpreter_inclusive_host_ns": 19877256300,
+      "services_by_inclusive_elapsed": [
+        {
+          "slot": 139267,
+          "nid": 3772154184,
+          "name": "sceGeListUpdateStallAddr",
+          "calls": 49003,
+          "inclusiveHostNs": 10572946500
+        },
+        {
+          "slot": 28692,
+          "nid": 278876348,
+          "name": "sceIoOpen",
+          "calls": 21,
+          "inclusiveHostNs": 97484000
+        },
+        {
+          "slot": 274437,
+          "nid": 494804350,
+          "name": "_sceKernelIdle",
+          "calls": 19371,
+          "inclusiveHostNs": 72917300
+        },
+        {
+          "slot": 8,
+          "nid": 3198444569,
+          "name": "sceKernelLockLwMutex",
+          "calls": 75643,
+          "inclusiveHostNs": 25128200
+        },
+        {
+          "slot": 10,
+          "nid": 364266603,
+          "name": "sceKernelUnlockLwMutex",
+          "calls": 75643,
+          "inclusiveHostNs": 18625500
+        },
+        {
+          "slot": 159745,
+          "nid": 1787575509,
+          "name": "sceAtracDecodeData",
+          "calls": 87,
+          "inclusiveHostNs": 15262600
+        },
+        {
+          "slot": 278546,
+          "nid": 1055066145,
+          "name": "sceKernelDcacheWritebackRange",
+          "calls": 37646,
+          "inclusiveHostNs": 6282900
+        },
+        {
+          "slot": 1,
+          "nid": 1594938374,
+          "name": "sceKernelCpuResumeIntr",
+          "calls": 35171,
+          "inclusiveHostNs": 5497500
+        }
+      ],
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\game-before.png",
+          "sha256": "80eba46d33b4c43163734994de1c06a42d37bc757f687ecfbd78ed75e2af95eb",
+          "bytes": 23712
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\utility.png",
+          "sha256": "959bd80795a47eb23083d68daefa37b97fa668da5f398e314ebd0a8bb53b9336",
+          "bytes": 35742
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\game-return.png",
+          "sha256": "be3c74dd2bca420545965ebab4eadf2b6c1626b61620ce2d88687c034f00de8e",
+          "bytes": 42410
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\video-category.png",
+          "sha256": "ebe4e8778e9f6cbbd47eba04bbb0d5a75d1c0bb280042edee9ad17e4f90cdf25",
+          "bytes": 42934
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-03\\game-after.png",
+          "sha256": "4a5172084b0e9a769661481a68cdd25943127306aea38868406fe142da092603",
+          "bytes": 44297
+        }
+      ],
+      "previous_32_function_instruction_work": 661056,
+      "previous_32_function_instruction_work_share": 0.0018035149897553885,
+      "late_window": "14 to23 guest seconds",
+      "late_instructions": 117510749,
+      "late_top10_instruction_share": 0.4193806304476878,
+      "late_top10_functions": [
+        {
+          "address": 144248852,
+          "name": "z_un_08991014",
+          "size": 812,
+          "module": "scePaf_Module",
+          "instructions": 9794708,
+          "entry_hits": 5929,
+          "instruction_share": 0.08335159194670778
+        },
+        {
+          "address": 144151132,
+          "name": "z_un_0897925c",
+          "size": 3384,
+          "module": "scePaf_Module",
+          "instructions": 7113183,
+          "entry_hits": 539,
+          "instruction_share": 0.060532190123305234
+        },
+        {
+          "address": 144300116,
+          "name": "z_un_0899d854",
+          "size": 292,
+          "module": "scePaf_Module",
+          "instructions": 6154489,
+          "entry_hits": 91630,
+          "instruction_share": 0.05237383858390691
+        },
+        {
+          "address": 143893504,
+          "name": "z_un_0893a400",
+          "size": 632,
+          "module": "scePaf_Module",
+          "instructions": 5331461,
+          "entry_hits": 123970,
+          "instruction_share": 0.04536998568530952
+        },
+        {
+          "address": 143912964,
+          "name": "z_un_0893f004",
+          "size": 760,
+          "module": "scePaf_Module",
+          "instructions": 4193640,
+          "entry_hits": 62668,
+          "instruction_share": 0.035687288487966325
+        },
+        {
+          "address": 144331276,
+          "name": "z_un_089a520c",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 4150740,
+          "entry_hits": 72820,
+          "instruction_share": 0.03532221550217504
+        },
+        {
+          "address": 143940496,
+          "name": "z_un_08945b90",
+          "size": 1888,
+          "module": "scePaf_Module",
+          "instructions": 4006027,
+          "entry_hits": 34101,
+          "instruction_share": 0.0340907281596852
+        },
+        {
+          "address": 144299972,
+          "name": "z_un_0899d7c4",
+          "size": 144,
+          "module": "scePaf_Module",
+          "instructions": 3298680,
+          "entry_hits": 91630,
+          "instruction_share": 0.02807130435361279
+        },
+        {
+          "address": 144329396,
+          "name": "z_un_089a4ab4",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 2716560,
+          "entry_hits": 18865,
+          "instruction_share": 0.02311754476179877
+        },
+        {
+          "address": 143971976,
+          "name": "z_un_0894d688",
+          "size": 172,
+          "module": "scePaf_Module",
+          "instructions": 2522244,
+          "entry_hits": 62668,
+          "instruction_share": 0.02146394284322024
+        }
+      ],
+      "second_start_rejected": true
+    },
+    "profile-idle-control-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\receipt.json",
+        "sha256": "178cf8073678f20c6db94ae27529953d458b325aee9e17c8d632aa6ff884396e",
+        "bytes": 34650694
+      },
+      "status": "captured",
+      "counters_enabled": true,
+      "through_us": 23000000,
+      "wall_seconds": 14.202999999979511,
+      "process_cpu": {
+        "kernel_seconds": 1.140625,
+        "user_seconds": 23.359375
+      },
+      "instructions": 345706750,
+      "visited_pcs": 87091,
+      "indirect_edges": 6878,
+      "service_rows": 164,
+      "outside_ram": 0,
+      "saturated": 0,
+      "dropped_edges": 0,
+      "dropped_services": 0,
+      "interpreter_inclusive_host_ns": 11566455500,
+      "services_by_inclusive_elapsed": [
+        {
+          "slot": 139267,
+          "nid": 3772154184,
+          "name": "sceGeListUpdateStallAddr",
+          "calls": 51625,
+          "inclusiveHostNs": 6135644900
+        },
+        {
+          "slot": 28692,
+          "nid": 278876348,
+          "name": "sceIoOpen",
+          "calls": 18,
+          "inclusiveHostNs": 58626600
+        },
+        {
+          "slot": 274437,
+          "nid": 494804350,
+          "name": "_sceKernelIdle",
+          "calls": 19510,
+          "inclusiveHostNs": 32557400
+        },
+        {
+          "slot": 8,
+          "nid": 3198444569,
+          "name": "sceKernelLockLwMutex",
+          "calls": 80957,
+          "inclusiveHostNs": 8043400
+        },
+        {
+          "slot": 10,
+          "nid": 364266603,
+          "name": "sceKernelUnlockLwMutex",
+          "calls": 80957,
+          "inclusiveHostNs": 7999000
+        },
+        {
+          "slot": 159745,
+          "nid": 1787575509,
+          "name": "sceAtracDecodeData",
+          "calls": 87,
+          "inclusiveHostNs": 7859100
+        },
+        {
+          "slot": 278546,
+          "nid": 1055066145,
+          "name": "sceKernelDcacheWritebackRange",
+          "calls": 41074,
+          "inclusiveHostNs": 2634200
+        },
+        {
+          "slot": 1,
+          "nid": 1594938374,
+          "name": "sceKernelCpuResumeIntr",
+          "calls": 31779,
+          "inclusiveHostNs": 2351600
+        }
+      ],
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\game-before.png",
+          "sha256": "dff0d791d3ff3f43e74b50618e30a3419c83e927d2c582c92ffc2bff42b3e428",
+          "bytes": 23641
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\utility.png",
+          "sha256": "7ac082c7b618bf61708a944023ada817fa0f69df0bba49722bd558c244a3f2ad",
+          "bytes": 45539
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\game-return.png",
+          "sha256": "fd236351b20f60d10a6ef6ded594a99b516be9ef5bc75e167c369f26f1ae7310",
+          "bytes": 42351
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\video-category.png",
+          "sha256": "02ec6b8b19dd7495bb80418a197a9ccc6437e334c30dad6ab103163b663b188e",
+          "bytes": 40401
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\game-after.png",
+          "sha256": "c8c677b3f2db023db80e2d32513a4537e4d376dcfbb74cd8efa2be4d9ed3c7ed",
+          "bytes": 43790
+        }
+      ],
+      "previous_32_function_instruction_work": 647122,
+      "previous_32_function_instruction_work_share": 0.0018718812982390421,
+      "late_window": "14 to23 guest seconds",
+      "late_instructions": 111320296,
+      "late_top10_instruction_share": 0.44305864044774007,
+      "late_top10_functions": [
+        {
+          "address": 144248852,
+          "name": "z_un_08991014",
+          "size": 812,
+          "module": "scePaf_Module",
+          "instructions": 9794708,
+          "entry_hits": 5929,
+          "instruction_share": 0.08798672256494898
+        },
+        {
+          "address": 144151132,
+          "name": "z_un_0897925c",
+          "size": 3384,
+          "module": "scePaf_Module",
+          "instructions": 7113183,
+          "entry_hits": 539,
+          "instruction_share": 0.06389834788078537
+        },
+        {
+          "address": 144300116,
+          "name": "z_un_0899d854",
+          "size": 292,
+          "module": "scePaf_Module",
+          "instructions": 6154803,
+          "entry_hits": 91630,
+          "instruction_share": 0.05528913613380978
+        },
+        {
+          "address": 143893504,
+          "name": "z_un_0893a400",
+          "size": 632,
+          "module": "scePaf_Module",
+          "instructions": 5275193,
+          "entry_hits": 123970,
+          "instruction_share": 0.047387522217871215
+        },
+        {
+          "address": 144331276,
+          "name": "z_un_089a520c",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 4176960,
+          "entry_hits": 73280,
+          "instruction_share": 0.03752199868386983
+        },
+        {
+          "address": 143940496,
+          "name": "z_un_08945b90",
+          "size": 1888,
+          "module": "scePaf_Module",
+          "instructions": 4176185,
+          "entry_hits": 33957,
+          "instruction_share": 0.03751503679077533
+        },
+        {
+          "address": 143912964,
+          "name": "z_un_0893f004",
+          "size": 760,
+          "module": "scePaf_Module",
+          "instructions": 4121194,
+          "entry_hits": 61985,
+          "instruction_share": 0.03702104780605327
+        },
+        {
+          "address": 144299972,
+          "name": "z_un_0899d7c4",
+          "size": 144,
+          "module": "scePaf_Module",
+          "instructions": 3298680,
+          "entry_hits": 91630,
+          "instruction_share": 0.029632332274790216
+        },
+        {
+          "address": 144329396,
+          "name": "z_un_089a4ab4",
+          "size": 96,
+          "module": "scePaf_Module",
+          "instructions": 2716560,
+          "entry_hits": 18865,
+          "instruction_share": 0.024403097167474293
+        },
+        {
+          "address": 143971976,
+          "name": "z_un_0894d688",
+          "size": 172,
+          "module": "scePaf_Module",
+          "instructions": 2493953,
+          "entry_hits": 61985,
+          "instruction_share": 0.022403398927361817
+        }
+      ],
+      "second_start_rejected": true
+    },
+    "profile-disabled-control-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\receipt.json",
+        "sha256": "3bd36e670f9341f2b53500123f39170a2e6d0acb014b206d1e9fa7d35f9d5908",
+        "bytes": 2411618
+      },
+      "status": "captured",
+      "counters_enabled": false,
+      "through_us": 23000000,
+      "wall_seconds": 12.75,
+      "process_cpu": {
+        "kernel_seconds": 11.09375,
+        "user_seconds": 14.25
+      },
+      "instructions": 0,
+      "visited_pcs": 0,
+      "indirect_edges": 0,
+      "service_rows": 0,
+      "outside_ram": 0,
+      "saturated": 0,
+      "dropped_edges": 0,
+      "dropped_services": 0,
+      "interpreter_inclusive_host_ns": 0,
+      "services_by_inclusive_elapsed": [],
+      "images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\game-before.png",
+          "sha256": "17db7f1142eefd5c9e6a5f56a44bf7df67c6f516caad72963fd91f3eb183da02",
+          "bytes": 23823
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\utility.png",
+          "sha256": "a13d0f72bc2c730d480827c2025ba644b14d1f641e67439e2cb711f7667d3b2f",
+          "bytes": 35663
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\game-return.png",
+          "sha256": "60f48f18519029a28ee0a529232e5ccc050345dec7e864efead3ef5328da1c7e",
+          "bytes": 42245
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\video-category.png",
+          "sha256": "0baaf0173b3f041477a3a488ed64cb4b56110a859707215b904e14076434bd5e",
+          "bytes": 42741
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-disabled-control-01\\game-after.png",
+          "sha256": "9e7c68d29bdee384e060efba0adaf9adf86fa859eaa7136cfbbd0af0a28b5d78",
+          "bytes": 44100
+        }
+      ]
+    }
+  },
+  "counter_leaf_witness": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-counter-leaf-01\\receipt.json",
+    "sha256": "91ddf3f4f13baf70e2cfb8f99731d2d6529d470f2d176545a17e43aa671be218",
+    "bytes": 384289
+  },
+  "counter_leaf_actual_calls": 4,
+  "counter_leaf_actual_instructions": 32,
+  "control_comparison": [
+    {
+      "observation_us": 6000000,
+      "status_differences": {
+        "pc": [
+          144295528,
+          143880208
+        ],
+        "ticks": [
+          1332000156,
+          1332000150
+        ]
+      },
+      "exposed_register_bits_equal": false,
+      "threads_equal": false
+    },
+    {
+      "observation_us": 10000000,
+      "status_differences": {
+        "ticks": [
+          2220000158,
+          2220000152
+        ]
+      },
+      "exposed_register_bits_equal": true,
+      "threads_equal": true
+    },
+    {
+      "observation_us": 14000000,
+      "status_differences": {
+        "ticks": [
+          3108000160,
+          3108000154
+        ]
+      },
+      "exposed_register_bits_equal": true,
+      "threads_equal": true
+    },
+    {
+      "observation_us": 18000000,
+      "status_differences": {
+        "ticks": [
+          3996000162,
+          3996000156
+        ]
+      },
+      "exposed_register_bits_equal": true,
+      "threads_equal": true
+    },
+    {
+      "observation_us": 22000000,
+      "status_differences": {
+        "ticks": [
+          4884000164,
+          4884000158
+        ]
+      },
+      "exposed_register_bits_equal": true,
+      "threads_equal": true
+    },
+    {
+      "observation_us": 23000000,
+      "status_differences": {
+        "ticks": [
+          5106000166,
+          5106000160
+        ]
+      },
+      "exposed_register_bits_equal": true,
+      "threads_equal": true
+    }
+  ],
+  "byte_identical_control_claimed": false,
+  "counter_scope": "actually interpreted main-CPU instructions in01g RAM; no saturation or exported coverage loss on recorded routes",
+  "timing_scope": "inclusive host elapsed durations; services nest inside interpreter; elapsed/descheduling and observer overhead are not exclusive CPU costs",
+  "hardware_psp_timing_or_runtime_performance_qualified": false,
+  "hot_function_features": [
+    {
+      "address": "0x8991014",
+      "original_extent": 812,
+      "complete_private_sample": true,
+      "sha256": "aff0c7a7daf7c2ccb202909ce7ca458546aaf89cf49481c13287419175710582",
+      "conditional_integer_branch_encodings": 21,
+      "call_encodings": 1,
+      "cop1_encodings": 14
+    },
+    {
+      "address": "0x897925c",
+      "original_extent": 3384,
+      "complete_private_sample": true,
+      "sha256": "1957ed1b14ed8ba9534675bb12a89c1f8e436af72f388365eea5d08d055604b9",
+      "conditional_integer_branch_encodings": 8,
+      "call_encodings": 56,
+      "cop1_encodings": 273
+    },
+    {
+      "address": "0x899d854",
+      "original_extent": 292,
+      "complete_private_sample": true,
+      "sha256": "3095d88a1401b54b8d91ed185317a11667fd185ae227cdaf4a6947f22ffa0b40",
+      "conditional_integer_branch_encodings": 0,
+      "call_encodings": 3,
+      "cop1_encodings": 34
+    },
+    {
+      "address": "0x893a400",
+      "original_extent": 632,
+      "complete_private_sample": true,
+      "sha256": "03675869d70a4ebea4a877719e697c9c2b8def59292dbbc3b542201542fabd26",
+      "conditional_integer_branch_encodings": 8,
+      "call_encodings": 12,
+      "cop1_encodings": 18
+    },
+    {
+      "address": "0x893f004",
+      "original_extent": 760,
+      "complete_private_sample": true,
+      "sha256": "c5e25a530edf98579b97ddcafc73eb4a98437da92983d7c283e920185d7ee4d9",
+      "conditional_integer_branch_encodings": 16,
+      "call_encodings": 5,
+      "cop1_encodings": 0
+    },
+    {
+      "address": "0x89a520c",
+      "original_extent": 96,
+      "complete_private_sample": true,
+      "sha256": "9532bac49cc03afee06f5f010c7c9a167aa2dd81a9f9b4e62bab35addf15b5fa",
+      "conditional_integer_branch_encodings": 1,
+      "call_encodings": 0,
+      "cop1_encodings": 0
+    },
+    {
+      "address": "0x8945b90",
+      "original_extent": 1888,
+      "complete_private_sample": true,
+      "sha256": "6c1ba3e0ffb259253376e1e26795a5aa8e010b8d0e9a56ce115f24d3eca841de",
+      "conditional_integer_branch_encodings": 39,
+      "call_encodings": 15,
+      "cop1_encodings": 92
+    },
+    {
+      "address": "0x899d7c4",
+      "original_extent": 144,
+      "complete_private_sample": true,
+      "sha256": "7e58a3bad9c3b9ab029ad2c9b28591e2eb8e2e4d3673cf3ec95395ee3be08011",
+      "conditional_integer_branch_encodings": 0,
+      "call_encodings": 0,
+      "cop1_encodings": 25
+    },
+    {
+      "address": "0x89a4ab4",
+      "original_extent": 96,
+      "complete_private_sample": true,
+      "sha256": "6ab0306c45ed9313ab01426ff25b04745cc3bfdbafe1c4c274891dfc0dffc32e",
+      "conditional_integer_branch_encodings": 1,
+      "call_encodings": 0,
+      "cop1_encodings": 0
+    },
+    {
+      "address": "0x894d688",
+      "original_extent": 172,
+      "complete_private_sample": true,
+      "sha256": "a3de0335e1457a374ece991c89cbad53c24434ce06e58cdb7ec46eb0e7e53c40",
+      "conditional_integer_branch_encodings": 2,
+      "call_encodings": 5,
+      "cop1_encodings": 0
+    },
+    {
+      "address": "0x894d4cc",
+      "original_extent": 200,
+      "complete_private_sample": true,
+      "sha256": "0e0e8aca7377e1486d8e62779a3607682805010acd8a87b52bee52aa6c056f7c",
+      "conditional_integer_branch_encodings": 5,
+      "call_encodings": 2,
+      "cop1_encodings": 0
+    },
+    {
+      "address": "0x899dde4",
+      "original_extent": 116,
+      "complete_private_sample": true,
+      "sha256": "97eebb8de13edc2ee1f012ea42cbb7d0bbfa54e3164ea761178a83fb3286704e",
+      "conditional_integer_branch_encodings": 0,
+      "call_encodings": 0,
+      "cop1_encodings": 20
+    }
+  ],
+  "function_api_identity_inferred": false,
+  "frozen_route": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-frozen-route-01\\receipt.json",
+      "sha256": "82de35a2697ca4bff7dd0cd57f5cbf110279f037e960b391f9c591c3a85feab2",
+      "bytes": 225978
+    },
+    "observations_complete": true,
+    "exit_code": 0,
+    "wall_seconds": 26.219000000011874,
+    "process_cpu": {
+      "kernel_seconds": 2.6875,
+      "user_seconds": 26.96875
+    },
+    "reviewed_images": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-frozen-route-01\\utility.png",
+        "sha256": "96b2c7a68f40ba7fd3750cf8257f6dab0fae5692cb8bd8ffb7a85ef50e81657b",
+        "bytes": 35798
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-frozen-route-01\\game-return.png",
+        "sha256": "3b75d1137b95ea30475a56c3153bd2d7b55882cabc0b56e4c6b3c064cf8acb35",
+        "bytes": 42329
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-frozen-route-01\\video-category.png",
+        "sha256": "388907ae8ee55c1ed00f2687edc70463f1fe5527580db4023671242b33a92dcb",
+        "bytes": 42879
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-frozen-route-01\\game-after.png",
+        "sha256": "ab5384fdd87ed8c87ff204a600f695267158cb8478fb852bc982dcce1d5aa789",
+        "bytes": 44197
+      }
+    ]
+  },
+  "additional_reviewed_images": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\utility.png",
+      "sha256": "dc526e9af7598237a56d2faa1fad381cc04aa981a9b43107350989e98aac34e0",
+      "bytes": 35727
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-navigation-02\\video-category.png",
+      "sha256": "3000797c4650d6a4f97325d6805b79b79b0dd5fb8872f95dff6a318a74a45c9b",
+      "bytes": 42810
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\profile-idle-control-01\\game-after.png",
+      "sha256": "c8c677b3f2db023db80e2d32513a4537e4d376dcfbb74cd8efa2be4d9ed3c7ed",
+      "bytes": 43790
+    }
+  ],
+  "root_review": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-delivery-review-02\\receipt.json",
+      "sha256": "cc6685426d489d850b6a864e3b1877404b694da25ab7d0144447ff0c7d63f121",
+      "bytes": 7304
+    },
+    "checks": 54,
+    "prior_batch_regression": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-batch-regression-delivery-01\\receipt.json",
+      "sha256": "5dd0a83370f7b007e3a97e1bea091f0ae676a823e25f7c49af47648c4c51a09c",
+      "bytes": 6678
+    },
+    "prior_batch_checks": 52
+  },
+  "inherited_hle_contracts_promoted": false,
+  "product_or_strict_or_performance_gates_advanced": false,
+  "next_measured_work": [
+    "separate GE processing/wait costs; qualify existing accelerated renderer against software observable effects",
+    "qualify reached integer-loop family including PAF089a520c; retain scheduling boundaries",
+    "adapt existing compiler machinery for hot PAF branch/call/COP1 families; avoid choosing more trivial leaves by count"
+  ],
+  "publication_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\delivery-publication-review.json",
+    "sha256": "a5c8cd4af41d379958ce292156e219fc0262eb67fb0754d4326c7ce4d37d000d",
+    "bytes": 771
+  },
+  "repository_checks": {
+    "stubs": "passed",
+    "purity": "passed",
+    "local_links_checked": 75,
+    "gate_array_unchanged": true
+  },
+  "owner_restrictions": {
+    "no_screen_control_or_visible_launches": true,
+    "gow_paused": true,
+    "subagents_used": false,
+    "hardware_used": false
+  },
+  "retention": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "new_outputs": [
+      "source-build/delivery-overlay-01",
+      "source-build/delivery-overlay-02",
+      "source-build/delivery-headless-01",
+      "source-build/delivery-headless-02",
+      "source-build/delivery-desktop-01",
+      "profile-navigation-01",
+      "profile-navigation-02",
+      "profile-navigation-03",
+      "profile-idle-control-01",
+      "profile-disabled-control-01",
+      "profile-counter-leaf-01",
+      "delivery-frozen-route-01",
+      "root-delivery-review-01",
+      "root-delivery-review-02",
+      "root-batch-regression-delivery-01",
+      "owner-xmb-preview"
+    ],
+    "policy": "Retain private preview, pinned source/build cache, counters, raw code samples and review receipts for ongoing qualification. No firmware/keys/code samples/binaries in Git. Profile-navigation-01 precedes repeated-start protection; final profiles use delivery-headless-02.",
+    "cleanup": "Negative artifact fixtures and disposable profiles can be removed when campaign evidence/reproduction no longer needs them; preserve owner Registry/settings and requested preview. Earlier blocked cleanup was not retried."
+  }
+}

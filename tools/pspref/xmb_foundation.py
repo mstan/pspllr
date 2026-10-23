@@ -91,34 +91,30 @@ def run(args) -> dict:
     if build_receipt is None:
         exe=checked(args.installation/'PPSSPPHeadless.exe',EXE_SHA256)
     else:
-        from xmb_build import validate_source
+        from xmb_build import validate_build
         build=json.loads(build_receipt.read_bytes())
         if (build.get('schema')!='psprecomp.xmb-source-build.v1' or
-                build.get('kind') not in ('pristine-interpreter','native-leaf','native-batch') or build.get('exit_code')!=0 or
+                build.get('kind') not in ('pristine-interpreter','native-leaf','native-batch','xmb-delivery') or build.get('exit_code')!=0 or
                 build.get('revision')!=REVISION):
             raise ValueError('Expected a successful pinned source-build receipt')
         if build.get('frontend','headless')!='headless':
             raise ValueError('Automated routes accept only a headless build; no desktop launch')
+        build=validate_build(build_receipt,'headless')
         if Path(build['source_root']).resolve()!=args.source_root.resolve(strict=True):
             raise ValueError('Source build and selected source roots differ')
         exe=checked(args.installation/'PPSSPPHeadless.exe',build['executable']['sha256'])
         if exe!=Path(build['executable']['path']).resolve(strict=True):
             raise ValueError('Source build executable path differs')
-        overlay_path = Path(build['overlay']['path']) if build.get('overlay') else None
-        if overlay_path:
-            checked(overlay_path, build['overlay']['sha256'])
-        actual=validate_source(args.source_root.resolve(strict=True),overlay_path)
-        if actual['kind']!=build['kind'] or actual['injected_wrong_return']!=build['injected_wrong_return']:
-            raise ValueError('Build kind or injection differs from validated sources')
-        if actual['injected_wrong_store']!=build.get('injected_wrong_store',False):
-            raise ValueError('Store injection differs from validated sources')
-        if build['kind'] in ('native-leaf','native-batch'):
+        if build['kind'] in ('native-leaf','native-batch','xmb-delivery'):
             if args.cpu!='interpreter' or build['injected_wrong_return'] or build.get('injected_wrong_store',False):
                 raise ValueError('Navigation requires the non-injected interpreter/native-leaf build')
             expected_sources={str(Path(r['path']).relative_to(args.source_root.resolve(strict=True))).replace('\\','/'):r['sha256']
-                              for r in actual['selected_source_pins']}
+                              for r in build['selected_source_pins']}
         origin={'kind':build['kind'],'receipt':pin(build_receipt)}
-    sources=[pin(checked(args.source_root/n,h)) for n,h in expected_sources.items()]
+    if build_receipt is not None and build.get('frozen_sources'):
+        sources=[r['file'] for r in build['frozen_sources']]
+    else:
+        sources=[pin(checked(args.source_root/n,h)) for n,h in expected_sources.items()]
     manifest_path=checked(args.input_manifest,MANIFEST_SHA256)
     manifest=json.loads(manifest_path.read_bytes())
     # Resolve and validate every source before creating the fresh profile.

@@ -44,7 +44,40 @@ SUBMODULES = {
 
 def git(root: Path, *args: str) -> str:
     return subprocess.check_output([str(GIT), '-C', str(root), *args],
-                                   encoding='utf-8', stderr=subprocess.PIPE).strip()
+                                   encoding='utf-8', stderr=subprocess.PIPE,
+                                   creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).strip()
+
+
+def overlay_material(root: Path, path: Path) -> tuple[dict,dict,list]:
+    schema=json.loads(path.read_bytes()).get('schema')
+    if schema=='psprecomp.xmb-delivery-overlay.v1':
+        from xmb_delivery_overlay import FILES,render
+        overlay=json.loads(path.read_bytes())
+        if overlay.get('injected_wrong_return') is not False or overlay.get('injected_wrong_store') is not False:
+            raise ValueError('Unexpected delivery injection')
+        checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        files=render(root)
+    elif schema=='psprecomp.xmb-native-batch-overlay.v1':
+        from xmb_batch import FILES,render,selected
+        overlay=json.loads(path.read_bytes())
+        checked(Path(overlay['observation']['path']),overlay['observation']['sha256'])
+        checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        kind=overlay.get('fault_kind','return');injected=overlay['fault_index'] is not None
+        if (overlay['injected_wrong_return']!=(injected and kind=='return') or
+                overlay['injected_wrong_store']!=(injected and kind=='store')):
+            raise ValueError('Batch injection metadata differs')
+        targets=selected(json.loads(Path(overlay['observation']['path']).read_bytes()))
+        if overlay['function_count']!=len(targets) or overlay['instruction_count']!=sum(len(t['words']) for t in targets):
+            raise ValueError('Batch coverage metadata differs')
+        files=render(root,Path(overlay['observation']['path']),overlay['fault_index'],kind)
+    else:
+        from xmb_native_leaf import FILES,render
+        if schema!='psprecomp.xmb-native-leaf-overlay.v1':raise ValueError('Unexpected overlay schema')
+        overlay=json.loads(path.read_bytes())
+        checked(Path(overlay['discovery']['path']),overlay['discovery']['sha256'])
+        checked(Path(overlay['generator']['path']),overlay['generator']['sha256'])
+        files=render(root,Path(overlay['discovery']['path']),overlay['injected_wrong_return'],overlay['injected_wrong_store'])
+    return overlay,files,FILES
 
 
 def validate_source(root: Path, overlay_path: Path | None = None, frontend: str = 'headless') -> dict:
@@ -53,15 +86,8 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
     changed = {}
     overlay = None
     if overlay_path is not None:
-        if json.loads(overlay_path.read_bytes()).get('schema') == 'psprecomp.xmb-native-batch-overlay.v1':
-            from xmb_batch import FILES, render, validate_overlay
-            overlay = validate_overlay(root, overlay_path)
-            files = render(root, Path(overlay['observation']['path']), overlay['fault_index'],overlay.get('fault_kind','return'))
-        else:
-            from xmb_native_leaf import FILES, render, validate_overlay
-            overlay = validate_overlay(root, overlay_path)
-            files = render(root, Path(overlay['discovery']['path']),
-                           overlay['injected_wrong_return'],overlay['injected_wrong_store'])
+        overlay,files,FILES=overlay_material(root,overlay_path)
+        for name,data in files.items():checked(root/name,hashlib.sha256(data).hexdigest())
         changed = {n: hashlib.sha256(data).hexdigest() for n,data in files.items()}
         names = set(git(root, 'diff', '--no-ext-diff', '--name-only', 'HEAD').splitlines())
         if names != set(FILES):
@@ -83,7 +109,8 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
-    kind = ('native-batch' if overlay['schema']=='psprecomp.xmb-native-batch-overlay.v1' else 'native-leaf') if overlay else 'pristine-interpreter'
+    kind = {'psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+            'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']] if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
             'kind': kind,
             'overlay': pin(overlay_path) if overlay else None,
@@ -92,6 +119,49 @@ def validate_source(root: Path, overlay_path: Path | None = None, frontend: str 
             'extra_sources': [pin(root / n) for n in changed],
             'selected_source_pins': [pin(root / n) for n in SOURCE_PINS],
             'tracked_sources_clean': overlay is None}
+
+
+def validate_build(path: Path, frontend: str = 'headless') -> dict:
+    """Validate a retained executable/sources without reapplying its live overlay."""
+    path=path.resolve(strict=True);build=json.loads(path.read_bytes())
+    if (build.get('schema')!='psprecomp.xmb-source-build.v1' or build.get('exit_code')!=0 or
+            build.get('revision')!=REVISION or build.get('frontend','headless')!=frontend):
+        raise ValueError('Expected a successful pinned '+frontend+' build')
+    root=Path(build['source_root']).resolve(strict=True)
+    overlay_path=checked(Path(build['overlay']['path']),build['overlay']['sha256']) if build.get('overlay') else None
+    if not build.get('frozen_sources'):
+        actual=validate_source(root,overlay_path,frontend)
+        if any(actual[k]!=build.get(k,False) for k in ['kind','injected_wrong_return','injected_wrong_store']):
+            raise ValueError('Retained build selection differs from validated live sources')
+        checked(Path(build['executable']['path']),build['executable']['sha256']);return build
+    if git(root,'rev-parse','HEAD')!=REVISION:raise ValueError('Pinned source history changed')
+    expected=dict(SOURCE_PINS);kind='pristine-interpreter';wrong_return=wrong_store=False
+    if overlay_path:
+        overlay,files,_=overlay_material(root,overlay_path)
+        expected.update({n:hashlib.sha256(data).hexdigest() for n,data in files.items()})
+        kind={'psprecomp.xmb-delivery-overlay.v1':'xmb-delivery','psprecomp.xmb-native-batch-overlay.v1':'native-batch',
+              'psprecomp.xmb-native-leaf-overlay.v1':'native-leaf'}[overlay['schema']]
+        wrong_return=overlay['injected_wrong_return'];wrong_store=overlay['injected_wrong_store']
+    if (build['kind'],build['injected_wrong_return'],build.get('injected_wrong_store',False))!=(kind,wrong_return,wrong_store):
+        raise ValueError('Frozen build mode or fault selection differs')
+    needed=dict(SUBMODULES)
+    if frontend=='desktop':needed['ext/discord-rpc']='963aa9f3e5ce81a4682c6ca3d136cddda614db33'
+    if {d['path']:d['revision'] for d in build['dependencies']}!=needed:
+        raise ValueError('Frozen dependency identities differ')
+    rows=build['frozen_sources']
+    if len(rows)!=len(expected) or {r['relative'] for r in rows}!=set(expected):
+        raise ValueError('Frozen source closure differs')
+    for row in rows:
+        source=path.parent/'sources'/row['relative']
+        if source.resolve()!=Path(row['file']['path']).resolve():raise ValueError('Frozen source path differs')
+        if row['file']['sha256']!=expected[row['relative']]:raise ValueError('Frozen source hash metadata differs')
+        checked(source,expected[row['relative']])
+    name='PPSSPPHeadless.exe' if frontend=='headless' else 'PPSSPPWindows64.exe'
+    exe=path.parent/'installation'/name
+    if exe.resolve()!=Path(build['executable']['path']).resolve():raise ValueError('Frozen executable path differs')
+    checked(exe,build['executable']['sha256'])
+    checked(Path(build['builder']['path']),build['builder']['sha256'])
+    return build
 
 
 def run(args) -> dict:
@@ -141,6 +211,14 @@ def run(args) -> dict:
         built = root / 'Windows/x64/Release/PPSSPPHeadless.exe' if frontend == 'headless' else root / exe.name
         shutil.copyfile(built, exe)
         shutil.copytree(root / 'assets', install / 'assets')
+        selected={str(Path(r['path']).relative_to(root)).replace('\\','/'):r['sha256']
+                  for r in provenance['selected_source_pins']+provenance['extra_sources']}
+        frozen=[]
+        for name,sha in selected.items():
+            dest=out/'sources'/name;dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(checked(root/name,sha),dest)
+            frozen.append({'relative':name,'file':pin(dest)})
+        receipt['frozen_sources']=frozen
         receipt.update(executable=pin(exe), installation=str(install))
     write(out / 'receipt.json', receipt)
     return receipt

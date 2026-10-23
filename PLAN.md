@@ -245,6 +245,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Working-core XMB migration | Actual donor-core XMB route retained with 32 compiled PAF functions; two fresh pairs match 64 calls and both linked faults are caught | Broader route/cost coverage, inherited HLE contract qualification, owner-approved desktop input/audio and product performance; no product gate closed |
+| Direct XMB preview and measured queue | Unopened desktop launcher prepared; two full-route profiles agree on six leading PAF hotspots; previous 32 functions cover about 0.18% of observed instruction work | Owner-requested desktop QA; meaningful CPU loop/FPU/call batches and GE qualification selected by measured cost |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -390,9 +391,40 @@ inherited HLE services and performance remain open. No strict or product gate
 has advanced. The source checkout is restored; private cache, binaries and
 comparison evidence are retained for reproduction.
 
-**Next implementation:** expand route coverage and measure reached CPU/function
-costs, then compile compatible families in bounded
-batches on this working core and identify its load-bearing inherited HLE
+**Direct preview/profile milestone:** the [direct-XMB preview](docs/XMB_DELIVERY_PROFILE_RESULTS.md)
+is prepared privately and remains unopened under the owner's screen restriction.
+It skips the logo path, requests a clean window title and uses the existing
+platform host with normal audio/windowed defaults. The owner profile preserves
+Registry/settings. Frozen source/executable validation permits launch with the
+checkout restored; no overlay reapplication or rebuild is required. The desktop
+changes are compiled and structurally checked, not visually/input/audio qualified.
+
+Two fresh original-interpreter navigation profiles capture about 366 million
+instructions, over 101,000 PCs and service/indirect-call observations through
+23 guest seconds; idle and disabled-instrumentation controls are retained.
+The top six late-route functions agree, and the top ten cover about 41.94% of
+post-14s instruction work. The earlier 32-function batch covers only about
+0.18% of whole-route instruction work. Count compiler progress by qualified
+behavior and relevant work removed, not function count alone.
+
+The measured `sceGeListUpdateStallAddr` service includes substantial elapsed
+time; source can process the GE queue within it. This points to renderer/queue
+work, not permission to skip the operation. Timings are inclusive host elapsed,
+not exclusive CPU or a performance pass. The disabled control has a six-tick
+offset and a different startup checkpoint; no byte-identical claim is made.
+Four real original leaf calls independently verify exact instruction-counter
+deltas. The old 32-function comparisons remain exact and separately retained.
+
+**Next implementation:** in the reached GE path, separate processing/wait cost
+and qualify an existing accelerated
+backend against software VRAM/resource/completion/callback observations before
+promotion. Keep the working portable renderer. Do not resume GoW GPU work.
+For the next CPU batch, qualify the reached integer-loop family including the
+measured 96-byte PAF routine at `0x089a520c`, then adapt existing compiler
+machinery for the measured branch/call/COP1 families (`0x08991014`, `0x0897925c`,
+`0x0899d854`). Compile compatible groups together; preserve scheduler observation
+boundaries rather than treating arbitrary loops as atomic HLE calls.
+Continue on this working core and identify its load-bearing inherited HLE
 boundaries for original/native comparison. Use the existing source-build cache,
 single memory/UID/allocator/scheduler authority and portable renderer. Adapt
 donor implementations within those domains; do not call a second Kernel.

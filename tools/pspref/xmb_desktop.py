@@ -10,14 +10,16 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+from datetime import datetime,timezone
 import json
 import os
 from pathlib import Path
 import shutil
 import subprocess
 import time
+import uuid
 
-from xmb_build import REVISION, validate_source
+from xmb_build import REVISION, validate_build
 from xmb_foundation import MANIFEST_SHA256, checked, cpu_times, pin, write
 
 
@@ -29,11 +31,8 @@ def run(args):
             or build.get('frontend') != 'desktop' or build.get('revision') != REVISION
             or build.get('injected_wrong_return') or build.get('injected_wrong_store')):
         raise ValueError('Expected a successful non-injected pinned desktop build')
+    build=validate_build(args.build_receipt,'desktop')
     root = Path(build['source_root']).resolve(strict=True)
-    overlay = checked(Path(build['overlay']['path']), build['overlay']['sha256']) if build.get('overlay') else None
-    actual = validate_source(root, overlay, 'desktop')
-    if actual['kind'] != build['kind']:
-        raise ValueError('Current source selection differs from desktop build')
     exe = checked(Path(build['executable']['path']), build['executable']['sha256'])
     foundation = json.loads(args.foundation_receipt.read_bytes())
     if foundation.get('schema') != 'psprecomp.xmb-foundation-run.v1' or not foundation.get('observations_complete'):
@@ -67,6 +66,8 @@ DiscordPresence=False
 WindowWidth=960
 WindowHeight=544
 WindowSizeState=0
+ShowMenuBar=False
+PauseMenuExitsEmulator=True
 [CPU]
 FunctionReplacements=False
 [Graphics]
@@ -88,7 +89,7 @@ PSPFirmwareVersion=661
     for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),
                      ('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
         (out/name).mkdir(exist_ok=True); env[key] = str(out/name)
-    command = [str(exe),'--vsh','--windowed','--cpu=interpreter','--config='+str(config),
+    command = [str(exe),'--vsh','--windowed','--pause-menu-exit','--cpu=interpreter','--config='+str(config),
                '--controlconfig='+str(out/'controls.ini'),'--memstick='+str(out/'memstick'),
                '--nand='+str(out/'nand')]
     record = {'schema':'psprecomp.xmb-desktop.v1','build':pin(args.build_receipt),
@@ -97,8 +98,17 @@ PSPFirmwareVersion=661
               'cpu':'interpreter','software_ge':True,'windowed':True,'host_affinity':'0xF',
               'input_method':'real keyboard/controller; no emulated button script',
               'owned_inputs':[{'source':pin(p),'relative':str(r)} for p,r,_ in copies],
-              'games_or_hardware_used':False,'status':'launched'}
+              'games_or_hardware_used':False,'status':'prepared' if args.prepare_only else 'launched'}
     write(out/'launch.json',record)
+    if args.prepare_only:
+        record['schema']='psprecomp.xmb-prepared-desktop.v1'
+        record['profile_root']=str(out)
+        tools=out/'tools';tools.mkdir()
+        names=['xmb_desktop.py','xmb_build.py','xmb_foundation.py','xmb_delivery_overlay.py','xmb_native_leaf.py','xmb_batch.py']
+        for name in names:shutil.copyfile(Path(__file__).with_name(name),tools/name)
+        record['launcher_producers']=[pin(tools/name) for name in names]
+        write(out/'prepared.json',record)
+        return record
     affinity = ctypes.windll.kernel32.SetProcessAffinityMask
     affinity.argtypes = [ctypes.c_void_p,ctypes.c_size_t]
     started = time.monotonic()
@@ -122,17 +132,83 @@ PSPFirmwareVersion=661
     return record
 
 
+def launch_prepared(args):
+    """Reuse the owner's private profile; never restage or reset its Registry."""
+    out=args.prepared_profile.resolve(strict=True)
+    prepared=json.loads((out/'prepared.json').read_bytes())
+    if prepared.get('schema')!='psprecomp.xmb-prepared-desktop.v1' or Path(prepared['profile_root']).resolve()!=out:
+        raise ValueError('Invalid prepared XMB profile')
+    build_path=checked(Path(prepared['build']['path']),prepared['build']['sha256'])
+    build=validate_build(build_path,'desktop')
+    if build.get('injected_wrong_return') or build.get('injected_wrong_store'):
+        raise ValueError('A fault build cannot be owner-facing')
+    exe=checked(Path(build['executable']['path']),build['executable']['sha256'])
+    foundation_path=checked(Path(prepared['foundation']['path']),prepared['foundation']['sha256'])
+    baseline=json.loads(foundation_path.read_bytes())['staged_files']
+    if (len(prepared['owned_inputs'])!=409 or
+        {r['relative']:r['source']['sha256'] for r in prepared['owned_inputs']}!=
+        {r['relative']:r['source']['sha256'] for r in baseline}):
+        raise ValueError('Prepared input coverage differs from the owned baseline')
+    for row in prepared['launcher_producers']:checked(Path(row['path']),row['sha256'])
+    for row in prepared['owned_inputs']:
+        rel=Path(row['relative'])
+        if '..' in rel.parts or rel.is_absolute() or rel.parts[:2] not in (('nand','flash0'),('nand','flash1')):
+            raise ValueError('Invalid prepared owned-input path')
+        # Flash1 Registry is intentionally persistent and may change in XMB.
+        if rel.parts[:2]==('nand','flash0'):checked(out/rel,row['source']['sha256'])
+    if args.check_prepared:
+        return {'status':'ready','prepared':pin(out/'prepared.json'),'executable':pin(exe),
+                'windowed':True,'application_launched':False,'desktop_qa_pending':True}
+    launch=out/'runs'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex[:8])
+    launch.mkdir(parents=True)
+    env=os.environ.copy()
+    for key,name in [('TEMP','tmp'),('TMP','tmp'),('APPDATA','appdata'),('LOCALAPPDATA','localappdata'),('HOME','home'),('USERPROFILE','home')]:
+        (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
+    command=[str(exe),'--vsh','--windowed','--pause-menu-exit','--cpu=interpreter','--config='+str(out/'xmb.ini'),
+             '--controlconfig='+str(out/'controls.ini'),'--memstick='+str(out/'memstick'),'--nand='+str(out/'nand')]
+    if args.mute:
+        mute=launch/'mute.ini';mute.write_text('[Sound]\nGameVolume=0\n',encoding='utf-8')
+        command.append('--appendconfig='+str(mute))
+    record={'schema':'psprecomp.xmb-prepared-launch.v1','prepared':pin(out/'prepared.json'),
+            'build':pin(build_path),'command':command,'muted_override':args.mute,'windowed':True,
+            'games_or_hardware_used':False,'status':'launched'}
+    write(launch/'launch.json',record)
+    started=time.monotonic();affinity=ctypes.windll.kernel32.SetProcessAffinityMask
+    affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
+    with (launch/'stdout').open('wb') as so,(launch/'stderr').open('wb') as se:
+        with subprocess.Popen(command,cwd=out,env=env,stdout=so,stderr=se) as child:
+            if not affinity(int(child._handle),15):child.kill();child.wait();raise ctypes.WinError()
+            try:
+                code=child.wait(timeout=args.wall_limit);record['status']='closed' if code==0 else 'failed'
+            except subprocess.TimeoutExpired:
+                child.terminate();code=child.wait(timeout=20);record['status']='wall_limit'
+            record.update(exit_code=code,wall_seconds=time.monotonic()-started,process_cpu=cpu_times(child))
+    record.update(stdout=pin(launch/'stdout'),stderr=pin(launch/'stderr'))
+    write(launch/'receipt.json',record);return record
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ['build-receipt','foundation-receipt','output']:
-        p.add_argument('--'+name,type=Path,required=True)
+        p.add_argument('--'+name,type=Path)
+    p.add_argument('--prepare-only',action='store_true',help='Stage a persistent owner profile without starting an app')
+    p.add_argument('--prepared-profile',type=Path,help='Launch an existing prepared profile without resetting its settings')
+    p.add_argument('--check-prepared',action='store_true',help='Validate a prepared profile without starting an app')
     p.add_argument('--mute',action='store_true')
     p.add_argument('--wall-limit',type=int,choices=range(30,301),help='Bound automated validation; omitted for owner use')
     args=p.parse_args()
     try:
-        result=run(args)
-        print(json.dumps({k:result[k] for k in ['status','wall_seconds','process_cpu']}))
-        return 0 if result['status']=='closed' else 1
+        if args.prepared_profile:
+            if args.prepare_only or args.build_receipt or args.foundation_receipt or args.output:
+                raise ValueError('Select an existing prepared profile or a fresh preparation')
+            result=launch_prepared(args)
+        else:
+            if args.check_prepared:raise ValueError('--check-prepared requires --prepared-profile')
+            if not all([args.build_receipt,args.foundation_receipt,args.output]):
+                raise ValueError('Fresh preparation requires build, foundation and output paths')
+            result=run(args)
+        print(json.dumps({k:result.get(k) for k in ['status','wall_seconds','process_cpu']}))
+        return 0 if result['status'] in ('closed','prepared','ready') else 1
     except Exception as exc:
         print(type(exc).__name__+': '+str(exc)); return 2
 

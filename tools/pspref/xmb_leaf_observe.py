@@ -22,8 +22,8 @@ import subprocess
 import sys
 import time
 
-from xmb_build import validate_source
-from xmb_foundation import CONFIG, MANIFEST_SHA256, PRESSES, checked, digest, pin, write
+from xmb_build import validate_build
+from xmb_foundation import CONFIG, MANIFEST_SHA256, PRESSES, checked, cpu_times, digest, pin, write
 
 WHEEL_SHA = 'af248a825037ef591efbf6ed20cc5faa03d3b47b9e5a2230a529eeee1c1fc3ef'
 
@@ -34,13 +34,8 @@ def run(args) -> dict:
         raise ValueError('Expected a completed pinned source build')
     if build.get('frontend','headless') != 'headless':
         raise ValueError('Observation accepts only the headless executable; no desktop launch')
+    build=validate_build(args.build_receipt,'headless')
     root = Path(build['source_root']).resolve(strict=True)
-    overlay = checked(Path(build['overlay']['path']), build['overlay']['sha256']) if build.get('overlay') else None
-    provenance = validate_source(root, overlay)
-    if build['kind'] != provenance['kind'] or build['injected_wrong_return'] != provenance['injected_wrong_return']:
-        raise ValueError('Build selection differs from its validated sources')
-    if build.get('injected_wrong_store',False)!=provenance['injected_wrong_store']:
-        raise ValueError('Build store injection differs from its validated sources')
     exe = checked(Path(build['executable']['path']), build['executable']['sha256'])
     foundation = json.loads(args.foundation_receipt.read_bytes())
     if foundation.get('schema') != 'psprecomp.xmb-foundation-run.v1' or not foundation['observations_complete']:
@@ -77,6 +72,13 @@ def run(args) -> dict:
             raise ValueError('A fault prefix requires an existing batch selection')
     elif getattr(args,'stop_after',None) is not None:
         raise ValueError('--stop-after requires --batch')
+    if getattr(args,'profile',False) and (selected or getattr(args,'batch',False) or build['kind']!='xmb-delivery'):
+        raise ValueError('Route profiling requires the delivery interpreter build without a leaf/batch selection')
+    if getattr(args,'profile_control',False) and not getattr(args,'profile',False):
+        raise ValueError('--profile-control requires --profile')
+    verify_counts=getattr(args,'verify_profile_counts',False)
+    if verify_counts and (getattr(args,'profile',False) or getattr(args,'batch',False) or selected is None or build['kind']!='xmb-delivery'):
+        raise ValueError('Counter verification requires a selected original leaf on the delivery interpreter')
     out.mkdir(parents=True)
     shutil.copyfile(Path(__file__),out/'observer.py')
     for source,relative,expected in copies:
@@ -93,6 +95,10 @@ def run(args) -> dict:
              '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
              '--appendconfig='+str(config),'--debugger='+str(port),
              '--timeout-wall=100','--timeout-emulated=24','--press='+PRESSES]
+    if getattr(args,'profile',False):
+        from xmb_foundation import SHOTS
+        if args.route=='idle':command.remove('--press='+PRESSES)
+        command.append('--screenshot-at='+','.join(f'{t}:{n}' for t,n in SHOTS.items()))
     record={'schema':'psprecomp.xmb-leaf-observation.v1','build':pin(args.build_receipt),
             'foundation':pin(args.foundation_receipt),'observer':pin(out/'observer.py'),
             'wheel':pin(wheel),'command':command,'messages':[], 'calls':[],
@@ -102,8 +108,9 @@ def run(args) -> dict:
         record['selected_from']=pin(args.target_receipt)
         record['unconfirmed_candidate_index']=args.candidate_index
     with (out/'stdout').open('wb') as so,(out/'stderr').open('wb') as se:
+        started=time.monotonic()
         child=subprocess.Popen(command,cwd=out,env=env,stdout=so,stderr=se,
-                               creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+                               creationflags=subprocess.CREATE_NO_WINDOW|(subprocess.NORMAL_PRIORITY_CLASS if getattr(args,'profile',False) else subprocess.BELOW_NORMAL_PRIORITY_CLASS))
         affinity=ctypes.windll.kernel32.SetProcessAffinityMask
         affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
         ws=None
@@ -120,7 +127,9 @@ def run(args) -> dict:
             if ws is None: raise TimeoutError('Debugger connection')
             ticket=0
             def receive():
-                value=json.loads(ws.recv()); record['messages'].append(value); return value
+                value=json.loads(ws.recv())
+                record['messages'].append({k:v for k,v in value.items() if k not in ('pcs','indirectEdges','services')} if value.get('event')=='native.xmb.profile.read' else value)
+                return value
             def request(event,**values):
                 nonlocal ticket
                 ticket+=1; ws.send(json.dumps(dict(event=event,ticket=ticket,**values)))
@@ -144,7 +153,11 @@ def run(args) -> dict:
                 raise TimeoutError('CPU stop')
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
             request('client.config.set',acknowledgeDeferred=True)
-            if getattr(args,'batch',False):
+            if verify_counts:request('native.xmb.profile.start')
+            if getattr(args,'profile',False):
+                from xmb_route_profile import observe_profile
+                observe_profile(record,request,stopped,args)
+            elif getattr(args,'batch',False):
                 from xmb_batch_observe import observe_batch
                 observe_batch(record,request,stopped,args,selected)
             else:
@@ -215,10 +228,19 @@ def run(args) -> dict:
                     gpr=before['regs']['categories'][0]
                     ra=gpr['uintValues'][gpr['registerNames'].index('ra')]
                     display=request('memory.disasm',address=target['address'],count=1)
+                    if verify_counts:counts_before=request('native.xmb.profile.read')
                     request('cpu.runUntil',address=ra)
                     returned=stopped()
                     if returned['pc']!=ra: raise ValueError('Did not return to the actual caller')
                     record['calls'].append({'before':before,'after':snapshot(returned,windows),'entry_display':display})
+                    if verify_counts:
+                        counts_after=request('native.xmb.profile.read')
+                        left=dict(counts_before['pcs']);right=dict(counts_after['pcs'])
+                        observed={pc:n-left.get(pc,0) for pc,n in right.items() if n!=left.get(pc,0)}
+                        expected={target['address']+4*i:1 for i in range(len(target['words']))}
+                        if observed!=expected or counts_after['instructions']-counts_before['instructions']!=len(target['words']):
+                            raise ValueError('Counters differ from the actual original leaf instruction sequence')
+                        record['calls'][-1]['profile_counter_witness']={'pcs':sorted(observed.items()),'instructions':len(target['words'])}
             record['status']='captured'
         except Exception as exc:
             record.update(status='failed',error=repr(exc))
@@ -230,6 +252,7 @@ def run(args) -> dict:
             except subprocess.TimeoutExpired:
                 record.update(status='failed',error='Owned child did not finish termination within 20s',child_pid=child.pid)
                 record['exit_code']=None
+            record.update(wall_seconds=time.monotonic()-started,process_cpu=cpu_times(child))
     for source,_,expected in copies:checked(source,expected)
     record.update(stdout=pin(out/'stdout'),stderr=pin(out/'stderr'))
     write(out/'receipt.json',record)
@@ -242,6 +265,10 @@ def main() -> int:
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--target-receipt',type=Path)
     p.add_argument('--batch',action='store_true',help='Capture a route-wide batch instead of one leaf')
+    p.add_argument('--profile',action='store_true',help='Collect a full XMB route with host-only execution counters')
+    p.add_argument('--profile-control',action='store_true',help='Run the same observation with counters disabled')
+    p.add_argument('--route',choices=['navigate','idle'],default='navigate')
+    p.add_argument('--verify-profile-counts',action='store_true',help='Check real original leaf counts against its known instruction sequence')
     p.add_argument('--max-functions',type=int,choices=range(2,65),default=32)
     p.add_argument('--stop-after',type=int,choices=range(1,65),help='Explicit fault-observation prefix')
     p.add_argument('--candidate-index',type=int,

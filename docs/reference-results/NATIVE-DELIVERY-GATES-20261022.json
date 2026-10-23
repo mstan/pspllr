@@ -208,5 +208,18 @@
     "inherited_hle_services_qualified": false,
     "runtime_performance_qualified": false,
     "product_or_strict_gates_advanced": false
+  },
+  "xmb_direct_preview_and_profile": {
+    "evidence": "XMB-DELIVERY-PROFILE-20261023.json",
+    "desktop_prepared_unopened": true,
+    "owner_registry_persists": true,
+    "retained_artifact_runs_after_source_restore": true,
+    "navigation_profile_runs": 2,
+    "idle_and_instrumentation_disabled_controls": true,
+    "root_checks": 54,
+    "prior_batch_regression_checks": 52,
+    "qualified_product_or_performance_or_inherited_hle": false,
+    "counter_leaf_witness_calls": 4,
+    "actual_next_queue": "PLAN.md; measured GE path and integer-loop/branch/call/COP1 CPU families"
   }
 }
