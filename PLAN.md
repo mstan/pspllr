@@ -113,8 +113,12 @@ The [bridge comparison](docs/VSH_BRIDGE_REGISTRATION_RESULTS.md) and
 [RTC comparison](docs/RTC_REGISTRATION_RESULTS.md) retain their bounded results.
 Their declared HLE provider inputs do not qualify original ThreadMan permission,
 callback lifetime/delivery, inherited Power04B or the whole consumer prefix.
-The next61001D64 provider remains unsupported; its reference HLE success stub
-is not qualifying evidence. Rendering/input and product performance remain open.
+The next61001D64 provider remains unsupported. Its [source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md)
+finds certificate-derived output, IDStorage lookup, verification and semaphore
+lifetime behind the bridge. The catalogued inputs contain no device leaf
+records, while the reference substitutes a constant output and discards crypto
+errors. This does not qualify a positive contract. Rendering/input and product
+performance remain open.
 
 The preserved MIT GoW player reaches its real menu, opening movie and Attica
 tutorial. The separately selected exact-game GPL candidate now also shows
@@ -387,6 +391,17 @@ movie/Attica regression and measured benefit remain open. Do not launch a new
 gameplay route while the owner hold remains in effect. The owner permits existing C: driver caches; generated test data remains
 onG:. Full source-span ownership, asynchronous queues and callback lifetime
 remain separate gaps. Full game playtests remain owner-suspended.
+
+Prepare a separate build-selected game renderer candidate using the qualified
+rectangle transform, preserving the actual game entry, coroutine fixes and
+immutable AOT/Kernel inputs. Build/link review is allowed; do not execute this
+game candidate during the hold. The next bounded packet extension compares the
+complete source span at the existing final readback boundary. Do not add an
+intermediate readback before the CPU patch: that would alter ownership and
+could hide the coherence behavior under test. Queue/callback order stays a
+separate gap. The [PSCode source audit](docs/VSH_PSCODE_SOURCE_AUDIT.md) records
+why the current XMB provider cannot yet be admitted from the catalogued inputs;
+do not replace it with an unverified identity constant to move the frontier.
 
 The selected native host family also binds flash1 explicitly instead of aliasing
 disc data. Host mount checks reject the restored alias; the genuine provider

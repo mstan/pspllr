@@ -1,0 +1,185 @@
+{
+  "schema": "psprecomp.vsh-pscode-source-audit.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "source_audit_only_positive_contract_unqualified",
+  "review_script": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-pscode-audit-20261023\\review_source.py",
+    "sha256": "8d41f60a52024a478c2681e7646cd718b8da5a0ebdeee87cfb7217cb7d606983"
+  },
+  "consumer": {
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-selected-02\\run\\report.json",
+      "sha256": "726fdb5b1aa31771718078327be54c536aa731371a54a627df7e297cdf9ba6c7"
+    },
+    "pc": "0x08843a18",
+    "instruction_fetches": 8871,
+    "frames": 0,
+    "caller": {
+      "pc": "0x08843a18",
+      "library": "sceVshBridge",
+      "nid": "0x61001d64",
+      "args": [
+        "0x09fbfd50",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "caller_uid": 284,
+      "caller_attr": "0x00104000",
+      "caller_user_level": 8,
+      "caller_sp_in_owned_stack": true,
+      "caller_sp": "0x09fbfd50",
+      "caller_k1": "0x00000000",
+      "caller_gp": "0x08862ba0",
+      "caller_t9": "0x00000000",
+      "caller_ra": "0x088140a0",
+      "outcome": "entered"
+    }
+  },
+  "firmware": {
+    "bridge": {
+      "input": {
+        "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\flash0-decrypted\\kd\\vshbridge.prx",
+        "sha256": "19e0b1c563adf1a691065c9643bcd533f834eba11c140dadf168610268c03788"
+      },
+      "module": "sceVshBridge_Driver",
+      "export": {
+        "library": "sceVshBridge",
+        "relative_vaddr": 240,
+        "file_offset": 400
+      },
+      "provider_import": {
+        "library": "sceChkreg_driver",
+        "stub_relative_vaddr": 21984,
+        "stub_file_offset": 22144
+      }
+    },
+    "chkreg": {
+      "input": {
+        "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\flash0-decrypted\\kd\\chkreg.prx",
+        "sha256": "73f7aae22e46b0b9fb1f58478ac1d98ee127a72852580bd79a9fbf3410445ce1"
+      },
+      "module": "sceChkreg",
+      "export": {
+        "library": "sceChkreg_driver",
+        "relative_vaddr": 1080,
+        "file_offset": 1240
+      },
+      "module_start": {
+        "library": "sceChkreg",
+        "relative_vaddr": 584,
+        "file_offset": 744
+      },
+      "imports": {
+        "3F53E640": {
+          "library": "ThreadManForKernel",
+          "stub_relative_vaddr": 2068,
+          "stub_file_offset": 2228
+        },
+        "4E3A1105": {
+          "library": "ThreadManForKernel",
+          "stub_relative_vaddr": 2076,
+          "stub_file_offset": 2236
+        },
+        "D6DA4BA1": {
+          "library": "ThreadManForKernel",
+          "stub_relative_vaddr": 2084,
+          "stub_file_offset": 2244
+        },
+        "6FE062D1": {
+          "library": "sceIdStorage_driver",
+          "stub_relative_vaddr": 2092,
+          "stub_file_offset": 2252
+        },
+        "4C537C72": {
+          "library": "semaphore",
+          "stub_relative_vaddr": 2108,
+          "stub_file_offset": 2268
+        }
+      },
+      "pt_loads": [
+        {
+          "type": 1,
+          "offset": 160,
+          "vaddr": 0,
+          "paddr": 2147486048,
+          "filesz": 2552,
+          "memsz": 2552,
+          "flags": 5,
+          "align": 16
+        },
+        {
+          "type": 1,
+          "offset": 2752,
+          "vaddr": 2560,
+          "paddr": 0,
+          "filesz": 8,
+          "memsz": 2944,
+          "flags": 6,
+          "align": 64
+        }
+      ]
+    }
+  },
+  "independent_root_decode": {
+    "disassembler": "Capstone 5.0.7",
+    "asserted_instruction_sites": 39,
+    "certificate_and_semaphore_in_bss": true,
+    "instruction_execution": false
+  },
+  "reference_sources": {
+    "sceVshBridge": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\HLE\\modules\\sceVshBridge.java",
+      "sha256": "fd25f89ec8bace6b9988fefaef9a402ed3254b652adede588a618eb71b55b4b1"
+    },
+    "sceChkreg": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\HLE\\modules\\sceChkreg.java",
+      "sha256": "e9ca88bffced4e78d2b7850aa4b198b56b914dfe587901b0baa2b4ddbe6e6da4"
+    },
+    "sceIdStorage": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\HLE\\modules\\sceIdStorage.java",
+      "sha256": "37b67d2984e50f336619554251d2b7d3d4592a39f7449695969fb53870d5eff1"
+    },
+    "semaphore": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source-trace\\src\\jpcsp\\HLE\\modules\\semaphore.java",
+      "sha256": "d9e73d12617e323777db06e4590d8b0d54921bf99fe70eebc802c26bb37c7553"
+    }
+  },
+  "catalog": {
+    "manifest": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\inputs-01\\input-manifest.json",
+      "sha256": "3ee2aea655c5ddfb46657d76816e7f7bfba3c58300d46b2c9d65ae15a7428086"
+    },
+    "scope": "This manifest only; not a machine-wide search.",
+    "matching_destinations": [
+      "flash0-decrypted\\kd\\idstorage.prx",
+      "flash0-wrapped\\kd\\idstorage.prx"
+    ],
+    "device_leaf_contents_listed": false
+  },
+  "provider_contract": {
+    "lookup": "Try leaf0x100 at offset0x38 for0xB8 bytes; try0x120 only when0x100 returns negative. Cache successful lookup.",
+    "verification": "Original semaphore import4C537C72, command0x12 with no output buffer and0xB8 input bytes. Nonzero verification result prevents output copy.",
+    "output": "Eight bytes derived from certificate offsets3,2,5,4,7,6,(8>>2),0 after verification; not a literal region constant.",
+    "lifetime": "module_start clears certificate/state and creates semaphore; API waits and signals that owned semaphore."
+  },
+  "reference_substitutions": {
+    "bridge": "HLEUnimplemented return0 without output argument.",
+    "chkreg": "Hardcoded Europe code [1,0,5,0,1,0,1,0].",
+    "idstorage": "Synthesizes leaf0x100 certificate; unknown leaf0x120 has no case and succeeds with cleared data.",
+    "semaphore": "Calls crypto implementation, discards its result, returns0; does not establish verification error behavior."
+  },
+  "next_action": "Retain explicit unsupported import. A positive counterpart needs qualifying certificate input/provider and lifecycle/verification behavior; reuse existing scheduled instruction reference when inputs are available. Continue reached GPU subsystem work without game or hardware launch.",
+  "limitations": [
+    "No PSP hardware, game or GPU executed for this audit.",
+    "No HLE implementation admitted; no native XMB frame or product gate closed.",
+    "Catalog lacks device leaf records; this does not claim no usable record exists elsewhere.",
+    "Module metadata and original instructions were decoded, not executed. No permission/error/crypto or semaphore qualification from source inspection alone."
+  ]
+}
