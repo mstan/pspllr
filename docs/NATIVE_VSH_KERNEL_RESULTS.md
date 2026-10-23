@@ -57,8 +57,8 @@ into a thread would not qualify it. The bounded
 initializer and empty-root mode-2 Open/Close with declared HLE dependencies in
 two fresh scheduled runs. Open writes handle `0`, and Close(0) succeeds. This
 supersedes the former I/O handoff stop for the bounded original reference;
-there is still no matching native Registry HLE result. The broader `.30.14` and `.30.15`
-issues remain open.
+the subsequent sequential native handle comparison below is now matched.
+The actual consumer context and broader `.30.14`/`.30.15` issues remain open.
 
 The [structured receipt](reference-results/NATIVE-VSH-KERNEL-20261022.json)
 pins owned image identities, reference/build/report hashes, substitutions,
@@ -89,6 +89,17 @@ The [bounded Registry reference](reference-results/REGISTRY-SUBSYSTEM-REFERENCE-
 now resumes normally through I/O scheduling. Its original export/loaded helper
 instruction fences, preserved handoff rejection and deliberately corrupted
 helper rejection pass. This supports the next reached native Registry family;
-it does not make a full strict syscall table a prerequisite for HLE. Additional
-handle/error cases and an actual dispatcher comparison remain required before
-Registry HLE promotion. No native XMB frame has been obtained.
+it does not make a full strict syscall table a prerequisite for HLE. The
+subsequent handle/error cases and actual dispatcher comparison below pass for
+their bounded caller profile. No native XMB frame has been obtained.
+
+The [sequential Registry handle pair](REGISTRY_NATIVE_CONTRACT_RESULTS.md) now
+matches 14 calls twice through the actual Kernel dispatcher, including shared
+numeric handle-zero lifetime, observed errors and every caller buffer window.
+Its selected GPL closure retains allocator/mutex matches and the old rejection
+checks. The real consumer still stops before Registry Open returns because its
+child caller does not meet the compared role. Original thread creation and
+attribute normalization are next; the bounded pair does not qualify that context
+or advance the native XMB milestone. The old-family control reaches the same
+frontier but differs in time-dependent import records, so raw replay equality
+is not claimed.

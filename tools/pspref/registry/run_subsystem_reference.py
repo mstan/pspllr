@@ -387,6 +387,7 @@ def run(args: argparse.Namespace) -> dict:
     command += ['-Dpsprecomp.registry.output=' + str(report_path),
                 '-Dpsprecomp.registry.sha256=' + REGISTRY_SHA256,
                 '-Dpsprecomp.registry.mode=' + args.mode,
+                '-Dpsprecomp.registry.case=' + args.case,
                 'jpcsp.MainGUI', '--flash0', str(work / 'flash0'), '--flash1', str(flash1),
                 '--flash2', str(work / 'flash2'), '--ms0', str(work / 'ms0'),
                 '--logsettings', str(log_settings), '--settingsFileName', str(settings),
@@ -400,7 +401,7 @@ def run(args: argparse.Namespace) -> dict:
                'settings_sha256': digest(settings), 'log_settings_sha256': digest(log_settings),
                'environment': {key: env[key] for key in ('TEMP', 'TMP', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE')},
                'timeout_seconds': args.seconds, 'serializer_smoke': smoke,
-               'mode': args.mode, 'overlays': overlay_provenance, 'firmware_reboot': False,
+               'mode': args.mode, 'case': args.case, 'overlays': overlay_provenance, 'firmware_reboot': False,
                'authored_helper_mutation': helper_mutation,
                'emulator_run_loop': args.mode == 'scheduled',
                'renderer_initialization_forbidden': args.mode == 'scheduled',
@@ -438,6 +439,7 @@ def run(args: argparse.Namespace) -> dict:
         receipt['reference_error'] = result.get('error')
         receipt['registry_operation'] = next((item for item in result.get('registry_calls', [])
                                              if item.get('case') == 'registry_operation_summary'), None)
+        receipt['registry_operations'] = result.get('registry_operations', [])
         if args.inject_helper_word_mismatch:
             witness = next((item for item in result.get('registry_calls', [])
                             if item.get('case') == 'first_hash_bound_helper_instruction'), {})
@@ -490,6 +492,8 @@ def main() -> None:
     parser.add_argument('--seconds', type=int, default=120)
     parser.add_argument('--mode', choices=('scheduled', 'handoff-safe-negative'), default='scheduled',
                         help='run the bounded RuntimeThread fixture or preserve the explicit safe handoff negative')
+    parser.add_argument('--case', choices=('empty-root', 'handle-lifetime'), default='empty-root',
+                        help='select the original empty-root call or bounded handle-lifetime sequence')
     parser.add_argument('--smoke-only', action='store_true',
                         help='compile the private observer and run only the JSON serializer smoke')
     parser.add_argument('--inject-helper-word-mismatch', action='store_true',
@@ -501,6 +505,10 @@ def main() -> None:
         parser.error('Duration must be positive')
     if args.inject_helper_word_mismatch and (args.mode != 'scheduled' or args.smoke_only):
         parser.error('The helper mismatch negative requires scheduled execution')
+    if args.mode == 'handoff-safe-negative' and args.case != 'empty-root':
+        parser.error('The handoff-safe negative is defined only for the empty-root case')
+    if args.inject_helper_word_mismatch and args.case != 'empty-root':
+        parser.error('The helper mismatch negative is defined only for the empty-root case')
     receipt = run(args)
     print(json.dumps(receipt, sort_keys=True))
     if not args.smoke_only:

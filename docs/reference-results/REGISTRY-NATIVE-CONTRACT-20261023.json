@@ -1,0 +1,395 @@
+{
+  "schema": "psprecomp.registry.native-contract.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "bounded_sequential_vsh_handle_contract_matched_actual_consumer_context_still_open",
+  "boundary_version": "registry-empty-root-handle-lifetime-v1",
+  "supported_input_and_legal_start_state": {
+    "caller": "One scheduled VSH-role child; real ThreadMan-created reference thread, one actual native Kernel scheduled driver; valid user RAM buffers; no competing contract callers, queued contract callbacks/time observers.",
+    "RegParam": "type1,emptyname,length0,unknown108=1,unknown10c=1; full272bytes; output+0x124 prefilled0x5a17c0de.",
+    "modes": [
+      2,
+      "0x7fffffff invalid-mode observation"
+    ],
+    "handles": [
+      0,
+      "0x7fffffff forged observation"
+    ],
+    "data": "The same valid owned system.dreg/system.ireg bytes, copied privately and verified against original-run receipt. Missing/corrupt data, other names/options/modes/handles, capacity and other caller classes unqualified."
+  },
+  "firmware_image_and_build_identity": {
+    "reference_source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "owned_registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "family_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\family-02\\receipt.json",
+      "sha256": "71edbac3b4a137cdaab87580ecd4c9d3cad30e2034aa9044f57082bb579b0bd5"
+    },
+    "host_objects": 19,
+    "native_registry_source": {
+      "path": "tools\\native_kernel\\registry.cpp",
+      "sha256": "bc429d7e6c402d45fb32b8f67a364b118a9f4692c25761298069c62151717895"
+    },
+    "fixture_generator": {
+      "path": "tools\\pspref\\registry\\subsystem_fixture.py",
+      "sha256": "e8a7356ac4e89ce163eabe086b7369fb2cfca6147e2b4d8ffbfce8509d7e475e"
+    },
+    "native_runner": {
+      "path": "tools\\pspref\\registry\\run_native.py",
+      "sha256": "2d8a992db311534aaab81657f442c8f9155a8f3f765cddf6bb8f1c2cdb331b7b"
+    }
+  },
+  "actual_lle_execution_and_substitution_scope": "Original owned Registry PRX module_start and14 Open/Close calls on pinned compiled Allegrex RuntimeThread, exact29 HLE import dependencies in one provider domain; no sceReg HLE in reference. Tested exports scanned as sceReg v0x11, Open0x08000358/Close0x080004d8. Loader context and nominal postSyscall/scheduler retained. Original ThreadMan/provider equivalence is not qualified.",
+  "shared_ancestry": "Native Open/Close boundary adapted from Nakagawa GPL2-or-later lineage under GPL3-or-later, replacing its separate globals/tagged slots with current Kernel state and measured alias behavior. The reference interprets original Registry PRX, with declared HLE providers; no independent hardware accuracy claim.",
+  "effective_native_dispatcher_and_backend": "Runtime.invoke_import(sceReg,NID,context) inside actual Kernel.boot/frame scheduled VSH-role driver. Separate --registry-family build selection,19 consistent host objects, same Runtime/GuestMemory/allocator/UID/scheduler. Registry logical handle0/reference state is owned by Kernel. No NativeServices side domain.",
+  "observable_returns_memory_ownership_errors": {
+    "observations": "Five successful Opens all write0; Close sequence consumes live references, including an old numeric alias; double/forged/exhausted Close returns0x80082715. Open mode0x7fffffff returns0x80084e27 without changing sentinel or observed caller bytes.",
+    "model": "Shared reference count reproduces this sequence; no claim about firmware private representation.",
+    "memory": "14 exact328-byte pre/post caller windows perrun, including all272RegParambytes, output, padding and leading/trailing guards. ABI saved registers/SP/GP and return continuation preserved.",
+    "backing": "Native retains image bytes lazily in host storage; binary tree parsing, corruption/error mapping, guest allocation accounting, categories and persistence are outside this contract.",
+    "cleanup": "Original PRX lacks module_stop; reference provider cleanup process-scoped; native Kernel destroys owned state."
+  },
+  "callback_completion_wait_and_logical_time_events": "Single sequential consumer. Original IO scheduling naturally resumes; reference clock runs. Native collapses those operations without matching internal delay/history. No precise delay, queued callbacks, contention/wake order, guest-time observer or asynchronous Registry contract is promoted. Those require reached cases.",
+  "permitted_normalization_and_tolerances": "Returns, all supplied argument registers and observed caller bytes compare exactly; no handle renumbering. Saved ABI values and continuation are preserved within each implementation; caller GP/stack/continuation addresses and initial K1 differ between synthetic domains and are not asserted equal. Host CPU identities, presentation counters and elapsed time excluded from repeated-reference equality. No image, input, audio or product-cadence tolerance established.",
+  "detected_injected_mismatch": {
+    "wrong_close_result": "First actual native Close executes, then result XOR1; exactly one result difference caught in each pair.",
+    "wrong_open_output": "First successful actual Open executes, then output XOR1; exactly one guarded-window difference caught in each pair.",
+    "backing_input": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\backing-input-negative\\receipt.json",
+      "sha256": "36cc7a1598eb36a85525fbe52cc61d3fe28b312e65a4fc564d7523fff79369c8"
+    },
+    "retained_reference_negatives": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-helper-negative\\receipt.json",
+        "sha256": "393168f79b9cfc810a4d2a68b7347f47f2e43f90796ff5d61680ef591fc0ad00"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-handoff-negative\\receipt.json",
+        "sha256": "ae4ef6878f0fcd2d31d59ef41574e070e1d5e35a63dae51acbc8a055285df6e8"
+      }
+    ]
+  },
+  "runs": [
+    {
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-01\\reference.json",
+        "sha256": "6cb350c1ed369d235dea5054b2ee4d94ea8f6331d7da7bdfd669c898a748c0e7"
+      },
+      "reference_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-01\\receipt.json",
+        "sha256": "1655a24c31cb6c9b0b34e6513abcb69467ccc2af7eacfdadae08718c1e3bc331"
+      },
+      "native_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-01\\receipt.json",
+        "sha256": "227321a1e0d9a3f597b402db8814e28cdd4c690de82b8fc93db06701bd6b1959"
+      },
+      "native_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-01\\native.json",
+        "sha256": "b12f99af880a0b2c7989535d6c6a838ce5e570ad3498b23cc0b856475ff14b26"
+      },
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-01\\native-comparison.json",
+        "sha256": "5f7448314cd0bb2fdec667c2ec17a14a8e30c6953827b72488f871065ea4c0e4"
+      },
+      "wrong_close": {
+        "matched": false,
+        "differences": [
+          {
+            "case": "original.sceRegCloseRegistry.close_b",
+            "field": "result",
+            "expected": "0x00000000",
+            "observed": "0x00000001"
+          }
+        ],
+        "reference_sha256": "6cb350c1ed369d235dea5054b2ee4d94ea8f6331d7da7bdfd669c898a748c0e7",
+        "native_sha256": "71dcd8ba981b0a27799b523ff28973479965a7a6df798f3e38eec1912d480e41"
+      },
+      "wrong_output_difference_fields": [
+        "guards.after_hex"
+      ],
+      "api_calls": 14,
+      "observed_error_results": 4,
+      "caller_window_snapshots": 14,
+      "bytes_per_window": 328,
+      "original_api_instruction_witnesses": 8417
+    },
+    {
+      "reference": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-02\\reference.json",
+        "sha256": "a24e1409c3d7c0e1f185edeac21408d4dd36bcdaf0183cac8a8c37dbf5ffdca7"
+      },
+      "reference_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-02\\receipt.json",
+        "sha256": "de74ab18deff9cca14ce06e2b9eb79ab3f045a72d9ef29de00d80dabaa97c8e8"
+      },
+      "native_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-02\\receipt.json",
+        "sha256": "e6d809a3b5c8f368132845112c1de7ad569caf09f626c43da2257db3f3544fed"
+      },
+      "native_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-02\\native.json",
+        "sha256": "b12f99af880a0b2c7989535d6c6a838ce5e570ad3498b23cc0b856475ff14b26"
+      },
+      "comparison": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\root-qualified-pair-02\\native-comparison.json",
+        "sha256": "e4ac456f1b8548c19e0ea56d9eced6d4bfa2f1a184652e113997824e24f1dcf5"
+      },
+      "wrong_close": {
+        "matched": false,
+        "differences": [
+          {
+            "case": "original.sceRegCloseRegistry.close_b",
+            "field": "result",
+            "expected": "0x00000000",
+            "observed": "0x00000001"
+          }
+        ],
+        "reference_sha256": "a24e1409c3d7c0e1f185edeac21408d4dd36bcdaf0183cac8a8c37dbf5ffdca7",
+        "native_sha256": "71dcd8ba981b0a27799b523ff28973479965a7a6df798f3e38eec1912d480e41"
+      },
+      "wrong_output_difference_fields": [
+        "guards.after_hex"
+      ],
+      "api_calls": 14,
+      "observed_error_results": 4,
+      "caller_window_snapshots": 14,
+      "bytes_per_window": 328,
+      "original_api_instruction_witnesses": 8417
+    }
+  ],
+  "cases": [
+    {
+      "case": "original.sceRegOpenRegistry.open_a",
+      "nid": "0x92e41280",
+      "result": "0x00000000",
+      "output_after": "0x00000000",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 2825
+    },
+    {
+      "case": "original.sceRegOpenRegistry.open_b",
+      "nid": "0x92e41280",
+      "result": "0x00000000",
+      "output_after": "0x00000000",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 422
+    },
+    {
+      "case": "original.sceRegCloseRegistry.close_b",
+      "nid": "0xfa8a5739",
+      "result": "0x00000000",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 151
+    },
+    {
+      "case": "original.sceRegCloseRegistry.close_a",
+      "nid": "0xfa8a5739",
+      "result": "0x00000000",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 273
+    },
+    {
+      "case": "original.sceRegCloseRegistry.double_close_a",
+      "nid": "0xfa8a5739",
+      "result": "0x80082715",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 47
+    },
+    {
+      "case": "original.sceRegCloseRegistry.forged_7fffffff",
+      "nid": "0xfa8a5739",
+      "result": "0x80082715",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 47
+    },
+    {
+      "case": "original.sceRegOpenRegistry.open_d",
+      "nid": "0x92e41280",
+      "result": "0x00000000",
+      "output_after": "0x00000000",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 2825
+    },
+    {
+      "case": "original.sceRegOpenRegistry.open_e",
+      "nid": "0x92e41280",
+      "result": "0x00000000",
+      "output_after": "0x00000000",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 422
+    },
+    {
+      "case": "original.sceRegCloseRegistry.close_d",
+      "nid": "0xfa8a5739",
+      "result": "0x00000000",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 151
+    },
+    {
+      "case": "original.sceRegOpenRegistry.open_c",
+      "nid": "0x92e41280",
+      "result": "0x00000000",
+      "output_after": "0x00000000",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 422
+    },
+    {
+      "case": "original.sceRegCloseRegistry.stale_d_while_e_and_c_live",
+      "nid": "0xfa8a5739",
+      "result": "0x00000000",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 151
+    },
+    {
+      "case": "original.sceRegCloseRegistry.close_c",
+      "nid": "0xfa8a5739",
+      "result": "0x00000000",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 273
+    },
+    {
+      "case": "original.sceRegCloseRegistry.close_e",
+      "nid": "0xfa8a5739",
+      "result": "0x80082715",
+      "output_after": null,
+      "memory_window_bytes": 328,
+      "before_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "after_sha256": "2dc7165ef109ee03b7e5361fc84d8c727dfd724afd4d34e22f017adccf205953",
+      "original_instructions": 47
+    },
+    {
+      "case": "original.sceRegOpenRegistry.invalid_mode_7fffffff",
+      "nid": "0x92e41280",
+      "result": "0x80084e27",
+      "output_after": "0x5a17c0de",
+      "memory_window_bytes": 328,
+      "before_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "after_sha256": "c4874419214b3055fa91d2b6c6fe97e1556ea551a3b1acf713c53540df247936",
+      "original_instructions": 361
+    }
+  ],
+  "not_invoked": "Conditional Close after invalid-mode Open was skipped; it is not coverage.15planned/14invoked/1skipped.",
+  "regressions": {
+    "allocator": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\regression-allocator\\root-comparison.json",
+      "sha256": "3a8b28a1741339002358f5f1dc55087e6db1c78138a1a8bbfb4ee247af4884be"
+    },
+    "allocator_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\regression-allocator\\receipt.json",
+      "sha256": "d9fba4920077aa08c5855c36d5510ccefaad385e244b8ce6690ca04053bec6c0"
+    },
+    "lwmutex": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\regression-lwmutex\\receipt.json",
+      "sha256": "bc89814c89d341d136c11531274f171cd0eedaee68e395fab8a006064ef7a2c4"
+    },
+    "passed": "35-call/seven-payload allocator and15-call/14-workarea mutex compare on this closure; both original injected mismatches remain detected.",
+    "default_reference": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\root-lifetime-default-control\\receipt.json",
+      "sha256": "5315f72083530a4a6733da402940f5585346cbeb8be3b3c35da7bc3036a71a32"
+    },
+    "default_authored_helper_bytes_unchanged": true
+  },
+  "genuine_consumer": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\consumer-01\\receipt.json",
+      "sha256": "15ba4917bdd9f53a746087cb2abd6c3ff5caa344caaef8c9cdd0da9b05dadc01"
+    },
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\consumer-01\\run\\report.json",
+      "sha256": "9633858814c3958dd429b6abaa7981be4013a895a66fc356956271614bc6274d"
+    },
+    "module_results": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+    ],
+    "instruction_fetches": 8650,
+    "pc": "0x088c3c10",
+    "kernel_stop": "Registry family requires the compared scheduled VSH caller",
+    "interpretation": "Registry handler reached, but current caller-role precondition rejects. CreateThread recorded rawattrs0x00104000; source mapping suggests missing attribute normalization/class semantics. Actual caller UID and original ThreadMan behavior still need qualification; do not force VSH bits or remove guard to advance."
+  },
+  "negative_control": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\control-01\\receipt.json",
+      "sha256": "5eb362e763e0ee32b12860f9814abf1c731ae98bb8df332526b44779e80ac4ca"
+    },
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\control-01\\run\\report.json",
+      "sha256": "18d5e9960538421f5db1b538c05d67ae674f0083f2a684d729727860c6ddafa3"
+    },
+    "same_three_zero_initializers_and8650_fetch_frontier": true,
+    "stop": "[native-donor] unsupported import sceReg::0x92E41280",
+    "raw_byte_identical_to_prior_consumer": false,
+    "changed_top_level_fields": [
+      "recent_imports"
+    ],
+    "limits": "Host-derived time results and subsequent arguments vary. Do not normalize unverified changes into replay equivalence. This is not a canonical byte-identical replay pass.",
+    "default_source_derivation": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\default-derivation-review.json",
+      "sha256": "636de9a80c7e43de45f934e15466d771ae35f6cf442f019751d17f34cc48d98f"
+    }
+  },
+  "licensing": {
+    "selection": "GPL-3.0-or-later native candidate; default/strict targets unchanged",
+    "notice": "tools/native_kernel/REGISTRY_NOTICE.md",
+    "copied_full_notices": [
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\family-02\\licenses\\REGISTRY_NOTICE.md",
+        "source": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_kernel\\REGISTRY_NOTICE.md",
+        "sha256": "0dbdd4c0c12a3d62ed5a9e78d19f65a9660fe60f832b37bb0658c2c1cc9e989a"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\family-02\\licenses\\GPL-3.0.txt",
+        "source": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\licenses\\GPL-3.0.txt",
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+      },
+      {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-native-20261023\\family-02\\licenses\\NAKAGAWA-NOTICE-42eb5a7.md",
+        "source": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\docs\\licenses\\NAKAGAWA-NOTICE-42eb5a7.md",
+        "sha256": "17356238e241c97348c6f7359a3c1ae184c34c81cda1727be86f5682553c1adf"
+      }
+    ],
+    "release_distribution_clearance": false
+  },
+  "comparison_result": "Both fresh bounded14-operation pairs match and reject both native corruptions. Actual consumer Registry Open, original ThreadMan, XMB rendering/input and game/product performance remain open.",
+  "reproduction_command": "tools/pspref/registry/README.md; --case handle-lifetime and run_native.py with --registry-family build.",
+  "validation": {
+    "purity_passed": true,
+    "stubs_passed": true,
+    "no_game_gpu_hardware_playtest": true
+  }
+}

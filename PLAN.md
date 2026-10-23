@@ -258,11 +258,11 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
-| Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
+| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex15-call/14-workarea pair and sequential Registry14-call/328-byte-window pair each match twice in actual Kernel domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
 | Killzone D3D12 candidate | `beads-tud.30.13` | Root verified ten pinned upstream files and compiled the genuine vertex-capture source plus interface probe; no adapter/link/device execution | Explicit state/vertex/VRAM bridge, matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; bounded original Registry Open/Close completes twice; native Registry pair and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; 14-call Registry handle pair matches twice; actual child caller class and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain is not a whole-frame or process CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -334,8 +334,14 @@ initialization, empty-root mode-2 Open and Close in two fresh runs
 Open writes valid numeric handle `0`; Close(0) succeeds. The normal reference
 scheduler resumes the caller after I/O; no CPU snapshot is copied across threads.
 The original handoff rejection and an authored helper-word corruption are both
-caught. Extend only reached handle/error cases, then adapt Registry donor code
-into the actual Kernel dispatcher and compare it; no native Registry pair yet.
+caught. The [native Registry handle family](docs/REGISTRY_NATIVE_CONTRACT_RESULTS.md)
+now matches 14 sequential operations in two fresh pairs, with exact caller
+windows and both wrong-result/wrong-output rejections. Its separate GPL build
+retains one Kernel domain. Actual VSH still stops at the caller-role guard:
+guest CreateThread supplies `0x00104000`, stored without normalization. Compare
+that reached creation/attribute boundary against original ThreadMan before
+changing the guard; do not copy VSH bits or force a class to advance. Registry
+contents, callbacks/timing and native XMB remain unqualified.
 The separate GE comparison now matches sprite/clear/stride-16/textured-sprite
 packets on retained and candidate software renderers. Its 1,344-case pixel
 corpus and short single-thread benchmark avoid replaying the opening movie for
@@ -387,6 +393,10 @@ does not yet qualify a renderer replacement or GPU execution.
    complete family or repair the current implementation. Retain one memory,
    allocator, UID and scheduler authority per running implementation.
    Do not enumerate every kernel API as a prerequisite.
+   The sequential Registry handle family now matches in a separate selected
+   build. Next is the actual VSH child's creation/attributes and caller context,
+   not general Registry or ThreadMan coverage. Pinned HLE provider assumptions
+   alone cannot establish original ThreadMan behavior.
    The first uncontended lightweight-mutex lifecycle now matches in two fresh
    original/native runs; contended operations remain explicit stops. Its
    consistent host closure also passes the existing allocator fixture. Move

@@ -41,10 +41,49 @@ Use `--smoke-only` to compile the fixture and run the JSON serializer check with
 
 Use `--mode handoff-safe-negative` in another fresh directory to replay the original guarded interpreter/bridge stop. Its command succeeds only for the `sceIoOpen` CPU/thread handoff, with Open/handle/Close still unknown, the matching saved-snapshot restore skipped, no synthetic I/O continuation, and no wrong-thread cleanup or stack-buffer restore. A generic earlier error cannot pass.
 
-Next, compare the reached Registry handle family through the actual native Kernel dispatcher. Add only needed simultaneous-open, close/reopen, invalid/double-close and output-preservation cases to this runnable reference before claiming those semantics. The strict syscall-table admission for executing the original provider in PSPRecomp is an optional route; matching native HLE does not depend on completing it. No native Registry HLE is qualified by this reference alone.
+The single-open reference above is extended by the native handle-family comparison below, including simultaneous Opens, close/reopen, observed errors and output preservation. The strict syscall-table admission for executing the original provider in PSPRecomp remains an optional route; the matched native HLE family does not depend on completing it. Its supported caller context remains bounded; the genuine consumer's child context is still unqualified.
 
 ## Preserved diagnostics
 
 Earlier `subsystem-run-07` is unqualified: its bridge wrote a synthetic continuation after a provider changed thread/CPU context, then restored a pre-call snapshot and attempted cleanup under the wrong UID. `handoff-safe-run-01` fixed those state errors but stopped at the first scheduler handoff. `interpreter-guard-run-02` records a `NegativeArraySizeException(-1)` in the pinned reference's `ClassAnalyzer` debug argument logger when local-variable metadata is absent. The current overlay omits only that generated debug argument-logging code at exact validated import stubs; provider validation, invocation, results, scheduling, and witnesses are unchanged.
 
 The initial direct-export assertion at `0x88021574` is also historical and unqualified. The trace showed a kernel `break 13` after `lw a3, 0x7f8(t5)` read zero from `0x88048f38`, followed by the assertion self-loop. It occurred before the original Open function reached its RegParam read and is not evidence about empty-root semantics. The scheduled provider-backed fixture above supersedes that direct-call attempt for the bounded subsystem case.
+
+## Native handle-family comparison
+
+The [bounded native result](../../../docs/REGISTRY_NATIVE_CONTRACT_RESULTS.md)
+matches 14 actual operations in two fresh pairs, including shared handle-zero
+aliases, reverse close, double/forged close, reopen/old-value use and the observed
+invalid mode. Every call compares a 328-byte caller window and preserved ABI.
+The conditional Close after the invalid-mode error is skipped and is not coverage.
+Both wrong-return and wrong-output native mutations are caught.
+
+Choose a new G: proof directory and the frozen candidate/link-input paths from
+[the allocator commands](../sysmem/README.md). Preserve each output:
+
+```powershell
+$registryProof = 'G:\Temp\Codex\psprecomp\registry-<new-proof>'
+$env:TEMP = "$registryProof\tmp"
+$env:TMP = $env:TEMP
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+python tools/pspref/registry/run_subsystem_reference.py `
+  --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
+  --output "$registryProof\reference" --seconds 30 --case handle-lifetime
+python tools/native_kernel/build_family.py --candidate $candidate `
+  --link-inputs $frozen --output "$registryProof\family" --registry-family
+python tools/pspref/registry/run_native.py --family-build "$registryProof\family\receipt.json" `
+  --reference "$registryProof\reference\reference.json" --output "$registryProof\native"
+```
+
+The native command invokes the real registered handlers from a Kernel-scheduled
+VSH-role driver, checks the original report/receipt and backing-file identities,
+and copies only the two Registry files privately. It requires the normal pair
+to match and both deliberate native corruptions to disagree. Original input
+files remain unchanged. No game, GPU or full firmware boot is needed.
+
+The candidate is a separate GPL-3.0-or-later build with retained notices. It
+supports only the compared empty-root sequential handle inputs; other inputs
+and caller contexts stop explicitly. It does not qualify binary tree parsing,
+persistence, guest allocation accounting, asynchronous timing or callbacks.
+The genuine consumer still stops at its unqualified child caller class before
+Open can return; matching this fixture does not establish XMB progress.

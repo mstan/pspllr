@@ -498,13 +498,14 @@
   ],
   "registry_followup": {
     "date": "2026-10-23",
-    "scope": "Pinned modeled Registry Open/Close source and selftest reviewed; no code adopted and no runtime qualification. Adapt into the single Kernel domain and compare original caller observations before promotion.",
+    "scope": "Open/Close service boundary adapted under GPL3-or-later into optional native Kernel family. Tagged independent slots replaced with measured zero-handle alias model;14 sequential operations match twice. Actual VSH caller context/tree/persistence/asynchronous scope open; strict/default build unaffected.",
     "source": "src/rt/hle.c",
     "source_terms": "GPL-2.0-or-later per file; repository GPL-3.0-or-later; upstream notices retained",
     "limitations": [
       "Open ignores RegParam fields and uses modeled tree/optional JSON overlay, not owned binary file parsing.",
       "Most errors and write semantics are declared project choices.",
       "Closed slot handles can reuse the same numeric value; category lifetime needs separate comparison."
-    ]
+    ],
+    "adaptation_receipt": "REGISTRY-NATIVE-CONTRACT-20261023.json"
   }
 }

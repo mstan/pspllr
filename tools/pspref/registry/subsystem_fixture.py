@@ -43,6 +43,7 @@ public final class RegistrySubsystemReference {
     private static final String OUTPUT = System.getProperty("psprecomp.registry.output");
     private static final String EXPECTED_SHA = System.getProperty("psprecomp.registry.sha256");
     private static final String MODE = System.getProperty("psprecomp.registry.mode", "scheduled");
+    private static final String CASE = System.getProperty("psprecomp.registry.case", "empty-root");
     private static final int RETURN = 0x0BADF00C;
     private static final int OPEN_NID = 0x92E41280;
     private static final int CLOSE_NID = 0xFA8A5739;
@@ -56,7 +57,14 @@ public final class RegistrySubsystemReference {
     private static final List<String> callJson = new ArrayList<String>();
     private static final List<String> providerJson = new ArrayList<String>();
     private static final List<String> exportJson = new ArrayList<String>();
+    private static final List<String> exportAliasJson = new ArrayList<String>();
+    private static final Map<Integer, String> exportLibraryByNid = new LinkedHashMap<Integer, String>();
     private static final List<String> compilerFallbackJson = new ArrayList<String>();
+    private static final List<String> operationJson = new ArrayList<String>();
+    private static final Map<Integer, OperationMarker> operationCallMarkers = new LinkedHashMap<Integer, OperationMarker>();
+    private static final Map<Integer, OperationMarker> operationResumeMarkers = new LinkedHashMap<Integer, OperationMarker>();
+    private static final Map<String, Boolean> completedOperations = new LinkedHashMap<String, Boolean>();
+    private static final List<OperationPlan> operationPlans = new ArrayList<OperationPlan>();
     private static final Map<Integer, Integer> instructionPages = new LinkedHashMap<Integer, Integer>();
     private static final Map<Integer, Integer> helperWords = new LinkedHashMap<Integer, Integer>();
     private static final Map<Integer, String> helperInstructionEvidence = new LinkedHashMap<Integer, String>();
@@ -72,6 +80,7 @@ public final class RegistrySubsystemReference {
     private static int fixtureThreadEntry;
     private static int helperAddress;
     private static int helperSize;
+    private static int helperAllocationSize;
     private static int helperMemoryUid;
     private static int helperTerminalPc;
     private static int helperModuleStartCallPc;
@@ -129,6 +138,11 @@ public final class RegistrySubsystemReference {
     private static SceKernelThreadInfo fixtureThread;
     private static CpuState activeProviderCpu;
     private static int activeProviderCallerUid;
+    private static ActiveOperation activeOperation;
+    private static boolean registryInitGatePassed;
+    private static int operationSuccessCount;
+    private static int operationErrorCount;
+    private static int operationSkippedCount;
 
     private static final class ImportCall {
         final int address;
@@ -144,6 +158,69 @@ public final class RegistrySubsystemReference {
             this.function = function;
             this.syscall = syscall;
             this.target = target;
+        }
+    }
+
+    private static final class OperationMarker {
+        final String label;
+        final String kind;
+        final int paramOffset;
+        final int outputOffset;
+        final int mode;
+        final String conditionOpenLabel;
+        OperationMarker(String label, String kind, int paramOffset, int outputOffset, int mode, String conditionOpenLabel) {
+            this.label = label;
+            this.kind = kind;
+            this.paramOffset = paramOffset;
+            this.outputOffset = outputOffset;
+            this.mode = mode;
+            this.conditionOpenLabel = conditionOpenLabel;
+        }
+    }
+
+    private static final class OperationPlan {
+        final String label;
+        final String conditionOpenLabel;
+        final int resultOffset;
+        OperationPlan(String label, String conditionOpenLabel, int resultOffset) {
+            this.label = label;
+            this.conditionOpenLabel = conditionOpenLabel;
+            this.resultOffset = resultOffset;
+        }
+    }
+
+    private static final class ActiveOperation {
+        final OperationMarker marker;
+        final int param;
+        final int output;
+        final int windowAddress;
+        final byte[] paramBefore;
+        final byte[] windowBefore;
+        final int[] args;
+        final CpuState entryCpu;
+        final String entryBanks;
+        final String calleeSavedBefore;
+        final int raBefore;
+        final int spBefore;
+        final int gpBefore;
+        final int callPc;
+        ActiveOperation(OperationMarker marker, int param, int output, int windowAddress,
+                        byte[] paramBefore, byte[] windowBefore, int[] args, CpuState entryCpu,
+                        String entryBanks, String calleeSavedBefore, int raBefore, int spBefore, int gpBefore, int callPc) {
+            this.marker = marker;
+            this.param = param;
+            this.output = output;
+            this.windowAddress = windowAddress;
+            this.paramBefore = paramBefore;
+            this.windowBefore = windowBefore;
+            this.args = args;
+            this.entryCpu = entryCpu;
+            this.entryBanks = entryBanks;
+            this.calleeSavedBefore = calleeSavedBefore;
+            this.raBefore = raBefore;
+            this.spBefore = spBefore;
+            this.gpBefore = gpBefore;
+            this.callPc = callPc;
         }
     }
 
@@ -417,6 +494,179 @@ public final class RegistrySubsystemReference {
         return result;
     }
 
+    private static int[] makeHandleLifetimeHelper(int address, int moduleStart, int open, int close) {
+        final int frameSize = 0xA00;
+        final int moduleResultOffset = 0x838;
+        final int resultBase = 0x840;
+        final int[] paramOffsets = new int[] { 0x10, 0x160, 0x2B0, 0x400, 0x550, 0x6A0 };
+        final String[] openLabels = new String[] { "open_a", "open_b", "open_d", "open_e", "open_c", "invalid_mode_open" };
+        final int[] openResultOffsets = new int[openLabels.length];
+        final int[] modes = new int[] { 2, 2, 2, 2, 2, 0x7FFFFFFF };
+        Map<String, Integer> resultOffsets = new LinkedHashMap<String, Integer>();
+        for (int i = 0; i < openLabels.length; ++i) {
+            openResultOffsets[i] = resultBase + i * 4;
+            resultOffsets.put(openLabels[i], Integer.valueOf(openResultOffsets[i]));
+        }
+
+        helperFrameSize = frameSize;
+        helperParamOffset = paramOffsets[0];
+        helperOutputOffset = paramOffsets[0] + 0x124;
+        helperModuleStartResultOffset = moduleResultOffset;
+        helperOpenCallPc = helperOpenResumePc = helperCloseCallPc = helperCloseResumePc = -1;
+        helperModuleStartCallPc = helperModuleStartResumePc = -1;
+        operationCallMarkers.clear();
+        operationResumeMarkers.clear();
+        operationPlans.clear();
+        completedOperations.clear();
+        operationJson.clear();
+        operationSuccessCount = 0;
+        operationErrorCount = 0;
+        operationSkippedCount = 0;
+        registryInitGatePassed = false;
+
+        List<Integer> words = new ArrayList<Integer>();
+        emit(words, mipsI(9, 29, 29, -frameSize));
+        emit(words, mipsI(43, 29, 31, frameSize - 8));
+        emit(words, mipsI(43, 29, 28, frameSize - 4));
+        emit(words, mipsI(9, 29, 8, 0));
+        emit(words, mipsI(9, 0, 9, 0x200));
+        int zeroLoop = words.size();
+        emit(words, mipsI(43, 8, 0, 0));
+        emit(words, mipsI(9, 8, 8, 4));
+        emit(words, mipsI(9, 9, 9, -1));
+        int zeroBranch = emit(words, 0);
+        emit(words, 0);
+        patchBranch(words, zeroBranch, 5, 9, 0, zeroLoop);
+
+        for (int i = 0; i < paramOffsets.length; ++i) {
+            emit(words, mipsI(9, 29, 8, paramOffsets[i]));
+            emit(words, mipsI(9, 0, 9, 1));
+            emit(words, mipsI(43, 8, 9, 0));
+            emit(words, mipsI(43, 8, 9, 0x108));
+            emit(words, mipsI(43, 8, 9, 0x10C));
+        }
+
+        emitAddress(words, 25, moduleStart);
+        helperModuleStartCallPc = address + words.size() * 4;
+        emit(words, mipsR(25, 0, 31, 0, 9));
+        emit(words, 0);
+        helperModuleStartResumePc = address + words.size() * 4;
+        emit(words, mipsI(43, 29, 2, moduleResultOffset));
+        int skipOperationsOnInitError = emit(words, 0);
+        emit(words, 0);
+
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.open_a", paramOffsets[0], 2, openResultOffsets[0], false);
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.open_b", paramOffsets[1], 2, openResultOffsets[1], false);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.close_b", "open_b", openResultOffsets[1]);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.close_a", "open_a", openResultOffsets[0]);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.double_close_a", "open_a", openResultOffsets[0]);
+        emitCloseImmediateOperation(words, address, close, "original.sceRegCloseRegistry.forged_7fffffff", 0x7FFFFFFF);
+
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.open_d", paramOffsets[2], 2, openResultOffsets[2], false);
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.open_e", paramOffsets[3], 2, openResultOffsets[3], false);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.close_d", "open_d", openResultOffsets[2]);
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.open_c", paramOffsets[4], 2, openResultOffsets[4], false);
+        emitConditionalCloseOperation(words, address, close,
+            "original.sceRegCloseRegistry.stale_d_while_e_and_c_live", "open_d", openResultOffsets[2]);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.close_c", "open_c", openResultOffsets[4]);
+        emitConditionalCloseOperation(words, address, close, "original.sceRegCloseRegistry.close_e", "open_e", openResultOffsets[3]);
+
+        emitOpenOperation(words, address, open, "original.sceRegOpenRegistry.invalid_mode_7fffffff",
+            paramOffsets[5], 0x7FFFFFFF, openResultOffsets[5], true);
+        emitConditionalCloseOperation(words, address, close,
+            "original.sceRegCloseRegistry.invalid_mode_value_after_success", "invalid_mode_open", openResultOffsets[5]);
+
+        int terminalIndex = words.size();
+        patchBranch(words, skipOperationsOnInitError, 5, 2, 0, terminalIndex);
+        helperTerminalPc = address + terminalIndex * 4;
+        emit(words, (2 << 26) | ((helperTerminalPc >>> 2) & 0x03FFFFFF));
+        emit(words, 0);
+        helperSize = words.size() * 4;
+        int[] result = new int[words.size()];
+        helperWords.clear();
+        for (int index = 0; index < words.size(); ++index) {
+            result[index] = words.get(index);
+            helperWords.put(address + index * 4, result[index]);
+        }
+        return result;
+    }
+
+    private static void emitOpenOperation(List<Integer> words, int address, int open, String label,
+                                          int paramOffset, int mode, int resultOffset, boolean invalidMode) {
+        emit(words, mipsI(9, 29, 8, paramOffset));
+        emit(words, mipsI(9, 0, 9, 1));
+        emit(words, mipsI(43, 8, 9, 0));
+        emit(words, mipsI(43, 8, 9, 0x108));
+        emit(words, mipsI(43, 8, 9, 0x10C));
+        emit(words, mipsI(9, 29, 4, paramOffset));
+        if (mode >= Short.MIN_VALUE && mode <= Short.MAX_VALUE) emit(words, mipsI(9, 0, 5, mode));
+        else emitAddress(words, 5, mode);
+        emit(words, mipsI(9, 29, 6, paramOffset + 0x124));
+        emit(words, mipsI(9, 0, 7, 0));
+        emitAddress(words, 25, open);
+        emit(words, mipsI(15, 0, 8, HANDLE_OUTPUT_SENTINEL >>> 16));
+        emit(words, mipsI(13, 8, 8, HANDLE_OUTPUT_SENTINEL));
+        emit(words, mipsI(9, 29, 9, paramOffset + 0x124));
+        emit(words, mipsI(43, 9, 8, 0));
+        int callPc = address + words.size() * 4;
+        OperationMarker marker = new OperationMarker(label, "open", paramOffset, paramOffset + 0x124, mode, null);
+        operationCallMarkers.put(Integer.valueOf(callPc), marker);
+        emit(words, mipsR(25, 0, 31, 0, 9));
+        emit(words, 0);
+        int resumePc = address + words.size() * 4;
+        operationResumeMarkers.put(Integer.valueOf(resumePc), marker);
+        emit(words, mipsI(43, 29, 2, resultOffset));
+        operationPlansAdd(label, null, resultOffset);
+    }
+
+    private static void emitConditionalCloseOperation(List<Integer> words, int address, int close,
+                                                       String label, String conditionOpenLabel, int conditionResultOffset) {
+        emit(words, mipsI(35, 29, 8, conditionResultOffset));
+        int skip = emit(words, 0);
+        emit(words, 0);
+        emit(words, mipsI(35, 29, 4, 0));
+        // a0 is loaded from the named Open's output slot after fixing its offset below.
+        String openLabel = conditionOpenLabel;
+        int outputOffset = outputOffsetForOpen(openLabel);
+        words.set(words.size() - 1, mipsI(35, 29, 4, outputOffset));
+        emitCloseCall(words, address, close, label, conditionOpenLabel);
+        int afterCall = words.size();
+        patchBranch(words, skip, 5, 8, 0, afterCall);
+        operationPlansAdd(label, conditionOpenLabel, conditionResultOffset);
+    }
+
+    private static int outputOffsetForOpen(String openLabel) {
+        if ("open_a".equals(openLabel)) return 0x10 + 0x124;
+        if ("open_b".equals(openLabel)) return 0x160 + 0x124;
+        if ("open_d".equals(openLabel)) return 0x2B0 + 0x124;
+        if ("open_e".equals(openLabel)) return 0x400 + 0x124;
+        if ("open_c".equals(openLabel)) return 0x550 + 0x124;
+        if ("invalid_mode_open".equals(openLabel)) return 0x6A0 + 0x124;
+        throw new IllegalArgumentException("No Registry output slot for " + openLabel);
+    }
+
+    private static void emitCloseImmediateOperation(List<Integer> words, int address, int close, String label, int handle) {
+        emitAddress(words, 4, handle);
+        emitCloseCall(words, address, close, label, null);
+        operationPlansAdd(label, null, -1);
+    }
+
+    private static void emitCloseCall(List<Integer> words, int address, int close, String label, String conditionOpenLabel) {
+        emitAddress(words, 25, close);
+        int callPc = address + words.size() * 4;
+        OperationMarker marker = new OperationMarker(label, "close", -1, -1, -1, conditionOpenLabel);
+        operationCallMarkers.put(Integer.valueOf(callPc), marker);
+        emit(words, mipsR(25, 0, 31, 0, 9));
+        emit(words, 0);
+        int resumePc = address + words.size() * 4;
+        operationResumeMarkers.put(Integer.valueOf(resumePc), marker);
+        emit(words, 0); // hash-bound marker instruction; conditional skips target the following word.
+    }
+
+    private static void operationPlansAdd(String label, String conditionOpenLabel, int resultOffset) {
+        operationPlans.add(new OperationPlan(label, conditionOpenLabel, resultOffset));
+    }
+
     private static void writeWords(int address, int[] words) {
         for (int index = 0; index < words.length; ++index) Memory.getInstance().write32(address + index * 4, words[index]);
     }
@@ -536,10 +786,50 @@ public final class RegistrySubsystemReference {
         }
         if (address == 0 || !registryText(address)) throw new IllegalStateException("original Registry export missing/outside text: " + name);
         if (Managers.modules.getModuleByAddress(address) != registryModule) throw new IllegalStateException("export owner is not the loaded original Registry PRX: " + name);
+        exportLibraryByNid.put(Integer.valueOf(nid), exportLibrary);
+        recordExportAliases(nid, name, address);
         exportJson.add("{\"name\":" + json(name) + ",\"library\":" + json(exportLibrary)
             + ",\"version\":" + json(hex(exportVersion)) + ",\"nid\":" + json(hex(nid))
             + ",\"address\":" + json(hex(address)) + ",\"owner\":" + json(registryModule.modname) + "}");
         return address;
+    }
+
+    private static void recordExportAliases(int nid, String name, int selectedAddress) {
+        Memory memory = Memory.getInstance();
+        long end = (registryModule.ent_top & 0xFFFFFFFFL) + (registryModule.ent_size & 0xFFFFFFFFL);
+        int headerAddress = registryModule.ent_top;
+        int matches = 0;
+        while ((headerAddress & 0xFFFFFFFFL) < end) {
+            if (!ram(headerAddress, Elf32EntHeader.sizeof())) throw new IllegalStateException("truncated Registry export alias header");
+            Elf32EntHeader header = new Elf32EntHeader(memory, headerAddress);
+            int headerSize = header.getSize() > 4 ? header.getSize() * 4 : Elf32EntHeader.sizeof();
+            if (headerSize <= 0 || (headerAddress & 0xFFFFFFFFL) + headerSize > end) {
+                throw new IllegalStateException("invalid Registry export alias header size");
+            }
+            String library = Memory.isAddressGood(header.getOffsetModuleName())
+                ? Utilities.readStringNZ(header.getOffsetModuleName(), 64) : registryModule.modname;
+            int functions = header.getFunctionCount();
+            int variables = header.getVariableCount();
+            long tableWords = (long) functions + variables;
+            int nids = header.getOffsetResident();
+            int functionAddress = nids + (int) (tableWords * 4L);
+            if (functions < 0 || variables < 0 || tableWords > 8192 || !ram(nids, (int) (tableWords * 4L))
+                    || !ram(functionAddress, functions * 4)) {
+                throw new IllegalStateException("invalid Registry export alias NID/address table: " + library);
+            }
+            for (int index = 0; index < functions; ++index) {
+                if (memory.internalRead32(nids + index * 4) == nid) {
+                    int aliasAddress = memory.internalRead32(functionAddress + index * 4);
+                    ++matches;
+                    exportAliasJson.add("{\"name\":" + json(name) + ",\"library\":" + json(library)
+                        + ",\"version\":" + json(hex(header.getVersion())) + ",\"nid\":" + json(hex(nid))
+                        + ",\"address\":" + json(hex(aliasAddress)) + ",\"selected_address\":"
+                        + json(hex(selectedAddress)) + ",\"owner\":" + json(registryModule.modname) + "}");
+                }
+            }
+            headerAddress += headerSize;
+        }
+        if (matches == 0) throw new IllegalStateException("selected Registry export absent from complete alias scan: " + name);
     }
 
     private static void providerEvent(String phase, int nid, int result, CpuState compiledCpu) {
@@ -906,6 +1196,7 @@ public final class RegistrySubsystemReference {
                     + " (compiled=" + hex(opcode) + ", memory=" + hex(memoryWord) + ", expected=" + hex(expectedWord) + ")");
                 return;
             }
+            handleLifetimeOperationMarker(pc);
             if (pc == helperTerminalPc) finishScheduledOperation();
             return;
         }
@@ -1173,6 +1464,7 @@ public final class RegistrySubsystemReference {
                     + ",\"expected_word\":" + json(hex(expectedWord)) + ",\"interpreted_opcode\":" + json(hex(opcode))
                     + ",\"memory_word_at_guard\":" + json(hex(memoryWord)) + "}");
             }
+            handleLifetimeOperationMarker(pc);
             if (pc == helperModuleStartCallPc) beginOriginalExport("original.module_start");
             if (pc == helperModuleStartResumePc) {
                 finishOriginalExport("original.module_start");
@@ -1340,6 +1632,226 @@ public final class RegistrySubsystemReference {
         return true;
     }
 
+    private static String bytesHex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) out.append(String.format("%02x", value & 0xFF));
+        return out.toString();
+    }
+
+    private static String bytesHex(byte[] bytes, int offset, int length) {
+        byte[] slice = new byte[length];
+        System.arraycopy(bytes, offset, slice, 0, length);
+        return bytesHex(slice);
+    }
+
+    private static int[] calleeSavedWords(CpuState cpu) {
+        return new int[] { cpu.getRegister(16), cpu.getRegister(17), cpu.getRegister(18), cpu.getRegister(19),
+            cpu.getRegister(20), cpu.getRegister(21), cpu.getRegister(22), cpu.getRegister(23), cpu.getRegister(30) };
+    }
+
+    private static String calleeSavedJson(int[] values) {
+        String[] names = new String[] { "s0", "s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8_fp" };
+        StringBuilder out = new StringBuilder("{");
+        for (int i = 0; i < values.length; ++i) {
+            if (i != 0) out.append(',');
+            out.append(json(names[i])).append(':').append(json(hex(values[i])));
+        }
+        return out.append('}').toString();
+    }
+
+    private static boolean sameWords(int[] left, int[] right) {
+        if (left.length != right.length) return false;
+        for (int i = 0; i < left.length; ++i) if (left[i] != right[i]) return false;
+        return true;
+    }
+
+    private static CpuState operationCpu(String phase, String label) {
+        CpuState cpu = RuntimeContext.cpu;
+        jpcsp.Allegrex.compiler.RuntimeThread runtimeThread = RuntimeContext.getRuntimeThread();
+        SceKernelThreadInfo owner = runtimeThread == null ? null : runtimeThread.getThreadInfo();
+        int currentUid = Modules.ThreadManForUserModule.getCurrentThreadID();
+        if (cpu == null || owner == null || owner.uid != fixtureThreadUid || currentUid != fixtureThreadUid) {
+            failScheduled("Registry operation witness lost its scheduled VSH RuntimeThread at " + phase + " for " + label
+                + " (owner=" + (owner == null ? "null" : hex(owner.uid)) + ", selected=" + hex(currentUid)
+                + ", execution_banks=" + executionBanksJson(cpu) + ")");
+            return null;
+        }
+        return cpu;
+    }
+
+    private static boolean beginOperation(OperationMarker marker, int pc) {
+        if (!registryInitGatePassed && "open".equals(marker.kind)) {
+            CpuState gateCpu = operationCpu("module-init-gate", marker.label);
+            if (gateCpu == null) return false;
+            int moduleResult = Memory.getInstance().read32(gateCpu._sp + helperModuleStartResultOffset);
+            String witness = registryInitWitnessJson(moduleResult);
+            callJson.add("{\"case\":\"registry_module_init_gate_before_open\",\"operation\":" + json(marker.label)
+                + ",\"witness\":" + witness + "}");
+            if (moduleResult != 0 || !registryInitWitnessReady(moduleResult)) {
+                failScheduled("original Registry module_start did not establish live provider mutex/VPL UIDs; Open was not called");
+                return false;
+            }
+            registryInitGatePassed = true;
+        }
+        if (activeOperation != null) {
+            failScheduled("nested Registry operation witness at " + hex(pc) + " while " + activeOperation.marker.label + " is active");
+            return false;
+        }
+        CpuState cpu = operationCpu("entry", marker.label);
+        if (cpu == null) return false;
+        int[] args = new int[] { cpu.getRegister(4), cpu.getRegister(5), cpu.getRegister(6), cpu.getRegister(7) };
+        int param = -1;
+        int output = -1;
+        int windowAddress = -1;
+        byte[] paramBefore = null;
+        byte[] windowBefore = null;
+        if ("open".equals(marker.kind)) {
+            param = args[0];
+            output = args[2];
+            if (param != cpu._sp + marker.paramOffset || output != param + 0x124 || args[1] != marker.mode
+                    || !userRam(param - 16, 0x148)) {
+                failScheduled("Registry Open helper arguments do not match the authored RegParam/output layout at " + marker.label);
+                return false;
+            }
+            windowAddress = param - 16;
+            paramBefore = readBytes(param, PARAM_SIZE);
+            windowBefore = readBytes(windowAddress, 0x148);
+        } else {
+            String observationBuffer = marker.conditionOpenLabel == null ? "open_a" : marker.conditionOpenLabel;
+            int observedParamOffset = outputOffsetForOpen(observationBuffer) - 0x124;
+            windowAddress = cpu._sp + observedParamOffset - 16;
+            if (!userRam(windowAddress, 0x148)) {
+                failScheduled("Registry Close observation window is outside the authored caller RAM at " + marker.label);
+                return false;
+            }
+            windowBefore = readBytes(windowAddress, 0x148);
+        }
+        activeOperation = new ActiveOperation(marker, param, output, windowAddress, paramBefore, windowBefore,
+            args, cpu, executionBanksJson(cpu), calleeSavedJson(calleeSavedWords(cpu)), cpu._ra, cpu._sp, cpu._gp, pc);
+        beginOriginalExport(marker.label);
+        return true;
+    }
+
+    private static void finishOperation(OperationMarker marker, int pc) {
+        if (activeOperation == null || activeOperation.marker != marker) {
+            failScheduled("Registry operation returned without its matching entry witness at " + hex(pc) + " for " + marker.label);
+            return;
+        }
+        CpuState cpu = operationCpu("return", marker.label);
+        if (cpu == null) return;
+        ActiveOperation active = activeOperation;
+        final int expectedContinuation = active.callPc + 8;
+        if (pc != expectedContinuation || cpu._ra != expectedContinuation) {
+            failScheduled("Registry export did not return to its authored JALR continuation: " + marker.label);
+            return;
+        }
+        int result = cpu._v0;
+        int instructionCount = activeOriginalExportInstructionCount;
+        boolean traceTruncated = originalExportTraceTruncated;
+        finishOriginalExport(marker.label);
+        int[] savedAfter = calleeSavedWords(cpu);
+        String calleeAfter = calleeSavedJson(savedAfter);
+        boolean calleePreserved = active.calleeSavedBefore.equals(calleeAfter);
+        String inputJson = "null";
+        String outputJson = "null";
+        String guardsJson = "null";
+        if ("open".equals(marker.kind)) {
+            byte[] paramAfter = readBytes(active.param, PARAM_SIZE);
+            byte[] windowAfter = readBytes(active.windowAddress, 0x148);
+            int outputBefore = Memory.getInstance().read32(active.output);
+            // The pre-call word is retained from the exact helper buffer snapshot.
+            int outputBeforeSnapshot = ((active.windowBefore[0x134] & 0xFF))
+                | ((active.windowBefore[0x135] & 0xFF) << 8)
+                | ((active.windowBefore[0x136] & 0xFF) << 16)
+                | ((active.windowBefore[0x137] & 0xFF) << 24);
+            inputJson = "{\"param_address\":" + json(hex(active.param)) + ",\"param_size\":" + PARAM_SIZE
+                + ",\"before_hex\":" + json(bytesHex(active.paramBefore))
+                + ",\"after_hex\":" + json(bytesHex(paramAfter)) + "}";
+            outputJson = "{\"address\":" + json(hex(active.output))
+                + ",\"before_word\":" + json(hex(outputBeforeSnapshot))
+                + ",\"after_word\":" + json(hex(outputBefore))
+                + ",\"changed\":" + (outputBefore != outputBeforeSnapshot) + "}";
+            guardsJson = "{\"window_address\":" + json(hex(active.windowAddress)) + ",\"window_length\":328"
+                + ",\"before_hex\":" + json(bytesHex(active.windowBefore))
+                + ",\"after_hex\":" + json(bytesHex(windowAfter))
+                + ",\"param_offset\":16,\"output_offset\":308"
+                + ",\"leading_before_hex\":" + json(bytesHex(active.windowBefore, 0, 16))
+                + ",\"leading_after_hex\":" + json(bytesHex(windowAfter, 0, 16))
+                + ",\"trailing_before_hex\":" + json(bytesHex(active.windowBefore, 0x138, 16))
+                + ",\"trailing_after_hex\":" + json(bytesHex(windowAfter, 0x138, 16)) + "}";
+        } else {
+            byte[] windowAfter = readBytes(active.windowAddress, 0x148);
+            String observationBuffer = marker.conditionOpenLabel == null ? "open_a" : marker.conditionOpenLabel;
+            guardsJson = "{\"observation_buffer\":" + json(observationBuffer)
+                + ",\"window_address\":" + json(hex(active.windowAddress)) + ",\"window_length\":328"
+                + ",\"before_hex\":" + json(bytesHex(active.windowBefore))
+                + ",\"after_hex\":" + json(bytesHex(windowAfter))
+                + ",\"param_offset\":16,\"output_offset\":308"
+                + ",\"leading_before_hex\":" + json(bytesHex(active.windowBefore, 0, 16))
+                + ",\"leading_after_hex\":" + json(bytesHex(windowAfter, 0, 16))
+                + ",\"trailing_before_hex\":" + json(bytesHex(active.windowBefore, 0x138, 16))
+                + ",\"trailing_after_hex\":" + json(bytesHex(windowAfter, 0x138, 16)) + "}";
+        }
+        boolean sameCpuObject = active.entryCpu == cpu;
+        String witness = "{\"instruction_count\":" + instructionCount + ",\"trace_truncated\":" + traceTruncated
+            + ",\"call_pc\":" + json(hex(active.callPc)) + ",\"continuation_pc\":" + json(hex(expectedContinuation))
+            + ",\"actual_resume_pc\":" + json(hex(pc)) + ",\"cpu_pc_observed\":" + json(hex(cpu.pc))
+            + ",\"entry_ra\":" + json(hex(active.raBefore)) + ",\"return_ra\":" + json(hex(cpu._ra))
+            + ",\"entry_sp\":" + json(hex(active.spBefore)) + ",\"return_sp\":" + json(hex(cpu._sp))
+            + ",\"entry_gp\":" + json(hex(active.gpBefore)) + ",\"return_gp\":" + json(hex(cpu._gp))
+            + ",\"entry_cpu_identity\":" + System.identityHashCode(active.entryCpu)
+            + ",\"return_cpu_identity\":" + System.identityHashCode(cpu)
+            + ",\"same_cpu_object\":" + sameCpuObject
+            + ",\"callee_saved_before\":" + active.calleeSavedBefore
+            + ",\"callee_saved_after\":" + calleeAfter
+            + ",\"callee_saved_preserved\":" + calleePreserved
+            + ",\"execution_banks_entry\":" + active.entryBanks
+            + ",\"execution_banks_return\":" + executionBanksJson(cpu) + "}";
+        String record = "{\"case\":" + json(marker.label)
+            + ",\"export\":" + json("open".equals(marker.kind) ? "sceRegOpenRegistry" : "sceRegCloseRegistry")
+            + ",\"library\":" + json(exportLibraryByNid.get(Integer.valueOf("open".equals(marker.kind) ? OPEN_NID : CLOSE_NID))) + ",\"nid\":"
+            + json(hex("open".equals(marker.kind) ? OPEN_NID : CLOSE_NID))
+            + ",\"args\":[" + joinArgs(active.args) + "]"
+            + ",\"result\":" + json(hex(result)) + ",\"result_kind\":" + json(result == 0 ? "success" : "error")
+            + ",\"complete\":true,\"input\":" + inputJson + ",\"output\":" + outputJson
+            + ",\"guards\":" + guardsJson + ",\"witness\":" + witness + "}";
+        operationJson.add(record);
+        completedOperations.put(marker.label, Boolean.TRUE);
+        if (result == 0) ++operationSuccessCount; else ++operationErrorCount;
+        activeOperation = null;
+        if ("open".equals(marker.kind)) openStateJson = registryInitState("after_" + marker.label);
+    }
+
+    private static boolean finalizeOperationPlan(int sp) {
+        for (OperationPlan plan : operationPlans) {
+            if (completedOperations.containsKey(plan.label)) continue;
+            if (plan.conditionOpenLabel != null && plan.resultOffset >= 0) {
+                int conditionResult = Memory.getInstance().read32(sp + plan.resultOffset);
+                if (conditionResult != 0) {
+                    operationJson.add("{\"case\":" + json(plan.label) + ",\"executed\":false,\"complete\":true"
+                        + ",\"skipped_because\":" + json(plan.conditionOpenLabel + " returned " + hex(conditionResult))
+                        + ",\"result\":null}");
+                    ++operationSkippedCount;
+                    continue;
+                }
+            }
+            error = "scheduled helper completed without a required original Registry operation witness: " + plan.label;
+            return false;
+        }
+        return activeOperation == null;
+    }
+
+    private static void handleLifetimeOperationMarker(int pc) {
+        if (!"handle-lifetime".equals(CASE)) return;
+        OperationMarker call = operationCallMarkers.get(Integer.valueOf(pc));
+        if (call != null) {
+            beginOperation(call, pc);
+            return;
+        }
+        OperationMarker resume = operationResumeMarkers.get(Integer.valueOf(pc));
+        if (resume != null) finishOperation(resume, pc);
+    }
+
     private static String helperSha256(int[] words) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         for (int word : words) {
@@ -1375,14 +1887,19 @@ public final class RegistrySubsystemReference {
                 + hex(priorCpu._gp) + " versus " + hex(registryModule.gp_value));
         }
 
+        helperAllocationSize = "handle-lifetime".equals(CASE) ? 0x1000 : 0x400;
         int memoryUid = Modules.SysMemUserForUserModule.sceKernelAllocPartitionMemory(
             jpcsp.HLE.modules.SysMemUserForUser.USER_PARTITION_ID, "RegistryFixtureCode",
-            jpcsp.HLE.modules.SysMemUserForUser.PSP_SMEM_Low, 0x400, 0);
+            jpcsp.HLE.modules.SysMemUserForUser.PSP_SMEM_Low, helperAllocationSize, 0);
         if (memoryUid <= 0) throw new IllegalStateException("public user-partition SysMem allocation failed: " + hex(memoryUid));
         helperMemoryUid = memoryUid;
         helperAddress = Modules.SysMemUserForUserModule.sceKernelGetBlockHeadAddr(memoryUid);
-        if (!userRam(helperAddress, 0x400) || (helperAddress & 3) != 0) throw new IllegalStateException("fixture helper block is not aligned PSP user RAM");
-        int[] code = makeHelper(helperAddress, moduleStart, openEntry, closeEntry);
+        if (!userRam(helperAddress, helperAllocationSize) || (helperAddress & 3) != 0) throw new IllegalStateException("fixture helper block is not aligned PSP user RAM");
+        int[] code = "handle-lifetime".equals(CASE)
+            ? makeHandleLifetimeHelper(helperAddress, moduleStart, openEntry, closeEntry)
+            : makeHelper(helperAddress, moduleStart, openEntry, closeEntry);
+        if (code.length * 4 > helperAllocationSize)
+            throw new IllegalStateException("authored helper exceeds its SysMem allocation");
         writeWords(helperAddress, code);
         for (int index = 0; index < code.length; ++index) {
             if (Memory.getInstance().read32(helperAddress + index * 4) != code[index]) {
@@ -1431,7 +1948,8 @@ public final class RegistrySubsystemReference {
             + ",\"thread_context_sp\":" + json(hex(fixtureThread.cpuContext._sp))
             + ",\"stack_start\":" + json(hex(fixtureThread.getStackAddr())) + ",\"stack_size\":" + json(hex(fixtureThread.stackSize))
             + ",\"created_with_user_mem_uid\":" + json(hex(memoryUid)) + ",\"helper_start\":" + json(hex(helperAddress))
-            + ",\"helper_size\":" + json(hex(helperSize)) + ",\"helper_sha256\":" + json(helperHash)
+            + ",\"helper_size\":" + json(hex(helperSize)) + ",\"helper_allocation_size\":" + json(hex(helperAllocationSize))
+            + ",\"helper_sha256\":" + json(helperHash)
             + ",\"helper_terminal_pc\":" + json(hex(helperTerminalPc)) + "}";
 
         clockBeforeMicros = Emulator.getClock().microTime();
@@ -1457,6 +1975,43 @@ public final class RegistrySubsystemReference {
 
     private static void finishScheduledOperation() {
         if (scheduledFixtureFinished) return;
+        if ("handle-lifetime".equals(CASE)) {
+            CpuState cpu = RuntimeContext.cpu;
+            if (cpu == null) {
+                error = "Registry handle-lifetime terminal fence has no RuntimeContext CpuState";
+            }
+            int sp = cpu == null ? 0 : cpu._sp;
+            int moduleResult = cpu == null ? helperNoResult
+                : Memory.getInstance().read32(sp + helperModuleStartResultOffset);
+            boolean plansComplete = cpu != null && finalizeOperationPlan(sp);
+            boolean operationComplete = moduleResult == 0 && registryInitGatePassed && plansComplete;
+            if (!operationComplete && error == null) error = "original Registry handle-lifetime helper did not capture every required call/conditional outcome";
+            status = operationComplete ? "complete" : "error";
+            callJson.add("{\"case\":\"original.module_start\",\"entry\":" + json(hex(registryModule.module_start_func))
+                + ",\"result\":" + json(hex(moduleResult)) + "}");
+            callJson.add("{\"case\":\"registry_operation_summary\",\"case_name\":\"handle-lifetime\""
+                + ",\"module_start_result\":" + json(hex(moduleResult))
+                + ",\"init_gate_passed\":" + registryInitGatePassed
+                + ",\"planned_operations\":" + operationPlans.size()
+                + ",\"captured_operations\":" + (operationSuccessCount + operationErrorCount)
+                + ",\"positive_success_observations\":" + operationSuccessCount
+                + ",\"error_observations\":" + operationErrorCount
+                + ",\"conditional_operations_skipped\":" + operationSkippedCount
+                + ",\"all_operation_results_captured\":" + plansComplete
+                + ",\"errors_are_observations_only\":true"
+                + ",\"registry_mutex_uid\":" + json(hex(registryMutexUid))
+                + ",\"cleanup_skipped_reason\":\"original Registry module_stop export is absent; provider-domain cleanup is process-scoped\""
+                + ",\"operation_failure\":" + json(error) + "}");
+            clockEvents.add("{\"phase\":\"fixture_terminal\",\"paused\":" + Emulator.getClock().isPaused()
+                + ",\"microtime\":" + Emulator.getClock().microTime() + ",\"elapsed_micros\":"
+                + ((System.nanoTime() - scheduledStartNanos) / 1000L) + ",\"current_uid\":"
+                + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID())) + "}");
+            scheduledFixtureFinished = true;
+            updateGraphicsJson();
+            writeReport();
+            System.exit(operationComplete ? 0 : 2);
+            return;
+        }
         int sp = Emulator.getProcessor().cpu._sp;
         int moduleResult = Memory.getInstance().read32(sp + helperModuleStartResultOffset);
         int openResult = Memory.getInstance().read32(sp + helperOpenResultOffset);
@@ -1687,12 +2242,14 @@ public final class RegistrySubsystemReference {
             writer.println(",\"qualification\":\"Registry LLE with HLE dependencies; not original ThreadMan or LLE boot qualification\"");
             writer.println(",\"status\":" + json(status) + ",\"error\":" + json(error));
             writer.println(",\"dependency_failure_trace\":" + json(dependencyFailureTrace));
-            writer.println(",\"mode\":" + json(MODE) + ",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson
+            writer.println(",\"mode\":" + json(MODE) + ",\"case\":" + json(CASE) + ",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson
                 + ",\"runtime_thread\":" + runtimeThreadJson + ",\"helper_code_cache\":" + helperCodeCacheJson
                 + ",\"helper_instruction_policy\":" + helperInstructionPolicyJson
                 + ",\"module_start_state\":" + moduleStartStateJson + ",\"open_state\":" + openStateJson);
-            writer.println(",\"original_exports\":[" + join(exportJson) + "],\"imports\":[" + join(importJson) + "],\"provider_calls\":[" + join(providerJson) + "]");
-            writer.println(",\"registry_calls\":[" + join(callJson) + "],\"instruction_pages\":{" + pageJson() + "}");
+            writer.println(",\"original_exports\":[" + join(exportJson) + "],\"original_export_aliases\":[" + join(exportAliasJson)
+                + "],\"imports\":[" + join(importJson) + "],\"provider_calls\":[" + join(providerJson) + "]");
+            writer.println(",\"registry_calls\":[" + join(callJson) + "],\"registry_operations\":[" + join(operationJson)
+                + "],\"instruction_pages\":{" + pageJson() + "}");
             writer.println(",\"scheduled_guest_instructions\":" + scheduledInstructionCount
                 + ",\"clock_events\":[" + join(clockEvents) + "],\"graphics\":" + graphicsJson
                 + ",\"compiler_fallbacks\":[" + join(compilerFallbackJson) + "]"
@@ -1740,6 +2297,9 @@ public final class RegistrySubsystemReference {
                 return;
             }
             if (!"scheduled".equals(MODE)) throw new IllegalArgumentException("unknown Registry fixture mode: " + MODE);
+            if (!("empty-root".equals(CASE) || "handle-lifetime".equals(CASE))) {
+                throw new IllegalArgumentException("unknown Registry fixture case: " + CASE);
+            }
             runScheduledFixtureSetup();
             return;
         } catch (Throwable failure) {

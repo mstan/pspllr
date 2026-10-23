@@ -101,3 +101,12 @@ ordering or XMB performance.
 
 See [results](../../docs/NATIVE_VSH_KERNEL_RESULTS.md) and the sole queue in
 [PLAN.md](../../PLAN.md).
+
+The separate `--registry-family` host build now passes the bounded
+[Registry handle comparison](../pspref/registry/README.md). It retains GPL source
+and full notices in its output. The genuine consumer still stops at Open's
+caller-role guard: guest thread creation uses attributes not yet qualified in
+this context. Keep that boundary explicit and compare original ThreadMan
+creation/attributes before changing it. No XMB frame follows from the paired
+service result. The default family remains available; raw whole-consumer
+reports vary with host time and are not canonical byte-identical replays.

@@ -136,7 +136,13 @@ can reuse a closed numeric value. Adapt useful operations into the existing
 Kernel's memory/UID domain and compare the reached original caller; this source
 review does not qualify those choices. The file declares GPL-2.0-or-later and
 retains upstream notices; the catalog now hashes the selected implementation,
-selftest, notice and repository license. No code from this follow-up is adopted.
+selftest, notice and repository license. The subsequent
+[bounded Registry adaptation](REGISTRY_NATIVE_CONTRACT_RESULTS.md) adopts the
+Open/Close boundary into the actual Kernel under GPL-3.0-or-later, preserving
+all notices. Original handles alias zero; the donor's tagged independent slots
+were replaced with a matching reference-count model. Two fresh 14-operation
+pairs pass, while caller-class, tree, persistence and asynchronous scope remain
+open. The strict core and default selected family do not link this candidate.
 
 Eight top-level revisions and Killzone's runtime gitlink are pinned. Selected
 documents, interfaces and implementation excerpts were downloaded and hashed
