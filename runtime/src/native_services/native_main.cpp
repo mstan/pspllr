@@ -58,6 +58,29 @@ std::string json(const std::string& value) {
   return out.str();
 }
 
+std::string link_errors_json(const pn::NativeModuleLinkResult& linked) {
+  constexpr const char* kinds[] = {"invalid_input", "ambiguous_provider", "missing_provider",
+      "missing_nid", "version_mismatch", "privilege_conflict", "invalid_relocation",
+      "unsupported_syscall_export", "unmapped_target"};
+  std::ostringstream result;
+  result << '[';
+  bool first = true;
+  for (const auto& error : linked.errors) {
+    if (!first) result << ',';
+    first = false;
+    const auto kind = static_cast<std::size_t>(error.kind);
+    result << "{\"kind\":" << json(kind < std::size(kinds) ? kinds[kind] : "unknown")
+           << ",\"library\":" << json(error.library) << ",\"nid\":" << json(hex(error.nid))
+           << ",\"module_index\":" << error.location.module_index
+           << ",\"import_index\":" << error.location.import_index
+           << ",\"symbol_index\":" << error.location.symbol_index
+           << ",\"variable\":" << (error.location.variable ? "true" : "false")
+           << ",\"detail\":" << json(error.detail) << '}';
+  }
+  result << ']';
+  return result.str();
+}
+
 struct Options {
   std::string prx;
   std::filesystem::path output;
@@ -254,7 +277,13 @@ int run(const Options& options) {
     }
   }
   }
+  const auto function_link_error = std::find_if(linked.errors.begin(), linked.errors.end(),
+      [](const pn::ModuleLinkError& error) { return !error.location.variable; });
   if (options.stage_only) {
+    if (function_link_error != linked.errors.end()) {
+      throw std::runtime_error("module link rejected: " + function_link_error->library + "::" +
+          hex(function_link_error->nid) + ": " + function_link_error->detail);
+    }
     if (variable_count != 0U) throw std::runtime_error("cannot stage unresolved variable imports");
     return export_capsule(options, modules, imports, linked);
   }
@@ -283,9 +312,11 @@ int run(const Options& options) {
   std::uint32_t service_count{};
   std::string stop = variable_count == 0U ? "instruction_budget" : "unresolved_variable_import";
   std::string detail = variable_count == 0U ? "" : "module requires exported guest data before entry";
-  if (!linked.errors.empty() && variable_count == 0U) {
+  if (!linked.errors.empty() &&
+      (variable_count == 0U || function_link_error != linked.errors.end())) {
     stop = "module_link_rejected";
-    detail = linked.errors.front().detail;
+    detail = function_link_error != linked.errors.end()
+        ? function_link_error->detail : linked.errors.front().detail;
   }
   std::ostringstream calls;
   while (linked.errors.empty() && variable_count == 0U && retired < options.budget) {
@@ -340,6 +371,8 @@ int run(const Options& options) {
          << ",\"heap_base\":" << json(hex(options.heap)) << ",\"heap_size\":" << options.heap_size
          << ",\"loaded_modules\":" << modules.size() << ",\"active_module\":" << active_module
          << ",\"resolved_imports\":" << linked.resolved.size()
+         << ",\"module_link_committed\":" << (linked.committed ? "true" : "false")
+         << ",\"module_link_errors\":" << link_errors_json(linked)
          << ",\"modules\":[";
   for (std::size_t index = 0U; index < modules.size(); ++index) {
     if (index != 0U) report << ',';

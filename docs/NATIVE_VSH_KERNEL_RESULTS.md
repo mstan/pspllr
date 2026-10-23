@@ -73,3 +73,12 @@ two owned Registry files into a private hash-checked copy; all three provider
 initializers still return zero in 8,650 instructions, then stop at the same
 unsupported Registry Open. No Registry result or native XMB frame follows from
 staging the data. See the [mount receipt](reference-results/NATIVE-FLASH-MOUNTS-20261023.json).
+
+Adding the owned Registry PRX as a fourth provider currently rejects its
+syscall-export boundary before guest execution. The linker reported 26
+function errors; the old runner instead blamed uncommitted variables. The
+runner now preserves the primary function failure and emits per-symbol link
+errors. Seven authored CLI cases and the real four-provider zero-instruction
+replay pass the diagnostic checks. Existing syscall/privilege guards remain.
+Resolved provider calls already patch staged bytes; no capsule export-record
+feature is needed for those calls. [Evidence](reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json).

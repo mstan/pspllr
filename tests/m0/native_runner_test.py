@@ -108,6 +108,49 @@ class NativeRunnerTests(unittest.TestCase):
             self.assertIsNone(report)
             self.assertFalse((root / 'staged').exists())
 
+    def test_syscall_export_rejection_is_not_masked_by_uncommitted_variables(self):
+        # The consumer also has a data import. An all-or-nothing link failure
+        # must retain its actual function error rather than blame every datum.
+        library = b'SyscallBoundary\0'.ljust(17, b'\0')
+        consumer = bytearray(guest_prx(variables=True))
+        consumer[0x200:0x211] = library
+        provider = bytearray(guest_prx(loop=True))
+        provider[0x200:0x211] = library
+        provider_base = 0x08900000
+        struct.pack_into('<IHHBBHI', provider, 0x300,
+                         provider_base + 0x100, 0, 0x4001, 4, 0, 5,
+                         provider_base + 0x140)
+        struct.pack_into('<5I', provider, 0x254, *([provider_base] * 5))
+        struct.pack_into('<IHHBBHI', provider, 0x310, 0, 0, 0, 4, 0, 0, 0)
+        # Sectionless PRX module metadata, with an empty REL2 stream. All
+        # authored pointers already use the explicit provider load address.
+        struct.pack_into('<I', provider, 32, 0)
+        struct.pack_into('<4H', provider, 44, 2, 0, 0, 0)
+        struct.pack_into('<I', provider, 64, 0x500)
+        struct.pack_into('<8I', provider, 84, 0x700000A1, 0x650, 0, 0, 8, 0, 0, 1)
+        provider[0x650:0x658] = bytes([0, 0, 1, 1, 2, 0, 2, 0])
+        struct.pack_into('<HH28s5I', provider, 0x500, 0, 0, b'syscall-provider',
+                         0, provider_base + 0x200, provider_base + 0x220,
+                         provider_base + 0x240, provider_base + 0x240)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / 'provider.prx'
+            source.write_bytes(provider)
+            module = str(source) + '@' + hex(provider_base)
+            result, report = self.invoke(root, consumer, 'run', '--module', module)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(report['stop_reason'], 'module_link_rejected', report)
+            self.assertEqual(report['retired_instructions'], 0)
+            self.assertFalse(report['module_link_committed'])
+            errors = report['module_link_errors']
+            self.assertTrue(any(error['kind'] == 'unsupported_syscall_export'
+                                and not error['variable'] for error in errors))
+            staged, _ = self.invoke(root, consumer, 'staged', '--module', module, '--stage-only')
+            self.assertEqual(staged.returncode, 1)
+            self.assertIn('module link rejected', staged.stderr)
+            self.assertIn('syscall exports', staged.stderr)
+            self.assertFalse((root / 'staged').exists())
+
     def test_guest_allocates_writes_reads_frees_and_returns(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -77,7 +77,23 @@ Before executing the candidate, redirect TEMP/TMP, saves, captures and caches.
 it on verified F:/G: storage. Record the actual hardware adapter versus WARP,
 effective backend, scale and build identity. Performance measurements use the
 hardware path, original guest time and fresh content rather than repeat presents.
-`beads-tud.30.13` owns this experiment; it is open, with no local build/run yet.
+`beads-tud.30.13` owns this experiment. The
+[October 23 compile receipt](reference-results/KILLZONE-D3D12-COMPILE-20261023.json)
+records root verification of ten pinned source/license files and successful
+MSVC compilation of the genuine vertex-capture translation unit plus a header
+probe. There is no linked adapter or device/packet execution. GoW's 40-byte
+`GpuVertex` and full `GpuDraw` differ from Killzone's 44-byte `GeVtx` and
+callbacks that read its `GeState`; a real integration needs an explicit state,
+vertex and VRAM ownership bridge.
+
+For the October 23 compile-only experiment, process cache overrides do not yet
+establish safe GPU execution under the workspace storage rule. Microsoft's
+[ShaderCacheControl documentation](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device9-shadercachecontrol)
+requires developer mode, and its
+[cache-kind documentation](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ne-d3d12-d3d12_shader_cache_kind_flags)
+describes driver-managed controls as hints. Application PSO cache redirection
+alone does not prove where all driver output goes. Keep device initialization
+out of the compile experiment; qualify storage before a later GPU run.
 
 ## GoW: harvest behavior, not unchecked assumptions
 
@@ -111,6 +127,17 @@ to pass a purity scan. No source-policy/runtime change is claimed here.
 
 ## Investigation status
 
+The October 23 Registry follow-up inspected Nakagawa's pinned `src/rt/hle.c`
+and `hle_thread_selftest.c`. Open/Close provide a useful handle-store candidate,
+but Open ignores RegParam fields and serves a modeled tree with an optional
+JSON overlay; it does not parse the owned binary Registry files. The source
+labels most errors and write behavior as project choices. Its 512-slot handles
+can reuse a closed numeric value. Adapt useful operations into the existing
+Kernel's memory/UID domain and compare the reached original caller; this source
+review does not qualify those choices. The file declares GPL-2.0-or-later and
+retains upstream notices; the catalog now hashes the selected implementation,
+selftest, notice and repository license. No code from this follow-up is adopted.
+
 Eight top-level revisions and Killzone's runtime gitlink are pinned. Selected
 documents, interfaces and implementation excerpts were downloaded and hashed
 under `G:/Temp/Codex/psprecomp/donor-investigation-20261022/`; the source receipt
@@ -119,8 +146,9 @@ every file or license dependency, and no upstream binary or game was launched.
 The current integration still uses the earlier frozen framework pin recorded
 by its receipts; the catalog's upstream identities do not change that build.
 
-Local reproduction remains open for the new donors. The first runnable
-allocator comparison remains under `beads-tud.30.11`. The separate
+Local reproduction remains open for the unintegrated components. The bounded
+allocator comparison under `beads-tud.30.11` has passed on the retained and
+exact-game dispatchers; its broader consumer/performance gates remain open. The separate
 [delivery acceptance inventory](reference-results/NATIVE-DELIVERY-GATES-20261022.json)
 records the required contract, performance, game and genuine-XMB outcomes;
 PLAN owns their order. No hardware session, runtime gate or product gate passed

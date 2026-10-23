@@ -48,6 +48,13 @@ path, checks open/read/close and EOF guards, and rejects a private binary that
 restores the old flash1/disc alias. This is host-storage routing evidence, not
 original PSP IoFileMgr equivalence.
 
+For a rejected provider link, the native-services runner's normal
+`last_run_report.json` now includes `module_link_committed` and per-symbol
+`module_link_errors`. A function-link rejection takes precedence over the
+uncommitted-variable count in both normal and stage-only diagnostics. The
+Registry fourth-provider attempt currently rejects syscall exports; it is not
+evidence of missing variable providers or missing capsule export records.
+
 The consumer checks every staged segment and its structured/text manifests,
 reserves module spans in the same allocator, and starts the initializers in a
 native loader thread with explicit VSH attributes. Provider-to-provider calls execute original code. Host imports

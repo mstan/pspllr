@@ -259,7 +259,7 @@ these shared contracts; neither must finish before useful work on the other.
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | [Uncontended lightweight mutex lifecycle](docs/LWMUTEX_NATIVE_CONTRACT_RESULTS.md) matches twice: 15 calls/14 workareas per run; candidate uses actual Kernel thread/UID domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
-| Killzone D3D12 candidate | `beads-tud.30.13` | `GeBackend`/`GeVtx`, framebuffer/resource and pipeline source reviewed; not locally built | Matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
+| Killzone D3D12 candidate | `beads-tud.30.13` | Root verified ten pinned upstream files and compiled the genuine vertex-capture source plus interface probe; no adapter/link/device execution | Explicit state/vertex/VRAM bridge, matched low-level GE cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | PAF/common-util/VSH initializers return zero on shared Kernel; six profile calls match twice; explicit registry stop; no native XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
@@ -343,6 +343,18 @@ disc data. Host mount checks reject the restored alias; the genuine provider
 consumer stages owned Registry files privately and retains the same initializer
 results/explicit Registry stop. This is storage preparation, not a Registry API
 or PSP IoFileMgr qualification ([receipt](docs/reference-results/NATIVE-FLASH-MOUNTS-20261023.json)).
+
+A fourth-provider capsule using the owned Registry PRX is rejected before any
+guest instruction: its syscall exports need an explicit caller/privilege
+boundary. The runner now reports those actual function-link errors instead of
+masking them with the uncommitted-variable count. Resolved provider calls are
+already patched into staged bytes; absence of capsule export records is not
+a missing linker feature. Retain the strict syscall-table guard while building
+and comparing a native callable-provider boundary
+([receipt](docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json)).
+The [Killzone compile experiment](docs/reference-results/KILLZONE-D3D12-COMPILE-20261023.json)
+establishes two object builds only; its interface needs an explicit bridge and
+does not yet qualify a renderer replacement or GPU execution.
 
 1. **First shared contract completed (`beads-tud.30.11`):** retain the runnable
    [original SysMem / actual GoW Kernel fixture](tools/pspref/sysmem/README.md).

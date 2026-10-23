@@ -1,0 +1,73 @@
+{
+  "schema": "psprecomp.killzone-d3d12.compile-investigation.v1",
+  "date": "2026-10-23",
+  "owner": "beads-tud.30.13",
+  "status": "two_objects_compile_no_adapter_link_device_or_performance_qualification",
+  "runtime_pin": "a78695ae5e1cf476cc422a941e19e82e92a71553",
+  "parent_pin": "39a23a3c452d1379e5a1569511f615a3d992ed5b",
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\root-review-02\\receipt.json",
+    "sha256": "b546bac1f3398305c99621f1d9fd7214a3b140605ae560e8da2494235b223030"
+  },
+  "worker_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\receipt.json",
+    "sha256": "e41b2d7a964b66f7f62457f1c13624c617f9f0d5a90ae1d7fd0687036260f515"
+  },
+  "independent_upstream_files_verified": 10,
+  "compiled": [
+    {
+      "source": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\src_vertex.cpp",
+      "source_sha256": "9ca854599ba441b5cf650cba12295be61a226b9f8ea5a83fa9f6d5f00a2a3d89",
+      "command": [
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\Hostx64\\x64\\cl.exe",
+        "/nologo",
+        "/c",
+        "/std:c++17",
+        "/W4",
+        "/EHsc",
+        "/Od",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include\\kz\\src\\rt",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include\\kz\\src\\rt\\gpu_d3d12",
+        "/FoG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\root-review-02\\kz_vertex.obj",
+        "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\src_vertex.cpp"
+      ],
+      "exit_code": 0,
+      "object": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\root-review-02\\kz_vertex.obj",
+      "object_sha256": "86bb99a3d4217751f590f17fe3dc3a72f1547851b2922bc898f4091b6ed420a3",
+      "object_bytes": 27029
+    },
+    {
+      "source": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\interface_probe.cpp",
+      "source_sha256": "c6af9082f60a84de4ade2aa861d8b27e7c80b0b83ba55f857efa595491b6c2a3",
+      "command": [
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\Hostx64\\x64\\cl.exe",
+        "/nologo",
+        "/c",
+        "/std:c++17",
+        "/W4",
+        "/EHsc",
+        "/Od",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include\\kz\\src\\rt",
+        "/IG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\include\\kz\\src\\rt\\gpu_d3d12",
+        "/FoG:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\root-review-02\\interface_probe.obj",
+        "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\interface_probe.cpp"
+      ],
+      "exit_code": 0,
+      "object": "G:\\Temp\\Codex\\psprecomp\\killzone-ge-adapter-20261023\\root-review-02\\interface_probe.obj",
+      "object_sha256": "834698d8e33304e46bd802cd15b29cc0ac25e010564bf0aa53cc63ee6eddf123",
+      "object_bytes": 1010
+    }
+  ],
+  "compiler": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\Hostx64\\x64\\cl.exe",
+  "scope": "One genuine D3D12 vertex-capture translation unit plus header/type probe. No adapter implementation, full backend linkage, executable packet or performance qualification.",
+  "interface_difference": "GoW GpuVertex40bytes/full GpuDraw differs from Killzone GeVtx44bytes/GeBackend callbacks reading GeState. No ABI compatibility or runtime conversion established.",
+  "next_reached_work": "Explicit state/vertex/VRAM ownership bridge and genuine backend dependency closure, bounded packet comparison, then GPU storage and performance qualification. Preserve portable renderer.",
+  "source_terms": "Pinned runtime LICENSE declares GPL-2.0-or-later; full dependency/distribution closure remains open.",
+  "reproduction": "Private compile-replay.ps1 and four-variable msvc-env.txt bound by worker receipt. Root compiled directly into a fresh G output, with no Visual Studio setup rerun.",
+  "limitations": [
+    "No link, device initialization, packet execution, GPU, game or firmware boot.",
+    "Compile evidence does not pass GE behavioral, GPU ownership or product performance gates."
+  ]
+}

@@ -70,10 +70,11 @@
     },
     {
       "id": "D3D12-CANDIDATE",
-      "status": "source_reviewed_not_executed",
+      "status": "vertex_and_header_objects_compile_no_adapter_link_or_device_execution",
       "owner": "beads-tud.30.13",
       "mandatory_for_product": false,
-      "acceptance": "Matched runnable low-level GE pixel/VRAM/ownership/completion cases plus current movie/Attica regression and measured benefit, or documented rejection. Existing renderer remains eligible."
+      "acceptance": "Matched runnable low-level GE pixel/VRAM/ownership/completion cases plus current movie/Attica regression and measured benefit, or documented rejection. Existing renderer remains eligible.",
+      "partial_evidence": "KILLZONE-D3D12-COMPILE-20261023.json"
     },
     {
       "id": "MEDIA",
@@ -131,7 +132,10 @@
       "docs/reference-results/GE-TEXTURE-CONTRACT-20261023.json",
       "docs/reference-results/NATIVE-FLASH-MOUNTS-20261023.json",
       "docs/reference-results/GOW-HOST-CONTROL-20261023.json",
-      "docs/reference-results/REGISTRY-FRONTIER-20261023.json"
-    ]
+      "docs/reference-results/REGISTRY-FRONTIER-20261023.json",
+      "docs/reference-results/KILLZONE-D3D12-COMPILE-20261023.json",
+      "docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json"
+    ],
+    "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables."
   }
 }

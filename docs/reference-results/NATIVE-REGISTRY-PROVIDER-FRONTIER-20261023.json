@@ -1,0 +1,292 @@
+{
+  "schema": "psprecomp.native-registry.provider-frontier.v1",
+  "date": "2026-10-23",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "fourth_provider_link_rejected_before_guest_execution",
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-capsule-diagnostics-20261023\\root-review-01\\receipt.json",
+    "sha256": "f31fc086a55a930455117c859b4f5f22e7c8b5d0b78aa6892d9634431c9ba927"
+  },
+  "actual_link_errors": [
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x0cae832b",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 0,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x1d8a762e",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 1,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x28a8e98a",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 2,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x92e41280",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 3,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xd4475aa8",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 4,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xfa8a5739",
+      "module_index": 0,
+      "import_index": 8,
+      "symbol_index": 5,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x0cae832b",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 0,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x0d69bf40",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 1,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x17768e14",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 2,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x1d8a762e",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 3,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x30be0259",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 4,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x39461b4d",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 5,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x92e41280",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 6,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xc5768d02",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 7,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xfa8a5739",
+      "module_index": 1,
+      "import_index": 1,
+      "symbol_index": 8,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x0cae832b",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 0,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x0d69bf40",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 1,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x17768e14",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 2,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x1d8a762e",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 3,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x30be0259",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 4,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x39461b4d",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 5,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x57641a81",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 6,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0x92e41280",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 7,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xc5768d02",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 8,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xdeda92bf",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 9,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    },
+    {
+      "kind": "unsupported_syscall_export",
+      "library": "sceReg",
+      "nid": "0xfa8a5739",
+      "module_index": 3,
+      "import_index": 21,
+      "symbol_index": 10,
+      "variable": false,
+      "detail": "syscall exports require a measured guest syscall table"
+    }
+  ],
+  "normal_stop": "module_link_rejected",
+  "retired_instructions": 0,
+  "stage_diagnostic": "psp-native: module link rejected: sceReg::0x0cae832b: syscall exports require a measured guest syscall table",
+  "linker_commit": false,
+  "diagnostic_fix": "Report actual function-link failures before the all-or-nothing uncommitted-variable count; include structured per-symbol link errors in normal runner report. Existing syscall/privilege guards preserved.",
+  "validation": {
+    "native_runner_self_authored_cases": 7,
+    "counterexample": "Syscall export rejection combined with a data import must be reported as module_link_rejected; genuine data-only failures retain unresolved_variable_import.",
+    "real_four_provider_replay": true,
+    "guest_execution": false
+  },
+  "next_reached_work": "Explicit native callable syscall-export boundary preserving caller/privilege semantics, qualified against bounded reference. Do not bypass strict measured syscall-table admission or fabricate exports.",
+  "limits": [
+    "No Registry provider initialized in this capsule and no Open result was obtained.",
+    "Capsule absence of export records is not a linker gap: resolved calls are patched into staged bytes before export.",
+    "No game, GPU, firmware boot or XMB frame."
+  ]
+}

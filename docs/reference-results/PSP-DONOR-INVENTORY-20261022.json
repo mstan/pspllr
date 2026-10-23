@@ -470,6 +470,41 @@
       "url": "https://raw.githubusercontent.com/TeamGDB/Yakumo/4a5debda0affe97e03722d1a58e77c4f2de2c7ab/profiles/mhp3rd/host/kernel/kernel.hpp",
       "size": 17874,
       "sha256": "187702a697a046ef9d10e3ffd7b31fcde0a22e49ce2790f7624e0f23000a2a8b"
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "path": "src/rt/hle.c",
+      "url": "https://raw.githubusercontent.com/Jstar269/nakagawa-recomp/42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e/src/rt/hle.c",
+      "size": 1146634,
+      "sha256": "27e30a7d6efadc5ca12e332c0fdbe1fcfe6303e5bb81d4692fb25c2c114fa8ae"
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "path": "src/rt/hle_thread_selftest.c",
+      "url": "https://raw.githubusercontent.com/Jstar269/nakagawa-recomp/42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e/src/rt/hle_thread_selftest.c",
+      "size": 1520898,
+      "sha256": "2b4528b3d01038971095f40ae4a7e8ff25223a6f46eb82565ac2ce6f4ba7e679"
+    },
+    {
+      "repo": "Jstar269/nakagawa-recomp",
+      "sha": "42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e",
+      "path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/Jstar269/nakagawa-recomp/42eb5a7a133e42f6b4dd3b4f21224e4b0bd5b95e/LICENSE",
+      "size": 35149,
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
     }
-  ]
+  ],
+  "registry_followup": {
+    "date": "2026-10-23",
+    "scope": "Pinned modeled Registry Open/Close source and selftest reviewed; no code adopted and no runtime qualification. Adapt into the single Kernel domain and compare original caller observations before promotion.",
+    "source": "src/rt/hle.c",
+    "source_terms": "GPL-2.0-or-later per file; repository GPL-3.0-or-later; upstream notices retained",
+    "limitations": [
+      "Open ignores RegParam fields and uses modeled tree/optional JSON overlay, not owned binary file parsing.",
+      "Most errors and write semantics are declared project choices.",
+      "Closed slot handles can reuse the same numeric value; category lifetime needs separate comparison."
+    ]
+  }
 }
