@@ -13,8 +13,9 @@ Revision: `31e94fcf68e55d4794e436236dfcde10c817c0fb`. The executable is the
 [workflow run 39973288740](https://github.com/hrydgard/ppsspp/actions/runs/39973288740).
 Its SHA-256 is `c16c74cfb4e5bb7215bf6fdac5944cfb89ede5226d8924cd77126c084eccb386`.
 Root downloaded and pinned the matching source and reviewed the interpreter,
-CLI, module loader and bridge/Chkreg paths. This run used the upstream binary;
-root has not yet reproduced its source build.
+CLI, module loader and bridge/Chkreg paths. This initial run used the upstream
+binary. The subsequent [local build/native-leaf experiment](XMB_NATIVE_LEAF_RESULTS.md)
+reproduces the source build and checks its first compiled firmware function.
 
 The [structured receipt](reference-results/PPSSPP-XMB-FOUNDATION-20261023.json)
 pins the source/archive provenance, runs, images and review. No executable,
@@ -105,12 +106,11 @@ validate them for PSPRecomp. Jpcsp remains the fallback and a source of bounded
 original-firmware counterparts. The [certificate audit](VSH_PSCODE_SOURCE_AUDIT.md)
 and the existing native consumer's `61001D64` stop remain valid.
 
-Next, reproduce the headless source build and establish a native-function
-dispatch seam inside that same core. Keep one all-interpreted reference build
-and one fixed build with a small owned firmware function compiled natively;
-compare returns, memory, context, continuation, scheduling and guest-visible
-time, including an injected mismatch. Uncompiled owned code remains interpreted
-under the selected build. Expand the compiled map after each comparison.
+The subsequent local experiment establishes that source build and a
+native-function dispatch seam inside the same core. It compares a small owned
+PAF function against its all-interpreted counterpart, including separate
+register and memory faults. Uncompiled owned code remains interpreted under
+the selected build. Expand the compiled map in reached batches after comparison.
 The existing donor JIT can help diagnose CPU behavior; it does not establish
 static recompilation or matching HLE contracts.
 
@@ -119,3 +119,52 @@ The authored Python runner is MIT. Any adopted/redistributed core needs its
 component notices and corresponding source/build obligations preserved. This
 experiment does not grant release clearance. PLAN.md owns the next execution;
 GoW and the eight parked WIP files remain untouched.
+
+## Local source-build recipe
+
+`tools/pspref/xmb_build.py` builds only the headless solution target with MSVC
+14.41.34120/v143, one MSBuild worker, two compiler workers and four logical
+CPUs of process affinity. It records the command, dependency revisions, source
+checks, logs and retained executable in a fresh output directory. It never
+launches firmware. Intermediate objects stay in the private checkout for
+incremental builds. Run the storage checks required by the workspace first.
+
+Prepare a fresh checkout at the revision above with `core.autocrlf=false` and
+`core.eol=lf` configured **before** the first checkout. Initialize only these
+pinned top-level submodules (the parent gitlinks select their revisions):
+
+```powershell
+git submodule update --init --depth 1 --jobs 2 -- ext/OpenXR-SDK ext/SPIRV-Cross `
+  ext/aemu_postoffice ext/armips ext/cpu_features ext/freetype ext/glslang `
+  ext/libchdr ext/lua ext/miniupnp ext/nanosvg ext/rapidjson ext/rcheevos ext/zstd
+git -C ext/armips submodule update --init --depth 1 -- ext/filesystem
+```
+
+The Common project compiles VR sources even for this headless target, so the
+OpenXR headers are required. Do not fetch every unrelated mobile/test submodule.
+Use upstream's sparse FFmpeg procedure at its exact gitlink, retaining
+`/*.h`, `/lib*/**/*.h`, `/Windows/x86_64/`, `/WindowsInclude/`, `/LICENSE*`,
+`/COPYING*` and `/README*`. Its complete cross-platform prebuilt tree is
+unnecessary for this experiment. `xmb_build.py` checks that gitlink and the
+nested filesystem revision as well as the top-level dependencies.
+
+```powershell
+& 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe' -X utf8 -B `
+  tools/pspref/xmb_build.py --source-root '<private-checkout>' --output '<fresh-build-output>'
+# Once successful, use the retained build with the same bounded route:
+# Add --build-receipt '<fresh-build-output>\receipt.json' and select
+# --installation '<fresh-build-output>\installation' --source-root '<private-checkout>'
+# when invoking xmb_foundation.py with the owned manifest/flash1 and fresh output.
+```
+
+The source-build receipt is a local provenance record, not an upstream binary
+signature. The runner checks its kind/revision/success, executable path/hash,
+source root, source pins and dependency contents before staging or launching.
+The original official-artifact path keeps its fixed executable hash.
+Native builds additionally require the exact overlay produced by
+`xmb_native_leaf.py`; source validation regenerates and checks the limited
+patch rather than accepting arbitrary changed source hashes. Navigation
+rejects injected builds. `--priority normal --wall-limit 90` is available for
+a bounded correctness control on a busy host; default priority remains below
+normal, and affinity remains four logical CPUs. These are host scheduling
+choices, not guest clock or performance qualification settings.

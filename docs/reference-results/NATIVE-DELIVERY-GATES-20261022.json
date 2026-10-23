@@ -179,7 +179,19 @@
     "fresh_input_routes": 3,
     "idle_control": true,
     "native_product_gate_advanced": false,
-    "source_build_and_native_function_comparison": "next per PLAN.md",
+    "source_build_and_native_function_comparison": "demonstrated one PAF leaf; bounded receipts separate from product gates",
     "inherited_approximations": "Fixed Chkreg identity, approximate preload order and incomplete driver paths remain unqualified; donor boot does not close LLE/HLE contracts."
+  },
+  "xmb_native_leaf_experiment": {
+    "receipt": "PPSSPP-XMB-NATIVE-LEAF-20261023.json",
+    "status": "bounded_cpu_seam_matched",
+    "locally_built": true,
+    "fresh_pairs": 2,
+    "actual_calls_matched": 8,
+    "register_and_memory_faults_detected": true,
+    "genuine_xmb_route_retained": true,
+    "restored_interpreted_control": true,
+    "native_product_or_full_hle_or_performance_gate_advanced": false,
+    "next": "Reached batches and inherited HLE boundaries per PLAN.md"
   }
 }

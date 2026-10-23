@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Run an isolated, muted upstream XMB foundation; never launch a game.
 
-Uses the authenticated upstream Windows headless artifact at one fixed revision.
+Uses the authenticated upstream artifact or a receipted pristine source build.
 No emulator or firmware is distributed here. The result is donor bring-up
 evidence, not native PSPRecomp completion or a qualified whole-system contract.
 """
@@ -85,8 +85,38 @@ def cpu_times(child: subprocess.Popen) -> dict:
 def run(args) -> dict:
     if os.name!='nt':
         raise ValueError('This frozen artifact is Windows x64; other hosts need a separately qualified build')
-    exe=checked(args.installation/'PPSSPPHeadless.exe',EXE_SHA256)
-    sources=[pin(checked(args.source_root/n,h)) for n,h in SOURCE_PINS.items()]
+    build_receipt = getattr(args, 'build_receipt', None)
+    expected_sources = dict(SOURCE_PINS)
+    origin = {'kind':'official-artifact','workflow_run':WORKFLOW_RUN,'artifact_id':ARTIFACT_ID}
+    if build_receipt is None:
+        exe=checked(args.installation/'PPSSPPHeadless.exe',EXE_SHA256)
+    else:
+        from xmb_build import validate_source
+        build=json.loads(build_receipt.read_bytes())
+        if (build.get('schema')!='psprecomp.xmb-source-build.v1' or
+                build.get('kind') not in ('pristine-interpreter','native-leaf') or build.get('exit_code')!=0 or
+                build.get('revision')!=REVISION):
+            raise ValueError('Expected a successful pinned source-build receipt')
+        if Path(build['source_root']).resolve()!=args.source_root.resolve(strict=True):
+            raise ValueError('Source build and selected source roots differ')
+        exe=checked(args.installation/'PPSSPPHeadless.exe',build['executable']['sha256'])
+        if exe!=Path(build['executable']['path']).resolve(strict=True):
+            raise ValueError('Source build executable path differs')
+        overlay_path = Path(build['overlay']['path']) if build.get('overlay') else None
+        if overlay_path:
+            checked(overlay_path, build['overlay']['sha256'])
+        actual=validate_source(args.source_root.resolve(strict=True),overlay_path)
+        if actual['kind']!=build['kind'] or actual['injected_wrong_return']!=build['injected_wrong_return']:
+            raise ValueError('Build kind or injection differs from validated sources')
+        if actual['injected_wrong_store']!=build.get('injected_wrong_store',False):
+            raise ValueError('Store injection differs from validated sources')
+        if build['kind']=='native-leaf':
+            if args.cpu!='interpreter' or build['injected_wrong_return'] or build.get('injected_wrong_store',False):
+                raise ValueError('Navigation requires the non-injected interpreter/native-leaf build')
+            expected_sources={str(Path(r['path']).relative_to(args.source_root.resolve(strict=True))).replace('\\','/'):r['sha256']
+                              for r in actual['selected_source_pins']}
+        origin={'kind':build['kind'],'receipt':pin(build_receipt)}
+    sources=[pin(checked(args.source_root/n,h)) for n,h in expected_sources.items()]
     manifest_path=checked(args.input_manifest,MANIFEST_SHA256)
     manifest=json.loads(manifest_path.read_bytes())
     # Resolve and validate every source before creating the fresh profile.
@@ -119,6 +149,7 @@ def run(args) -> dict:
         if source==out or out in source.parents:
             raise ValueError('Profile must be separate from owned inputs')
     out.mkdir(parents=True,exist_ok=False)
+    shutil.copyfile(Path(__file__),out/'runner.py')
     files=[]
     for source,relative,expected in copies:
         target=out/relative;target.parent.mkdir(parents=True,exist_ok=True)
@@ -132,33 +163,38 @@ def run(args) -> dict:
     for key,name in redirects.items():
         (out/name).mkdir(exist_ok=True);env[key]=str(out/name)
     env['SDL_AUDIODRIVER']='dummy'
+    wall_limit=getattr(args,'wall_limit',45)
+    priority=getattr(args,'priority','below-normal')
     command=[str(exe),'--vsh','--cpu='+args.cpu,'--graphics=software',
              '--nand='+str(out/'nand'),'--memstick='+str(out/'memstick'),
-             '--appendconfig='+str(config),'--timeout-wall=45','--timeout-emulated=24',
+             '--appendconfig='+str(config),'--timeout-wall='+str(wall_limit),'--timeout-emulated=24',
              '--frame-stats','--screenshot-save=final.png',
              '--screenshot-at='+','.join(f'{t}:{n}' for t,n in SHOTS.items())]
     if args.route=='navigate':
         command.append('--press='+PRESSES)
     receipt={'schema':'psprecomp.xmb-foundation-run.v1','revision':REVISION,
-             'official_workflow_run':WORKFLOW_RUN,'official_artifact_id':ARTIFACT_ID,
+             'build_origin':origin,
+             'official_workflow_run':WORKFLOW_RUN if build_receipt is None else None,
+             'official_artifact_id':ARTIFACT_ID if build_receipt is None else None,
              'executable':pin(exe),'selected_source_pins':sources,'input_manifest':pin(manifest_path),
-             'staged_files':files,'config':pin(config),'runner':pin(Path(__file__)),
+             'staged_files':files,'config':pin(config),'runner':pin(out/'runner.py'),
              'command':command,'requested_cpu':args.cpu,'route':args.route,
              'presses':PRESSES if args.route=='navigate' else None,
              'environment':{key:env[key] for key in redirects},'affinity_mask':'0xF',
+             'host_priority':priority,'wall_budget_seconds':wall_limit,
              'audio_output_muted':True,'games_or_hardware_used':False,
              'native_product_or_contract_or_performance_qualified':False}
     write(out/'launch.json',receipt)
     started=time.monotonic()
     with (out/'stdout').open('wb') as so,(out/'stderr').open('wb') as se:
         with subprocess.Popen(command,cwd=out,env=env,stdout=so,stderr=se,
-                 creationflags=subprocess.CREATE_NO_WINDOW|subprocess.BELOW_NORMAL_PRIORITY_CLASS) as child:
+                 creationflags=subprocess.CREATE_NO_WINDOW|(subprocess.NORMAL_PRIORITY_CLASS if priority=='normal' else subprocess.BELOW_NORMAL_PRIORITY_CLASS)) as child:
             affinity=ctypes.windll.kernel32.SetProcessAffinityMask
             affinity.argtypes=[ctypes.c_void_p,ctypes.c_size_t]
             if not affinity(int(child._handle),15):
                 child.kill();child.wait();raise ctypes.WinError()
             forced=False
-            try:code=child.wait(timeout=55)
+            try:code=child.wait(timeout=wall_limit+10)
             except subprocess.TimeoutExpired:
                 forced=True;child.kill();code=child.wait()
             cpu=cpu_times(child)
@@ -187,6 +223,10 @@ def main() -> int:
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--cpu',choices=['interpreter','jit'],default='interpreter')
     p.add_argument('--route',choices=['navigate','idle'],default='navigate')
+    p.add_argument('--build-receipt',type=Path,
+                   help='Use a successful pinned pristine/native-leaf build from xmb_build.py')
+    p.add_argument('--priority',choices=['below-normal','normal'],default='below-normal')
+    p.add_argument('--wall-limit',type=int,choices=[45,90,120],default=45)
     args=p.parse_args()
     try:
         r=run(args)

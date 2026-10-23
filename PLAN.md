@@ -101,7 +101,7 @@ model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
 
-**Native delivery frontier (October 23):** selected genuine VSH now returns0
+**Earlier independent native consumer frontier (October 23):** selected genuine VSH now returns0
 from all three initializers, the reached Registry sequence and selected RTC,
 bridge registration and C949/Power state-write calls. Two selected runs stop
 at `sceVshBridge::0x61001D64`, PC `0x08843a18`, after8,871fetches; the disabled
@@ -354,26 +354,37 @@ bridge and common GUI/util. This is upstream donor execution, not native
 PSPRecomp completion or a full LLE/HLE/performance pass. The inherited fixed
 Chkreg identity and incomplete driver behavior remain recorded gaps.
 
-**Next implementation:** reproduce the pinned headless source build, then add
-one build-selected native firmware-function dispatch seam inside that core.
-Keep its single memory/UID/allocator/scheduler authority and an all-interpreted
-counterpart. Prove caller-visible agreement and injected-mismatch detection
-before expanding the native function map. Existing uncompiled owned code stays
-interpreted. Do not replace this working foundation with another independent
-kernel implementation, and do not count the donor's JIT as our static AOT.
+**First native seam demonstrated:** the [local source-build experiment](docs/XMB_NATIVE_LEAF_RESULTS.md)
+reproduces the pinned headless build and compiles one reached eight-instruction
+PAF object initializer into that core's existing dispatcher. Two fresh pairs
+match eight actual calls across registers, object bytes, continuation, thread
+observations and modeled time. Independently linked wrong-return and wrong-store
+specimens are detected from matching entry inputs. The native build retains
+the genuine XMB navigation route; the restored interpreted control does too.
+This is a bounded native CPU proof, not a whole HLE-family, native product or
+performance pass. The strict research gates and native consumer stop remain unchanged.
+
+**Next implementation:** expand reached CPU/function families in bounded
+batches on this working core and identify its load-bearing inherited HLE
+boundaries for original/native comparison. Use the existing source-build cache,
+single memory/UID/allocator/scheduler authority and portable renderer. Adapt
+donor implementations within those domains; do not call a second Kernel.
+Keep an all-interpreted counterpart and use injected effects to check each
+comparison. Existing uncompiled owned code stays interpreted. Do not replace
+this foundation with another independent kernel implementation, and do not
+count the donor's JIT as our static AOT. Full OS boot is not a new prerequisite
+for qualifying bounded provider contracts.
 Jpcsp is the fallback if the source-build/integration experiment demonstrates
 a material blocker; the current experiment has not demonstrated one.
 
-The current native consumer remains at `sceVshBridge::61001D64`. Use the owned bridge
-and Chkreg routines to establish the eight-byte output, errors, certificate
-provider and module lifetime boundary when qualifying that adopted service.
-Exercise source-backed error and provider cases in the bounded instruction reference; determine which
-qualifying positive inputs are already available in the catalogued reference.
-Keep unknown certificate verification explicit. Do not copy an identity
-constant or turn failed verification into success to advance VSH. Then match
-the supported native boundary and rerun the genuine VSH consumer to expose the
-next reached dependency. The target remains a live, interactive genuine XMB;
-there is no native frame yet.
+The earlier independent native consumer remains at `sceVshBridge::61001D64`
+with no frame. Preserve it as a control. Its owned bridge/Chkreg audit still
+defines the eight-byte output, error, certificate-provider and module-lifetime
+boundary that an adopted identity service must qualify. Determine which
+qualifying positive inputs are actually available and retain the source-backed
+error/provider cases. Do not copy an identity constant or turn failed
+verification into success for acceptance. This gap does not require rebuilding
+another Kernel or completing cold boot before expanding the working donor route.
 
 **Owner restriction (October 22, still in effect after “Continue”):** full game
 playtests are suspended because of excessive host CPU usage. Continue bounded

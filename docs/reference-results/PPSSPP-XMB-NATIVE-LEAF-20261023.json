@@ -1,0 +1,424 @@
+{
+  "schema": "psprecomp.xmb-native-leaf-integration.v1",
+  "date": "2026-10-23",
+  "issue": "beads-tud.30.15",
+  "branch": "strategy/native-services-20261020",
+  "planning_parent": "4a0f1b0",
+  "plan": "PLAN.md",
+  "donor_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "input_manifest_sha256": "3ee2aea655c5ddfb46657d76816e7f7bfba3c58300d46b2c9d65ae15a7428086",
+  "scope": "Locally built donor foundation plus one actual firmware CPU leaf compiled natively; not whole-system LLE/HLE or native product acceptance.",
+  "source_build": {
+    "full_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\pristine-02\\receipt.json",
+      "sha256": "4c7cfc765a883f387b9d0384bf3f43015a39ebd56e3b8d56322c5a1a4a9c3a25",
+      "bytes": 5572
+    },
+    "final_pristine_recipe": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\pristine-03\\receipt.json",
+      "sha256": "699e301cfb6ce6891a8411b71e1977f7d1693c30544e16aa7bcb7759041d1a17",
+      "bytes": 5651
+    },
+    "same_pristine_executable_sha256": "6d14d44aecb42c7c53fe74afa8bd3e85b96c61e6b9d72e7a49b65ba52a97c309",
+    "full_build_wall_seconds": 1260.2189999999828,
+    "completed_incremental_wall_seconds": 3.6089999999967404,
+    "selected_dependency_count": 16,
+    "compiler": "MSVC14.41.34120/v143",
+    "workers": {
+      "msbuild": 1,
+      "compiler": 2
+    },
+    "not_a_bit_identical_reproduction_of_official_ci_binary": true
+  },
+  "function": {
+    "module": {
+      "name": "scePaf_Module",
+      "address": 143002880,
+      "size": 1910784,
+      "isActive": true
+    },
+    "offset": "0xdc0c0",
+    "observed_pc": "0x893cdc0",
+    "observed_caller_pc": "0x0893b7a0",
+    "actual_caller_thread": "SCE_VSH_GRAPHICS",
+    "original_instruction_count": 8,
+    "private_code_sha256": "89ac11b4ac6fb3edf5da1be7985a4183e6d6ae386f197b296bd729ed0b311723",
+    "observed_effect": "Four word writes in a caller-owned object; two temporary registers set; no syscall or allocation.",
+    "write_offsets": [
+      0,
+      4,
+      8,
+      28
+    ],
+    "observed_object_windows": [
+      "0x09ffea80/16",
+      "0x09ffea90/16"
+    ],
+    "field_meanings_or_public_api_identity_qualified": false
+  },
+  "architecture": {
+    "build_selected": true,
+    "existing_dispatcher": "donor replacement dispatcher with one fixed entry",
+    "memory": "Active MIPSState memory space; one authoritative core memory/allocator/UID/scheduler/device domain per run",
+    "original_counterpart": "Actual eight owned instructions on instruction interpreter in a separate retained build",
+    "uncompiled_owned_code": "interpreted",
+    "runtime_implementation_switching": false,
+    "general_function_replacements": false,
+    "vertex_decoder_jit": false,
+    "new_shipping_core_linkage": false
+  },
+  "boundary": {
+    "equal_entry_and_return": [
+      "all exposed integer/FPU/VFPU register bits",
+      "code bytes",
+      "two16-byte object windows and untouched fields",
+      "caller continuation PC",
+      "all reported thread states",
+      "modeled ticks/microseconds/guest clock"
+    ],
+    "modeled_ticks_per_call": 8,
+    "hardware_cycle_claim": false,
+    "instruction_history_compared": false,
+    "ownership_or_callback_operations": "None inside this leaf; surrounding inherited services remain unqualified.",
+    "invalid_pointer_or_error_contract": "Not qualified; emitted native guard rejects unsupported ordinary-RAM/layout/code inputs."
+  },
+  "original_runs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-reference-03\\receipt.json",
+      "sha256": "a2039a2ae8b933d32682a05058b991db36c924cb6905ae2005bed337b7c02d2b",
+      "bytes": 372368
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-reference-04\\receipt.json",
+      "sha256": "b56c30f091d43f54fc01ac9bb658aad2b3404634214da7437b7a9c2a5ae8863e",
+      "bytes": 372362
+    }
+  ],
+  "native_runs": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-native-01\\receipt.json",
+      "sha256": "4e01dc918bce9caae9edb3ebb80c7c93f9f9d5c38d335fd279f9fab092f019c9",
+      "bytes": 372471
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-native-03\\receipt.json",
+      "sha256": "19e96cdfcd1db98273e2a513ba6f8a68831fc3769f2553654fbc8dfd18ad8eff",
+      "bytes": 372471
+    }
+  ],
+  "positive_calls_compared": 8,
+  "fresh_positive_pairs": 2,
+  "actual_faults": [
+    {
+      "domain": "registers",
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-wrong-return-01\\receipt.json",
+        "sha256": "ae2df32e428b61ecf3f6bcfeb5c28788f2ac9cdcf128fd092650de7f94085ea1",
+        "bytes": 96137
+      },
+      "calls": 1,
+      "entry_inputs_match": true
+    },
+    {
+      "domain": "memory",
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-wrong-store-01\\receipt.json",
+        "sha256": "1b3cc4c58d8c1679883957cb70ec5a89513b84e1e212c3b9af94d168330d2c6e",
+        "bytes": 96127
+      },
+      "calls": 1,
+      "entry_inputs_match": true
+    }
+  ],
+  "comparison_receipts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-native-review-01\\positive-01.json",
+      "sha256": "2d416fa40ab0a67ef4bc6d9e7ec8afa61e9db58652772354099dea216b01dcf2",
+      "bytes": 1063
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-native-review-01\\positive-02.json",
+      "sha256": "fc06d6a3c8e119d85f881dd623530662ae82d9d89c237a108246bbedb9fe2025",
+      "bytes": 1063
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-native-review-01\\wrong-return.json",
+      "sha256": "099263d8f6d1cec320682286928174627cae1ef660b7d402b87e40ba16fce9c6",
+      "bytes": 1123
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-native-review-01\\wrong-store.json",
+      "sha256": "c8ce499811881c0ce0d4ccf7122e64f8a955de7ef0ca367e2699fa1364484c87",
+      "bytes": 1116
+    }
+  ],
+  "builds": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\pristine-03\\receipt.json",
+        "sha256": "699e301cfb6ce6891a8411b71e1977f7d1693c30544e16aa7bcb7759041d1a17",
+        "bytes": 5651
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\pristine-03\\installation\\PPSSPPHeadless.exe",
+        "sha256": "6d14d44aecb42c7c53fe74afa8bd3e85b96c61e6b9d72e7a49b65ba52a97c309",
+        "bytes": 17874432
+      },
+      "kind": "pristine-interpreter",
+      "wrong_return": false,
+      "wrong_store": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\native-02\\receipt.json",
+        "sha256": "96f142f06d98ac1a19088932edc57fb11e3cf2ebf126ca8c5971d765a08fe902",
+        "bytes": 6589
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\native-02\\installation\\PPSSPPHeadless.exe",
+        "sha256": "b2d7dd8d46a66d3a8473b743f5096d507009182be4ef300ddb6c6fc79ffc8906",
+        "bytes": 17875456
+      },
+      "kind": "native-leaf",
+      "wrong_return": false,
+      "wrong_store": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\wrong-return-01\\receipt.json",
+        "sha256": "0d5ec1f2ace6dbe26376e888c3612079334e86975577a6a9247f6ed56638e8df",
+        "bytes": 6630
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\wrong-return-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "336e4bdb4715ca82c9ee8a48f045addfcb4990b8bf99eaaa9f074ccc559948ca",
+        "bytes": 17875456
+      },
+      "kind": "native-leaf",
+      "wrong_return": true,
+      "wrong_store": false
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\wrong-store-01\\receipt.json",
+        "sha256": "f8bd7d5e674e83f42618485d9571d219e5817875155b47ca0889d5aec5f7599e",
+        "bytes": 6624
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\wrong-store-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "ba2f79b87d257e69978992b2928185f7825f065d3b4e2f08b3ec765934e1da00",
+        "bytes": 17875456
+      },
+      "kind": "native-leaf",
+      "wrong_return": false,
+      "wrong_store": true
+    }
+  ],
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-native-review-01\\receipt.json",
+    "sha256": "cc7a503f069d720745dad3f5568113c40116e13885ab2e63807c9f0ae5ace5d6",
+    "bytes": 12233
+  },
+  "public_tools": [
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_foundation.py",
+      "sha256": "bbd8813c37f2b214431f197d80fb5d309ef9ff20b731eec89cdada84531cd3f7",
+      "bytes": 12611
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_build.py",
+      "sha256": "5cd35327e7efa0116a688d8ac60defeedd4690e43f938a7ead9c0c3717b25932",
+      "bytes": 7604
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_native_leaf.py",
+      "sha256": "f09af8a48660a0f758cf0454c07a94068329e8bebbce395b71cf7e47373ed8a4",
+      "bytes": 10864
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_leaf_observe.py",
+      "sha256": "9a91f9ea85d30a0564867abf99ede2e73cdd4f8d730ee4af81068c50bf9f415e",
+      "bytes": 14120
+    },
+    {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\xmb_leaf_compare.py",
+      "sha256": "034872cf26d77bc6af75754fb887281ba156043bc384928d87cfee48eb52dd71",
+      "bytes": 4459
+    }
+  ],
+  "prelaunch_corrupt_input_mode_rejections": 14,
+  "prelaunch_child_processes": 0,
+  "mock_scope": "Only the two navigation-fault guard cases stub source validation; actual positive/fault executions are not mocked.",
+  "navigation": [
+    {
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-route-01\\receipt.json",
+        "sha256": "69e4634406959ce55c663747f0e6aa99c379ca068bbfc994054d75ca21b86ff1",
+        "bytes": 224003
+      },
+      "root_visually_reviewed_frames": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-route-01\\utility.png",
+          "sha256": "8172b61b0defb1dcf60e5b65a5138df96bb6bb9b0b1572128d671a435ac2d524",
+          "bytes": 35944
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-route-01\\game-return.png",
+          "sha256": "73f050bd3f8bd7a4c55e94320ceabcfc9e7948138ac47b0ff68350f6bbd63f7b",
+          "bytes": 42459
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-route-01\\video-category.png",
+          "sha256": "7e2f3f3b9f272b7b80e90c017e651ad686b9d16ef68a8fd95e400d3676160c5a",
+          "bytes": 43033
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-route-01\\game-after.png",
+          "sha256": "2759c0b92578e11bd4b502b070964c23d61824b0d0f1941878bd0b9c994a0a11",
+          "bytes": 44339
+        }
+      ],
+      "observed_route": "empty Saved Data Utility -> Game -> Video -> Game",
+      "host_priority": "below-normal",
+      "performance_qualified": false
+    },
+    {
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-leaf-route-01\\receipt.json",
+        "sha256": "f016b87ab4d105e75428d5d51165533436d118c5d2ad482c456676bea24fc3e2",
+        "bytes": 223867
+      },
+      "root_visually_reviewed_frames": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-leaf-route-01\\utility.png",
+          "sha256": "1f0cbf4e85f4cd7a28ef6caedb2683618c89b8504a08e8948a081b341374f4c1",
+          "bytes": 35889
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-leaf-route-01\\game-return.png",
+          "sha256": "e4249aa6c9877fd69570a160f4d00d350678f36e67a1b852b4b10a2e0436bb16",
+          "bytes": 42470
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-leaf-route-01\\video-category.png",
+          "sha256": "b01e5a4920645cb2d6c66fda0ae52c340cae11fe6d58f7c8a3daf6d4b377ebb8",
+          "bytes": 42979
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-leaf-route-01\\game-after.png",
+          "sha256": "fcabdbb81b703b75539200566f9fda6d6c5446a1383357b1d401b791a49be91f",
+          "bytes": 44324
+        }
+      ],
+      "observed_route": "empty Saved Data Utility -> Game -> Video -> Game",
+      "host_priority": "below-normal",
+      "performance_qualified": false
+    },
+    {
+      "run": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-03\\receipt.json",
+        "sha256": "4fe112472189b7bbce79b0ff3ba6e18c4b6c42829244063a5e7ece5195bd5635",
+        "bytes": 224101
+      },
+      "root_visually_reviewed_frames": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-03\\utility.png",
+          "sha256": "503f649e709e785f6c39f3034a0cab82504bb1101fc7f866c12691e0cfc264fc",
+          "bytes": 35891
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-03\\game-return.png",
+          "sha256": "5b5be23020c33b6b190f265c27a1376a2f34453f5625d02e6ad880b5dc6bb792",
+          "bytes": 42461
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-03\\video-category.png",
+          "sha256": "eeed26023cf963f6802175d5c2c8c239ce84190a5786ba310646265985653549",
+          "bytes": 42984
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-03\\game-after.png",
+          "sha256": "ec2e9031bfe1127458aa9693ef78903f129664663ad4ee99a5cdb19715700e73",
+          "bytes": 44349
+        }
+      ],
+      "observed_route": "empty Saved Data Utility -> Game -> Video -> Game",
+      "host_priority": "normal",
+      "performance_qualified": false
+    }
+  ],
+  "restored_interpreted_control_passed": true,
+  "rejected_or_exploratory": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\build-baseline.json",
+      "reason": "First compile lacked OpenXR headers; resolved without source-policy changes."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\native-01\\receipt.json",
+        "sha256": "e345ce1061174f0f6b479c14f426477823edf1e8d33758168bb24936b4cbc937",
+        "bytes": 6232
+      },
+      "reason": "First emitter used an unavailable memory API; corrected to the active memory-space API before accepted builds."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-discovery-official-01\\receipt.json",
+        "sha256": "8548314efa8b08fae076fc9eebd7cb3b13df41616b9dc98e12cc1acd603c1110",
+        "bytes": 1586
+      },
+      "reason": "Did not reach requested stop during concurrent compilation; no coverage counted."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-discovery-local-01\\receipt.json",
+        "sha256": "9f9384b47b3f3ada0cd526ed3758efc9ca28a466b591efa7fabd7ade22563814",
+        "bytes": 1211436
+      },
+      "reason": "Enumerated common-util candidate not observed on the route."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-startup-reference-01\\receipt.json",
+        "sha256": "fb991342d454698a9fdd16e186c272e7a488b635d530200b6ced2affe28c1b61",
+        "bytes": 10476
+      },
+      "reason": "Common-util candidate also not observed from startup; no native code admitted for it."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\leaf-native-02\\failure.json",
+        "sha256": "244c12894bb99699e61327d5508a6c92e652df5d905e9c31d6d1ab7b55f564d2",
+        "bytes": 401
+      },
+      "reason": "Observer teardown exceeded initial5s wait; no complete observation counted. No child remained afterward."
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\local-interpreter-control-02\\receipt.json",
+        "sha256": "6b320182021997cce3b66c086b248d7abb54c48579d061cf3c5641157bd16145",
+        "bytes": 222891
+      },
+      "reason": "45s below-normal-priority wall budget expired at five guest seconds; rejected as incomplete. Normal-priority four-CPU bounded repeat passed."
+    }
+  ],
+  "retention": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "private_build_cache": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\checkout",
+    "reason": "Active interpreter/native source-build cache, corresponding patched sources, immutable binaries, structured evidence and owned-input profiles for continued XMB qualification.",
+    "no_binaries_firmware_translations_or_images_committed": true,
+    "cleanup": "Retain the active cache and raw receipts/images. Profile copies and failed build outputs can be removed after this qualification campaign; preserve source/build identity and original owner inputs. Existing separately recorded0.7GiB cleanup block was not retried.",
+    "host_io": "G: had approximately8.6TB free and queue0 before materialization. First build ran while host CPU reached99% from other workloads; no other processes changed."
+  },
+  "limitations": [
+    "One scalar native CPU leaf is not a whole HLE-family qualification.",
+    "Fixed Chkreg identity, approximate module preload and incomplete driver providers remain unqualified.",
+    "Headless unpaced flips and wall/CPU samples do not qualify original-cadence performance, input latency or audio/A-V.",
+    "The earlier independent native consumer remains at sceVshBridge61001D64/8871fetches and zero frames.",
+    "No new game, hardware, full cold-boot, save/reload or invalid-guest-pointer coverage."
+  ],
+  "native_product_or_full_hle_or_performance_gate_advanced": false,
+  "parked_wip_hashes_unchanged": 8,
+  "gow_and_hardware_work_paused": true,
+  "subagents_used": false
+}
