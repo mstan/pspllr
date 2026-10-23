@@ -112,3 +112,7 @@ Use the native Python 3.12 executable with `-X utf8`, JDK 17, and a fresh output
 under `G:\Temp\Codex\psprecomp\ge-rtt-20261023`. The runnable PowerShell
 command, including process-local G: cache and profile redirects, is in
 [`tools/pspref/ge/README.md`](../tools/pspref/ge/README.md#run-the-rtt-reference-separately-with-the-native-python-312-executable).
+
+A separate [partial-write case](GE_RTT_PARTIAL_RESULTS.md) now preserves colored
+source pixels outside its smaller CPU patch in the software reference. Its GPU
+candidate is built but unexecuted; the original case and records above are unchanged.

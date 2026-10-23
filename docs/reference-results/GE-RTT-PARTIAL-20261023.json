@@ -1,0 +1,241 @@
+{
+  "schema": "psprecomp.ge-rtt-partial-contract-result.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "case": "cpu-write-rtt-partial-preserve",
+  "status": "software-reference-passed; GPU-candidate-built-unexecuted",
+  "scope": {
+    "software_reference": true,
+    "original_firmware_execution": false,
+    "gpu_execution": false,
+    "full_game_playtest": false,
+    "native_gpu_contract_matched": false,
+    "product_gate_closed": false
+  },
+  "sources": {
+    "tools/gow_native/gpu_contract_partial.c": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract_partial.c",
+      "sha256": "3d8c3a63a7a59ef4ebec0386c8221b2654d88dd8572edeebbf339c0ce72dd9ee"
+    },
+    "tools/gow_native/gpu_contract.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_contract.py",
+      "sha256": "bbcd21484acca9215b008d97a95879748d6f582e2e7dc164d062d1d9b5bfc678"
+    },
+    "tools/pspref/ge/GeRttPartialPreserveFixture.java": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\GeRttPartialPreserveFixture.java",
+      "sha256": "e70fdc7ebcadf211fd69e651ebfd525d5ca1dc8ab154970980b0bc407246e258"
+    },
+    "tools/pspref/ge/run_partial_reference.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\run_partial_reference.py",
+      "sha256": "5df9705a191a9ba4c31ba0b7ec53deb07ae12802457e028d6270b98564382998"
+    },
+    "tools/pspref/ge/run_rtt_reference.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\ge\\run_rtt_reference.py",
+      "sha256": "d5dcddd44e5d4cde8808b46ec2fe6859c668832af60350303bcddaac878fc221"
+    }
+  },
+  "reference_identity": {
+    "reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_source_archive_sha256": "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955340b4cf19a98462297",
+    "reference_runtime_jar_sha256": "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d"
+  },
+  "case_definition": {
+    "cpu_patch": {
+      "x": 0,
+      "y": 0,
+      "width": 4,
+      "height": 4
+    },
+    "source_first_draw": {
+      "x": 2,
+      "y": 2,
+      "width": 6,
+      "height": 6,
+      "observed_word": "0xA50000FF"
+    },
+    "destination_draw": {
+      "x": 2,
+      "y": 2,
+      "width": 6,
+      "height": 6
+    },
+    "expected_destination_regions": {
+      "cpu_patch_pixels": 9,
+      "retained_first_draw_pixels": 21,
+      "source_background_pixels": 6,
+      "untouched_destination_pixels": 28
+    }
+  },
+  "input_addresses": {
+    "source_list": "0x08B70B00",
+    "target_list": "0x08B70C00",
+    "source_vertices": "0x08B70D00",
+    "target_vertices": "0x08B70E00"
+  },
+  "root_reference": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\receipt.json",
+    "sha256": "fe8afd8179c79b98c944285e67a6ebec22fabf6d5c9950fd30e95bb5da326b96"
+  },
+  "worker_reference": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-public-02\\receipt.json",
+    "sha256": "cb8cf576d0afc765eb44663bcf4afa03c141d54e5f03875dddcb94129dd76332"
+  },
+  "raw_spans": [
+    {
+      "name": "source-initial-before-first-list.bin",
+      "size_bytes": 1048576,
+      "sha256": "16c7f1d8a38b4b84560e558ab03b13c82e2ff374d87eaacb4df22f03604e7a4f",
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\source-initial-before-first-list.bin"
+    },
+    {
+      "name": "destination-initial-before-first-list.bin",
+      "size_bytes": 1048576,
+      "sha256": "bf63d8a95fcc2e64619813aae35fdcbe871fdd9264caa3f365eb3aed0f679129",
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\destination-initial-before-first-list.bin"
+    },
+    {
+      "name": "source-after-first-list-before-cpu.bin",
+      "size_bytes": 1048576,
+      "sha256": "328e1a7bf660bd9ecf6bb4f58e95bc85404029060bf36d1851da1e55b9cb3cd9",
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\source-after-first-list-before-cpu.bin"
+    },
+    {
+      "name": "source-texture-after-cpu-and-second-list.bin",
+      "size_bytes": 1048576,
+      "sha256": "c791869a532643ea4bdc2f3b678afe67f3fcba6443b9547634daf7f6a179adde",
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\source-texture-after-cpu-and-second-list.bin"
+    },
+    {
+      "name": "destination-after-second-list.bin",
+      "size_bytes": 1048576,
+      "sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\destination-after-second-list.bin"
+    }
+  ],
+  "full_span_pattern": {
+    "exact": true,
+    "destination_full_span_exact": true,
+    "source_before_first_draw_pixels": 36,
+    "source_after_cpu_patch_pixels": 16,
+    "source_after_cpu_retained_draw_pixels": 32,
+    "destination_pattern": {
+      "exact": true,
+      "region_counts": {
+        "cpu_patch": 9,
+        "retained_first_draw": 21,
+        "source_background": 6,
+        "untouched_destination": 28
+      }
+    }
+  },
+  "root_cli_rejection": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-rejection-01\\receipt.json",
+    "sha256": "cd93a485d6993935517da018638a3973def29c3bb0f01008ee9c0cc24ae67b01",
+    "exit_code": 1,
+    "comparison": {
+      "schema": "ge-rtt-raw-span-byte-comparison-v1",
+      "scope": "partial",
+      "compared_span_count": 1,
+      "exact_compared_spans": false,
+      "compared_spans": [
+        {
+          "span": "destination-after-second-list",
+          "exact_bytes": false,
+          "expected_size": 1048576,
+          "candidate_size": 1048576,
+          "expected_sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+          "candidate_sha256": "c0c77c0b1b901d3b855b6578ceb0d5257e16e4cdb348b5bf18ffd9ddfa0c015a",
+          "candidate_path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-public-reference-01\\destination-after-second-list-mutant.bin",
+          "first_difference_offset": 6164,
+          "expected_byte_at_difference": 255,
+          "candidate_byte_at_difference": 254
+        }
+      ]
+    }
+  },
+  "root_manifest_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-validation-01\\review.json",
+    "sha256": "51a1cab93d2dd237c8dbfba71e4d4ab9f31849967556af8baf2d883f05385645",
+    "cases": [
+      {
+        "case": "wrong-case",
+        "rejected": true,
+        "reason": "Partial-preserve reference identity or measured case definition does not match"
+      },
+      {
+        "case": "wrong-helper-hash",
+        "rejected": true,
+        "reason": "Partial-preserve reference runner or imported helper hash changed"
+      },
+      {
+        "case": "duplicate-span-name",
+        "rejected": true,
+        "reason": "Partial-preserve reference must bind all five complete raw spans"
+      },
+      {
+        "case": "wrong-span-path",
+        "rejected": true,
+        "reason": "Partial-preserve raw span changed or escaped its output root: source-initial-before-first-list.bin"
+      },
+      {
+        "case": "wrong-pattern-count",
+        "rejected": true,
+        "reason": "Partial-preserve reference lacks the complete exact-span pixel pattern"
+      },
+      {
+        "case": "raw-pixels-corrupt-with-updated-hash",
+        "rejected": true,
+        "reason": "Recomputed partial-preserve full-span pattern does not match expected pixels"
+      }
+    ]
+  },
+  "root_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-root-01\\receipt.json",
+    "sha256": "cbe0a3833131d638ec0a5ed56e59df7991eb0a09edf3fdb10053c812c9738ba2",
+    "executable": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-root-01\\gow-gpu-contract.exe",
+      "sha256": "b95ae6d177771a16901a6520e5d6635ceedd95154a5caf91cd8edd3cc2b6f098"
+    },
+    "response": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-root-01\\gpu-contract-link.rsp",
+      "sha256": "474eca133565ff48882be25ef04935e1f68a1b432ee41ffa112c23707dbac0d3"
+    },
+    "compiled_objects": 6,
+    "object_resource_inputs": 134,
+    "root_review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\root-validation-01\\build-review.json",
+      "sha256": "1187643e2bedc85d8b190ddda95b1259ab59ebcbd0e716f0a9f550e7e252b6dd",
+      "schema": "psprecomp.ge-rtt-partial.build-root-review.v1",
+      "checks_passed": 156,
+      "root_receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-root-01\\receipt.json",
+      "root_receipt_sha256": "cbe0a3833131d638ec0a5ed56e59df7991eb0a09edf3fdb10053c812c9738ba2",
+      "link_input_count": 134,
+      "baseline_direct_inputs_unchanged": 132,
+      "actual_link_inputs_identical_to_legacy": 128,
+      "runtime_and_ge_source_hashes_unchanged": 5,
+      "native_adapter_changed": true,
+      "root_executable_sha256": "b95ae6d177771a16901a6520e5d6635ceedd95154a5caf91cd8edd3cc2b6f098",
+      "gpu_executed": false,
+      "response_sha256": "474eca133565ff48882be25ef04935e1f68a1b432ee41ffa112c23707dbac0d3",
+      "object_resource_response_set_verified": 134,
+      "link_scope": "Explicit object/resource inputs; linker flags record libraries separately. This review does not hash all platform or static libraries."
+    }
+  },
+  "legacy_inputs_unchanged": {
+    "tools/gow_native/gpu_contract.c": "bf25f061029e29918ccbfbdffdef2431b0f2f066c6009a71e30f5ae1b64a9127",
+    "tools/pspref/ge/GeRttContractFixture.java": "ad7891a575c38c00bfbe080f1093eda6f4b4548b8b9a3b6610b464a1c89a1c9c",
+    "tools/pspref/ge/run_rtt_reference.py": "d5dcddd44e5d4cde8808b46ec2fe6859c668832af60350303bcddaac878fc221"
+  },
+  "limitations": [
+    "The independent implementation is maintained software GE; authored packet/vertex/texel inputs are shared with the native fixture.",
+    "Software writes emulated VRAM directly; it cannot qualify rt_ge_cpu_wrote, GPU ownership/coherence or timing.",
+    "Completion is ordered; asynchronous queue, callback body and lifetime behavior remain unqualified.",
+    "The native adapter was compiled and linked only. It dumps destination only; source checks are in-process assertions, not full raw source dumps.",
+    "The 134-input audit covers explicit objects/resources. Named platform/static libraries remain recorded in linker flags and are outside this hash audit.",
+    "Driver-cache placement is unqualified; GPU execution remains held. Full game playtests remain owner-suspended.",
+    "Native XMB still stops at sceRtcRegisterCallback after 8,801 fetches with zero frames. No game, XMB or performance gate advances."
+  ]
+}

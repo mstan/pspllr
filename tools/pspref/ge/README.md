@@ -151,3 +151,37 @@ The output directory must be fresh and under the G: task root. It contains
 `receipt.json`, the observation, five full raw spans, and retained JVM logs.
 This command runs only the headless JPCSP software GE reference; it does not
 launch the GoW executable or initialize a GPU.
+
+## Partial-write preservation case
+
+The separate partial-write case leaves first-draw pixels outside a 4x4 CPU
+patch. It reuses the legacy runner helpers and preserves the original case.
+Use the same G: process-local environment redirects shown above, then run:
+
+```powershell
+& 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe' -X utf8 -B `
+  tools/pspref/ge/run_partial_reference.py `
+  --task-root 'G:\Temp\Codex\psprecomp\ge-rtt-partial-20261023' `
+  --output 'G:\Temp\Codex\psprecomp\ge-rtt-partial-20261023\reference-rerun-01'
+```
+
+A future candidate comparison accepts `--candidate-destination <raw-file>`;
+add the two source-span options for a three-span comparison. A destination-only
+comparison is reported as partial coverage. Software self-comparison does not
+qualify a native GPU.
+
+To build the optional GPU packet candidate, pass the existing five-case corpus
+receipt plus the new partial-write receipt. This command compiles and links;
+it does not launch a GPU or game:
+
+```powershell
+& 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe' -X utf8 -B `
+  tools/gow_native/gpu_contract.py `
+  --reference-receipt 'G:\Temp\Codex\psprecomp\ge-contract-20261022\root-review-03\receipt.json' `
+  --rtt-case cpu-write-rtt-partial-preserve `
+  --partial-rtt-reference-receipt 'G:\Temp\Codex\psprecomp\ge-rtt-partial-20261023\root-public-reference-01\receipt.json' `
+  --output 'G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022\gpu-contract-build-partial-rerun-01'
+```
+
+The default selector remains `cpu-write-rtt-readback`. The optional case has a
+separate source, object and receipt identity. See the [result and scope](../../../docs/GE_RTT_PARTIAL_RESULTS.md).

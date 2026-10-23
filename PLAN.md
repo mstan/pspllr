@@ -365,9 +365,12 @@ each renderer iteration. Keep packet/corpus checks separate from product playtes
 acceptance and preserve the original renderer.
 The [ordered CPU-write/RTT software reference](docs/GE_RTT_REFERENCE_RESULTS.md)
 now runs independently and retains full target spans; its comparator rejects a
-one-byte corruption. No native GPU output has been compared. The CPU patch
-overwrites the first draw's colored pixels, so preservation of other GPU-newer
-colored data, asynchronous queues and GPU ownership remain separate gaps.
+one-byte corruption. The [partial-write case](docs/GE_RTT_PARTIAL_RESULTS.md)
+also preserves 32 first-draw source pixels outside a 4x4 CPU patch in the
+software reference, and has a separately compiled, unexecuted GPU candidate.
+Its raw-pattern and corruption checks pass; no native GPU output has been
+compared. GPU ownership/coherence, asynchronous queues and callback lifetime
+remain separate gaps. Full game playtests remain owner-suspended.
 
 The selected native host family also binds flash1 explicitly instead of aliasing
 disc data. Host mount checks reject the restored alias; the genuine provider
@@ -422,6 +425,19 @@ does not yet qualify a renderer replacement or GPU execution.
    original-provider registration/lifetime counterpart and adapt the reached
    native callback contract. Batch related reached RTC cases; a donor's
    success-only fallback is not a matching implementation.
+   The current native CreateCallback allocates an untracked UID, while Check
+   and Delete are success stubs. Replace that reached object/lifetime gap in
+   the existing Kernel UID/scheduler domain, using the pinned Nakagawa callback
+   implementation as an adaptation candidate. Compare original callback
+   metadata, notifications, delivery and retirement; an authored helper must
+   observe its owning thread. Temporary handler-thread execution cannot stand
+   in for an owner-thread callback. RTC reference dependencies may use
+   explicitly disclosed, source-pinned HLE inputs; they do not qualify Syscon
+   hardware/reset behavior or permit substituting the tested original exports.
+   The pre-GE direct ThreadMan attempt rejects before any API: its bootstrap
+   SP does not match the host thread's owned stack, and the selected exports
+   have no registered PRX owner. Preserve that rejection. Prepare a bounded
+   owned-PSP callback capture instead of making VSH/GE boot a prerequisite.
    Original ThreadMan creation/attributes remain a separate reached comparison;
    pinned HLE provider assumptions alone cannot establish that behavior.
    The first uncontended lightweight-mutex lifecycle now matches in two fresh

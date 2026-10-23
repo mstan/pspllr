@@ -33,7 +33,26 @@ TASK_ROOT_DEFAULT = Path(r"G:\Temp\Codex\psprecomp\gow-exact-candidate-20261022"
 OUTPUT_PREFIX = "gpu-contract-build-"
 CORPUS = ("sprite", "clear-sprite", "transfer", "transfer-stride16", "textured-sprite")
 RTT_CASE = "cpu-write-rtt-readback"
+RTT_PARTIAL_CASE = "cpu-write-rtt-partial-preserve"
 GPU_DRIVER = "vulkan"
+PARTIAL_REFERENCE_SCHEMA = "jpcsp-ge-rtt-partial-preserve-reference-receipt-v1"
+PARTIAL_ADAPTER_SHA256 = "3d8c3a63a7a59ef4ebec0386c8221b2654d88dd8572edeebbf339c0ce72dd9ee"
+PARTIAL_REFERENCE_DERIVATION = {
+    "public_gpu_contract_c_sha256": "bf25f061029e29918ccbfbdffdef2431b0f2f066c6009a71e30f5ae1b64a9127",
+    "public_reference_fixture_java_sha256": "ad7891a575c38c00bfbe080f1093eda6f4b4548b8b9a3b6610b464a1c89a1c9c",
+    "public_reference_runner_py_sha256": "d5dcddd44e5d4cde8808b46ec2fe6859c668832af60350303bcddaac878fc221",
+    "public_gpu_contract_builder_py_sha256": "3bfaad11d7384b74ad20438e0b57d8a3f6c092d0fa8453abe710994d9c5fa19c",
+}
+PARTIAL_CASE_DEFINITION = {
+    "cpu_patch": {"x": 0, "y": 0, "width": 4, "height": 4},
+    "source_first_draw": {"x": 2, "y": 2, "width": 6, "height": 6,
+                           "observed_word": "0xA50000FF"},
+    "destination_draw": {"x": 2, "y": 2, "width": 6, "height": 6},
+    "expected_destination_regions": {
+        "cpu_patch_pixels": 9, "retained_first_draw_pixels": 21,
+        "source_background_pixels": 6, "untouched_destination_pixels": 28,
+    },
+}
 
 
 def digest(path: Path) -> str:
@@ -312,6 +331,92 @@ def validate_baseline_link_inputs(original_inputs: list[Path],
             raise ValueError(f"Pinned baseline link input changed since profile selection: {path.name}")
 
 
+def validate_partial_rtt_reference(path: Path, adapter: Path) -> dict[str, Any]:
+    if path.drive.upper() != "G:":
+        raise ValueError("Partial-preserve software reference receipt must remain on G:")
+    reference = json.loads(path.read_bytes())
+    if (reference.get("schema") != PARTIAL_REFERENCE_SCHEMA or
+            reference.get("case") != RTT_PARTIAL_CASE or reference.get("status") != "passed" or
+            reference.get("reference_revision") != REFERENCE_REVISION or
+            reference.get("reference_source_archive_sha256") != REFERENCE_ARCHIVE_SHA256 or
+            reference.get("reference_runtime_jar_sha256") != REFERENCE_RUNTIME_SHA256 or
+            reference.get("derived_from") != PARTIAL_REFERENCE_DERIVATION or
+            reference.get("partial_case_definition") != PARTIAL_CASE_DEFINITION):
+        raise ValueError("Partial-preserve reference identity or measured case definition does not match")
+    if reference.get("source_files", {}).get("adapter_sha256") != digest(
+            Path(__file__).resolve().parents[1] / "pspref/ge/GeRttPartialPreserveFixture.java"):
+        raise ValueError("Partial-preserve Java reference fixture hash does not match the selected case")
+    reference_runner = Path(__file__).resolve().parents[1] / "pspref/ge/run_partial_reference.py"
+    legacy_runner = Path(__file__).resolve().parents[1] / "pspref/ge/run_rtt_reference.py"
+    if (reference.get("source_files", {}).get("runner_sha256") != digest(reference_runner) or
+            reference.get("source_files", {}).get("legacy_runner_sha256") != digest(legacy_runner)):
+        raise ValueError("Partial-preserve reference runner or imported helper hash changed")
+    if reference.get("fixture_input_source", {}).get("sha256") != digest(adapter):
+        raise ValueError("Partial-preserve reference was produced from a different native adapter source")
+    pattern = reference.get("independent_full_span_pattern_validation", {})
+    destination_pattern = pattern.get("destination_pattern", {})
+    if (pattern.get("exact") is not True or pattern.get("destination_full_span_exact") is not True or
+            pattern.get("source_before_first_draw_pixels") != 36 or
+            pattern.get("source_after_cpu_patch_pixels") != 16 or
+            pattern.get("source_after_cpu_retained_draw_pixels") != 32 or
+            destination_pattern.get("exact") is not True or
+            destination_pattern.get("region_counts") != {
+                "cpu_patch": PARTIAL_CASE_DEFINITION["expected_destination_regions"]["cpu_patch_pixels"],
+                "retained_first_draw": PARTIAL_CASE_DEFINITION["expected_destination_regions"][
+                    "retained_first_draw_pixels"],
+                "source_background": PARTIAL_CASE_DEFINITION["expected_destination_regions"][
+                    "source_background_pixels"],
+                "untouched_destination": PARTIAL_CASE_DEFINITION["expected_destination_regions"][
+                    "untouched_destination_pixels"],
+            }):
+        raise ValueError("Partial-preserve reference lacks the complete exact-span pixel pattern")
+    mutation = reference.get("negative_mutation", {})
+    if (mutation.get("rejected") is not True or mutation.get("pixel_xy") != [5, 3] or
+            mutation.get("offset") != 6164 or mutation.get("original_word") != "0x5A0000FF" or
+            mutation.get("mutant_word") != "0x5A0000FE"):
+        raise ValueError("Partial-preserve reference lacks the required corrupted-pixel rejection")
+    output_root = Path(reference.get("output_root", "")).resolve(strict=True)
+    if output_root.drive.upper() != "G:":
+        raise ValueError("Partial-preserve reference data must remain on G:")
+    required_names = {
+        "source-initial-before-first-list.bin", "destination-initial-before-first-list.bin",
+        "source-after-first-list-before-cpu.bin", "source-texture-after-cpu-and-second-list.bin",
+        "destination-after-second-list.bin",
+    }
+    raw_spans = reference.get("raw_spans", [])
+    if {item.get("name") for item in raw_spans} != required_names or len(raw_spans) != len(required_names):
+        raise ValueError("Partial-preserve reference must bind all five complete raw spans")
+    for item in raw_spans:
+        raw_path = Path(item.get("path", "")).resolve(strict=True)
+        expected_raw_path = (output_root / str(item.get("name", ""))).resolve(strict=True)
+        if (raw_path.drive.upper() != "G:" or raw_path != expected_raw_path or
+                item.get("size_bytes") != 512 * 512 * 4 or
+                raw_path.stat().st_size != 512 * 512 * 4 or digest(raw_path) != item.get("sha256")):
+            raise ValueError(f"Partial-preserve raw span changed or escaped its output root: {item.get('name')}")
+    mutant_path = Path(mutation.get("mutant_path", "")).resolve(strict=True)
+    expected_mutant_path = output_root / "destination-after-second-list-mutant.bin"
+    if (mutant_path.drive.upper() != "G:" or mutant_path != expected_mutant_path.resolve(strict=True) or
+            mutant_path.stat().st_size != 512 * 512 * 4 or digest(mutant_path) != mutation.get("mutant_sha256")):
+        raise ValueError("Partial-preserve negative-test artifact changed or escaped its output root")
+    ge_tools_dir = str(Path(__file__).resolve().parents[1] / "pspref/ge")
+    if ge_tools_dir not in sys.path:
+        sys.path.insert(0, ge_tools_dir)
+    import run_partial_reference as partial_reference_tools
+    measured_pattern = partial_reference_tools.validate_partial_spans(output_root)
+    if measured_pattern.get("exact") is not True:
+        raise ValueError("Recomputed partial-preserve full-span pattern does not match expected pixels")
+    destination = (output_root / "destination-after-second-list.bin").read_bytes()
+    mutant = mutant_path.read_bytes()
+    differences = [index for index, (left, right) in enumerate(zip(destination, mutant)) if left != right]
+    if (len(differences) != 1 or differences[0] != 6164 or
+            destination[6164] ^ mutant[6164] != 0x01 or
+            partial_reference_tools.destination_pattern(mutant).get("exact") is not False):
+        raise ValueError("Recomputed partial-preserve one-byte corruption was not rejected")
+    if digest(adapter) != PARTIAL_ADAPTER_SHA256:
+        raise ValueError("Selected partial-preserve native adapter source hash changed")
+    return reference
+
+
 def build_link(helper: Any, link_tlog: Path, build: Path, output: Path,
                linker: Path, env: dict[str, str], profile_path: Path,
                source_info: dict[str, Any], replacements: dict[str, Path],
@@ -401,6 +506,8 @@ def build(args: argparse.Namespace, output: Path) -> dict[str, Any]:
     profile_path = args.profile_receipt.resolve(strict=True)
     adaptation_path = args.adaptation_receipt.resolve(strict=True)
     reference_path = args.reference_receipt.resolve(strict=True)
+    partial_reference_path = (args.partial_rtt_reference_receipt.resolve(strict=True)
+                              if args.partial_rtt_reference_receipt is not None else None)
     if not under(build_dir, source / "build"):
         raise ValueError("Build inputs must remain inside the pinned donor build tree")
     git = shutil.which("git")
@@ -432,6 +539,17 @@ def build(args: argparse.Namespace, output: Path) -> dict[str, Any]:
             {item.get("case") for item in reference.get("cases", [])} != set(CORPUS)):
         raise ValueError("Recorded external software GE reference is not the exact five-case corpus")
 
+    if args.rtt_case == RTT_PARTIAL_CASE:
+        if partial_reference_path is None:
+            raise ValueError("The partial-preserve RTT case requires --partial-rtt-reference-receipt")
+        selected_ge_driver = Path(__file__).with_name("gpu_contract_partial.c").resolve(strict=True)
+        partial_reference = validate_partial_rtt_reference(partial_reference_path, selected_ge_driver)
+    else:
+        if partial_reference_path is not None:
+            raise ValueError("--partial-rtt-reference-receipt is only valid with the partial-preserve RTT case")
+        selected_ge_driver = Path(__file__).with_name("gpu_contract.c").resolve(strict=True)
+        partial_reference = None
+
     link_tlog = build_dir / "gow_rt.dir/Release/gow_rt.tlog/link.command.1.tlog"
     compile_tlog = build_dir / "gow_rt.dir/Release/gow_rt.tlog/CL.command.1.tlog"
     original_inputs = helper.direct_link_inputs(link_tlog, build_dir)
@@ -445,7 +563,7 @@ def build(args: argparse.Namespace, output: Path) -> dict[str, Any]:
     initialized_env, cl, linker = helper.vs_environment(output, env.copy())
     ge_source = Path(__file__).with_name("ge_contract.c").resolve(strict=True)
     gpu_driver = Path(__file__).resolve(strict=True)
-    ge_driver = Path(__file__).with_name("gpu_contract.c").resolve(strict=True)
+    ge_driver = selected_ge_driver
     adapter_source = ge_driver.read_text(encoding="utf-8")
     if f'#define GPU_CONTRACT_DRIVER "{GPU_DRIVER}"' not in adapter_source:
         raise ValueError("GPU contract adapter driver does not match the receipt's explicit Vulkan selection")
@@ -476,11 +594,13 @@ def build(args: argparse.Namespace, output: Path) -> dict[str, Any]:
     }
     extra_objects = [
         (Path(compiled["ge_contract_gpu"]["object"]), "native-rt-hle-ge-packet-adapter"),
-        (Path(compiled["gpu_contract"]["object"]), "native-gpu-rtt-adapter"),
+        (Path(compiled["gpu_contract"]["object"]),
+         "native-gpu-rtt-partial-preserve-adapter" if args.rtt_case == RTT_PARTIAL_CASE
+         else "native-gpu-rtt-adapter"),
     ]
     linked = build_link(helper, link_tlog, build_dir, output, linker, initialized_env,
                         profile_path, source_info, replacements, extra_objects)
-    return {
+    receipt = {
         "schema": "psprecomp.gow.gpu-contract-build.v1",
         "status": "built-unexecuted",
         "created_utc": datetime.now(timezone.utc).isoformat(),
@@ -533,8 +653,26 @@ def build(args: argparse.Namespace, output: Path) -> dict[str, Any]:
                                         "raw_readback_bytes": 512 * 512 * 4,
                                     },
                                    "available_existing_cases": list(CORPUS),
-                                   "rtt_case": RTT_CASE},
+                                   "rtt_case": args.rtt_case},
     }
+    if partial_reference is not None and partial_reference_path is not None:
+        receipt["rtt_selection"] = {
+            "case": RTT_PARTIAL_CASE,
+            "selected_adapter_source": {"path": str(ge_driver), "sha256": digest(ge_driver)},
+            "selected_adapter_object": compiled["gpu_contract"],
+            "software_reference_receipt": {
+                "path": str(partial_reference_path), "sha256": digest(partial_reference_path),
+                "schema": PARTIAL_REFERENCE_SCHEMA, "case": RTT_PARTIAL_CASE,
+                "raw_spans": partial_reference["raw_spans"],
+                "independent_full_span_pattern_validation": partial_reference[
+                    "independent_full_span_pattern_validation"],
+                "negative_mutation": partial_reference["negative_mutation"],
+            },
+            "cpu_patch": PARTIAL_CASE_DEFINITION["cpu_patch"],
+            "retained_first_draw_pixels": 32,
+            "gpu_execution": False,
+        }
+    return receipt
 
 
 def main() -> int:
@@ -545,6 +683,8 @@ def main() -> int:
     parser.add_argument("--profile-receipt", type=Path)
     parser.add_argument("--adaptation-receipt", type=Path)
     parser.add_argument("--reference-receipt", type=Path, required=True)
+    parser.add_argument("--rtt-case", choices=(RTT_CASE, RTT_PARTIAL_CASE), default=RTT_CASE)
+    parser.add_argument("--partial-rtt-reference-receipt", type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -555,10 +695,13 @@ def main() -> int:
         args.profile_receipt = (args.profile_receipt or (task_root / "profile-correct-01/receipt.json")).resolve(strict=True)
         args.adaptation_receipt = (args.adaptation_receipt or (task_root / "adaptation-01/receipt.json")).resolve(strict=True)
         args.reference_receipt = args.reference_receipt.resolve(strict=True)
+        if args.partial_rtt_reference_receipt is not None:
+            args.partial_rtt_reference_receipt = args.partial_rtt_reference_receipt.resolve(strict=True)
         output = args.output.resolve()
+        output_prefix = OUTPUT_PREFIX if args.rtt_case == RTT_CASE else OUTPUT_PREFIX + "partial-"
         if (output.drive.upper() != "G:" or output.parent != task_root or
-                not output.name.startswith(OUTPUT_PREFIX)):
-            parser.error(f"Output must be a fresh {OUTPUT_PREFIX} child of the private G: task root")
+                not output.name.startswith(output_prefix)):
+            parser.error(f"Output must be a fresh {output_prefix} child of the private G: task root")
         if output.exists():
             parser.error(f"Refusing to overwrite existing build directory {output}")
         output.mkdir(parents=True)
