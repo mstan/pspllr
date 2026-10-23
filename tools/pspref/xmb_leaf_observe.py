@@ -32,6 +32,8 @@ def run(args) -> dict:
     build = json.loads(args.build_receipt.read_bytes())
     if build.get('schema') != 'psprecomp.xmb-source-build.v1' or build.get('exit_code') != 0:
         raise ValueError('Expected a completed pinned source build')
+    if build.get('frontend','headless') != 'headless':
+        raise ValueError('Observation accepts only the headless executable; no desktop launch')
     root = Path(build['source_root']).resolve(strict=True)
     overlay = checked(Path(build['overlay']['path']), build['overlay']['sha256']) if build.get('overlay') else None
     provenance = validate_source(root, overlay)
@@ -68,6 +70,13 @@ def run(args) -> dict:
         selected = dict(selected,target=selected['candidates'][args.candidate_index])
     elif selected and selected.get('status') != 'captured':
         raise ValueError('Expected a successful discovery receipt; an unobserved candidate requires --candidate-index')
+    if getattr(args,'batch',False):
+        if args.candidate_index is not None or (selected and selected.get('schema')!='psprecomp.xmb-batch-observation.v1'):
+            raise ValueError('Batch selection requires a complete batch observation, without a leaf candidate index')
+        if args.stop_after is not None and selected is None:
+            raise ValueError('A fault prefix requires an existing batch selection')
+    elif getattr(args,'stop_after',None) is not None:
+        raise ValueError('--stop-after requires --batch')
     out.mkdir(parents=True)
     shutil.copyfile(Path(__file__),out/'observer.py')
     for source,relative,expected in copies:
@@ -135,77 +144,81 @@ def run(args) -> dict:
                 raise TimeoutError('CPU stop')
             record['version']=request('version',name='PSPRecomp leaf observation',version='1')
             request('client.config.set',acknowledgeDeferred=True)
-            if selected:
-                module,target=selected['module'],selected['target']
-                candidates=[target]
+            if getattr(args,'batch',False):
+                from xmb_batch_observe import observe_batch
+                observe_batch(record,request,stopped,args,selected)
             else:
-                request('cpu.runUntilTime',us=12000000)
-                status=stopped()
-                if status['us']<12000000: raise ValueError('Early time observation')
-                module=next(m for m in request('hle.module.list')['modules'] if m['name']==args.module)
-                functions=request('hle.func.list')['functions']
-                memory=base64.b64decode(request('memory.read',address=module['address'],size=module['size'])['base64'])
-                candidates=[]
-                from xmb_native_leaf import translation
-                for f in functions:
-                    if not module['address']<=f['address']<module['address']+module['size'] or not 8<=f['size']<=32:continue
-                    offset=f['address']-module['address']
-                    words=list(struct.unpack('<'+'I'*(f['size']//4),memory[offset:offset+f['size']]))
-                    returns=[i for i,w in enumerate(words[:-1]) if w==0x03e00008]
-                    if not returns:continue
-                    words=words[:returns[0]+2]
-                    if not any(w>>26 in (35,43) for w in words):continue
-                    try: translation(words,False)
-                    except ValueError:continue
-                    candidates.append(dict(f,offset=offset,words=words))
-                record['candidates']=candidates
-                if not candidates: raise ValueError('No supported common-util scalar leaf candidates')
-            record['module']=module
-            for f in candidates:request('cpu.breakpoint.add',address=f['address'])
-            request('cpu.resume')
-            entry=stopped()
-            target=next(f for f in candidates if f['address']==entry['pc'])
-            record['target']=target
-            for f in candidates:request('cpu.breakpoint.remove',address=f['address'])
-            request('cpu.breakpoint.add',address=target['address'])
-            for index in range(args.calls if selected else 1):
-                if index:
-                    request('cpu.resume');entry=stopped()
-                if entry['pc']!=target['address']: raise ValueError('Stopped outside selected leaf')
-                def snapshot(status, windows):
-                    return {'status':status,'regs':request('cpu.getAllRegs'),
-                            'threads':request('hle.thread.list'),
-                            'code_memory':request('memory.read',address=target['address'],size=4*len(target['words'])),
-                            'data_windows':[dict(address=a,size=16,**request('memory.read',address=a,size=16)) for a in windows]}
-                # Plan ordinary-RAM observation windows from the actual entry
-                # registers and original words. This never writes emulated RAM.
-                regs=request('cpu.getAllRegs')['categories'][0]['uintValues'][:32]
-                windows=set(); pending={}
-                for word in target['words']:
-                    op,rs,rt,rd=word>>26,(word>>21)&31,(word>>16)&31,(word>>11)&31
-                    imm=word&65535; simm=imm if imm<32768 else imm-65536
-                    if word==0 or word==0x03e00008:continue
-                    if op==15:regs[rt]=imm<<16
-                    elif op==9:regs[rt]=(regs[rs]+simm)&0xffffffff
-                    elif op==0 and (word&63) in (33,37):
-                        regs[rd]=((regs[rs]+regs[rt]) if (word&63)==33 else regs[rs]|regs[rt])&0xffffffff
-                    elif op in (35,43):
-                        address=(regs[rs]+simm)&0xffffffff
-                        if address<0x08000000 or address>0x09fffffc or address&3:raise ValueError('Observation outside supported ordinary RAM')
-                        windows.add(address&~15)
-                        if op==43:pending[address]=regs[rt]
-                        else:regs[rt]=pending[address] if address in pending else request('memory.read_u32',address=address)['uintValue']
-                    else:raise ValueError('Unsupported observation instruction')
-                    regs[0]=0
-                windows=sorted(windows)
-                before=snapshot(entry,windows)
-                gpr=before['regs']['categories'][0]
-                ra=gpr['uintValues'][gpr['registerNames'].index('ra')]
-                display=request('memory.disasm',address=target['address'],count=1)
-                request('cpu.runUntil',address=ra)
-                returned=stopped()
-                if returned['pc']!=ra: raise ValueError('Did not return to the actual caller')
-                record['calls'].append({'before':before,'after':snapshot(returned,windows),'entry_display':display})
+                if selected:
+                    module,target=selected['module'],selected['target']
+                    candidates=[target]
+                else:
+                    request('cpu.runUntilTime',us=12000000)
+                    status=stopped()
+                    if status['us']<12000000: raise ValueError('Early time observation')
+                    module=next(m for m in request('hle.module.list')['modules'] if m['name']==args.module)
+                    functions=request('hle.func.list')['functions']
+                    memory=base64.b64decode(request('memory.read',address=module['address'],size=module['size'])['base64'])
+                    candidates=[]
+                    from xmb_native_leaf import translation
+                    for f in functions:
+                        if not module['address']<=f['address']<module['address']+module['size'] or not 8<=f['size']<=32:continue
+                        offset=f['address']-module['address']
+                        words=list(struct.unpack('<'+'I'*(f['size']//4),memory[offset:offset+f['size']]))
+                        returns=[i for i,w in enumerate(words[:-1]) if w==0x03e00008]
+                        if not returns:continue
+                        words=words[:returns[0]+2]
+                        if not any(w>>26 in (35,43) for w in words):continue
+                        try: translation(words,False)
+                        except ValueError:continue
+                        candidates.append(dict(f,offset=offset,words=words))
+                    record['candidates']=candidates
+                    if not candidates: raise ValueError('No supported common-util scalar leaf candidates')
+                record['module']=module
+                for f in candidates:request('cpu.breakpoint.add',address=f['address'])
+                request('cpu.resume')
+                entry=stopped()
+                target=next(f for f in candidates if f['address']==entry['pc'])
+                record['target']=target
+                for f in candidates:request('cpu.breakpoint.remove',address=f['address'])
+                request('cpu.breakpoint.add',address=target['address'])
+                for index in range(args.calls if selected else 1):
+                    if index:
+                        request('cpu.resume');entry=stopped()
+                    if entry['pc']!=target['address']: raise ValueError('Stopped outside selected leaf')
+                    def snapshot(status, windows):
+                        return {'status':status,'regs':request('cpu.getAllRegs'),
+                                'threads':request('hle.thread.list'),
+                                'code_memory':request('memory.read',address=target['address'],size=4*len(target['words'])),
+                                'data_windows':[dict(address=a,size=16,**request('memory.read',address=a,size=16)) for a in windows]}
+                    # Plan ordinary-RAM observation windows from the actual entry
+                    # registers and original words. This never writes emulated RAM.
+                    regs=request('cpu.getAllRegs')['categories'][0]['uintValues'][:32]
+                    windows=set(); pending={}
+                    for word in target['words']:
+                        op,rs,rt,rd=word>>26,(word>>21)&31,(word>>16)&31,(word>>11)&31
+                        imm=word&65535; simm=imm if imm<32768 else imm-65536
+                        if word==0 or word==0x03e00008:continue
+                        if op==15:regs[rt]=imm<<16
+                        elif op==9:regs[rt]=(regs[rs]+simm)&0xffffffff
+                        elif op==0 and (word&63) in (33,37):
+                            regs[rd]=((regs[rs]+regs[rt]) if (word&63)==33 else regs[rs]|regs[rt])&0xffffffff
+                        elif op in (35,43):
+                            address=(regs[rs]+simm)&0xffffffff
+                            if address<0x08000000 or address>0x09fffffc or address&3:raise ValueError('Observation outside supported ordinary RAM')
+                            windows.add(address&~15)
+                            if op==43:pending[address]=regs[rt]
+                            else:regs[rt]=pending[address] if address in pending else request('memory.read_u32',address=address)['uintValue']
+                        else:raise ValueError('Unsupported observation instruction')
+                        regs[0]=0
+                    windows=sorted(windows)
+                    before=snapshot(entry,windows)
+                    gpr=before['regs']['categories'][0]
+                    ra=gpr['uintValues'][gpr['registerNames'].index('ra')]
+                    display=request('memory.disasm',address=target['address'],count=1)
+                    request('cpu.runUntil',address=ra)
+                    returned=stopped()
+                    if returned['pc']!=ra: raise ValueError('Did not return to the actual caller')
+                    record['calls'].append({'before':before,'after':snapshot(returned,windows),'entry_display':display})
             record['status']='captured'
         except Exception as exc:
             record.update(status='failed',error=repr(exc))
@@ -228,6 +241,9 @@ def main() -> int:
     for name in ['foundation-receipt','build-receipt','websocket-wheel','output']:
         p.add_argument('--'+name,type=Path,required=True)
     p.add_argument('--target-receipt',type=Path)
+    p.add_argument('--batch',action='store_true',help='Capture a route-wide batch instead of one leaf')
+    p.add_argument('--max-functions',type=int,choices=range(2,65),default=32)
+    p.add_argument('--stop-after',type=int,choices=range(1,65),help='Explicit fault-observation prefix')
     p.add_argument('--candidate-index',type=int,
                    help='Try a previously enumerated, unobserved candidate from startup')
     p.add_argument('--calls',type=int,choices=range(1,9),default=4)
@@ -235,7 +251,7 @@ def main() -> int:
     args=p.parse_args()
     try:
         r=run(args)
-        print(json.dumps({'status':r['status'],'calls':len(r['calls']),
+        print(json.dumps({'status':r['status'],'calls':len(r['calls']),'batch_functions':len(r.get('targets',[])),
                           'target':{k:v for k,v in r.get('target',{}).items() if k!='words'},'error':r.get('error')}))
         return 0 if r['status']=='captured' else 1
     except Exception as exc:

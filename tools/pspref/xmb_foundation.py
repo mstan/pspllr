@@ -94,9 +94,11 @@ def run(args) -> dict:
         from xmb_build import validate_source
         build=json.loads(build_receipt.read_bytes())
         if (build.get('schema')!='psprecomp.xmb-source-build.v1' or
-                build.get('kind') not in ('pristine-interpreter','native-leaf') or build.get('exit_code')!=0 or
+                build.get('kind') not in ('pristine-interpreter','native-leaf','native-batch') or build.get('exit_code')!=0 or
                 build.get('revision')!=REVISION):
             raise ValueError('Expected a successful pinned source-build receipt')
+        if build.get('frontend','headless')!='headless':
+            raise ValueError('Automated routes accept only a headless build; no desktop launch')
         if Path(build['source_root']).resolve()!=args.source_root.resolve(strict=True):
             raise ValueError('Source build and selected source roots differ')
         exe=checked(args.installation/'PPSSPPHeadless.exe',build['executable']['sha256'])
@@ -110,7 +112,7 @@ def run(args) -> dict:
             raise ValueError('Build kind or injection differs from validated sources')
         if actual['injected_wrong_store']!=build.get('injected_wrong_store',False):
             raise ValueError('Store injection differs from validated sources')
-        if build['kind']=='native-leaf':
+        if build['kind'] in ('native-leaf','native-batch'):
             if args.cpu!='interpreter' or build['injected_wrong_return'] or build.get('injected_wrong_store',False):
                 raise ValueError('Navigation requires the non-injected interpreter/native-leaf build')
             expected_sources={str(Path(r['path']).relative_to(args.source_root.resolve(strict=True))).replace('\\','/'):r['sha256']

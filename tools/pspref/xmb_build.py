@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Build the frozen Windows headless foundation, without launching firmware.
+"""Build the frozen Windows foundation, without launching firmware.
 
 Requires an exact Git checkout and the selected pinned dependencies documented
 in XMB_FOUNDATION_RESULTS.md. Build products stay in that private checkout;
@@ -47,17 +47,22 @@ def git(root: Path, *args: str) -> str:
                                    encoding='utf-8', stderr=subprocess.PIPE).strip()
 
 
-def validate_source(root: Path, overlay_path: Path | None = None) -> dict:
+def validate_source(root: Path, overlay_path: Path | None = None, frontend: str = 'headless') -> dict:
     if git(root, 'rev-parse', 'HEAD') != REVISION:
         raise ValueError('Unexpected foundation revision')
     changed = {}
     overlay = None
     if overlay_path is not None:
-        from xmb_native_leaf import FILES, render, validate_overlay
-        overlay = validate_overlay(root, overlay_path)
-        changed = {n: hashlib.sha256(data).hexdigest()
-                   for n, data in render(root, Path(overlay['discovery']['path']),
-                                         overlay['injected_wrong_return'],overlay['injected_wrong_store']).items()}
+        if json.loads(overlay_path.read_bytes()).get('schema') == 'psprecomp.xmb-native-batch-overlay.v1':
+            from xmb_batch import FILES, render, validate_overlay
+            overlay = validate_overlay(root, overlay_path)
+            files = render(root, Path(overlay['observation']['path']), overlay['fault_index'],overlay.get('fault_kind','return'))
+        else:
+            from xmb_native_leaf import FILES, render, validate_overlay
+            overlay = validate_overlay(root, overlay_path)
+            files = render(root, Path(overlay['discovery']['path']),
+                           overlay['injected_wrong_return'],overlay['injected_wrong_store'])
+        changed = {n: hashlib.sha256(data).hexdigest() for n,data in files.items()}
         names = set(git(root, 'diff', '--no-ext-diff', '--name-only', 'HEAD').splitlines())
         if names != set(FILES):
             raise ValueError('Unexpected source changes outside the native leaf overlay')
@@ -69,14 +74,18 @@ def validate_source(root: Path, overlay_path: Path | None = None) -> dict:
     if overlay is None:
         git(root, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
     dependencies = []
-    for relative, expected in SUBMODULES.items():
+    dependencies_needed = dict(SUBMODULES)
+    if frontend == 'desktop':
+        dependencies_needed['ext/discord-rpc'] = '963aa9f3e5ce81a4682c6ca3d136cddda614db33'
+    for relative, expected in dependencies_needed.items():
         dep = root / relative
         if git(dep, 'rev-parse', 'HEAD') != expected:
             raise ValueError('Unexpected dependency: ' + relative)
         git(dep, 'diff', '--no-ext-diff', '--exit-code', 'HEAD')
         dependencies.append({'path': relative, 'revision': expected})
+    kind = ('native-batch' if overlay['schema']=='psprecomp.xmb-native-batch-overlay.v1' else 'native-leaf') if overlay else 'pristine-interpreter'
     return {'revision': REVISION, 'dependencies': dependencies,
-            'kind': 'native-leaf' if overlay else 'pristine-interpreter',
+            'kind': kind,
             'overlay': pin(overlay_path) if overlay else None,
             'injected_wrong_return': overlay['injected_wrong_return'] if overlay else False,
             'injected_wrong_store': overlay['injected_wrong_store'] if overlay else False,
@@ -89,7 +98,7 @@ def run(args) -> dict:
     if os.name != 'nt':
         raise ValueError('This build recipe requires Windows/MSVC')
     root = args.source_root.resolve(strict=True)
-    provenance = validate_source(root, args.overlay)
+    provenance = validate_source(root, args.overlay, getattr(args, 'frontend', 'headless'))
     out = args.output.resolve()
     if out.exists() or root == out or root in out.parents or out in root.parents:
         raise ValueError('Use a fresh output separate from the source checkout')
@@ -100,12 +109,14 @@ def run(args) -> dict:
     env.update(TEMP=str(out / 'tmp'), TMP=str(out / 'tmp'), _CL_='/MP2',
                GIT='"' + str(GIT) + '"',
                VCPKG_ROOT='C:/Program Files/Microsoft Visual Studio/2022/Community/VC/vcpkg')
+    frontend = getattr(args, 'frontend', 'headless')
+    target = 'PPSSPPHeadless' if frontend == 'headless' else 'PPSSPPWindows'
     command = [str(args.msbuild.resolve(strict=True)), str(root / 'Windows/PPSSPP.sln'),
-               '/t:PPSSPPHeadless', '/m:1', '/p:Configuration=Release', '/p:Platform=x64',
+               '/t:' + target, '/m:1', '/p:Configuration=Release', '/p:Platform=x64',
                '/p:PlatformToolset=v143', '/p:VCToolsVersion=14.41.34120', '/nologo',
                '/v:minimal', '/flp:logfile=' + str(out / 'build.log') + ';verbosity=normal']
     receipt = {'schema': 'psprecomp.xmb-source-build.v1',
-               'source_root': str(root), **provenance, 'command': command,
+               'source_root': str(root), **provenance, 'frontend': frontend, 'command': command,
                'builder': pin(out / 'builder.py'), 'msbuild': pin(args.msbuild),
                'host_affinity': '0xF', 'compiler_workers': 2, 'msbuild_workers': 1,
                'audio_or_firmware_launched': False}
@@ -123,11 +134,12 @@ def run(args) -> dict:
     receipt.update(exit_code=code, wall_seconds=time.monotonic() - started,
                    console=pin(out / 'console'), build_log=pin(out / 'build.log'))
     if code == 0:
-        validate_source(root, args.overlay)
+        validate_source(root, args.overlay, frontend)
         install = out / 'installation'
         install.mkdir()
-        exe = install / 'PPSSPPHeadless.exe'
-        shutil.copyfile(root / 'Windows/x64/Release/PPSSPPHeadless.exe', exe)
+        exe = install / ('PPSSPPHeadless.exe' if frontend == 'headless' else 'PPSSPPWindows64.exe')
+        built = root / 'Windows/x64/Release/PPSSPPHeadless.exe' if frontend == 'headless' else root / exe.name
+        shutil.copyfile(built, exe)
         shutil.copytree(root / 'assets', install / 'assets')
         receipt.update(executable=pin(exe), installation=str(install))
     write(out / 'receipt.json', receipt)
@@ -140,6 +152,7 @@ def main() -> int:
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--msbuild', type=Path, default=MSBUILD)
     parser.add_argument('--overlay', type=Path, help='Exact emitted native-leaf overlay receipt')
+    parser.add_argument('--frontend', choices=['headless', 'desktop'], default='headless')
     args = parser.parse_args()
     try:
         receipt = run(args)

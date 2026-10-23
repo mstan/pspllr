@@ -193,5 +193,20 @@
     "restored_interpreted_control": true,
     "native_product_or_full_hle_or_performance_gate_advanced": false,
     "next": "Reached batches and inherited HLE boundaries per PLAN.md"
+  },
+  "xmb_native_batch_experiment": {
+    "evidence": "PPSSPP-XMB-NATIVE-BATCH-20261023.json",
+    "functions": 32,
+    "original_instructions": 156,
+    "matched_actual_calls": 64,
+    "paired_fresh_runs": 2,
+    "linked_register_and_memory_faults_detected": true,
+    "headless_native_navigation_retained": true,
+    "original_and_native_desktop_built": true,
+    "desktop_original_Game_observed_only": true,
+    "desktop_interaction_and_audio_acceptance": false,
+    "inherited_hle_services_qualified": false,
+    "runtime_performance_qualified": false,
+    "product_or_strict_gates_advanced": false
   }
 }

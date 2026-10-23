@@ -1,0 +1,493 @@
+{
+  "schema": "psprecomp.xmb-native-batch-integration.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issue": "beads-tud.30.15",
+  "branch": "strategy/native-services-20261020",
+  "prior_reviewed_commit": "7180949",
+  "source_revision": "31e94fcf68e55d4794e436236dfcde10c817c0fb",
+  "result": "32 reached original PAF functions compile together; two fresh pairs match64calls; both linked faults detected; headless XMB route retained",
+  "inventory": [
+    {
+      "module": {
+        "name": "scePaf_Module",
+        "address": 143002880,
+        "size": 1910784,
+        "isActive": true
+      },
+      "functions_scanned": 6317,
+      "compiler_eligible": 484
+    },
+    {
+      "module": {
+        "name": "sceVshCommonUtil_Module",
+        "address": 144943104,
+        "size": 17152,
+        "isActive": true
+      },
+      "functions_scanned": 132,
+      "compiler_eligible": 3
+    }
+  ],
+  "static_eligible_count": 487,
+  "qualified_functions": 32,
+  "qualified_original_instructions": 156,
+  "actual_matched_calls": 64,
+  "function_instruction_lengths": [
+    4,
+    4,
+    2,
+    3,
+    2,
+    8,
+    10,
+    10,
+    4,
+    4,
+    2,
+    5,
+    2,
+    7,
+    8,
+    24,
+    4,
+    5,
+    2,
+    3,
+    4,
+    4,
+    3,
+    2,
+    10,
+    3,
+    2,
+    2,
+    3,
+    4,
+    4,
+    2
+  ],
+  "observed_operations": {
+    "sw": 59,
+    "lui": 15,
+    "addiu": 13,
+    "nop": 4,
+    "lw": 8,
+    "sll": 5,
+    "addu": 5,
+    "lbu": 2,
+    "or": 2,
+    "sb": 2,
+    "sh": 2,
+    "andi": 2,
+    "xori": 1,
+    "sltiu": 2,
+    "sllv": 1,
+    "sra": 1
+  },
+  "qualification": {
+    "boundary": "actual function entry to its original caller return",
+    "compared": [
+      "all exposed integer/FPU/VFPU register bits",
+      "original code identity",
+      "touched memory windows and neighbor bytes",
+      "return continuation",
+      "reported threads",
+      "exact modeled ticks, us and clockHz"
+    ],
+    "memory_domain": "existing active core address space; ordinary aligned01gRAM only",
+    "shared_ancestry": "original instruction interpreter and candidate share the pinned kernel, scheduler, memory and devices",
+    "tolerances": "none at compared leaf boundaries; modeled instruction cycles are not PSP hardware measurements",
+    "excluded": [
+      "internal scheduling/interrupt observations",
+      "arbitrary mid-native-block debugger stops",
+      "invalid pointers and other firmware layouts",
+      "HLE kernel/service qualification",
+      "complete route coverage/hotspot profile",
+      "runtime performance",
+      "product or strict gate closure"
+    ],
+    "writes_or_register_overrides": false,
+    "source_checkout_restored": true
+  },
+  "observations": {
+    "batch-reference-startup-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-reference-startup-01\\receipt.json",
+      "sha256": "5ddfdf55be4c1c3b736381f41e0e96530c4fe5cc2d7c0b4fa322783c567ab268",
+      "bytes": 2990025
+    },
+    "batch-reference-startup-02": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-reference-startup-02\\receipt.json",
+      "sha256": "6bfe8057253d67ac4ca3c6c84c6023c5f276c7fa363085bd0c67b88396727d96",
+      "bytes": 2990033
+    },
+    "batch-native-startup-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-native-startup-01\\receipt.json",
+      "sha256": "fece179968cf023f74551325b18737bc66847b1d41a6b3a53987596a15765af2",
+      "bytes": 2991125
+    },
+    "batch-native-startup-02": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-native-startup-02\\receipt.json",
+      "sha256": "a6559970bc702d933d829ba660cc58cbf6328be376290c31e0fc9dbbdc2a9300",
+      "bytes": 2991124
+    },
+    "batch-return-fault-call-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-return-fault-call-01\\receipt.json",
+      "sha256": "555c9ed5e365d584f5a17314367f0adbb3619dedc95dd0ab243a4063033dfa54",
+      "bytes": 110054
+    },
+    "batch-store-fault-call-01": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-store-fault-call-01\\receipt.json",
+      "sha256": "cee4f107b9e0a6f28c8fe550eb979f3133390d10173636e54fcc2d35448a81d6",
+      "bytes": 110039
+    }
+  },
+  "comparisons": {
+    "batch-startup-original-control.json": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-startup-original-control.json",
+        "sha256": "8a4caf0f98456f23c15f11fc96cc25e272e7f8d91647c1d169db5c9d66314a62",
+        "bytes": 1338
+      },
+      "status": "matched",
+      "calls": 32,
+      "input_differences": [],
+      "output_differences": []
+    },
+    "batch-startup-comparison-01.json": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-startup-comparison-01.json",
+        "sha256": "a192caa4504b70ca856b99787a49504c444e42e3382f5f2fc56bd8e2e839edb4",
+        "bytes": 1336
+      },
+      "status": "matched",
+      "calls": 32,
+      "input_differences": [],
+      "output_differences": []
+    },
+    "batch-startup-comparison-02.json": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-startup-comparison-02.json",
+        "sha256": "4da84838b0659e9cf62ad65f1c14216b2f5589cc9f580a0ba1eac0befbd324af",
+        "bytes": 1336
+      },
+      "status": "matched",
+      "calls": 32,
+      "input_differences": [],
+      "output_differences": []
+    },
+    "batch-return-mismatch.json": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-return-mismatch.json",
+        "sha256": "4105a31ce9a97e20b017e0b3ac928f72dbd2db5fdc4b59ba6eebf410dd197616",
+        "bytes": 1112
+      },
+      "status": "injected_mismatch_detected",
+      "calls": 1,
+      "input_differences": [],
+      "output_differences": [
+        {
+          "call": 0,
+          "field": "registers"
+        }
+      ]
+    },
+    "batch-store-mismatch.json": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-store-mismatch.json",
+        "sha256": "061f10cb23dd0bf5be243f9e77389f7cc563ab21fb02a0d0ebc411b4faa51d43",
+        "bytes": 1105
+      },
+      "status": "injected_mismatch_detected",
+      "calls": 1,
+      "input_differences": [],
+      "output_differences": [
+        {
+          "call": 0,
+          "field": "memory"
+        }
+      ]
+    }
+  },
+  "builds": {
+    "desktop-original-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\desktop-original-02\\receipt.json",
+        "sha256": "114978eb0b5fda05256999a1c9dcf111bfce24c2964a5c546a09137e43011503",
+        "bytes": 5863
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\desktop-original-02\\installation\\PPSSPPWindows64.exe",
+        "sha256": "1e0f879a0d4cb2c270c0a5338d7d854e2f19c1ae778a449c2850d9b186bca347",
+        "bytes": 22007808
+      },
+      "kind": "pristine-interpreter",
+      "frontend": "desktop",
+      "wall_seconds": 96.89000000001397,
+      "exit_code": 0
+    },
+    "desktop-batch-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\desktop-batch-01\\receipt.json",
+        "sha256": "b25e97ce01cff716aa5bcff8d258e504855be722ceadd66d68762312d0dc8b7b",
+        "bytes": 6766
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\desktop-batch-01\\installation\\PPSSPPWindows64.exe",
+        "sha256": "45bacf6184f8ad41c4a9571791f65638ddc59c6457231b1ee733902ad21171fe",
+        "bytes": 22027264
+      },
+      "kind": "native-batch",
+      "frontend": "desktop",
+      "wall_seconds": 9.062999999994645,
+      "exit_code": 0
+    },
+    "batch-native-02": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-native-02\\receipt.json",
+        "sha256": "9908911f96a686be43246814c121b19a14fbec60841a2e313e0086c534841879",
+        "bytes": 6655
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-native-02\\installation\\PPSSPPHeadless.exe",
+        "sha256": "23faef9d8b1d1c623b4dea862dbe4be9e9eb2de2a19b72ad3fd98b2145c5f18a",
+        "bytes": 17894400
+      },
+      "kind": "native-batch",
+      "frontend": "headless",
+      "wall_seconds": 11.046999999991385,
+      "exit_code": 0
+    },
+    "batch-return-fault-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-return-fault-01\\receipt.json",
+        "sha256": "b74cfa450e1bf1eb214566009c7dd2053a9b33796e674fcb086911a2a4d52987",
+        "bytes": 6696
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-return-fault-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "399da480feb89d0068ef833eba3deee0ff85f90fc13ff02adf7654a49258f25f",
+        "bytes": 17894400
+      },
+      "kind": "native-batch",
+      "frontend": "headless",
+      "wall_seconds": 30.45299999997951,
+      "exit_code": 0
+    },
+    "batch-store-fault-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-store-fault-01\\receipt.json",
+        "sha256": "75286e19ec2676a942c7d0e1999f2a9715b13f1247fdfe97eeb91bbf7e4abaa0",
+        "bytes": 6678
+      },
+      "executable": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\batch-store-fault-01\\installation\\PPSSPPHeadless.exe",
+        "sha256": "c63ddd14d5abd32ec581be34beb1000a8bd2f4d729be4592424264edb5a1fd41",
+        "bytes": 17894400
+      },
+      "kind": "native-batch",
+      "frontend": "headless",
+      "wall_seconds": 77.125,
+      "exit_code": 0
+    }
+  },
+  "routes": {
+    "native-batch-route-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-batch-route-01\\receipt.json",
+        "sha256": "75e8a5d0e43bbed1541856cbd35b53460c8179d987fd92ce0f4016cb26469c29",
+        "bytes": 223962
+      },
+      "complete": true,
+      "wall_seconds": 12.437000000005355,
+      "process_cpu": {
+        "kernel_seconds": 9.875,
+        "user_seconds": 16.65625
+      },
+      "whole_host_average_cpu_percent": 13.33282242501637,
+      "reviewed_images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-batch-route-01\\utility.png",
+          "sha256": "702fef9432896a97394a1e786796c7bb7f046482a9185747de5eada72ce22303",
+          "bytes": 35917
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-batch-route-01\\game-return.png",
+          "sha256": "ac9addac356e03a60f76ef26354dbb5ba5af887886d5c3841f588e6bc90fb5f6",
+          "bytes": 42465
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-batch-route-01\\video-category.png",
+          "sha256": "5bbb105f7cd1a35c4d6b9be813744f5c5c0c51a3f1f5fe4064b1fb88e3b96999",
+          "bytes": 43001
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\native-batch-route-01\\game-after.png",
+          "sha256": "54b287642a86288939e094bf603c8ae7d06d11c8d1d269a02f0d58fcaae93005",
+          "bytes": 44346
+        }
+      ]
+    },
+    "batch-restored-control-01": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-restored-control-01\\receipt.json",
+        "sha256": "b842adcce1b6a1e207c001dcbd92bc98e4504bb2facbf86e74eb202b2f157b8c",
+        "bytes": 224042
+      },
+      "complete": true,
+      "wall_seconds": 14.21899999998277,
+      "process_cpu": {
+        "kernel_seconds": 5.703125,
+        "user_seconds": 21.859375
+      },
+      "whole_host_average_cpu_percent": 12.115171601393117,
+      "reviewed_images": [
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-restored-control-01\\utility.png",
+          "sha256": "d192c9c8bb4fea41f970d9bf431aec3b5a0ecef1ce4bd0d76c8752867eb42ed6",
+          "bytes": 35816
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-restored-control-01\\game-return.png",
+          "sha256": "f4648609a29c8c5c329c8c07b657c9b3222470344334e14e242e547872db8714",
+          "bytes": 42428
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-restored-control-01\\video-category.png",
+          "sha256": "35d3484376dd39b630afe248a105af6f96b5e5668ed34683d708c16e4ac15433",
+          "bytes": 42883
+        },
+        {
+          "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-restored-control-01\\game-after.png",
+          "sha256": "3df82bb8e6d5ce0931e4a1552b6de820bfcee8604e57c86a0b0a345177c5824d",
+          "bytes": 44307
+        }
+      ]
+    }
+  },
+  "desktop": {
+    "original_receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\desktop-original-route-01\\receipt.json",
+      "sha256": "d72c164fc78e17a395aa944b9d3f2e66be13a04f2387ea86e3d1207ae22a07ed",
+      "bytes": 139810
+    },
+    "observed": "full donor desktop UI, including splash/window menus, displaying genuine Game category",
+    "original_only_launched": true,
+    "native_desktop_launched": false,
+    "muted": true,
+    "windowed": true,
+    "exit_status": "wall_limit",
+    "wall_seconds": 180.07800000000861,
+    "process_cpu": {
+      "kernel_seconds": 11.40625,
+      "user_seconds": 187.671875
+    },
+    "input_attempt": "Computer Use stopped by physical Escape before first keyboard action completed",
+    "owner_restriction": "No further screen control or visible launches until owner requests them",
+    "later_ui_actions": 0,
+    "qualified_keyboard_or_controller_navigation": false,
+    "qualified_audio_or_pacing_or_clean_close": false,
+    "additional_dependency": {
+      "path": "ext/discord-rpc",
+      "revision": "963aa9f3e5ce81a4682c6ca3d136cddda614db33"
+    }
+  },
+  "root_review": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-batch-review-01\\receipt.json",
+      "sha256": "fc450a6f28779d3350d398a5d48d061c3b412427842f2e1654cfee93129ed891",
+      "bytes": 6676
+    },
+    "checks": 52,
+    "preflight": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\root-batch-preflight-01\\receipt.json",
+      "sha256": "f1b9e441c559dc949b2e3f62c37d53fe89576376ffba8b291164493a28240e0a",
+      "bytes": 828
+    },
+    "preflight_checks": 3,
+    "preflight_source_validation_mocked": false,
+    "preflight_emulator_or_gui_children": 0
+  },
+  "provenance_note": "Primary pairs retain their observer snapshot; imported helper snapshots were added for fault captures. Final helpers are pinned by root review and regenerate all three overlays and comparisons.",
+  "excluded_attempts": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-original-control.json",
+        "sha256": "cd08ea9a49a02ff7c78f2f98b5647890e9a1bbc62864e3d308016cce85e6d091",
+        "bytes": 1877
+      },
+      "reason": "discovery versus selected capture differs in first four entry/return tick fields"
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-comparison-01.json",
+        "sha256": "1e0a1ebdc39bff9e1adcddc180f0fd4314ca9a65804f528147470d0546acb62f",
+        "bytes": 1881
+      },
+      "reason": "six-second timed alignment yields different PCs;12cycle entry difference; rejected"
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\source-build\\desktop-original-01\\receipt.json",
+        "sha256": "527505d0695ff002ac3de72d50205afb6938bb18b5c9598ecb217dc1d711b846",
+        "bytes": 5379
+      },
+      "reason": "frontend-only dependency initially absent; build failed"
+    }
+  ],
+  "physical_psp": "Retained as correctness oracle for reached ambiguity unresolved by source/reference; no hardware used here",
+  "owner_scope": {
+    "serial": true,
+    "subagents_used": false,
+    "gow_or_game_tests": false,
+    "hardware_used": false
+  },
+  "retention": {
+    "root": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023",
+    "policy": "Keep private owned inputs, executable/overlay/call captures and build cache for ongoing qualification. No new bulk C: scratch; isolated profiles and outputs are on G:.",
+    "new_evidence_directories": [
+      "desktop-original-route-01",
+      "batch-discovery-01",
+      "batch-reference-02",
+      "batch-reference-03",
+      "batch-reference-startup-01",
+      "batch-reference-startup-02",
+      "batch-native-calls-01",
+      "batch-native-startup-01",
+      "batch-native-startup-02",
+      "native-batch-route-01",
+      "batch-return-fault-call-01",
+      "batch-store-fault-call-01",
+      "batch-restored-control-01",
+      "root-batch-preflight-01",
+      "root-batch-review-01"
+    ],
+    "new_build_directories": [
+      "source-build/desktop-original-01",
+      "source-build/desktop-original-02",
+      "source-build/desktop-batch-01",
+      "source-build/batch-overlay-01",
+      "source-build/batch-native-01",
+      "source-build/batch-overlay-02",
+      "source-build/batch-native-02",
+      "source-build/batch-return-overlay-01",
+      "source-build/batch-return-fault-01",
+      "source-build/batch-store-overlay-01",
+      "source-build/batch-store-fault-01"
+    ],
+    "cleanup_after_campaign": "Remove known disposable profiles, excluded experiments and duplicate assets after evidence retention/reproduction needs end; keep current cache and all irreplaceable raw observations. Earlier blocked cleanup was not retried."
+  },
+  "publication_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ppsspp-xmb-20261023\\batch-publication-review.json",
+    "sha256": "08fcb8623ca7846e15db6db73065eecfbacba924f104198ef9b74083b7ca215d",
+    "bytes": 735
+  },
+  "repository_checks": {
+    "stubs": "passed",
+    "purity": "passed",
+    "prior_leaf_overlay_identical": true,
+    "gate_array_unchanged": true,
+    "local_markdown_links_checked": 63
+  },
+  "no_product_or_performance_or_strict_gate_advanced": true
+}

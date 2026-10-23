@@ -244,6 +244,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
 | Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
+| Working-core XMB migration | Actual donor-core XMB route retained with 32 compiled PAF functions; two fresh pairs match 64 calls and both linked faults are caught | Broader route/cost coverage, inherited HLE contract qualification, owner-approved desktop input/audio and product performance; no product gate closed |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -333,6 +334,14 @@ working game route, private receipts and unfinished source without promoting
 them. The earlier combined delivery goal remains unfinished; XMB is the sole
 active consumer and takes precedence over the numbered sequence below.
 
+**Owner clarification:** the physical PSP remains the correctness oracle for
+reached behavior that firmware source and runnable references cannot resolve.
+No routine capture is needed for each translation. Current work remains without
+hardware. **No further screen control or visible launches** until the owner
+requests them; the owner stopped desktop validation before the first keyboard
+action completed. Continue headless work. Desktop interaction/audio acceptance
+is pending, not passed by scripted headless input.
+
 **Owner method update (October 23): try PPSSPP's working XMB foundation first,
 then Jpcsp if that route is unsuitable.** Pin the current source and build a
 separate, bounded, muted XMB runner using owned firmware and an isolated
@@ -364,7 +373,25 @@ the genuine XMB navigation route; the restored interpreted control does too.
 This is a bounded native CPU proof, not a whole HLE-family, native product or
 performance pass. The strict research gates and native consumer stop remain unchanged.
 
-**Next implementation:** expand reached CPU/function families in bounded
+**Batch milestone:** the [32-function experiment](docs/XMB_NATIVE_BATCH_RESULTS.md)
+inventories 6,449 PAF/common-util symbols and 487 compiler-eligible candidates,
+then qualifies 32 actually reached PAF functions (156 original instructions)
+in one combined build. Two fresh original/native pairs match all 64 calls,
+including memory, registers, continuation, threads and exact modeled time.
+Separate linked register and store faults are caught. Both native and restored
+interpreted headless builds retain the real menu navigation route. Discovery
+coverage is bounded, not complete, and eligibility is not qualification.
+
+Both original and batch Windows desktop frontends build; only the original was
+launched and observed at the genuine Game category. It is the full donor UI,
+including its splash screen, not a standalone PSPRecomp frontend. The owner's
+screen restriction stopped further interaction. Desktop/controller/audio,
+inherited HLE services and performance remain open. No strict or product gate
+has advanced. The source checkout is restored; private cache, binaries and
+comparison evidence are retained for reproduction.
+
+**Next implementation:** expand route coverage and measure reached CPU/function
+costs, then compile compatible families in bounded
 batches on this working core and identify its load-bearing inherited HLE
 boundaries for original/native comparison. Use the existing source-build cache,
 single memory/UID/allocator/scheduler authority and portable renderer. Adapt
@@ -374,6 +401,9 @@ comparison. Existing uncompiled owned code stays interpreted. Do not replace
 this foundation with another independent kernel implementation, and do not
 count the donor's JIT as our static AOT. Full OS boot is not a new prerequisite
 for qualifying bounded provider contracts.
+Collect first, compile a compatible batch, build once and replay the combined
+change; subdivide a failing batch. Do not make each missing translation a
+consumer stop or create a separate harness/commit/issue sync for every function.
 Jpcsp is the fallback if the source-build/integration experiment demonstrates
 a material blocker; the current experiment has not demonstrated one.
 
