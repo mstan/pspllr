@@ -66,8 +66,9 @@
       "owner": "beads-tud.30.14",
       "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order.",
       "evidence": "LWMUTEX-NATIVE-CONTRACT-20261022.json",
-      "remaining": "Conditional RTC registration8-call pair now passes. Original ThreadMan metadata/lifetime/delivery, contention/wake/timeout, reached bridge/Power providers and module/interrupt lifecycle remain open.",
-      "additional_evidence": "RTC-REGISTRATION-CONTRACT-20261023.json"
+      "remaining": "Conditional RTC8-call and bridge3-call pairs now match twice. Original ThreadMan metadata/permissions/lifetime/delivery, contention/wake/timeout, reached Power/bridge providers and module/interrupt lifecycle remain open.",
+      "additional_evidence": "RTC-REGISTRATION-CONTRACT-20261023.json",
+      "bridge_evidence": "VSH-BRIDGE-NATIVE-CONTRACT-20261023.json"
     },
     {
       "id": "D3D12-CANDIDATE",
@@ -98,8 +99,9 @@
       "owner": "beads-tud.30.15",
       "fresh_runs_required": 3,
       "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass.",
-      "initializer_milestone": "PAF/common-util/VSH initializers, all six Registry calls and selected RTC registration return0; exploratory next sceVshBridge DB7C3D5A at8833fetches. Original callback/provider gaps remain; zero XMB frames.",
-      "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json"
+      "initializer_milestone": "PAF/common-util/VSH initializers, all six Registry calls and selected RTC/bridge registrations return0; exploratory next C949966C at8857fetches. Bridge-disabled control8833/DB7C3D5A. Whole provider prefix remains unqualified; zero XMB frames.",
+      "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json",
+      "latest_frontier_evidence": "VSH-BRIDGE-NATIVE-CONTRACT-20261023.json"
     },
     {
       "id": "HLE-PERFORMANCE",
@@ -121,13 +123,14 @@
     "Full playthrough, unrelated kernel/ISA perfection, runtime switching and old-save-state compatibility are not prerequisites."
   ],
   "active_owner_restrictions": [
-    "Full game playtests suspended by owner; Continue resumes bounded implementation/reference checks only until playtests explicitly resumed."
+    "Full game playtests suspended by owner; Continue resumes bounded implementation/reference checks only until playtests explicitly resumed.",
+    "Work without PSP hardware for now, per owner reply on October23."
   ],
   "bounded_followup": {
     "GE": "Four supported software packet cases, including a nearest-filtered textured sprite with guarded source storage, match through actual native GE dispatcher on retained and candidate renderers. The illegal-by-pinned-SDK stride2 packet remains diagnostic-only. Queue UID/callback lifetime, broader GE, hardware and product gates open.",
     "pixel_kernel": "1344 exact cases/897 specialized cases, wrong-write rejected. Root single-thread microbenchmark median1.103x, five faster pairs; estimated31.4%eligible pixel area. No whole-frame/game CPU pass.",
     "host_resources": "Windows donor software GE defaults to all16logical CPUs; future background wrappers explicitly budget2GEthreads. Requested-stop lifecycle and partialCSV receipts fixed; no game launch for these changes.",
-    "Registry": "Reached handle/category/integer-key scopes match twice via actual Kernel dispatcher. Genuine VSH passes all six Registry calls; selected RTC family now advances to bridge callback DB7C3D5A after8833fetches. Historical intermediate/control frontiers below are retained as historical evidence. Original ThreadMan/callback delivery/time and XMB remain open.",
+    "Registry": "Reached handle/category/integer-key scopes match twice via actual Kernel dispatcher. Genuine VSH passes all six Registry calls and selected RTC/bridge registrations, then stops C949966C at8857fetches. Intermediate/control frontiers below are historical; original ThreadMan/callback delivery/time and XMB remain open.",
     "gow_gpu_candidate": "GE-GPU-PACKETS-20261023.json: headless Vulkan executed; plain/clear sprites and valid stride16 match. Textured sprite and partial RTT independently reject output despite child exit0. Texture-coordinate selection is current renderer gap; no renderer adoption/performance/product pass. Existing C: driver cache owner-permitted; full game playtests remain suspended.",
     "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The default-family consumer retains the Registry Open stop; the worker-caller candidate gets Open=0 and reaches the next unsupported category import. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
     "receipts": [
@@ -147,13 +150,15 @@
       "docs/reference-results/REGISTRY-KEY-CONTRACT-20261023.json",
       "docs/reference-results/GE-RTT-PARTIAL-20261023.json",
       "docs/reference-results/RTC-CALLBACK-REFERENCE-20261023.json",
-      "docs/reference-results/RTC-REGISTRATION-CONTRACT-20261023.json"
+      "docs/reference-results/RTC-REGISTRATION-CONTRACT-20261023.json",
+      "docs/reference-results/VSH-BRIDGE-NATIVE-CONTRACT-20261023.json"
     ],
     "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables. This optional original-provider route does not block a matched native HLE Registry family.",
     "Registry_native_control": "Default Registry derivation remains byte-identical to retained family (kernel.hpp SHA53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3; kernel.cpp SHA8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae). Default control remains8650fetches and stops at Registry Open before a return. Under the separately selected worker-caller candidate, the genuine consumer gets Registry Open=0 and reaches the next unsupported /CONFIG/SYSTEM category import at8657 fetches. Raw reports vary in host time/subsequent arguments; no byte-identical replay claim. This does not qualify original ThreadMan or a rendered/navigable XMB.",
-    "cpu_write_rtt_reference": "Independent maintained software GE interprets ordered lists with intervening CPU writes; full1MiB spans and injected corruption checks pass. The partial-preservation case retains32 first-draw source pixels outside the CPU patch and has a separately compiled GPU candidate. No GPU candidate execution/coherence, hardware cache or asynchronous queue pass.",
+    "cpu_write_rtt_reference": "Independent maintained software GE interprets ordered lists with intervening CPU writes; full1MiB spans and injected corruption checks pass. Partial-preservation software case retains32 first-draw source pixels outside CPU patch. GPU candidate now executes but destination pixels differ; see GE-GPU-PACKETS-20261023.json. No GPU coherence or asynchronous queue qualification.",
     "Registry_categories": "Two fresh original/native13-call category lifetime pairs plus zero-output4-call case match with typed opaque handle mapping. Shared aliases/exhaustion/forged/missing/invalidmode errors and328B windows agree; result/guard and independentalias mutations caught. ActualVSH passesCategoryOpen, nextC5768D02 exh_mode at8686fetches. Keys, generations, accounting/callback/time, XMB and performance remain unqualified.",
     "Registry_integer_keys": "Two fresh original/native9-call pairs match metadata/value, shortcapacity80082723, missing8008271d with outputs cleared/preserved as recorded; exact328B windows outside opaque category mapping. Three runtimeinjections caught; originalhelper corruption rejected before providers, seven malformedhostparserinputs rejected. GenuineVSH now passes entire reachedRegistrysequence, stops RTC callbackregistration FB3B18CD at8801fetches; no frame or performance closure.",
-    "RTC_callbacks": "Two fresh original/native8-call registration/removal pairs match using declared HLE callback/provider inputs. Actual Kernel dispatcher preserves pending state; three linked handler faults caught. Root20-object build/110checks pass; default derivations unchanged. Original ThreadMan metadata/delivery/lifetime and reached Power/bridge providers remain unqualified. Selected VSH now stops sceVshBridge DB7C3D5A at8833fetches, no XMB frame; retained control8801RTC."
+    "RTC_callbacks": "Two fresh original/native8-call registration/removal pairs match using declared HLE callback/provider inputs. Actual Kernel dispatcher preserves pending state; three linked handler faults caught. Root20-object build/110checks pass; default derivations unchanged. Original ThreadMan metadata/delivery/lifetime and reached Power/bridge providers remain unqualified. Selected VSH now stops sceVshBridge DB7C3D5A at8833fetches, no XMB frame; retained control8801RTC.",
+    "bridge_registration": "Two fresh original/native3-call comparisons match observed returns and actual table witnesses through existing Kernel/Runtime.invoke_import; wrong-return and omitted-store handlers rejected. Per-install bounded state, no new UID authority. Conditional level8 provider premise; permissions/notification/delivery remain open. GenuineVSH next C949966C at8857fetches; control8833/DB7C3D5A; zeroframes."
   }
 }

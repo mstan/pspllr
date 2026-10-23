@@ -33,6 +33,8 @@ def main() -> None:
     parser.add_argument('--capsule', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--budget', type=int, default=10000000)
+    parser.add_argument('--bridge-registration-profile', action='store_true',
+                        help='build-select the bounded sceVshBridge DB7C3D5A registration HLE')
     parser.add_argument('--flash1-root', type=Path,
                         help='owned flash1 input; copy only registry/system.dreg and system.ireg to private output')
     args = parser.parse_args()
@@ -41,7 +43,9 @@ def main() -> None:
         parser.error('Use F:/G: output and positive instruction budget')
     output.mkdir(parents=True, exist_ok=False)
     for key, child in (('TEMP', 'tmp'), ('TMP', 'tmp'), ('APPDATA', 'appdata'),
-                       ('LOCALAPPDATA', 'localappdata'), ('HOME', 'home'), ('USERPROFILE', 'home')):
+                       ('LOCALAPPDATA', 'localappdata'), ('HOME', 'home'), ('USERPROFILE', 'home'),
+                       ('XDG_CACHE_HOME', 'xdg-cache'), ('XDG_CONFIG_HOME', 'xdg-config'),
+                       ('XDG_DATA_HOME', 'xdg-data'), ('XDG_STATE_HOME', 'xdg-state')):
         (output / child).mkdir(exist_ok=True)
         os.environ[key] = str(output / child)
     family = json.loads(args.family_build.read_bytes())
@@ -124,6 +128,9 @@ def main() -> None:
     main_source = Path(__file__).with_name('main.cpp')
     shutil.copyfile(main_source, output / 'main.cpp')
     shutil.copyfile(main_source.with_name('profile.hpp'), output / 'profile.hpp')
+    bridge_header = main_source.with_name('bridge_registration.hpp')
+    if args.bridge_registration_profile:
+        shutil.copyfile(bridge_header, output / bridge_header.name)
     cflags = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--cflags', 'sdl2'], capture=True).stdout)
     libraries = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--libs', 'sdl2'], capture=True).stdout)
     flags = ['/usr/bin/c++', '-O2', '-std=c++20', '-Wall', '-Wextra',
@@ -134,6 +141,8 @@ def main() -> None:
                    '-o', builder.wsl_path(output / (name + '.o'))]
         if name == 'main' and 'registry-worker-caller-candidate-v1' in family.get('capabilities', []):
             command.insert(1, '-DPSPRECOMP_REGISTRY_CONTEXT_OBSERVER=1')
+        if name == 'main' and args.bridge_registration_profile:
+            command.insert(1, '-DPSPRECOMP_VSH_BRIDGE_REGISTRATION_PROFILE=1')
         result = builder.run_wsl(command, capture=True, check=False)
         (output / (name + '.stderr')).write_text(result.stderr, encoding='utf-8', newline='\n')
         if result.returncode:
@@ -166,6 +175,9 @@ def main() -> None:
     receipt = {'schema': 'psprecomp.native-vsh-build.v1', 'family_build_sha256': digest(args.family_build),
                'capsule_sha256': digest(args.capsule / 'capsule.json'), 'main_sha256': digest(output / 'main.cpp'),
                'profile_sha256': digest(output / 'profile.hpp'),
+               'bridge_registration_profile': args.bridge_registration_profile,
+               'bridge_registration_header_sha256':
+                   digest(output / 'bridge_registration.hpp') if args.bridge_registration_profile else None,
                'original_interpreter_sha256': original_hash, 'derived_interpreter_sha256': digest(snapshot),
                'compile_commands': commands, 'link_command': link, 'execute_command': execute,
                'exit_code': result.returncode, 'linux_environment': builder.wsl_environment(),

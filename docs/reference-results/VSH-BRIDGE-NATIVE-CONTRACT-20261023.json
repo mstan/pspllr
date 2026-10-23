@@ -1,0 +1,268 @@
+{
+  "schema": "psprecomp.vshbridge-native-contract-result.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "two-bounded-pairs-match; exploratory-vsh-next-C949966C; zero-frames",
+  "boundary_version": "sceVshBridge.DB7C3D5A.level8.slots.v1",
+  "sources": {
+    "tools\\native_vsh\\bridge_registration.hpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\bridge_registration.hpp",
+      "sha256": "eb7040558e0c2e28ed1fe770144b34b472d5b462a3315c4a7ef353b917aea08a"
+    },
+    "tools\\native_vsh\\profile.hpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\profile.hpp",
+      "sha256": "d6fa656f1c69b9c2283e4a0044d85d57c24b88ba0256f028f785eebf31726a0e"
+    },
+    "tools\\native_vsh\\build_and_run.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\build_and_run.py",
+      "sha256": "3d7781e48d966b19f2fefe0182c41f0a62b0a8b4ec4e63ba10b5f567809c46f8"
+    },
+    "tools\\pspref\\vshbridge\\native_fixture.cpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\native_fixture.cpp",
+      "sha256": "4b284cb7cb78c90393e3752884054cb475b44a9236ffaf31feb3bf0d2999d859"
+    },
+    "tools\\pspref\\vshbridge\\run_native.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\run_native.py",
+      "sha256": "de857fca2e061a20b4a7f54b0e1b98245523424ed492867639bb3b39e7ac4497"
+    }
+  },
+  "family": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-family-20261023\\family-root-01\\receipt.json",
+    "sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b"
+  },
+  "original_reference_evidence": "VSH-BRIDGE-REFERENCE-20261023.json",
+  "pairs": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\receipt.json",
+        "sha256": "ce23931e08c4aaca52d53fd6f6c5cbd6bc4f0cd04d6a00aedb186fcdce0c1d79"
+      },
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-01\\reference.json",
+        "sha256": "e89d80e5d5ab7faf2f11a33673cb25c19ee1f56b9deb561667bac0109acfc54e"
+      },
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-01\\receipt.json",
+        "sha256": "29249822cd9386b644b2d400fd58b89158c4f3e677e65fb8bfe50ba0685584be"
+      },
+      "variants": {
+        "positive": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\positive\\report.json",
+            "sha256": "bcb68e8c947bb404973e1445a1240504c16042ae351ff92b4f90503db070ef83"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\positive\\comparison.json",
+            "sha256": "71d44d513b2d0eea35ff8c72451107c5e0ffba397da2847915ac3e88457046fc"
+          },
+          "accepted": true,
+          "difference_count": 0
+        },
+        "wrong-return": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\wrong-return\\report.json",
+            "sha256": "e9d74bfc87ddd848629a4fae2d17424c91aa82fe9411a9e2ae48b1fbe3976596"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\wrong-return\\comparison.json",
+            "sha256": "436d9f1728712dd2c0b35b6564052595bdb268d62a426ba324e03e3d304f2f3f"
+          },
+          "accepted": false,
+          "difference_count": 1
+        },
+        "omitted-store": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\omitted-store\\report.json",
+            "sha256": "fb4b8da0f1286d4a529ef3934cdaa4652f705ec0468398eeff87f6c6962be4bb"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-01\\omitted-store\\comparison.json",
+            "sha256": "31c94e718c4492c7113c69f2fe7f0fc4fe13ffde63e90cf139e81544c4df5bab"
+          },
+          "accepted": false,
+          "difference_count": 7
+        }
+      }
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\receipt.json",
+        "sha256": "e7f912658f9c21a55ee8912e240cfbfbb2ed5e5906d44dba093ddb878f08b815"
+      },
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-02\\reference.json",
+        "sha256": "05556f9f78f2dd3aa7b9bbb29b9f577fc67a0d944c4a971cbd8f104917fd576f"
+      },
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-02\\receipt.json",
+        "sha256": "b419235b45934986832b421a6a070ac943cbe3ef67427552b1dc2ff42dd9cdfb"
+      },
+      "variants": {
+        "positive": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\positive\\report.json",
+            "sha256": "bcb68e8c947bb404973e1445a1240504c16042ae351ff92b4f90503db070ef83"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\positive\\comparison.json",
+            "sha256": "71d44d513b2d0eea35ff8c72451107c5e0ffba397da2847915ac3e88457046fc"
+          },
+          "accepted": true,
+          "difference_count": 0
+        },
+        "wrong-return": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\wrong-return\\report.json",
+            "sha256": "e9d74bfc87ddd848629a4fae2d17424c91aa82fe9411a9e2ae48b1fbe3976596"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\wrong-return\\comparison.json",
+            "sha256": "436d9f1728712dd2c0b35b6564052595bdb268d62a426ba324e03e3d304f2f3f"
+          },
+          "accepted": false,
+          "difference_count": 1
+        },
+        "omitted-store": {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\omitted-store\\report.json",
+            "sha256": "fb4b8da0f1286d4a529ef3934cdaa4652f705ec0468398eeff87f6c6962be4bb"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-final-02\\omitted-store\\comparison.json",
+            "sha256": "31c94e718c4492c7113c69f2fe7f0fc4fe13ffde63e90cf139e81544c4df5bab"
+          },
+          "accepted": false,
+          "difference_count": 7
+        }
+      }
+    }
+  ],
+  "consumers": {
+    "selected": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-selected-01\\receipt.json",
+        "sha256": "70e498a7fae0d2f96d3dc595986d9433e28b445855e35b49666ddeb20b3569e6"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-selected-01\\run\\report.json",
+        "sha256": "5b00559634e409c9f6e331644067f52dc8fa02f75748d9fc317f822c4bf57ee0"
+      },
+      "instruction_fetches": 8857,
+      "pc": "0x08843af8",
+      "frames": 0,
+      "kernel_stop": "[native-donor] unsupported import sceVshBridge::0xC949966C",
+      "module_results": [
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "error": "",
+      "bridge_registration_profile": true,
+      "bridge_calls": [
+        {
+          "pc": "0x08843b30",
+          "library": "sceVshBridge",
+          "nid": "0xdb7c3d5a",
+          "args": [
+            "0x00000001",
+            "0x00000122",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "result": "0x00000000",
+          "continuation": "0x0883da10",
+          "expected_continuation": "0x0883da10",
+          "returned_to_caller": true,
+          "callee_saved_preserved": true
+        },
+        {
+          "pc": "0x08843af8",
+          "library": "sceVshBridge",
+          "nid": "0xc949966c",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "outcome": "entered"
+        }
+      ]
+    },
+    "disabled_control": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-control-01\\receipt.json",
+        "sha256": "634868027028bc0e1fef2c908acfe560cb5987d0fb78ffd60128a6c4afb5a88d"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-review-20261023\\root-control-01\\run\\report.json",
+        "sha256": "0b0f3f3fd269e355fd8fc7059e16b9ad2456f10447a995c3d7347542d466dc08"
+      },
+      "instruction_fetches": 8833,
+      "pc": "0x08843b30",
+      "frames": 0,
+      "kernel_stop": "[native-donor] unsupported import sceVshBridge::0xDB7C3D5A",
+      "module_results": [
+        "0x00000000",
+        "0x00000000",
+        "0x00000000"
+      ],
+      "error": "",
+      "bridge_registration_profile": false,
+      "bridge_calls": [
+        {
+          "pc": "0x08843b30",
+          "library": "sceVshBridge",
+          "nid": "0xdb7c3d5a",
+          "args": [
+            "0x00000001",
+            "0x00000122",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "outcome": "entered"
+        }
+      ]
+    }
+  },
+  "root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-native-registration-20261023\\root-adversarial-02\\review.json",
+    "sha256": "c768bce1d42129957f68344108f4a75cd537bce7eb0b765a55d6b35c6ef889c8"
+  },
+  "root_review_rejection_count": 17,
+  "original_case_instruction_counts": [
+    40,
+    22,
+    38
+  ],
+  "supported_input_and_legal_start_state": "One scheduled level-8 worker, observed zero-initialized four-slot module table, opaque callback IDs; witnessed success slot1/token0x122, invalid slot4/token0x124, occupied slot1/token0x123 in this order. Module_start is not executed in the original counterpart.",
+  "actual_lle_execution_and_substitution_scope": "Original owned sceVshBridge PRX body executes. Three reached ThreadMan provider imports are declared pinned HLE dependencies; GetUserLevel raw4 is explicitly supplied as fixture input8 before the original branch.",
+  "native_dispatcher": "Existing native Kernel creates/starts a distinct child, Runtime.invoke_import calls the same build-selected consumer adapter, child retirement resumes parent. Twenty frozen Kernel objects and core/AT3 archives are unchanged.",
+  "comparison": "Actual original entry/return table arrays and traced returns/arguments are compared directly. Original raw ABI witnesses are validated; each implementation preserves its own caller context and continuation. No second table algorithm supplies expected output.",
+  "ownership_lifetime": "Four-slot bridge state is per profile installation. Existing Kernel retains memory/UID/allocator/scheduler authority. Callback token type, notification, invocation and callback retirement are outside this contract. Production adapter keeps no observation history.",
+  "guest_visible_time": "No asynchronous dispatch, callback or timing qualification; only the witnessed synchronous sequence.",
+  "permitted_normalization_and_tolerances": [
+    "Opaque thread UIDs and absolute private GP/SP/continuation addresses may differ; ownership, distinct child and preservation are required within each implementation.",
+    "Provider attrs and K1 are recorded private context and are not forced equal. Original ThreadMan permission inheritance is not qualified.",
+    "No return, table-word or caller-argument tolerance. No instruction-history equality requirement."
+  ],
+  "shared_ancestry": "Both routes use existing emulator-derived provider infrastructure. Original firmware instructions provide the bounded bridge behavior; declared provider inputs are conditional premises, not independent original ThreadMan evidence.",
+  "license": "Authored native adapter/fixture/runner MIT. Linked donor Kernel retains GPL notices and obligations; no release/source-distribution qualification is claimed. Original firmware and binaries remain private.",
+  "limitations": [
+    "No native XMB frame, input/navigation, game playtest or product performance acceptance.",
+    "Full inherited provider prefix remains unqualified, including Power and other bridge services.",
+    "Disabled control retains frontier/initializer results; raw reports contain host-derived differences and are not byte-identical.",
+    "No PSP hardware contact; full game playtests remain suspended.",
+    "Earlier comparator recomputed expected table; it was rejected before acceptance. Final pairs use captured original witnesses. Earlier zero-GP fixture was strengthened with a nonzero normal boot GP; only final pairs qualify."
+  ],
+  "reproduction": "tools/pspref/vshbridge/README.md",
+  "product_gate_closed": false,
+  "hardware_used": false,
+  "full_game_launched": false
+}

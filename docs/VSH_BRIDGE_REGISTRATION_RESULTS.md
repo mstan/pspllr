@@ -27,8 +27,37 @@ these bounded calls.
 Root reproduced the final positive and both rejection runs; two fresh
 positives bind the final wrapper in their receipts. All positive and rejection
 captures use byte-identical generated Java fixture source. [Reference evidence](reference-results/VSH-BRIDGE-REFERENCE-20261023.json)
-pins these captures. The matching native adapter is still in progress; the
-current native VSH frontier remains this import after8,833 fetches/zero frames.
+pins these captures.
+
+The build-selected native adapter now matches all three calls in two fresh
+comparisons through `Runtime.invoke_import`. The fixture creates and starts a
+distinct child through the existing Kernel, checks its owned stack and inherited
+nonzero GP, and observes parent resumption after child retirement. Registration
+state belongs to that profile installation; it introduces no allocator or UID
+authority. The normal consumer keeps no fixture observation history.
+
+The comparison reads the original entry/return table witnesses directly, along
+with the traced arguments, results and preserved caller state. Root rejected an
+earlier comparator that recalculated the expected table in Python. Both final
+pairs catch separately compiled wrong-return and omitted-store handlers. A
+further 17 offline mutations reject changed caller/ABI/state observations,
+missing original witnesses and altered original table captures. These checks
+do not establish notification, delivery, dispatch contention or guest time.
+
+The genuine consumer returns zero from DB7C3D5A with slot1/token0x122 and follows
+the actual guest continuation. It stops at `sceVshBridge::0xC949966C`, PC
+`0x08843af8`, after8,857 fetches. All three initializers and the reached Registry
+and RTC calls still return zero. With the bridge adapter disabled, the same
+20-object Kernel family retains its DB7C3D5A stop after8,833 fetches. This is a
+frontier/control comparison; raw reports differ in host-derived values and are
+not byte-identical. There is still no XMB frame or qualified whole-provider
+prefix. Inherited Power/bridge providers and ThreadMan permissions remain open.
+
+[Native integration evidence](reference-results/VSH-BRIDGE-NATIVE-CONTRACT-20261023.json)
+pins both comparisons, injected faults, the root review and selected/control
+consumer reports. The authored adapter and fixture are MIT; the linked native
+Kernel closure retains its GPL notices and distribution obligations. No game,
+graphics device or PSP hardware was launched for this integration.
 
 Reproduce the original counterpart with a fresh G: output from the worktree:
 
@@ -44,3 +73,7 @@ $env:TMP = $env:TEMP
 Use a new output for each negative and append `--deny-suspend-dispatch` or
 `--inject-helper-word-mismatch`. A matching expected rejection exits0 only when
 the specific rejection witnesses and process result agree, without a timeout.
+
+[Native reproduction commands](../tools/pspref/vshbridge/README.md) use the frozen
+20-object family and either original receipt. Enable the consumer with
+`--bridge-registration-profile`; omit the flag for the retained control.

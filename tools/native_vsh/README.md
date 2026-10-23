@@ -4,9 +4,17 @@ This is a bounded consumer of the retained native game's `Runtime`, `Kernel`
 and guest memory. It does not attach the separate `NativeServices` allocator.
 The real PAF, common-util and VSH images return successfully. With the
 key family selected, the reached Registry Open/category/integer-key/close
-sequence also succeeds; execution stops at RTC callback registration.
+sequence also succeeds. With the RTC family and build-selected bridge
+registration adapter, it now stops at `sceVshBridge::0xC949966C` after8,857
+fetches. Without the bridge adapter the same family stops at DB7C3D5A after8,833.
 The default Registry-family caller guard remains a separate earlier stop.
 There is no native XMB frame yet.
+
+Add `--bridge-registration-profile` to select the bounded registration adapter.
+Its [original/native comparison](../../docs/VSH_BRIDGE_REGISTRATION_RESULTS.md)
+checks three slot/error cases twice. This conditional level-8 contract does not
+qualify original ThreadMan permissions or callback delivery. Unknown providers
+still stop, and the inherited whole provider prefix remains unqualified.
 
 Use the owned, decrypted ELF inputs recorded in the private source manifest.
 All capsules, segments, build products and reports must remain in ignored F:/G:
