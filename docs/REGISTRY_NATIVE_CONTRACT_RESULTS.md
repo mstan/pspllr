@@ -40,16 +40,28 @@ uncontended mutex comparisons, retaining their original wrong-result
 rejections. The original Registry helper-corruption and guarded I/O handoff
 negatives still reject, and the default helper bytes remain unchanged.
 
-The genuine VSH consumer still returns zero from all three initializers, then
-stops at Registry Open after 8,650 instruction fetches. Its child caller does
-not satisfy the compared VSH-role precondition. Guest CreateThread requests
-`0x00104000`; the native implementation stores it unchanged. Attribute/class
-normalization and the actual caller context need comparison against original
-ThreadMan before changing that boundary. No VSH bits were copied into a child,
-and the guard remains.
+The default Registry-family consumer retains its VSH-role qualification guard: it
+returns zero from all three initializers, then stops at Registry Open after
+8,650 instruction fetches. A separate worker-caller candidate now covers the
+consumer's requested `0x00104000` profile. See the [worker-caller result](REGISTRY_WORKER_CALLER_RESULTS.md)
+and [receipt](reference-results/REGISTRY-WORKER-CALLER-20261023.json).
 
-The retained implementation reaches its old unsupported-Registry stop, but its
-raw control report is not byte-identical to the prior run. Host time values
-and subsequent arguments differ; those differences are not normalized into an
-equivalence claim. There is no canonical replay, native XMB frame/navigation,
-game playtest or product-performance pass from this work.
+In that profile, two original-reference/native pairs match 14 invoked
+operations; each original run has 8,417 API instruction witnesses and one
+conditional skipped Close. Both pairs catch wrong Close results and wrong Open
+outputs. The original Registry PRX uses pinned HLE ThreadMan, which naturally
+normalizes the requested attribute to `0x00105000`; the native comparison
+child retains `0x00104000`. Both use their own scheduled child stack. These are
+private setup differences and are not compared as equivalent ThreadMan
+behavior. The worker candidate's exact-attribute permission and mapped-RAM
+range are comparison-only; they do not establish general Registry permission
+semantics or original ThreadMan attribute inheritance.
+
+The genuine VSH consumer under the worker candidate returns zero from its
+three initializers and from Registry Open, then reaches `/CONFIG/SYSTEM` at
+`sceReg` NID `0x1d8a762e` and stops because that import remains unsupported
+(8,657 instruction fetches). It has not rendered or navigated an XMB frame.
+The default control stops before Open returns. Raw control reports vary in
+host-clock values and later arguments; no byte-identical replay claim is
+made. There is still no canonical replay, XMB frame/navigation, game playtest
+or product-performance pass from this work.

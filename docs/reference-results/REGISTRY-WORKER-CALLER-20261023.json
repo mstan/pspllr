@@ -1,0 +1,206 @@
+{
+  "schema": "psprecomp.registry.worker-caller-qualification.v1",
+  "date": "2026-10-23",
+  "scope": {
+    "reference": "Original owned Registry PRX exports on the pinned Jpcsp runtime with exact HLE import dependencies, including HLE ThreadMan.",
+    "native": "Actual native Kernel Registry handlers dispatched through Runtime.invoke_import from a fixture-authored driver after native ThreadMan CreateThread/StartThread imports schedule a distinct child.",
+    "supported": "Sequential empty-root Registry handle-lifetime operations for the requested worker attribute profile; 14 invoked operations and one conditional skipped Close.",
+    "not_qualified": [
+      "Original ThreadMan execution or creation/attribute-inheritance equivalence",
+      "General Registry permission semantics or arbitrary thread callers",
+      "Original Registry PRX execution in the native runtime",
+      "Registry contents, persistence, callbacks or broader names/modes",
+      "Unsupported /CONFIG/SYSTEM category import, rendered XMB frame, navigation or product performance"
+    ]
+  },
+  "reference_identity": {
+    "source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "base_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "requested_attribute": "0x00104000",
+    "reference_resulting_attribute": "0x00105000",
+    "reference_user_mode": false,
+    "reference_k1": "0x00100000",
+    "reference_gp": "0x0800f000",
+    "reference_stack": "ThreadMan-assigned PSP RAM stack; selected SP is within the owned stack"
+  },
+  "source_artifacts": [
+    {
+      "path": "tools/native_kernel/build_family.py",
+      "sha256": "3c73fc4a5e7a43b1035363e7c6a2dd95b43dd0f0c16990b87fb1b9d78c6af54d",
+      "binding": "family receipt patch_sources"
+    },
+    {
+      "path": "tools/native_kernel/registry.cpp",
+      "sha256": "bc429d7e6c402d45fb32b8f67a364b118a9f4692c25761298069c62151717895",
+      "binding": "family receipt patch_sources; generated worker copy hash is recorded in native_candidate"
+    },
+    {
+      "path": "tools/pspref/registry/native_dispatcher.cpp",
+      "sha256": "9ef56bbde5a1dadf86c7d6dffd81d3c2efaf16174d4ef95d76187529f23d76fa",
+      "binding": "native pair receipt source_sha256"
+    },
+    {
+      "path": "tools/pspref/registry/run_native.py",
+      "sha256": "3067ef77bab06a970921a41d3bd4e2f8095ecee148de3bdb2fab6122895254d3",
+      "binding": "native pair receipt runner_sha256"
+    },
+    {
+      "path": "tools/pspref/registry/subsystem_fixture.py",
+      "sha256": "df5d64a6109d5d2f7b4019c05e58b54feac6417e7e90406ba8e51c737e46d7eb",
+      "binding": "source pin for the reference fixture; the run receipt separately pins JAR, PRX and reference overlays"
+    },
+    {
+      "path": "tools/pspref/registry/run_subsystem_reference.py",
+      "sha256": "131efabcc239ce0376453c5840625c9dc32c0ba343a443e02749a9eb408f80a7",
+      "binding": "source pin for the reference runner; the run receipt records its invocation and output identity"
+    },
+    {
+      "path": "tools/native_vsh/main.cpp",
+      "sha256": "9a0b26c3eca6d07f840c9e27fef04cb40da15e5399d400c683c4fc927ea796b0",
+      "binding": "matches the emitted main.cpp hash in the consumer build receipt"
+    },
+    {
+      "path": "tools/native_vsh/build_and_run.py",
+      "sha256": "61d48531cef42182aa1ca7ff470184ad8794d879c495cec67d19c76c05a25d7d",
+      "binding": "current consumer builder source pin; the consumer receipt pins emitted source, commands and executable"
+    }
+  ],
+  "reference_runs": [
+    {
+      "id": "reference-root-01",
+      "report_sha256": "f6e3b7e030629963fabe203e4cc3a4a4b73718fa6dfd3df00e33ee5e326ddc69",
+      "receipt_sha256": "dc05993ab4e42263774b01df239c24abd536902ec867e09bb31a7e7ffc4b07c9",
+      "status": "complete",
+      "planned_operations": 15,
+      "invoked_operations": 14,
+      "conditional_operations_skipped": 1,
+      "api_instruction_witnesses": 8417,
+      "complete_original_export_trace_count": 15,
+      "all_export_traces_complete": true,
+      "report_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\reference-root-01\\reference.json",
+      "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\reference-root-01\\receipt.json"
+    },
+    {
+      "id": "reference-root-02",
+      "report_sha256": "2a6607254984bf98976a7aa5b6be8348bacafbe5a0e9c9d92db4c475f9386b3c",
+      "receipt_sha256": "f37b4c1831c912dfa9481b97b4af5f85e8b883eb9e86d91f242d5ec81818e76b",
+      "status": "complete",
+      "planned_operations": 15,
+      "invoked_operations": 14,
+      "conditional_operations_skipped": 1,
+      "api_instruction_witnesses": 8417,
+      "complete_original_export_trace_count": 15,
+      "all_export_traces_complete": true,
+      "report_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\reference-root-02\\reference.json",
+      "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\reference-root-02\\receipt.json"
+    }
+  ],
+  "native_candidate": {
+    "family_receipt": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\family-root-03\\receipt.json",
+    "family_receipt_sha256": "0e6a2922f8f2f7fdbdfbcc4b25a77f3212316c1d8bc460cbea1f95866cc99bd9",
+    "capabilities": [
+      "explicit-flash-mounts-v1",
+      "registry-handle-candidate-v1",
+      "registry-worker-caller-candidate-v1"
+    ],
+    "rebuilt_host_object_count": 19,
+    "native_dispatcher_source_sha256": "9ef56bbde5a1dadf86c7d6dffd81d3c2efaf16174d4ef95d76187529f23d76fa",
+    "run_native_source_sha256": "3067ef77bab06a970921a41d3bd4e2f8095ecee148de3bdb2fab6122895254d3",
+    "generated_worker_kernel_header_sha256": "c75f0843b28b78ff009d2a157515223dfa6606786ac2b8c141eb057537327647",
+    "generated_kernel_source_sha256": "8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae",
+    "generated_worker_registry_source_sha256": "3bf856f00a7f5e5d7296672fda3649677f2c65b732068b5a8567e4b7cae5122c",
+    "authored_registry_source_sha256": "bc429d7e6c402d45fb32b8f67a364b118a9f4692c25761298069c62151717895",
+    "default_registry_header_sha256": "53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3",
+    "default_registry_kernel_source_sha256": "8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae",
+    "default_derivation_matches_retained_family": true,
+    "native_stored_attribute": "0x00104000",
+    "native_user_level": 8,
+    "native_k1": "0x00000000",
+    "native_stack": "scheduled child SP is within its own allocated stack",
+    "worker_permission_scope": "The separately selected candidate permits the exact raw attribute 0x00104000 and mapped PSP RAM addresses in 0x08000000..0x09ffffff; it is not UID-bound or restricted to the observed argument windows."
+  },
+  "pairs": [
+    {
+      "id": "pair-root-01",
+      "pair_receipt_sha256": "56b0cf89be96da9c08d4cfe6809677ba94e8619f14be97d028d91f07c8ceddf0",
+      "native_report_sha256": "07d4b33eb66d0c1a9e0fb42ce156233a424afc8586a719e406f61ec777357044",
+      "comparison_sha256": "19a88eba660d91b9e80bd14f153d442ffa6198400abeb59cd990218a3790353f",
+      "matched": true,
+      "difference_count": 0,
+      "wrong_close_comparison_sha256": "843ed3f42cf6b24d399dcfd68a3a2d4a2f775b913c7a57b9c5f7064600ab394a",
+      "wrong_close_rejected": true,
+      "wrong_output_comparison_sha256": "a2d733b8f8d01d11b2c3e177e738e8e7122a29301c168872e21d24bc06b05c2e",
+      "wrong_output_rejected": true,
+      "directory": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\pair-root-01"
+    },
+    {
+      "id": "pair-root-02",
+      "pair_receipt_sha256": "02edebc9fe97c12eaa5301536aa7c61e25a97885eb20a8881dda403ff531d159",
+      "native_report_sha256": "07d4b33eb66d0c1a9e0fb42ce156233a424afc8586a719e406f61ec777357044",
+      "comparison_sha256": "27ec149b8558b25fa3963f71d9eede5c0067c6f13f3530cd6c1cd37af66db9cb",
+      "matched": true,
+      "difference_count": 0,
+      "wrong_close_comparison_sha256": "f2f330cf7323831f377464bf241a605e748894d472ee0b59e693cdb402706cd5",
+      "wrong_close_rejected": true,
+      "wrong_output_comparison_sha256": "38caca50576f7fb5f767635db1cbdfd388b3805b7a9e890fe2ec98af5281afbb",
+      "wrong_output_rejected": true,
+      "directory": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\pair-root-02"
+    }
+  ],
+  "consumer_frontier": {
+    "worker_candidate_report_sha256": "80fb7f69b0dd228c05bb31a4366a5f8a6d57ec9db7199fb66d386d0276fa0390",
+    "instruction_fetches": 8657,
+    "open_result": "0x00000000",
+    "next_import": "sceReg::0x1d8a762e",
+    "next_import_address": "0x088c3bf8",
+    "next_category": "/CONFIG/SYSTEM",
+    "stop_reason": "unsupported import; no XMB frame rendered",
+    "mounted_registry_inputs_unchanged": true,
+    "default_control_report_sha256": "bb577bcdc1a853300fe52f97b5313d68e02dafce79bdaaacc49318c6618cf4a9",
+    "default_control_instruction_fetches": 8650,
+    "default_control_stop": "Registry VSH-role guard before Open returned",
+    "raw_reports_byte_identical": false,
+    "raw_report_difference_note": "Host-clock values and later arguments vary; no byte-identical replay claim.",
+    "worker_candidate_report_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\consumer-root-02\\run\\report.json",
+    "default_control_report_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\control-root-01\\run\\report.json"
+  },
+  "regressions": {
+    "allocator_comparison_sha256": "a53171b2a7b5de39498a24155c3db68d5f7112e34e088b7eb2fd5db9dde336c5",
+    "allocator_matched": true,
+    "lightweight_mutex_comparison_sha256": "9b0429c1b6c03aebb7f2ba2f46e222b47ca685d6f9aba74cbd2dcf00490202bc",
+    "lightweight_mutex_matched": true,
+    "default_registry_comparison_sha256": "5f7448314cd0bb2fdec667c2ec17a14a8e30c6953827b72488f871065ea4c0e4",
+    "default_registry_matched": true,
+    "default_registry_wrong_close_rejected": true,
+    "default_registry_wrong_output_rejected": true,
+    "helper_word_negative_receipt_sha256": "fa10b0edb3ae51ab2189dd1e1b12ae7dc2624a614a69f4d7558b1fdcb86c925d",
+    "helper_word_negative_matched": true,
+    "handoff_negative_receipt_sha256": "6595893858f2dbc22505e6bece94b2b1e817aebebe13ecc1df2088e78923711ad5",
+    "handoff_negative_matched": true
+  },
+  "selection_checks": {
+    "review_receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\selection-root-review.json",
+    "review_receipt_sha256": "0bae905483a9e036076741a984149dadac9b85aadece58006d7c1246f112c63a",
+    "old_family_rejected_before_build": true,
+    "wrong_reference_profile_rejected_before_build": true,
+    "default_kernel_header_sha256": "53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3",
+    "default_kernel_source_sha256": "8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae"
+  },
+  "private_evidence_root": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023",
+  "tracked_sources": {
+    "tools/native_kernel/build_family.py": "3c73fc4a5e7a43b1035363e7c6a2dd95b43dd0f0c16990b87fb1b9d78c6af54d",
+    "tools/native_kernel/registry.cpp": "bc429d7e6c402d45fb32b8f67a364b118a9f4692c25761298069c62151717895",
+    "tools/pspref/registry/subsystem_fixture.py": "df5d64a6109d5d2f7b4019c05e58b54feac6417e7e90406ba8e51c737e46d7eb",
+    "tools/pspref/registry/run_subsystem_reference.py": "131efabcc239ce0376453c5840625c9dc32c0ba343a443e02749a9eb408f80a7",
+    "tools/pspref/registry/run_native.py": "3067ef77bab06a970921a41d3bd4e2f8095ecee148de3bdb2fab6122895254d3",
+    "tools/pspref/registry/native_dispatcher.cpp": "9ef56bbde5a1dadf86c7d6dffd81d3c2efaf16174d4ef95d76187529f23d76fa",
+    "tools/native_vsh/main.cpp": "9a0b26c3eca6d07f840c9e27fef04cb40da15e5399d400c683c4fc927ea796b0",
+    "tools/native_vsh/build_and_run.py": "61d48531cef42182aa1ca7ff470184ad8794d879c495cec67d19c76c05a25d7d"
+  },
+  "publication_root_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\registry-worker-20261023\\publication-root-review.json",
+    "sha256": "66aa3cd6d9ee67430319e65a2f4aea987f8f2676e78a328b8162d2b8f0c9eff9",
+    "notes": "Independent root receipt and complete-trace audit, including K1 entry/return equality in all original API witnesses; existing actual root captures and mismatch replays retained."
+  }
+}

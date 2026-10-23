@@ -26,6 +26,9 @@ std::array<Trace, 128> history{};
 std::uint64_t fetched{}, budget{10000000};
 std::size_t active_module{};
 std::uint32_t loader_return{};
+#ifdef PSPRECOMP_REGISTRY_CONTEXT_OBSERVER
+pspweb::Kernel *kernel_observer;
+#endif
 
 std::string hex(std::uint32_t value) {
     std::ostringstream out;
@@ -70,6 +73,28 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
     }
     record << "]";
     if (binding.library == "sceReg") {
+#ifdef PSPRECOMP_REGISTRY_CONTEXT_OBSERVER
+        record << ",\"caller_uid\":" << kernel_observer->current_thread_id()
+               << ",\"caller_attr\":" << json(hex(kernel_observer->current_thread_attributes()))
+               << ",\"caller_user_level\":" << kernel_observer->current_user_level()
+               << ",\"caller_sp_in_owned_stack\":"
+               << (kernel_observer->current_thread_stack_contains(ctx.gpr[29]) ? "true" : "false");
+#endif
+        if (binding.nid == 0x1D8A762E) {
+            std::string name;
+            bool terminated = false;
+            for (unsigned index = 0; index < 256; ++index) {
+                const auto address = std::uint64_t(ctx.gpr[5]) + index;
+                if (address > 0xFFFFFFFF || !runtime.memory().contains(static_cast<std::uint32_t>(address), 1)) break;
+                const auto value = runtime.memory().load8(static_cast<std::uint32_t>(address));
+                if (value == 0) { terminated = true; break; }
+                name.push_back(static_cast<char>(value));
+            }
+            record << ",\"category_name\":" << json(name) << ",\"category_name_terminated\":"
+                   << (terminated ? "true" : "false");
+            if (!(ctx.gpr[7] & 3) && runtime.memory().contains(ctx.gpr[7], 4))
+                record << ",\"category_output_before\":" << json(hex(runtime.memory().load32(ctx.gpr[7])));
+        }
         record << ",\"caller_sp\":" << json(hex(ctx.gpr[29]))
                << ",\"caller_k1\":" << json(hex(ctx.gpr[27]))
                << ",\"caller_gp\":" << json(hex(ctx.gpr[28]))
@@ -150,6 +175,9 @@ int main(int argc, char **argv) {
     std::filesystem::create_directories(output / "ms0");
     psprecomp::Runtime runtime;
     pspweb::Kernel kernel(runtime);
+#ifdef PSPRECOMP_REGISTRY_CONTEXT_OBSERVER
+    kernel_observer = &kernel;
+#endif
     kernel.set_roots(output / "disc", output / "ms0");
     if (argc == 5) kernel.set_flash1_root(argv[4]);
     std::string failure;

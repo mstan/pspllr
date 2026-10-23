@@ -234,7 +234,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared native player | Root inspected the actual SDL title menu; 1,187 fresh presents, 555 distinct frames, press/release events and 879,921 stereo PCM frames without queue errors | Hidden/muted proof only; connected movies, desktop interaction, audible quality and gameplay remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
-| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached profile calls match twice; registry is the next stop | Required registry/providers and reached ABI, render and navigate real XMB three fresh times |
+| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached profile and Registry caller cases match twice; now stops at OpenCategory `/CONFIG/SYSTEM` | Required registry/providers and reached ABI, render and navigate real XMB three fresh times |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -262,7 +262,7 @@ these shared contracts; neither must finish before useful work on the other.
 | Renderer donor candidates | `beads-tud.30.13` | Existing GoW SDL3 GPU packet executable compiles/links under root review; unexecuted. Killzone ten-file pin/vertex compilation also retained | Driver-cache storage, matched GE/ownership cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; six profile calls match twice; 14-call Registry handle pair matches twice; actual child caller class and XMB frame pending | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Three native initializers return zero; profile and 14-call Registry worker-caller pairs match twice; genuine consumer Open succeeds, then OpenCategory `/CONFIG/SYSTEM` stops; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -340,11 +340,16 @@ The original handoff rejection and an authored helper-word corruption are both
 caught. The [native Registry handle family](docs/REGISTRY_NATIVE_CONTRACT_RESULTS.md)
 now matches 14 sequential operations in two fresh pairs, with exact caller
 windows and both wrong-result/wrong-output rejections. Its separate GPL build
-retains one Kernel domain. Actual VSH still stops at the caller-role guard:
-guest CreateThread supplies `0x00104000`, stored without normalization. Compare
-that reached creation/attribute boundary against original ThreadMan before
-changing the guard; do not copy VSH bits or force a class to advance. Registry
-contents, callbacks/timing and native XMB remain unqualified.
+retains one Kernel domain. The separate worker-caller profile now matches those
+14 operations in two fresh pairs using the consumer's requested `0x00104000`
+attribute and natural provider context. Private attrs/K1/GP/stack differ between
+implementations and are recorded, not forced equal. The original level-4 gate
+was a qualification-scope restriction, not an observed Registry error condition.
+Genuine VSH now receives successful Open and reaches OpenCategory
+`/CONFIG/SYSTEM`; no native XMB frame exists. Original ThreadMan creation and
+attribute qualification, Registry contents, callbacks and timing remain open.
+The [worker-caller receipt](docs/REGISTRY_WORKER_CALLER_RESULTS.md) records the
+two original/native pairs, actual consumer context and retained default control.
 The separate GE comparison now matches sprite/clear/stride-16/textured-sprite
 packets on retained and candidate software renderers. Its 1,344-case pixel
 corpus and short single-thread benchmark avoid replaying the opening movie for
@@ -396,10 +401,11 @@ does not yet qualify a renderer replacement or GPU execution.
    complete family or repair the current implementation. Retain one memory,
    allocator, UID and scheduler authority per running implementation.
    Do not enumerate every kernel API as a prerequisite.
-   The sequential Registry handle family now matches in a separate selected
-   build. Next is the actual VSH child's creation/attributes and caller context,
-   not general Registry or ThreadMan coverage. Pinned HLE provider assumptions
-   alone cannot establish original ThreadMan behavior.
+   The sequential Registry handle family and worker-caller scope now match in
+   separately selected builds, retaining natural provider context and recorded
+   private-field differences. Next is the genuine `/CONFIG/SYSTEM` category call.
+   Original ThreadMan creation/attributes remain a separate reached comparison;
+   pinned HLE provider assumptions alone cannot establish that behavior.
    The first uncontended lightweight-mutex lifecycle now matches in two fresh
    original/native runs; contended operations remain explicit stops. Its
    consistent host closure also passes the existing allocator fixture. Move

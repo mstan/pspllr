@@ -44,6 +44,8 @@ public final class RegistrySubsystemReference {
     private static final String EXPECTED_SHA = System.getProperty("psprecomp.registry.sha256");
     private static final String MODE = System.getProperty("psprecomp.registry.mode", "scheduled");
     private static final String CASE = System.getProperty("psprecomp.registry.case", "empty-root");
+    private static final String CALLER_PROFILE = System.getProperty("psprecomp.registry.caller_profile", "vsh");
+    private static final int ORIGINAL_EXPORT_TRACE_LIMIT = Integer.getInteger("psprecomp.registry.trace_limit", 400000).intValue();
     private static final int RETURN = 0x0BADF00C;
     private static final int OPEN_NID = 0x92E41280;
     private static final int CLOSE_NID = 0xFA8A5739;
@@ -309,7 +311,7 @@ public final class RegistrySubsystemReference {
 
     private static void recordOriginalExportInstruction(int pc, int opcode, int memoryWord, String instructionClass) {
         ++activeOriginalExportInstructionCount;
-        if (activeOriginalExportTrace.length() >= 400000) {
+        if (activeOriginalExportTrace.length() >= ORIGINAL_EXPORT_TRACE_LIMIT) {
             originalExportTraceTruncated = true;
             return;
         }
@@ -374,6 +376,24 @@ public final class RegistrySubsystemReference {
     private static boolean userRam(int address, int length) {
         long physical = address & 0x1FFFFFFFL;
         return physical >= 0x08800000L && physical + length <= 0x0A000000L;
+    }
+    private static boolean stackPointerInRange(int pointer, int stackAddress, int stackSize) {
+        long value = pointer & 0xFFFFFFFFL;
+        long start = stackAddress & 0xFFFFFFFFL;
+        long end = start + (stackSize & 0xFFFFFFFFL);
+        return value >= start && value <= end;
+    }
+    private static boolean callerStackWindow(int address, int length) {
+        if (fixtureThread == null || length <= 0 || !ram(address, length)) return false;
+        long start = fixtureThread.getStackAddr() & 0xFFFFFFFFL;
+        long end = start + (fixtureThread.stackSize & 0xFFFFFFFFL);
+        long windowStart = address & 0xFFFFFFFFL;
+        long windowEnd = windowStart + (length & 0xFFFFFFFFL);
+        return windowStart >= start && windowEnd <= end;
+    }
+    private static boolean callerMemoryWindow(int address, int length) {
+        return "vsh-created-worker".equals(CALLER_PROFILE)
+            ? callerStackWindow(address, length) : userRam(address, length);
     }
     private static boolean registryText(int address) {
         long start = registryModule.text_addr & 0x1FFFFFFFL;
@@ -1709,7 +1729,7 @@ public final class RegistrySubsystemReference {
             param = args[0];
             output = args[2];
             if (param != cpu._sp + marker.paramOffset || output != param + 0x124 || args[1] != marker.mode
-                    || !userRam(param - 16, 0x148)) {
+                    || !callerMemoryWindow(param - 16, 0x148)) {
                 failScheduled("Registry Open helper arguments do not match the authored RegParam/output layout at " + marker.label);
                 return false;
             }
@@ -1720,7 +1740,7 @@ public final class RegistrySubsystemReference {
             String observationBuffer = marker.conditionOpenLabel == null ? "open_a" : marker.conditionOpenLabel;
             int observedParamOffset = outputOffsetForOpen(observationBuffer) - 0x124;
             windowAddress = cpu._sp + observedParamOffset - 16;
-            if (!userRam(windowAddress, 0x148)) {
+            if (!callerMemoryWindow(windowAddress, 0x148)) {
                 failScheduled("Registry Close observation window is outside the authored caller RAM at " + marker.label);
                 return false;
             }
@@ -1913,9 +1933,14 @@ public final class RegistrySubsystemReference {
         helperInstructionPolicyJson = "{\"source\":\"CompilerContext.optimizeSequence\",\"effect\":\"skipped only for code blocks overlapping the generated helper or original Registry PRX text\"}";
         String helperHash = helperSha256(code);
 
+        if (!("vsh".equals(CALLER_PROFILE) || "vsh-created-worker".equals(CALLER_PROFILE))) {
+            throw new IllegalArgumentException("unknown Registry caller profile: " + CALLER_PROFILE);
+        }
+        int requestedAttr = "vsh-created-worker".equals(CALLER_PROFILE) ? 0x00104000
+            : SceKernelThreadInfo.PSP_THREAD_ATTR_VSH;
         int childId = Modules.ThreadManForUserModule.sceKernelCreateThread(
             "registry-vsh-reference", helperAddress, 0x10, 0x8000,
-            SceKernelThreadInfo.PSP_THREAD_ATTR_VSH, 0);
+            requestedAttr, 0);
         if (childId <= 0) throw new IllegalStateException("sceKernelCreateThread failed: " + hex(childId));
         fixtureThreadUid = childId;
         int sleepResult = Modules.ThreadManForUserModule.sceKernelSleepThread();
@@ -1927,30 +1952,74 @@ public final class RegistrySubsystemReference {
         int startResult = Modules.ThreadManForUserModule.sceKernelStartThread(childId, 0, TPointer.NULL);
         if (startResult != 0) throw new IllegalStateException("sceKernelStartThread failed: " + hex(startResult));
         fixtureThread = Modules.ThreadManForUserModule.getCurrentThread();
-        if (fixtureThread == null || fixtureThread.uid != childId) {
-            throw new IllegalStateException("ThreadMan did not naturally schedule the VSH fixture child after start");
-        }
-        if (fixtureThread.attr != SceKernelThreadInfo.PSP_THREAD_ATTR_VSH
-                || !fixtureThread.isUserMode() || fixtureThread.cpuContext._k1 != 0x00100000
-                || fixtureThread.cpuContext._gp != registryModule.gp_value
-                || !userRam(fixtureThread.getStackAddr(), fixtureThread.stackSize)) {
-            throw new IllegalStateException("scheduled VSH fixture child does not match the pinned user-thread role, GP, K1, and stack contract");
-        }
+        int selectedUidAfterStart = Modules.ThreadManForUserModule.getCurrentThreadID();
+        int stackAddress = fixtureThread == null ? 0 : fixtureThread.getStackAddr();
+        int stackSize = fixtureThread == null ? 0 : fixtureThread.stackSize;
+        CpuState childContextCpu = fixtureThread == null ? null : fixtureThread.cpuContext;
+        Processor selectedProcessor = Emulator.getProcessor();
+        CpuState selectedCpu = selectedProcessor == null ? null : selectedProcessor.cpu;
+        boolean childPresent = fixtureThread != null;
+        boolean childUidMatches = childPresent && fixtureThread.uid == childId;
+        boolean selectedUidMatches = selectedUidAfterStart == childId;
+        boolean childContextPresent = childContextCpu != null;
+        boolean childStackInPspRam = childPresent && ram(stackAddress, stackSize);
+        boolean childStackInUserRam = childPresent && userRam(stackAddress, stackSize);
+        boolean childGpMatches = childContextPresent && childContextCpu._gp == registryModule.gp_value;
+        boolean childSpInStack = childContextPresent && childStackInPspRam
+            && stackPointerInRange(childContextCpu._sp, stackAddress, stackSize);
+        String stackMemoryDomain = !childPresent ? "unavailable"
+            : childStackInUserRam ? "user_psp_ram"
+            : childStackInPspRam ? "non_user_psp_ram" : "outside_psp_ram";
         threadJson = "{\"created_by\":\"ThreadManForUser.sceKernelCreateThread\",\"started_by\":\"ThreadManForUser.sceKernelStartThread\""
+            + ",\"caller_profile\":" + json(CALLER_PROFILE) + ",\"requested_attr\":" + json(hex(requestedAttr))
             + ",\"prior_thread_uid\":" + json(hex(priorThreadId)) + ",\"prior_priority\":" + priorPriority
             + ",\"prior_status_after_sleep\":" + json(hex(blockedPriorThread.status))
             + ",\"prior_wait_type_after_sleep\":" + json(hex(blockedPriorThread.waitType))
             + ",\"prior_sleep_result\":" + json(hex(sleepResult)) + ",\"current_uid_after_parent_sleep\":" + json(hex(afterSleepUid))
-            + ",\"uid\":" + json(hex(childId)) + ",\"current_uid\":" + json(hex(Modules.ThreadManForUserModule.getCurrentThreadID()))
-            + ",\"priority\":" + fixtureThread.currentPriority + ",\"attr\":" + json(hex(fixtureThread.attr))
-            + ",\"user_mode\":" + fixtureThread.isUserMode() + ",\"entry\":" + json(hex(helperAddress))
-            + ",\"gp\":" + json(hex(fixtureThread.cpuContext._gp)) + ",\"k1\":" + json(hex(fixtureThread.cpuContext._k1))
-            + ",\"thread_context_sp\":" + json(hex(fixtureThread.cpuContext._sp))
-            + ",\"stack_start\":" + json(hex(fixtureThread.getStackAddr())) + ",\"stack_size\":" + json(hex(fixtureThread.stackSize))
+            + ",\"uid\":" + (childPresent ? json(hex(fixtureThread.uid)) : "null")
+            + ",\"current_uid\":" + json(hex(selectedUidAfterStart))
+            + ",\"priority\":" + (childPresent ? Integer.toString(fixtureThread.currentPriority) : "null")
+            + ",\"attr\":" + (childPresent ? json(hex(fixtureThread.attr)) : "null")
+            + ",\"resulting_attr\":" + (childPresent ? json(hex(fixtureThread.attr)) : "null")
+            + ",\"user_mode\":" + (childPresent ? Boolean.toString(fixtureThread.isUserMode()) : "null")
+            + ",\"entry\":" + json(hex(helperAddress))
+            + ",\"gp\":" + (childContextPresent ? json(hex(childContextCpu._gp)) : "null")
+            + ",\"k1\":" + (childContextPresent ? json(hex(childContextCpu._k1)) : "null")
+            + ",\"thread_context_sp\":" + (childContextPresent ? json(hex(childContextCpu._sp)) : "null")
+            + ",\"selected_cpu_phase\":\"pre-RunEmu observation only\""
+            + ",\"selected_cpu_identity\":" + (selectedCpu == null ? "null" : Integer.toString(System.identityHashCode(selectedCpu)))
+            + ",\"selected_cpu_gp\":" + (selectedCpu == null ? "null" : json(hex(selectedCpu._gp)))
+            + ",\"selected_cpu_k1\":" + (selectedCpu == null ? "null" : json(hex(selectedCpu._k1)))
+            + ",\"selected_cpu_sp\":" + (selectedCpu == null ? "null" : json(hex(selectedCpu._sp)))
+            + ",\"stack_start\":" + (childPresent ? json(hex(stackAddress)) : "null")
+            + ",\"stack_size\":" + (childPresent ? json(hex(stackSize)) : "null")
+            + ",\"stack_memory_domain\":" + json(stackMemoryDomain)
             + ",\"created_with_user_mem_uid\":" + json(hex(memoryUid)) + ",\"helper_start\":" + json(hex(helperAddress))
             + ",\"helper_size\":" + json(hex(helperSize)) + ",\"helper_allocation_size\":" + json(hex(helperAllocationSize))
-            + ",\"helper_sha256\":" + json(helperHash)
-            + ",\"helper_terminal_pc\":" + json(hex(helperTerminalPc)) + "}";
+            + ",\"helper_sha256\":" + json(helperHash) + ",\"helper_terminal_pc\":" + json(hex(helperTerminalPc))
+            + ",\"setup_invariants\":{\"child_present\":" + childPresent
+            + ",\"child_uid_matches_created_uid\":" + childUidMatches
+            + ",\"selected_uid_matches_created_uid\":" + selectedUidMatches
+            + ",\"thread_context_present\":" + childContextPresent
+            + ",\"stack_in_psp_ram\":" + childStackInPspRam
+            + ",\"thread_gp_matches_registry\":" + childGpMatches
+            + ",\"thread_sp_inside_stack\":" + childSpInStack + "}}";
+        if (fixtureThread == null || fixtureThread.uid != childId) {
+            throw new IllegalStateException("ThreadMan did not naturally schedule the VSH fixture child after start");
+        }
+        if ("vsh-created-worker".equals(CALLER_PROFILE) && !selectedUidMatches) {
+            throw new IllegalStateException("ThreadMan current UID does not match the scheduled worker caller");
+        }
+        if ("vsh".equals(CALLER_PROFILE)) {
+            if (fixtureThread.attr != SceKernelThreadInfo.PSP_THREAD_ATTR_VSH
+                    || !fixtureThread.isUserMode() || fixtureThread.cpuContext._k1 != 0x00100000
+                    || fixtureThread.cpuContext._gp != registryModule.gp_value
+                    || !userRam(stackAddress, stackSize)) {
+                throw new IllegalStateException("scheduled VSH fixture child does not match the pinned user-thread role, GP, K1, and stack contract");
+            }
+        } else if (!childContextPresent || !childStackInPspRam || !childGpMatches || !childSpInStack) {
+            throw new IllegalStateException("scheduled worker saved CPU context/GP/SP does not match its created user stack and LoadCore Registry GP");
+        }
 
         clockBeforeMicros = Emulator.getClock().microTime();
         clockEvents.add("{\"phase\":\"before_emulator_run\",\"paused\":" + Emulator.getClock().isPaused()
@@ -2242,7 +2311,10 @@ public final class RegistrySubsystemReference {
             writer.println(",\"qualification\":\"Registry LLE with HLE dependencies; not original ThreadMan or LLE boot qualification\"");
             writer.println(",\"status\":" + json(status) + ",\"error\":" + json(error));
             writer.println(",\"dependency_failure_trace\":" + json(dependencyFailureTrace));
-            writer.println(",\"mode\":" + json(MODE) + ",\"case\":" + json(CASE) + ",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson
+            writer.println(",\"mode\":" + json(MODE) + ",\"case\":" + json(CASE)
+                + ",\"caller_profile\":" + json(CALLER_PROFILE)
+                + ",\"original_export_trace_character_limit\":" + ORIGINAL_EXPORT_TRACE_LIMIT
+                + ",\"module\":" + moduleJson + ",\"scheduled_thread\":" + threadJson
                 + ",\"runtime_thread\":" + runtimeThreadJson + ",\"helper_code_cache\":" + helperCodeCacheJson
                 + ",\"helper_instruction_policy\":" + helperInstructionPolicyJson
                 + ",\"module_start_state\":" + moduleStartStateJson + ",\"open_state\":" + openStateJson);

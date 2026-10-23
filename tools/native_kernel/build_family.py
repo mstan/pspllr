@@ -29,7 +29,7 @@ def replace_once(text: str, old: str, new: str) -> str:
     return text.replace(old, new)
 
 
-def derive_header(original: str, registry: bool = False) -> str:
+def derive_header(original: str, registry: bool = False, registry_worker_caller: bool = False) -> str:
     declarations = '''
     struct LightweightMutex { std::string name; std::uint32_t workarea; };
     std::map<std::int32_t, LightweightMutex> lw_mutexes_;
@@ -54,8 +54,7 @@ def derive_header(original: str, registry: bool = False) -> str:
     void sceRegOpenRegistry(Ctx &ctx);
     void sceRegCloseRegistry(Ctx &ctx);
 '''
-    original = replace_once(original, '    explicit Kernel(psprecomp::Runtime &runtime);',
-        '''    explicit Kernel(psprecomp::Runtime &runtime);
+    public_methods = '''    explicit Kernel(psprecomp::Runtime &runtime);
     void set_flash1_root(std::filesystem::path root) { flash1_root_ = std::move(root); }
     // PSP thread attributes distinguish kernel, VSH, USB/WLAN and user callers.
     [[nodiscard]] unsigned current_user_level() const noexcept {
@@ -64,7 +63,20 @@ def derive_header(original: str, registry: bool = False) -> str:
         const auto role = found->second.attr & 0xE0000000u;
         return role == 0xC0000000u ? 4u : role == 0xA0000000u ? 2u :
                (role & 0x80000000u) != 0 ? 1u : 8u;
-    }''')
+    }'''
+    if registry_worker_caller:
+        public_methods += '''
+    [[nodiscard]] std::int32_t current_thread_id() const noexcept { return current_uid_; }
+    [[nodiscard]] std::uint32_t current_thread_attributes() const noexcept {
+        const auto found = threads_.find(current_uid_);
+        return found == threads_.end() ? 0u : found->second.attr;
+    }
+    [[nodiscard]] bool current_thread_stack_contains(std::uint32_t pointer) const noexcept {
+        const auto found = threads_.find(current_uid_);
+        return found != threads_.end() && pointer <= found->second.stack_top &&
+               pointer >= found->second.stack_top - found->second.stack_size;
+    }'''
+    original = replace_once(original, '    explicit Kernel(psprecomp::Runtime &runtime);', public_methods)
     original = replace_once(original,
         'void boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path);',
         'void boot(std::uint32_t entry, std::uint32_t gp, const std::string &module_path, std::uint32_t attr = 0);')
@@ -129,7 +141,11 @@ def main() -> None:
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--registry-family', action='store_true',
                         help='select the separate GPL Registry handle candidate for bounded comparison')
+    parser.add_argument('--registry-worker-caller', action='store_true',
+                        help='build the separate Registry worker-caller candidate; requires paired qualification')
     args = parser.parse_args()
+    if args.registry_worker_caller and not args.registry_family:
+        parser.error('--registry-worker-caller requires --registry-family')
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'}:
         parser.error('Use F:/G: output')
@@ -157,7 +173,7 @@ def main() -> None:
         target = host / original.name
         text = original.read_text(encoding='utf-8')
         if original.name == 'kernel.hpp':
-            text = derive_header(text, args.registry_family)
+            text = derive_header(text, args.registry_family, args.registry_worker_caller)
         elif original.name == 'kernel.cpp':
             text = derive_source(text, args.registry_family)
         target.write_text(text, encoding='utf-8', newline='\n')
@@ -172,8 +188,25 @@ def main() -> None:
     license_records = []
     if args.registry_family:
         registry_source = Path(__file__).with_name('registry.cpp')
-        shutil.copyfile(registry_source, host / registry_source.name)
-        source_records.append({'path': str(host / registry_source.name), 'sha256': digest(registry_source),
+        if args.registry_worker_caller:
+            text = registry_source.read_text(encoding='utf-8')
+            guard = 'current_uid_ <= 0 || current_user_level() != 4'
+            if text.count(guard) != 2:
+                raise ValueError('Registry caller-scope anchors changed')
+            text = text.replace(guard, 'current_uid_ <= 0 || (current_user_level() != 4 && '
+                                      'current_thread_attributes() != 0x00104000u)')
+            text = replace_once(text,
+                'std::uint32_t address, std::uint32_t size) {\n'
+                '    if ((address & 3) != 0 || address < 0x08800000 ||',
+                'std::uint32_t address, std::uint32_t size, bool worker = false) {\n'
+                '    if ((address & 3) != 0 || address < (worker ? 0x08000000u : 0x08800000u) ||')
+            for arguments in ('param, 0x110', 'output, 4'):
+                text = replace_once(text, 'require_user_span(memory, ' + arguments + ');',
+                    'require_user_span(memory, ' + arguments + ', current_thread_attributes() == 0x00104000u);')
+            (host / registry_source.name).write_text(text, encoding='utf-8', newline='\n')
+        else:
+            shutil.copyfile(registry_source, host / registry_source.name)
+        source_records.append({'path': str(host / registry_source.name), 'sha256': digest(host / registry_source.name),
                                'authored_source': str(registry_source), 'license': 'GPL-3.0-or-later'})
         registry_sources.append(registry_source)
         for notice in (Path(__file__).with_name('REGISTRY_NOTICE.md'),
@@ -206,7 +239,8 @@ def main() -> None:
         commands.append(command)
         print(json.dumps({'compiled': name}), flush=True)
     receipt = {'schema': 'native-kernel-family-build.v1', 'candidate': str(args.candidate.resolve()),
-               'capabilities': ['explicit-flash-mounts-v1'] + (['registry-handle-candidate-v1'] if args.registry_family else []),
+               'capabilities': ['explicit-flash-mounts-v1'] + (['registry-handle-candidate-v1'] if args.registry_family else [])
+                               + (['registry-worker-caller-candidate-v1'] if args.registry_worker_caller else []),
                'frozen_inputs': inputs, 'header': str(host / 'kernel.hpp'),
                'sources': source_records, 'objects': object_records, 'compile_commands': commands,
                'linux_environment': builder.wsl_environment(),

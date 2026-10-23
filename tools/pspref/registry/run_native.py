@@ -32,6 +32,19 @@ def compare(reference: dict, native: dict) -> list[dict]:
           reference.get('execution'))
     check('report', 'native.status', 'complete', native.get('status'))
     check('report', 'native.dispatch', 'Runtime.invoke_import', native.get('dispatch'))
+    profile = reference.get('caller_profile', 'vsh')
+    check('report', 'caller_profile', profile, native.get('caller_profile', 'vsh'))
+    if profile == 'vsh-created-worker':
+        caller = native.get('caller', {})
+        check('report', 'reference.requested_attr', '0x00104000',
+              reference.get('scheduled_thread', {}).get('requested_attr'))
+        check('report', 'native.requested_attr', '0x00104000', caller.get('requested_attr'))
+        check('report', 'native.created_by', 'Runtime.invoke_import', caller.get('created_by'))
+        check('report', 'native.sp_in_owned_stack', True, caller.get('sp_in_owned_stack'))
+        check('report', 'native.distinct_scheduled_child', True,
+              caller.get('uid', -1) > 0 and caller.get('uid') != caller.get('parent_uid'))
+        # Attr/K1/GP/SP are recorded private setup; API effects below compare
+        # exactly. This is Registry coverage with declared ThreadMan providers.
     planned = reference.get('registry_operations', [])
     calls = [item for item in planned if item.get('executed', True)]
     skipped = [item for item in planned if not item.get('executed', True)]
@@ -71,6 +84,8 @@ def main() -> None:
     parser.add_argument('--family-build', type=Path, required=True)
     parser.add_argument('--reference', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--worker-caller', action='store_true',
+                        help='compare the separately selected naturally created worker caller')
     args = parser.parse_args()
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'}:
@@ -86,6 +101,8 @@ def main() -> None:
         raise ValueError('Unexpected host closure schema')
     if 'registry-handle-candidate-v1' not in receipt.get('capabilities', []):
         raise ValueError('Select a host closure built with --registry-family')
+    if args.worker_caller and 'registry-worker-caller-candidate-v1' not in receipt.get('capabilities', []):
+        raise ValueError('Worker comparison requires --registry-worker-caller host closure')
     for item in receipt['sources'] + receipt['objects'] + receipt.get('licenses', []):
         if digest(Path(item['path'])) != item['sha256']:
             raise ValueError('Host closure identity changed: ' + item['path'])
@@ -101,6 +118,9 @@ def main() -> None:
             or reference.get('status') != 'complete' or reference.get('case') != 'handle-lifetime'
             or not reference.get('registry_operations')):
         raise ValueError('Complete original Registry handle fixture required')
+    expected_profile = 'vsh-created-worker' if args.worker_caller else 'vsh'
+    if reference.get('caller_profile', 'vsh') != expected_profile:
+        raise ValueError('Original/native caller-profile selection differs')
     rows = []
     for call in reference['registry_operations']:
         if not call.get('executed', True):
@@ -149,6 +169,8 @@ def main() -> None:
     compile_command = ['/usr/bin/c++', '-O2', '-std=c++20', '-Wall', '-Wextra',
                        '-I' + builder.wsl_path(host), '-I' + builder.wsl_path(overlay / 'include'), *cflags,
                        '-c', builder.wsl_path(snapshot), '-o', builder.wsl_path(output / 'native_dispatcher.o')]
+    if args.worker_caller:
+        compile_command.insert(1, '-DPSPRECOMP_REGISTRY_WORKER_CALLER=1')
     builder.run_wsl(compile_command)
     objects = [item['path'] for item in receipt['objects']]
     archives = []
@@ -186,6 +208,7 @@ def main() -> None:
         item['source_unchanged'] = digest(Path(item['source'])) == item['sha256']
         item['staged_after_sha256'] = digest(flash1 / item['relative'])
     build_receipt = {'schema': 'psprecomp.registry.native-build.v1',
+                     'caller_profile': expected_profile,
                      'family_build': str(args.family_build.resolve()),
                      'family_build_sha256': digest(args.family_build), 'source_sha256': digest(snapshot),
                      'reference_receipt_sha256': digest(args.reference.with_name('receipt.json')),

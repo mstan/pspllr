@@ -132,6 +132,8 @@ def main() -> None:
     for name in ('main', 'interpreter'):
         command = [*flags, '-c', builder.wsl_path(output / (name + '.cpp')),
                    '-o', builder.wsl_path(output / (name + '.o'))]
+        if name == 'main' and 'registry-worker-caller-candidate-v1' in family.get('capabilities', []):
+            command.insert(1, '-DPSPRECOMP_REGISTRY_CONTEXT_OBSERVER=1')
         result = builder.run_wsl(command, capture=True, check=False)
         (output / (name + '.stderr')).write_text(result.stderr, encoding='utf-8', newline='\n')
         if result.returncode:

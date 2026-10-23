@@ -97,7 +97,7 @@
       "owner": "beads-tud.30.15",
       "fresh_runs_required": 3,
       "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass.",
-      "initializer_milestone": "PAF/common-util/VSH initializers return zero; VSH thread stops at registry; no native frame",
+      "initializer_milestone": "PAF/common-util/VSH initializers return zero; the default Registry family stops at Open, while the separate worker-caller candidate returns zero from Open and stops at the next unsupported category import; no native frame",
       "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json"
     },
     {
@@ -109,7 +109,8 @@
         "xmb": "pending"
       },
       "acceptance": "At established nominal guest time, sustain the selected original simulation/content cadence with responsive input and audio. Record target basis, actual hardware/backend, p50/p95/p99 fresh-frame/input timing, audio/A-V and CPU/GPU/I/O costs. Host presents, vblank counts, upstream FPS and guest-clock reduction cannot pass this gate.",
-      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json"
+      "partial_evidence": "GOW-EXACT-CANDIDATE-20261022.json",
+      "additional_candidate_evidence": "GOW-GPU-CONTRACT-BUILD-20261023.json is build-only: six adapter/runtime objects compile and link against 132 checked inputs, but no executable or GPU device was run; it provides no pixel or performance pass. Driver-cache storage remains unqualified."
     }
   ],
   "closure_policy": [
@@ -125,8 +126,9 @@
     "GE": "Four supported software packet cases, including a nearest-filtered textured sprite with guarded source storage, match through actual native GE dispatcher on retained and candidate renderers. The illegal-by-pinned-SDK stride2 packet remains diagnostic-only. Queue UID/callback lifetime, broader GE, hardware and product gates open.",
     "pixel_kernel": "1344 exact cases/897 specialized cases, wrong-write rejected. Root single-thread microbenchmark median1.103x, five faster pairs; estimated31.4%eligible pixel area. No whole-frame/game CPU pass.",
     "host_resources": "Windows donor software GE defaults to all16logical CPUs; future background wrappers explicitly budget2GEthreads. Requested-stop lifecycle and partialCSV receipts fixed; no game launch for these changes.",
-    "Registry": "14 sequential original/native handle operations match twice via actual Kernel dispatcher, exact328-byte caller windows and errors; both native wrong-result/output negatives caught. Separate GPL build, single Kernel domain. Actual VSH stays at8650fetches/caller-role guard after3zero initializers; reached child CreateThread attributes/context need original ThreadMan comparison. Categories, callbacks/time/accounting and XMB open.",
-    "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The mounted genuine provider consumer retains all three zero initializer returns and the explicit Registry Open stop. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
+    "Registry": "14 sequential original/native handle operations match twice via actual Kernel dispatcher, exact328-byte caller windows and errors; both wrong-result/output negatives caught in both pairs. Separate GPL worker-caller candidate uses a distinct scheduled child created through actual native ThreadMan imports. The original Registry PRX reference uses pinned HLE ThreadMan: requested attr00104000 naturally normalizes to00105000, non-user mode, K1=00100000; native stores raw00104000, level8, K1=0. These private fields are recorded, not equated. The genuine VSH consumer passes Open and reaches /CONFIG/SYSTEM at sceReg NID1d8a762e after8657 fetches, then stops at that unsupported import. Original ThreadMan execution/attribute inheritance, general permission semantics, category behavior, callbacks/accounting and an XMB frame remain open. Candidate grants the raw attribute and mapped PSP RAM 08000000..09ffffff; do not treat this as a general permission rule.",
+    "gow_gpu_candidate": "Pinned GoW GPU adapter/runtime candidate links six objects against132 verified inputs using the existing SDL3 Vulkan/D3D12 interface. The executable/device was not launched, driver-cache storage remains unqualified, and no GPU pixel or performance acceptance is claimed.",
+    "flash_mounts": "Actual native file dispatcher selects four distinct synthetic device roots (49 checks), rejects unconfigured flash1, and catches the restored flash1/disc alias. Owned Registry files are copied/hash-checked privately. The default-family consumer retains the Registry Open stop; the worker-caller candidate gets Open=0 and reaches the next unsupported category import. This is host routing evidence, not original PSP IoFileMgr equivalence or Registry qualification.",
     "receipts": [
       "docs/reference-results/GE-NATIVE-CONTRACT-20261023.json",
       "docs/reference-results/GE-TEXTURE-CONTRACT-20261023.json",
@@ -136,9 +138,11 @@
       "docs/reference-results/KILLZONE-D3D12-COMPILE-20261023.json",
       "docs/reference-results/NATIVE-REGISTRY-PROVIDER-FRONTIER-20261023.json",
       "docs/reference-results/REGISTRY-SUBSYSTEM-REFERENCE-20261023.json",
-      "docs/reference-results/REGISTRY-NATIVE-CONTRACT-20261023.json"
+      "docs/reference-results/REGISTRY-NATIVE-CONTRACT-20261023.json",
+      "docs/reference-results/REGISTRY-WORKER-CALLER-20261023.json",
+      "docs/reference-results/GOW-GPU-CONTRACT-BUILD-20261023.json"
     ],
     "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables. This optional original-provider route does not block a matched native HLE Registry family.",
-    "Registry_native_control": "Default source/header derivation byte-identical to retained family. Actual old-family raw replay report differs in host time and subsequent arguments, same8,650fetch/three-zero-initializer/Registry-stop frontier; not a byte-identical replay pass."
+    "Registry_native_control": "Default Registry derivation remains byte-identical to retained family (kernel.hpp SHA53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3; kernel.cpp SHA8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae). Default control remains8650fetches and stops at Registry Open before a return. Under the separately selected worker-caller candidate, the genuine consumer gets Registry Open=0 and reaches the next unsupported /CONFIG/SYSTEM category import at8657 fetches. Raw reports vary in host time/subsequent arguments; no byte-identical replay claim. This does not qualify original ThreadMan or a rendered/navigable XMB."
   }
 }

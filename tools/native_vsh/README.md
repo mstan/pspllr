@@ -102,11 +102,21 @@ ordering or XMB performance.
 See [results](../../docs/NATIVE_VSH_KERNEL_RESULTS.md) and the sole queue in
 [PLAN.md](../../PLAN.md).
 
-The separate `--registry-family` host build now passes the bounded
-[Registry handle comparison](../pspref/registry/README.md). It retains GPL source
-and full notices in its output. The genuine consumer still stops at Open's
-caller-role guard: guest thread creation uses attributes not yet qualified in
-this context. Keep that boundary explicit and compare original ThreadMan
-creation/attributes before changing it. No XMB frame follows from the paired
-service result. The default family remains available; raw whole-consumer
-reports vary with host time and are not canonical byte-identical replays.
+The separate `--registry-family` host build passes the bounded
+[Registry handle comparison](../pspref/registry/README.md) and retains GPL
+source and full notices in its output. The default family still stops the
+genuine consumer at Open's VSH-role guard. A distinct
+`--registry-worker-caller` family is paired against the original Registry PRX
+under pinned HLE ThreadMan with the consumer's requested worker attribute.
+That candidate returns zero from Open and reaches the next
+`/CONFIG/SYSTEM` category request, where the consumer stops at unsupported
+`sceReg` NID `0x1d8a762e`. This is not original ThreadMan equivalence and does
+not establish attribute inheritance or a general caller permission rule. Its
+exact-attribute and mapped-PSP-RAM checks remain specific to the comparison
+candidate. No XMB frame or navigation follows. Raw whole-consumer reports vary
+with host time and are not canonical byte-identical replays; see the
+[worker-caller evidence](../../docs/REGISTRY_WORKER_CALLER_RESULTS.md).
+To select that separate build, add `--registry-family --registry-worker-caller`
+to the `tools/native_kernel/build_family.py` command above. The default
+`--registry-family` build remains available for the retained VSH-role guard
+control.

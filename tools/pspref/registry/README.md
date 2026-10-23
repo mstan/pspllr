@@ -4,6 +4,8 @@
 
 The scheduled case uses the observed empty-root request: RegParam type `1`, empty name, length `0`, unknown fields `1` and `1`, mode `2`. The VSH thread uses the PSP VSH attribute `0xc0000000`, LoadCore Registry GP, and an ordinary user-partition stack. The writable output word is at `RegParam + 0x124`, matching the captured native caller relationship. It is prefilled with `0x5a17c0de`; output-written status is determined from the original export's memory effect. Numeric handle `0` is accepted as a returned handle and passed to the original Close export.
 
+The separate `--caller-profile vsh-created-worker --case handle-lifetime` variant passes the consumer's observed requested attr `0x00104000` to the same pinned HLE ThreadMan. Its helper entry and remaining CreateThread arguments stay fixture-authored. It records requested/resulting attr, user-mode flag, K1, GP, SP and selected UID; it enforces the selected UID, saved child-context GP, and stack-pointer bounds within the ThreadMan-assigned PSP RAM stack, without forcing the resulting attr, mode or K1 to equal the default VSH profile. Registry parameter/output windows in this profile must fit wholly inside that exact owned stack. The pre-`RunEmu` processor CPU is recorded as context only; runtime CPU ownership remains checked at actual guest execution and API boundaries. The normalized worker's observed stack lies in non-user PSP RAM, so this profile does not claim user-mode or user-stack equivalence. Only this profile raises the original-export trace cap to 1,000,000 characters so the cold Open trace can be retained. It remains an original Registry PRX test with pinned HLE ThreadMan dependencies, not original ThreadMan qualification or native caller-class equivalence.
+
 The fixture keeps one pinned Jpcsp UID, memory, filesystem, and scheduler domain for its 29 declared imports. It selects each pinned HLE provider only at that exact, validated Registry import stub/NID/provider mapping. Original `sceReg` exports are never dispatched to HLE. Interpreter fallback and undeclared import/syscall/emulator-opcode execution remain rejected; original Registry instruction pages and generated helper words are fenced against loaded memory. The original module-start gate requires live provider-created mutex/VPL IDs to match the IDs stored by original PRX code before Open runs.
 
 The blocking `sceIoOpen` result is witnessed against the method-local `CpuState` captured by `CompilerContext.loadCpu()`. During the pre-`postSyscall` hook, the caller's compiled CPU retains the HLE result while `Processor.cpu`/`RuntimeContext.cpu` legitimately refer to idle UID `0x08`; the normal RuntimeContext/postSyscall path then resumes child UID `0x18`, with the same CPU object, result, return address, RuntimeThread owner, and saved child context. The fixture records both sides of that handoff and does not write or restore CPU snapshots across it. Scheduler event processing and the nominal Jpcsp clock continue during these I/O waits.
@@ -41,7 +43,7 @@ Use `--smoke-only` to compile the fixture and run the JSON serializer check with
 
 Use `--mode handoff-safe-negative` in another fresh directory to replay the original guarded interpreter/bridge stop. Its command succeeds only for the `sceIoOpen` CPU/thread handoff, with Open/handle/Close still unknown, the matching saved-snapshot restore skipped, no synthetic I/O continuation, and no wrong-thread cleanup or stack-buffer restore. A generic earlier error cannot pass.
 
-The single-open reference above is extended by the native handle-family comparison below, including simultaneous Opens, close/reopen, observed errors and output preservation. The strict syscall-table admission for executing the original provider in PSPRecomp remains an optional route; the matched native HLE family does not depend on completing it. Its supported caller context remains bounded; the genuine consumer's child context is still unqualified.
+The single-open reference above is extended by the native handle-family comparison below, including simultaneous Opens, close/reopen, observed errors and output preservation. The strict syscall-table admission for executing the original provider in PSPRecomp remains an optional route; the matched native HLE family does not depend on completing it. The separate worker-caller result below qualifies the observed Registry operations under the requested worker-attribute profile, but it does not qualify original ThreadMan or general caller permissions.
 
 ## Preserved diagnostics
 
@@ -85,5 +87,71 @@ The candidate is a separate GPL-3.0-or-later build with retained notices. It
 supports only the compared empty-root sequential handle inputs; other inputs
 and caller contexts stop explicitly. It does not qualify binary tree parsing,
 persistence, guest allocation accounting, asynchronous timing or callbacks.
-The genuine consumer still stops at its unqualified child caller class before
+The default-family genuine consumer still stops at its VSH-role guard before
 Open can return; matching this fixture does not establish XMB progress.
+
+## Worker-caller comparison
+
+The separately selected `--registry-worker-caller` build compares the same
+14 invoked handle-lifetime operations under the consumer's requested thread
+attribute. Two fresh original/native pairs match arguments, returns and each
+328-byte caller window; each side independently passes its ABI-preservation
+and continuation checks, without equating private register values. Both wrong-result and
+wrong-output mutations are rejected in each pair. Each original reference has
+8,417 instruction witnesses across the 14 calls, retains complete export
+traces, and skips one conditional Close after invalid-mode Open.
+
+The original profile uses pinned HLE ThreadMan. Its requested `0x00104000`
+attribute naturally becomes `0x00105000`, with non-user mode, K1
+`0x00100000`, GP `0x0800f000`, and SP inside its owned PSP RAM stack. The native
+fixture uses actual Kernel CreateThread/StartThread imports to schedule a
+distinct child, then invokes Registry through the actual Kernel dispatcher.
+The native child retains raw attr `0x00104000`, reports user level 8 and K1
+zero, and uses its own stack. These private differences are recorded rather
+than equated. The native fixture driver is authored; the original Registry
+PRX is not executed by the native pair.
+
+The candidate admits the raw attribute and mapped PSP RAM in
+`0x08000000..0x09ffffff`. It does not restrict permission to one UID or only
+the observed argument windows, so keep this build as a comparison candidate,
+not a general Registry permission rule. The actual VSH consumer passes Open
+with result zero and reaches `/CONFIG/SYSTEM` (`sceReg` NID `0x1d8a762e`) at
+8,657 instruction fetches, then stops because that next import is unsupported.
+No XMB frame or navigation is qualified. This does not qualify original
+ThreadMan, attribute inheritance, or general caller permissions.
+
+See the [worker-caller results](../../../docs/REGISTRY_WORKER_CALLER_RESULTS.md)
+and [structured receipt](../../../docs/reference-results/REGISTRY-WORKER-CALLER-20261023.json).
+To reproduce in fresh G: directories, add both selectors to the existing
+commands above:
+
+```powershell
+$workerProof = 'G:\Temp\Codex\psprecomp\registry-worker-<new-proof>'
+$env:TEMP = "$workerProof\tmp"
+$env:TMP = $env:TEMP
+$env:PYTHONPYCACHEPREFIX = "$workerProof\python-cache"
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+New-Item -ItemType Directory -Force -Path $env:PYTHONPYCACHEPREFIX | Out-Null
+$python = 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe'
+$candidate = 'F:\Projects\psprecomp\research\donor-gow-20261020\native-donor-candidate'
+$frozen = 'F:\Projects\psprecomp\research\native-player-20261020\root-link-inputs-20261020-01\native-donor-link-inputs.v1.json'
+& $python -X utf8 tools/pspref/registry/run_subsystem_reference.py `
+  --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
+  --output "$workerProof\reference" --seconds 30 --mode scheduled `
+  --case handle-lifetime --caller-profile vsh-created-worker
+& $python -X utf8 tools/native_kernel/build_family.py --candidate $candidate `
+  --link-inputs $frozen --output "$workerProof\family" `
+  --registry-family --registry-worker-caller
+& $python -X utf8 tools/pspref/registry/run_native.py `
+  --family-build "$workerProof\family\receipt.json" `
+  --reference "$workerProof\reference\reference.json" `
+  --output "$workerProof\pair" --worker-caller
+```
+
+The original/native family selector checks reject a worker comparison with an
+old family receipt or the wrong reference caller profile before compiling or
+executing the fixture. The default derivation still matches the retained
+Registry family: `kernel.hpp` SHA-256
+`53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3` and
+`kernel.cpp` SHA-256
+`8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae`.

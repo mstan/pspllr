@@ -32,6 +32,8 @@ OVERLAY_SOURCE_SHA256 = {
 
 
 REGISTRY_SHA256 = 'ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff'
+DEFAULT_EXPORT_TRACE_LIMIT = 400000
+VSH_CREATED_WORKER_TRACE_LIMIT = 1000000
 
 
 def load_local_module(name: str, path: Path):
@@ -384,11 +386,16 @@ def run(args: argparse.Namespace) -> dict:
           '<root><level value="off"/></root></log4j:configuration>\n')
     report_path = output / 'reference.json'
     command = java_base(args.jdk, source, classes, cp, output, task_tmp)
+    trace_limit = (VSH_CREATED_WORKER_TRACE_LIMIT if args.caller_profile == 'vsh-created-worker'
+                   else DEFAULT_EXPORT_TRACE_LIMIT)
     command += ['-Dpsprecomp.registry.output=' + str(report_path),
                 '-Dpsprecomp.registry.sha256=' + REGISTRY_SHA256,
                 '-Dpsprecomp.registry.mode=' + args.mode,
-                '-Dpsprecomp.registry.case=' + args.case,
-                'jpcsp.MainGUI', '--flash0', str(work / 'flash0'), '--flash1', str(flash1),
+                '-Dpsprecomp.registry.case=' + args.case]
+    if args.caller_profile != 'vsh':
+        command += ['-Dpsprecomp.registry.caller_profile=' + args.caller_profile,
+                    '-Dpsprecomp.registry.trace_limit=' + str(trace_limit)]
+    command += ['jpcsp.MainGUI', '--flash0', str(work / 'flash0'), '--flash1', str(flash1),
                 '--flash2', str(work / 'flash2'), '--ms0', str(work / 'ms0'),
                 '--logsettings', str(log_settings), '--settingsFileName', str(settings),
                 '--loadfile', str(staged_prx)]
@@ -401,7 +408,10 @@ def run(args: argparse.Namespace) -> dict:
                'settings_sha256': digest(settings), 'log_settings_sha256': digest(log_settings),
                'environment': {key: env[key] for key in ('TEMP', 'TMP', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE')},
                'timeout_seconds': args.seconds, 'serializer_smoke': smoke,
-               'mode': args.mode, 'case': args.case, 'overlays': overlay_provenance, 'firmware_reboot': False,
+               'mode': args.mode, 'case': args.case, 'caller_profile': args.caller_profile,
+               'requested_thread_attr': '0x00104000' if args.caller_profile == 'vsh-created-worker' else '0xc0000000',
+               'original_export_trace_character_limit': trace_limit,
+               'overlays': overlay_provenance, 'firmware_reboot': False,
                'authored_helper_mutation': helper_mutation,
                'emulator_run_loop': args.mode == 'scheduled',
                'renderer_initialization_forbidden': args.mode == 'scheduled',
@@ -494,6 +504,8 @@ def main() -> None:
                         help='run the bounded RuntimeThread fixture or preserve the explicit safe handoff negative')
     parser.add_argument('--case', choices=('empty-root', 'handle-lifetime'), default='empty-root',
                         help='select the original empty-root call or bounded handle-lifetime sequence')
+    parser.add_argument('--caller-profile', choices=('vsh', 'vsh-created-worker'), default='vsh',
+                        help='use the existing PSP VSH thread request or the recorded VSH worker attr request')
     parser.add_argument('--smoke-only', action='store_true',
                         help='compile the private observer and run only the JSON serializer smoke')
     parser.add_argument('--inject-helper-word-mismatch', action='store_true',
@@ -503,6 +515,10 @@ def main() -> None:
     args = parser.parse_args()
     if args.seconds < 1:
         parser.error('Duration must be positive')
+    if args.caller_profile != 'vsh' and args.mode != 'scheduled':
+        parser.error('The alternate caller profile applies only to the scheduled original Registry fixture')
+    if args.caller_profile == 'vsh-created-worker' and args.case != 'handle-lifetime':
+        parser.error('The worker caller profile is bounded to the guarded handle-lifetime operation sequence')
     if args.inject_helper_word_mismatch and (args.mode != 'scheduled' or args.smoke_only):
         parser.error('The helper mismatch negative requires scheduled execution')
     if args.mode == 'handoff-safe-negative' and args.case != 'empty-root':
