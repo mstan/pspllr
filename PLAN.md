@@ -101,15 +101,16 @@ model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
 
-**Native delivery frontier (October 23):** the shared native Kernel returns
-zero from all three owned PAF/common-util/VSH initializers and the reached
-Registry Open/category/key-read/close sequence. At 8,801 instruction fetches it
-stops explicitly at `sceRtcRegisterCallback` (`0xfb3b18cd`). There is still no
-native XMB frame. The [integer-key comparison](docs/REGISTRY_KEY_RESULTS.md)
-matches two fresh original-PRX nine-call sequences and catches result, value
-and guard mutations; the existing category lifetime regression also passes.
-The runnable original counterpart uses declared pinned HLE dependencies;
-original ThreadMan, RTC callbacks, rendering/input and performance remain open.
+**Native delivery frontier (October 23):** the selected shared Kernel returns
+zero from all three owned PAF/common-util/VSH initializers, the reached Registry
+sequence and RTC callback registration. The exploratory consumer now stops at
+`sceVshBridge::0xDB7C3D5A` after 8,833 fetches; the retained control stays at RTC
+registration after 8,801. There is still no native XMB frame. The
+[RTC comparison](docs/RTC_REGISTRATION_RESULTS.md) matches eight calls twice,
+including notification state and linked handler faults. Its original RTC
+counterpart uses declared HLE callback/provider inputs; original ThreadMan,
+inherited Power/bridge callback providers, delivery, rendering/input and
+performance remain open. This is not a qualified whole-prefix or XMB pass.
 
 The preserved MIT GoW player reaches its real menu, opening movie and Attica
 tutorial. The separately selected exact-game GPL candidate now also shows
@@ -234,7 +235,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared native player | Root inspected the actual SDL title menu; 1,187 fresh presents, 555 distinct frames, press/release events and 879,921 stereo PCM frames without queue errors | Hidden/muted proof only; connected movies, desktop interaction, audible quality and gameplay remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
-| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry sequence completes, including matched integer keys; now stops at RTC callback registration | Required providers and reached ABI, render and navigate real XMB three fresh times |
+| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry sequence completes, including matched integer keys; selected RTC registration returns0, next bridge callback | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -258,11 +259,11 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
-| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex15-call/14-workarea pair and sequential Registry14-call/328-byte-window pair each match twice in actual Kernel domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
+| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key and conditional RTC8-call pairs match twice in actual Kernel domain | Qualified Kernel closure now executes PAF/common-util/VSH initializers; reached wait/wake/timeout/callback, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
 | Renderer donor candidates | `beads-tud.30.13` | Existing GoW SDL3 GPU packet executable compiles/links under root review; unexecuted. Killzone ten-file pin/vertex compilation also retained | Driver-cache storage, matched GE/ownership cases and actual GoW CPU-write/movie/Attica regression; measured benefit or documented rejection, preserving working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | Three native initializers and six reached Registry calls return zero; Registry14/category13/key9-call comparisons match; next RTC callback registration at8,801fetches; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Three initializers, six reached Registry calls and selected RTC registration return zero; RTC8-call pairs match; exploratory next bridge callback at8,833fetches; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -345,14 +346,14 @@ retains one Kernel domain. The separate worker-caller profile now matches those
 attribute and natural provider context. Private attrs/K1/GP/stack differ between
 implementations and are recorded, not forced equal. The original level-4 gate
 was a qualification-scope restriction, not an observed Registry error condition.
-Genuine VSH now completes the reached Registry Open/category/key-read/close
-sequence, then reaches RTC callback registration; no native XMB frame exists.
-Original ThreadMan creation and attributes, callbacks and timing remain open.
-The [original RTC registration reference](docs/RTC_CALLBACK_REFERENCE_RESULTS.md)
-now executes the initializer and eight related cases with declared HLE provider
-inputs. Root reproduced the positive batch and all three rejection cases;
-returns, pending notification state and caller ABI are checked. The matching
-native adapter and original ThreadMan delivery/lifetime remain open.
+Genuine VSH now completes the reached Registry sequence and selected RTC
+registration, then stops at the bridge callback import; no native XMB frame
+exists. The [RTC registration pair](docs/RTC_REGISTRATION_RESULTS.md) matches
+eight related calls twice using declared HLE callback/provider inputs.
+Root rebuilt the20-object closure, reproduced the actual dispatcher comparison
+and three linked handler faults, and checked110 source/ABI/control invariants.
+Original ThreadMan creation/attributes, delivery/lifetime and timing remain open;
+the exploratory consumer does not qualify its entire inherited provider prefix.
 The [worker-caller receipt](docs/REGISTRY_WORKER_CALLER_RESULTS.md) records the
 two original/native pairs, actual consumer context and retained default control.
 The [category lifetime comparison](docs/REGISTRY_CATEGORY_RESULTS.md) adds two
@@ -427,14 +428,14 @@ does not yet qualify a renderer replacement or GPU execution.
    private-field differences. The reached category lifetime now matches in two
    fresh 13-call pairs. The reached integer-key read now matches in two fresh
    nine-call pairs. The original RTC initializer and eight registration/removal
-   cases now run with source-pinned, explicitly declared HLE dependencies
-   ([evidence](docs/RTC_CALLBACK_REFERENCE_RESULTS.md)). Next adapt and pair the
-   reached native RTC behavior and callback object contract. Batch related
-   cases; a donor's success-only fallback is not a matching implementation.
-   The current native CreateCallback allocates an untracked UID, while Check
-   and Delete are success stubs. Replace that reached object/lifetime gap in
-   the existing Kernel UID/scheduler domain, using the pinned Nakagawa callback
-   implementation as an adaptation candidate. Compare original callback
+   cases now run with source-pinned, explicitly declared HLE dependencies.
+   The [selected RTC adapter](docs/RTC_REGISTRATION_RESULTS.md) matches eight
+   calls in two fresh pairs and catches three linked handler faults. Its typed
+   callback creation is an explicit input provider, not original ThreadMan
+   qualification; direct Notify/Delete/Check stop as unqualified. The retained
+   family remains unchanged. Next batch original callback ownership/lifetime
+   with reached Power and `sceVshBridge::0xDB7C3D5A` providers, using the pinned
+   Nakagawa implementation where useful. Compare original callback
    metadata, notifications, delivery and retirement; an authored helper must
    observe its owning thread. Temporary handler-thread execution cannot stand
    in for an owner-thread callback. RTC reference dependencies may use
@@ -444,6 +445,13 @@ does not yet qualify a renderer replacement or GPU execution.
    SP does not match the host thread's owned stack, and the selected exports
    have no registered PRX owner. Preserve that rejection. Prepare a bounded
    owned-PSP callback capture instead of making VSH/GE boot a prerequisite.
+   Its user-mode probe now builds; root reproduced eight host lifecycle/query
+   cases and independently checked the ELF imports/attrs/frame. Hardware has
+   not run: PSPLink readiness and a safe copied-report transport remain needed.
+   Freeze source and policy-check before captures; reuse the scheduled fixture
+   and immutable archives, batch reached provider cases, then independently
+   reproduce the final build once. Avoid new harnesses and whole-consumer
+   replays for unchanged contracts.
    Original ThreadMan creation/attributes remain a separate reached comparison;
    pinned HLE provider assumptions alone cannot establish that behavior.
    The first uncontended lightweight-mutex lifecycle now matches in two fresh

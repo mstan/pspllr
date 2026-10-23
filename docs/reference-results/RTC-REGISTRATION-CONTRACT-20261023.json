@@ -1,0 +1,218 @@
+{
+  "schema": "psprecomp.rtc.registration-native-contract.v1",
+  "date": "2026-10-23",
+  "issues": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "boundary_version": "rtc-registration-same-owner-v1",
+  "status": "passed_eight_call_conditional_contract_product_open",
+  "supported_input_and_legal_start_state": "Original RTC PRX initializer completes with declared pinned HLE dependencies. Two same-owner callbacks start alive with no notifications. Native typed callback inputs are created through the selected Kernel import dispatcher on its naturally scheduled child. Eight observed RTC calls only; original ThreadMan input creation/lifetime and native RTC module initialization effects outside the logical registration slot are not paired.",
+  "firmware_image_and_build_identity": {
+    "original_reference": "RTC-CALLBACK-REFERENCE-20261023.json",
+    "original_prx_sha256": "001a8aa4f5bded1109fcd52cce569c2fb192cd371dca6f0eb327e5c13186347d",
+    "reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "native_family": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-family-20261023\\family-root-01\\receipt.json",
+      "sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b"
+    },
+    "header_and_handler_sources": {
+      "devices.cpp": "d57340ab5c1ca0a590f14434bc50446fd47a6047885226b34723c7c552256d14",
+      "kernel.cpp": "a435dd1a58341913f689237327ddb8076aa450b078262b018218d0d3a16f7aaf",
+      "kernel.hpp": "2440a73def0c1df2112ebf082c80a3291bac3d4f12f98f09840c320ad643a815"
+    },
+    "public_sources": {
+      "tools\\native_kernel\\build_family.py": "6ad34ab0311e3ed2ef8476cc5bfe21da90d6840e5db5e1cb8197456c68b2da6d",
+      "tools\\native_kernel\\rtc_registration_patch.py": "4779bddfb0fc88543ce5661df35207a95245f154c4028dc8719968e6cae3a03e",
+      "tools\\native_kernel\\RTC_REGISTRATION_NOTICE.md": "df969833e6bee1964949c4a88a93edbf5209bc24e2012028643bb97fbfbac5ef",
+      "tools\\pspref\\rtc\\rtc_native_fixture.cpp": "d3e707774f1e267c0d6b44521f9282f59f8f6eb1f5e1fd3d5b969fd2cf47e9ba",
+      "tools\\pspref\\rtc\\run_native.py": "bb59827410c76f025bfac13b73d30fb9ffc21e58e8344f58b805b3f36e822def"
+    },
+    "rebuilt_header_dependent_objects": 20,
+    "historical_private_sources_required": false
+  },
+  "actual_lle_execution_and_substitution_scope": "Tested RTC exports execute original PRX instructions; their imports and input callback objects are source-pinned HLE. See original reference receipt for exact Syscon clock/alarm/scratchpad and UID/permission assumptions. Original module_start establishes the reference precondition; its provider registration/time effects are not a native module_start qualification.",
+  "effective_native_dispatcher_and_backend": "One Runtime, GuestMemory, Kernel allocator/UID map/scheduler per implementation. Parent creates/starts a distinct child through actual ThreadMan imports with requested00104000; that child uses Runtime.invoke_import for callback input setup and all eight RTC calls. Separately build-selected rtc-registration-candidate-v1; strict targets and retained family unchanged.",
+  "shared_ancestry": "The original RTC guest instructions are owned firmware. Both environments use modeled ThreadMan callback inputs, so this pair is conditional on those declared providers and does not independently validate ThreadMan. Native implementation is the complete public derivation with GPL notices; historical private prototype hashes are metadata only.",
+  "observable_returns_memory_ownership_errors": {
+    "compared": [
+      "all four arguments, mapping only opaque worker/callback UID in a0",
+      "return values and call order",
+      "logical RTC registration slot before/after every call",
+      "both callbacks: existence, identity, owning thread, entry/common input, notification count/argument and pending relation",
+      "within-implementation return continuation and RA/GP/SP/K1/callee-saved preservation"
+    ],
+    "normalization": "Map only opaque worker and two callback UIDs. Preserve all other tested arguments/results/semantic state. Native uses the same leaf entry input as the reference; leaf is never executed. Private object layouts and RTC RAM addresses/other private words are not equated.",
+    "permissions": "Original HLE request00104000 normalizes00105000/K1=00100000. Native records requested00104000, level8/K1=0 and own stack, without forcing private context to match. These are fixture environment observations, not original ThreadMan permission evidence."
+  },
+  "callback_completion_wait_and_logical_time_events": "Register stores identity and increments pending notification count with argument0 before returning; Unregister clears RTC slot but preserves pending. No callback leaf, delivery, wait/wakeup or device timing is qualified. Native inputs are retired by isolated Kernel destruction only; no DeleteCallback/owner-exit equivalence claim.",
+  "permitted_normalization_and_tolerances": "Exact supported logical observations after UID mapping; no numerical tolerance. Private layout/context and instruction history may differ. No guest-visible timing tolerance is qualified.",
+  "fresh_pairs": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\receipt.json",
+        "sha256": "8a5ae61111f674d087ba1460b57878f2f84bfba812c3c8c15042b6ff66a6d073"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-root-02\\reference.json",
+        "sha256": "77ab4d800a87fad2185fba78f1c58de5e081306eebe7b357d37e16e7d17f3404"
+      },
+      "normal": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\variants\\normal\\native.json",
+        "sha256": "8808c5b7dfaaa7b3a3305f15cc44eb017aafad0f6f7fa751b0293e1a0c7a928f"
+      },
+      "comparisons": [
+        {
+          "variant": "normal",
+          "matched": true,
+          "differences": 0,
+          "negative_caught_by_observation": false,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\variants\\normal\\comparison.json",
+            "sha256": "7e6b78dd9543803c0ceefb41d465bf42dedc5070bf0cb2777d5f4417d41755f4"
+          }
+        },
+        {
+          "variant": "wrong-register-result",
+          "matched": false,
+          "differences": 2,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\variants\\wrong-register-result\\comparison.json",
+            "sha256": "b2f22a1ef4ac3d6bed6d91eda2e1211853d33f36185e4a8ca11aa341fe69a13a"
+          }
+        },
+        {
+          "variant": "missing-register-notify",
+          "matched": false,
+          "differences": 28,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\variants\\missing-register-notify\\comparison.json",
+            "sha256": "ea4d00e2ec652139b8574462f00a72061f54144d5a1c6172f128b93ff21bae83"
+          }
+        },
+        {
+          "variant": "clear-pending-on-unregister",
+          "matched": false,
+          "differences": 10,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-root-02-final-01\\variants\\clear-pending-on-unregister\\comparison.json",
+            "sha256": "a5f0589db6a90e4a4ebc93b0499addd8ba228d4ea70548a21aac8ae240fe8056"
+          }
+        }
+      ]
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\receipt.json",
+        "sha256": "61a9ae027ac5dbbf644cd3c44eda491b761b49c0fe15d0500057197b56b2ff5d"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-root-03\\reference.json",
+        "sha256": "57ffa5e147dc95d30a1f360ecd74ed2cd2dda1d2eed45c76fab9ded5b5aa9b9c"
+      },
+      "normal": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\variants\\normal\\native.json",
+        "sha256": "8808c5b7dfaaa7b3a3305f15cc44eb017aafad0f6f7fa751b0293e1a0c7a928f"
+      },
+      "comparisons": [
+        {
+          "variant": "normal",
+          "matched": true,
+          "differences": 0,
+          "negative_caught_by_observation": false,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\variants\\normal\\comparison.json",
+            "sha256": "dd163d8c16e22dee68e727e4e5a472ee86f998c4a658e39413e1c5e41bfc6dc7"
+          }
+        },
+        {
+          "variant": "wrong-register-result",
+          "matched": false,
+          "differences": 2,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\variants\\wrong-register-result\\comparison.json",
+            "sha256": "05af1f9fb053cad4e55b6e048bd0a40c4d0ab6277a284ec0334e2c545635bd94"
+          }
+        },
+        {
+          "variant": "missing-register-notify",
+          "matched": false,
+          "differences": 28,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\variants\\missing-register-notify\\comparison.json",
+            "sha256": "a2aa5e8be14af51393095334cf2a76a6f60fa43db3897275b8d4a926db4e101b"
+          }
+        },
+        {
+          "variant": "clear-pending-on-unregister",
+          "matched": false,
+          "differences": 10,
+          "negative_caught_by_observation": true,
+          "artifact": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-public-20261023\\pair-agent-root-03-final-01\\variants\\clear-pending-on-unregister\\comparison.json",
+            "sha256": "3875667075f110624d21846f43a20bf4ed40091c1aa5a5425b06ac7615735f01"
+          }
+        }
+      ]
+    }
+  ],
+  "detected_injected_mismatch": "Three separately compiled linked devices.cpp objects change a real handler result, omit registration notification or clear pending on removal. Normal has0diffs; negatives have2/28/10 and are detected by observed fields, independent of fault labels.",
+  "root_review": {
+    "artifact": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-review-20261023\\review.json",
+      "sha256": "13fe43b803d86f48ea85567e8be51951c5402fb935612fdf85f2d9d5ffbe5094"
+    },
+    "checks": 110,
+    "includes": "Fresh20-object build,32source/20object/license/patch integrity, five legacy selector derivations, full native ABI witnesses, wrong ownership/common/slot/GP/continuation/order/UID/notify-arg rejection and fault-label independence."
+  },
+  "consumer": {
+    "scope": "Exploratory reached consumer; original callback inputs and other inherited donor providers remain qualification gaps. No XMB acceptance or qualified whole-prefix claim.",
+    "selected_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-review-20261023\\vsh-selected-root-01\\receipt.json",
+      "sha256": "e9c1d470f4b9292270957895c52967ca9b38d1d815ecd762b942fd1064255fb9"
+    },
+    "selected_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-review-20261023\\vsh-selected-root-01\\run\\report.json",
+      "sha256": "1c3c526459e45029b3fb85615a29ab754a4423e6929cdb6096f698a4bfef6bf6"
+    },
+    "selected_fetches": 8833,
+    "selected_stop": "[native-donor] unsupported import sceVshBridge::0xDB7C3D5A",
+    "selected_initializers": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+    ],
+    "default_control_build": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-review-20261023\\vsh-legacy-control-root-01\\receipt.json",
+      "sha256": "a4b6921f57d18b2f570542cf3060d5eed2ae674a8a195167ad2fdff29f8a4a1b"
+    },
+    "default_control_report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-review-20261023\\vsh-legacy-control-root-01\\run\\report.json",
+      "sha256": "09c5c7eed8456bb0211a036f61b7bab148cedf8102e91875d073fdcab8aa7a3c"
+    },
+    "default_control_fetches": 8801,
+    "default_control_stop": "[native-donor] unsupported import sceRtc::0xFB3B18CD",
+    "byte_identity_claim": "Legacy generated source derivations are byte-identical. Whole consumer reports contain host-time/address variation; no raw replay byte-identity claim."
+  },
+  "unqualified_operations_fail_closed": [
+    "duplicate RTC registration",
+    "cross-owner RTC registration",
+    "notification overflow",
+    "direct callback Notify",
+    "callback Delete",
+    "CheckCallback/delivery, including empty Check"
+  ],
+  "reproduction_command": "See tools/pspref/rtc/README.md: build with --rtc-registration-family plus all four Registry selectors, then run_native.py with a fresh current-source original reference and fresh G output. The runner always includes three linked handler fault variants.",
+  "comparison_result": "Two fresh original/native eight-call pairs match; all linked mutation checks pass. Genuine VSH RTC registration returns0 and then reaches sceVshBridge DB7C3D5A at8833fetches. There is no XMB frame, game/performance pass or original ThreadMan qualification.",
+  "remaining": [
+    "Original callback creation/metadata/notifications/delivery/retirement counterpart; PSPLink not visible yet",
+    "Reached sceVshBridge DB7C3D5A and Power callback providers",
+    "Interactive XMB in three fresh runs",
+    "Game routes remain owner-suspended; original-cadence CPU/GPU/audio/input qualification open"
+  ]
+}

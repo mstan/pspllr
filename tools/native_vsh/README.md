@@ -135,3 +135,11 @@ effects, and rejects result/value/guard mutations. Genuine VSH now stops at
 `sceRtcRegisterCallback` (`0xfb3b18cd`) after 8,801 fetches. There are still
 zero rendered frames. See the [key results](../../docs/REGISTRY_KEY_RESULTS.md)
 and [receipt](../../docs/reference-results/REGISTRY-KEY-CONTRACT-20261023.json).
+
+The separately selected `--rtc-registration-family` adds the conditional RTC
+registration pair. The genuine consumer returns zero from that call, then stops
+at `sceVshBridge::0xDB7C3D5A` after 8,833 fetches; the retained family control
+stays at RTC after 8,801. There is no XMB frame. Callback creation is a declared
+input provider and direct Notify/Delete/Check remain explicit stops. See the
+[RTC results](../../docs/RTC_REGISTRATION_RESULTS.md) for qualification limits
+and [commands](../pspref/rtc/README.md) for the source-selected family/pair.

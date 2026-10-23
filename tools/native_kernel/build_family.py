@@ -169,6 +169,8 @@ def main() -> None:
                         help='select bounded category operations with owned image parsing; requires worker caller')
     parser.add_argument('--registry-key-family', action='store_true',
                         help='select bounded read-only integer key operations; requires category family')
+    parser.add_argument('--rtc-registration-family', action='store_true',
+                        help='select bounded same-owner RTC callback registration; requires Registry key family')
     args = parser.parse_args()
     if args.registry_worker_caller and not args.registry_family:
         parser.error('--registry-worker-caller requires --registry-family')
@@ -176,9 +178,14 @@ def main() -> None:
         parser.error('--registry-category-family requires --registry-family --registry-worker-caller')
     if args.registry_key_family and not args.registry_category_family:
         parser.error('--registry-key-family requires --registry-family --registry-worker-caller --registry-category-family')
+    if args.rtc_registration_family and not args.registry_key_family:
+        parser.error('--rtc-registration-family requires --registry-family --registry-worker-caller --registry-category-family --registry-key-family')
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'}:
         parser.error('Use F:/G: output')
+    rtc_patch = None
+    if args.rtc_registration_family:
+        import rtc_registration_patch as rtc_patch
     output.mkdir(parents=True, exist_ok=False)
     host = output / 'host'
     objects = output / 'objects'
@@ -205,11 +212,22 @@ def main() -> None:
         if original.name == 'kernel.hpp':
             text = derive_header(text, args.registry_family, args.registry_worker_caller,
                                  args.registry_category_family, args.registry_key_family)
+            if rtc_patch is not None:
+                text = rtc_patch.derive_header(text)
         elif original.name == 'kernel.cpp':
             text = derive_source(text, args.registry_family, args.registry_category_family,
                                  args.registry_key_family)
+            if rtc_patch is not None:
+                text = rtc_patch.derive_kernel_source(text)
+        elif original.name == 'devices.cpp' and rtc_patch is not None:
+            text = rtc_patch.derive_devices_source(text)
         target.write_text(text, encoding='utf-8', newline='\n')
-        source_records.append({'path': str(target), 'original_sha256': digest(original), 'sha256': digest(target)})
+        source_record = {'path': str(target), 'original_sha256': digest(original), 'sha256': digest(target)}
+        if args.rtc_registration_family and original.name == 'devices.cpp':
+            source_record.update({'license': 'GPL-3.0-or-later',
+                                  'notice': 'RTC_REGISTRATION_NOTICE.md',
+                                  'object_role': 'host:devices.cpp.o'})
+        source_records.append(source_record)
     extra = Path(__file__).with_name('lwmutex.cpp')
     shutil.copyfile(extra, host / extra.name)
     source_records.append({'path': str(host / extra.name), 'sha256': digest(extra), 'authored_source': str(extra)})
@@ -275,6 +293,8 @@ def main() -> None:
             notices.append(Path(__file__).with_name('REGISTRY_CATEGORY_NOTICE.md'))
         if args.registry_key_family:
             notices.append(Path(__file__).with_name('REGISTRY_KEY_NOTICE.md'))
+        if args.rtc_registration_family:
+            notices.append(Path(__file__).with_name('RTC_REGISTRATION_NOTICE.md'))
         for notice in notices:
             target = output / 'licenses' / notice.name
             target.parent.mkdir(exist_ok=True)
@@ -310,13 +330,23 @@ def main() -> None:
                'capabilities': ['explicit-flash-mounts-v1'] + (['registry-handle-candidate-v1'] if args.registry_family else [])
                                + (['registry-worker-caller-candidate-v1'] if args.registry_worker_caller else [])
                                + (['registry-category-candidate-v1'] if args.registry_category_family else [])
-                               + (['registry-key-candidate-v1'] if args.registry_key_family else []),
+                               + (['registry-key-candidate-v1'] if args.registry_key_family else [])
+                               + (['rtc-registration-candidate-v1'] if args.rtc_registration_family else []),
                'frozen_inputs': inputs, 'header': str(host / 'kernel.hpp'),
                'sources': source_records, 'objects': object_records, 'compile_commands': commands,
                'linux_environment': builder.wsl_environment(),
                'licenses': license_records,
                'qualification': 'build only; allocator and lightweight mutex comparison still required',
-               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra, provider_memory, *registry_sources, *category_sources, *key_sources)}}
+               'patch_sources': {str(path): digest(path) for path in (
+                   Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra,
+                   provider_memory, *registry_sources, *category_sources, *key_sources,
+                   *((Path(rtc_patch.__file__).resolve(), Path(__file__).with_name('RTC_REGISTRATION_NOTICE.md'))
+                     if rtc_patch is not None else ()))}}
+    if rtc_patch is not None:
+        receipt['historical_private_rtc_candidate_sources'] = {
+            'build_dependency': False,
+            'files': rtc_patch.HISTORICAL_PRIVATE_CANDIDATE_SOURCE_PINS,
+        }
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 

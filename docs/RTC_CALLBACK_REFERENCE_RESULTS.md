@@ -5,8 +5,9 @@ Register/Unregister cases on a scheduled emulator thread. The tested RTC
 exports execute original guest instructions. Imported dependencies and the
 callback objects are supplied by pinned HLE providers; this does not qualify
 original ThreadMan, callback delivery, device timing, or a full firmware boot.
-There is no matching native RTC admission yet. Native VSH still stops at
-`sceRtcRegisterCallback` after 8,801 fetches, with zero frames.
+The later [native registration pair](RTC_REGISTRATION_RESULTS.md) matches the
+eight supported calls under those declared inputs. The selected exploratory
+consumer reaches the bridge callback import; there is still no XMB frame.
 
 The worker owns both callback input objects. Valid registration returns zero,
 stores that callback identity, and requests one notification with argument zero
@@ -52,5 +53,5 @@ The [structured evidence](reference-results/RTC-CALLBACK-REFERENCE-20261023.json
 pins sources, original PRX identity, provider dependencies, reports, traces and
 root rejection checks. [Reproduction commands](../tools/pspref/rtc/README.md)
 cover the positive batch and all three expected negatives. All strict and
-product gates remain unchanged; the next implementation work is the existing
-Kernel's callback object/lifetime gap and a matching RTC adapter.
+product gates remain unchanged; original callback object/lifetime behavior
+and reached bridge/Power providers remain open.

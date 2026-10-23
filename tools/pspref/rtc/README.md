@@ -61,3 +61,54 @@ Use a new `$task` output path for each run; for example, repeat the command with
 
 The tracked fixture and runner are GPL-3.0-or-later. Generated Java is derived
 from the GPL Jpcsp reference and remains under its pinned source identity.
+
+## Selected native handler comparison
+
+`run_native.py` consumes one complete positive report and receipt, then calls
+the selected `sceRtc` handlers through `Runtime.invoke_import` in a separate
+native Kernel. The selected family must include Registry handle, worker,
+category, integer-key, and `rtc-registration-candidate-v1` capabilities. Its
+builder selection is `--registry-family --registry-worker-caller
+--registry-category-family --registry-key-family --rtc-registration-family`;
+the RTC selector is separate from the default family.
+
+The native driver starts a VSH-class parent, creates and starts a child with
+the observed request attribute `0x00104000`, then creates two callback input
+records through the native ThreadMan import on that scheduled child. It feeds
+the eight original Register/Unregister calls in observed order. Callback and
+worker IDs are translated by role; the remaining original argument words are
+preserved. The comparison checks the logical registered callback slot,
+callback existence/owner/function/common argument, pending state as implied by
+the observed notification count, notification count and argument, return
+values, order, and native call ABI. Creator GP is recorded against the native
+worker context. Other private RTC data-layout bytes are not compared.
+
+These callback records are native fixture inputs. This pair does not qualify
+original ThreadMan creation/deletion, callback delivery, duplicate
+registration, asynchronous scheduling, PSP hardware RTC behavior, or a full
+firmware/game boot. The negative variants rebuild the selected source with a
+single handler mutation (wrong return, omitted notification, or cleared
+pending state); each must be rejected by the observed comparison.
+
+Use a fresh output directory on G: for every run. For example:
+
+```powershell
+$base = 'G:\Temp\Codex\rtc-native'
+$task = Join-Path $base 'positive-root-02'
+$env:TEMP = Join-Path $task 'tmp'
+$env:TMP = $env:TEMP
+$env:TMPDIR = $env:TEMP
+$env:PYTHONPYCACHEPREFIX = Join-Path $task 'pycache'
+New-Item -ItemType Directory -Force -Path $env:TEMP,$env:PYTHONPYCACHEPREFIX | Out-Null
+& 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe' -B `
+  tools/pspref/rtc/run_native.py `
+  --family-build 'G:\Temp\Codex\psprecomp\rtc-native-family-20261023\family-root-01\receipt.json' `
+  --reference 'G:\Temp\Codex\rtc-public-20261023\positive-root-02\reference.json' `
+  --output $task
+```
+
+Repeat with `positive-root-03` and a new output directory to use the second
+fresh original report. The runner redirects Python, SDL, and WSL scratch paths
+under that output tree, sets `RT_GE_GPU=0`, and uses one software GE worker.
+The native dispatcher source is MIT-licensed; the selected RTC handler source
+and its donor notice are retained and hash-recorded by the family receipt.
