@@ -11,6 +11,10 @@ The default Registry-family caller guard remains a separate earlier stop.
 There is no native XMB frame yet.
 
 Add `--bridge-registration-profile` to select the bounded registration adapter.
+Add `--power-wakeup-profile` alongside it for the paired C949966C/BA566CD0
+state-write subset. [Power results](../../docs/POWER_WAKEUP_RESULTS.md) record
+its conditional scope and controls. The genuine consumer then stops at
+61001D64 with zero frames; this does not qualify the whole provider prefix.
 Its [original/native comparison](../../docs/VSH_BRIDGE_REGISTRATION_RESULTS.md)
 checks three slot/error cases twice. This conditional level-8 contract does not
 qualify original ThreadMan permissions or callback delivery. Unknown providers

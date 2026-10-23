@@ -35,6 +35,8 @@ def main() -> None:
     parser.add_argument('--budget', type=int, default=10000000)
     parser.add_argument('--bridge-registration-profile', action='store_true',
                         help='build-select the bounded sceVshBridge DB7C3D5A registration HLE')
+    parser.add_argument('--power-wakeup-profile', action='store_true',
+                        help='build-select the bounded sceVshBridge C949966C / Power BA566CD0 HLE')
     parser.add_argument('--flash1-root', type=Path,
                         help='owned flash1 input; copy only registry/system.dreg and system.ireg to private output')
     args = parser.parse_args()
@@ -131,6 +133,9 @@ def main() -> None:
     bridge_header = main_source.with_name('bridge_registration.hpp')
     if args.bridge_registration_profile:
         shutil.copyfile(bridge_header, output / bridge_header.name)
+    power_header = main_source.with_name('power_wakeup.hpp')
+    if args.power_wakeup_profile:
+        shutil.copyfile(power_header, output / power_header.name)
     cflags = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--cflags', 'sdl2'], capture=True).stdout)
     libraries = shlex.split(builder.run_wsl(['/usr/bin/pkg-config', '--libs', 'sdl2'], capture=True).stdout)
     flags = ['/usr/bin/c++', '-O2', '-std=c++20', '-Wall', '-Wextra',
@@ -143,6 +148,8 @@ def main() -> None:
             command.insert(1, '-DPSPRECOMP_REGISTRY_CONTEXT_OBSERVER=1')
         if name == 'main' and args.bridge_registration_profile:
             command.insert(1, '-DPSPRECOMP_VSH_BRIDGE_REGISTRATION_PROFILE=1')
+        if name == 'main' and args.power_wakeup_profile:
+            command.insert(1, '-DPSPRECOMP_VSH_POWER_WAKEUP_PROFILE=1')
         result = builder.run_wsl(command, capture=True, check=False)
         (output / (name + '.stderr')).write_text(result.stderr, encoding='utf-8', newline='\n')
         if result.returncode:
@@ -178,6 +185,9 @@ def main() -> None:
                'bridge_registration_profile': args.bridge_registration_profile,
                'bridge_registration_header_sha256':
                    digest(output / 'bridge_registration.hpp') if args.bridge_registration_profile else None,
+               'power_wakeup_profile': args.power_wakeup_profile,
+               'power_wakeup_header_sha256':
+                   digest(output / 'power_wakeup.hpp') if args.power_wakeup_profile else None,
                'original_interpreter_sha256': original_hash, 'derived_interpreter_sha256': digest(snapshot),
                'compile_commands': commands, 'link_command': link, 'execute_command': execute,
                'exit_code': result.returncode, 'linux_environment': builder.wsl_environment(),

@@ -1,5 +1,13 @@
 # Native `sceVshBridge` registration fixture
 
+The shared runner also supports `--family power-wakeup`: the reached C949966C
+wrapper and original Power BA566CD0 store match through the same Kernel domain.
+See [the bounded Power scope and reproduction commands](../../../docs/POWER_WAKEUP_RESULTS.md).
+Its original counterpart executes the firmware instructions with the existing
+scheduled thread, with a declared GetUserLevel dependency. Original permissions,
+other Power providers and XMB remain unqualified. The default registration
+family and its generated Java fixture remain unchanged.
+
 `run_native.py` compares the three pinned original `sceVshBridge` registration
 branches with a build-selected adapter installed into the existing native VSH
 profile. The fixture enters through the native Kernel scheduler, creates and

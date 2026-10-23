@@ -101,19 +101,20 @@ model with explicitly recorded inferences, not a new hardware delivery capture.
 [Results](docs/INTERRUPT_DISPATCH_RESULTS.md) and
 [integration evidence](docs/reference-results/INTERRUPT-DISPATCH-INTEGRATION-20260921.json).
 
-**Native delivery frontier (October 23):** the selected shared Kernel returns
-zero from all three owned PAF/common-util/VSH initializers, the reached Registry
-sequence, RTC callback registration and selected bridge registration. The
-exploratory consumer now stops at `sceVshBridge::0xC949966C` after 8,857 fetches;
-the bridge-disabled control stays at DB7C3D5A after 8,833. There is still no
-native XMB frame. The [bridge comparison](docs/VSH_BRIDGE_REGISTRATION_RESULTS.md)
-matches three original cases twice, using captured table effects and rejecting
-linked wrong-return/omitted-store faults. The
-[RTC comparison](docs/RTC_REGISTRATION_RESULTS.md) matches eight calls twice,
-including notification state and linked handler faults. Its original RTC
-counterpart uses declared HLE callback/provider inputs; original ThreadMan,
-inherited Power/bridge callback providers, delivery, rendering/input and
-performance remain open. This is not a qualified whole-prefix or XMB pass.
+**Native delivery frontier (October 23):** selected genuine VSH now returns0
+from all three initializers, the reached Registry sequence and selected RTC,
+bridge registration and C949/Power state-write calls. Two selected runs stop
+at `sceVshBridge::0x61001D64`, PC `0x08843a18`, after8,871fetches; the disabled
+Power control retains C949 at8,857. There is no native XMB frame. The
+[Power comparison](docs/POWER_WAKEUP_RESULTS.md) matches two original
+instruction-interpreter runs through the actual native dispatcher, rejects
+linked wrong-return/omitted-write faults and retains the default bridge fixture.
+The [bridge comparison](docs/VSH_BRIDGE_REGISTRATION_RESULTS.md) and
+[RTC comparison](docs/RTC_REGISTRATION_RESULTS.md) retain their bounded results.
+Their declared HLE provider inputs do not qualify original ThreadMan permission,
+callback lifetime/delivery, inherited Power04B or the whole consumer prefix.
+The next61001D64 provider remains unsupported; its reference HLE success stub
+is not qualifying evidence. Rendering/input and product performance remain open.
 
 The preserved MIT GoW player reaches its real menu, opening movie and Attica
 tutorial. The separately selected exact-game GPL candidate now also shows
@@ -238,7 +239,7 @@ boundary and does not qualify the full instruction set or a game runtime.
 | Shared native player | Root inspected the actual SDL title menu; 1,187 fresh presents, 555 distinct frames, press/release events and 879,921 stereo PCM frames without queue errors | Hidden/muted proof only; connected movies, desktop interaction, audible quality and gameplay remain open |
 | Shared service boundary | Heap allocation/lifetime and clock ABI tests pass | Connected original-firmware comparisons and further reached service families |
 | Generated AOT integration | Root reproduced generated-code allocation/store/load/free with restored heap and rejected invalid calls/memory | Narrow smoke only; full generator ISA, scheduler, device and game qualification remain open |
-| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge registration return0; next C949966C at8,857fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
+| Staged genuine VSH | 292 symbols link; real PAF/common-util/VSH initializers return zero; reached Registry/RTC/selected bridge/Power calls return0; next61001D64 at8,871fetches | Required providers and reached ABI, render and navigate real XMB three fresh times |
 | Native pilot product | Exact-game candidate visibly moves/attacks/defeats enemies in Attica and pauses/returns; no full acceptance claim | Natural progression/checkpoint, two fresh five-minute routes, save/reload where reached, audio/movies and fresh-frame performance |
 
 ### Minimum delivery acceptance and investigation burndown
@@ -262,11 +263,11 @@ these shared contracts; neither must finish before useful work on the other.
 | Donor information and investigation plan | `beads-tud.30.12` | Eight source revisions and Killzone runtime gitlink pinned; selected source reviewed | Reviewed catalog, acceptance checklist and tracker aligned; no donor runtime qualification implied |
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
-| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key, conditional RTC8-call and bridge3-call pairs match twice in actual Kernel domain | Reached wait/wake/timeout/callback, permission, Power/bridge, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
+| Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key, conditional RTC8-call, bridge3-call and C949/Power pairs match twice in actual Kernel domain | Reached wait/wake/timeout/callback, permission, other Power/bridge, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
 | Renderer donor candidates | `beads-tud.30.13` | Build-selected GoW Vulkan rectangle candidate matches sprite/clear/stride16/textured-sprite and full-destination partial RTT, plus two UV controls; sampler/fallback controls reject. Killzone compile experiment retained | [Bounded texture fix](docs/GE_THROUGH_RECT_RESULTS.md) reproduced through public source derivation; expand matched ownership cases and actual GoW CPU-write/movie/Attica regression when playtests resume; measure benefit while preserving the working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
-| Genuine native XMB | `beads-tud.30.15` | Three initializers, six Registry calls and selected RTC/bridge registrations return zero; exploratory next C949966C at8,857fetches; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
+| Genuine native XMB | `beads-tud.30.15` | Three initializers, six Registry calls and selected RTC/bridge/Power calls return0; exploratory next61001D64 at8,871fetches in two runs; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
 | HLE product performance | `beads-tud.30.16` | Software combat below real time (0.89x); GE is 89% of measured interval. Four bounded GE packets match, including texturing; pixel candidate has a reproduced 1.103x kernel gain. Full playtests suspended; future wrappers budget two GE threads and record final process CPU accounting | Game/XMB original cadence, fresh-frame/input latency, audio/A-V and CPU/GPU/I/O attribution; kernel gain and authored host-accounting checks are not a whole-frame or game CPU pass |
 
 The minimum game pass covers a defined playable slice, not a full playthrough
@@ -350,9 +351,8 @@ attribute and natural provider context. Private attrs/K1/GP/stack differ between
 implementations and are recorded, not forced equal. The original level-4 gate
 was a qualification-scope restriction, not an observed Registry error condition.
 Genuine VSH now completes the reached Registry sequence and selected RTC
-registration and selected bridge registration, then stops at bridge C949966C;
-no native XMB frame
-exists. The [RTC registration pair](docs/RTC_REGISTRATION_RESULTS.md) matches
+registration, selected bridge registration and the paired C949/Power write,
+then stops at bridge61001D64; no native XMB frame exists. The [RTC registration pair](docs/RTC_REGISTRATION_RESULTS.md) matches
 eight related calls twice using declared HLE callback/provider inputs.
 Root rebuilt the20-object closure, reproduced the actual dispatcher comparison
 and three linked handler faults, and checked110 source/ABI/control invariants.
@@ -450,7 +450,13 @@ does not yet qualify a renderer replacement or GPU execution.
    selected native adapter matches three calls twice through the actual Kernel
    dispatcher, including captured table effects and both injected handler faults.
    Genuine VSH follows its successful return, then stops at C949966C with input
-   0x28 after8,857fetches. Its [actual native caller](docs/reference-results/VSH-PROVIDER-CALLERS-20261023.json)
+   0x28 after8,857fetches. The [C949/Power pair](docs/POWER_WAKEUP_RESULTS.md)
+   now matches that request twice, including the real Power SW delay slot,
+   caller ABI and logical module-state effect. Two fresh genuine consumers
+   follow its return and stop at61001D64 after8,871fetches; the disabled Power
+   control retains8,857/C949. Source-audit the next wrapper/provider and its
+   output buffer in the existing interpreter fixture; do not admit the reference
+   HLE success stub. Its [actual native caller](docs/reference-results/VSH-PROVIDER-CALLERS-20261023.json)
    is level8 with an owned stack; this observation does not qualify original
    ThreadMan permissions. Batch this reached bridge/provider family in the
    existing original fixture; no ThreadMan permission or callback-lifetime pass

@@ -1,0 +1,863 @@
+{
+  "schema": "psprecomp.power-wakeup-native-contract.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "bounded_conditional_pair_passed_no_xmb_frame",
+  "boundary": "sceVshBridge C949966C -> original scePower_driver BA566CD0 synchronous state write",
+  "supported_request": {
+    "caller_user_level": 8,
+    "args": [
+      "0x00000028",
+      "0x00000000",
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+    ],
+    "native_dispatch": "Runtime.invoke_import on actual Kernel-created worker"
+  },
+  "sources": {
+    "tools/pspref/vshbridge/run_reference.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\run_reference.py",
+      "sha256": "73730d2b88987451df23451fb95a34cc3043640d693ad3c2d121322d6774ac78"
+    },
+    "tools/pspref/vshbridge/run_native.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\run_native.py",
+      "sha256": "3b2217949d91b2713332db8854a929dc81d73c9c147e8a5f2cd9aa1d559f1a76"
+    },
+    "tools/pspref/vshbridge/native_fixture.cpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\native_fixture.cpp",
+      "sha256": "0b3f24c3cad0af41f1ac918f450d87bf0be3568ec429bf76341efe0eb39208d2"
+    },
+    "tools/native_vsh/power_wakeup.hpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\power_wakeup.hpp",
+      "sha256": "f036f3cb2ae4a3d7d9be5fbdb65e58abe589878b3ce4d54507a53b2b19689cd8"
+    },
+    "tools/native_vsh/profile.hpp": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\profile.hpp",
+      "sha256": "18d635daaec06c6ad2b7021f779fbb663b9d2cfac3e476b112e99824fc63b86a"
+    },
+    "tools/native_vsh/build_and_run.py": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_vsh\\build_and_run.py",
+      "sha256": "a5866fe1027f2a6e182738cdbd31a9bc675d3b79ab52cb527c693b4fa1f12311"
+    }
+  },
+  "family_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\rtc-native-family-20261023\\family-root-01\\receipt.json",
+    "sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b"
+  },
+  "reference_engine": {
+    "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "runner_sha256": "73730d2b88987451df23451fb95a34cc3043640d693ad3c2d121322d6774ac78",
+    "power_generated_java_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+    "default_registration_java_sha256": "eca1971dc13e4961a983b24bdd5d37b87f9c015b0bab5039aa6d92790e42e240",
+    "execution": "Select Processor.step at the first validated authored helper instruction on the already scheduled RuntimeThread/CPU; execute helper JALR/delay, original C949 and loaded Power body; stop before helper terminal.",
+    "substitutions": [
+      "Pinned HLE loader/SysMem/ThreadMan creates and schedules the owning worker; no original kernel/permission qualification.",
+      "At the exact verified mapped F6427665 syscall delay slot, invoke the pinned HLE GetUserLevel method directly: raw4, explicitly supplied conditional input8. No original syscall exception-vector or dispatch qualification.",
+      "Replace only the loader-resolved BA HLE import stub with a validated direct jump to the owned relocated Power export. C949 and BA bodies are not substituted; module_start is not invoked."
+    ],
+    "owned_modules": {
+      "vshbridge_sha256": "19e0b1c563adf1a691065c9643bcd533f834eba11c140dadf168610268c03788",
+      "power_sha256": "c36d6c1cfdef309d1062fcc0d9a9d3dd570a17c5ff658efbdbf0d9872c615d2b"
+    }
+  },
+  "normalization": [
+    "Private PC/SP/GP/UID values and internal attr normalization may differ; each implementation must preserve its own caller, owned stack and continuation.",
+    "Native logical wakeup state is invalid before first write; no reset seed or private address equality is claimed. The exercised operation does not read its prior value.",
+    "Exact return0 and observed logical value0x28 after call; no callback/wait occurs in this synchronous leaf. No performance or exact cycle-time tolerance is qualified."
+  ],
+  "original_runs": [
+    {
+      "label": "root-final-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-final-01\\receipt.json",
+        "sha256": "c1dd51efd69aa7556221b23e2346b9e8b97c69355c37b8b21ca7a6e131f990ee"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-final-01\\reference.json",
+        "sha256": "8a01c445cf817ff58450f6e6659638c31809115c46e27dde8332afdec798820c"
+      },
+      "contract_matched": true,
+      "expected_negative_matched": null,
+      "java_return_code": 0,
+      "generated_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "compiled_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "execution": {
+        "backend": "Processor.step on same scheduled RuntimeThread",
+        "top_level_steps": 38,
+        "instruction_count": 46,
+        "c949_trace_complete": true,
+        "c949_instruction_count": 18,
+        "terminal_helper_observed_before_execution": true,
+        "complete": true
+      },
+      "power_calls": [
+        {
+          "label": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+          "nid": "0xC949966C",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "entry": {
+            "user_level": 8,
+            "user_level_provider_raw_result": 4,
+            "caller_attr": "0x00105000",
+            "caller_uid": "0x00000021",
+            "cpu_identity": 1763713566,
+            "caller_sp": "0x083bfc80",
+            "caller_gp": "0x0800ebf0",
+            "caller_k1": "0x00100000",
+            "caller_ra": "0x0880403c",
+            "callee_saved": [
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef"
+            ]
+          },
+          "return": {
+            "result": "0x00000000",
+            "global_before": "0x00000000",
+            "global_after": "0x00000028",
+            "same_cpu": true,
+            "same_thread_uid": true,
+            "sp_preserved": true,
+            "gp_preserved": true,
+            "k1_preserved": true,
+            "continuation": {
+              "expected": "0x0880403c",
+              "actual": "0x0880403c"
+            },
+            "callee_saved_preserved": true
+          }
+        }
+      ],
+      "provider_order": [
+        "C949966C",
+        "F6427665",
+        "BA566CD0"
+      ]
+    },
+    {
+      "label": "root-final-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-final-02\\receipt.json",
+        "sha256": "8a6f71c48559b9df7d33124396caf0b951d358e81a6ae893dbcbdd03ccadf6fe"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-final-02\\reference.json",
+        "sha256": "5fd2f08926f63c48d17393fe2e0417cdee7d3574f44b703934122fd90d441239"
+      },
+      "contract_matched": true,
+      "expected_negative_matched": null,
+      "java_return_code": 0,
+      "generated_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "compiled_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "execution": {
+        "backend": "Processor.step on same scheduled RuntimeThread",
+        "top_level_steps": 38,
+        "instruction_count": 46,
+        "c949_trace_complete": true,
+        "c949_instruction_count": 18,
+        "terminal_helper_observed_before_execution": true,
+        "complete": true
+      },
+      "power_calls": [
+        {
+          "label": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+          "nid": "0xC949966C",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "entry": {
+            "user_level": 8,
+            "user_level_provider_raw_result": 4,
+            "caller_attr": "0x00105000",
+            "caller_uid": "0x00000021",
+            "cpu_identity": 304260295,
+            "caller_sp": "0x083bfc80",
+            "caller_gp": "0x0800ebf0",
+            "caller_k1": "0x00100000",
+            "caller_ra": "0x0880403c",
+            "callee_saved": [
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef",
+              "0xdeadbeef"
+            ]
+          },
+          "return": {
+            "result": "0x00000000",
+            "global_before": "0x00000000",
+            "global_after": "0x00000028",
+            "same_cpu": true,
+            "same_thread_uid": true,
+            "sp_preserved": true,
+            "gp_preserved": true,
+            "k1_preserved": true,
+            "continuation": {
+              "expected": "0x0880403c",
+              "actual": "0x0880403c"
+            },
+            "callee_saved_preserved": true
+          }
+        }
+      ],
+      "provider_order": [
+        "C949966C",
+        "F6427665",
+        "BA566CD0"
+      ]
+    },
+    {
+      "label": "root-negative-target",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-negative-target\\receipt.json",
+        "sha256": "5269a26cae57a1145cbda682d0fb5c3edb62aeafae7e7c9db8e36e8e867d54a2"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-negative-target\\reference.json",
+        "sha256": "ea33a98125d061d8a81557d9c5e25f50d8e917cf5beee898d1b7518243a4156d"
+      },
+      "contract_matched": false,
+      "expected_negative_matched": true,
+      "java_return_code": 2,
+      "generated_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "compiled_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "execution": {
+        "backend": "Processor.step on same scheduled RuntimeThread",
+        "top_level_steps": 0,
+        "instruction_count": 0,
+        "c949_trace_complete": false,
+        "c949_instruction_count": 0,
+        "terminal_helper_observed_before_execution": false,
+        "complete": false
+      },
+      "power_calls": [],
+      "provider_order": []
+    },
+    {
+      "label": "root-negative-helper",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-negative-helper\\receipt.json",
+        "sha256": "afce51eb186b7ae596336990d783fffbb84f1541e226be65c75370b1ea3a9b30"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-negative-helper\\reference.json",
+        "sha256": "dd7942fe9353f6f11b96155290efab869b40e3d8bbff9ef263e087f53c3495c8"
+      },
+      "contract_matched": false,
+      "expected_negative_matched": true,
+      "java_return_code": 2,
+      "generated_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "compiled_fixture_sha256": "4d9e14308dd4c7a93016559d418d7054b4e7cf9f98cc1809d20733be7fed7b91",
+      "execution": {
+        "backend": "Processor.step on same scheduled RuntimeThread",
+        "top_level_steps": 0,
+        "instruction_count": 0,
+        "c949_trace_complete": false,
+        "c949_instruction_count": 0,
+        "terminal_helper_observed_before_execution": false,
+        "complete": false
+      },
+      "power_calls": [],
+      "provider_order": []
+    },
+    {
+      "label": "root-default-registration",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-default-registration\\receipt.json",
+        "sha256": "d34d78845990290159e7f009bd4ce96da9f8126f2f13a0ae6494ad4515c55d4d"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-default-registration\\reference.json",
+        "sha256": "ff48758a7c04729bce0a9890bc5fdb6cb975cc05215e243223d1696d27a8e67b"
+      },
+      "contract_matched": true,
+      "expected_negative_matched": null,
+      "java_return_code": 0,
+      "generated_fixture_sha256": "eca1971dc13e4961a983b24bdd5d37b87f9c015b0bab5039aa6d92790e42e240",
+      "compiled_fixture_sha256": "eca1971dc13e4961a983b24bdd5d37b87f9c015b0bab5039aa6d92790e42e240",
+      "execution": null,
+      "power_calls": null,
+      "provider_order": null
+    }
+  ],
+  "native_pairs": [
+    {
+      "label": "root-final-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\receipt.json",
+        "sha256": "f95900a73fa52dfb0a28901f58f456bc11a775787e3b0c5cecd96a0098b205ba"
+      },
+      "family": "power-wakeup",
+      "family_build_sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b",
+      "family_header_sha256": "2440a73def0c1df2112ebf082c80a3291bac3d4f12f98f09840c320ad643a815",
+      "variants": [
+        {
+          "variant": "positive",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\positive\\report.json",
+            "sha256": "abecd2cce8b1804da4d642fc4fa4b30940ef70be3ae446e19c4c3362ed46b751"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\positive\\comparison.json",
+            "sha256": "71d44d513b2d0eea35ff8c72451107c5e0ffba397da2847915ac3e88457046fc"
+          },
+          "accepted": true,
+          "differences": []
+        },
+        {
+          "variant": "wrong-return",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\wrong-return\\report.json",
+            "sha256": "30c480ec53d85e05e2ce58c111b6ebf460e3c97374a3f46206ade030780e359a"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\wrong-return\\comparison.json",
+            "sha256": "003561dcf4c353c47728ccc54216d5ffd4e8049ff9cf94103e6d909150532def"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": "0x00000000",
+              "field": "result",
+              "observed": "0x00000001"
+            }
+          ]
+        },
+        {
+          "variant": "omitted-store",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\omitted-store\\report.json",
+            "sha256": "9972833b9c647869f0e0ad3764cfec1dfa052eff59100ee1bc5172aa4f5f3884"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-01\\omitted-store\\comparison.json",
+            "sha256": "316d602101644e1d33daf100add4586b554ed6b0a873fc2b5962e0b7ce08c7bc"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": true,
+              "field": "wakeup_state_after.valid",
+              "observed": false
+            },
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": "0x00000028",
+              "field": "wakeup_state_after.value",
+              "observed": null
+            },
+            {
+              "case": "report",
+              "expected": true,
+              "field": "final_wakeup_state.valid",
+              "observed": false
+            },
+            {
+              "case": "report",
+              "expected": "0x00000028",
+              "field": "final_wakeup_state.value",
+              "observed": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "root-final-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\receipt.json",
+        "sha256": "3197203fcb1f27e39b852dc49a8e7ff683c109558e0723f4be887eb65a802c96"
+      },
+      "family": "power-wakeup",
+      "family_build_sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b",
+      "family_header_sha256": "2440a73def0c1df2112ebf082c80a3291bac3d4f12f98f09840c320ad643a815",
+      "variants": [
+        {
+          "variant": "positive",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\positive\\report.json",
+            "sha256": "abecd2cce8b1804da4d642fc4fa4b30940ef70be3ae446e19c4c3362ed46b751"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\positive\\comparison.json",
+            "sha256": "71d44d513b2d0eea35ff8c72451107c5e0ffba397da2847915ac3e88457046fc"
+          },
+          "accepted": true,
+          "differences": []
+        },
+        {
+          "variant": "wrong-return",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\wrong-return\\report.json",
+            "sha256": "30c480ec53d85e05e2ce58c111b6ebf460e3c97374a3f46206ade030780e359a"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\wrong-return\\comparison.json",
+            "sha256": "003561dcf4c353c47728ccc54216d5ffd4e8049ff9cf94103e6d909150532def"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": "0x00000000",
+              "field": "result",
+              "observed": "0x00000001"
+            }
+          ]
+        },
+        {
+          "variant": "omitted-store",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\omitted-store\\report.json",
+            "sha256": "9972833b9c647869f0e0ad3764cfec1dfa052eff59100ee1bc5172aa4f5f3884"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-final-02\\omitted-store\\comparison.json",
+            "sha256": "316d602101644e1d33daf100add4586b554ed6b0a873fc2b5962e0b7ce08c7bc"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": true,
+              "field": "wakeup_state_after.valid",
+              "observed": false
+            },
+            {
+              "case": "original.sceVshBridge.C949966C.scePower_driver.BA566CD0.args_0x28.v1",
+              "expected": "0x00000028",
+              "field": "wakeup_state_after.value",
+              "observed": null
+            },
+            {
+              "case": "report",
+              "expected": true,
+              "field": "final_wakeup_state.valid",
+              "observed": false
+            },
+            {
+              "case": "report",
+              "expected": "0x00000028",
+              "field": "final_wakeup_state.value",
+              "observed": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "root-default-registration",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\receipt.json",
+        "sha256": "22ddcdad6d60b2cabc0074d90ce0c42028fd68e0bca032bcfaf5f54f8aa6aaef"
+      },
+      "family": "registration",
+      "family_build_sha256": "59579bde7fc83628bec786bf992d324ed909217bebd52443c5903dcd4f3d3c2b",
+      "family_header_sha256": "2440a73def0c1df2112ebf082c80a3291bac3d4f12f98f09840c320ad643a815",
+      "variants": [
+        {
+          "variant": "positive",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\positive\\report.json",
+            "sha256": "bcb68e8c947bb404973e1445a1240504c16042ae351ff92b4f90503db070ef83"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\positive\\comparison.json",
+            "sha256": "71d44d513b2d0eea35ff8c72451107c5e0ffba397da2847915ac3e88457046fc"
+          },
+          "accepted": true,
+          "differences": []
+        },
+        {
+          "variant": "wrong-return",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\wrong-return\\report.json",
+            "sha256": "e9d74bfc87ddd848629a4fae2d17424c91aa82fe9411a9e2ae48b1fbe3976596"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\wrong-return\\comparison.json",
+            "sha256": "436d9f1728712dd2c0b35b6564052595bdb268d62a426ba324e03e3d304f2f3f"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.slot1_callback_0x122",
+              "expected": "0x00000000",
+              "field": "result",
+              "observed": "0x00000001"
+            }
+          ]
+        },
+        {
+          "variant": "omitted-store",
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\omitted-store\\report.json",
+            "sha256": "fb4b8da0f1286d4a529ef3934cdaa4652f705ec0468398eeff87f6c6962be4bb"
+          },
+          "comparison": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-default-registration\\omitted-store\\comparison.json",
+            "sha256": "31c94e718c4492c7113c69f2fe7f0fc4fe13ffde63e90cf139e81544c4df5bab"
+          },
+          "accepted": false,
+          "differences": [
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.slot1_callback_0x122",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "table_after",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            },
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.invalid_slot4_callback_0x124",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "table_before",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            },
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.invalid_slot4_callback_0x124",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "table_after",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            },
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.occupied_slot1_callback_0x123",
+              "expected": "0x80000020",
+              "field": "result",
+              "observed": "0x00000000"
+            },
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.occupied_slot1_callback_0x123",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "table_before",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            },
+            {
+              "case": "original.sceVshBridge.DB7C3D5A.occupied_slot1_callback_0x123",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "table_after",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            },
+            {
+              "case": "report",
+              "expected": [
+                "0x00000000",
+                "0x00000122",
+                "0x00000000",
+                "0x00000000"
+              ],
+              "field": "final_table",
+              "observed": [
+                "0x00000000",
+                "0x00000000",
+                "0x00000000",
+                "0x00000000"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "consumer_runs": [
+    {
+      "label": "root-selected-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-selected-01\\receipt.json",
+        "sha256": "6dce48e169e6617aa97fae89a7e10e34784be886743a773b5fc6c2f62ddce8af"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-selected-01\\run\\report.json",
+        "sha256": "a6b35b7db6996f52674eaf064361511ce3ceb66735ac22d62d88e3b71f2bc87e"
+      },
+      "power_profile": true,
+      "frontier": {
+        "frames": 0,
+        "instruction_fetches": 8871,
+        "active_module": 3,
+        "pc": "0x08843a18",
+        "runtime_stop": "",
+        "kernel_stop": "[native-donor] unsupported import sceVshBridge::0x61001D64",
+        "error": "",
+        "module_results": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ]
+      },
+      "reached_power_calls": [
+        {
+          "pc": "0x08843af8",
+          "library": "sceVshBridge",
+          "nid": "0xc949966c",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "caller_uid": 284,
+          "caller_attr": "0x00104000",
+          "caller_user_level": 8,
+          "caller_sp_in_owned_stack": true,
+          "caller_sp": "0x09fbfd30",
+          "caller_k1": "0x00000000",
+          "caller_gp": "0x08862ba0",
+          "caller_t9": "0x00000000",
+          "caller_ra": "0x08817f88",
+          "result": "0x00000000",
+          "continuation": "0x08817f88",
+          "expected_continuation": "0x08817f88",
+          "returned_to_caller": true,
+          "callee_saved_preserved": true
+        },
+        {
+          "pc": "0x08843a18",
+          "library": "sceVshBridge",
+          "nid": "0x61001d64",
+          "args": [
+            "0x09fbfd00",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "caller_uid": 284,
+          "caller_attr": "0x00104000",
+          "caller_user_level": 8,
+          "caller_sp_in_owned_stack": true,
+          "caller_sp": "0x09fbfd00",
+          "caller_k1": "0x00000000",
+          "caller_gp": "0x08862ba0",
+          "caller_t9": "0x00000000",
+          "caller_ra": "0x088140a0",
+          "outcome": "entered"
+        }
+      ]
+    },
+    {
+      "label": "root-selected-02",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-selected-02\\receipt.json",
+        "sha256": "efa65168b78d21ad236c032d242c9f3036313c3b5ef377e2c72e9a2bf0d77bb2"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-selected-02\\run\\report.json",
+        "sha256": "726fdb5b1aa31771718078327be54c536aa731371a54a627df7e297cdf9ba6c7"
+      },
+      "power_profile": true,
+      "frontier": {
+        "frames": 0,
+        "instruction_fetches": 8871,
+        "active_module": 3,
+        "pc": "0x08843a18",
+        "runtime_stop": "",
+        "kernel_stop": "[native-donor] unsupported import sceVshBridge::0x61001D64",
+        "error": "",
+        "module_results": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ]
+      },
+      "reached_power_calls": [
+        {
+          "pc": "0x08843af8",
+          "library": "sceVshBridge",
+          "nid": "0xc949966c",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "caller_uid": 284,
+          "caller_attr": "0x00104000",
+          "caller_user_level": 8,
+          "caller_sp_in_owned_stack": true,
+          "caller_sp": "0x09fbfd80",
+          "caller_k1": "0x00000000",
+          "caller_gp": "0x08862ba0",
+          "caller_t9": "0x00000000",
+          "caller_ra": "0x08817f88",
+          "result": "0x00000000",
+          "continuation": "0x08817f88",
+          "expected_continuation": "0x08817f88",
+          "returned_to_caller": true,
+          "callee_saved_preserved": true
+        },
+        {
+          "pc": "0x08843a18",
+          "library": "sceVshBridge",
+          "nid": "0x61001d64",
+          "args": [
+            "0x09fbfd50",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "caller_uid": 284,
+          "caller_attr": "0x00104000",
+          "caller_user_level": 8,
+          "caller_sp_in_owned_stack": true,
+          "caller_sp": "0x09fbfd50",
+          "caller_k1": "0x00000000",
+          "caller_gp": "0x08862ba0",
+          "caller_t9": "0x00000000",
+          "caller_ra": "0x088140a0",
+          "outcome": "entered"
+        }
+      ]
+    },
+    {
+      "label": "root-control-01",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-control-01\\receipt.json",
+        "sha256": "630bc341901e611505a0a9272bed24f89d4de8f99b113147fcc85e1b3ea231e6"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-consumer-20261023\\root-control-01\\run\\report.json",
+        "sha256": "42ec3012c3935b1436ad09894d8fd683207cf27e5142fbbeef5ce4d3b16f73b5"
+      },
+      "power_profile": false,
+      "frontier": {
+        "frames": 0,
+        "instruction_fetches": 8857,
+        "active_module": 3,
+        "pc": "0x08843af8",
+        "runtime_stop": "",
+        "kernel_stop": "[native-donor] unsupported import sceVshBridge::0xC949966C",
+        "error": "",
+        "module_results": [
+          "0x00000000",
+          "0x00000000",
+          "0x00000000"
+        ]
+      },
+      "reached_power_calls": [
+        {
+          "pc": "0x08843af8",
+          "library": "sceVshBridge",
+          "nid": "0xc949966c",
+          "args": [
+            "0x00000028",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000",
+            "0x00000000"
+          ],
+          "caller_uid": 284,
+          "caller_attr": "0x00104000",
+          "caller_user_level": 8,
+          "caller_sp_in_owned_stack": true,
+          "caller_sp": "0x09fbfcd0",
+          "caller_k1": "0x00000000",
+          "caller_gp": "0x08862ba0",
+          "caller_t9": "0x00000000",
+          "caller_ra": "0x08817f88",
+          "outcome": "entered"
+        }
+      ]
+    }
+  ],
+  "root_adversarial_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-native-20261023\\root-adversarial-01\\review.json",
+    "sha256": "e60d5cdab0f777aa559cd9f3f645810ed2e3b320020081a2be31fcc860300072"
+  },
+  "root_reference_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-power-wakeup-20261023\\root-adversarial-reference.json",
+    "sha256": "a1a91939a1aeab2929a4bee78ee64df6b37afe8849edf52603d774f40c61c866"
+  },
+  "comparison_controls": {
+    "observation_rejections": 22,
+    "malformed_u32_rejections": 5,
+    "actual_captured_result_and_memory_drive_comparison": true,
+    "linked_wrong_return_and_omitted_store_rejected_twice": true
+  },
+  "consumer_control": "Both selected frontiers agree on the recorded fields; disabled Power control matches prior C949 stop fields. Raw report byte identity is not claimed.",
+  "limitations": [
+    "No original ThreadMan permission/lifetime/delivery, Power04B callback provider, other Power exports, reset/device behavior or whole-prefix qualification.",
+    "No game/GPU/PSP hardware launched for this Power integration; zero native XMB frames.",
+    "Next actual import61001D64 has only an unimplemented success stub in the reference HLE; it remains unsupported pending source/reference qualification.",
+    "Full game playtests remain suspended; cadence, input/audio and product acceptance remain open."
+  ],
+  "license": "Reference wrapper GPL-3.0-or-later; authored native adapter MIT; linked donor/runtime licenses and distribution obligations remain applicable."
+}

@@ -62,13 +62,14 @@
     },
     {
       "id": "REACHED-SYNC",
-      "status": "partial_reached_mutex_registry_rtc_bridge_pairs_matched",
+      "status": "partial_reached_mutex_registry_rtc_bridge_power_pairs_matched",
       "owner": "beads-tud.30.14",
       "acceptance": "Next consumed wait/wake or module-lifecycle family has matched runnable LLE/native outcomes, errors, ownership and event order.",
       "evidence": "LWMUTEX-NATIVE-CONTRACT-20261022.json",
-      "remaining": "Conditional RTC8-call and bridge3-call pairs now match twice. Original ThreadMan metadata/permissions/lifetime/delivery, contention/wake/timeout, reached Power/bridge providers and module/interrupt lifecycle remain open.",
+      "remaining": "Conditional RTC8-call, bridge3-call and reached C949/Power state-write pairs match twice. Original ThreadMan metadata/permissions/lifetime/delivery, contention/wake/timeout, other Power/bridge providers and module/interrupt lifecycle remain open.",
       "additional_evidence": "RTC-REGISTRATION-CONTRACT-20261023.json",
-      "bridge_evidence": "VSH-BRIDGE-NATIVE-CONTRACT-20261023.json"
+      "bridge_evidence": "VSH-BRIDGE-NATIVE-CONTRACT-20261023.json",
+      "power_evidence": "POWER-WAKEUP-CONTRACT-20261023.json"
     },
     {
       "id": "D3D12-CANDIDATE",
@@ -99,9 +100,9 @@
       "owner": "beads-tud.30.15",
       "fresh_runs_required": 3,
       "acceptance": "Actual owned VSH/PAF/common-util and reached providers initialize, render live XMB, accept category navigation, enter an available item and return. No imitation, replay or forced initialization. Reached contracts and XMB performance must pass.",
-      "initializer_milestone": "PAF/common-util/VSH initializers, all six Registry calls and selected RTC/bridge registrations return0; exploratory next C949966C at8857fetches. Bridge-disabled control8833/DB7C3D5A. Whole provider prefix remains unqualified; zero XMB frames.",
+      "initializer_milestone": "Three initializers, six Registry calls and selected RTC/bridge/C949-Power calls return0. Two selected runs reach61001D64 at8871fetches; Power-disabled control8857/C949. Whole prefix unqualified; zero frames.",
       "partial_evidence": "NATIVE-VSH-KERNEL-20261022.json",
-      "latest_frontier_evidence": "VSH-BRIDGE-NATIVE-CONTRACT-20261023.json"
+      "latest_frontier_evidence": "POWER-WAKEUP-CONTRACT-20261023.json"
     },
     {
       "id": "HLE-PERFORMANCE",
@@ -154,7 +155,8 @@
       "docs/reference-results/VSH-BRIDGE-NATIVE-CONTRACT-20261023.json",
       "docs/reference-results/VSH-PROVIDER-CALLERS-20261023.json",
       "docs/reference-results/GE-TEXTURE-BOUNDARY-20261023.json",
-      "docs/reference-results/GE-THROUGH-RECT-GPU-20261023.json"
+      "docs/reference-results/GE-THROUGH-RECT-GPU-20261023.json",
+      "docs/reference-results/POWER-WAKEUP-CONTRACT-20261023.json"
     ],
     "Registry_provider_capsule": "Fourth genuine provider rejected before execution:26 unsupported_syscall_export function errors. Strict syscall/caller boundary remains unadmitted. Runner now exposes actual errors rather than masking them with uncommitted variables. This optional original-provider route does not block a matched native HLE Registry family.",
     "Registry_native_control": "Default Registry derivation remains byte-identical to retained family (kernel.hpp SHA53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3; kernel.cpp SHA8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae). Default control remains8650fetches and stops at Registry Open before a return. Under the separately selected worker-caller candidate, the genuine consumer gets Registry Open=0 and reaches the next unsupported /CONFIG/SYSTEM category import at8657 fetches. Raw reports vary in host time/subsequent arguments; no byte-identical replay claim. This does not qualify original ThreadMan or a rendered/navigable XMB.",
@@ -163,6 +165,7 @@
     "Registry_integer_keys": "Two fresh original/native9-call pairs match metadata/value, shortcapacity80082723, missing8008271d with outputs cleared/preserved as recorded; exact328B windows outside opaque category mapping. Three runtimeinjections caught; originalhelper corruption rejected before providers, seven malformedhostparserinputs rejected. GenuineVSH now passes entire reachedRegistrysequence, stops RTC callbackregistration FB3B18CD at8801fetches; no frame or performance closure.",
     "RTC_callbacks": "Two fresh original/native8-call registration/removal pairs match using declared HLE callback/provider inputs. Actual Kernel dispatcher preserves pending state; three linked handler faults caught. Root20-object build/110checks pass; default derivations unchanged. Original ThreadMan metadata/delivery/lifetime and reached Power/bridge providers remain unqualified. Selected VSH now stops sceVshBridge DB7C3D5A at8833fetches, no XMB frame; retained control8801RTC.",
     "bridge_registration": "Two fresh original/native3-call comparisons match observed returns and actual table witnesses through existing Kernel/Runtime.invoke_import; wrong-return and omitted-store handlers rejected. Per-install bounded state, no new UID authority. Conditional level8 provider premise; permissions/notification/delivery remain open. GenuineVSH next C949966C at8857fetches; control8833/DB7C3D5A; zeroframes.",
-    "texture_boundary_diagnostic": "GE-TEXTURE-BOUNDARY-20261023.json: original .5/6.5 GPU packet still rejects; .25/6.25 and .75/6.75 input-only variants match4096B software frames. Root reproduced all3. No renderer/shader change or production acceptance; exact interpolation/sampling cause remains open."
+    "texture_boundary_diagnostic": "GE-TEXTURE-BOUNDARY-20261023.json: original .5/6.5 GPU packet still rejects; .25/6.25 and .75/6.75 input-only variants match4096B software frames. Root reproduced all3. No renderer/shader change or production acceptance; exact interpolation/sampling cause remains open.",
+    "Power_wakeup": "POWER-WAKEUP-CONTRACT-20261023.json: two original C949/BA instruction-interpreter cases match through native Kernel dispatcher; wrong-return/omitted-store handlers rejected twice. Root verifies actual caller JALR/delay,38steps/46fetches,18C949 words and BA SW delay slot;22observation/5numeric mutations reject. Explicit GetUserLevel raw4/effective8 dependency; no original permission/Power04B/whole-prefix qualification. GenuineVSH next61001D64 at8871fetches, no frame."
   }
 }
