@@ -437,7 +437,11 @@ does not yet qualify a renderer replacement or GPU execution.
    callback creation is an explicit input provider, not original ThreadMan
    qualification; direct Notify/Delete/Check stop as unqualified. The retained
    family remains unchanged. Next batch original callback ownership/lifetime
-   with reached Power and `sceVshBridge::0xDB7C3D5A` providers, using the pinned
+   with reached Power and `sceVshBridge::0xDB7C3D5A` providers. The [bounded original bridge](docs/VSH_BRIDGE_REGISTRATION_RESULTS.md)
+   now runs three slot/error cases with an explicit permission-provider input8;
+   root reproduced the positive and both specific rejection controls. Native
+   matching is in progress; no ThreadMan permission or callback-lifetime pass
+   follows from this reference. Continue using the pinned
    Nakagawa implementation where useful. Compare original callback
    metadata, notifications, delivery and retirement; an authored helper must
    observe its owning thread. Temporary handler-thread execution cannot stand

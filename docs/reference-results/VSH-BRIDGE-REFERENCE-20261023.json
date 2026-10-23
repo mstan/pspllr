@@ -1,0 +1,160 @@
+{
+  "schema": "psprecomp.vshbridge-original-reference-result.v1",
+  "date": "2026-10-23",
+  "tracking": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "bounded-original-export-runnable; matching-native-pair-in-progress",
+  "sources": {
+    "runner": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\vshbridge\\run_reference.py",
+      "sha256": "fa75494491699e4a88cfa2d62b8314ead8818772107b89137ffd19a5e9559d40"
+    },
+    "template": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\pspref\\rtc\\RegistryContractReference.java",
+      "sha256": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9"
+    }
+  },
+  "captures": {
+    "root_positive": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-01\\receipt.json",
+        "sha256": "29249822cd9386b644b2d400fd58b89158c4f3e677e65fb8bfe50ba0685584be"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-01\\reference.json",
+        "sha256": "e89d80e5d5ab7faf2f11a33673cb25c19ee1f56b9deb561667bac0109acfc54e"
+      },
+      "java_return_code": 0,
+      "cli_accepted": true,
+      "contract_matched": true,
+      "expected_negative_matched": null
+    },
+    "root_provider_negative": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-reviewed-deny-01\\receipt.json",
+        "sha256": "78be1f4db6a3feca37cdc43446c4ef9acb4d7b68a84ff929c163eb667845b4e2"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-reviewed-deny-01\\reference.json",
+        "sha256": "e007a34230c70e070c864e215992cab440cb4e6296c3dfceff2c04b6091a248e"
+      },
+      "java_return_code": 2,
+      "cli_accepted": true,
+      "contract_matched": false,
+      "expected_negative_matched": true
+    },
+    "root_helper_negative": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-reviewed-helper-01\\receipt.json",
+        "sha256": "e4d16ee4372eb5429d231255647168c2eecaaf4ebe547ed5c7ed1dd34c9dc567"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-reviewed-helper-01\\reference.json",
+        "sha256": "434ccc0fec1464a832ee95b258c417ffde49b2556ee6175a438a8448f0af7d69"
+      },
+      "java_return_code": 2,
+      "cli_accepted": true,
+      "contract_matched": false,
+      "expected_negative_matched": true
+    },
+    "worker_positive": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-02\\receipt.json",
+        "sha256": "b419235b45934986832b421a6a070ac943cbe3ef67427552b1dc2ff42dd9cdfb"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\root-receipt-bound-02\\reference.json",
+        "sha256": "05556f9f78f2dd3aa7b9bbb29b9f577fc67a0d944c4a971cbd8f104917fd576f"
+      },
+      "java_return_code": 0,
+      "cli_accepted": true,
+      "contract_matched": true,
+      "expected_negative_matched": null
+    },
+    "worker_provider_negative": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\worker-level8-deny-suspend-final-02\\receipt.json",
+        "sha256": "0ea54484976026740b4b4ce083c942bfec912973c857c98fb79be53df187fe5f"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\worker-level8-deny-suspend-final-02\\reference.json",
+        "sha256": "47a93126d75b246b18d4dd90a6f4834f4102f61928e55582fe3052986c57029f"
+      },
+      "java_return_code": 2,
+      "cli_accepted": true,
+      "contract_matched": false,
+      "expected_negative_matched": true
+    },
+    "worker_helper_negative": {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\worker-level8-helper-negative-final-02\\receipt.json",
+        "sha256": "7c0a85400451e53967c58dc3f95d45383bc97f94365c25cf599ee60f7c1b6c54"
+      },
+      "report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\vshbridge-reference-20261023\\worker-level8-helper-negative-final-02\\reference.json",
+        "sha256": "a4c3cb6496ea91c9e0d6a63da2ec8acc00084f6d736a8a59f0d6a60715449577"
+      },
+      "java_return_code": 2,
+      "cli_accepted": true,
+      "contract_matched": false,
+      "expected_negative_matched": true
+    }
+  },
+  "scope": {
+    "original_export_instructions": true,
+    "source_pinned_hle_dependencies": true,
+    "original_threadman_permissions": false,
+    "callback_identity_or_delivery": false,
+    "module_start_executed": false,
+    "native_admission": false,
+    "psp_hardware_used": false,
+    "product_gate_closed": false
+  },
+  "original_prx": {
+    "sha256": "19e0b1c563adf1a691065c9643bcd533f834eba11c140dadf168610268c03788",
+    "module": "sceVshBridge_Driver",
+    "export_library": "sceVshBridge",
+    "nid": "0xDB7C3D5A",
+    "module_text_relative_entry": "0xE30",
+    "module_file_relative_entry": "0xED0"
+  },
+  "observations": {
+    "input_permission_provider_value": 8,
+    "raw_pinned_hle_provider_value": 4,
+    "requested_worker_attr": "0x00104000",
+    "observed_hle_worker_attr": "0x00105000",
+    "original_instruction_counts": [
+      40,
+      22,
+      38
+    ],
+    "initial_table": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "final_table": [
+      0,
+      290,
+      0,
+      0
+    ],
+    "results": [
+      "0x00000000",
+      "0x80000102",
+      "0x80000020"
+    ]
+  },
+  "limitations": [
+    "Permission8 is an explicitly supplied HLE dependency input before the original bridge branch, not original ThreadMan qualification.",
+    "Initial table is observed loader-provided BSS zero, never fixture-seeded; module_start and subsequent event/delivery mechanisms are not exercised.",
+    "Opaque callback tokens are stored without callback object/type/lifetime qualification.",
+    "Native VSH still stops at this import after8833fetches/zero frames until a matching adapter is admitted.",
+    "Full game playtests remain suspended; work without PSP hardware."
+  ],
+  "negative_source_note": "Expected-negative captures precede only a wrapper receipt self-hash field addition; all six captures use byte-identical generated Java fixture source. Two latest positives self-bind the current wrapper.",
+  "two_final_positive_captures_by_root": true
+}
