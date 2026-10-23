@@ -1,0 +1,571 @@
+{
+  "schema": "psprecomp.ge.native-packet-qualification.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.13",
+    "beads-tud.30.16",
+    "beads-tud.30.17"
+  ],
+  "status": "bounded_software_packet_matches_kernel_gain_product_gates_open",
+  "reference_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-contract-20261022\\root-review-02\\receipt.json",
+    "sha256": "863591831085e49f406079e3547c215186d2153f2bc41095bcbad30fde2c2145"
+  },
+  "original_native_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-root-review-02\\receipt.json",
+    "sha256": "ed60a4eb6499a44c1fa3be7931d48cdd548f8271438e14e1d1afb94331def793"
+  },
+  "candidate_native_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-renderer-root-review-01\\receipt.json",
+    "sha256": "9cc9db3bc4ae794ab0d4573cca6efbb4fa74e49b2b315fd7918051acb748ebc4"
+  },
+  "reference_scope": {
+    "backend": "actual donor rt_ge + original rt_gesoft portable renderer",
+    "callback_limit": "Reference observes FINISH/SYNC boundaries but suppresses callback bodies; donor HLE packet path does not register or invoke those callback lifetimes.",
+    "callbacks_qualified": false,
+    "command_order_limit": "Linear no-branch packets are compared word-for-word (except the allocator-dependent VADDR operand); native executed opcode counts, FINISH/END, list-end flush, HLE return, thread exit and post-return memory capture establish completion order.",
+    "dispatcher": "actual donor rt_hle sceGeListEnQueue handler",
+    "firmware_booted": false,
+    "gpu_initialized": false,
+    "kernel_domain": "actual donor k_alloc, k_thread_create/start, scheduler, UID and fiber",
+    "reference_queue_boundary": "The recorded external fixture directly constructs a graphics list and submits it to its software executor; this comparison qualifies packet execution only, not PSP GE UID/queue API ownership.",
+    "rt_ge_threads": 1
+  },
+  "donor": {
+    "image_sha256": "32edfaf9a10cd3e8a03eb2bc7b47db6f9f267afe9b2528653d3855aed0741eeb",
+    "owned_elf_sha256": "7498bed2471b920040108077a0141c7dd3126c0d1c98c3b529e3d274ea89d9a2",
+    "pin": "ef886b037bf936921835f563e03008dea87dfa3e",
+    "prepared_identity": {
+      "adaptation_receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\adaptation-01\\receipt.json",
+      "adaptation_receipt_sha256": "5f0563f633b43bb619e679e3affae884610c7786765843dd0a79972393674854",
+      "head": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "rt_hle_sha256": "dc5df5b54f9a153d08d28f1df938c7c73f142cd305068af2122c86ca5e1edd0e",
+      "rt_main_sha256": "f0b658e6d5db4e9b2187127a05255991dfa72db4a8a8ada4a90aae43ceae502e",
+      "rt_thread_sha256": "625c07ffc4ea1a19fa2cd2cefcff1e7927691aa171901879288c5f797f286603"
+    },
+    "profile_game_id": "UCUS98653",
+    "profile_receipt": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\profile-correct-01\\receipt.json",
+    "profile_receipt_sha256": "ef614dbd517969f12da4d426ff714e7e40eff3676083a1eed5edb419942b80e3",
+    "source_hashes": {
+      "runtime/rt_core.c": "da50f2af54ec160311c4b1f33f255f391dd019f0e1bab8a20476a88725200e0b",
+      "runtime/rt_ge.c": "a1d57e5fc422134be92f50444c8b3b496c7895640df5764c136182d56a9abe1c",
+      "runtime/rt_gesoft.c": "287a93191645a9ac90fdba2ba6bcf8741742298c025cd94272cbb242692606ff",
+      "runtime/rt_main.c": "f0b658e6d5db4e9b2187127a05255991dfa72db4a8a8ada4a90aae43ceae502e"
+    }
+  },
+  "reference": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-contract-20261022\\root-review-02\\receipt.json",
+    "reference_archive_sha256": "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955340b4cf19a98462297",
+    "reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_runtime_jar_sha256": "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d",
+    "sha256": "863591831085e49f406079e3547c215186d2153f2bc41095bcbad30fde2c2145"
+  },
+  "stride_contract_reference": {
+    "commit": "6ef2b21dc440ef8d4125f000301faaa2a470975e",
+    "debug_preconditions": "srcw and destw are >8, <=1024, and divisible by 8",
+    "project": "PSPSDK",
+    "source_file": "src/gu/sceGuCopyImage.c",
+    "source_url": "https://github.com/pspdev/pspsdk/blob/6ef2b21dc440ef8d4125f000301faaa2a470975e/src/gu/sceGuCopyImage.c",
+    "use_limit": "Open-source SDK argument contract only; not Sony SDK or hardware proof"
+  },
+  "baseline_cases": {
+    "clear-sprite": {
+      "callbacks_qualified": false,
+      "case": "clear-sprite",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "contract",
+      "matched": true,
+      "native_changed_pixels": 36,
+      "native_commands_in_order": 17,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x01": 1,
+        "0x04": 1,
+        "0x0C": 1,
+        "0x0F": 1,
+        "0x10": 1,
+        "0x12": 1,
+        "0x42": 1,
+        "0x43": 1,
+        "0x45": 1,
+        "0x46": 1,
+        "0x9C": 1,
+        "0x9D": 1,
+        "0xD2": 1,
+        "0xD3": 2,
+        "0xD4": 1,
+        "0xD5": 1
+      },
+      "native_memory_bytes": 4096,
+      "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+      "reference_commands": 17,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "sprite": {
+      "callbacks_qualified": false,
+      "case": "sprite",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "contract",
+      "matched": true,
+      "native_changed_pixels": 36,
+      "native_commands_in_order": 15,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x01": 1,
+        "0x04": 1,
+        "0x0C": 1,
+        "0x0F": 1,
+        "0x10": 1,
+        "0x12": 1,
+        "0x42": 1,
+        "0x43": 1,
+        "0x45": 1,
+        "0x46": 1,
+        "0x9C": 1,
+        "0x9D": 1,
+        "0xD2": 1,
+        "0xD4": 1,
+        "0xD5": 1
+      },
+      "native_memory_bytes": 4096,
+      "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+      "reference_commands": 15,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "transfer": {
+      "callbacks_qualified": false,
+      "case": "transfer",
+      "differences": [
+        {
+          "expected": [
+            305419896,
+            2596069104,
+            253635900,
+            2780219352
+          ],
+          "field": "transfer_destination_words",
+          "observed": [
+            305419896,
+            2596069104,
+            2779096485,
+            2779096485
+          ]
+        },
+        {
+          "expected": 4,
+          "field": "changed_pixels",
+          "observed": 2
+        }
+      ],
+      "eligible_for_contract": false,
+      "fixture_class": "unsupported-differential-only",
+      "matched": false,
+      "native_changed_pixels": 2,
+      "native_commands_in_order": 8,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x0C": 1,
+        "0x0F": 1,
+        "0xB2": 1,
+        "0xB3": 1,
+        "0xB4": 1,
+        "0xB5": 1,
+        "0xEA": 1,
+        "0xEE": 1
+      },
+      "native_memory_bytes": 16,
+      "native_memory_sha256": "c723345a7b0a2fd8f9875089a0d35ac5c3b547cee7ad41115099e34c4aa19d97",
+      "reference_commands": 8,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "transfer-stride16": {
+      "callbacks_qualified": false,
+      "case": "transfer-stride16",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "sdk-contract-valid",
+      "matched": true,
+      "native_changed_pixels": 4,
+      "native_commands_in_order": 8,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x0C": 1,
+        "0x0F": 1,
+        "0xB2": 1,
+        "0xB3": 1,
+        "0xB4": 1,
+        "0xB5": 1,
+        "0xEA": 1,
+        "0xEE": 1
+      },
+      "native_memory_bytes": 128,
+      "native_memory_sha256": "fba3d210648836d37895dc979e546d9683e4a6edf6e3b02006e7b107272fd950",
+      "reference_commands": 8,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    }
+  },
+  "candidate_cases": {
+    "clear-sprite": {
+      "callbacks_qualified": false,
+      "case": "clear-sprite",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "contract",
+      "matched": true,
+      "native_changed_pixels": 36,
+      "native_commands_in_order": 17,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x01": 1,
+        "0x04": 1,
+        "0x0C": 1,
+        "0x0F": 1,
+        "0x10": 1,
+        "0x12": 1,
+        "0x42": 1,
+        "0x43": 1,
+        "0x45": 1,
+        "0x46": 1,
+        "0x9C": 1,
+        "0x9D": 1,
+        "0xD2": 1,
+        "0xD3": 2,
+        "0xD4": 1,
+        "0xD5": 1
+      },
+      "native_memory_bytes": 4096,
+      "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+      "reference_commands": 17,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "sprite": {
+      "callbacks_qualified": false,
+      "case": "sprite",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "contract",
+      "matched": true,
+      "native_changed_pixels": 36,
+      "native_commands_in_order": 15,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x01": 1,
+        "0x04": 1,
+        "0x0C": 1,
+        "0x0F": 1,
+        "0x10": 1,
+        "0x12": 1,
+        "0x42": 1,
+        "0x43": 1,
+        "0x45": 1,
+        "0x46": 1,
+        "0x9C": 1,
+        "0x9D": 1,
+        "0xD2": 1,
+        "0xD4": 1,
+        "0xD5": 1
+      },
+      "native_memory_bytes": 4096,
+      "native_memory_sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+      "reference_commands": 15,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "transfer": {
+      "callbacks_qualified": false,
+      "case": "transfer",
+      "differences": [
+        {
+          "expected": [
+            305419896,
+            2596069104,
+            253635900,
+            2780219352
+          ],
+          "field": "transfer_destination_words",
+          "observed": [
+            305419896,
+            2596069104,
+            2779096485,
+            2779096485
+          ]
+        },
+        {
+          "expected": 4,
+          "field": "changed_pixels",
+          "observed": 2
+        }
+      ],
+      "eligible_for_contract": false,
+      "fixture_class": "unsupported-differential-only",
+      "matched": false,
+      "native_changed_pixels": 2,
+      "native_commands_in_order": 8,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x0C": 1,
+        "0x0F": 1,
+        "0xB2": 1,
+        "0xB3": 1,
+        "0xB4": 1,
+        "0xB5": 1,
+        "0xEA": 1,
+        "0xEE": 1
+      },
+      "native_memory_bytes": 16,
+      "native_memory_sha256": "c723345a7b0a2fd8f9875089a0d35ac5c3b547cee7ad41115099e34c4aa19d97",
+      "reference_commands": 8,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    },
+    "transfer-stride16": {
+      "callbacks_qualified": false,
+      "case": "transfer-stride16",
+      "differences": [],
+      "eligible_for_contract": true,
+      "fixture_class": "sdk-contract-valid",
+      "matched": true,
+      "native_changed_pixels": 4,
+      "native_commands_in_order": 8,
+      "native_completion_order": [
+        "kernel_thread_enter",
+        "rt_hle_ge_list_enqueue_enter",
+        "rt_hle_ge_list_enqueue_return_after_rt_ge_run_and_list_end_flush",
+        "kernel_thread_dormant_after_scheduler",
+        "guest_memory_snapshot"
+      ],
+      "native_executed_command_counts": {
+        "0x0C": 1,
+        "0x0F": 1,
+        "0xB2": 1,
+        "0xB3": 1,
+        "0xB4": 1,
+        "0xB5": 1,
+        "0xEA": 1,
+        "0xEE": 1
+      },
+      "native_memory_bytes": 128,
+      "native_memory_sha256": "fba3d210648836d37895dc979e546d9683e4a6edf6e3b02006e7b107272fd950",
+      "reference_commands": 8,
+      "reference_status": {
+        "done": true,
+        "ended": true,
+        "finished": true,
+        "status": 0
+      },
+      "schema": "psprecomp.gow.ge-contract-comparison.v1"
+    }
+  },
+  "candidate_renderer_selection": {
+    "candidate_receipt": {
+      "candidate_executable": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\gow-renderer-candidate.exe",
+      "candidate_executable_sha256": "aafc9e5075f624695679a6f99ac54e2ef90fa899a5f0c6a719cc7e290af86f81",
+      "candidate_object": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\production\\rt_gesoft.obj",
+      "candidate_object_sha256": "970d8d2bd67be9e73964cff9ff173dcb665abc00517a7e1d170bd3aeca49aef2",
+      "candidate_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\production\\rt_gesoft.c",
+      "candidate_source_sha256": "1a08b0a419d3a495e4393358c4c1bd1afde48e5e0431378abeac6d2e19ebf5b8",
+      "corpus": {
+        "candidate_raw_path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\corpus-candidate.bin",
+        "candidate_reference_exact": true,
+        "candidate_reference_raw_sha256": "11a5f892c8f35bdc93edf13a2490b7157ed08974d975962a3bb5074662b286c6",
+        "cases": 1344,
+        "fastpath_hits": 897,
+        "mutant_raw_path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\corpus-mutant.bin",
+        "mutant_raw_sha256": "45c0fb08f50cc2e6331993d8eb083eaf13ef9420b5446c931860ee0170124234",
+        "reference_raw_path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\corpus-reference.bin",
+        "wrong_write_detected": true
+      },
+      "donor_commit": "ef886b037bf936921835f563e03008dea87dfa3e",
+      "receipt_path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\receipt.json",
+      "receipt_sha256": "2c8a3aaa27a11fc0f63aa5d762226348b1ad58987c718d7c9189dd75c445becd",
+      "source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\runtime\\rt_gesoft.c",
+      "source_sha256": "287a93191645a9ac90fdba2ba6bcf8741742298c025cd94272cbb242692606ff"
+    },
+    "mode": "validated-candidate",
+    "native_packet_fastpath_hit_count": null,
+    "native_packet_fastpath_hit_limit": "The packet adapter records exact memory results but does not expose the renderer's internal simple-path hit counter.",
+    "portable_default_path_unchanged": true,
+    "portable_default_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\runtime\\rt_gesoft.c",
+    "portable_default_source_sha256": "287a93191645a9ac90fdba2ba6bcf8741742298c025cd94272cbb242692606ff",
+    "selected_object": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-renderer-root-review-01\\rt_gesoft.obj",
+    "selected_object_sha256": "e02cd31176d40d0e9852a18335d6933356c36989f991a123e68860cb0f808666",
+    "selected_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\production\\rt_gesoft.c",
+    "selected_source_sha256": "1a08b0a419d3a495e4393358c4c1bd1afde48e5e0431378abeac6d2e19ebf5b8"
+  },
+  "comparison_negative": {
+    "bad_write_caught": true,
+    "baseline_vs_negative_changed_bytes": 1,
+    "mutation": "derived original rt_gesoft put_pixel path flips bit 0 of the first actual framebuffer write after write_fb",
+    "native_run_passed_structurally": true,
+    "reference_match": false,
+    "schema": "psprecomp.gow.ge-contract-negative.v1",
+    "source_anchor": "write_fb(rs, fp, nc, raw_old, R.wmask);",
+    "xor_values": [
+      1
+    ]
+  },
+  "candidate_run_comparison_negative": {
+    "bad_write_caught": true,
+    "baseline_vs_negative_changed_bytes": 1,
+    "mutation": "derived original rt_gesoft put_pixel path flips bit 0 of the first actual framebuffer write after write_fb",
+    "native_run_passed_structurally": true,
+    "purpose": "negative comparison smoke on the original donor generic path; candidate-specific wrong-write detection is verified by the candidate receipt corpus",
+    "reference_match": false,
+    "renderer_source": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\ge-contract-native-renderer-root-review-01\\rt_gesoft_ge_contract_bad_write.c",
+    "renderer_source_sha256": "66bbbbf538e75660b222e6c09e59aed7d311fb3f39a6e91eadb55f3ecb182b51",
+    "schema": "psprecomp.gow.ge-contract-negative.v1",
+    "source_anchor": "write_fb(rs, fp, nc, raw_old, R.wmask);",
+    "uses_optional_candidate_source": false,
+    "xor_values": [
+      1
+    ]
+  },
+  "pixel_candidate": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\receipt.json",
+      "sha256": "2c8a3aaa27a11fc0f63aa5d762226348b1ad58987c718d7c9189dd75c445becd"
+    },
+    "retained_generic_body_unchanged_except_symbol": true,
+    "exact_cases": 1344,
+    "fastpath_cases": 897,
+    "reference_candidate_raw_sha256": "11a5f892c8f35bdc93edf13a2490b7157ed08974d975962a3bb5074662b286c6",
+    "wrong_write_detected": true,
+    "candidate_whole_game_executable_sha256": "aafc9e5075f624695679a6f99ac54e2ef90fa899a5f0c6a719cc7e290af86f81",
+    "whole_game_executable_built_but_not_launched": true,
+    "scope": "The actual preserved pixel routine and specialization match on synthetic bytes; actual list processing matches three bounded packet cases. No complete GE equivalence claim."
+  },
+  "kernel_benchmark": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\renderer-closure-root-review-01\\benchmark\\receipt.json",
+      "sha256": "66dfb26bafa9a2c02f0ea75bc7ad33185722a3630659c28275892a619c767d08"
+    },
+    "thread_count": 1,
+    "host": {
+      "logical_cpu_count": 16,
+      "machine": "AMD64",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "processor": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+      "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]"
+    },
+    "compiler": {
+      "path": "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Tools\\MSVC\\14.41.34120\\bin\\HostX64\\x64\\cl.exe",
+      "sha256": "5a85e24e8545c3cc58f8961020a546838acf8f78ed7a3342472836130016f77b"
+    },
+    "median_candidate_speedup": 1.1025892635062065,
+    "paired_candidate_speedup": [
+      1.1018707371664533,
+      1.1568019564589682,
+      1.1808515923359184,
+      1.0744919801953454,
+      1.1599950500044558
+    ],
+    "candidate_faster_pairs": 5,
+    "samples_per_variant": 5,
+    "measured_time_ns_by_variant": {
+      "candidate": 755766900,
+      "reference": 757307600
+    },
+    "estimated_eligible_route_pixel_area_percent": 31.4,
+    "same_workload_fnv1a64": "c280d4d817d95cae",
+    "same_result_fnv1a64": "5bd1e1bab91bac81",
+    "parameter_limits": "state profile records only whether write mask differs from default, not raw GE masks; stencil compare/reference/operations and depth-range settings use fixed representative values, and depth contents use a synthetic deterministic gradient",
+    "decision": "kernel gain measured; no whole-frame claim",
+    "scope_limit": "CPU-only isolated pixel-kernel microbenchmark, not measured game frame time, not GPU, not a claim of whole-frame speedup; route area is an estimate over the profiled route state mix."
+  },
+  "limits": [
+    "Reference interprets GE packets using an external software renderer; no PSP hardware capture.",
+    "Reference constructs lists directly and suppresses callback bodies; UID queue API ownership/callback lifetime equivalence unqualified.",
+    "Only linear synthetic sprite/clear/stride16 packets qualified; stride2 is diagnostic-only and remains a mismatch.",
+    "No GPU, game route, full XMB or original-cadence performance qualification.",
+    "No game launch during these changes; working original renderer and MIT player retained."
+  ],
+  "reproduction": [
+    "tools/pspref/ge/README.md",
+    "tools/gow_native/ge_contract_README.md",
+    "tools/gow_native/README.md"
+  ]
+}

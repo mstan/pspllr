@@ -362,7 +362,7 @@
     "interrupt masking and deferred delivery",
     "other previously implemented donor imports need reached comparisons",
     "renderer, input, media and original-cadence performance",
-    "Reached native VSH-created thread reports K1=0; observed original live registry caller K1=0x00100000. Thread-start/inheritance ABI must be qualified; no seed copied merely to advance."
+    "Reached native VSH-created thread reports K1=0; original live registry kernel-export entry reports K1=0x00100000 at a different boundary. Syscall entry can change K1, so this alone does not establish a thread-start/inheritance defect. Qualify the matching caller/syscall boundary; no seed copied merely to advance."
   ],
   "review_followup": {
     "scope": "compiler setter limited to the sole compared input 0x00030306; loader/direct-export caller scope corrected; private registry caller ABI captured without inventing a seed",

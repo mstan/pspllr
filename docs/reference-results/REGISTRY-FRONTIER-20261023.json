@@ -1,0 +1,86 @@
+{
+  "schema": "psprecomp.registry.bounded-frontier.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "original_initializer_completed_open_unqualified_at_scheduler_handoff",
+  "raw_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\vsh-registry-20261022\\handoff-safe-root-review-01\\receipt.json",
+    "sha256": "f6ecaff829428203cc005057c269ad7b2c30bd510ebacf52024de82c1be1108d"
+  },
+  "raw_report_sha256": "62c4c86f6fc1c40adb45b75d21e7547d8f819b5dc337c4226cd049f07ac52756",
+  "reference": {
+    "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "runtime_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "owned_registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff"
+  },
+  "execution": "Original owned Registry PRX instructions interpreted; exact loaded import stubs explicitly bridge to pinned HLE dependencies; one provider memory, ThreadMan mutex/VPL UID and file domain. No tested sceReg HLE substitution.",
+  "synthetic_setup": "Loader relocation and exports; a real HLE-created/started/scheduled PSP child, synthetic reached RegParam and caller frame. No full firmware boot or XMB execution.",
+  "initializer": {
+    "case": "original.module_start",
+    "entry": "0x08000100",
+    "args": [],
+    "result": "0x00000000",
+    "instructions": 106,
+    "pages": {
+      "0x08000000": 54,
+      "0x08006000": 52
+    }
+  },
+  "scheduler_handoff": {
+    "case": "bridge_scheduler_handoff",
+    "method": "sceIoOpen",
+    "nid": "0x109f50bc",
+    "caller_thread_uid": "0x00000017",
+    "current_thread_uid": "0x00000015",
+    "caller_cpu_identity": 2015802590,
+    "current_cpu_identity": 429898042,
+    "cpu_object_switched": true,
+    "thread_switched": true,
+    "provider_result": "0x00000003",
+    "provider_exit_cpu": {
+      "pc": "0x08802014",
+      "npc": "0x08802014",
+      "ra": "0x080000a0",
+      "sp": "0x083ffd60",
+      "gp": "0x0800f000",
+      "k1": "0x00100000"
+    },
+    "provider_exit_thread": {
+      "uid": "0x00000015",
+      "status": "0x00000001",
+      "status_name": "PSP_THREAD_RUNNING"
+    },
+    "reason": "pinned HLE provider switched execution context at sceIoOpen (caller UID 0x00000017, current UID 0x00000015, CPU object changed true)"
+  },
+  "registry_operation": {
+    "case": "registry_operation_summary",
+    "module_start_result": "0x00000000",
+    "open_result": null,
+    "handle": null,
+    "close_result": null,
+    "registry_mutex_uid": "0x00000019",
+    "registered_import_cleanup_result": null,
+    "cleanup_skipped_reason": "cleanup skipped because fixture caller UID 0x00000017 is not current (current UID 0x00000015, CPU object changed true)",
+    "buffers_restored": false,
+    "buffer_restore_skipped_reason": "stack buffer restore skipped because fixture caller UID 0x00000017 is not current (current UID 0x00000015, CPU object changed true)",
+    "operation_failure": "jpcsp.trace.RegistrySubsystemReference$SchedulerHandoffException: pinned HLE provider switched execution context at sceIoOpen (caller UID 0x00000017, current UID 0x00000015, CPU object changed true)"
+  },
+  "validation": {
+    "compiler_and_serializer_smoke_passed": true,
+    "runner_exit": 2,
+    "elapsed_seconds": 2.437,
+    "root_asserted_no_delete_mutex_provider_call_after_handoff": true,
+    "root_asserted_open_close_cleanup_null": true
+  },
+  "review_correction": "Earlier subsystem-run-07 was rejected: fixture unconditionally wrote continuation/restored snapshot after provider changed thread/CPU object. Current scaffold detects handoff before those writes; no wrong-thread cleanup or buffer restore.",
+  "limits": [
+    "No Registry Open/Close return or handle contract is established.",
+    "HLE provider fd3 is not a Registry API result.",
+    "Original ThreadMan, provider equivalence, whole kernel, XMB rendering/input and performance remain unqualified.",
+    "This fixture does not yet integrate scheduler event delivery/resumption; it does not prove such integration impossible."
+  ],
+  "reproduction": "tools/pspref/registry/README.md"
+}

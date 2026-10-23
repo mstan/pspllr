@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 from unittest.mock import mock_open, patch
-from run_route import classify_run, summarize_perf
+from run_route import classify_run, collect_perf, summarize_perf
 
 
 class RouteCompletionTests(unittest.TestCase):
@@ -28,6 +28,11 @@ class RouteCompletionTests(unittest.TestCase):
     def test_nonzero_process_cannot_complete(self):
         self.assertEqual(self.classify('', code=2)[0], 'runtime_error')
 
+    def test_requested_stop_is_not_completion_or_runtime_failure(self):
+        status, _ = classify_run(timed_out=False, return_code=1, reported_frame_count=6000,
+            frame_budget=6000, stdout_text='', stop_reason='requested')
+        self.assertEqual(status, 'stopped_by_request')
+
     def test_measured_virtual_span_is_independent_of_callback_budget(self):
         data = ('virtual_ms,host_frame_ms,ge_ms,present_ms,io_ms,gpu_ms\n'
                 '10,5,2,0,1,0\n1510,20,12,0,0,0\n')
@@ -43,6 +48,20 @@ class RouteCompletionTests(unittest.TestCase):
         data = 'virtual_ms,host_frame_ms,ge_ms,present_ms,io_ms,gpu_ms\n0,nan,0,0,0,0\n'
         with patch.object(Path, 'open', mock_open(read_data=data)), self.assertRaises(ValueError):
             summarize_perf(Path('perf.csv'))
+
+    def test_partial_csv_preserves_final_receipt_with_explicit_failure(self):
+        data = ('virtual_ms,host_frame_ms,ge_ms,present_ms,io_ms,gpu_ms\n'
+                '10,5,2,0,1,0\n11,,')
+        with patch.object(Path, 'is_file', return_value=True), patch.object(Path, 'open', mock_open(read_data=data)):
+            measured = collect_perf(Path('perf.csv'))
+        self.assertEqual(measured['status'], 'invalid_or_incomplete')
+        self.assertFalse(measured['fresh_frame_performance_qualified'])
+        self.assertNotIn('display_callback_count', measured)
+
+    def test_missing_csv_is_explicitly_unqualified(self):
+        with patch.object(Path, 'is_file', return_value=False):
+            self.assertEqual(collect_perf(Path('perf.csv')),
+                {'status': 'missing', 'fresh_frame_performance_qualified': False})
 
 
 if __name__ == '__main__':

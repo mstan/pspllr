@@ -56,6 +56,24 @@ clipped samples; audible quality, caller lifecycle and A/V require validation.
 No Windows GPU run has been attempted while shader-cache storage remains
 unqualified. The software fallback is preserved.
 
+The owner suspended full game playtests after observing excessive CPU usage.
+Source review found that the pinned Windows software renderer defaults to all
+16 logical CPUs on this host. Its idle workers sleep; raster work uses the full
+pool. Future background wrappers explicitly select two GE threads and record
+that budget. This is a resource limit for that pool, not a measured process CPU
+cap or a performance improvement claim. No further game was launched for this
+change.
+
+The 30,000-callback live exploratory route completed and exercised normal input,
+combat, a launch tutorial and death/restart behavior. It does not establish a
+later checkpoint, native save or either required gameplay route. The following
+fresh route was stopped at the owner's request. Its original receipt remains
+`running` because a truncated CSV prevented finalization; the preserved
+`owner-stop.json` records the actual stop. Current runners now finalize requested
+stops and mark truncated performance data explicitly unqualified. Bounded checks
+use real short-lived host children and the interrupted CSV without launching
+the game. See the [host-control receipt](reference-results/GOW-HOST-CONTROL-20261023.json).
+
 The [receipt](reference-results/GOW-EXACT-CANDIDATE-20261022.json) records input,
 source, build, comparison, route and image hashes with explicit limits.
 [Reproduction commands](../tools/gow_native/README.md) retain the bounded

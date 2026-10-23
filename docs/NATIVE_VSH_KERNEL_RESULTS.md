@@ -49,8 +49,13 @@ services, registry/configuration, provider/module lifetime and subsequent
 rendering/input/audio need their reached comparisons. There is no native XMB
 visual/input evidence or performance pass. The reached native registry caller
 currently has K1 zero, whereas an original live registry caller was observed
-with `0x00100000`. Thread-start/inheritance ABI is a reached gap; copying that
-value into a thread without a supported contract would not qualify it. The broader `.30.14` and `.30.15`
+with `0x00100000` at a different kernel-export boundary. That difference alone
+does not establish a thread-start/inheritance defect: syscall entry can change
+K1. The correct caller/syscall boundary remains to be compared; copying a value
+into a thread would not qualify it. The bounded
+[original Registry scaffold](../tools/pspref/registry/README.md) runs its real
+initializer with declared HLE dependencies, then stops at an I/O scheduling
+handoff without claiming an Open/Close result. The broader `.30.14` and `.30.15`
 issues remain open.
 
 The [structured receipt](reference-results/NATIVE-VSH-KERNEL-20261022.json)

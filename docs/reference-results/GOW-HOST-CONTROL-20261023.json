@@ -1,0 +1,74 @@
+{
+  "schema": "psprecomp.gow.host-control-review.v1",
+  "date_utc": "2026-10-23",
+  "owners": [
+    "beads-tud.30.16",
+    "beads-yge2.2"
+  ],
+  "scope": "owned host child lifecycle and explicit software GE resource budget; no game or GPU launch",
+  "donor_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "source_cause": {
+    "file": "runtime/rt_gesoft.c",
+    "sha256": "287a93191645a9ac90fdba2ba6bcf8741742298c025cd94272cbb242692606ff",
+    "windows_start_threads": "defaults to GetSystemInfo logical processor count unless RT_GE_THREADS is set; worker uses condition-variable sleep when idle"
+  },
+  "default_host_budget": {
+    "software_renderer_threads": 2,
+    "host_logical_processors": 16,
+    "scope": "software GE workers including the calling thread; not a process CPU cap",
+    "game_performance_qualified": false
+  },
+  "selected_environment": {
+    "RT_GE_THREADS": "2"
+  },
+  "validation": {
+    "command": [
+      "C:\\Users\\Matthew\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+      "-X",
+      "utf8",
+      "-m",
+      "unittest",
+      "test_run_route",
+      "test_runner_control",
+      "test_sysmem_contract"
+    ],
+    "cwd": "tools/gow_native",
+    "returncode": 0,
+    "unit_tests_passed": 22,
+    "stderr_sha256": "f69cb41c7b232aa44c4f0efd4d7e8c9183153fc7dda37c9dbde7846cf9d7448c",
+    "meaningful_cases": [
+      "normal owned-child exit",
+      "requested stop reaps owned child and leaves unrelated child alive despite a forged receipt PID",
+      "stale token ignored",
+      "malformed stop ignored; deadline reaps child",
+      "old/finished sessions rejected",
+      "inherited all-CPU renderer setting overridden",
+      "truncated and nonfinite performance CSV cannot qualify measurements"
+    ]
+  },
+  "offline_interrupted_route": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\route-09-mortal-attica",
+    "original_receipt_sha256": "f72026eb18e6780801d3602707d94d364535e85b413354c0786a3b909358245a",
+    "owner_stop_sha256": "8f7aeeee72ab47f6598a2e6fec6071f0e905c22f42c2c8459b518736e394ec44",
+    "performance_csv_sha256": "acee82aa13a2e7211d00f775f5452b60434ed028aa195289e276d39a10392898",
+    "current_parser_result": {
+      "status": "invalid_or_incomplete",
+      "error": "could not convert string to float: ''",
+      "fresh_frame_performance_qualified": false
+    },
+    "historical_records_rewritten": false
+  },
+  "current_sources": {
+    "run_route.py": "901cbedc055594b1382edab27bb093a842451648deb9e3d7f38fcefc3ad254a9",
+    "live_controller.py": "211306afd1293d7b7349c99c0920998e4fef1cedb395808c99159b482443c613",
+    "runner_control.py": "514afd9b844dcc8773f9d225332bc097dc0d89a4379dc42408611e5255d80bff",
+    "test_run_route.py": "c171e500d6b54e923a55faf5ee993a86b965be1acff427c50d837b46ecc5c6f2",
+    "test_runner_control.py": "8a160ff75b957bcee5bed809f9602071c87c87469dbda7129c5c01433633144d"
+  },
+  "game_and_xmb_performance_qualified": false,
+  "full_game_playtests_suspended": true,
+  "raw_receipt": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\native-resume-20261023\\runner-control-root-review-02\\receipt.json",
+    "sha256": "229f7f654d32c8e8840c7e6f1ae8382d1b1c1723977778b2962baff7df865383"
+  }
+}

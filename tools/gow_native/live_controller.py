@@ -15,7 +15,8 @@ import time
 import uuid
 
 from run_route import (EXPECTED_DISC_SHA256, FORBIDDEN_ENV_KEYS, classify_run,
-                       make_input_script, summarize_perf, validate_route, write_json)
+                       collect_perf, make_input_script, validate_route, write_json)
+from runner_control import renderer_thread_budget, request_stop, wait_owned_process
 from sysmem_contract import PIN
 
 BUTTONS = dict(select=0x1, start=0x8, up=0x10, right=0x20, down=0x40, left=0x80,
@@ -122,15 +123,17 @@ def run(args):
     for key in list(environment):
         if key.casefold() in FORBIDDEN_ENV_KEYS:
             environment.pop(key)
-    for key, child in [('TEMP', 'tmp'), ('TMP', 'tmp'), ('APPDATA', 'appdata'),
+    for key, child in [('TEMP', 'tmp'), ('TMP', 'tmp'), ('TMPDIR', 'tmp'), ('APPDATA', 'appdata'),
                        ('LOCALAPPDATA', 'localappdata'), ('XDG_CACHE_HOME', 'cache'),
-                       ('HOME', 'home'), ('XDG_CONFIG_HOME', 'config'), ('XDG_DATA_HOME', 'data')]:
+                       ('HOME', 'home'), ('USERPROFILE', 'home'),
+                       ('XDG_CONFIG_HOME', 'config'), ('XDG_DATA_HOME', 'data')]:
         path = output / child
         path.mkdir(exist_ok=True)
         environment[key] = str(path)
     for child in ('frames', 'ms0', 'commands'):
         (output / child).mkdir()
     environment.update(SDL_AUDIODRIVER='dummy', PYTHONDONTWRITEBYTECODE='1')
+    resource_budget = renderer_thread_budget(environment, args.ge_threads)
     channel_name = 'Local\\PSPRecompController_' + uuid.uuid4().hex
     channel = Channel(channel_name, create=True)
     environment['PSPRECOMP_CONTROLLER_MAP'] = channel_name
@@ -155,6 +158,7 @@ def run(args):
         '--frames-every', str(args.frames_every), '--perf-csv', str(output / 'perf.csv')]
     receipt_path = output / 'receipt.json'
     receipt = {'schema': 'psprecomp.gow.live-controller-route.v1', 'status': 'starting',
+        'session_token': uuid.uuid4().hex, 'host_resource_budget': resource_budget,
         'channel': channel_name, 'build_receipt_sha256': sha(build_path), 'executable_sha256': sha(exe),
         'image_sha256': sha(image), 'disc_sha256': EXPECTED_DISC_SHA256, 'command': command,
         'no_cheats_content_bypass_or_movie_skip': True, 'renderer': 'soft', 'muted': True, 'window': False,
@@ -170,29 +174,24 @@ def run(args):
                 stdout=stdout, stderr=stderr, creationflags=subprocess.CREATE_NO_WINDOW)
             receipt.update(status='running', pid=child.pid)
             write_json(receipt_path, receipt)
-            timed_out = False
-            try:
-                code = child.wait(timeout=args.wall_ms / 1000 + 60)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                child.terminate()
-                try:
-                    code = child.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    child.kill()
-                    code = child.wait()
+            outcome = wait_owned_process(child, timeout_seconds=args.wall_ms / 1000 + 60,
+                stop_path=output / 'stop-request.json', session_token=receipt['session_token'])
+            code = outcome.return_code
+            timed_out = outcome.stop_reason == 'timeout'
         text = (output / 'stdout.log').read_text(errors='replace')
         counts = re.findall(r'\[perf\]\s+(\d+)\s+frames', text)
         count = int(counts[-1]) if counts else None
         status, error = classify_run(timed_out=timed_out, return_code=code,
-            reported_frame_count=count, frame_budget=args.max_frames, stdout_text=text)
+            reported_frame_count=count, frame_budget=args.max_frames, stdout_text=text,
+            stop_reason=outcome.stop_reason)
         receipt.update(status=status, return_code=code, reported_frame_count=count,
+                       stop_reason=outcome.stop_reason, termination_escalated=outcome.termination_escalated,
                        scheduler_error_observed=error, elapsed_wall_seconds=time.monotonic() - start,
                        completed_utc=datetime.now(timezone.utc).isoformat())
-        if (output / 'perf.csv').is_file():
-            receipt['measured_performance'] = summarize_perf(output / 'perf.csv')
+        receipt['measured_performance'] = collect_perf(output / 'perf.csv')
         receipt['artifacts'] = {name: sha(output / name) for name in
-            ('stdout.log', 'stderr.log', 'perf.csv', 'initial-input.txt', 'input-recorded.txt') if (output / name).is_file()}
+            ('stdout.log', 'stderr.log', 'perf.csv', 'initial-input.txt', 'input-recorded.txt',
+             'stop-request.json') if (output / name).is_file()}
         write_json(receipt_path, receipt)
         print(json.dumps({'status': status, 'receipt': str(receipt_path)}))
         return 0 if status == 'completed' else 1
@@ -257,6 +256,12 @@ def state(args):
     return 0
 
 
+def stop(args):
+    path = request_stop(require_g(args.session))
+    print(json.dumps({'stop_request': str(path), 'status': 'requested'}))
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     subs = parser.add_subparsers(dest='action', required=True)
@@ -266,6 +271,8 @@ def main():
     launch.add_argument('--frames-every', type=int, default=120)
     launch.add_argument('--max-frames', type=int, default=30000)
     launch.add_argument('--wall-ms', type=int, default=1200000)
+    launch.add_argument('--ge-threads', type=int, default=2,
+                        help='software GE thread budget including caller (default 2)')
     launch.add_argument('--initial-route-config', type=Path)
     control = subs.add_parser('state')
     control.add_argument('--session', type=Path, required=True)
@@ -276,9 +283,11 @@ def main():
     control.add_argument('--hold-samples', type=int, default=0)
     control.add_argument('--release-ms', type=int, default=0)
     control.add_argument('--repeats', type=int, default=1)
+    cancel = subs.add_parser('stop', help='request owned-child shutdown without launching a game')
+    cancel.add_argument('--session', type=Path, required=True)
     args = parser.parse_args()
     try:
-        return run(args) if args.action == 'run' else state(args)
+        return {'run': run, 'state': state, 'stop': stop}[args.action](args)
     except (ValueError, OSError, KeyError, TimeoutError) as error:
         parser.error(str(error))
 

@@ -19,8 +19,10 @@ import re
 import subprocess
 import sys
 import time
+import uuid
 from typing import Any
 
+from runner_control import renderer_thread_budget, request_stop, wait_owned_process
 
 PIN = "ef886b037bf936921835f563e03008dea87dfa3e"
 EXPECTED_EXE_SHA256 = "76d39e5f95c17e4b9f7fa4fdfea4a9f5b5b03d6dd629d333bffa75970dc31679"
@@ -188,12 +190,15 @@ def classify_run(
     reported_frame_count: int | None,
     frame_budget: int,
     stdout_text: str,
+    stop_reason: str | None = None,
 ) -> tuple[str, bool]:
     reasons = re.findall(r"\[sched\]\s+stopped:\s*(.*?)\s*\(at\s", stdout_text, re.IGNORECASE)
     scheduler_error_observed = any(reason.strip() != 'frame limit reached' for reason in reasons)
     if re.search(r"\[sched\]\s+stopped:", stdout_text, re.IGNORECASE) and not reasons:
         scheduler_error_observed = True
-    if timed_out:
+    if stop_reason in ("requested", "operator_interrupt"):
+        status = "stopped_by_request"
+    elif timed_out:
         status = "runner_timeout"
     elif return_code != 0:
         status = "runtime_error"
@@ -234,17 +239,39 @@ def summarize_perf(path: Path) -> dict[str, Any]:
     }
 
 
+def collect_perf(path: Path) -> dict[str, Any]:
+    """Finalize a receipt even when cancellation leaves a partial CSV record."""
+    if not path.is_file():
+        return {"status": "missing", "fresh_frame_performance_qualified": False}
+    try:
+        return {"status": "recorded", **summarize_perf(path)}
+    except (OSError, ValueError, TypeError, KeyError, csv.Error) as error:
+        return {"status": "invalid_or_incomplete", "error": str(error),
+                "fresh_frame_performance_qualified": False}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--exe", required=True, help="pinned native donor executable")
-    parser.add_argument("--image", required=True, help="generated UCUS98653 image.bin")
-    parser.add_argument("--disc", required=True, help="owned UCUS98653 ISO")
-    parser.add_argument("--config", required=True, help="explicit JSON route definition stored on G:")
-    parser.add_argument("--output", required=True, help="new route-* directory under the private G: root")
+    parser.add_argument("--stop-session", type=Path, help="request stop of this runner's active receipt; launches nothing")
+    parser.add_argument("--exe", help="pinned native donor executable")
+    parser.add_argument("--image", help="generated UCUS98653 image.bin")
+    parser.add_argument("--disc", help="owned UCUS98653 ISO")
+    parser.add_argument("--config", help="explicit JSON route definition stored on G:")
+    parser.add_argument("--output", help="new route-* directory under the private G: root")
+    parser.add_argument("--ge-threads", type=int, default=2, help="software GE thread budget, including caller (default 2)")
     parser.add_argument("--build-receipt", type=Path, help="explicit selected game-profile build; otherwise use the frozen baseline")
     args = parser.parse_args()
 
     try:
+        if args.stop_session:
+            session = resolve_g_path(str(args.stop_session), "session receipt")
+            if not under_private_root(session):
+                raise ValueError("Session receipt must be under the private route root")
+            print(json.dumps({"stop_request": str(request_stop(session))}))
+            return 0
+        for name in ("exe", "image", "disc", "config", "output"):
+            if getattr(args, name) is None:
+                raise ValueError(f"--{name} is required when launching a route")
         exe = resolve_g_path(args.exe, "executable")
         image = resolve_g_path(args.image, "image")
         disc = resolve_g_path(args.disc, "disc")
@@ -277,7 +304,7 @@ def main() -> int:
             raise ValueError(f"owned ISO hash mismatch: {disc_hash}")
 
         output.mkdir(parents=True, exist_ok=False)
-        for child in ("tmp", "appdata", "localappdata", "ms0", "frames"):
+        for child in ("tmp", "appdata", "localappdata", "home", "ms0", "frames"):
             (output / child).mkdir()
         route_copy = output / "route.json"
         write_json(route_copy, route)
@@ -314,19 +341,25 @@ def main() -> int:
         environment.update({
             "TEMP": str(output / "tmp"),
             "TMP": str(output / "tmp"),
+            "TMPDIR": str(output / "tmp"),
             "APPDATA": str(output / "appdata"),
             "LOCALAPPDATA": str(output / "localappdata"),
+            "HOME": str(output / "home"),
+            "USERPROFILE": str(output / "home"),
             "XDG_CACHE_HOME": str(output / "localappdata" / "cache"),
             "XDG_CONFIG_HOME": str(output / "appdata"),
             "XDG_DATA_HOME": str(output / "localappdata" / "data"),
             "SDL_AUDIODRIVER": "dummy",
             "PYTHONDONTWRITEBYTECODE": "1",
         })
+        resource_budget = renderer_thread_budget(environment, args.ge_threads)
 
         started_utc = datetime.now(timezone.utc).isoformat()
         running_receipt = {
             "schema": "psprecomp.gow-native-route-receipt.v1",
             "status": "running",
+            "session_token": uuid.uuid4().hex,
+            "host_resource_budget": resource_budget,
             "route_id": route["route_id"],
             "game": "God of War: Chains of Olympus",
             "donor_revision": PIN,
@@ -363,7 +396,7 @@ def main() -> int:
             "window": False,
             "trace_hle": False,
             "skip_environment_variables_removed": sorted(removed_env_keys),
-            "isolated_paths": {name: str(output / name) for name in ("tmp", "appdata", "localappdata", "ms0", "frames")},
+            "isolated_paths": {name: str(output / name) for name in ("tmp", "appdata", "localappdata", "home", "ms0", "frames")},
             "command": command,
             "stdout": str(stdout_path),
             "stderr": str(stderr_path),
@@ -387,17 +420,12 @@ def main() -> int:
                 stderr=stderr_file,
                 creationflags=creationflags,
             )
-            timed_out = False
-            try:
-                return_code = process.wait(timeout=timeout_seconds)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                process.terminate()
-                try:
-                    return_code = process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
-                    return_code = process.wait()
+            running_receipt["pid"] = process.pid
+            write_json(receipt_path, running_receipt)
+            outcome = wait_owned_process(process, timeout_seconds=timeout_seconds,
+                stop_path=output / "stop-request.json", session_token=running_receipt["session_token"])
+            return_code = outcome.return_code
+            timed_out = outcome.stop_reason == "timeout"
         elapsed = time.monotonic() - started
 
         frame_files = sorted(frames_dir.glob("frame_*.png"))
@@ -410,10 +438,13 @@ def main() -> int:
             reported_frame_count=reported_frame_count,
             frame_budget=route["max_frames"],
             stdout_text=stdout_text,
+            stop_reason=outcome.stop_reason,
         )
         final = dict(running_receipt)
         final.update({
             "status": status,
+            "stop_reason": outcome.stop_reason,
+            "termination_escalated": outcome.termination_escalated,
             "return_code": return_code,
             "reported_frame_count": reported_frame_count,
             "scheduler_error_observed": scheduler_error_observed,
@@ -423,14 +454,14 @@ def main() -> int:
             "stdout_sha256": sha256_file(stdout_path),
             "stderr_sha256": sha256_file(stderr_path),
             "perf_csv_sha256": sha256_file(perf_csv) if perf_csv.is_file() else None,
+            "stop_request_sha256": sha256_file(output / "stop-request.json") if (output / "stop-request.json").is_file() else None,
             "captured_frames": [
                 {"path": str(frame), "sha256": sha256_file(frame)}
                 for frame in frame_files
             ],
             "completed_utc": datetime.now(timezone.utc).isoformat(),
         })
-        if perf_csv.is_file():
-            final["measured_performance"] = summarize_perf(perf_csv)
+        final["measured_performance"] = collect_perf(perf_csv)
         write_json(receipt_path, final)
         print(json.dumps({key: final[key] for key in ('status', 'reported_frame_count', 'elapsed_wall_seconds',
                           'scheduler_error_observed')} | {'receipt': str(receipt_path)}))

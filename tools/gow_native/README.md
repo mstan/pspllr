@@ -115,6 +115,10 @@ corrected helper and corrected whole-game executables are separate builds.
 
 ## Reproduce an input route
 
+Full game playtests are currently suspended by the owner because of host CPU
+usage. The commands below are reproducibility instructions, not authorization
+to resume them. Bounded subsystem fixtures may continue.
+
 ```powershell
 python -X utf8 tools/gow_native/run_route.py `
   --exe "$work\profile-correct-01\gow-profile.exe" `
@@ -134,6 +138,49 @@ scheduler stops fail even if the process exits zero. Never count presents,
 vblanks or step budgets as fresh game frames or a performance pass. Review the
 actual pictures and progression; a completed input script alone passes no
 gameplay acceptance gate.
+
+The wrappers explicitly set `RT_GE_THREADS=2`; `--ge-threads 1..32` selects a
+different software renderer budget. The pinned Windows donor otherwise uses
+every logical processor. This controls GE workers including the calling thread,
+not total process CPU, and does not establish original-cadence performance.
+Receipts record the effective budget. The original executable stays unchanged.
+
+To cancel a future running route without selecting or killing an arbitrary PID:
+
+```powershell
+python -X utf8 tools/gow_native/run_route.py --stop-session "$work\route-new\receipt.json"
+python -X utf8 tools/gow_native/live_controller.py stop --session "$work\route-live-new\receipt.json"
+```
+
+Each command publishes a stop request bound to the unique current session.
+Only its parent runner terminates/reaps its own child. A stopped receipt records
+`stopped_by_request`; a partial performance CSV remains untouched and is marked
+`invalid_or_incomplete`. It cannot qualify performance. Historical receipts
+without a session token are deliberately unsupported by this stop mechanism.
+
+## Bounded pixel and GE checks without a game launch
+
+```powershell
+python -X utf8 tools/gow_native/renderer_candidate.py `
+  --coroutine-receipt "$work\coroutine-native-root-review-02\receipt.json" `
+  --output "$work\renderer-new"
+python -X utf8 tools/pspref/ge/run_reference.py `
+  --output 'G:\Temp\Codex\psprecomp\ge-contract-20261022\new-reference' `
+  --timeout-seconds 30
+python -X utf8 tools/gow_native/ge_contract.py `
+  --reference-receipt 'G:\Temp\Codex\psprecomp\ge-contract-20261022\new-reference\receipt.json' `
+  --renderer-receipt "$work\renderer-new\receipt.json" `
+  --output "$work\ge-contract-native-new"
+```
+
+All output directories must be fresh. Omit `--renderer-receipt` to check the
+unchanged portable renderer. The pixel tool builds a candidate with the matched
+game profile/coroutine objects, but launches only its standalone correctness
+corpus and short single-threaded kernel benchmark. The GE adapter executes
+synthetic packets through the actual native dispatcher. Neither launches a game
+or GPU. The [results](../../docs/GE_NATIVE_CONTRACT_RESULTS.md) distinguish the
+three supported packet matches, the unsupported stride-2 diagnostic, the kernel
+measurement and the remaining product gates.
 
 ## Live exploratory input and replay evidence
 
