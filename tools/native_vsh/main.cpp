@@ -95,7 +95,7 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
             if (!(ctx.gpr[7] & 3) && runtime.memory().contains(ctx.gpr[7], 4))
                 record << ",\"category_output_before\":" << json(hex(runtime.memory().load32(ctx.gpr[7])));
         }
-        if (binding.nid == 0xD4475AA8 || binding.nid == 0xC5768D02) {
+        if (binding.nid == 0xD4475AA8 || binding.nid == 0xC5768D02 || binding.nid == 0x30BE0259) {
             std::string name;
             bool terminated = false;
             for (unsigned index = 0; index < 256; ++index) {
@@ -107,7 +107,7 @@ void imported(psprecomp::Runtime &runtime, psprecomp::AllegrexContext &ctx) {
             }
             record << ",\"key_name\":" << json(name) << ",\"key_name_terminated\":"
                    << (terminated ? "true" : "false");
-            const auto outputs = binding.nid == 0xD4475AA8 ? 3u : 2u;
+            const auto outputs = binding.nid == 0x30BE0259 ? 0u : binding.nid == 0xD4475AA8 ? 3u : 2u;
             for (unsigned index = 0; index < outputs; ++index) {
                 const auto address = ctx.gpr[6 + index];
                 if (!(address & 3) && runtime.memory().contains(address, 4))

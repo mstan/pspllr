@@ -3,8 +3,8 @@
 This is a bounded consumer of the retained native game's `Runtime`, `Kernel`
 and guest memory. It does not attach the separate `NativeServices` allocator.
 The real PAF, common-util and VSH images return successfully. With the
-category-family selected, Registry Open and `/CONFIG/SYSTEM` OpenCategory also
-return successfully; execution stops at the following unsupported key lookup.
+key family selected, the reached Registry Open/category/integer-key/close
+sequence also succeeds; execution stops at RTC callback registration.
 The default Registry-family caller guard remains a separate earlier stop.
 There is no native XMB frame yet.
 
@@ -127,3 +127,11 @@ To select category support, add `--registry-family --registry-worker-caller
 --registry-category-family` to the `tools/native_kernel/build_family.py`
 command above. The default `--registry-family` build remains available for the
 retained VSH-role guard control.
+
+Adding `--registry-key-family` to all three selectors passes the reached
+`exh_mode` metadata/value calls and both closes. This candidate matches the
+bounded original nine-call sequence, including short-buffer and missing-key
+effects, and rejects result/value/guard mutations. Genuine VSH now stops at
+`sceRtcRegisterCallback` (`0xfb3b18cd`) after 8,801 fetches. There are still
+zero rendered frames. See the [key results](../../docs/REGISTRY_KEY_RESULTS.md)
+and [receipt](../../docs/reference-results/REGISTRY-KEY-CONTRACT-20261023.json).

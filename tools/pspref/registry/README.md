@@ -194,3 +194,57 @@ Registry selectors, then run `run_category_native.py` into fresh G: directories
 as shown in the results document. The supported handle-generation evidence is
 limited to the observed live aliases and latest retired handle; later handle
 generations and other category/key operations remain unqualified.
+
+## Key-read reference
+
+`run_key_reference.py` selects the original PRX key-read batch after the same
+scheduled VSH worker opens `/CONFIG/SYSTEM`. It calls
+`sceRegGetKeyInfoByName` for `exh_mode`, follows the returned type and size
+with a four-byte `sceRegGetKeyValueByName`, records a two-byte capacity error,
+then records missing-key metadata/value behavior and closes both handles.
+Each operation retains its full caller-buffer window, arguments, result, and
+original PRX instruction/continuation witness. On the pinned private fixture,
+`exh_mode` returned type 2, size 4, and value `00000000`; capacity 2 returned
+`0x80082723` without changing the value buffer. The authored missing-key calls
+returned `0x8008271d`; metadata outputs were cleared and the value buffer was
+preserved. These are observations for these exact calls, not general error or
+key semantics.
+
+This runs original Registry instructions with the existing pinned HLE import
+providers and scheduled VSH-role fixture. It does not qualify original
+ThreadMan, arbitrary keys or sizes, nor production flash1 semantics. The
+backing `system.ireg`/`system.dreg` files are from the owned 6.60 ME fixture,
+while the caller profile is PSP-1000/6.61. The guest category pointer is a
+reference-runtime value and is not a native handle identity. The wrapper pins
+the generated-source dependency chain, PSP SDK header/revision, Jpcsp revision
+and JAR, decrypted Registry PRX, and the two flash1 Registry files.
+
+Run both cases into fresh G: directories with Python 3.12; the second command
+must reject exactly the first helper instruction after a one-bit corruption,
+before any provider or Registry export executes:
+
+```powershell
+$keyProof = 'G:\Temp\Codex\psprecomp\registry-key-<new-proof>'
+$env:TEMP = "$keyProof\tmp"
+$env:TMP = $env:TEMP
+$env:PYTHONPYCACHEPREFIX = "$keyProof\python-cache"
+New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+New-Item -ItemType Directory -Force -Path $env:PYTHONPYCACHEPREFIX | Out-Null
+$python = 'C:\Users\Matthew\AppData\Local\Programs\Python\Python312\python.exe'
+& $python -X utf8 -B tools/pspref/registry/run_key_reference.py `
+  --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
+  --output "$keyProof\positive" --seconds 30
+& $python -X utf8 -B tools/pspref/registry/run_key_reference.py `
+  --reference-root 'F:\Projects\psprecomp\jpcsp-reference\20260907-02' `
+  --output "$keyProof\helper-negative" --seconds 30 --inject-helper-word-mismatch
+```
+
+The separately selected native counterpart uses all four Registry family
+selectors, including `--registry-key-family`, then `run_key_native.py`.
+It dispatches the same nine calls through one actual Kernel-scheduled child,
+maps only the observed opaque category identity, and compares all other
+arguments/results/caller bytes exactly. Normal comparison and all three
+result/value/guard injections are reproduced in the
+[key results](../../../docs/REGISTRY_KEY_RESULTS.md). Genuine VSH completes
+this reached Registry sequence, then stops at RTC callback registration;
+no XMB frame is claimed.

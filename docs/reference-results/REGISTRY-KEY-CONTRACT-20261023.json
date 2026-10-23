@@ -1,0 +1,385 @@
+{
+  "schema": "psprecomp.registry.key-contract.v1",
+  "date_utc": "2026-10-23",
+  "status": "bounded_integer_key_pair_matched_genuine_vsh_stops_at_rtc_callback",
+  "owners": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "scope": "Serialized original Registry PRX integer-key sequence on the selected owned images, matching actual native Kernel imports; no game, GPU, hardware or interactive XMB qualification.",
+  "original_execution": {
+    "reference_source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "execution": "original-registry-prx-on-pinned-jpcsp-runtime-thread+exact-hle-import-dependencies",
+    "api_calls_per_run": 9,
+    "api_instructions_per_run": 6738,
+    "module_start_instructions": 106,
+    "all_ten_export_traces_complete": true,
+    "caller_profile": "PSP-1000/6.61 vsh-created-worker; requested00104000, natural HLE dependency context00105000/K1=00100000",
+    "owned_input_scope": "Owned6.60ME flash1 files, not a6.61 device-data qualification",
+    "owned_registry_files": [
+      {
+        "path": "registry\\system.dreg",
+        "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+      },
+      {
+        "path": "registry\\system.ireg",
+        "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+      }
+    ],
+    "substitution_limit": "Registry itself executes original instructions; dependencies include pinned HLE ThreadMan/files/memory. Original ThreadMan is not qualified.",
+    "shared_ancestry": "Native image format/checksum adapted from pinned Jpcsp GPL source. API results come from independent original PRX instructions, not sceReg HLE defaults."
+  },
+  "contract": {
+    "caller_window_bytes": 328,
+    "cases": [
+      {
+        "case": "original.sceRegOpenRegistry.key_read_root_mode2",
+        "nid": "0x92e41280",
+        "result": "0x00000000"
+      },
+      {
+        "case": "original.sceRegOpenCategory.live_a.mode2",
+        "nid": "0x1d8a762e",
+        "result": "0x00000000"
+      },
+      {
+        "case": "original.sceRegGetKeyInfoByName.exh_mode",
+        "nid": "0xc5768d02",
+        "result": "0x00000000"
+      },
+      {
+        "case": "original.sceRegGetKeyValueByName.exh_mode.value",
+        "nid": "0x30be0259",
+        "result": "0x00000000"
+      },
+      {
+        "case": "original.sceRegGetKeyValueByName.exh_mode.small_capacity",
+        "nid": "0x30be0259",
+        "result": "0x80082723"
+      },
+      {
+        "case": "original.sceRegGetKeyInfoByName.missing_key",
+        "nid": "0xc5768d02",
+        "result": "0x8008271d"
+      },
+      {
+        "case": "original.sceRegGetKeyValueByName.missing_key",
+        "nid": "0x30be0259",
+        "result": "0x8008271d"
+      },
+      {
+        "case": "original.sceRegCloseCategory.CONFIG_SYSTEM",
+        "nid": "0x0cae832b",
+        "result": "0x00000000"
+      },
+      {
+        "case": "original.sceRegCloseRegistry.key_read_root",
+        "nid": "0xfa8a5739",
+        "result": "0x00000000"
+      }
+    ],
+    "metadata": "exh_mode: type2,size4; missing outputs cleared despite error",
+    "value": "capacity4 copies selected owned4bytes; capacity2 preserves2bytes on80082723; missing preserves4bytes on8008271d",
+    "normalization": "Only successful observed opaque category output and subsequent category arguments/declared prior handle slots are mapped. Captured fixture argument addresses, other non-normalized fields, results and caller bytes compare exactly; private execution stack/GP/runtime identities may differ.",
+    "abi": "Original PRX continuation observed. Native API-boundary fixture checks its return PC against supplied harnesssentinel0x0badf00c; genuineVSH separately executesactualcaller continuations for its sixRegistryimports. Eachdomainpreservesitscallee-savedbank,K1,SP,GP. PrivateUIDs/stacks/GP/attrs differ; no threadCPU snapshot seeding.",
+    "time_and_callbacks": "Synchronous tested calls only; callback/event/time and broader concurrency behavior unqualified."
+  },
+  "family": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\family-root-02\\receipt.json",
+      "sha256": "d48faa8eff8af4b5f3f5aad5766f86ab6dcba60631c8fcd88d527d684f5a337e"
+    },
+    "selector": "--registry-family --registry-worker-caller --registry-category-family --registry-key-family",
+    "objects": 20,
+    "closure_review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\family-root-review.json",
+      "sha256": "61ab80ca2f576f9cbd3778a6fb628abd24afe4cbd3f5970b507a463f59a8fb38"
+    },
+    "default_derivation_review": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\default-derivation-review.json",
+      "sha256": "cef647beb6b920b75c145cc8af6d9b27fb4bdc712ca69028e2313eb63969e728"
+    },
+    "change_scope": "Key family-root-02 versus failed key family-root-01: only registry.cpp.o changed for the count correction. Versus registry-category-20261023/family-root-02: kernel.cpp.o and registry.cpp.o changed, other18objects byte-identical.",
+    "historical_generator_policy": "Validate immutable copied sources/headers/objects/archives/notices. Retain generator hashes as provenance; do not require current working scripts to match historical artifact generators."
+  },
+  "pairs": [
+    {
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\root-reference-01\\reference.json",
+        "sha256": "672d1fb99c4aa67ed216b0fbdbe7be47a738117d74147e4459dec4a7cc7b4f95"
+      },
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\root-reference-01\\receipt.json",
+        "sha256": "14a180a1c849fa75d5660b21301a534fd9f18a4a9f11d2a100675ad3222981fb"
+      },
+      "native_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\native.json",
+        "sha256": "08cfe1762c7210489ad8fd7a1224dc2837dbede0bce6c6ec21a775c313ba8527"
+      },
+      "native_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\receipt.json",
+        "sha256": "422227b4450364f72179c4a0a8fa1bb869a38d4ae8f5dd8e4b2070a8f1277c3d"
+      },
+      "comparisons": [
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\native-comparison.json",
+            "sha256": "c008f4fbddec301a75eb687d999bde9f215ba7e24caf5aad0851b6d841536429"
+          },
+          "run": "native",
+          "matched": true,
+          "difference_count": 0
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\wrong-info-result-comparison.json",
+            "sha256": "8b11f250f4bb3a6e7b861bc6cd769cce35018df2251da87de92e02daf62b7b67"
+          },
+          "run": "wrong-info-result",
+          "matched": false,
+          "difference_count": 1
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\wrong-value-byte-comparison.json",
+            "sha256": "0958df4aa515c3009437ce6fec7935d9b6c7ca7d2e5b43657e9fe0ee07bc7ff0"
+          },
+          "run": "wrong-value-byte",
+          "matched": false,
+          "difference_count": 1
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-root-01\\wrong-output-guard-comparison.json",
+            "sha256": "2b7f0eab9b30a76d16939e1a4b5048422390ebd70adbd008abc7c1ea85ac09a9"
+          },
+          "run": "wrong-output-guard",
+          "matched": false,
+          "difference_count": 1
+        }
+      ]
+    },
+    {
+      "original_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\tracked-positive-04\\reference.json",
+        "sha256": "a0e20f0579bd6ea187873cb0ad51dafefc94d890bf72179dd917b59f5a5716d4"
+      },
+      "original_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\tracked-positive-04\\receipt.json",
+        "sha256": "c377e568f73d84d83f2be88129e409e2ed52394f818b2f627b75ece273c57777"
+      },
+      "native_report": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\native.json",
+        "sha256": "08cfe1762c7210489ad8fd7a1224dc2837dbede0bce6c6ec21a775c313ba8527"
+      },
+      "native_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\receipt.json",
+        "sha256": "f1bb8ba4087235d0c5f977f072d2b8a5c12adcd5ce02c5cd3242fdbe630247ad"
+      },
+      "comparisons": [
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\native-comparison.json",
+            "sha256": "bc9eb86fc16ad7e1c6bab06fd5a2a896d753cb84a842c1ac3957f9294e06ff4d"
+          },
+          "run": "native",
+          "matched": true,
+          "difference_count": 0
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\wrong-info-result-comparison.json",
+            "sha256": "de29d7533a98bcbebc282b62a74dc5062ed0273588744ef8b4c32d925971b51c"
+          },
+          "run": "wrong-info-result",
+          "matched": false,
+          "difference_count": 1
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\wrong-value-byte-comparison.json",
+            "sha256": "b4c71159200ecabc4829036afbdfb8b0f0a75bf58c6fd8625742cbe21810aba8"
+          },
+          "run": "wrong-value-byte",
+          "matched": false,
+          "difference_count": 1
+        },
+        {
+          "report": {
+            "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-04\\wrong-output-guard-comparison.json",
+            "sha256": "b32ddba5fa2656a4d77dcfbebf37534226add3963aeed659fa70e7eabfe644b3"
+          },
+          "run": "wrong-output-guard",
+          "matched": false,
+          "difference_count": 1
+        }
+      ]
+    }
+  ],
+  "helper_corruption_negative": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\root-helper-negative-01\\receipt.json",
+      "sha256": "d7265319eb0ccf128f79ac12311366799935cc549615908bd994b9902df09dab"
+    },
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\root-helper-negative-01\\reference.json",
+      "sha256": "cd1ae27d4b87503bf667747051b3ec21f53f87320e235324ffea077caf519b58"
+    },
+    "guest_instructions": 1,
+    "provider_calls": 0,
+    "original_exports": 0
+  },
+  "parser": {
+    "test_source": {
+      "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\native_kernel\\registry_image_test.cpp",
+      "sha256": "d41b2bc58bbf06ad2008a9e35666f5a753d5f81e7b0e71e9b91a44236b3dae64"
+    },
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\parser-root-02\\receipt.json",
+      "sha256": "cb90b0c50359af28346cb090028094165c41c26eb51f1dd2803ba56106d49286"
+    },
+    "result": {
+      "status": "passed",
+      "positive_lookups": 2,
+      "malformed_rejections": 7
+    },
+    "scope": "Host parser safety checks; not original firmware error semantics or additional API comparison coverage.",
+    "record_count_rule": "max(index child_count,data_header_key_entries-1) occupied rows plus header, both counts and total bounded by block capacity; ownedSYSTEM has16/18 counters and17occupiedrows",
+    "failed_initial_model": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\pair-worker-02\\first-failure-summary.json",
+      "sha256": "7349cd361c04211f83bfe64d0b4dec6383a42114295675254ee765b977df304c"
+    }
+  },
+  "category_regression": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\category-regression-root-01\\receipt.json",
+      "sha256": "9d3d00ca3d79b56bda686aca6dc269617b753f48a9805d80d7f0f4d7230e26b6"
+    },
+    "calls": 13,
+    "normal_matched": true,
+    "both_result_and_guard_injections_caught": true
+  },
+  "additional_root_rejections": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\additional-root-rejections.json",
+    "sha256": "c3fec70bcbe4d8ed4864a1cbbc9a915ff3dba91d283cdb3d45d7f10e680844ff"
+  },
+  "genuine_vsh": {
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\consumer-root-01\\run\\report.json",
+      "sha256": "b165e856280dcc630c8bd55428d0748a7d8b2ef097567df5c80dcd118c358fae"
+    },
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\consumer-root-01\\receipt.json",
+      "sha256": "08ae09722ece9fcffc22ee7c1dd7057c58af7d84d2ed9c14ed0cc35656e32a2e"
+    },
+    "initializer_results": [
+      "0x00000000",
+      "0x00000000",
+      "0x00000000"
+    ],
+    "registry_sequence": [
+      {
+        "nid": "0x92e41280",
+        "result": "0x00000000"
+      },
+      {
+        "nid": "0x1d8a762e",
+        "result": "0x00000000"
+      },
+      {
+        "nid": "0xc5768d02",
+        "result": "0x00000000"
+      },
+      {
+        "nid": "0x30be0259",
+        "result": "0x00000000"
+      },
+      {
+        "nid": "0x0cae832b",
+        "result": "0x00000000"
+      },
+      {
+        "nid": "0xfa8a5739",
+        "result": "0x00000000"
+      }
+    ],
+    "fetches": 8801,
+    "frames": 0,
+    "pc": "0x088438a8",
+    "next_stop": "[native-donor] unsupported import sceRtc::0xFB3B18CD",
+    "next_callback_uid": "0x00000120"
+  },
+  "retained_category_control": {
+    "report": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\control-root-01\\run\\report.json",
+      "sha256": "08308e22d044bf9daaba1cdf1c8cdb0c4003a9064ab149b0425a604542a53b7d"
+    },
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-key-20261023\\control-root-01\\receipt.json",
+      "sha256": "9e10f05ce4a43b0e835baa5c80c1cff72bd02e88ea842545cae35addf4941c97"
+    },
+    "fetches": 8686,
+    "frames": 0,
+    "stop": "[native-donor] unsupported import sceReg::0xC5768D02",
+    "byte_identical_replay_claimed": false
+  },
+  "sources": [
+    {
+      "path": "tools/native_kernel/build_family.py",
+      "sha256": "f5cbff158f6ee8061e8dbead1170744974f2445b50219675aaf94ef98ba3f681"
+    },
+    {
+      "path": "tools/native_kernel/registry_image.hpp",
+      "sha256": "8a5678d93f06854caa312c25e37c976d3224a1bd83a0e45ecf45a3cbcb5a9f31"
+    },
+    {
+      "path": "tools/native_kernel/registry_image_test.cpp",
+      "sha256": "d41b2bc58bbf06ad2008a9e35666f5a753d5f81e7b0e71e9b91a44236b3dae64"
+    },
+    {
+      "path": "tools/native_kernel/registry_key.cpp",
+      "sha256": "335ffbb169fe42bbc3fa44db7f95f237a7aa321b4ea3cc84ccd6ae87d43f2b34"
+    },
+    {
+      "path": "tools/native_kernel/registry_key_patch.py",
+      "sha256": "130e6a7a1a283d6d900e594634db66431aaf74ca466bf446d3c274465172995a"
+    },
+    {
+      "path": "tools/native_kernel/REGISTRY_KEY_NOTICE.md",
+      "sha256": "b5b3fcddb8c9eca06c33c3d5684e2ef33686d2e3588cfe8295107e4103b16c6e"
+    },
+    {
+      "path": "tools/pspref/registry/key_fixture.py",
+      "sha256": "e071f8039d1f88e66d4a0116720de0fb2b9cbc8ad35409da9d35376438553758"
+    },
+    {
+      "path": "tools/pspref/registry/run_key_reference.py",
+      "sha256": "fbe708296cee06e257221a728b850526c61509485b469d0c76f2cb3e6da8a42c"
+    },
+    {
+      "path": "tools/pspref/registry/native_key_dispatcher.cpp",
+      "sha256": "bf5c957924d63a1b1e403b5ee9ad2a952e6ec515f5021ea6a71e45afb2b6bce0"
+    },
+    {
+      "path": "tools/pspref/registry/run_key_native.py",
+      "sha256": "32beca086de1f1f5740450251255d0d0dd4028a3ff27abe001c36b90d2eed257"
+    },
+    {
+      "path": "tools/native_vsh/main.cpp",
+      "sha256": "1600b72a733d5278a36b7bd62652f2de6769ec087ae3ff39bcae9a22af0358b8"
+    },
+    {
+      "path": "tools/native_vsh/build_and_run.py",
+      "sha256": "61d48531cef42182aa1ca7ff470184ad8794d879c495cec67d19c76c05a25d7d"
+    }
+  ],
+  "limitations": [
+    "Measured key cases are exh_mode type2/capacity4 and2 plus one authored missing name. Other integer keys accepted generically are not additional measured cases.",
+    "Strings,binary values,other capacities,mutations,persistence,concurrency,callbacks,timing and original ThreadMan remain unqualified.",
+    "Standalone malformed-image checks are host parser safety checks, not PSP API error semantics.",
+    "Allocator/mutex proofs are retained from earlier closures, not newly rerun on this key closure.",
+    "No native XMB frame/navigation or original-cadence HLE performance gate closed. Fullgameplaytests remain owner-suspended."
+  ]
+}
