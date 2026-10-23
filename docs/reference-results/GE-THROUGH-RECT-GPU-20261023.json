@@ -1,0 +1,577 @@
+{
+  "schema": "psprecomp.ge-through-rect-gpu-results.v1",
+  "date": "2026-10-23",
+  "plan": "PLAN.md",
+  "issues": [
+    "beads-tud.30.13",
+    "beads-tud.30.16"
+  ],
+  "status": "bounded_packet_contract_pass_no_renderer_or_performance_promotion",
+  "source": {
+    "path": "F:\\Projects\\psprecomp\\wt-native-services-20261020\\tools\\gow_native\\gpu_through_rect.py",
+    "sha256": "da224e6de59384c04eb91778ed19b26c2e8f1693c06729b4406a525cbc6b825c"
+  },
+  "donor_revision": "ef886b037bf936921835f563e03008dea87dfa3e",
+  "base_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-final-gpu-root-01\\receipt.json",
+    "sha256": "f1ec6d06685149eeb2646981110e2f7a48609aca855b6f9793d0e62b97819a43"
+  },
+  "independent_reference": {
+    "archive_sha256": "e9ccee62d314db6e5e869b002f6a0493f200f28fcac955340b4cf19a98462297",
+    "cases": [
+      "sprite",
+      "clear-sprite",
+      "transfer",
+      "transfer-stride16",
+      "textured-sprite"
+    ],
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-contract-20261022\\root-review-03\\receipt.json",
+    "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "runtime_jar_sha256": "cadccaf3c97bc9179b16ddcf5079a7ab81b3d6fc08010a756fb02ae5ecd2d56d",
+    "sha256": "6d386aa293de3070bf015dab3a34361d216da54c210f961191a020a67ab3bde1"
+  },
+  "partial_reference": {
+    "case": "cpu-write-rtt-partial-preserve",
+    "independent_full_span_pattern_validation": {
+      "destination_full_span_exact": true,
+      "destination_pattern": {
+        "exact": true,
+        "region_counts": {
+          "cpu_patch": 9,
+          "retained_first_draw": 21,
+          "source_background": 6,
+          "untouched_destination": 28
+        }
+      },
+      "exact": true,
+      "source_after_cpu_patch_pixels": 16,
+      "source_after_cpu_retained_draw_pixels": 32,
+      "source_before_first_draw_pixels": 36
+    },
+    "negative_mutation": {
+      "first_difference": {
+        "actual_word": "0x5A0000FE",
+        "exact": false,
+        "expected_word": "0x5A0000FF",
+        "first_difference_offset": 6164,
+        "first_difference_xy": [
+          5,
+          3
+        ],
+        "region_counts": {
+          "cpu_patch": 6,
+          "retained_first_draw": 1,
+          "source_background": 3,
+          "untouched_destination": 20
+        }
+      },
+      "mutant_path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\destination-after-second-list-mutant.bin",
+      "mutant_sha256": "c0c77c0b1b901d3b855b6578ceb0d5257e16e4cdb348b5bf18ffd9ddfa0c015a",
+      "mutant_word": "0x5A0000FE",
+      "offset": 6164,
+      "original_word": "0x5A0000FF",
+      "pixel_xy": [
+        5,
+        3
+      ],
+      "rejected": true
+    },
+    "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\receipt.json",
+    "raw_spans": [
+      {
+        "name": "source-initial-before-first-list.bin",
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\source-initial-before-first-list.bin",
+        "sha256": "16c7f1d8a38b4b84560e558ab03b13c82e2ff374d87eaacb4df22f03604e7a4f",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "destination-initial-before-first-list.bin",
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\destination-initial-before-first-list.bin",
+        "sha256": "bf63d8a95fcc2e64619813aae35fdcbe871fdd9264caa3f365eb3aed0f679129",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "source-after-first-list-before-cpu.bin",
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\source-after-first-list-before-cpu.bin",
+        "sha256": "328e1a7bf660bd9ecf6bb4f58e95bc85404029060bf36d1851da1e55b9cb3cd9",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "source-texture-after-cpu-and-second-list.bin",
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\source-texture-after-cpu-and-second-list.bin",
+        "sha256": "c791869a532643ea4bdc2f3b678afe67f3fcba6443b9547634daf7f6a179adde",
+        "size_bytes": 1048576
+      },
+      {
+        "name": "destination-after-second-list.bin",
+        "path": "G:\\Temp\\Codex\\psprecomp\\ge-rtt-partial-20261023\\reference-final-gpu-root-01\\destination-after-second-list.bin",
+        "sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+        "size_bytes": 1048576
+      }
+    ],
+    "schema": "jpcsp-ge-rtt-partial-preserve-reference-receipt-v1",
+    "sha256": "a386a23bd192b3204244f97d77d93837307d44e4c5892971775bc2b3029ea7b7"
+  },
+  "device": {
+    "backend": "Vulkan",
+    "adapter": "NVIDIA GeForce RTX 3080 Ti",
+    "driver": "NVIDIA 616.86.0.0",
+    "stdout": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\textured-sprite\\stdout.txt",
+      "sha256": "f620289fdc11d4740d7a3bf3ff3509e560d44bca86ed30aa07fa2e0223271c64"
+    }
+  },
+  "root_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+    "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+  },
+  "root_source_review": {
+    "updated_object_count": 4,
+    "unchanged_base_object_count": 130,
+    "total_link_inputs": 134,
+    "main_core_remain_frozen_packet_objects": {
+      "rt_core.obj": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-final-gpu-root-01\\rt_core_gpu_contract.obj",
+        "sha256": "8d907e6e83813b120f13da46dde32be1da851fa44a6f274dcf14dd1efd60c940"
+      },
+      "rt_main.obj": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\gpu-contract-build-partial-final-gpu-root-01\\rt_main_gpu_contract.obj",
+        "sha256": "9fead95b8cf978c90d0ae5f1f980e9e281ef8d15badecf47be3f8a30e18cea22"
+      }
+    },
+    "vertex_abi_bytes": 88,
+    "rebuilt_vertex_abi_consumers": [
+      "rt_gesoft.c",
+      "rt_gpu.c"
+    ],
+    "shader_formats_built": [
+      "SPIR-V VS",
+      "SPIR-V PS",
+      "DXIL VS",
+      "DXIL PS"
+    ],
+    "shader_format_executed": "SPIR-V"
+  },
+  "contract_scope": [
+    "Through-mode textured rectangles; nearest min/mag; no projection/mips; destination scale1; no aspect squeeze.",
+    "Only unreplaced decoded textures with matching physical/logical dimensions or scale1 exact-size target snapshots enter analytic path.",
+    "Raw fixed16 endpoints and raw ST are carried flat; shader follows retained software rectangle orientation/arithmetic and nearest integer texel selection; no epsilon or fixture-specific texel adjustment.",
+    "Linear six-vertex group validation precedes mutation; other modes retain original sampler.",
+    "Framebuffer spans, reached dispatch inputs/completion and guards compare exactly; backend identity/software job counts are explicitly normalized."
+  ],
+  "runs": [
+    {
+      "label": "root-exact-sprite-01",
+      "case": "sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-sprite-01\\receipt.json",
+        "sha256": "642a66122379057d17c5ceef0b604f5f94c67af886c21b3d51b7c8f4f8315b9d"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+        "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-sprite-01\\sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-sprite-01\\sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-sprite-01\\sprite\\pixels.bin",
+        "sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-sprite-01\\sprite\\observation.json",
+        "sha256": "7754ae7515eb0b8bcecf6496d8894941d98f5606d786ca671a10955dc6dcbbdf"
+      },
+      "analytic_rect_metadata_batches": 0,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.5179366999946069,
+      "process_cpu": {
+        "kernel_seconds": 0.25,
+        "user_seconds": 0.25
+      }
+    },
+    {
+      "label": "root-exact-clear-sprite-01",
+      "case": "clear-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-clear-sprite-01\\receipt.json",
+        "sha256": "14ae8622d6d49d0925e6a1a6f47970955dfacc558409a4f8679b4181a539b328"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+        "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "clear-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-clear-sprite-01\\clear-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-clear-sprite-01\\clear-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-clear-sprite-01\\clear-sprite\\pixels.bin",
+        "sha256": "83aca6a3b9c707e45ba5d9cf6d4a497796a8783ca4aa33df889b9462166ebdf7",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-clear-sprite-01\\clear-sprite\\observation.json",
+        "sha256": "8a2a9cdfdc63193a4e0ef4ef3ddf7400565a3d1298a9755883baf5e7dc32e86c"
+      },
+      "analytic_rect_metadata_batches": 0,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.4575913999869954,
+      "process_cpu": {
+        "kernel_seconds": 0.1875,
+        "user_seconds": 0.171875
+      }
+    },
+    {
+      "label": "root-exact-transfer-stride16-01",
+      "case": "transfer-stride16",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-transfer-stride16-01\\receipt.json",
+        "sha256": "36c1808fa824d03131302b966d460f03b18299818fa9339da54cc2b343cbd3d1"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+        "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "transfer-stride16",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-transfer-stride16-01\\transfer-stride16\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-transfer-stride16-01\\transfer-stride16\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-transfer-stride16-01\\transfer-stride16\\pixels.bin",
+        "sha256": "fba3d210648836d37895dc979e546d9683e4a6edf6e3b02006e7b107272fd950",
+        "bytes": 128
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-transfer-stride16-01\\transfer-stride16\\observation.json",
+        "sha256": "14a1f547518ce6fd85dc5f7eafa105047058ddd5f7ac39923acbd667b04653d9"
+      },
+      "analytic_rect_metadata_batches": 0,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 0,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.3815549999999348,
+      "process_cpu": {
+        "kernel_seconds": 0.125,
+        "user_seconds": 0.171875
+      }
+    },
+    {
+      "label": "root-exact-textured-sprite-01",
+      "case": "textured-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\receipt.json",
+        "sha256": "104c278ea1d7e1f21fd0f150be054518864b31379169668f0bd2d75bbbafdb0e"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+        "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "textured-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\textured-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\textured-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\textured-sprite\\pixels.bin",
+        "sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-textured-sprite-01\\textured-sprite\\observation.json",
+        "sha256": "0e4221f543ca337c5ffacf86e7cc915fb0b9fc0c9f8d16cdebe66797d51db1ea"
+      },
+      "analytic_rect_metadata_batches": 1,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.4599974000011571,
+      "process_cpu": {
+        "kernel_seconds": 0.3125,
+        "user_seconds": 0.171875
+      }
+    },
+    {
+      "label": "root-exact-rtt-partial-01",
+      "case": "rtt-partial",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-rtt-partial-01\\receipt.json",
+        "sha256": "90876ac7af948bbb77503bfacda1dd6b9347e7c0d9bc25d5b265ee2ccf9313a7"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\receipt.json",
+        "sha256": "ad16a63b8c4df48feb3ff9d21818e607b63b12e5c0834eb81cacb44a38348067"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-exact-root-02\\gow-gpu-contract.exe",
+        "--gpu-rtt-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-rtt-partial-01\\rtt-partial\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-rtt-partial-01\\rtt-partial\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-rtt-partial-01\\rtt-partial\\pixels.bin",
+        "sha256": "c4ff1442a506566eeda4294f914bca70602e160ae0d03d965a17d9928e8e466b",
+        "bytes": 1048576
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-rtt-partial-01\\rtt-partial\\observation.json",
+        "sha256": "f2eb795230188842156ab06cd5c2850a0e3d3b292798d647f5737ecb1566deff"
+      },
+      "analytic_rect_metadata_batches": 1,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 2,
+      "target_texture_draws": 1,
+      "difference_fields": [],
+      "wall_seconds": 0.5026166000170633,
+      "process_cpu": {
+        "kernel_seconds": 0.25,
+        "user_seconds": 0.171875
+      }
+    },
+    {
+      "label": "root-uv025-01",
+      "case": "textured-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv025-01\\receipt.json",
+        "sha256": "51e29c4c80ca148462a33557864fa5be82b70630921c66eb84ed1e65cc3dca8a"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-uv025-root-01\\receipt.json",
+        "sha256": "bb48c87c975b7af0a22c762b239ab38d00a83f11cad15e201a3cb7b0e839abc2"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-uv025-root-01\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "textured-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv025-01\\textured-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv025-01\\textured-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv025-01\\textured-sprite\\pixels.bin",
+        "sha256": "cdfa4733b237d3dd07e55c32995beb88f930b2d7ae9bb8252f600cb56f28a68f",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv025-01\\textured-sprite\\observation.json",
+        "sha256": "0e4221f543ca337c5ffacf86e7cc915fb0b9fc0c9f8d16cdebe66797d51db1ea"
+      },
+      "analytic_rect_metadata_batches": 1,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.707575700012967,
+      "process_cpu": {
+        "kernel_seconds": 0.3125,
+        "user_seconds": 0.09375
+      }
+    },
+    {
+      "label": "root-uv075-01",
+      "case": "textured-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv075-01\\receipt.json",
+        "sha256": "01d01a7d7eca848684620331abc2a4a9c1a3ec7212e53b958fd627eaa93668f1"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-uv075-root-01\\receipt.json",
+        "sha256": "c8c4edc960569b6aa94c99e6074b452f7329190bf0468143648bb2ffaed8d624"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-uv075-root-01\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "textured-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv075-01\\textured-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv075-01\\textured-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 0,
+      "accepted": true,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv075-01\\textured-sprite\\pixels.bin",
+        "sha256": "c84f3d8186ade49c34e5fdf57faa48130762307b4a34427c8a064ba716e7c360",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-uv075-01\\textured-sprite\\observation.json",
+        "sha256": "0e4221f543ca337c5ffacf86e7cc915fb0b9fc0c9f8d16cdebe66797d51db1ea"
+      },
+      "analytic_rect_metadata_batches": 1,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [],
+      "wall_seconds": 0.4928362999926321,
+      "process_cpu": {
+        "kernel_seconds": 0.1875,
+        "user_seconds": 0.234375
+      }
+    },
+    {
+      "label": "root-sample-control-01",
+      "case": "textured-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-sample-control-01\\receipt.json",
+        "sha256": "f9914f3459a217a924ddab509010382fee1930fd3cddb5e86973c0201c7d8b34"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-sample-control-root-01\\receipt.json",
+        "sha256": "7236c271d769a44d2128c5160598be1f3cae0511b2b22649d97716707b684122"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-sample-control-root-01\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "textured-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-sample-control-01\\textured-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-sample-control-01\\textured-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 1,
+      "accepted": false,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-sample-control-01\\textured-sprite\\pixels.bin",
+        "sha256": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-sample-control-01\\textured-sprite\\observation.json",
+        "sha256": "f10871230d58f25e961f56447638861110065a8076845ca1c71e9c18bdf4ab3d"
+      },
+      "analytic_rect_metadata_batches": 0,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [
+        "framebuffer_region_sha256",
+        "changed_samples"
+      ],
+      "wall_seconds": 0.5493696999910753,
+      "process_cpu": {
+        "kernel_seconds": 0.21875,
+        "user_seconds": 0.203125
+      }
+    },
+    {
+      "label": "root-dimension-fallback-01",
+      "case": "textured-sprite",
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-dimension-fallback-01\\receipt.json",
+        "sha256": "7662ced5a337809b6c2f6c77b722a93b21ab58ea392f0c2595b7b5b7f93074cb"
+      },
+      "build_receipt": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-dimension-fallback-root-01\\receipt.json",
+        "sha256": "03cee97f3e7e1efd3de4cc029d5d44ad74eeb4a5285b2ee0f83159b32711e0b2"
+      },
+      "command": [
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\public-dimension-fallback-root-01\\gow-gpu-contract.exe",
+        "--gpu-ge-contract",
+        "G:\\Temp\\Codex\\psprecomp\\gow-exact-candidate-20261022\\upstream\\build\\gen\\UCUS98653_full\\image.bin",
+        "textured-sprite",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-dimension-fallback-01\\textured-sprite\\observation.json",
+        "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-dimension-fallback-01\\textured-sprite\\pixels.bin"
+      ],
+      "child_exit": 0,
+      "wrapper_exit": 1,
+      "accepted": false,
+      "pixels": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-dimension-fallback-01\\textured-sprite\\pixels.bin",
+        "sha256": "3b8f4f9f3afb9ebf035f9ec95d9ee326fa04225785e266e4883e6facf9b4ae0b",
+        "bytes": 4096
+      },
+      "observation": {
+        "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-dimension-fallback-01\\textured-sprite\\observation.json",
+        "sha256": "0e4221f543ca337c5ffacf86e7cc915fb0b9fc0c9f8d16cdebe66797d51db1ea"
+      },
+      "analytic_rect_metadata_batches": 1,
+      "gpu_guard_errors": 0,
+      "gpu_draws": 1,
+      "target_texture_draws": 0,
+      "difference_fields": [
+        "framebuffer_region_sha256",
+        "changed_samples"
+      ],
+      "wall_seconds": 0.6773115999822039,
+      "process_cpu": {
+        "kernel_seconds": 0.265625,
+        "user_seconds": 0.15625
+      }
+    }
+  ],
+  "review_corrections": [
+    "Source scale/dimension eligibility and shader GetDimensions fallback.",
+    "Quadratic geometry-key scan replaced with linear contiguous six-vertex validation before mutations.",
+    "Authenticated bounded packet main/core retained before execution; exact-path unchanged-input bookkeeping corrected."
+  ],
+  "limitations": [
+    "Independent maintained software GE reference; no original firmware or PSP hardware.",
+    "No full GoW launch, game FPS/CPU result, XMB frame, presentation/input/audio or renderer adoption.",
+    "Tested zero-offset scale1 packets only; general GE and arbitrary geometry/filtering remain open.",
+    "RTT compares full destination and64 reported source pixels; complete source spans, asynchronous ownership, callbacks and queue lifetime remain open.",
+    "DXIL compiles only; D3D12 execution unqualified.",
+    "GPL shipping/source/relink obligations remain open."
+  ],
+  "owner_restrictions": {
+    "full_game_playtests_suspended": true,
+    "psp_hardware_used": false,
+    "muted_headless": true,
+    "C_storage_permitted_F_G_preferred": true
+  },
+  "private_artifact_policy": "No executable, shader binary, owned input or raw capture committed.",
+  "root_review_receipts": [
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-exact-review-01.json",
+      "sha256": "a79c7b6ad1fe829306fc1996ce4041e6c35c3fb0cbd8ee9401a37b4f7056b589"
+    },
+    {
+      "path": "G:\\Temp\\Codex\\psprecomp\\gpu-sprite-public\\root-control-review-01.json",
+      "sha256": "24e4104e709f80b7d1424e81448c2fcd5ce0955fae07d17f1e0296237a757941"
+    }
+  ]
+}

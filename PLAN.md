@@ -263,7 +263,7 @@ these shared contracts; neither must finish before useful work on the other.
 | First LLE/native allocation/lifetime pair | `beads-tud.30.11` | **Bounded pass:** two fresh original SysMem runs, 35 calls/seven payload checks each; actual GoW dispatcher matches; injected mismatch rejected; corrected player returns to Attica | [Receipt](docs/SYSMEM_NATIVE_CONTRACT_RESULTS.md); maintain runnable fixture as reached contracts expand; no claim for other allocator families or product performance |
 | Licensed native integration and build policy | `beads-tud.30.17` | Separate GPL exact-game candidate built; game/profile binding corrected; actual dispatcher matches allocator reference and catches upstream UID-reuse bug | Preserve exact component notices/source/relink materials before release; explicit native admission preserves strict isolation and portable fallback |
 | Next reached synchronization/module family | `beads-tud.30.14` | Uncontended mutex, Registry handle/category/key, conditional RTC8-call and bridge3-call pairs match twice in actual Kernel domain | Reached wait/wake/timeout/callback, permission, Power/bridge, interrupt and module-lifecycle comparisons remain open; no native XMB frame |
-| Renderer donor candidates | `beads-tud.30.13` | GoW Vulkan packet tests run: plain/clear sprites and valid stride-16 transfer match; textured sprite and partial RTT reject actual pixels. Killzone compile experiment retained | Resolve the demonstrated texture-sampling mismatch, expand matched ownership cases and actual GoW CPU-write/movie/Attica regression; measure benefit while preserving the working renderer |
+| Renderer donor candidates | `beads-tud.30.13` | Build-selected GoW Vulkan rectangle candidate matches sprite/clear/stride16/textured-sprite and full-destination partial RTT, plus two UV controls; sampler/fallback controls reject. Killzone compile experiment retained | [Bounded texture fix](docs/GE_THROUGH_RECT_RESULTS.md) reproduced through public source derivation; expand matched ownership cases and actual GoW CPU-write/movie/Attica regression when playtests resume; measure benefit while preserving the working renderer |
 | Media lifecycle and A/V | `beads-tud.30.10` | Real opening decode and transition demonstrated; full presentation/tail qualification open | Matched caller lifecycle, natural movie completion, audio quality/A-V and cadence receipts |
 | Game title and basic gameplay | `beads-yge2.2` | Exact-game 9,000-present fresh route shows title/difficulty, full opening, Attica movement/attacks/fallen enemies/orbs and pause/return | Natural progression/checkpoint and two fresh five-minute routes; native save/reload where reached; original-cadence performance and reached contracts remain open |
 | Genuine native XMB | `beads-tud.30.15` | Three initializers, six Registry calls and selected RTC/bridge registrations return zero; exploratory next C949966C at8,857fetches; no XMB frame | Real VSH/providers render live XMB in three fresh runs; category movement, enter available item, return and effective input, on qualified reached contracts |
@@ -377,11 +377,14 @@ The [ordered CPU-write/RTT software reference](docs/GE_RTT_REFERENCE_RESULTS.md)
 now runs independently and retains full target spans; its comparator rejects a
 one-byte corruption. The [partial-write case](docs/GE_RTT_PARTIAL_RESULTS.md)
 also preserves 32 first-draw source pixels outside a 4x4 CPU patch in the
-software reference; its GPU candidate now runs and rejects destination pixels.
-The [native GPU packet comparison](docs/GE_GPU_PACKET_RESULTS.md) now runs: three
-supported cases match, while both textured cases reject actual output. The
-next renderer dependency is texture-coordinate selection, not a new gameplay
-route. The owner permits existing C: driver caches; generated test data remains
+software reference. The retained [GPU baseline](docs/GE_GPU_PACKET_RESULTS.md)
+rejects textured output. The new [rectangle candidate](docs/GE_THROUGH_RECT_RESULTS.md)
+now matches both textured cases, including the full1MiB RTT destination, and
+retains sprite/clear/stride16 matches. Root reproduced both UV controls and
+sampler/dimension-fallback rejection builds. It keeps130 link inputs unchanged
+and rebuilds four; the portable renderer remains available. Broader ownership,
+movie/Attica regression and measured benefit remain open. Do not launch a new
+gameplay route while the owner hold remains in effect. The owner permits existing C: driver caches; generated test data remains
 onG:. Full source-span ownership, asynchronous queues and callback lifetime
 remain separate gaps. Full game playtests remain owner-suspended.
 

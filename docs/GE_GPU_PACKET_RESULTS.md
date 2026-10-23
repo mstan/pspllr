@@ -1,10 +1,12 @@
 # Native GPU packet comparison
 
-The selected GoW GPU candidate now runs bounded, headless Vulkan packets on
-this host. Plain sprites and clear sprites match all 4,096 observed bytes;
-the valid stride-16 transfer matches all 128 bytes. The textured sprite and
-partial-write render-to-texture case fail the independent pixel comparison.
-The candidate remains experimental and the working portable renderer stays in place.
+The original GoW GPU packet baseline runs bounded, headless Vulkan packets on
+this host. Plain/clear sprites and the valid stride-16 transfer match; its
+textured sprite and partial-write render-to-texture case fail the independent
+pixel comparison. A newer [build-selected rectangle candidate](GE_THROUGH_RECT_RESULTS.md)
+now matches both failed cases, the retained cases and two UV controls, with
+separate sampler/fallback rejection controls. Both remain experimental; the
+working portable renderer stays in place. The baseline history follows.
 
 The first GPU execution exposed two fixture errors: thread start cleared its
 packet-address registers, and the fixture mistook successful queue ID1 for an
@@ -19,7 +21,8 @@ and source/destination guard checks pass. Its full 1MiB destination differs at
 byte4104: pixel(2,2) is `0x5A000305`, while software produces `0x5A1E2024`.
 The ordinary textured sprite also selects source texel(0,0) at its first
 pixel where software selects(1,1); all36 changed pixels differ. The precise
-cause is still unverified. Stride-2 transfer also differs and remains an
+cause was localized to the interpolation/sampling boundary; the newer bounded
+candidate follows the software contract explicitly. Stride-2 transfer also differs and remains an
 unsupported diagnostic outside contract acceptance.
 
 A [boundary diagnostic](reference-results/GE-TEXTURE-BOUNDARY-20261023.json)
@@ -28,7 +31,8 @@ both complete 4,096-byte framebuffer matches and the unchanged .5/6.5 baseline
 rejection. All 133 other link inputs, including the renderer, remain unchanged.
 This localizes the observed sensitivity to integer texture-coordinate
 boundaries in this packet; it does not establish the PSP tie rule or justify
-changing production sampling. The original contract remains failed.
+changing production sampling by itself. The original baseline remains failed;
+the newer source-derived candidate has separate comparison evidence.
 
 The diagnostic builds reused the installed Visual Studio vcpkg root with a
 process-local `VCPKG_ROOT`. Its verified matching version marker bypasses the
@@ -56,7 +60,7 @@ outputs remain onG:; driver-owned cache redirection is unproven. Full game
 playtests remain suspended and PSP hardware is not used.
 
 From the worktree root, reproduce against the reviewed private build with a
-fresh output directory (exit1 is the expected current comparison result):
+fresh output directory (exit1 is the expected retained-baseline result):
 
 ```powershell
 $env:TEMP = 'G:\Temp\Codex\psprecomp\native-resume-20261023\tmp'
