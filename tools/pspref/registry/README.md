@@ -114,11 +114,12 @@ PRX is not executed by the native pair.
 The candidate admits the raw attribute and mapped PSP RAM in
 `0x08000000..0x09ffffff`. It does not restrict permission to one UID or only
 the observed argument windows, so keep this build as a comparison candidate,
-not a general Registry permission rule. The actual VSH consumer passes Open
-with result zero and reaches `/CONFIG/SYSTEM` (`sceReg` NID `0x1d8a762e`) at
-8,657 instruction fetches, then stops because that next import is unsupported.
-No XMB frame or navigation is qualified. This does not qualify original
-ThreadMan, attribute inheritance, or general caller permissions.
+not a general Registry permission rule. With the worker-caller family alone,
+the actual VSH consumer passes Registry Open and reaches `/CONFIG/SYSTEM`
+(`sceReg` NID `0x1d8a762e`), where category Open is unsupported. The
+separately selected category-family result below adds that one operation and
+reaches the next real Registry key lookup. Neither result qualifies original
+ThreadMan, attribute inheritance or general caller permissions.
 
 See the [worker-caller results](../../../docs/REGISTRY_WORKER_CALLER_RESULTS.md)
 and [structured receipt](../../../docs/reference-results/REGISTRY-WORKER-CALLER-20261023.json).
@@ -155,3 +156,41 @@ Registry family: `kernel.hpp` SHA-256
 `53a2c35bedb57efdca10ce6768afc234d7bc0c1d8fee42a85470ad4c3aded5b3` and
 `kernel.cpp` SHA-256
 `8d0c752fd3542c0cb9bfe87d71d1655daeaf324e1ebad42a178b319e2524d7ae`.
+
+## Category lifetime comparison
+
+The separately selected `--registry-category-family` build requires
+`--registry-family --registry-worker-caller`. It parses the owned
+`system.dreg`/`system.ireg` inputs and keeps category identities and shared
+references in the same Kernel UID domain. Two fresh original/native pairs
+match a 13-call sequence exactly outside the typed four-byte category output
+slots and corresponding handle arguments. Each call compares a 328-byte
+caller window. The references plan 15 operations and skip the two conditional
+Close calls after failed Opens. Both wrong-result and wrong-output mutations
+are rejected in both pairs.
+
+The original PRX returns success for three `/CONFIG/SYSTEM` mode-2 Opens that
+share one opaque category handle. Closing an earlier alias and reopening while
+other references remain live succeeds. Exhausted, duplicate and forged closes
+return `0x8008272e`; a missing path returns `0x80082718`; invalid mode
+`0x7fffffff` returns `0x80082719`. Both failed Opens preserve their output
+words. The missing-path instruction trace is truncated, while its call result
+and complete caller-memory witness remain available. These results come from
+the original PRX execution; the pinned Java source is used only to validate
+the owned image format.
+
+With the category family selected, the genuine VSH consumer returns zero from
+its three initializers, Registry Open and `/CONFIG/SYSTEM` OpenCategory. It
+then stops at `sceReg` NID `0xc5768d02`, the `GetKeyInfoByName` request for
+`exh_mode`, after 8,686 instruction fetches. No frame was rendered. This does
+not qualify Registry key lookup, XMB navigation or original ThreadMan.
+
+See the [category results](../../../docs/REGISTRY_CATEGORY_RESULTS.md) and
+[structured receipt](../../../docs/reference-results/REGISTRY-CATEGORY-CONTRACT-20261023.json).
+The category parser and code have their own GPL notice at
+[`REGISTRY_CATEGORY_NOTICE.md`](../../native_kernel/REGISTRY_CATEGORY_NOTICE.md).
+To reproduce, use `run_category_lifetime_reference.py`, build with all three
+Registry selectors, then run `run_category_native.py` into fresh G: directories
+as shown in the results document. The supported handle-generation evidence is
+limited to the observed live aliases and latest retired handle; later handle
+generations and other category/key operations remain unqualified.

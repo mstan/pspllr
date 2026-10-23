@@ -2,8 +2,11 @@
 
 This is a bounded consumer of the retained native game's `Runtime`, `Kernel`
 and guest memory. It does not attach the separate `NativeServices` allocator.
-The real PAF, common-util and VSH images all return successfully; the first
-registry call remains an explicit stop. There is no native XMB frame yet.
+The real PAF, common-util and VSH images return successfully. With the
+category-family selected, Registry Open and `/CONFIG/SYSTEM` OpenCategory also
+return successfully; execution stops at the following unsupported key lookup.
+The default Registry-family caller guard remains a separate earlier stop.
+There is no native XMB frame yet.
 
 Use the owned, decrypted ELF inputs recorded in the private source manifest.
 All capsules, segments, build products and reports must remain in ignored F:/G:
@@ -30,8 +33,9 @@ using the current consumer. To supply owned Registry files, add
 only `registry/system.dreg` and `registry/system.ireg` into the new private output,
 binds that copy to the same Kernel's flash1 root, and records source and staged
 hashes before/after execution. Original inputs remain untouched. Disc and
-memstick roots are separate output directories. This stages data; it does not
-implement or qualify the stopped Registry API.
+memstick roots are separate output directories. Staging alone does not
+implement or qualify a Registry API; the separately selected family and its
+bounded result are described below.
 
 The Kernel previously sent flash1 file requests to the disc root. The selected
 family now routes flash0 to its existing flash root and flash1 to an explicit
@@ -102,21 +106,24 @@ ordering or XMB performance.
 See [results](../../docs/NATIVE_VSH_KERNEL_RESULTS.md) and the sole queue in
 [PLAN.md](../../PLAN.md).
 
-The separate `--registry-family` host build passes the bounded
-[Registry handle comparison](../pspref/registry/README.md) and retains GPL
-source and full notices in its output. The default family still stops the
-genuine consumer at Open's VSH-role guard. A distinct
-`--registry-worker-caller` family is paired against the original Registry PRX
-under pinned HLE ThreadMan with the consumer's requested worker attribute.
-That candidate returns zero from Open and reaches the next
-`/CONFIG/SYSTEM` category request, where the consumer stops at unsupported
-`sceReg` NID `0x1d8a762e`. This is not original ThreadMan equivalence and does
-not establish attribute inheritance or a general caller permission rule. Its
-exact-attribute and mapped-PSP-RAM checks remain specific to the comparison
-candidate. No XMB frame or navigation follows. Raw whole-consumer reports vary
-with host time and are not canonical byte-identical replays; see the
-[worker-caller evidence](../../docs/REGISTRY_WORKER_CALLER_RESULTS.md).
-To select that separate build, add `--registry-family --registry-worker-caller`
-to the `tools/native_kernel/build_family.py` command above. The default
-`--registry-family` build remains available for the retained VSH-role guard
-control.
+The separate `--registry-family` host build has a bounded handle comparison
+and retains the required GPL source and notices. The default family still
+stops the genuine consumer at Open's VSH-role guard. The separately selected
+`--registry-worker-caller` candidate passes Registry Open and reaches
+`/CONFIG/SYSTEM` OpenCategory. Adding `--registry-category-family` selects a
+third candidate that parses the owned Registry image and passes this one
+category Open. It then reaches `sceReg` NID `0xc5768d02`, a
+`GetKeyInfoByName` request for `exh_mode`, and stops because that operation is
+unsupported. This is not original ThreadMan equivalence and does not qualify
+attribute inheritance, general caller permissions or Registry key lookup. The
+worker's exact-attribute and mapped-PSP-RAM checks remain specific to the
+comparison candidate. The consumer reached 8,686 instruction fetches and
+rendered zero frames; no XMB navigation follows. Raw whole-consumer reports
+vary with host time and are not canonical byte-identical replays. See the
+[worker-caller evidence](../../docs/REGISTRY_WORKER_CALLER_RESULTS.md),
+[category evidence](../../docs/REGISTRY_CATEGORY_RESULTS.md), and
+[category receipt](../../docs/reference-results/REGISTRY-CATEGORY-CONTRACT-20261023.json).
+To select category support, add `--registry-family --registry-worker-caller
+--registry-category-family` to the `tools/native_kernel/build_family.py`
+command above. The default `--registry-family` build remains available for the
+retained VSH-role guard control.

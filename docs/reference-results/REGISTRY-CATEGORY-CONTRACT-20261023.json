@@ -1,0 +1,292 @@
+{
+  "schema": "psprecomp.registry.category-contract.v1",
+  "date_utc": "2026-10-23",
+  "status": "bounded_category_lifetime_matched_consumer_stops_at_key_lookup",
+  "scope": "One serialized worker-caller sequence through the original Registry PRX and the separately selected native Kernel category candidate. No full firmware boot, XMB frame, game, GPU or hardware qualification.",
+  "original_execution": {
+    "reference_source_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "reference_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "owned_registry_prx_sha256": "ac77f98393154b248e93f713b52d2bdfec4900f88856c72336bdf5a0257e74ff",
+    "execution": "original-registry-prx-on-pinned-jpcsp-runtime-thread+exact-hle-import-dependencies",
+    "mode": "scheduled",
+    "caller_profile": "vsh-created-worker",
+    "image_format_source": {
+      "path": "F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02\\source\\src\\jpcsp\\HLE\\modules\\sceReg.java",
+      "revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+      "sha256": "a91720f16214368befd989cd47a7ce7ec1a56c00ffa5a30f3583e88594be3802",
+      "use": "On-disk Registry image format source only; API results are observed by executing the owned PRX."
+    }
+  },
+  "owned_registry_inputs": [
+    {
+      "path": "registry/system.dreg",
+      "sha256": "0345d5ced65a1330058cfd39ee7f887070e479271b7066d64ded40150cfb8827"
+    },
+    {
+      "path": "registry/system.ireg",
+      "sha256": "be0cc7b9695d314a9583748bac13fbf3305390957f34402936f1f8eb2e6bcdc9"
+    }
+  ],
+  "native_family": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\family-root-02\\receipt.json",
+    "receipt_sha256": "2b7fc2aed1d2556651819ff3cd156466fabd11869d287bc31e6c5f31ab173231",
+    "capabilities": [
+      "explicit-flash-mounts-v1",
+      "registry-handle-candidate-v1",
+      "registry-worker-caller-candidate-v1",
+      "registry-category-candidate-v1"
+    ],
+    "host_objects": 20,
+    "delta_from_family_root_01": {
+      "changed_object": "registry.cpp.o",
+      "family_root_01_sha256": "280490fbec78a3058c3dc943f25ffbee50d45d8da56bfdc99cdf78b8afa4d3e3",
+      "family_root_02_sha256": "396e5e4bf33e78e13212ec532a222d3565163d9d74eb3d325f84079524221ceb",
+      "other_object_hashes_identical": 19
+    },
+    "sources": [
+      {
+        "path": "tools/native_kernel/registry.cpp",
+        "sha256": "bc429d7e6c402d45fb32b8f67a364b118a9f4692c25761298069c62151717895",
+        "family_derived_source_sha256": "124eba1006f69ae95841e2cbfbef14040b5ae21953e3b54ec6f7ce4a5270dc42"
+      },
+      {
+        "path": "tools/native_kernel/registry_image.hpp",
+        "sha256": "10be15adaafd88952674848e238ea456ff84bd16523809b49e84a56b7f0f5d37"
+      },
+      {
+        "path": "tools/native_kernel/registry_category_patch.py",
+        "sha256": "e7873c4a1aab1d3e148b9b055c5116ea749090713c25aab565b21f4ff8aabcd1"
+      },
+      {
+        "path": "tools/pspref/registry/native_category_dispatcher.cpp",
+        "sha256": "33c1078d9f844cb275c6b747bdcb14c169dc9244960bcac4c2b5e0af0cc65ad1"
+      },
+      {
+        "path": "tools/pspref/registry/run_category_native.py",
+        "sha256": "a92981c17560c2b09ca6acc308c9e68f45364c049bf43746bf3b180abef4601b"
+      },
+      {
+        "path": "tools/native_kernel/build_family.py",
+        "sha256": "4f9018beb22e99774b5b40181529e1b8e263ee7673c4fe29b5f8f7a79ac38ae4"
+      },
+      {
+        "path": "tools/native_kernel/registry_category.cpp",
+        "sha256": "2725d5bc8749c475b84a21ceab8db48c38f87cafcda10ba3302f1c0322948b62"
+      },
+      {
+        "path": "tools/pspref/registry/category_fixture.py",
+        "sha256": "8bf5069ac9c95ce4dba6546f58d5c6e680c71736a58d1ef70edf6eef963fd74c"
+      },
+      {
+        "path": "tools/pspref/registry/category_lifetime_fixture.py",
+        "sha256": "127816699c52e505ea5be4e68f1ccf129d4914f41032f00ccac02dec3f47b391"
+      },
+      {
+        "path": "tools/pspref/registry/run_category_reference.py",
+        "sha256": "aa9c82ecbf424846cefbadcab5b057ccc82d936b9ad91512faa1e4bc9fc7a28b"
+      },
+      {
+        "path": "tools/pspref/registry/run_category_lifetime_reference.py",
+        "sha256": "08e71e9a6a356374639b7fa3d496a8df4e089f4786f23cbf3a8df0a13a2c559b"
+      },
+      {
+        "path": "tools/native_vsh/main.cpp",
+        "sha256": "c68447f17f81492562a9c9be616a58e20e2249792a98e6bc38506a1ddf630894"
+      },
+      {
+        "path": "tools/native_vsh/build_and_run.py",
+        "sha256": "61d48531cef42182aa1ca7ff470184ad8794d879c495cec67d19c76c05a25d7d"
+      }
+    ],
+    "sha1_utility": {
+      "cpp_sha256": "9e690d9baeb467a34783d795e935696df53a8c9e19d3b650e6f032a4e22aa8bf",
+      "header_sha256": "f07de33d8734228026397f3b0fc1521e5efef2b99e60b0a133638274354696ac"
+    },
+    "notices": [
+      {
+        "path": "tools/native_kernel/REGISTRY_CATEGORY_NOTICE.md",
+        "sha256": "87a20de04843e10381651af326205a52d20d7454a04f346acb39346e26488e6a"
+      },
+      {
+        "path": "docs/licenses/GPL-3.0.txt",
+        "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+      },
+      {
+        "path": "docs/licenses/NAKAGAWA-NOTICE-42eb5a7.md",
+        "sha256": "17356238e241c97348c6f7359a3c1ae184c34c81cda1727be86f5682553c1adf"
+      }
+    ],
+    "retirement_storage": "At most one optional retired identity; older generations remain unsupported, not an unbounded history."
+  },
+  "category_lifetime_contract": {
+    "planned_operations": 15,
+    "executed_operations_per_reference": 13,
+    "skipped_conditional_operations": [
+      "CloseCategory after missing-category Open error",
+      "CloseCategory after invalid-mode Open error"
+    ],
+    "caller_window_bytes_per_operation": 328,
+    "api_instruction_count_sum_per_reference": 13043,
+    "trace_completeness": {
+      "complete_api_export_traces": 12,
+      "truncated_case": "original.sceRegOpenCategory.missing.mode2",
+      "instructions_executed": 4864,
+      "trace_entries_retained": 3892,
+      "api_boundary_and_window_witness_complete": true
+    },
+    "observed_results": {
+      "OpenRegistry_mode_2": "0x00000000",
+      "OpenCategory_CONFIG_SYSTEM_mode_2": "0x00000000",
+      "category_aliases": "Three successful opens share one opaque category identity. A close through an earlier alias succeeds while other references remain live; reopening while live preserves that identity.",
+      "CloseCategory_after_reference_exhaustion_duplicate_or_forged": "0x8008272e",
+      "OpenCategory_missing_path": "0x80082718; output word unchanged",
+      "OpenCategory_invalid_mode_0x7fffffff": "0x80082719; output word unchanged",
+      "CloseRegistry": "0x00000000"
+    },
+    "normalization": "Only the observed four-byte OpenCategory output slots and matching CloseCategory handle arguments are mapped between domains. The mapping is established from successful call outputs and preserves alias relations; all other arguments and caller-window bytes compare exactly.",
+    "abi_checks": "Callee-saved registers, K1, SP, GP and actual return continuation are checked within each domain. Private cross-domain pointers, UIDs and register values are not equated.",
+    "pairs": [
+      {
+        "reference": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-reference-01\\reference.json",
+          "sha256": "2a644aee692b24e83daaad2f391d716aea51580f7fc964575fcdae709e93c266",
+          "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-reference-01\\receipt.json",
+          "receipt_sha256": "78f5c3c7f3a8cf3fbbc572b6443ac85060b3acfa76ae349d75668e08282e6dc9"
+        },
+        "native": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-02\\native.json",
+          "sha256": "97cd7c5ee6e6199f6cff3c12e05f68c25e6bac19550455dfc45845d158fe8307",
+          "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-02\\receipt.json",
+          "receipt_sha256": "1d9b52b64355982b25c54fd3f3fc2dad9ff6f48a5791c04f6f6cf6187b5b26bd",
+          "comparison_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-02\\native-comparison.json",
+          "comparison_sha256": "56932d4269caf0239462188429d075a7bb73d83dc2cf0244cfa121170e0b0a3e",
+          "matched": true,
+          "difference_count": 0,
+          "wrong_close_comparison_sha256": "3a43304b8f5e3e7e3e4043a23e48a629a8c3689f92838cfdd3a38760a170e8aa",
+          "wrong_close_difference_count": 1,
+          "wrong_output_comparison_sha256": "0b53dac7c706731685e93a9261d33830a849fe4e9ffd2b67b4a13a1015f40da0",
+          "wrong_output_difference_count": 1
+        }
+      },
+      {
+        "reference": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-reference-02\\reference.json",
+          "sha256": "f5ccd1c0dbee90712ef7cd18c223abe2a831fd953754de5fb06d1e1bee05ef41",
+          "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-reference-02\\receipt.json",
+          "receipt_sha256": "dc37d428e75f55a87f156695433f813cf78e48a905850dd1d707db0d8da5172f"
+        },
+        "native": {
+          "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-03\\native.json",
+          "sha256": "97cd7c5ee6e6199f6cff3c12e05f68c25e6bac19550455dfc45845d158fe8307",
+          "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-03\\receipt.json",
+          "receipt_sha256": "c0682b46183abaad46c9b2502cc03dd140011d52d42f9d3fe67f461958579e19",
+          "comparison_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-03\\native-comparison.json",
+          "comparison_sha256": "1a60546c0dfa33c8142d35404ed51059604df925371ba24245628bc5ada7b34f",
+          "matched": true,
+          "difference_count": 0,
+          "wrong_close_comparison_sha256": "fa32e6b05c1839c8239c02b75cd00256a6305226a4d0fa11154df8b2e23ef78d",
+          "wrong_close_difference_count": 1,
+          "wrong_output_comparison_sha256": "d6d7582db5db1ff164fd69981bb46e090ae8796d95e38c07ae21353e205743bf",
+          "wrong_output_difference_count": 1
+        }
+      }
+    ]
+  },
+  "open_category_smoke": {
+    "reference_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-open-01\\reference.json",
+    "reference_sha256": "848e6ec605dd902667cc276517df2078c385143a5d0d265b28e35c23a6b654e8",
+    "reference_receipt_sha256": "5de15ffa14540365541ba1e92fbf6bd559fe442a4ce149b2f6ae92632bfe3321",
+    "executed_calls": 4,
+    "native_receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\pair-root-open-01\\receipt.json",
+    "native_receipt_sha256": "ff20839c89e38704808ebe48aa7acc0ef9b3a736dbabc18ea16823739ee8cdf8",
+    "native_report_sha256": "5632a1a2a5427b6bfabda91b303e0c8b97eb4cea4c29ddf0bf5effeb15728388",
+    "comparison_sha256": "eba9d201029801ef42a19ed908217b0150b9f953aed583ef4e5d5925bbab732a",
+    "matched": true,
+    "difference_count": 0,
+    "wrong_close_comparison_sha256": "f64c598182550bd4f66e09968d9354bdf5bb147568e8873157eaf00112d8c3bd",
+    "wrong_output_comparison_sha256": "5d0b9bf7fa577a7cd6b4ecd300a903bb1182ee4f39944e967ff4bf2b084b9bc6"
+  },
+  "helper_word_negative": {
+    "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-helper-negative-01\\receipt.json",
+    "receipt_sha256": "95a08e1823679bed38d59dc303fa3cb028206e4341b8d98af08e0abfb9ed8950",
+    "reference_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-helper-negative-01\\reference.json",
+    "reference_sha256": "bed014a8602fc14102576fff4b165ca5c0f96b4c9df728d7c17b1cc44dc0bccd",
+    "expected_negative_matched": true,
+    "scheduled_guest_instructions": 1,
+    "registry_api_calls": 0,
+    "provider_calls": 0,
+    "interpretation": "Pre-execution authored-helper integrity rejection; not category API behavior."
+  },
+  "genuine_vsh_consumer": {
+    "receipt_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\consumer-root-01\\receipt.json",
+    "receipt_sha256": "8ea138e496842cd398596b3b06f4479c43968c0d07ee54484c05a2869f5c9700",
+    "report_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\consumer-root-01\\run\\report.json",
+    "report_sha256": "c18eaf4d687f044f5983b76a3528ecc0e0b9e6f75809bc69a32d95c22cc2d2fe",
+    "family_build_sha256": "2b7fc2aed1d2556651819ff3cd156466fabd11869d287bc31e6c5f31ab173231",
+    "instruction_fetches": 8686,
+    "rendered_frames": 0,
+    "three_initializers_returned": "0x00000000",
+    "OpenRegistry_result": "0x00000000",
+    "OpenCategory_CONFIG_SYSTEM_result": "0x00000000",
+    "next_call": {
+      "library": "sceReg",
+      "nid": "0xc5768d02",
+      "operation": "GetKeyInfoByName",
+      "key_name": "exh_mode",
+      "pc": "0x088c3c18",
+      "result": "unsupported import stop"
+    },
+    "process_exit_code": 2,
+    "claim": "Reached the next real Registry key lookup after category Open; no XMB frame or navigation qualification."
+  },
+  "unqualified": [
+    "Original ThreadMan behavior or thread-attribute inheritance",
+    "Other category paths, modes, all-freed reopens or handle generations beyond the observed retired/forged sequence",
+    "Registry key/value reads, writes, mutation, persistence, allocation accounting, callbacks, concurrency, timing and broader error mapping",
+    "GetKeyInfoByName NID 0xc5768d02, any following XMB work, a rendered frame, navigation or game behavior",
+    "Release distribution or complete GPL/dependency clearance"
+  ],
+  "root_review_artifacts": {
+    "publication-root-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\publication-root-review.json",
+      "sha256": "1fe07f933e8cbda4b4014121afec947856da5d9e615c5b32b6fb4cac38c05942"
+    },
+    "consumer-root-review.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\consumer-root-review.json",
+      "sha256": "8cf71d0abcfb3be66b36935ae6ae6353d86175b1727b756e0fd3c680bcf68939"
+    },
+    "root-additional-rejections.json": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\root-additional-rejections.json",
+      "sha256": "dc876cc06eee4be42fb55e90771084f8f14e2ff0a6f651d0ef159f5565b480ed"
+    }
+  },
+  "retained_worker_family_control": {
+    "report_path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\control-root-01\\run\\report.json",
+    "report_sha256": "b6c86abfa5aa874a29778e584c48d8d2a97f5ec428c7a20af3d364756b1aec0f",
+    "instruction_fetches": 8657,
+    "next_import": "sceReg::0x1d8a762e",
+    "raw_report_byte_identical": false,
+    "scope": "Default category-off worker family remains at the earlier OpenCategory stop; host time and later argument values vary."
+  },
+  "regressions": {
+    "final_family_registry14": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\regression-registry-02\\receipt.json",
+      "sha256": "da769fd44e973357a67b111d8dcb5dcd93b74b4b85a095d5a71f22b76d990ca5",
+      "normal_matched": true,
+      "both_injections_caught": true
+    },
+    "initial_category_family_allocator35_payload7": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\regression-allocator-02\\root-comparison.json",
+      "sha256": "a53171b2a7b5de39498a24155c3db68d5f7112e34e088b7eb2fd5db9dde336c5",
+      "normal_matched": true,
+      "injected_result_caught": true
+    },
+    "initial_category_family_lwmutex15_windows14": {
+      "path": "G:\\Temp\\Codex\\psprecomp\\registry-category-20261023\\regression-mutex\\receipt.json",
+      "sha256": "805cd946fba5b16dfc0652cf1c5354741ec69311d848b360bf39a643f7211cc4",
+      "normal_matched": true,
+      "injected_result_caught": true
+    },
+    "reuse_scope": "Only registry.cpp.o changed between the first and final category-family builds; other19 objects are byte-identical. Allocator/mutex evidence ran in the first category closure; Registry14 and category cases ran on the final closure."
+  }
+}

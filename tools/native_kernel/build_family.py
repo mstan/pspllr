@@ -29,7 +29,8 @@ def replace_once(text: str, old: str, new: str) -> str:
     return text.replace(old, new)
 
 
-def derive_header(original: str, registry: bool = False, registry_worker_caller: bool = False) -> str:
+def derive_header(original: str, registry: bool = False, registry_worker_caller: bool = False,
+                  registry_category: bool = False) -> str:
     declarations = '''
     struct LightweightMutex { std::string name; std::uint32_t workarea; };
     std::map<std::int32_t, LightweightMutex> lw_mutexes_;
@@ -53,6 +54,11 @@ def derive_header(original: str, registry: bool = False, registry_worker_caller:
     std::shared_ptr<RegistryState> registry_state_;
     void sceRegOpenRegistry(Ctx &ctx);
     void sceRegCloseRegistry(Ctx &ctx);
+'''
+    if registry_category:
+        declarations += '''
+    void sceRegOpenCategory(Ctx &ctx);
+    void sceRegCloseCategory(Ctx &ctx);
 '''
     public_methods = '''    explicit Kernel(psprecomp::Runtime &runtime);
     void set_flash1_root(std::filesystem::path root) { flash1_root_ = std::move(root); }
@@ -83,7 +89,7 @@ def derive_header(original: str, registry: bool = False, registry_worker_caller:
     return replace_once(original, '    std::string halt_reason_;\n', '    std::string halt_reason_;\n' + declarations)
 
 
-def derive_source(original: str, registry: bool = False) -> str:
+def derive_source(original: str, registry: bool = False, registry_category: bool = False) -> str:
     registrations = '''
     hle(tm, 0x19CFF145u, "sceKernelCreateLwMutex", &Kernel::sceKernelCreateLwMutex);
     hle(tm, 0x60107536u, "sceKernelDeleteLwMutex", &Kernel::sceKernelDeleteLwMutex);
@@ -99,6 +105,11 @@ def derive_source(original: str, registry: bool = False) -> str:
         registrations += '''
     hle("sceReg", 0x92E41280u, "sceRegOpenRegistry", &Kernel::sceRegOpenRegistry);
     hle("sceReg", 0xFA8A5739u, "sceRegCloseRegistry", &Kernel::sceRegCloseRegistry);
+'''
+    if registry_category:
+        registrations += '''
+    hle("sceReg", 0x1D8A762Eu, "sceRegOpenCategory", &Kernel::sceRegOpenCategory);
+    hle("sceReg", 0x0CAE832Bu, "sceRegCloseCategory", &Kernel::sceRegCloseCategory);
 '''
     text = replace_once(corrected_source(original), '    const char *tm = "ThreadManForUser";\n',
                         '    const char *tm = "ThreadManForUser";\n' + registrations)
@@ -143,9 +154,13 @@ def main() -> None:
                         help='select the separate GPL Registry handle candidate for bounded comparison')
     parser.add_argument('--registry-worker-caller', action='store_true',
                         help='build the separate Registry worker-caller candidate; requires paired qualification')
+    parser.add_argument('--registry-category-family', action='store_true',
+                        help='select bounded category operations with owned image parsing; requires worker caller')
     args = parser.parse_args()
     if args.registry_worker_caller and not args.registry_family:
         parser.error('--registry-worker-caller requires --registry-family')
+    if args.registry_category_family and not args.registry_worker_caller:
+        parser.error('--registry-category-family requires --registry-family --registry-worker-caller')
     output = args.output.resolve()
     if output.drive.upper() not in {'F:', 'G:'}:
         parser.error('Use F:/G: output')
@@ -173,9 +188,10 @@ def main() -> None:
         target = host / original.name
         text = original.read_text(encoding='utf-8')
         if original.name == 'kernel.hpp':
-            text = derive_header(text, args.registry_family, args.registry_worker_caller)
+            text = derive_header(text, args.registry_family, args.registry_worker_caller,
+                                 args.registry_category_family)
         elif original.name == 'kernel.cpp':
-            text = derive_source(text, args.registry_family)
+            text = derive_source(text, args.registry_family, args.registry_category_family)
         target.write_text(text, encoding='utf-8', newline='\n')
         source_records.append({'path': str(target), 'original_sha256': digest(original), 'sha256': digest(target)})
     extra = Path(__file__).with_name('lwmutex.cpp')
@@ -185,6 +201,7 @@ def main() -> None:
     shutil.copyfile(provider_memory, host / provider_memory.name)
     source_records.append({'path': str(host / provider_memory.name), 'sha256': digest(provider_memory), 'authored_source': str(provider_memory)})
     registry_sources = []
+    category_sources = []
     license_records = []
     if args.registry_family:
         registry_source = Path(__file__).with_name('registry.cpp')
@@ -203,15 +220,31 @@ def main() -> None:
             for arguments in ('param, 0x110', 'output, 4'):
                 text = replace_once(text, 'require_user_span(memory, ' + arguments + ');',
                     'require_user_span(memory, ' + arguments + ', current_thread_attributes() == 0x00104000u);')
+            if args.registry_category_family:
+                import registry_category_patch
+                text = registry_category_patch.derive(text)
+                category_sources = [Path(registry_category_patch.__file__).resolve(),
+                                    Path(__file__).with_name('registry_category.cpp'),
+                                    Path(__file__).with_name('registry_image.hpp'),
+                                    repo / 'runtime/src/crypto/sha1.cpp',
+                                    repo / 'runtime/src/crypto/sha1.hpp']
+                for extra_source in category_sources[2:]:
+                    target = host / extra_source.name
+                    shutil.copyfile(extra_source, target)
+                    source_records.append({'path': str(target), 'sha256': digest(target),
+                                           'authored_source': str(extra_source)})
             (host / registry_source.name).write_text(text, encoding='utf-8', newline='\n')
         else:
             shutil.copyfile(registry_source, host / registry_source.name)
         source_records.append({'path': str(host / registry_source.name), 'sha256': digest(host / registry_source.name),
                                'authored_source': str(registry_source), 'license': 'GPL-3.0-or-later'})
         registry_sources.append(registry_source)
-        for notice in (Path(__file__).with_name('REGISTRY_NOTICE.md'),
-                       repo / 'docs/licenses/GPL-3.0.txt',
-                       repo / 'docs/licenses/NAKAGAWA-NOTICE-42eb5a7.md'):
+        notices = [Path(__file__).with_name('REGISTRY_NOTICE.md'),
+                   repo / 'docs/licenses/GPL-3.0.txt',
+                   repo / 'docs/licenses/NAKAGAWA-NOTICE-42eb5a7.md']
+        if args.registry_category_family:
+            notices.append(Path(__file__).with_name('REGISTRY_CATEGORY_NOTICE.md'))
+        for notice in notices:
             target = output / 'licenses' / notice.name
             target.parent.mkdir(exist_ok=True)
             shutil.copyfile(notice, target)
@@ -226,6 +259,8 @@ def main() -> None:
     names = [*builder.HOST_OBJECT_NAMES, 'lwmutex.cpp.o', 'provider_memory.cpp.o']
     if args.registry_family:
         names.append('registry.cpp.o')
+    if args.registry_category_family:
+        names.append('sha1.cpp.o')
     for name in names:
         source = host / name[:-2]
         target = objects / name
@@ -240,13 +275,14 @@ def main() -> None:
         print(json.dumps({'compiled': name}), flush=True)
     receipt = {'schema': 'native-kernel-family-build.v1', 'candidate': str(args.candidate.resolve()),
                'capabilities': ['explicit-flash-mounts-v1'] + (['registry-handle-candidate-v1'] if args.registry_family else [])
-                               + (['registry-worker-caller-candidate-v1'] if args.registry_worker_caller else []),
+                               + (['registry-worker-caller-candidate-v1'] if args.registry_worker_caller else [])
+                               + (['registry-category-candidate-v1'] if args.registry_category_family else []),
                'frozen_inputs': inputs, 'header': str(host / 'kernel.hpp'),
                'sources': source_records, 'objects': object_records, 'compile_commands': commands,
                'linux_environment': builder.wsl_environment(),
                'licenses': license_records,
                'qualification': 'build only; allocator and lightweight mutex comparison still required',
-               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra, provider_memory, *registry_sources)}}
+               'patch_sources': {str(path): digest(path) for path in (Path(__file__).resolve(), Path(__file__).with_name('allocator_patch.py'), extra, provider_memory, *registry_sources, *category_sources)}}
     (output / 'receipt.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
 
 
