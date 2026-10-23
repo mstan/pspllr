@@ -1,0 +1,20 @@
+{
+  "source": "PSPSDK",
+  "repository": "https://github.com/pspdev/pspsdk",
+  "head": "ce8ed642663260fcfe2a348c8140bb56de0a3c29",
+  "role": "API signatures, NIDs, and declared structure/layout references only; not an API behavior oracle.",
+  "files": [
+    {
+      "path": "src/user/ThreadManForUser.S",
+      "sha256": "fad1c129e89c68fd30d839ba4cd2ee36e17edaf7c2c61490901228caf816e15c"
+    },
+    {
+      "path": "src/kernel/ThreadManForKernel.S",
+      "sha256": "2e88915e0ec5ec7e501323701fe7d45083f082bde78765dae1c73ba504beea99"
+    },
+    {
+      "path": "src/user/pspthreadman.h",
+      "sha256": "f043049ba30ee660ea4580f2f7d3937d9684e1c15823246b775e19f8613be746"
+    }
+  ]
+}

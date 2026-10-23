@@ -1,0 +1,10 @@
+# Local build output is expected outside this source package.
+/build/
+/build-*/
+/exports.c
+/*.o
+/*.elf
+/*.prx
+/host/build/
+/host/build-*/
+/host/callback_probe_host_test

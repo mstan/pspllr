@@ -14,6 +14,7 @@
 /tools/psp/cache1b_bfc_probe/test_cache1b_bfc_lifecycle
 /tools/psp/kirk_async_irq_probe/test_kirk_async_irq_lifecycle
 /tools/psp/mtic_status_ie_probe/test_mtic_status_ie_lifecycle
+/tools/psp/callback_lifetime_probe/test_callback_lifetime_probe_lifecycle
 /tools/psp/kirk_cmd17_destination_probe/test_kirk_cmd17_destination_lifecycle
 
 # User-supplied dumps — firmware, games, keys. NEVER commit (see PLAN.md D14).

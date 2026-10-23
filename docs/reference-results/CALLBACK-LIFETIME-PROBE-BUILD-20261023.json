@@ -1,0 +1,80 @@
+{
+  "schema": "psprecomp.callback-lifetime.probe-preparation.v1",
+  "date": "2026-10-23",
+  "issues": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "status": "source_build_host_tests_only_hardware_pending",
+  "public_source": "tools/psp/callback_lifetime_probe",
+  "licensing": "New authored helper MIT; PSPSDK BSD notice retained verbatim; signatures/layouts are not behavior evidence.",
+  "public_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-lifetime-public-20261023\\root-01\\receipt.json",
+    "sha256": "6b9e62c2f90728aa3eb48050c98de5a3fab934a1cf822fdb333d16358d6143e7"
+  },
+  "output_guard_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-lifetime-public-20261023\\root-01\\guard-review.json",
+    "sha256": "04f3238134046566e1983c9acb781d09834eee72a14e28310ab0d46b79341350"
+  },
+  "private_probe_build": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-hw-probe-20261023\\build-final-hosttest-02-receipt.json",
+    "sha256": "176e5e5c0bb1554eec6858f46e1e3e21664f482b66b0a40b7715eca0d350895f"
+  },
+  "root_host_and_pin_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-hw-probe-20261023\\root-review-01\\review.json",
+    "sha256": "4af6ab0d61e06d739e11fac589fb7845eb8249065be4717751c80b6873a2ac01"
+  },
+  "root_binary_review": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-hw-probe-20261023\\root-review-01\\binary-review.json",
+    "sha256": "3faa0f635c161c7fbe2fadcf9606a6336deb9c930291084102260404b3f996ae"
+  },
+  "final_elf": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-lifetime-public-20261023\\root-01\\psp\\callback_lifetime_probe.elf",
+    "sha256": "5d438e9ce116f0940dfa33a7e02ab3ff86a81f2efa0f9db735b09a792edd46bb"
+  },
+  "final_prx": {
+    "path": "G:\\Temp\\Codex\\psprecomp\\callback-lifetime-public-20261023\\root-01\\psp\\callback_lifetime_probe.prx",
+    "sha256": "05dde2c5a13a55b31d0235711aecb0d8ed0c2d35a193608646b05de666b5c8e8"
+  },
+  "binary_identity": "Public source build produces byte-identical ELF/PRX to the privately frozen final probe; independently parsed ELF import/attribute/frame/SYNC review therefore applies.",
+  "host_scenarios": 8,
+  "output_guard_rejections": 7,
+  "host_scope": "Actual probe C included under controlled PSP API stubs; owner UID consistency, successful/failed/unresolved retirement and unload/query guards, canaries, stable snapshot/checksum, seeded overflow copying. MIPS callback assembly/overflow generation and real PSP APIs were not executed.",
+  "module_attributes": "0x6",
+  "import_library": "ThreadManForUser",
+  "import_nids": [
+    "0xe81caf8f",
+    "0xedba5844",
+    "0xc11ba8c4",
+    "0x2a3d44ff",
+    "0x349d6d6c",
+    "0x730ed8bc",
+    "0x278c0df5",
+    "0x446d8de6",
+    "0x9fa03cd3",
+    "0xf475845d",
+    "0x293b45b8",
+    "0x17c1684e"
+  ],
+  "record_symbol": {
+    "address": 6560,
+    "size": 3140
+  },
+  "record_size": 3140,
+  "ring_size": 1200,
+  "callback_frame_bytes": 80,
+  "assembly_contract": "PSP Allegrex EABI32, C/ASM -mabi=eabi -G0; frame size is a multiple of16 and preserves incoming alignment, which remains unmeasured. Records raw callback args/GP/SP/RA/S0-S8; helper restores SP/GP/RA/callee-saved registers and may clobber ABI caller-saved registers. Only the owned ring is dereferenced; release SYNC precedes active-writer decrement.",
+  "hardware_execution": false,
+  "staged": false,
+  "raw_hardware_record": null,
+  "transport": "Read-only copied-snapshot export exists, but no transport is qualified. Capture readiness is not established by the build; no ad-hoc remote-call or static raw-memory transport was exercised.",
+  "observed_environment": "Latest passive Windows enumeration found no Sony USB VID054C/PlayStation device and no usbhostfs_pc/pspsh process. PSPLink needs to become available; no reset or flash attempted.",
+  "remaining": [
+    "Safe copied-report transport and exact frozen capture review",
+    "Actual owned PSP callback metadata/notification/coalescing/delivery/retirement capture",
+    "Matching native callback implementation",
+    "VSH attribute/permission inheritance and original bridge/Power providers; a USER probe alone cannot qualify those"
+  ],
+  "product_gate_pass": false,
+  "reproduction": "tools/psp/callback_lifetime_probe/README.md; all outputs outside source on G, no host/user AppData or driver cache default."
+}
