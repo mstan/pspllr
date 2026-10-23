@@ -348,6 +348,11 @@ was a qualification-scope restriction, not an observed Registry error condition.
 Genuine VSH now completes the reached Registry Open/category/key-read/close
 sequence, then reaches RTC callback registration; no native XMB frame exists.
 Original ThreadMan creation and attributes, callbacks and timing remain open.
+The [original RTC registration reference](docs/RTC_CALLBACK_REFERENCE_RESULTS.md)
+now executes the initializer and eight related cases with declared HLE provider
+inputs. Root reproduced the positive batch and all three rejection cases;
+returns, pending notification state and caller ABI are checked. The matching
+native adapter and original ThreadMan delivery/lifetime remain open.
 The [worker-caller receipt](docs/REGISTRY_WORKER_CALLER_RESULTS.md) records the
 two original/native pairs, actual consumer context and retained default control.
 The [category lifetime comparison](docs/REGISTRY_CATEGORY_RESULTS.md) adds two
@@ -421,10 +426,11 @@ does not yet qualify a renderer replacement or GPU execution.
    separately selected builds, retaining natural provider context and recorded
    private-field differences. The reached category lifetime now matches in two
    fresh 13-call pairs. The reached integer-key read now matches in two fresh
-   nine-call pairs. Next is `sceRtcRegisterCallback`: establish a runnable
-   original-provider registration/lifetime counterpart and adapt the reached
-   native callback contract. Batch related reached RTC cases; a donor's
-   success-only fallback is not a matching implementation.
+   nine-call pairs. The original RTC initializer and eight registration/removal
+   cases now run with source-pinned, explicitly declared HLE dependencies
+   ([evidence](docs/RTC_CALLBACK_REFERENCE_RESULTS.md)). Next adapt and pair the
+   reached native RTC behavior and callback object contract. Batch related
+   cases; a donor's success-only fallback is not a matching implementation.
    The current native CreateCallback allocates an untracked UID, while Check
    and Delete are success stubs. Replace that reached object/lifetime gap in
    the existing Kernel UID/scheduler domain, using the pinned Nakagawa callback

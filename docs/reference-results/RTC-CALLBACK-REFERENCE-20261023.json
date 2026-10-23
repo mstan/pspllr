@@ -1,0 +1,367 @@
+{
+  "schema": "psprecomp.rtc.callback-reference-evidence.v1",
+  "date": "2026-10-23",
+  "boundary_version": "rtc-registration-same-owner-v1",
+  "status": "bounded_original_reference_passed_native_pair_pending",
+  "issues": [
+    "beads-tud.30.14",
+    "beads-tud.30.15"
+  ],
+  "supported_input_and_legal_start_state": "Original RTC module_start on one scheduled worker, two same-owner HLE callback input objects with no pending notifications. Eight sequential calls: forged/wrong-type registration, valid register/remove, duplicate/forged removal, second register/remove. Duplicate registration and delivery excluded.",
+  "firmware_image_and_build_identity": {
+    "rtc_prx_sha256": "001a8aa4f5bded1109fcd52cce569c2fb192cd371dca6f0eb327e5c13186347d",
+    "reference_revision": "cd20cf312b358b4260f26f6754f9c62926c70ba6",
+    "base_jar_sha256": "7df37ee1276cb07171960a0450f295137e566182c34926f93c978749e2121270",
+    "registry_build_helper_sha256": "131efabcc239ce0376453c5840625c9dc32c0ba343a443e02749a9eb408f80a7",
+    "tracked_sources": {
+      "tools\\pspref\\rtc\\RegistryContractReference.java": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9",
+      "tools\\pspref\\rtc\\run_callback_reference.py": "95c877fcd0456916a6214521b98fb430f3dffa86e88e730456e3ef8f3cdac798",
+      "tools\\pspref\\rtc\\README.md": "e08b90c6d2ecdea3f9b0cd4fd89946c3ae1787674148e3f8d73f50e08aeee843"
+    },
+    "provider_source_sha256": {
+      "src/jpcsp/HLE/kernel/managers/IntrManager.java": "47c8fecbeabbbb8aed9db00c84d34468d252e0696f33b22e384634c4e9bb9151",
+      "src/jpcsp/HLE/kernel/managers/SceUidManager.java": "5a9378576345ff5d9cfd17f3caf3f324ad723d647b3558346d8593c08e715aa0",
+      "src/jpcsp/HLE/kernel/types/SceKernelCallbackInfo.java": "26df9ef16bcd794f0bd3350faf7bc6f88901e1a4879f8a25ce01d78f8698e167",
+      "src/jpcsp/HLE/kernel/types/SceKernelThreadInfo.java": "c13a258f5b5d7339aac581132421303cd4538f28c30b520231c7bb3be281a5eb",
+      "src/jpcsp/HLE/kernel/types/pspBaseCallback.java": "2be9f69c63afa200db81f134e4ec52c0acfa7b814c2153e207d62aee66d4094d",
+      "src/jpcsp/HLE/modules/InitForKernel.java": "4f2067bf688047cd7ae0318f1de4c60eae754f8b570ac763b3fd0d3eebbc1708",
+      "src/jpcsp/HLE/modules/InterruptManager.java": "d56cc9024eb2be0dcc8ab3da45c9ab9316660889b0f7fbaf68bf5a31fe9bfab8",
+      "src/jpcsp/HLE/modules/SysMemForKernel.java": "a35e2a1650b5aa1d2e16da68fa53beff1eee4040d4a4e0496ab3d3a8c89d6e6c",
+      "src/jpcsp/HLE/modules/SysMemUserForUser.java": "4bd5e75ca19608204fee3b37bc6183a812b252b3a10934a13ba6fbc75d534d6b",
+      "src/jpcsp/HLE/modules/SysclibForKernel.java": "cb71495cd575f1036645d4df16b5712bf10353c7e6e6360059d9684bc0fad8bf",
+      "src/jpcsp/HLE/modules/ThreadManForUser.java": "e2106abd57d904f07391494e28d8ea405966e12eb34911a129d08fd0f6594e4c",
+      "src/jpcsp/HLE/modules/UtilsForKernel.java": "c00612c579f77fda5513c720f390583206a2a6c10c28012576cd430060c1730b",
+      "src/jpcsp/HLE/modules/sceRtc.java (rejected tested API HLE)": "13accfcd977876791dd339ae57dd1790804643cc57dce8d991889290159d45b6",
+      "src/jpcsp/HLE/modules/sceSysEventForKernel.java": "a92fa334c24945cd7103ee21a110ae9422be70b3d58c4ac1b09272656d46201e",
+      "src/jpcsp/HLE/modules/sceSyscon.java": "a9f4292fc412e9882bbd3a0bfded0a7930e17ad12306a94bc29068ff922b61dc"
+    },
+    "overlays": [
+      {
+        "original_sha256": "ea9982f17681ed6f95173a76a8769c1a0ff784d7417dbd2d34d2b7a46823184e",
+        "overlay_sha256": "7f74ccb26996b6611254a9e5859401976b926e2af79907c97973ded07f22f692",
+        "path": "jpcsp/Processor.java"
+      },
+      {
+        "original_sha256": "f8b15fe7d1b7459f325ebc59e9a1818037ffcd7874da2c22d0b5e1d6e6535085",
+        "overlay_sha256": "a6000bf8a77ab521a489ad0b3bdf910daf3d41d3a6bc45484f8021b4e4cef777",
+        "path": "jpcsp/Allegrex/compiler/InterpretExecutable.java"
+      },
+      {
+        "original_sha256": "4f30bdcaa8cfea6dbab05290500072c7a3004dbe0f40bfc0f2e43498d6c18b8e",
+        "overlay_sha256": "a3322e9972b85e8a2a273a622c497cbd3259bb6ddf13453f003fc4b04e1ad644",
+        "path": "jpcsp/Allegrex/compiler/nativeCode/CachedInterpreter.java"
+      },
+      {
+        "original_sha256": "8fee5af36bdba2a24014b06c09523b957573bb98d0aed148b37f9bedc9592614",
+        "overlay_sha256": "0682afd05d8e8ec564601d00e5ca80c5c944e5b4a4a078e1f0c0e93c0701cce7",
+        "path": "jpcsp/Allegrex/compiler/Compiler.java"
+      },
+      {
+        "original_sha256": "99581864b3460c7b5d78370c64b176cf4dc26c004901bf653f4866f2b63bc0de",
+        "overlay_sha256": "5fa9bdadbcdf090ba40b09ae41a9507ebf7bcf06c05dc35f836e4802d8574c05",
+        "path": "jpcsp/MainGUI.java"
+      },
+      {
+        "original_sha256": "4c923ab1af78191dd5354ba1f9d1beb413e57311c58881f7e030a069c2338384",
+        "overlay_sha256": "ab18ec7969c0a219ce9100864984c5e63a444116628921d8885c98b3aa3427e8",
+        "path": "jpcsp/Allegrex/compiler/CodeInstruction.java"
+      },
+      {
+        "original_sha256": "e2106abd57d904f07391494e28d8ea405966e12eb34911a129d08fd0f6594e4c",
+        "overlay_sha256": "dc3c998590b820ecd48b72569000602c2d8e4e35eb2be579253c01697d42f5b5",
+        "path": "jpcsp/HLE/modules/ThreadManForUser.java"
+      },
+      {
+        "original_sha256": "2cb9778f86c65533979177273e79c5d34fc9340ec8f320fe95b2f648d7936f4a",
+        "overlay_sha256": "d113a745deb453e5176cf00f77cf0cd84047f49a9a9db998d353206949c49d21",
+        "path": "jpcsp/Emulator.java"
+      },
+      {
+        "original_sha256": "2d6323bfde4171d184875589ccce9c387181195a4fc7a5ddd6f04e9220fecd8d",
+        "overlay_sha256": "8dec61c84c32cc63f19d1ff3111ab13b1542b187a9d12964b3bb368c64315527",
+        "path": "jpcsp/graphics/RE/RenderingEngineFactory.java"
+      },
+      {
+        "original_sha256": "72c9d7efa006b2c5bbc1e90b8a4a7d0d7a88d81afe40bc445f1f77ad18f75417",
+        "overlay_sha256": "2c4e887be0e20d1eadf447317a22b2b2afd746b8ef6670f798a7c3544df3518e",
+        "path": "jpcsp/graphics/VideoEngine.java"
+      },
+      {
+        "original_sha256": "3dba345311c9d78d9699b10fd8c086e4767a81c8e316a0f721b961846fdb4a08",
+        "overlay_sha256": "c12ae5e2242bff584a16dd326aea7b65127895549eab281f4d4ecf3a10e18874",
+        "path": "jpcsp/HLE/modules/sceDisplay.java"
+      },
+      {
+        "original_sha256": "3356dca6ac9ef254e866d86c2aa71e3d28c55d6477fb8752e7b14782d50cee94",
+        "overlay_sha256": "91bcf48e112c229954a3b6f37e20025c288b7a8d071296f91063dece3eca64b3",
+        "path": "jpcsp/Allegrex/compiler/CompilerContext.java"
+      }
+    ]
+  },
+  "actual_lle_execution_and_substitution_scope": {
+    "original": "Owned RTC PRX module_start and Register/Unregister exports execute generic CodeInstruction traces in scheduled runtime; tested RTC HLE dispatch is rejected. No compiler fallbacks or whole-block native substitutions.",
+    "substitutions": "Imported providers, callback object creation/retirement, UID classification/permission and notification bookkeeping are pinned HLE. Syscon scratchpad, clock and alarm values are explicit fixture inputs, not reset/hardware evidence. No ThreadMan-original or full-firmware-boot qualification.",
+    "worker": "Both callback objects are created on the scheduled RuntimeThread at the first guarded helper word; CPU identity/register bank is unchanged by setup.",
+    "observation_bounds": {
+      "elf_type": 65440,
+      "entry": 4872,
+      "machine": 8,
+      "observed_ram_window": {
+        "length": 112,
+        "ownership_scope": "sampled within hash-pinned PT_LOAD1 data/BSS bounds",
+        "relative_address": 18160,
+        "segment_index": 1,
+        "segment_offset": 64
+      },
+      "pt_loads": [
+        {
+          "align": 16,
+          "filesz": 18096,
+          "flags": 5,
+          "index": 0,
+          "memsz": 18096,
+          "offset": 160,
+          "paddr": 2147499752,
+          "vaddr": 0
+        },
+        {
+          "align": 16,
+          "filesz": 64,
+          "flags": 6,
+          "index": 1,
+          "memsz": 176,
+          "offset": 18256,
+          "paddr": 0,
+          "vaddr": 18096
+        }
+      ]
+    },
+    "loaded_segments": {
+      "data_size": 176,
+      "data_start": "0x080047b0",
+      "observed_window_samples": 27,
+      "segment_match": true,
+      "text_size": 18096,
+      "text_start": "0x08000100"
+    }
+  },
+  "shared_ancestry": "The helper/instrumentation and HLE dependencies use pinned GPL Jpcsp source. Original RTC bytes are owned firmware. This result is not an independent hardware oracle for imported provider behavior.",
+  "observable_returns_memory_ownership_errors": {
+    "results": {
+      "duplicate_unregister_first": "0x80000025",
+      "forged_register_7fffffff": "0x80000100",
+      "forged_unregister_7fffffff": "0x80000025",
+      "register_callback_first": "0x00000000",
+      "register_callback_second_after_clear": "0x00000000",
+      "register_noncallback_worker": "0x80000100",
+      "unregister_callback_first": "0x00000000",
+      "unregister_callback_second": "0x00000000"
+    },
+    "valid_registration": "Stores the typed callback UID and requests one pending notification with argument zero before API return.",
+    "valid_removal": "Clears the registration slot while callback remains alive and its pending count remains one.",
+    "invalid_calls": "Observed callback state and all112 sampled RTC RAM bytes unchanged.",
+    "memory_scope": "RTC112-byte private RAM sample lies wholly within PT_LOAD1; authored helper slots/ABI and provider callback state are witnessed. No arbitrary guest-memory completeness claim."
+  },
+  "callback_completion_wait_and_logical_time_events": "Registration notification bookkeeping only, no callback leaf executed. Delivery, waits/wakeup, interrupt delivery, Syscon alarm/device timing and original ThreadMan lifetime remain open.",
+  "permitted_normalization_and_tolerances": "Future comparison maps opaque callback/owner identities and compares supported logical registration/pending state, returns, errors and ordering. Private RTC/provider layouts, addresses, attrs/K1/GP across implementations, host-derived clock values and instruction histories need not match. Preserve caller ABI within each implementation; no timing tolerance is qualified here.",
+  "root_positive": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-root-02\\receipt.json",
+      "sha256": "aa8800eeb694fc027934eddf2dfddc675310db39bb3f2603a0a3b377fa8c9b24"
+    },
+    "reference": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-root-02\\reference.json",
+      "sha256": "77ab4d800a87fad2185fba78f1c58de5e081306eebe7b357d37e16e7d17f3404"
+    },
+    "mode": "positive",
+    "cli_accepted": true,
+    "java_return_code": 0,
+    "timed_out": false,
+    "report_status": "complete",
+    "expected_negative_matched": null,
+    "scheduled_guest_instructions": 650,
+    "original_instruction_count": 573,
+    "original_trace_count": 9,
+    "tracked_fixture_sha256": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9",
+    "tracked_runner_sha256": "95c877fcd0456916a6214521b98fb430f3dffa86e88e730456e3ef8f3cdac798"
+  },
+  "second_fresh_positive": {
+    "receipt": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-final-02\\receipt.json",
+      "sha256": "0786e76f10890f36328db6448e9893583520e3711454c0799ca25e388f56dd8d"
+    },
+    "reference": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\positive-final-02\\reference.json",
+      "sha256": "b109764d5582c9b32c49fae71ba205b2d61f6d818cf187509234e4531fc7f2b0"
+    },
+    "mode": "positive",
+    "cli_accepted": true,
+    "java_return_code": 0,
+    "timed_out": false,
+    "report_status": "complete",
+    "expected_negative_matched": null,
+    "scheduled_guest_instructions": 650,
+    "original_instruction_count": 573,
+    "original_trace_count": 9
+  },
+  "root_expected_negatives": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-writealarm-root-02\\receipt.json",
+        "sha256": "b9ec7b945b00faa5b8825f04b22ea9bbda7e26824531e3521ff965816f01ed8c"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-writealarm-root-02\\reference.json",
+        "sha256": "c3449a2a372aa4c85698d85e61af01194f6e0760fea8b0c37207966a61b3bc16"
+      },
+      "mode": "deny-writealarm",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 316,
+      "original_instruction_count": 0,
+      "original_trace_count": 0,
+      "tracked_fixture_sha256": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9",
+      "tracked_runner_sha256": "95c877fcd0456916a6214521b98fb430f3dffa86e88e730456e3ef8f3cdac798"
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-helper-root-02\\receipt.json",
+        "sha256": "3ef3c27c2c1e391c0fb9955e921db6063b6dffb1ea81b8c31e53e9b42de991b8"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-helper-root-02\\reference.json",
+        "sha256": "60af9c4985154644dd0ad8e405da8d6ca7daefe15a10c91d8715b2083a4f43d4"
+      },
+      "mode": "inject-helper-word-mismatch",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 1,
+      "original_instruction_count": 0,
+      "original_trace_count": 0,
+      "tracked_fixture_sha256": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9",
+      "tracked_runner_sha256": "95c877fcd0456916a6214521b98fb430f3dffa86e88e730456e3ef8f3cdac798"
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-invalid-nid-root-02\\receipt.json",
+        "sha256": "82ec959b90cabdcbd259bf862dcf7e63b0f5804f71f9c3615840642cff425766"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-invalid-nid-root-02\\reference.json",
+        "sha256": "bdbf4c32096c77cc563804dd7f91a4e335510e5942b62bdc0196ef8311cc9b49"
+      },
+      "mode": "invalid-deny-nid",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 0,
+      "original_instruction_count": 0,
+      "original_trace_count": 0,
+      "tracked_fixture_sha256": "4a5eb2ed0349f4ada2f9257628b37673092a1af383b21ef44dcec1b453a787a9",
+      "tracked_runner_sha256": "95c877fcd0456916a6214521b98fb430f3dffa86e88e730456e3ef8f3cdac798"
+    }
+  ],
+  "worker_expected_negatives": [
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-writealarm-final-02\\receipt.json",
+        "sha256": "b4a9a7981d94223cfce216d431bcbc08ce2500f6ffa94f3169567f2dff1c306f"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-writealarm-final-02\\reference.json",
+        "sha256": "b044c83afeb555e272b3e57c2f6f002f2980da0f04813ba4ed4dd4f5476fc876"
+      },
+      "mode": "deny-writealarm",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 316,
+      "original_instruction_count": 0,
+      "original_trace_count": 0
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-helper-final-02\\receipt.json",
+        "sha256": "428488328526686f9da901d10ead6d32ac9b6d1a04f024356cd6e164f9473222"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-helper-final-02\\reference.json",
+        "sha256": "ad88955ab0b8a2e04777a5b0df2dfe48b9a06c29724b9e99c567097a3b0e8bf8"
+      },
+      "mode": "inject-helper-word-mismatch",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 1,
+      "original_instruction_count": 0,
+      "original_trace_count": 0
+    },
+    {
+      "receipt": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-invalid-nid-final-02\\receipt.json",
+        "sha256": "621e3705b12914e86757a82b4c6276632c8a0f7be3d41a173d32a80d96a34369"
+      },
+      "reference": {
+        "path": "G:\\Temp\\Codex\\rtc-public-20261023\\negative-invalid-nid-final-02\\reference.json",
+        "sha256": "2ec8027bded75b3ee0a79d1adad673e6a87aec985106a3f704ed25c21327387c"
+      },
+      "mode": "invalid-deny-nid",
+      "cli_accepted": true,
+      "java_return_code": 2,
+      "timed_out": false,
+      "report_status": "error",
+      "expected_negative_matched": true,
+      "scheduled_guest_instructions": 0,
+      "original_instruction_count": 0,
+      "original_trace_count": 0
+    }
+  ],
+  "detected_injected_mismatch": {
+    "root_review": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\root-review-01\\review.json",
+      "sha256": "270514ae9faf4388a7c13a78110b3cf753237941106340dace529a9fe6915916"
+    },
+    "checks": 41,
+    "cases": [
+      "wrong return",
+      "missing registration notification",
+      "removal clears pending notification",
+      "clobbered GP",
+      "wrong RA marker",
+      "empty original trace",
+      "trace PC outside RTC text",
+      "RAM sample overruns module"
+    ],
+    "duplicate_output_preservation": "Root rerun exits2 before changing the existing receipt; recorded in root_review.",
+    "final_publication_review": {
+      "path": "G:\\Temp\\Codex\\rtc-public-20261023\\root-review-01\\publication-review.json",
+      "sha256": "8eef2bdb45bfb63a106a69f5968b6e79de55362a07a268a7c43afe254fb98a01",
+      "checks": 25
+    }
+  },
+  "reproduction_command": {
+    "positive": "python312 -X utf8 -B tools/pspref/rtc/run_callback_reference.py --reference-root F:\\Projects\\psprecomp\\jpcsp-reference\\20260907-02 --output G:\\Temp\\Codex\\rtc-callback-reference\\positive-NEW",
+    "negatives": "Repeat with fresh outputs and --deny-writealarm, --inject-helper-word-mismatch, or --invalid-deny-nid; see tools/pspref/rtc/README.md for absolute Python and storage setup."
+  },
+  "comparison_result": "Original reference is runnable and checked. No native RTC admission/pair in this receipt. No product gate advances.",
+  "remaining": [
+    "Matching RTC adapter through actual native dispatcher",
+    "Original callback metadata/notification/delivery/retirement counterpart",
+    "Native VSH still stops sceRtcRegisterCallback at8801fetches; zero XMB frames",
+    "Three interactive XMB runs and original-cadence performance",
+    "Game playtests remain owner-suspended"
+  ],
+  "licensing": "Tracked reference fixture/runner GPL-3.0-or-later. Preserve pinned dependency source and notices. No firmware bytes or generated binaries committed."
+}
